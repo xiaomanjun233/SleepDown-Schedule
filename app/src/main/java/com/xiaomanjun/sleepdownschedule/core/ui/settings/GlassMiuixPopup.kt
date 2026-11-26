@@ -5,6 +5,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
+import com.xiaomanjun.sleepdownschedule.glass.GlassSourceDemand
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -38,10 +39,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -53,7 +57,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.zIndex
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.icons.CouiIcons
 import com.itos.coui.menu.CouiMenuDefaults
+import com.itos.coui.motion.CouiTouchMotion
+import com.itos.coui.motion.couiTouchMotion
+import com.itos.coui.motion.rememberCouiTouchMotion
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.withTransformCompensation
@@ -133,10 +141,18 @@ private class UpwardDropdownPositionProvider(
 }
 
 @Composable
+private fun rememberTransformCompensatedBackdrop(backdrop: Backdrop): Backdrop =
+    if (backdrop is LayerBackdrop) {
+        remember(backdrop) { backdrop.withTransformCompensation() }
+            .also { GlassSourceDemand.link(it, backdrop) }
+    } else backdrop
+
+@Composable
 private fun Modifier.miuixCascadingPopupSurface(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    blurRadius: Dp
+    blurRadius: Dp,
+    touchMotion: CouiTouchMotion? = null,
 ): Modifier {
     val dark = appUsesDarkTheme(config)
     if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) {
@@ -170,9 +186,7 @@ private fun Modifier.miuixCascadingPopupSurface(
         domain = GlassBackdropDomain.DialogBridge,
         materialRole = GlassMaterialRole.Popup
     )
-    val sampleBackdrop = remember(backdrop) {
-        if (backdrop is LayerBackdrop) backdrop.withTransformCompensation() else backdrop
-    }
+    val sampleBackdrop = rememberTransformCompensatedBackdrop(backdrop)
     return sleepDownGlassSurface(
         backdrop = sampleBackdrop,
         descriptor = descriptor,
@@ -205,6 +219,15 @@ private fun Modifier.miuixCascadingPopupSurface(
                 chromaticAberration = false
             )
         } },
+        onDrawBehind = if (touchMotion != null) {
+            {
+                // Subscribe the glass sample layer to ancestor graphicsLayer touch deformation.
+                touchMotion.scaleX.value
+                touchMotion.scaleY.value
+                touchMotion.translationX.value
+                touchMotion.translationY.value
+            }
+        } else null,
         onDrawSurface = {
             drawRect(surfaceColor.copy(alpha = surfaceAlpha))
         }
@@ -215,10 +238,21 @@ private fun Modifier.miuixCascadingPopupSurface(
 private fun rememberMiuixListPopupStyle(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    cornerRadius: Dp = 25.dp
+    cornerRadius: Dp = 25.dp,
+    expanded: Boolean = true,
 ): ListPopupVisualStyle {
     val dark = appUsesDarkTheme(config)
     val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance
+    val touchEnabled = !superPerformance && expanded
+    val touchMotion = rememberCouiTouchMotion(touchEnabled)
+    val touchTransform = if (superPerformance) Modifier else Modifier.graphicsLayer {
+        scaleX = touchMotion.scaleX.value
+        scaleY = touchMotion.scaleY.value
+        translationX = touchMotion.translationX.value
+        translationY = touchMotion.translationY.value
+        transformOrigin = TransformOrigin.Center
+    }
+    val touchInput = if (superPerformance) Modifier else Modifier.couiTouchMotion(touchMotion, touchEnabled)
     var surfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     val (spotlightInput, drawSpotlight) = rememberCouiSpotlight(
         interactive = !superPerformance,
@@ -245,7 +279,8 @@ private fun rememberMiuixListPopupStyle(
     surfaceModifier = Modifier.miuixCascadingPopupSurface(
         backdrop = backdrop,
         config = config,
-        blurRadius = 10.dp
+        blurRadius = 10.dp,
+        touchMotion = touchMotion.takeUnless { superPerformance },
     )
         .onGloballyPositioned { surfaceCoordinates = it }
         .drawWithContent {
@@ -268,8 +303,11 @@ private fun rememberMiuixListPopupStyle(
     shadowElevation = if (dark) 16.dp else 36.dp,
     ambientShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0.42f),
     spotShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0.22f),
-    interactionModifier = spotlightInput,
-    suspendedInteractionModifier = Modifier
+    interactionModifier = touchTransform.then(touchInput).then(spotlightInput),
+    suspendedInteractionModifier = touchTransform,
+    expandHintIcon = CouiIcons.Popup,
+    expandHintIconSize = DpSize(14.dp, 24.dp),
+    expandHintIconColor = Color(if (dark) 0x4DFFFFFF else 0x42000000),
     )
 }
 
@@ -307,7 +345,7 @@ internal fun SettingsMiuixDropdownPopup(
         maxHeight = maxHeight,
         dropdownColors = rememberSleepDownPopupRowColors(sleepDownPanelForegroundColor(config)),
         renderInRootScaffold = false, excludeFromBackdropCapture = true,
-        popupVisualStyle = rememberMiuixListPopupStyle(LocalSettingsPopupBackdrop.current ?: backdrop, config),
+        popupVisualStyle = rememberMiuixListPopupStyle(LocalSettingsPopupBackdrop.current ?: backdrop, config, expanded = show),
         revealLimitHeight = if (items.size > 2) 112.dp else 0.dp,
         collapseContent = collapseContent)
 }
@@ -341,8 +379,12 @@ internal fun SleepDownLiquidDropdownPreference(
     // content and low-level overlays) instead of only the flat background passed by the caller.
     val completeUnderlayBackdrop = LocalSettingsPopupBackdrop.current ?: backdrop
     val renderInRootScaffold = LocalCenteredDialogRenderInRootScaffold.current
-    val popupVisualStyle = rememberMiuixListPopupStyle(completeUnderlayBackdrop, config)
-        .copy(holdAnchor = showAnchorPressFeedback).let { style ->
+    var popupExpanded by remember { mutableStateOf(false) }
+    val popupVisualStyle = rememberMiuixListPopupStyle(
+        backdrop = completeUnderlayBackdrop,
+        config = config,
+        expanded = popupExpanded,
+    ).copy(holdAnchor = showAnchorPressFeedback).let { style ->
         if (compactTextStyle == null) style else style.copy(
             itemTextStyle = compactTextStyle,
             itemVerticalPadding = 6.dp,
@@ -382,7 +424,10 @@ internal fun SleepDownLiquidDropdownPreference(
         excludeFromBackdropCapture = true,
         popupVisualStyle = popupVisualStyle,
         dropdownColors = popupRowColors,
-        onExpandedChange = onExpandedChange,
+        onExpandedChange = {
+            popupExpanded = it
+            onExpandedChange(it)
+        },
         onSelectedIndexChange = onSelectedIndexChange
     ) }
     if (compactTextStyle == null) {
@@ -441,9 +486,12 @@ internal fun SleepDownLiquidCascadingPopup(
         providerId = "miuix-cascade-primary"
     )
     val secondaryUnderlayBackdrop: Backdrop = if (completeUnderlayBackdrop != null) {
-        rememberGlassCombinedBackdrop(completeUnderlayBackdrop, primaryPopupBackdrop)
+        rememberGlassCombinedBackdrop(
+            rememberTransformCompensatedBackdrop(completeUnderlayBackdrop),
+            rememberTransformCompensatedBackdrop(primaryPopupBackdrop),
+        )
     } else {
-        primaryPopupBackdrop
+        rememberTransformCompensatedBackdrop(primaryPopupBackdrop)
     }
     val popupContentColor = contentColor ?: sleepDownPanelForegroundColor(config)
     val entry = remember(items, popupContentColor) {
@@ -452,7 +500,8 @@ internal fun SleepDownLiquidCascadingPopup(
     val basePrimaryVisualStyle = rememberMiuixListPopupStyle(
         backdrop = completeUnderlayBackdrop,
         config = config,
-        cornerRadius = 25.dp
+        cornerRadius = 25.dp,
+        expanded = show,
     )
     val popupVisualStyle = basePrimaryVisualStyle.copy(
         itemTextStyle = itemTextStyle ?: basePrimaryVisualStyle.itemTextStyle,
@@ -468,7 +517,8 @@ internal fun SleepDownLiquidCascadingPopup(
     val secondaryPopupVisualStyle = rememberMiuixListPopupStyle(
         backdrop = secondaryUnderlayBackdrop,
         config = config,
-        cornerRadius = 25.dp
+        cornerRadius = 25.dp,
+        expanded = show,
     ).let { style -> style.copy(itemTextStyle = itemTextStyle ?: style.itemTextStyle) }
     val popupRowColors = rememberSleepDownPopupRowColors(
         contentColor ?: sleepDownPanelForegroundColor(config)

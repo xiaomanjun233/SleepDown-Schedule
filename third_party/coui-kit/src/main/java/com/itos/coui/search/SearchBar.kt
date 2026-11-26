@@ -116,7 +116,9 @@ fun SearchBar(
 ) {
     val density = LocalDensity.current
     // 设置的搜索位于 AppBarBlurOverlay 之后；采样完成渐进处理的背景，不包含标题/搜索。
-    val surfaceBackdrop = LocalCouiToolbarBackdrop.current ?: backdrop
+    val toolbarBackdrop = LocalCouiToolbarBackdrop.current
+    val surfaceBackdrop = toolbarBackdrop ?: backdrop
+    val materialBlurRadius = if (toolbarBackdrop == null) CouiSearchBarDefaults.standaloneBlurRadius else 0f
     val layoutDirection = LocalLayoutDirection.current
     val rtl = layoutDirection == LayoutDirection.Rtl
     val textStyle = rememberCouiTextStyle(CouiTextKind.Search)
@@ -216,9 +218,9 @@ fun SearchBar(
     } else null
     val surfaceModifier = if (Build.VERSION.SDK_INT >= 34 && renderer != null) Modifier.couiFloatingPair(
         surfaceBackdrop, renderer, listOf(CouiTopAppBarButtonDefaults.systemMaterial(dark, true).copy(index = 1,
-            extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint),
+            blurRadius = materialBlurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint),
             CouiTopAppBarButtonDefaults.systemMaterial(dark, true).copy(index = 2,
-                extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint)),
+                blurRadius = materialBlurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint)),
         listOf(shadow, shadow), listOf(shape, shape), listOf(bodyLayer, cancelLayer), contour,
         // 原厂 bringChildToFront(functional) 后再提升 searchBarBackgroundView。
         // 调整整层材质与内容的顺序，不能只把透明文字层放到上面。

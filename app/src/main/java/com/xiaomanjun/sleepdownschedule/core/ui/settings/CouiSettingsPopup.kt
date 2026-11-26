@@ -5,6 +5,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -47,7 +48,7 @@ internal fun CouiSettingsDropdownPreference(
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(max = 160.dp))
             Icon(CouiIcons.Popup, null, Modifier.padding(start = 4.dp).size(14.dp, 24.dp),
-                tint = CouiTheme.colorScheme.onSurfaceVariant)
+                tint = Color(if (CouiTheme.isDark) 0x4DFFFFFF else 0x42000000))
         }
     }
     Box(modifier) {
