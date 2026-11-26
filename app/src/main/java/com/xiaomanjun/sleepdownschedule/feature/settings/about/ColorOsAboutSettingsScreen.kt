@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiCapsuleButton
+import com.itos.coui.button.rememberCouiProgressTextStyle
 import com.itos.coui.motion.couiPressMotion
 import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.shape.CouiCapsuleShape
@@ -143,7 +144,7 @@ internal fun ColorOsAboutSettingsScreen(
         }
         item(key = "about-tagline") {
             Text("把课程，安排得刚刚好", Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                style = rememberCouiTextStyle(CouiTextKind.PreferenceSummary), color = colors.onSurfaceVariant,
+                style = rememberCouiTextStyle(CouiTextKind.ItemSummary), color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center)
         }
     }
@@ -205,9 +206,9 @@ private fun AboutVersionHeader(
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 Text(SleepDownFullName, color = foreground, textAlign = TextAlign.Center,
-                    style = rememberCouiTextStyle(CouiTextKind.PageTitle).copy(fontSize = 26.sp, lineHeight = 32.sp))
+                    style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 26.sp, lineHeight = 32.sp))
                 Text(version, color = foreground.copy(alpha = .85f), textAlign = TextAlign.Center,
-                    style = rememberCouiTextStyle(CouiTextKind.PreferenceTitle).copy(
+                    style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(
                         fontSize = with(density) { 16.dp.toSp() }, lineHeight = with(density) { 22.dp.toSp() }))
             }
             CouiCapsuleButton(
@@ -223,7 +224,7 @@ private fun AboutVersionHeader(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(updateLabel, color = foreground, textAlign = TextAlign.Center,
-                        style = rememberCouiTextStyle(CouiTextKind.Progress).copy(
+                        style = rememberCouiProgressTextStyle().copy(
                             fontSize = with(density) { 14.dp.toSp() }, lineHeight = with(density) { 20.dp.toSp() }))
                     if (updateAvailable) {
                         Icon(Icons.Rounded.NorthEast, null, Modifier.size(12.dp), tint = foreground)
@@ -243,11 +244,11 @@ private fun AboutGitHubRow(
         onClick = onClick,
         endActions = { SettingsForwardIndicator(Modifier.padding(start = 4.dp)) },
     ) {
-        Text(title, style = rememberCouiTextStyle(CouiTextKind.PreferenceTitle),
+        Text(title, style = rememberCouiTextStyle(CouiTextKind.ItemTitle),
             color = colors.onSurface.copy(alpha = .9f))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(subtitle, Modifier.weight(1f, fill = false),
-                style = rememberCouiTextStyle(CouiTextKind.PreferenceSummary), color = colors.onSurfaceVariant,
+                style = rememberCouiTextStyle(CouiTextKind.ItemSummary), color = colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(githubIcon, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
         }

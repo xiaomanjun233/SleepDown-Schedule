@@ -63,7 +63,7 @@ internal fun SettingsThemeModeOptions(
                 Spacer(Modifier.height(24.dp))
                 BasicText(
                     text = if (dark) "暗色模式" else "亮色模式",
-                    style = rememberCouiTextStyle(CouiTextKind.PreferenceValue).copy(
+                    style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
                         fontWeight = FontWeight.Medium,
                         color = if (selected) CouiTheme.colorScheme.accent else CouiTheme.colorScheme.onSurfaceVariant)
                 )

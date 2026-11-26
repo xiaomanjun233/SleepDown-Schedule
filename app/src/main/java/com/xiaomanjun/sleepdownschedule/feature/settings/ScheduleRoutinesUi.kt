@@ -424,12 +424,12 @@ private fun RoutineCopySourceOption(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            CouiText(text = title, kind = CouiTextKind.PreferenceTitle, color = colors.onSurface, maxLines = 1)
+            CouiText(text = title, kind = CouiTextKind.ItemTitle, color = colors.onSurface, maxLines = 1)
             if (description.isNotEmpty()) {
-                CouiText(text = description, kind = CouiTextKind.PreferenceSummary, color = colors.onSurfaceVariant, maxLines = 2)
+                CouiText(text = description, kind = CouiTextKind.ItemSummary, color = colors.onSurfaceVariant, maxLines = 2)
             }
             if (example != null) {
-                CouiText(text = example, kind = CouiTextKind.PreferenceSummary, color = colors.onSurfaceVariant, maxLines = 1)
+                CouiText(text = example, kind = CouiTextKind.ItemSummary, color = colors.onSurfaceVariant, maxLines = 1)
             }
         }
         RadioButton(selected = selected, enabled = enabled, colors = CouiRadioButtonDefaults.colors(accent, dark))

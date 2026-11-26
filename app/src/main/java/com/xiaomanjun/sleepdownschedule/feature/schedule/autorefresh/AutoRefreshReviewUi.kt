@@ -33,8 +33,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.itos.coui.checkbox.Checkbox
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.sheet.BottomSheet
 import com.itos.coui.sheet.CouiSheetDefaults
-import com.itos.coui.sheet.ModalBottomSheet
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
@@ -121,20 +121,27 @@ internal fun AutoRefreshReviewHost(
                 AutoRefreshReviewStore.deferReview(review.id)
             }
         }
-        ModalBottomSheet(
-            visible = visible,
+        val sheetVisibleState = remember { mutableStateOf(visible) }
+        SideEffect {
+            if (sheetVisibleState.value != visible) {
+                sheetVisibleState.value = visible
+            }
+        }
+        BottomSheet(
+            visible = sheetVisibleState,
             onDismissRequest = dismiss,
             onDismissFinished = { if (!visible) retained = null },
-            title = "核对课表更新",
             dismissDescription = "取消核对课表更新",
             dark = dark,
             draggable = !saving,
             dismissOnClickOutside = !saving,
             showDragHandle = false,
+            scrollableContent = false,
             contentDrawsBehindNavigationBar = true,
             colors = CouiSheetDefaults.colors(dark).copy(surface = pageColor),
             material = material,
             backdrop = windowBackdrop,
+            themeTint = Color.Transparent,
         ) {
             val listBackdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "auto-refresh-review-list") {
                 drawRect(pageColor)

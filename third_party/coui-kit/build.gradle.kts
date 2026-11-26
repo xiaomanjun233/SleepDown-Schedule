@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "com.itos.coui"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }
     compileOptions {
@@ -21,11 +23,11 @@ kotlin {
 }
 
 dependencies {
-    api(platform("androidx.compose:compose-bom-alpha:2026.08.01"))
-    api("androidx.compose.ui:ui")
-    api("androidx.compose.animation:animation")
-    api("androidx.compose.foundation:foundation:1.12.0")
-    implementation("androidx.compose.runtime:runtime:1.12.0")
+    api("androidx.compose.ui:ui:1.13.0")
+    api("androidx.compose.animation:animation:1.13.0")
+    api("androidx.compose.foundation:foundation:1.13.0")
+    implementation("androidx.compose.runtime:runtime:1.13.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.dynamicanimation:dynamicanimation:1.1.0")
     implementation("androidx.core:core-ktx:1.19.1")
     testImplementation("junit:junit:4.13.2")

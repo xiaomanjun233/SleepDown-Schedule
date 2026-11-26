@@ -116,6 +116,7 @@ import kotlin.math.roundToInt
  * small 使用 32dp/2dp 紧凑预设；普通预设为 40dp/4dp。
  * Modifier 可覆盖尺寸，指示器、采样和输入均使用实际约束。取消不新增提交，已即时提交的选择由宿主保留。
  * 从选中项或移动中的指示器起拖，越过横向阈值后持续持有手势；此前的纵向拖动可由页面接管。
+ * themeTint 为透明模糊模式的材质染色基准色（强度由库统一控制，透明关闭；普通填色模式忽略）。
  */
 @RequiresApi(34)
 @Composable
@@ -132,6 +133,7 @@ fun SegmentedControl(
     textStyle: TextStyle = CouiSegmentedControlDefaults.textStyle(),
     containerColor: Color = CouiSegmentedControlDefaults.containerColor(dark),
     indicatorColor: Color = CouiSegmentedControlDefaults.indicatorColor(dark),
+    themeTint: Color = CouiTheme.materialTintFor(dark),
     // SleepDown may provide its own shell or reuse only the indicator in the HD navigation pill.
     containerSurfaceEnabled: Boolean = true,
     surfaceModifier: Modifier? = null,
@@ -168,7 +170,9 @@ fun SegmentedControl(
     val indicatorShape = remember { CouiShape(999.dp, 2f) }
     val indicatorDrawing = remember(density, rtl) { SegmentIndicatorDrawing() }
     val contentLayer = if (floating) rememberGraphicsLayer() else null
-    val material = containerMaterial ?: remember(dark) { CouiSegmentedControlDefaults.material(dark) }
+    val material = containerMaterial ?: remember(dark, themeTint) {
+        CouiSegmentedControlDefaults.material(dark).copy(themeTint = themeTint)
+    }
     val labelColor = textStyle.color.takeOrElse { CouiTheme.colorSchemeFor(dark).onSurface }
     val shadow = remember { CouiFloatingShadow(0f, Color.Transparent, 0f, 0f, 0f, Color.Transparent, Rect.Zero, 0f) }
     val (lightInput, light) = if (floating || containerSurfaceEnabled && surfaceModifier != null) {

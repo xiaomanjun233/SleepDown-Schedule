@@ -1,5 +1,13 @@
 # SleepDown 的 COUI 源码接入
 
+## 2026-11-26 升级至上游 v0.0.1-alpha21
+
+- **上游基线**：由 `3463800923d62f5b8c3156f0ad96265a24170aa1`（合入 `codex/modal-bottom-sheet@8e64196c`）升级至 `ItosEO/COUI-Kit` tag `v0.0.1-alpha21`（[`2afd97d41538c8a9ae52af52a4d73df19c154927`](https://github.com/ItosEO/COUI-Kit/commit/2afd97d41538c8a9ae52af52a4d73df19c154927)），跳过 `navigation3/` 与上游发布/Demo 工程。
+- **工具链与 minSdk 兼容**：`compileSdk` 升至 `37`（`minorApiLevel = 2`，使用 D 盘 SDK `platforms;android-37.2`），对齐 Compose `1.13.0`、Material3 `1.5.0`、`androidx.core:core-ktx` `1.19.1` 与 Lifecycle `2.10.0`，启用上游 `BlurRadiusSpec.shader` / `drawComposeGradientBackdrop`；模块与宿主继续保持 `minSdk = 26`，对 API 29+/30+/31+/33+/34+ 的 `toolbarMaterial`、`window.isNavigationBarContrastEnforced`、`setDecorFitsSystemWindows`、Blur 与 RuntimeShader 调用补齐版本门控与安全回退。
+- **Sheet 与 API 迁移**：删除本地 `ModalBottomSheet.kt`，将 `AutoRefreshReviewUi`、`ExperimentalNotificationHelpSheet`、`HolidayAdjustmentPreview` 与 `PeriodSchemeEditorUi` 直接迁移至上游 `BottomSheet`（`visible: MutableState<Boolean>`、`scrollableContent = false`，中性表面显式传 `themeTint = Color.Transparent`）；保留 `BottomSheet` 的 `isolateContent`、`onDismissFinished`、`onShowFinished`、`contentDrawsBehindNavigationBar`、`panelWidth` 与 `largeScreenMaxHeight` 扩展，保留 `SheetToolbar` 与 `rememberSheetTextStyle(SheetTextKind)` 兼容签名。`CardSelectionFloatingAction` 迁移至 `rememberCouiScaleVisibility` / `couiScaleVisibility`；`CouiTextKind` 对齐上游枚举，Button/Progress/SearchCancel 样式通过 `CouiButtonDefaults.textStyle()` 与 `rememberCouiProgressTextStyle()` 提供。
+- **保留的宿主扩展**：继续保留 `LocalCouiMaterialEnabled`、API 26 字体/轮廓降级、`CouiContour` / `CouiFloatingSurfaces`（`sampleBrightness`、`RetainWhileComposed`、`CouiShadowRenderer.createOrNull`、`verticalFusion`、`firstSurfaceDrawnByHost`、`shadowAlpha`）、`CouiGradientBlur`（`CouiGradientDirection`、`fullBlurFraction`、`isolateOutput`、指数衰减及 `updateEffects` 早退）、`Menu` / `SubMenu` / `Backdrop` 扩展（`themeTint`、`CouiMenuMinWidth` / `MaxWidth`、`placement`、`editorButton`、`pressMaskOnForeground`、`onDismissFinished` / `onMenuPositioned`、`CouiMenuShadow.createOrNull`），以及 `TopAppBar` / `SearchBar` / `SegmentedControl` 的既有扩展参数与静态行为。
+- **Miuix Popup 与深色跟手光**：`GlassMiuixPopup` 移除 Kyant `InteractiveHighlight` / `liquidButtonVisualTransform`，改用 COUI `rememberCouiSpotlight`（`SpotlightPreset.TranslucentLarge1`）；减弱深色模式菜单跟手光强度（`GlowMenus` 与 `GlassMiuixPopup` 设为 `0.22f`，`CouiMaterialSurface` 菜单设为 `0.35f`）。
+
 ## 2026-11-11 公共布局与材质边界
 
 普通按钮新增 `CapsuleButtonLayout`，集中测量、内容和点击语义；凝光和液态提供装饰，

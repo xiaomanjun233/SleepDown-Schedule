@@ -295,7 +295,7 @@ internal fun FeedbackScreen(
                         dark = dark,
                         leadingAction = categoryMenu,
                         selectedContentColor = accent,
-                        selectedTint = accent.copy(alpha = if (dark) 0.22f else 0.13f),
+                        selectedColor = accent.copy(alpha = if (dark) 0.22f else 0.13f),
                     )
                 } else {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {

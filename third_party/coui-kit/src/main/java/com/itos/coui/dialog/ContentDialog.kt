@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalConfiguration
 import com.itos.coui.backdrop.CouiBackdrop
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.DialogProperties
 import com.itos.coui.theme.CouiTheme
 
@@ -39,13 +40,15 @@ fun ContentDialog(
     scrollable: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
     adjustForIme: Boolean = false,
+    themeTint: Color = CouiTheme.materialTintFor(dark),
     content: @Composable BoxScope.() -> Unit,
 ) {
     CompositionLocalProvider(LocalCouiDialogSoftInputMode provides if (adjustForIme)
         WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE else LocalCouiDialogSoftInputMode.current) {
     CouiDialogWindow(modifier = modifier, onDismissRequest = onDismissRequest,
         colors = colors, dark = dark, placement = placement, properties = properties,
-        material = material, backdrop = backdrop, visible = visible, onDismissFinished = onDismissFinished) {
+        material = material, backdrop = backdrop, visible = visible,
+        themeTint = themeTint, onDismissFinished = onDismissFinished) {
         Column(Modifier.fillMaxWidth().semantics { if (visible == false) hideFromAccessibility() }
             .pointerInput(visible) { if (visible == false) awaitPointerEventScope {
                 while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
@@ -54,8 +57,15 @@ fun ContentDialog(
             Box(Modifier.weight(1f, fill = false).then(if (scrollable)
                 Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(contentPadding), content = content)
             footer?.invoke()
-            if (confirmAction != null) DialogActions(confirmAction, dismissAction, neutralAction,
-                colors, dark, material != null) { }
+            if (confirmAction != null) DialogActions(
+                actionRows = listOfNotNull(listOfNotNull(dismissAction, neutralAction, confirmAction).takeIf { it.isNotEmpty() }),
+                overflowOrder = listOfNotNull(neutralAction, confirmAction, dismissAction),
+                destructiveAction = neutralAction,
+                colors = colors,
+                dark = dark,
+                material = material != null,
+                themeTint = themeTint,
+            )
         }
     }
     }

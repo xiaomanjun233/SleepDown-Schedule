@@ -1,5 +1,6 @@
 package com.itos.coui.effect
 
+import android.annotation.SuppressLint
 import android.graphics.BlendMode
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
@@ -43,6 +44,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
+@SuppressLint("NewApi")
 data class CouiFloatingMaterial @RequiresApi(29) constructor(
     val firstColor: Color,
     val firstBlendMode: BlendMode,
@@ -162,7 +164,7 @@ private fun floatingMaterialEffect(
     shader.setFloatUniform("u_shadowArray", glow)
     shader.setFloatUniform("u_shadowShapeCtxArray", floatingShadowShapeContext(ball, glow))
     shader.setColorUniform("u_color", Color.Transparent.toArgb())
-    shader.setColorUniform("u_themeTint", material.themeTint.toArgb())
+    shader.setColorUniform("u_themeTint", resolveCouiThemeTint(material.themeTint).toArgb())
     val effect = RenderEffect.createChainEffect(
         RenderEffect.createRuntimeShaderEffect(shader, "u_originShader"), inputEffect)
     return if (foregroundComposition) effect else
@@ -232,12 +234,14 @@ internal fun Modifier.couiFloatingSurface(
     foregroundComposition: Boolean,
     beforeContent: (DrawScope.(Path) -> Unit)?,
     useMenuLightEdge: Boolean,
+    sampleDrawnSurfaces: Boolean = false,
     surface: () -> CouiFloatingSurface,
 ): Modifier {
     require(renderer.standalone)
     return floatingSurfaces(backdrop, renderer, listOf(material), listOf(shadow), listOf(shape),
         listOf(contentLayer), contourGlowEnabled, foregroundComposition,
         useMenuLightEdge = useMenuLightEdge,
+        sampleDrawnSurfaces = sampleDrawnSurfaces,
         beforeContent = beforeContent?.let { draw -> { _, path -> draw(path) } }) { listOf(surface()) }
 }
 
@@ -305,6 +309,7 @@ private fun Modifier.floatingSurfaces(
     contourGlowEnabled: Boolean,
     foregroundComposition: Boolean = false,
     useMenuLightEdge: Boolean = false,
+    sampleDrawnSurfaces: Boolean = false,
     beforeContent: (DrawScope.(Int, Path) -> Unit)? = null,
     drawOrder: List<Int>? = null,
     shadowAlpha: (() -> Float)? = null,
@@ -489,7 +494,7 @@ private fun Modifier.floatingSurfaces(
                     val material = materials[index]
                     appendPatch(materialLayers[index], node.materialRect(material.extension, verticalFusion),
                         blendMode = if (foregroundComposition) ComposeBlendMode.SrcOver else ComposeBlendMode.Src,
-                        includePrefix = !foregroundComposition) { bounds ->
+                        includePrefix = !foregroundComposition || sampleDrawnSurfaces) { bounds ->
                         trace("COUI floating.materialEffect") {
                             floatingMaterialEffect(renderer, material, materialInputs[index], index, materialSlots[index],
                                 nodes, bounds, density, contourGlowEnabled, foregroundComposition, useMenuLightEdge, verticalFusion)

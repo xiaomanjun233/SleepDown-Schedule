@@ -88,11 +88,12 @@ fun InputDialog(
     autoFocus: Boolean = true,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true),
     visible: Boolean? = null,
+    themeTint: Color = CouiTheme.materialTintFor(dark),
     onDismissFinished: (() -> Unit)? = null,
 ) {
     InputDialogFrame(modifier, value.text, { onValueChange(TextFieldValue("", TextRange.Zero)) },
         onDismissRequest, confirmAction, dark, accent, clearContentDescription, title, message, placeholder,
-        counter, counterIsError, dismissAction, placement, colors, material, backdrop, autoFocus, properties, visible, onDismissFinished) { field, style ->
+        counter, counterIsError, dismissAction, placement, colors, material, backdrop, autoFocus, properties, visible, themeTint, onDismissFinished) { field, style ->
         BasicTextField(value, onValueChange, modifier = field, singleLine = true, enabled = visible != false,
             textStyle = style, cursorBrush = SolidColor(accent))
     }
@@ -125,11 +126,12 @@ fun InputDialog(
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true),
     inputTransformation: InputTransformation? = null,
     visible: Boolean? = null,
+    themeTint: Color = CouiTheme.materialTintFor(dark),
     onDismissFinished: (() -> Unit)? = null,
 ) {
     InputDialogFrame(modifier, state.text.toString(), { state.edit { replace(0, length, "") } },
         onDismissRequest, confirmAction, dark, accent, clearContentDescription, title, message, placeholder,
-        counter, counterIsError, dismissAction, placement, colors, material, backdrop, autoFocus, properties, visible, onDismissFinished) { field, style ->
+        counter, counterIsError, dismissAction, placement, colors, material, backdrop, autoFocus, properties, visible, themeTint, onDismissFinished) { field, style ->
         BasicTextField(state = state, modifier = field, textStyle = style, cursorBrush = SolidColor(accent), enabled = visible != false,
             lineLimits = TextFieldLineLimits.SingleLine, inputTransformation = inputTransformation)
     }
@@ -158,6 +160,7 @@ private fun InputDialogFrame(
     autoFocus: Boolean,
     properties: DialogProperties,
     visible: Boolean?,
+    themeTint: Color,
     onDismissFinished: (() -> Unit)?,
     editor: @Composable (Modifier, TextStyle) -> Unit,
 ) {
@@ -168,7 +171,7 @@ private fun InputDialogFrame(
         Dialog(modifier = modifier, onDismissRequest = onDismissRequest, confirmAction = confirmAction,
             dark = dark, title = title, dismissAction = dismissAction, placement = placement,
             colors = colors, material = material, backdrop = backdrop, properties = properties, visible = visible,
-            onDismissFinished = onDismissFinished) {
+            themeTint = themeTint, onDismissFinished = onDismissFinished) {
             // SingleInput 属于 BottomAssignment：正文到 customPanel 是 4dp，不沿用普通警告的 16dp。
             if (!message.isNullOrEmpty()) DialogText(Modifier.fillMaxWidth()
                 .padding(horizontal = CouiDialogDefaults.contentPadding)

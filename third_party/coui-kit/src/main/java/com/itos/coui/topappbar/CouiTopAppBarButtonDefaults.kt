@@ -2,6 +2,7 @@ package com.itos.coui.topappbar
 
 import androidx.annotation.RequiresApi
 import android.graphics.BlendMode
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
@@ -23,12 +24,23 @@ object CouiTopAppBarButtonDefaults {
     val circleShape = CouiShape(999.dp, cornerWeight = 2f)
 
     @Composable
-    fun style(dark: Boolean = CouiTheme.isDark, search: Boolean = false): CouiToolbarStyle {
+    fun style(
+        dark: Boolean = CouiTheme.isDark,
+        search: Boolean = false,
+        themeTint: Color = CouiTheme.materialTintFor(dark),
+    ): CouiToolbarStyle {
         val density = LocalDensity.current.density
         val contour = LocalCouiContourGlowEnabled.current
         val colors = CouiTheme.colorSchemeFor(dark)
         return CouiToolbarStyle(dark, circleShape, CouiCapsuleShape,
-            material = { capsule -> material(dark, capsule, search) },
+            material = { capsule ->
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val material = systemMaterial(dark, capsule).copy(themeTint = themeTint)
+                    if (search) material else material.copy(innerGlowAlpha = material.innerGlowAlpha * .85f)
+                } else {
+                    error("Floating material requires API 29+")
+                }
+            },
             shadow = { capsule -> shadow(dark, capsule, density, contour, search) },
             contentColor = LocalCouiToolbarContentColor.current.takeOrElse { colors.onSurface },
             textStyle = CouiTheme.typography.body,
@@ -48,6 +60,7 @@ object CouiTopAppBarButtonDefaults {
         innerGlowScale = if (capsule && !dark) 1.15f else 1f,
     )
 
+    /** 延续已采用底栏混色的宿主样式。 */
     @RequiresApi(29)
     fun material(dark: Boolean, capsule: Boolean, search: Boolean = false): CouiFloatingMaterial = CouiFloatingMaterial(
         firstColor = Color(if (dark) 0x80666666 else 0xA3666666),

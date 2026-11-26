@@ -150,7 +150,7 @@ internal fun CouiMaterialSurface(
             dark = dark,
             intensity = when {
                 course -> if (dark) 0.15f else 1f
-                menu -> if (dark) 0.65f else 0.8f
+                menu -> if (dark) 0.35f else 0.8f
                 indicator -> 1f
                 navigation -> if (dark) HomeDockDarkFollowIntensity else HomeDockLightFollowIntensity
                 else -> if (dark) 0.35f else 0.45f

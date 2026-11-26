@@ -54,7 +54,7 @@ private fun actionMenuStyle(dark: Boolean, placement: CouiMenuPlacement) = CouiM
     themeTint = Color.Transparent,
     contourStyle = CouiMenuContourStyle.White,
     // OVERLAY on a dark material has almost no headroom at the stock .1 setting.
-    spotlightIntensity = if (dark) 0.45f else 0.85f,
+    spotlightIntensity = if (dark) 0.22f else 0.85f,
     spotlightBlendMode = if (dark) BlendMode.Plus else BlendMode.Overlay,
     placement = placement,
 )
@@ -108,7 +108,7 @@ internal fun GlowOverflowMenuButton(dark: Boolean, interactive: Boolean, actions
                     }, onMenuPositioned = { onBounds?.invoke(it) })
             }
             if (containerColor.isSpecified) {
-                ProvideCouiMenuBackdrop(isolateContent = false, enabled = false) { menu() }
+                ProvideCouiMenuBackdrop(null) { menu() }
             } else menu()
         }
     }

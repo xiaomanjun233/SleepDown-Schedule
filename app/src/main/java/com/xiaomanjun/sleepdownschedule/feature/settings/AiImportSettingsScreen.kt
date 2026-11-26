@@ -865,10 +865,10 @@ private fun AiCompatibleModelsEditor(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        com.itos.coui.text.Text(text = "兼容站模型列表", kind = com.itos.coui.text.CouiTextKind.PreferenceTitle)
+        com.itos.coui.text.Text(text = "兼容站模型列表", kind = com.itos.coui.text.CouiTextKind.ItemTitle)
         com.itos.coui.text.Text(
             text = "每行一个模型 ID，第一项用于新建接口的默认模型。",
-            kind = com.itos.coui.text.CouiTextKind.PreferenceSummary,
+            kind = com.itos.coui.text.CouiTextKind.ItemSummary,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         DialogCapsuleField(

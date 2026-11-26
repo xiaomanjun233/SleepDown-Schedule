@@ -25,16 +25,15 @@ import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.LocalCouiBackdrop
 import com.itos.coui.search.CouiSearchBarState
 import com.itos.coui.search.rememberCouiSearchBarState
-import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.couiTextStyle
 import com.itos.coui.text.couiWeightedTypeface
-import com.itos.coui.text.rememberCouiTextStyle
 import kotlin.math.roundToInt
 
 /**
  * 大标题与可选常驻搜索槽；省略搜索槽时，标题缩小后固定在顶栏，不淡出。
  * state 的连接须挂在实际内容滚动容器的祖先。
  * dark 只控制本顶栏，搜索槽由宿主传入相同模式或使用共同的局部主题；标题色 alpha 与动画相乘。
+ * useCouiBlur 在 Android 13 及以上选择 COUI 渐进模糊；默认使用 Compose，可由作用域覆盖。
  */
 @Composable
 fun CollapsingTopAppBar(
@@ -48,6 +47,7 @@ fun CollapsingTopAppBar(
     },
     backgroundColor: Color = Color.Unspecified,
     dark: Boolean = CouiTheme.isDark,
+    useCouiBlur: Boolean = LocalUseCouiTopAppBarBlur.current,
     searchBar: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
@@ -58,12 +58,12 @@ fun CollapsingTopAppBar(
     val searchScrollLocked = hasSearchBar && searchState.blocksHeaderScroll
     val titleColor = if (color == Color.Unspecified) CouiTheme.colorSchemeFor(dark).onSurface else color
     val titleTypeface = remember(density) { couiWeightedTypeface("sans-serif-semibold", 700) }
-    val titleStyle = if (hasSearchBar) rememberCouiTextStyle(CouiTextKind.HomeTitle) else remember(density) {
+    val titleStyle = if (hasSearchBar) CouiTopAppBarDefaults.expandedTitleTextStyle() else remember(density, titleTypeface) {
         couiTextStyle(titleTypeface, 700, with(density) { CouiCollapsingAppBarDefaults.expandedTitleSize.toPx() },
             1f, includeFontPadding = false, density = density)
     }
-    val descent = remember(titleStyle, density) { Paint().apply {
-        typeface = titleTypeface
+    val descent = remember(titleStyle, density, titleTypeface) { Paint().apply {
+        typeface = couiWeightedTypeface("sans-serif-semibold", titleStyle.fontWeight?.weight ?: 700)
         textSize = with(density) { titleStyle.fontSize.toPx() }
     }.fontMetrics.descent }
     val titleHeight = with(density) {
@@ -76,56 +76,50 @@ fun CollapsingTopAppBar(
         (if (hasSearchBar) CouiCollapsingAppBarDefaults.titleStart else CouiCollapsingAppBarDefaults.titleOnlyStart)
             .toPx().toInt().toFloat()
     }
-    val collapseDistance = titleHeight - collapsedHeight
-    fun titleOffset() = state.offsetPx.coerceIn(0f, if (hasSearchBar) titleHeight else collapseDistance)
-    fun collapseFraction(offset: Float) = (offset / collapseDistance).coerceIn(0f, 1f)
-    fun titleFraction(fraction: Float) =
-        if (hasSearchBar) fraction else CouiCollapsingAppBarDefaults.titleEasing.transform(fraction)
+    val offset = state.offsetPx.coerceIn(0f, if (hasSearchBar) titleHeight else titleHeight - collapsedHeight)
+    val f = (offset / (titleHeight - collapsedHeight)).coerceIn(0f, 1f)
+    val titleFraction = if (hasSearchBar) f else CouiCollapsingAppBarDefaults.titleEasing.transform(f)
     val collapsedScale = if (hasSearchBar) .7f else
         CouiCollapsingAppBarDefaults.collapsedTitleSize / CouiCollapsingAppBarDefaults.expandedTitleSize
+    val p = if (hasSearchBar) searchState.pageProgress.coerceIn(0f, 1f) else 0f
     SideEffect {
         state.updateRange(density, hasSearchBar, CouiCollapsingAppBarDefaults.titleOnlyHeight,
             CouiCollapsingAppBarDefaults.collapsedTitleHeight)
         state.updateSearch(searchExpanded, searchScrollLocked)
     }
     TopAppBarSurface(modifier.fillMaxWidth(), backdrop,
-        referenceBlurRadius = with(density) { CouiCollapsingAppBarDefaults.referenceBlurRadiusPx.toDp() },
+        referenceBlurRadius = with(density) { CouiTopAppBarDefaults.systemBlurRadiusPx.toDp() },
         bottomExtension = if (hasSearchBar) CouiCollapsingAppBarDefaults.searchBlurExtension
             else CouiCollapsingAppBarDefaults.titleOnlyBlurExtension,
-        gradientSpeed = 3f, gradientColor = backgroundColor, dark = dark,
+        gradientSpeed = CouiTopAppBarDefaults.systemGradientSpeed, gradientColor = backgroundColor, dark = dark,
         // 正文直接跟随已接受的滚动，标题保留弹簧跟随；模糊不能等标题追上后才补亮。
-        backgroundAlpha = {
-            if (!hasSearchBar || searchActive) 1f else state.contentOffsetPx / (30 * density.density)
-        },
-        topExtension = { with(density) { titleOffset().toDp() } }) {
+        backgroundAlpha = if (!hasSearchBar || searchActive) 1f else
+            (state.contentOffsetPx / (30 * density.density)).coerceIn(0f, 1f),
+        topExtension = { with(density) { offset.toDp() } }, useCouiBlur = useCouiBlur) {
         Layout(modifier = Modifier.statusBarsPadding(), content = {
             BasicText(title, Modifier.semantics { heading() }.graphicsLayer {
-                val fraction = collapseFraction(titleOffset())
-                val contentAlpha = if (hasSearchBar) searchState.contentAlpha else 1f
-                val progress = if (hasSearchBar) searchState.pageProgress.coerceIn(0f, 1f) else 0f
-                alpha = if (hasSearchBar) (1f - fraction) * contentAlpha else 1f
-                scaleX = (1f - (1f - collapsedScale) * titleFraction(fraction)) * (.8f + .2f * contentAlpha)
+                alpha = if (hasSearchBar) (1f - f) * searchState.contentAlpha else 1f
+                scaleX = (1f - (1f - collapsedScale) * titleFraction) *
+                    (if (hasSearchBar) .8f + .2f * searchState.contentAlpha else 1f)
                 scaleY = scaleX
-                translationY = -200f * progress
+                translationY = -200f * p
                 transformOrigin = TransformOrigin(if (layoutDirection == LayoutDirection.Rtl) 1f else 0f, 0f)
             }, style = titleStyle.copy(color = titleColor),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (searchBar != null) Box(propagateMinConstraints = true) { searchBar() }
         }) { children, constraints ->
-            val offset = titleOffset()
             val titleNode = children[0].measure(constraints.copy(minWidth = 0, minHeight = 0,
                 maxWidth = (constraints.maxWidth - 2 * start.roundToInt()).coerceAtLeast(0)))
             val search = children.getOrNull(1)?.measure(constraints.copy(minWidth = constraints.maxWidth, minHeight = 0))
             val remainingTitle = (titleHeight - offset).coerceAtLeast(if (hasSearchBar) 0f else collapsedHeight)
             val searchY = remainingTitle
             layout(constraints.maxWidth, (searchY + (search?.height ?: 0)).roundToInt()) {
-                val fraction = collapseFraction(offset)
                 val expandedY = if (hasSearchBar) titleHeight - titleBottom - titleNode.height + descent
                     else with(density) { CouiCollapsingAppBarDefaults.titleOnlyTop.toPx() }
                 val collapsedY = titleHeight - collapsedHeight +
                     (collapsedHeight - titleNode.height * (if (hasSearchBar) 1f else collapsedScale)) / 2
-                val titleY = expandedY + (collapsedY - expandedY) * titleFraction(fraction) - offset
-                titleNode.placeRelative((start - if (hasSearchBar) (8 * density.density) * fraction else 0f).roundToInt(),
+                val titleY = expandedY + (collapsedY - expandedY) * titleFraction - offset
+                titleNode.placeRelative((start - if (hasSearchBar) (8 * density.density) * f else 0f).roundToInt(),
                     titleY.roundToInt())
                 search?.placeRelative(0, searchY.roundToInt())
             }

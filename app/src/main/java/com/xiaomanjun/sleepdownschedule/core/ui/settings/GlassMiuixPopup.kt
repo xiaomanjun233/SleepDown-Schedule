@@ -25,14 +25,21 @@ import com.kyant.shapes.RoundedRectangle
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -44,11 +51,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.zIndex
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.menu.CouiMenuDefaults
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.withTransformCompensation
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
-import com.kyant.backdrop.catalog.components.liquidButtonVisualTransform
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -209,19 +217,18 @@ private fun rememberMiuixListPopupStyle(
     config: ScheduleConfigEntity,
     cornerRadius: Dp = 25.dp
 ): ListPopupVisualStyle {
-    val scope = rememberCoroutineScope()
     val dark = appUsesDarkTheme(config)
-    val radiusCapPx = with(LocalDensity.current) { 90.dp.toPx() }
-    val highlight = remember(scope, radiusCapPx, dark) {
-        InteractiveHighlight(scope, radius = { minOf(it.minDimension * 0.65f, radiusCapPx) },
-            ambientAlpha = if (dark) 0.08f else 0.025f,
-            spotAlpha = 0.20f, fallbackAlpha = 0.25f,
-            contrastHalo = if (dark) Color.Transparent else Color.Black.copy(alpha = 0.09f),
-            fadeOutAtReleasePosition = true)
-    }
-    // Kyant's observer does not consume input: Miuix continues to own selection and dismissal.
-    val visualInteraction = Modifier.liquidButtonVisualTransform(highlight)
-    val interaction = visualInteraction.then(highlight.gestureModifier)
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance
+    var surfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
+    val (spotlightInput, drawSpotlight) = rememberCouiSpotlight(
+        interactive = !superPerformance,
+        preset = SpotlightPreset.TranslucentLarge1,
+        dark = dark,
+        intensity = if (dark) 0.22f else 0.85f,
+        blendMode = if (dark) BlendMode.Plus else BlendMode.Overlay,
+        diffuse = CouiMenuDefaults.spotlightDiffuse,
+        inputTarget = { _, _ -> surfaceCoordinates },
+    )
     val rim = remember(dark) {
         BorderStroke(1.dp, Brush.verticalGradient(
             0f to Color.White.copy(alpha = if (dark) 0.38f else 0.66f),
@@ -239,13 +246,18 @@ private fun rememberMiuixListPopupStyle(
         backdrop = backdrop,
         config = config,
         blurRadius = 10.dp
-    ).then(highlight.modifier),
+    )
+        .onGloballyPositioned { surfaceCoordinates = it }
+        .drawWithContent {
+            drawSpotlight?.invoke(this)
+            drawContent()
+        },
     backgroundColor = Color.Transparent,
     cornerRadius = cornerRadius,
     itemTextStyle = MiuixTheme.textStyles.main.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
     itemVerticalPadding = 7.dp,
     itemMinHeight = 40.dp,
-    border = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance)
+    border = if (superPerformance)
         BorderStroke(1.dp, com.xiaomanjun.sleepdownschedule.glass.flatControlBorder(dark)) else rim,
     morphAnimation = true,
     slideSelection = true,
@@ -256,8 +268,8 @@ private fun rememberMiuixListPopupStyle(
     shadowElevation = if (dark) 16.dp else 36.dp,
     ambientShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0.42f),
     spotShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0.22f),
-    interactionModifier = interaction,
-    suspendedInteractionModifier = visualInteraction
+    interactionModifier = spotlightInput,
+    suspendedInteractionModifier = Modifier
     )
 }
 

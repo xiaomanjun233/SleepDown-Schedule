@@ -3,7 +3,7 @@ package com.kyant.backdrop.internal
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -28,7 +28,9 @@ internal class ShapeProvider(
 
     private var _shape: Shape? = null
     private var _bounds: Rect? = null
-    private var _outline: State<Outline>? = null
+    private var _outline: Outline? = null
+    private var _outlineDeps: List<Pair<State<*>, Any?>> = emptyList()
+    private var _outlineUncacheable: Boolean = false
     private var _size: Size = Size.Unspecified
     private var _layoutDirection: LayoutDirection? = null
     private var _density: Float? = null
@@ -53,14 +55,27 @@ internal class ShapeProvider(
                 _shape = shape
                 _bounds = bounds
                 _outline = null
+                _outlineDeps = emptyList()
+                _outlineUncacheable = false
             }
-            if (_outline == null || _size != size || _layoutDirection != layoutDirection || _density != density.density) {
+            val cacheValid = _outline != null &&
+                !_outlineUncacheable &&
+                _size == size &&
+                _layoutDirection == layoutDirection &&
+                _density == density.density &&
+                _outlineDeps.all { (state, previous) -> state.value == previous }
+            if (!cacheValid) {
                 _size = size
                 _layoutDirection = layoutDirection
                 _density = density.density
-                // A stable Shape may read animation state itself. Observe that state even when
-                // host size and Shape identity stay fixed; static outlines remain cached.
-                _outline = derivedStateOf {
+                // Observe reads without derivedStateOf: evaluating a new DerivedSnapshotState calls
+                // Snapshot.notifyObjectsInitialized(), which can flush pending SnapshotStateObserver
+                // callbacks re-entrantly while NodeCoordinator.graphicsLayerScope is in flight.
+                var observed: MutableList<Any>? = null
+                val computed = Snapshot.observe(readObserver = { obj ->
+                    val list = observed ?: ArrayList<Any>(2).also { observed = it }
+                    if (list.none { it === obj }) list.add(obj)
+                }) {
                     if (bounds == null) {
                         shape.createOutline(size, layoutDirection, density)
                     } else {
@@ -71,9 +86,26 @@ internal class ShapeProvider(
                         })
                     }
                 }
+                Snapshot.withoutReadObservation {
+                    val reads = observed
+                    if (reads == null) {
+                        _outlineDeps = emptyList()
+                        _outlineUncacheable = false
+                    } else if (reads.all { it is State<*> }) {
+                        _outlineDeps = reads.map { obj ->
+                            val state = obj as State<*>
+                            state to state.value
+                        }
+                        _outlineUncacheable = false
+                    } else {
+                        _outlineDeps = emptyList()
+                        _outlineUncacheable = true
+                    }
+                }
+                _outline = computed
             }
 
-            return _outline!!.value
+            return _outline!!
         }
     }
 }

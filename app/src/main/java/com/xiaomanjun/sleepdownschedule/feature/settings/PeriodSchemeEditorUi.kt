@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.sheet.BottomSheet
 import com.itos.coui.sheet.CouiSheetDefaults
-import com.itos.coui.sheet.ModalBottomSheet
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
@@ -282,21 +282,24 @@ internal fun PeriodSchemeEditor(
         val sheetMaterial = if (Build.VERSION.SDK_INT >= 33 && windowBackdrop != null &&
             LocalCouiMaterialEnabled.current && !LocalCouiLiquidMaterial.current
         ) CouiSheetDefaults.material(dark) else null
-        ModalBottomSheet(
-            visible = sheetVisible,
+        val sheetVisibleState = remember { mutableStateOf(sheetVisible) }
+        SideEffect { if (sheetVisibleState.value != sheetVisible) sheetVisibleState.value = sheetVisible }
+        BottomSheet(
+            visible = sheetVisibleState,
             onDismissRequest = ::requestExit,
             onDismissFinished = onEditorFinished,
             onShowFinished = { editorReady = true },
-            title = "编辑作息",
             dismissDescription = "关闭编辑作息",
             dark = dark,
             draggable = false,
             dismissOnClickOutside = false,
             showDragHandle = false,
+            scrollableContent = false,
             contentDrawsBehindNavigationBar = true,
             colors = CouiSheetDefaults.colors(dark).copy(surface = pageColor),
             material = sheetMaterial,
             backdrop = windowBackdrop,
+            themeTint = Color.Transparent,
             isolateContent = false,
         ) {
             val navigationInset = with(density) {

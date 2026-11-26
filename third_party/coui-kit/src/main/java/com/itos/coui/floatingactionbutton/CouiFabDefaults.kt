@@ -40,6 +40,10 @@ object CouiFabDefaults {
             innerGlowAlpha = 0.3f,
         )
 
+    @RequiresApi(29)
+    internal fun themeMaterial(accent: Color, dark: Boolean, extension: Int = 0): CouiFloatingMaterial =
+        material(accent.copy(alpha = (if (dark) 230f else 229f) / 255f), dark, extension)
+
     /** SleepDown 可选半透明强调表面；不改动 Demo 的默认有色 FAB。 */
     @RequiresApi(29)
     fun translucentMaterial(color: Color, dark: Boolean, extension: Int = 0): CouiFloatingMaterial =

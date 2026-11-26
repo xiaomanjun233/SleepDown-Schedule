@@ -456,7 +456,11 @@ class CouiMigrationUiTest {
         compose.onNode(hasText("29") and isSelected()).assertExists()
         compose.runOnIdle { year.intValue = 2023 }
         compose.onNode(hasText("28") and isSelected()).assertExists()
-        val next = org.robolectric.RuntimeEnvironment.getApplication().getString(
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val chinese = android.content.res.Configuration(app.resources.configuration).apply {
+            setLocale(java.util.Locale.SIMPLIFIED_CHINESE)
+        }
+        val next = app.createConfigurationContext(chinese).getString(
             com.itos.coui.R.string.coui_picker_calendar_next_month)
         compose.onNodeWithContentDescription(next).performClick()
         compose.runOnIdle { assertEquals(0, changes) }

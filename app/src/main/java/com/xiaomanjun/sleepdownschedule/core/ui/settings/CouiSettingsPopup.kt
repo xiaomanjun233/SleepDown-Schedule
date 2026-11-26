@@ -42,7 +42,7 @@ internal fun CouiSettingsDropdownPreference(
     }
     val trigger: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = items.getOrNull(selectedIndex).orEmpty(), kind = CouiTextKind.PreferenceValue,
+            Text(text = items.getOrNull(selectedIndex).orEmpty(), kind = CouiTextKind.ItemValue,
                 color = CouiTheme.colorScheme.onSurfaceVariant, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(max = 160.dp))
@@ -66,11 +66,11 @@ internal fun CouiSettingsDropdownPreference(
                         onSelected = onSelected, collapseContent = trigger)
                 }
             }, summary = summary?.takeIf { it.isNotBlank() }?.let { {
-                Text(text = it, kind = CouiTextKind.PreferenceSummary,
+                Text(text = it, kind = CouiTextKind.ItemSummary,
                     color = CouiTheme.colorScheme.onSurfaceVariant)
             } }) {
             Row {
-                Text(text = title, kind = CouiTextKind.PreferenceTitle, modifier = Modifier.weight(1f, false))
+                Text(text = title, kind = CouiTextKind.ItemTitle, modifier = Modifier.weight(1f, false))
                 badge?.let { PreferenceBadge(it) }
             }
         }
