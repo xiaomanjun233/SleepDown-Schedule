@@ -51,7 +51,6 @@ class AboutSettingsUiTest {
     @Test fun aboutShowsGitHubRowsAndSoftwareUpdateShowsBundledNotesAndImmediateMenu() {
         val config = defaultConfig().copy(darkMode = true, followSystemDarkMode = false)
         var notesOpens = 0
-        var welcomeReplays = 0
         var pickedPage: SettingsPage? = null
         RuntimeEnvironment.getApplication().applicationInfo.nonLocalizedLabel = "SleepDown课程表"
         compose.setContent {
@@ -73,7 +72,7 @@ class AboutSettingsUiTest {
                             { SoftwareUpdateToolbarButton(CouiIcons.Back, "返回", back) }
                         } else null,
                         topBarActions = { source ->
-                            if (page == SettingsPage.SoftwareUpdate) SoftwareUpdateMenu(source, onReplayWelcome = { welcomeReplays++ }) {
+                            if (page == SettingsPage.SoftwareUpdate) SoftwareUpdateMenu(source) {
                                 pickedPage = it
                                 page = it
                             }
@@ -131,15 +130,11 @@ class AboutSettingsUiTest {
         compose.onNodeWithText("历史日志").assertDoesNotExist()
         val more = compose.onNodeWithContentDescription("更多选项")
         more.performClick()
-        val highlightsMenuItem = compose.onNodeWithText("查看亮点功能").assertIsDisplayed()
-        val historyMenuItem = compose.onNodeWithText("历史日志").assertIsDisplayed()
-        assertTrue(highlightsMenuItem.fetchSemanticsNode().boundsInRoot.top < historyMenuItem.fetchSemanticsNode().boundsInRoot.top)
-        assertTrue(historyMenuItem.fetchSemanticsNode().boundsInRoot.width < 196f * density)
-        highlightsMenuItem.performClick()
-        compose.runOnIdle { assertEquals(1, welcomeReplays) }
-        highlightsMenuItem.assertDoesNotExist()
-        more.performClick()
+        compose.onNodeWithText("查看亮点功能").assertDoesNotExist()
         val autoUpdateItem = compose.onNodeWithText("自动更新设置").assertIsDisplayed()
+        val historyMenuItem = compose.onNodeWithText("历史日志").assertIsDisplayed()
+        assertTrue(autoUpdateItem.fetchSemanticsNode().boundsInRoot.top < historyMenuItem.fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(historyMenuItem.fetchSemanticsNode().boundsInRoot.width < 196f * density)
         compose.mainClock.autoAdvance = false
         try {
             autoUpdateItem.performClick()
@@ -152,6 +147,9 @@ class AboutSettingsUiTest {
         compose.onNodeWithContentDescription("返回").performClick()
         more.performClick()
         compose.onNodeWithText("历史日志").performClick()
+        compose.onNodeWithText("新增首次使用的多步引导流程", substring = true).assertExists()
+        compose.onNodeWithText("2.0.5").performClick()
+        compose.onNodeWithText("2.0.4").performClick()
         compose.onNodeWithText("新增周课表重叠课程堆叠展示与展开预览", substring = true).assertExists()
         compose.onNodeWithText("2.0.4").performClick()
         compose.onNodeWithText("2.0.3").performClick()

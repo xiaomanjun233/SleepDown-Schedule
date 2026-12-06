@@ -37,6 +37,7 @@ import com.itos.coui.layout.CouiPageDefaults
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsBasicComponent
 
 private val changelogReleaseDates = mapOf(
+    "2.0.5" to "2026-12-06",
     "2.0.4" to "2026-11-25",
     "2.0.3" to "2026-11-21",
     "2.0.2" to "2026-11-19",
