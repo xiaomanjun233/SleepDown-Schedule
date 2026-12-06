@@ -69,7 +69,7 @@
 
 ## 界面预览
 
-> 以下截图均来自 **SleepDown 2.0.5**（Pixel 10 Pro，默认凝光视效、无第三方壁纸）：
+> 以下截图均来自 **SleepDown 2.0.5.1**（Pixel 10 Pro，默认凝光视效、无第三方壁纸）：
 
 <table>
   <tr>
@@ -122,7 +122,7 @@
 ## 版本与下载
 
 * **包名（applicationId）**：`com.xiaomanjun.sleepdownschedule`（最低支持 Android 8.0 / API 26，目标 SDK 36）
-* **当前主线版本**：**`2.0.5`**（`versionCode 41`），唯一持续开发分支为 `main`
+* **当前主线版本**：**`2.0.5.1`**（`versionCode 42`），唯一持续开发分支为 `main`
 * **官方下载渠道**：[GitHub Releases](https://github.com/xiaomanjun233/SleepDown-Schedule/releases) · [Gitee 发行版](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases) · [官方网站](https://sleepdownschedule.cn)
 * **发行渠道说明**：`github` 渠道包含按设备出现的厂商实验通知入口与金标联盟 `SharedViewKit` 动画；`store` 渠道关闭相应实验入口。详细版本规则见 [版本基线](docs/RELEASE_MODEL.md)。
 

@@ -1,5 +1,11 @@
 # 当前工作交接
 
+## 2026-12-06 v2.0.5 撤包、浅色弹窗双层框修复与 v2.0.5.1 双平台正式补发
+
+- **撤包记录**：`v2.0.5` 发布后真机发现浅色模式下拉菜单（如「AI 设置 → 思考强度」）外圈多出一层大白框，已立即撤回双平台 `v2.0.5`（GitHub 删除附件并转草稿，Gitee 删除 Release，`latest` 立即回退 `v2.0.4`，保留原标签）。
+- **根因与修复**（[GlassMiuixPopup.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt)）：原 `lightSoftShadow` 挂在 `interactionModifier` 上，落到 Miuix `PopupMorphLayout` 外层留白容器（比 `panel()` 四边各多 `PopupMorphShadowPadding`），与内层面板叠出双层框。已移除外层阴影，改回由 Miuix 自身的 `PopupPanelOutline(panel())` 渲染浅色 `24.dp` 冷中性软阴影与 `1.dp` 细描边，并在 Pixel 10 Pro 模拟器实拍「思考强度」与「服务商」浅色弹窗核验通过。
+- **v2.0.5.1 补发**：用户确认以 `2.0.5.1`（`versionCode 42`）在 GitHub 与 Gitee 双平台正式补发（确保短时间内安装过旧 `2.0.5` 的客户端也能自动收到更新）。
+
 ## 2026-12-06 v2.0.5 双平台发布收口（切页甩尾原曲线修复、无壁纸凝光课卡快路径、设置文案润色与 README 焕新）
 
 - **用户已授权动作**：预览并确认 `v2.0.5` 更新日志后，明确要求「先打包给我看看」验证无误后「发布双平台吧」（覆盖 GitHub 与 Gitee 同步发布 `v2.0.5`、`README.md` 更新及 `main` 同步）。

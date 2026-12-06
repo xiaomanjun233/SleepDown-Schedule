@@ -15,11 +15,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.sleepDownPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalCenteredDialogRenderInRootScaffold
 import android.os.Build
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
@@ -36,26 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.graphics.shadow.ShadowContext
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -299,45 +288,6 @@ private fun rememberMiuixListPopupStyle(
             ))
         }
     }
-    val lightShadowAlpha = animateFloatAsState(
-        targetValue = if (!dark && expanded) 1f else 0f,
-        animationSpec = tween(durationMillis = if (expanded) 180 else 90),
-        label = "popup-light-soft-shadow"
-    )
-    // Draw a two-layer exterior soft drop shadow clipped with ClipOp.Difference so light popups
-    // lift comfortably off pure white surfaces without muddying the translucent glass interior.
-    val lightSoftShadow = if (!dark) {
-        val shadowShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-        remember(shadowShape, lightShadowAlpha) {
-            val ambientShadow = Shadow(
-                radius = 28.dp,
-                color = Color(0xFF0E1726).copy(alpha = 0.15f),
-                offset = DpOffset(0.dp, 8.dp),
-            )
-            val contactShadow = Shadow(
-                radius = 8.dp,
-                color = Color(0xFF0E1726).copy(alpha = 0.08f),
-                offset = DpOffset(0.dp, 2.dp),
-            )
-            Modifier.drawWithCache {
-                val context = ShadowContext()
-                val ambientPainter = context.createDropShadowPainter(shadowShape, ambientShadow)
-                val contactPainter = context.createDropShadowPainter(shadowShape, contactShadow)
-                val outline = Path().apply {
-                    addOutline(shadowShape.createOutline(size, layoutDirection, this@drawWithCache))
-                }
-                onDrawBehind {
-                    val a = lightShadowAlpha.value
-                    if (a > 0.005f) {
-                        clipPath(outline, ClipOp.Difference) {
-                            with(ambientPainter) { draw(size, alpha = a) }
-                            with(contactPainter) { draw(size, alpha = a) }
-                        }
-                    }
-                }
-            }
-        }
-    } else Modifier
     return ListPopupVisualStyle(
     // Independent size/origin tracks follow Nexio's current popup motion. Sampling remains
     // in the stationary canvas, with our own material and neutral interaction feedback.
@@ -363,13 +313,14 @@ private fun rememberMiuixListPopupStyle(
     slideSelection = true,
     dimBackground = false,
     holdAnchor = true,
-    // Light mode uses the exterior ClipOp.Difference soft drop shadow above so HWUI's elevation
-    // shadow never darkens the translucent glass interior.
-    shadowElevation = if (dark) 16.dp else 0.dp,
-    ambientShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0f),
-    spotShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0f),
-    interactionModifier = touchTransform.then(lightSoftShadow).then(touchInput).then(spotlightInput),
-    suspendedInteractionModifier = touchTransform.then(lightSoftShadow),
+    // Keep shadow on Miuix's morphing PopupPanelOutline(panel()) rather than interactionModifier
+    // (which wraps the oversized PopupMorphShadowPadding container). In light mode, a comfortable
+    // 24dp elevation with cool-neutral tint separates the popup cleanly from white cards.
+    shadowElevation = if (dark) 16.dp else 24.dp,
+    ambientShadowColor = if (dark) Color.Black.copy(alpha = 0.125f) else Color(0xFF0E1726).copy(alpha = 0.72f),
+    spotShadowColor = if (dark) Color.Black.copy(alpha = 0.125f) else Color(0xFF0E1726).copy(alpha = 0.68f),
+    interactionModifier = touchTransform.then(touchInput).then(spotlightInput),
+    suspendedInteractionModifier = touchTransform,
     expandHintIcon = CouiIcons.Popup,
     expandHintIconSize = DpSize(14.dp, 24.dp),
     expandHintIconColor = Color(if (dark) 0x4DFFFFFF else 0x42000000),
