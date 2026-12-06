@@ -65,12 +65,12 @@ class CouiSettingsCompatibilityTest {
                             it.checkboxAccent == accent && it.menuCheckboxAccent == accent
                     }
                 Scaffold(topBar = {
-                    TopAppBar(title = { Text(text = "设置", kind = CouiTextKind.Toolbar) })
+                    TopAppBar(title = { Text(text = "设置", kind = CouiTextKind.TopBar) })
                 }) { padding ->
                     Column(Modifier.padding(padding)) {
                         Group {
                             Item(onClick = { clicks++ }) {
-                                Text(text = "通用设置", kind = CouiTextKind.PreferenceTitle)
+                                Text(text = "通用设置", kind = CouiTextKind.ItemTitle)
                             }
                         }
                     }
@@ -122,10 +122,10 @@ class CouiSettingsCompatibilityTest {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).testTag("upstream-pane")) {
                         Group(title = "参考分组") {
-                            Item { Text(text = "参考选项", kind = CouiTextKind.PreferenceTitle) }
+                            Item { Text(text = "参考选项", kind = CouiTextKind.ItemTitle) }
                         }
                         Group {
-                            Item { Text(text = "参考第二项", kind = CouiTextKind.PreferenceTitle) }
+                            Item { Text(text = "参考第二项", kind = CouiTextKind.ItemTitle) }
                         }
                     }
                     Box(Modifier.weight(1f).testTag("adapter-pane")) {

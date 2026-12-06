@@ -20,7 +20,8 @@ class LiveUpdatePayloadCodecTest {
         chipTextMode = LiveUpdateChipTextMode.COUNTDOWN,
         segments = listOf(LiveUpdateSegment(1000, 2000), LiveUpdateSegment(3000, 4000)),
         duringClassEnabled = true, breakStatusEnabled = false, expiresAtMillis = 9000,
-        tomorrowCourseCount = 2
+        tomorrowCourseCount = 2,
+        tomorrowFirstCourseName = "高等数学"
     )
 
     private fun prefs() = RuntimeEnvironment.getApplication().getSharedPreferences(
@@ -39,7 +40,8 @@ class LiveUpdatePayloadCodecTest {
             "live_update_mute_until" to payload.muteUntil, "live_update_chip_mode" to "COUNTDOWN",
             "live_update_segments" to "1000:2000;3000:4000", "live_update_during_class" to true,
             "live_update_break_status" to false, "live_update_expires_at" to 9000L,
-            "live_update_tomorrow_count" to 2, "reminder_event" to "course"
+            "live_update_tomorrow_count" to 2, "live_update_tomorrow_first_course_name" to "高等数学",
+            "reminder_event" to "course"
         )
         val extras = intent.extras!!
         assertEquals(expected.keys, extras.keySet())
@@ -57,7 +59,7 @@ class LiveUpdatePayloadCodecTest {
             .putExtra("live_update_segments", "1000:2000;3000:4000").putExtra("live_update_during_class", true)
             .putExtra("live_update_break_status", false).putExtra("live_update_expires_at", 9000L)
             .putExtra("live_update_tomorrow_count", 2)
-        assertEquals(payload, NotificationScheduler.payloadFromIntent(intent))
+        assertEquals(payload.copy(tomorrowFirstCourseName = null), NotificationScheduler.payloadFromIntent(intent))
     }
 
     @Test fun oldAlarmAliasesAndTheirDefaultsRemainReadable() {
@@ -109,7 +111,8 @@ class LiveUpdatePayloadCodecTest {
             "location" to payload.location, "actions" to false, "mute_key" to payload.muteKey,
             "mute_until" to payload.muteUntil, "chip_mode" to "COUNTDOWN",
             "segments" to "1000:2000;3000:4000", "during_class" to true, "break_status" to false,
-            "expires_at" to 9000L, "tomorrow_count" to 2, "unrelated" to "retained"
+            "expires_at" to 9000L, "tomorrow_count" to 2, "tomorrow_first_course_name" to "高等数学",
+            "unrelated" to "retained"
         )
         assertEquals(expected, prefs.all)
         assertEquals(payload, LiveUpdatePayloadCodec.restorePayload(prefs))

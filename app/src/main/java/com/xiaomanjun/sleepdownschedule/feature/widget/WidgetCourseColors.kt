@@ -45,7 +45,6 @@ internal object WidgetCourseColors {
         val key = listOf(
             state.config.id,
             state.config.wallpaperUri,
-            state.config.defaultWallpaperStyle,
             state.config.courseCardColorMode,
             state.config.cardColorArgb,
             state.config.courseCardPalette,
@@ -54,8 +53,7 @@ internal object WidgetCourseColors {
         ).joinToString("|")
         synchronized(cache) { cache[key]?.let { return it } }
 
-        val explicitNoWallpaper = state.config.wallpaperUri.isNullOrBlank() &&
-            state.config.defaultWallpaperStyle == DefaultWallpaperStyle.NONE
+        val explicitNoWallpaper = state.config.wallpaperUri.isNullOrBlank()
         val needsWallpaperPalette = state.config.courseCardColorMode == CourseCardColorMode.COLORFUL &&
             decodeCourseCardPalette(state.config.courseCardPalette).isEmpty() &&
             !explicitNoWallpaper

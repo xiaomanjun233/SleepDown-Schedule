@@ -80,7 +80,7 @@ class CouiMetaballRenderer {
  * CONIC 参数转换见 MetaBallBlurDrawable.MetaBall.toBallParams: corner * 1.5,
  * weight = 8 * 1.1 / (3 * 1.1 + 3)。背景不做图像模糊。
  */
-private const val CouiMetaballShaderSource = """
+internal const val CouiMetaballShaderSource = """
 uniform float4 cardRect;
 uniform float4 actionRect;
 uniform float2 corners;

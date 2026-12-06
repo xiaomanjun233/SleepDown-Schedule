@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.itos.coui.motion.rememberCouiTouchMotion
-import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeSurfaceTouch
@@ -24,7 +23,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeSurfaceTouch
 @RequiresApi(34)
 @Composable
 internal fun CouiHomeMenuSurface(request: NativeMenuSurfaceRequest, content: @Composable () -> Unit): Boolean {
-    if (request.surface.backdrop == null || AppMaterialPreferences.isSuperPerformance) return false
+    if (request.surface.backdrop == null) return false
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var touch by remember { mutableStateOf(NativeSurfaceTouch(Offset.Unspecified, false)) }
     val source = request.touchSource

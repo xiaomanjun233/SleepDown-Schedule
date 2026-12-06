@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.experimental
 
+import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayload
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateSegment
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
@@ -47,6 +48,22 @@ class XiaomiSuperIslandTest {
         assertEquals("教学楼 A101", island.getJSONObject("textInfo").getString("title"))
         assertEquals(start, root.getJSONObject("hintInfo").getJSONObject("timerInfo")
             .getLong("timerWhen"))
+    }
+
+    @Test fun tomorrowIslandOmitsTheLocationRowWithoutAStructuredLocation() {
+        val tomorrow = course.copy(kind = LiveUpdateKind.TOMORROW, name = "明天有1门课", timeText = "08:00开始")
+        val withoutLocation = tomorrow.copy(tomorrowFirstCourseName = "高等数学", location = "")
+        val oldAlarm = tomorrow.copy(location = "第一节：高等数学 · 教学楼 A101")
+        for (payload in listOf(withoutLocation, oldAlarm)) {
+            val fields = JSONObject(XiaomiSuperIsland.parameters(payload, payload.statusAt(start), "明日课程", start))
+                .getJSONObject("param_v2")
+            val island = fields.getJSONObject("param_island").getJSONObject("bigIslandArea")
+            assertEquals("08:00开始", island.getJSONObject("textInfo").getString("title"))
+            val hint = fields.getJSONObject("hintInfo")
+            assertEquals("", hint.getString("subContent"))
+            assertEquals("", hint.getString("subTitle"))
+            assertTrue(fields.getJSONObject("baseInfo").getString("content").contains("第一节：高等数学"))
+        }
     }
 
     @Test fun classStartCreatesNativeCountdownEvenWithoutPreClassIsland() {

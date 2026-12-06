@@ -60,6 +60,7 @@ internal class LiveTransitionSourceView(
     private var drawingDensity: Density,
     private var direction: LayoutDirection,
     private val cornerRadiusPx: Float? = null,
+    initialCropLeft: Float = 0f,
 ) : View(activity) {
     private val scope = CanvasDrawScope()
     private val softwarePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -73,7 +74,7 @@ internal class LiveTransitionSourceView(
             !BuildConfig.SLEEPDOWN_SHARED_VIEW_KIT_DISABLED_FOR_BUILD &&
             runCatching { PlatformSharedViewKitApi.supportedProtocol() > 0 }.getOrDefault(false)
     }
-    private var cropLeft = 0f
+    private var cropLeft = initialCropLeft
     private var renderButton = true
     private var nativeVisible by mutableStateOf(true)
     var hiddenForLegacyMorph by mutableStateOf(false)
@@ -145,6 +146,7 @@ internal class LiveTransitionSourceView(
         if (cropLeft == left) return
         cropLeft = left
         invalidate()
+        if (isAttachedToWindow) postInvalidateOnAnimation()
     }
 
     fun captureBeforePress(window: Window) {
@@ -304,7 +306,10 @@ internal fun View.isTransitionReturnTarget(activity: Activity): Boolean {
     val root = rootView
     var node = this
     while (node !== root) {
-        if (node.visibility != View.VISIBLE) return false
+        // SharedViewKit may temporarily hide its registered View. The live button's
+        // presentation flag above already handles the disappearance of the actual control.
+        val heldByKit = node === this && this is LiveTransitionSourceView && node.visibility == View.INVISIBLE
+        if (node.visibility != View.VISIBLE && !heldByKit) return false
         node = node.parent as? View ?: return false
     }
     return true

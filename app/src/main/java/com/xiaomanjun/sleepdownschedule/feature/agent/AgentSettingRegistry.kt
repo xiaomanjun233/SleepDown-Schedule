@@ -50,7 +50,6 @@ object AgentSettingRegistry {
         AgentSettingDefinition("HIDE_FROM_RECENTS", "从最近任务隐藏", "true/false", "GENERAL"),
         AgentSettingDefinition("AUTO_CHECK_UPDATES", "自动检查应用更新", "true/false", "DOWNLOAD"),
         AgentSettingDefinition("HOME_TEXT_STYLE", "首页文字明暗", "LIGHT/DARK", "PERSONALIZATION"),
-        AgentSettingDefinition("DEFAULT_WALLPAPER_STYLE", "默认壁纸样式", "KANBAN/NONE", "PERSONALIZATION"),
         AgentSettingDefinition("DEFAULT_HOME_MODE", "首页默认日视图或周视图", "DAY/WEEK", "GENERAL"),
         AgentSettingDefinition("DOCK_ALIGNMENT", "底部 Dock 对齐", "LEFT/CENTER/RIGHT", "GENERAL"),
         AgentSettingDefinition("WALLPAPER_BLUR_PERCENT", "首页壁纸模糊", "0..100百分比", "PERSONALIZATION"),
@@ -169,7 +168,6 @@ object AgentSettingRegistry {
         "HIDE_FROM_RECENTS" to config.hideFromRecents.toString(),
         "AUTO_CHECK_UPDATES" to config.autoCheckUpdates.toString(),
         "HOME_TEXT_STYLE" to if (config.homeTextLight) "LIGHT" else "DARK",
-        "DEFAULT_WALLPAPER_STYLE" to config.defaultWallpaperStyle.name,
         "DEFAULT_HOME_MODE" to config.defaultHomeMode.name,
         "DOCK_ALIGNMENT" to config.dockAlignment.name,
         "WALLPAPER_BLUR_PERCENT" to wallpaperBlurPercent(config.wallpaperBlur).toInt().toString(),
@@ -251,7 +249,6 @@ object AgentSettingRegistry {
             }
             "NOTIFICATION_MODE" -> raw.uppercase().takeIf { it in setOf("STANDARD", "LIVE_UPDATE") }
             "HOME_TEXT_STYLE" -> raw.uppercase().takeIf { it in setOf("LIGHT", "DARK") }
-            "DEFAULT_WALLPAPER_STYLE" -> raw.uppercase().takeIf { it in setOf("KANBAN", "NONE") }
             "DEFAULT_HOME_MODE" -> raw.uppercase().takeIf { it in setOf("DAY", "WEEK") }
             "DOCK_ALIGNMENT" -> raw.uppercase().takeIf { it in setOf("LEFT", "CENTER", "RIGHT") }
             else -> raw.uppercase().takeIf { it in setOf("TRUE", "FALSE") }
@@ -320,7 +317,6 @@ object AgentSettingRegistry {
         "HIDE_FROM_RECENTS" -> value.agentBoolean()?.let { config.copy(hideFromRecents = it) }
         "AUTO_CHECK_UPDATES" -> value.agentBoolean()?.let { config.copy(autoCheckUpdates = it) }
         "HOME_TEXT_STYLE" -> value?.let { config.copy(homeTextLight = it == "LIGHT") }
-        "DEFAULT_WALLPAPER_STYLE" -> enumValueOrNull<DefaultWallpaperStyle>(value)?.let { config.copy(defaultWallpaperStyle = it) }
         "DEFAULT_HOME_MODE" -> enumValueOrNull<HomeStartMode>(value)?.let { config.copy(defaultHomeMode = it) }
         "DOCK_ALIGNMENT" -> enumValueOrNull<DockAlignment>(value)?.let { config.copy(dockAlignment = it) }
         "WALLPAPER_BLUR_PERCENT" -> value?.toFloatOrNull()?.let { config.copy(wallpaperBlur = wallpaperBlurDp(it)) }
@@ -435,7 +431,7 @@ object AgentSettingRegistry {
                 true
             }
             "DAY_AGENT_WEATHER" -> {
-                DayAgentPreferences.saveOptions(context, DayAgentPreferences.isDailyAiEnabled(context), enabled)
+                DayAgentPreferences.setWeatherEnabled(context, enabled)
                 true
             }
             "DAY_AGENT_MEMORY_ENABLED" -> {

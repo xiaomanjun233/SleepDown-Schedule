@@ -10,39 +10,34 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.compactWeekdaySelectionLabel
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorHasOccurrence
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorOccurrenceLabel
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorScopeDescription
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorSingleDestinationWeek
 
 @Composable
 fun ApplyCourseEditDialog(
-    original: CourseEntity,
-    edited: CourseEntity,
-    backdrop: Backdrop?,
+    courseName: String,
+    weekdays: List<Int>,
     config: ScheduleConfigEntity,
+    targetWeek: Int,
+    destinationWeek: Int?,
     onSingle: () -> Unit,
     onAll: () -> Unit,
-    onCancel: () -> Unit,
-    targetWeek: Int = effectiveCurrentWeek(config),
-    originals: List<CourseEntity> = listOf(original),
-    editedCourses: List<CourseEntity> = listOf(edited),
-    singleAllowed: Boolean = courseEditorHasOccurrence(original, targetWeek)
+    onCancel: () -> Unit
 ) {
+    val weekLabel = when (destinationWeek) {
+        null -> ""
+        targetWeek -> "第${targetWeek}周 · "
+        else -> "第${targetWeek}周 → 第${destinationWeek}周 · "
+    }
     LiquidAlertDialog(
         title = "应用修改",
-        message = buildString {
-            append("“${original.name}”\n")
-            if (singleAllowed) {
-                val destination = courseEditorSingleDestinationWeek(original, edited, targetWeek) ?: targetWeek
-                append("仅本次：${courseEditorOccurrenceLabel(original, targetWeek, config)}\n")
-                append("改为：${courseEditorOccurrenceLabel(edited, destination, config)}。其他周次保持原安排。\n\n")
-            }
-            append("应用全部将修改以下原排课：\n${courseEditorScopeDescription(originals, config)}")
-            append("\n\n保存后的排课：\n${courseEditorScopeDescription(editedCourses, config)}")
-        },
+        message = "“$courseName”\n$weekLabel${compactWeekdaySelectionLabel(weekdays)}",
         actions = buildList {
-            if (singleAllowed) add(LiquidAlertAction("仅本次", LiquidAlertActionStyle.Primary, onClick = onSingle))
+            if (destinationWeek != null) {
+                val label = if (destinationWeek == targetWeek) "仅本周" else "仅本次"
+                add(LiquidAlertAction(label, LiquidAlertActionStyle.Primary, onClick = onSingle))
+            }
             add(LiquidAlertAction("应用全部", LiquidAlertActionStyle.Secondary, onClick = onAll))
             add(LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onCancel))
         },
@@ -84,21 +79,19 @@ fun ApplyCourseDeleteDialog(
     onSingle: () -> Unit,
     onAll: () -> Unit,
     onCancel: () -> Unit,
-    targetWeek: Int = effectiveCurrentWeek(config),
-    courses: List<CourseEntity> = listOf(course)
+    targetWeek: Int = effectiveCurrentWeek(config)
 ) {
+    val singleAllowed = courseEditorHasOccurrence(course, targetWeek)
     LiquidAlertDialog(
         title = "删除课程",
-        message = buildString {
-            append("“${course.name}”\n")
-            if (courseEditorHasOccurrence(course, targetWeek)) {
-                append("仅本次：${courseEditorOccurrenceLabel(course, targetWeek, config)}。\n\n")
-            }
-            append("删除全部将删除以下排课：\n${courseEditorScopeDescription(courses, config)}")
+        message = if (singleAllowed) {
+            "“${course.name}”\n本次：${courseEditorOccurrenceLabel(course, targetWeek, config)}"
+        } else {
+            "将删除“${course.name}”的全部排课。"
         },
         actions = buildList {
-            if (courseEditorHasOccurrence(course, targetWeek)) {
-                add(LiquidAlertAction("仅删除本次", LiquidAlertActionStyle.Destructive, onClick = onSingle))
+            if (singleAllowed) {
+                add(LiquidAlertAction("删除本次", LiquidAlertActionStyle.Destructive, onClick = onSingle))
             }
             add(LiquidAlertAction("删除全部", LiquidAlertActionStyle.Destructive, onClick = onAll))
             add(LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onCancel))

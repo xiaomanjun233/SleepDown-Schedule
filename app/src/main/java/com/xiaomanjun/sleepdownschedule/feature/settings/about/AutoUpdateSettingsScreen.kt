@@ -33,7 +33,7 @@ internal fun AutoUpdateSettingsScreen(
             SettingsGroup(backdrop, config) {
                 SettingsToggleRow(
                     title = "自动检查更新",
-                    subtitle = "每天首次打开应用时检查 Gitee 上的新版本",
+                    subtitle = "每天首次打开应用时自动检查新版本",
                     checked = automaticCheck,
                     backdrop = backdrop,
                     onCheckedChange = {
@@ -44,8 +44,8 @@ internal fun AutoUpdateSettingsScreen(
                 SettingsDivider()
                 SettingsToggleRow(
                     title = "接收 Beta 版更新",
-                    subtitle = if (includeBeta) "更新渠道：正式版与 Beta 版；同版本正式版发布后也会提示"
-                        else "更新渠道：仅正式版；开启后可提前体验 Beta 版",
+                    subtitle = if (includeBeta) "当前接收正式版与 Beta 版，同版本正式版发布时也会提示"
+                        else "当前仅接收正式版，开启后可提前体验测试版本",
                     checked = includeBeta,
                     backdrop = backdrop,
                     onCheckedChange = {

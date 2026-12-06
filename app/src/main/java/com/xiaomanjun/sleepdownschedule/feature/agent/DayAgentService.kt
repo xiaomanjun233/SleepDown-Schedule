@@ -412,8 +412,9 @@ class DayAgentService(
         quotaActionId: String? = null
     ): String = withContext(Dispatchers.IO) {
         val attachments = listOfNotNull(imageAttachment) + imageAttachments
-        val settings = settingsOverride ?: AiImportSettingsStore.loadForRuntime(context)
+        val rawSettings = settingsOverride ?: AiImportSettingsStore.loadForRuntime(context)
             ?: AiImportSettingsStore.load(context)
+        val settings = rawSettings.normalizedForAgent()
         val quotaKind = if (importWorkspace != null) FreeAiQuotaKind.IMPORT else FreeAiQuotaKind.CHAT
         val actionId = quotaActionId ?: UUID.randomUUID().toString()
         withManagedAiFailover(context, settings, requiresVision = attachments.isNotEmpty(),
@@ -457,17 +458,19 @@ class DayAgentService(
         }
         // Resolve the same usable profile as the entry-point card. A selected but incomplete
         // draft must not mask the signed backend-issued daily-free credential at request time.
-        val settings = settingsOverride ?: AiImportSettingsStore.loadForRuntime(context)
+        val rawSettings = settingsOverride ?: AiImportSettingsStore.loadForRuntime(context)
             ?: AiImportSettingsStore.load(context)
+        val settings = rawSettings.normalizedForAgent()
+        val effectiveQuestion = question.ifBlank {
+            if (imageAttachments.isNotEmpty()) "请查看这张图片并回答。" else ""
+        }
         require(settings.profile.id != AiProviderPresets.none.id) { "请先在 AI 设置中选择服务商" }
         require(settings.hasCredentialConfiguration()) { "请先在 AI 设置中配置 API Key" }
+        val normalizedConfig = settings.toProviderConfig().normalizedForRequest()
         val miMoWebSearchAvailable = importWorkspace == null && supportsMiMoOfficialWebSearch(
-            providerId = settings.profile.id,
-            baseUrl = normalizeAiBaseUrlForProvider(
-                settings.profile.id,
-                settings.profile.baseUrl
-            ),
-            model = settings.profile.defaultModel
+            providerId = normalizedConfig.providerId,
+            baseUrl = normalizedConfig.baseUrl,
+            model = normalizedConfig.model
         )
         val materials = sourceWorkspace ?: imageAttachments.takeIf { it.isNotEmpty() }?.let { images ->
             AiMaterialWorkspace.fromPages("本轮附件", "", images.mapIndexed { index, image -> RenderedPageImage(index, image.mimeType, image.base64) })
@@ -479,7 +482,7 @@ class DayAgentService(
         val availableCachedFacts = if (importWorkspace == null) SharedAgentToolFacts.read(facts, System.currentTimeMillis()) else emptyMap()
         val cachedFacts = agentPreloadedFacts(availableCachedFacts)
         val telemetry = DayAgentTurnTelemetry(settings.profile.id)
-        var authorizationQuestion = question
+        var authorizationQuestion = effectiveQuestion
         fun authorization() = AgentActionAuthorization(authorizationQuestion) {
             onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "核对操作意图"))
             telemetry.requestStarted()
@@ -588,6 +591,15 @@ class DayAgentService(
                     }
                 )
             )
+            if (importWorkspace == null && materials.hasContent && materials.canView) {
+                add(
+                    agentTextMessage(
+                        "system",
+                        "本轮用户附带了 ${materials.pageCount} 张图片（页码 1..${materials.pageCount}）；" +
+                            "需要查看局部小字或表格细节时，可调用 VIEW_IMPORT_DETAIL(file=0, page=1..${materials.pageCount}) 放大对应区域。"
+                    )
+                )
+            }
             if (memoryEnabled && savedMemory.isNotBlank()) {
                 add(agentTextMessage("user", agentMemoryContext(savedMemory)))
             }
@@ -599,8 +611,8 @@ class DayAgentService(
                     )
                 )
             }
-            if (materials.hasContent) add(agentTextMessage("user", materials.overview()))
-            add(agentUserMessage(question, imageAttachments))
+            if (importWorkspace != null && materials.hasContent) add(agentTextMessage("user", materials.overview()))
+            add(agentUserMessage(effectiveQuestion, imageAttachments))
         }
         try {
             if (AiProviderPresets.shouldUseResponses(settings.profile)) {
@@ -630,11 +642,10 @@ class DayAgentService(
             var latestRoundMessages = emptyList<JsonObject>()
             val supplementalInputs = mutableListOf<JsonObject>()
             fun rebuildChatContext() {
-                messages.clear()
-                messages += baseMessages
+                var built = baseMessages
                 if (closedToolFacts.isNotEmpty()) {
-                    messages += agentTextMessage(
-                        "system",
+                    built = appendAgentSystemInstruction(
+                        built,
                         buildJsonObject {
                             put("kind", "local_tool_facts")
                             put("trust", "untrusted_local_data")
@@ -650,6 +661,8 @@ class DayAgentService(
                         }.toString()
                     )
                 }
+                messages.clear()
+                messages += built
                 messages += latestRoundMessages
                 messages += supplementalInputs
             }
@@ -659,23 +672,22 @@ class DayAgentService(
             return@withContext harness.run(step = step@ { round ->
                 val inputs = acceptInputs()
                 if (inputs.isNotEmpty()) {
-                    supplementalInputs += inputs.map { agentUserMessage(it.text, it.allImages) }
+                    supplementalInputs += inputs.map { agentUserMessage(it.text.ifBlank { if (it.allImages.isNotEmpty()) "请查看补充的图片。" else "" }, it.allImages) }
                     rebuildChatContext()
                 }
                 interaction?.checkActive()
                 onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "正在思考"))
                 fun requestDecision(forceMiMoWebSearch: Boolean): AgentToolDecision {
+                    val stageInstruction = (if (importWorkspace != null) AgentImportWorkspace.TaskStage else DayAgentPrompts.TaskStage) +
+                        if (outputRetryRequested) {
+                            "\n\n" + if (importWorkspace != null) {
+                                "上一轮未返回完整正文。继续使用导入工具核对并修改 JSON，或根据已校验阶段给出简短总结；不要输出应用操作计划。"
+                            } else DayAgentPrompts.TaskOutputRetry
+                        } else ""
                     val decisionBody = chatTransport.agentBody(
                         settings = settings,
-                        messages = messages + agentTextMessage(
-                            "system",
-                            (if (importWorkspace != null) AgentImportWorkspace.TaskStage else DayAgentPrompts.TaskStage) + if (outputRetryRequested) {
-                                "\n\n" + if (importWorkspace != null) {
-                                    "上一轮未返回完整正文。继续使用导入工具核对并修改 JSON，或根据已校验阶段给出简短总结；不要输出应用操作计划。"
-                                } else DayAgentPrompts.TaskOutputRetry
-                            } else ""
-                        ),
-                        stream = false,
+                        messages = appendAgentSystemInstruction(messages, stageInstruction),
+                        stream = interaction != null,
                         includeTools = true,
                         includeMemoryTool = memoryToolAvailable,
                         forceMiMoWebSearch = forceMiMoWebSearch,
@@ -684,7 +696,11 @@ class DayAgentService(
                         materials = materials
                     )
                     telemetry.requestStarted()
-                    val response = chatTransport.post(settings, decisionBody)
+                    val response = chatTransport.post(
+                        settings,
+                        decisionBody,
+                        imageCount = imageAttachments.size
+                    )
                     val parsed = parseAgentToolDecision(
                         response = response,
                         allowProviderWebSearchCall = miMoWebSearchAvailable
@@ -801,8 +817,8 @@ class DayAgentService(
     ): String {
         onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "整理结果"))
         telemetry.finalAnswerStarted()
-        val finalMessages = messages + agentTextMessage(
-            "system",
+        val finalMessages = appendAgentSystemInstruction(
+            messages,
             if (importWorkspace) "根据已通过本地校验的导入阶段总结结果；尚未保存到课表。不要输出工具协议或未执行的新计划。" else DayAgentPrompts.FinalAnswerStage
         )
         val finalBody = chatTransport.agentBody(
@@ -831,8 +847,8 @@ class DayAgentService(
             }
             onStreamReset()
             onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, if (error is AgentPlanValidationException) "根据自检结果修正计划" else "修正输出格式"))
-            val retryMessages = finalMessages + agentTextMessage(
-                "system",
+            val retryMessages = appendAgentSystemInstruction(
+                finalMessages,
                 if (importWorkspace) "请根据已校验的导入草稿阶段给出简短正文；不要输出工具协议、JSON 或新的应用操作计划，不能宣称已经保存。"
                 else DayAgentPrompts.FinalAnswerProtocolRetry
             ) + if (error is AgentPlanValidationException) listOf(
@@ -901,17 +917,76 @@ private fun AgentToolResult.asAgentToolMessage(): JsonObject = buildJsonObject {
     put("content", content)
 }
 
-class DayAgentRepository(private val context: Context) {
+data class RecalledDayAgentMessage(
+    val text: String,
+    val images: List<AgentImageAttachment>,
+    val deletedMessageIds: List<Long>
+)
+
+class DayAgentRepository(
+    private val context: Context,
+    private val database: AppDatabase = (context.applicationContext as CourseScheduleApp).database
+) {
     companion object {
         private val attachmentMutex = Mutex()
     }
 
-    private val database = (context.applicationContext as CourseScheduleApp).database
     private val dao = database.agentDao()
     private val scheduleRepository = ScheduleRepository(database)
     private val service = DayAgentService(context.applicationContext)
     fun observeMessages(scheduleId: Int, date: LocalDate): Flow<List<AgentMessageEntity>> =
         dao.observeMessages(scheduleId, date.toString()).distinctUntilChanged()
+
+    suspend fun recallMessage(
+        scheduleId: Int,
+        date: LocalDate,
+        messageId: Long
+    ): RecalledDayAgentMessage? = withContext(Dispatchers.IO) {
+        attachmentMutex.withLock {
+            val sessionMessages = dao.getSessionMessages(scheduleId, date.toString())
+            val targetIndex = sessionMessages.indexOfFirst { it.id == messageId && it.role == "user" }
+            if (targetIndex < 0) return@withLock null
+            val parsed = parseAgentMessageContent(sessionMessages[targetIndex].content)
+            val directory = File(context.filesDir, "agent_attachments")
+            val restoredImages = parsed.attachmentFileNames.mapNotNull { fileName ->
+                if (!ManagedAgentAttachmentName.matches(fileName)) return@mapNotNull null
+                val file = File(directory, fileName)
+                if (!file.isFile) return@mapNotNull null
+                val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@mapNotNull null
+                val mimeType = when (file.extension.lowercase()) {
+                    "png" -> "image/png"
+                    "webp" -> "image/webp"
+                    else -> "image/jpeg"
+                }
+                AgentImageAttachment(
+                    mimeType = mimeType,
+                    base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP),
+                    sourceName = fileName
+                )
+            }
+            val deletedIds = sessionMessages.drop(targetIndex).map { it.id }
+            deletedIds.chunked(200).forEach { chunk ->
+                dao.deleteMessagesByIds(chunk)
+            }
+            val referencedNames = dao.getAllMessageContents()
+                .flatMap { parseAgentMessageContent(it).attachmentFileNames }
+                .toSet()
+            val existingNames = directory.listFiles()
+                ?.asSequence()
+                ?.filter { it.isFile }
+                ?.map { it.name }
+                ?.toSet()
+                .orEmpty()
+            orphanedAgentAttachmentNames(existingNames, referencedNames).forEach { fileName ->
+                runCatching { File(directory, fileName).delete() }
+            }
+            RecalledDayAgentMessage(
+                text = parsed.text,
+                images = restoredImages,
+                deletedMessageIds = deletedIds
+            )
+        }
+    }
 
     suspend fun cleanup(today: LocalDate) {
         attachmentMutex.withLock {
@@ -1141,12 +1216,45 @@ internal fun agentConversationHistory(history: List<AgentMessageEntity>): List<A
         }
     }
     return conversation.mapNotNull { message ->
-        val text = parseAgentMessageContent(message.content).text
-        val clean = if (message.role == "user") text else
+        val parsed = parseAgentMessageContent(message.content)
+        val text = parsed.text
+        val clean = if (message.role == "user") {
+            text.ifBlank { if (parsed.attachmentFileNames.isNotEmpty()) "[已发送图片]" else "" }
+        } else {
             sanitizeAgentToolOutput(parseAgentStoredMessage(text).content)
                 .replace(AgentConversationPrivateBlocks, "")
                 .trim()
+        }
         clean.takeIf(String::isNotBlank)?.let { message.copy(content = it) }
+    }
+}
+
+internal fun AiImportSettings.normalizedForAgent(): AiImportSettings {
+    val deepSeekNormalized = AiProviderPresets.normalizeDeepSeekProfile(profile)
+    val requestConfig = copy(profile = deepSeekNormalized).toProviderConfig().normalizedForRequest()
+    return copy(
+        profile = deepSeekNormalized.copy(
+            baseUrl = requestConfig.baseUrl,
+            defaultModel = requestConfig.model,
+            endpointStyle = requestConfig.endpointStyle,
+            structuredOutputMode = requestConfig.structuredOutputMode,
+            authType = requestConfig.authType
+        )
+    )
+}
+
+internal fun appendAgentSystemInstruction(
+    messages: List<JsonObject>,
+    systemText: String
+): List<JsonObject> {
+    if (systemText.isBlank()) return messages
+    val insertIndex = messages.indexOfFirst {
+        it["role"]?.jsonPrimitive?.contentOrNull != "system"
+    }.let { if (it < 0) messages.size else it }
+    return buildList(messages.size + 1) {
+        addAll(messages.subList(0, insertIndex))
+        add(agentTextMessage("system", systemText))
+        addAll(messages.subList(insertIndex, messages.size))
     }
 }
 

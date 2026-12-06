@@ -97,10 +97,8 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseCopyGridTap
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseShortcutPivot
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.layoutScheduleOverlapSlots
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.overlapEntryKey
-import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
+import com.xiaomanjun.sleepdownschedule.glass.ui.TimeSlotGlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.MutedCourseLightColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.hasCustomTime
@@ -273,14 +271,14 @@ private fun renderedWeekSegments(
     )
     return placements.mapNotNull { placement ->
         val candidate = candidateById[placement.slot.id] ?: return@mapNotNull null
-        val groupMetas = placement.overlapGroup.mapNotNull { groupSlot ->
+        val groupMetas = placement.previewGroup.mapNotNull { groupSlot ->
             val groupCandidate = candidateById[groupSlot.id] ?: return@mapNotNull null
             WeekOverlapSegmentMeta(
                 key = groupSlot.id,
                 course = groupCandidate.segment.course,
                 startSlot = groupCandidate.startSlot,
                 endSlot = groupCandidate.endSlot,
-                isTopInGrid = groupSlot.id == placement.overlapGroup.lastOrNull()?.id
+                isTopInGrid = groupSlot.id == placement.previewGroup.last().id
             )
         }
         WeekRenderedSegment(
@@ -716,7 +714,6 @@ internal fun WeekCourseColumnsLayer(
             band to timeSlotColumnRuns(columnDays, band.slot.weekdays.toSet())
         }
     }
-    val nativeBands = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion()
     val referencesByDay = remember(referenceCourses, courses, config.showNonCurrentWeekCourses,
         editWeek, weekdays, adjustmentsByDay, periods, cardHeight, timeGrid, cardBoundsByDay) {
         weekdays.associateWith { day ->
@@ -879,7 +876,6 @@ internal fun WeekCourseColumnsLayer(
         val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
         // A band uses at most one material per contiguous run, rather than one per weekday.
         // Continuing courses retain their full height and own their pixels above the band.
-        val timeSlotBandTokens = remember { GlassTokens.pill(intensity = 0.9f).copy(blur = 10.dp, useVibrancy = false) }
         val showBandShadow = !appUsesDarkTheme(config) && !config.hasAnyWallpaper()
         val lightLiquidBand = showBandShadow && !LocalVisualEffects.current.glowEnabled
         bandRuns.forEach { (band, runs) ->
@@ -929,10 +925,9 @@ internal fun WeekCourseColumnsLayer(
                     Box(bandModifier.clip(bandShape).background(LightLiquidTimeSlotFill)
                         .border(0.7.dp, LightLiquidTimeSlotRim, bandShape)) { bandContent() }
                 } else {
-                    GlassSurface(backdrop = backdrop, config = config, modifier = bandModifier,
-                        shape = bandShape, tokens = timeSlotBandTokens,
-                        domain = GlassBackdropDomain.Content, debugLabel = "WeekTimeSlotBand",
-                        nativeMaterial = nativeBands, nativeBlurRadiusScale = 1.4f, content = bandContent)
+                    TimeSlotGlassSurface(
+                        backdrop = backdrop, config = config, modifier = bandModifier,
+                        shape = bandShape, debugLabel = "WeekTimeSlotBand", content = bandContent)
                 }
             }
         }

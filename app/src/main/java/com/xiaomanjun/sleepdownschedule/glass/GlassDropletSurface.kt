@@ -179,7 +179,7 @@ internal fun Modifier.sleepDownDropletGlass(
 ): Modifier {
     val currentGeometry = rememberUpdatedState(geometry)
     val shaderSupported = isRuntimeShaderSupported() &&
-        com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.policy.denseMaterials
+        com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectivePolicy.denseMaterials
     val currentDropColor = rememberUpdatedState(dropColor)
     val currentMotionBlur = rememberUpdatedState(motionBlurPx)
     val currentBaseBlur = rememberUpdatedState(baseBlurRadiusPx)

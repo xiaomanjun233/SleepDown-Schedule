@@ -19,13 +19,16 @@ import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.sheet.BottomSheet
 import com.itos.coui.sheet.CouiSheetDefaults
-import com.itos.coui.sheet.ModalBottomSheet
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalCenteredDialogSceneBackdrop
@@ -93,18 +96,21 @@ internal fun HolidayAdjustmentPreviewSheet(
     ) CouiSheetDefaults.material(dark) else null
     val viewport = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) Modifier.fillMaxWidth()
         else Modifier.fillMaxSize()
-    ModalBottomSheet(
-        visible = visible,
+    val sheetVisibleState = remember { mutableStateOf(visible) }
+    SideEffect { if (sheetVisibleState.value != visible) sheetVisibleState.value = visible }
+    BottomSheet(
+        visible = sheetVisibleState,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-        title = "调休预览",
         dismissDescription = "关闭调休预览",
         dark = dark,
         draggable = !saving,
         showDragHandle = false,
+        scrollableContent = false,
         colors = CouiSheetDefaults.colors(dark).copy(surface = settingsPageBackground(config)),
         material = material,
         backdrop = backdrop,
+        themeTint = Color.Transparent,
         isolateContent = false,
     ) {
         val sheetScene = rememberCenteredDialogSceneBackdrop("holiday-adjustment-preview")

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.effect.resolveCouiThemeTint
 import com.itos.coui.motion.CouiTouchMotion
 import com.itos.coui.shape.CouiCornerWeight
 import com.itos.coui.shape.CouiShape
@@ -91,8 +92,11 @@ internal fun couiMenuMaterial(
     val mix = if (dark) Color(0x99262626) else Color(0x99CDCDCD)
     val blend = if (dark) Color(0x99262626) else Color(0xBFEEEEEE)
     val themeTint = LocalCouiMenuStyle.current.themeTint
+    val effectiveTint = if (themeTintEnabled) resolveCouiThemeTint(themeTint) else Color.Transparent
     val runtimeShaderSupported = Build.VERSION.SDK_INT >= 33
-    val blurredBackdrop = rememberCouiMenuBlur(backdrop, surface)
+    val materialBlur = com.itos.coui.effect.rememberCouiMaterialSettings().blur
+    val surfaceColor = if (materialBlur) surface else surface.copy(alpha = 1f)
+    val blurredBackdrop = if (materialBlur) rememberCouiMenuBlur(backdrop, surfaceColor) else null
     val backgroundLayer = rememberGraphicsLayer()
     val source = remember(backgroundLayer, shape) { CouiMenuMaterialSource(backgroundLayer, shape) }
     val density = LocalDensity.current
@@ -113,7 +117,7 @@ internal fun couiMenuMaterial(
     val edgeRadiusPx = LocalCouiMenuStyle.current.resolvedRadius.value * density.density
     val edgeWeight = (LocalCouiMenuStyle.current.shape as? CouiShape)?.cornerWeight ?: CouiCornerWeight
     val edge = if (runtimeShaderSupported) {
-        rememberCouiMenuEdge(dark, edgeRadiusPx, edgeWeight, mix, blend)
+        rememberCouiMenuEdge(dark, edgeRadiusPx, edgeWeight, mix, blend, effectiveTint)
     } else null
     if (!runtimeShaderSupported) {
         // shortcut: API 33 以下保留旧 Gaussian/Canvas 混合, 不视为厂商逐像素等价实现。
@@ -149,7 +153,7 @@ internal fun couiMenuMaterial(
                 touchMotion.translationY.value + (parentTouchMotion?.translationY?.value ?: 0f),
             )
             val target = coordinates
-            drawRect(surface)
+            drawRect(surfaceColor)
             if (target != null && target.isAttached && size.width > 0f && size.height > 0f &&
                 scaleX > 0f && scaleY > 0f && translation.isFinite
             ) {
@@ -162,10 +166,12 @@ internal fun couiMenuMaterial(
                     layoutDirection = layoutDirection,
                     size = IntSize(size.width.toInt() + blurPadding * 2, size.height.toInt() + blurPadding * 2),
                 ) {
-                    if (Build.VERSION.SDK_INT >= 33 && blurredBackdrop != null) {
+                    if (!materialBlur) {
+                        drawRect(surfaceColor)
+                    } else if (Build.VERSION.SDK_INT >= 33 && blurredBackdrop != null) {
                         blurredBackdrop.draw(this, target)
                     } else {
-                        drawRect(surface)
+                        drawRect(surfaceColor)
                         // Gaussian 的 Decal 采样保留边界外留白, 不把菜单边缘当成源图边缘。
                         translate(blurPadding.toFloat(), blurPadding.toFloat()) {
                             backdrop.draw(this, target)
@@ -185,10 +191,10 @@ internal fun couiMenuMaterial(
             if (!runtimeShaderSupported) {
                 drawRect(mix, blendMode = BlendMode.Luminosity)
                 drawRect(blend, blendMode = BlendMode.Overlay)
-            }
-            if (themeTintEnabled) {
-                // 只引入页面色相, 保留材质亮度, 不让前景参与混色。
-                drawRect(themeTint, blendMode = BlendMode.Color)
+                if (effectiveTint.alpha > 0f) {
+                    // 只引入页面色相, 保留材质亮度, 不让前景参与混色。
+                    drawRect(effectiveTint, blendMode = BlendMode.Color)
+                }
             }
             if (edgeFadeLayer != null && blendProgress > 0f) {
                 val outline = shape.createOutline(size, layoutDirection, density)
@@ -207,7 +213,10 @@ internal fun couiMenuMaterial(
             }
             drawContent()
         }
-        // 外层已隔离完整面板。跟手光在背景混色之后绘制，避免再建一张相同尺寸纹理。
+        // 跟手光仍沿用 COUI 菜单的透明前景合成, 不进入通知轮廓的背景混色链。
+        .graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }
         .drawWithContent {
             drawSpotlight?.invoke(this)
             drawContent()

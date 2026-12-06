@@ -1178,7 +1178,7 @@ internal object TodayAssistantWidgetRenderer {
                 "${remaining} 分钟后"
             previewTomorrow -> ""
             facts.today.isEmpty() -> "轻松一天"
-            else -> "今日完成"
+            else -> "今日已结课"
         }
         val detail = focus?.course?.let { course ->
             listOfNotNull(course.location?.takeIf(String::isNotBlank), course.teacher?.takeIf(String::isNotBlank))

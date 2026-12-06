@@ -15,9 +15,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
@@ -51,13 +48,11 @@ fun TodayAgentHost(
         mutableStateOf(todayAgentHasUsableAi())
     }
     var enabled by remember(date, state.config.id) { mutableStateOf(DayAgentPreferences.isEnabled(context)) }
-    var hasDecision by remember(date, state.config.id) { mutableStateOf(DayAgentPreferences.hasDecision(context)) }
     val preferenceVersion by DayAgentPreferences.changes.collectAsStateWithLifecycle(initialValue = 0L)
     val aiSettingsVersion by AiImportSettingsStore.changes.collectAsStateWithLifecycle()
 
     LaunchedEffect(preferenceVersion) {
         enabled = DayAgentPreferences.isEnabled(context)
-        hasDecision = DayAgentPreferences.hasDecision(context)
     }
 
     LaunchedEffect(aiSettingsVersion) {
@@ -66,33 +61,7 @@ fun TodayAgentHost(
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         enabled = DayAgentPreferences.isEnabled(context)
-        hasDecision = DayAgentPreferences.hasDecision(context)
         hasApiKey = todayAgentHasUsableAi()
-    }
-
-    if (!hasDecision && showEnablePrompt) {
-        LiquidAlertDialog(
-            title = "启用 AI 助理？",
-            message = "AI 助理会在日视图显示下一节课、实时倒计时与天气。课程和倒计时均在本地计算；绑定 API Key 后，点击卡片可以继续对话。你可以随时在 AI 助理设置中关闭。",
-            actions = listOf(
-                LiquidAlertAction("暂不启用", LiquidAlertActionStyle.Cancel) {
-                    DayAgentPreferences.setEnabled(context, false)
-                    enabled = false
-                    hasDecision = true
-                },
-                LiquidAlertAction("启用", LiquidAlertActionStyle.Primary) {
-                    DayAgentPreferences.setEnabled(context, true)
-                    enabled = true
-                    hasDecision = true
-                }
-            ),
-            config = state.config,
-            onDismissRequest = {
-                DayAgentPreferences.setEnabled(context, false)
-                enabled = false
-                hasDecision = true
-            }
-        )
     }
 
     if (enabled) {

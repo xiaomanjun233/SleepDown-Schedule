@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.os.trace
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.LocalCouiBackdrop
@@ -78,6 +80,8 @@ import com.itos.coui.motion.couiPressMotion
 import com.itos.coui.motion.couiTouchMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
 import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.couiTextStyle
+import com.itos.coui.text.couiWeightedTypeface
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import com.itos.coui.topappbar.LocalCouiToolbarBackdrop
@@ -87,6 +91,7 @@ import kotlin.math.roundToInt
  * 设置式常驻搜索与分裂取消胶囊；在所属页面的浮层使用，backdrop 不包含当前搜索。
  * 宿主持有查询、展开和结果；取消只请求关闭，清空只提交空查询，不持有导航。
  * enabled 为 false 时停止输入、点击和交互反馈，释放自身焦点；查询和展开目标仍由宿主持有。
+ * themeTint 为浮动材质染色基准色（仅 API 34+ 生效，强度由库统一控制，透明关闭）。
  */
 @Composable
 fun SearchBar(
@@ -106,15 +111,29 @@ fun SearchBar(
     shadowProgress: Float = 0f,
     colors: CouiSearchBarColors = CouiSearchBarDefaults.colors(dark),
     enabled: Boolean = true,
+    themeTint: Color = CouiTheme.materialTintFor(dark),
+    requestInputFocus: Boolean = true,
     onAction: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     // 设置的搜索位于 AppBarBlurOverlay 之后；采样完成渐进处理的背景，不包含标题/搜索。
-    val surfaceBackdrop = LocalCouiToolbarBackdrop.current ?: backdrop
+    val toolbarBackdrop = LocalCouiToolbarBackdrop.current
+    val surfaceBackdrop = toolbarBackdrop ?: backdrop
+    val materialBlurRadius = if (toolbarBackdrop == null) CouiSearchBarDefaults.standaloneBlurRadius else 0f
     val layoutDirection = LocalLayoutDirection.current
     val rtl = layoutDirection == LayoutDirection.Rtl
     val textStyle = rememberCouiTextStyle(CouiTextKind.Search)
-    val cancelStyle = rememberCouiTextStyle(CouiTextKind.SearchCancel)
+    val configuration = LocalConfiguration.current
+    val cancelStyle = remember(configuration, density) {
+        val fontScale = configuration.fontScale
+        val pixels = with(density) { 14.sp.toPx().roundToInt() }
+        val base = (pixels / fontScale).roundToInt()
+        val size = base * if (fontScale < 1.15f) 1f else 1.15f
+        val weight = 500
+        val typeface = couiWeightedTypeface("sans-serif-medium", weight)
+        val lineSpacing = if (Build.VERSION.SDK_INT >= 35) 1.2245f else 1.1f
+        couiTextStyle(typeface, weight, size, lineSpacing, includeFontPadding = true, density = density)
+    }
     val textMeasurer = rememberTextMeasurer()
     val cancelWidth = remember(cancelText, cancelStyle, density, layoutDirection, textMeasurer) { with(density) {
         (textMeasurer.measure(cancelText, cancelStyle, maxLines = 1).size.width +
@@ -156,8 +175,8 @@ fun SearchBar(
             if (onAction != null) onAction() else onExpandedChange(false)
         }
     }
-    LaunchedEffect(state.expanded, enabled) {
-        if (enabled && state.expanded) {
+    LaunchedEffect(state.expanded, enabled, requestInputFocus) {
+        if (enabled && state.expanded && requestInputFocus) {
             trace("COUI Search.requestIme") { if (requester.requestFocus()) keyboard?.show() }
         }
         else releaseInput()
@@ -185,7 +204,6 @@ fun SearchBar(
             alpha = (f / .2f).coerceIn(0f, 1f), visible = state.active)
     }
     val contour = LocalCouiContourGlowEnabled.current
-    val themeTint = CouiTheme.materialTintFor(dark)
     var normalShadow by remember { mutableFloatStateOf(shadowProgress) }
     if (!state.active) SideEffect { normalShadow = shadowProgress }
     // 首页在搜索弹簧期间暂停滚动投影回调；不能用搜索主动折叠产生的 offset 提前点亮投影。
@@ -201,9 +219,9 @@ fun SearchBar(
     } else null
     val surfaceModifier = if (Build.VERSION.SDK_INT >= 34 && renderer != null) Modifier.couiFloatingPair(
         surfaceBackdrop, renderer, listOf(CouiTopAppBarButtonDefaults.systemMaterial(dark, true).copy(index = 1,
-            blurRadius = CouiSearchBarDefaults.blurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint),
+            blurRadius = materialBlurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint),
             CouiTopAppBarButtonDefaults.systemMaterial(dark, true).copy(index = 2,
-                blurRadius = CouiSearchBarDefaults.blurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint)),
+                blurRadius = materialBlurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint)),
         listOf(shadow, shadow), listOf(shape, shape), listOf(bodyLayer, cancelLayer), contour,
         // 原厂 bringChildToFront(functional) 后再提升 searchBarBackgroundView。
         // 调整整层材质与内容的顺序，不能只把透明文字层放到上面。

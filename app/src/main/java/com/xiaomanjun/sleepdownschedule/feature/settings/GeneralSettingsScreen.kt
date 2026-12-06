@@ -19,6 +19,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
@@ -28,6 +29,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -40,6 +42,7 @@ fun GeneralSettingsScreen(
     backdrop: Backdrop?,
     onUpdateConfig: (ScheduleConfigEntity) -> Unit,
     onOpenLiquidGlass: () -> Unit = {},
+    onOpenGlowMaterials: () -> Unit = {},
     exitCommitRequest: Int = 0,
     onExitCommitFinished: (Boolean) -> Unit = {},
     onCommitAndExit: ((ScheduleConfigEntity, (Boolean) -> Unit) -> Unit)? = null
@@ -48,6 +51,7 @@ fun GeneralSettingsScreen(
     val scope = rememberCoroutineScope()
     val topPadding = detailContentTopPadding()
     val effects = LocalVisualEffects.current
+    val visualPreferences = remember(context) { VisualEffectsPreferences.get(context) }
     var draft by remember(state.config.id) { mutableStateOf(state.config) }
     var hasLocalEdits by remember(state.config.id) { mutableStateOf(false) }
     var dayViewMode by remember(context, state.config.id) {
@@ -120,9 +124,17 @@ fun GeneralSettingsScreen(
                         }
                     )
                     SettingsDivider()
+                    SettingsToggleRow(
+                        title = "个性化取色",
+                        subtitle = "从壁纸提取控件颜色，关闭后使用默认蓝色",
+                        checked = LocalPersonalizedAccentEnabled.current,
+                        backdrop = backdrop,
+                        onCheckedChange = visualPreferences::setPersonalizedAccentEnabled
+                    )
+                    SettingsDivider()
                     SleepDownLiquidDropdownPreference(
-                        title = "视效模式",
-                        summary = if (effects.usesGlowMaterials) "凝光材质与触摸反馈" else "使用液态玻璃材质",
+                        title = "视觉风格",
+                        summary = if (effects.usesGlowMaterials) "凝光质感与轮廓光效" else "液态玻璃折射与模糊效果",
                         items = listOf(VisualEffectMode.LiquidGlass.label, VisualEffectMode.ColorOsGlow.label),
                         selectedIndex = if (effects.selectedMode == VisualEffectMode.ColorOsGlow) 1 else 0,
                         backdrop = backdrop,
@@ -135,13 +147,13 @@ fun GeneralSettingsScreen(
                     if (!effects.usesGlowMaterials) {
                     SettingsDivider()
                     SleepDownLiquidDropdownPreference(
-                        title = "材质分级",
+                        title = "视效档位",
                         summary = when (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.level) {
-                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.QUALITY -> "提供完整的液态玻璃和光感视效"
-                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.PERFORMANCE -> "提供部分液态玻璃和光感视效"
-                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.SUPER_PERFORMANCE -> "不提供任何液态玻璃和光感视效"
+                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.QUALITY -> "完整呈现玻璃模糊与光影效果"
+                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.PERFORMANCE -> "保留基础模糊效果，兼顾流畅度与功耗"
+                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.SUPER_PERFORMANCE -> "关闭动态模糊与光影，优先保证流畅"
                         },
-                        items = listOf("质感", "性能", "超级性能"),
+                        items = listOf("质感优先", "均衡", "流畅优先"),
                         selectedIndex = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.level.ordinal,
                         backdrop = backdrop, config = visualConfig,
                         onSelectedIndexChange = {
@@ -155,9 +167,16 @@ fun GeneralSettingsScreen(
                         !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) {
                         SettingsDivider()
                         SettingsNavigationRow(
-                            title = "视效设置",
-                            subtitle = "调整液态玻璃效果",
+                            title = "液态玻璃调节",
+                            subtitle = "调整通透度与模糊度",
                             onClick = onOpenLiquidGlass
+                        )
+                    } else if (effects.usesGlowMaterials) {
+                        SettingsDivider()
+                        SettingsNavigationRow(
+                            title = "质感视效",
+                            subtitle = "视觉模糊与流光轮廓",
+                            onClick = onOpenGlowMaterials
                         )
                     }
                     SettingsDivider()
@@ -215,13 +234,6 @@ fun GeneralSettingsScreen(
                             WeekViewPreferences.setStyle(context, style)
                         }
                     )
-                    SettingsDivider()
-                    SettingsDefaultWallpaperRow(
-                        selected = draft.defaultWallpaperStyle,
-                        backdrop = backdrop,
-                        config = visualConfig,
-                        onSelected = { applyChange(draft.copy(defaultWallpaperStyle = it)) }
-                    )
                 }
             }
         }
@@ -230,7 +242,7 @@ fun GeneralSettingsScreen(
                 SettingsGroup(backdrop = backdrop, config = visualConfig, modifier = Modifier.fillMaxWidth()) {
                     SettingsToggleRow(
                         title = "隐藏后台卡片",
-                        subtitle = "以任意方式离开应用后，都从最近任务列表中隐藏本应用",
+                        subtitle = "切换至后台时，不在最近任务中显示卡片",
                         checked = draft.hideFromRecents,
                         backdrop = backdrop,
                         onCheckedChange = { applyChange(draft.copy(hideFromRecents = it)) }

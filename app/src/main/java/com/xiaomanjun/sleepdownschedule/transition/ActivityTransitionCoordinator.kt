@@ -73,7 +73,8 @@ object ActivityTransitionCoordinator {
         val landscape = activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val normalizedPayload = if (landscape) payload?.copy(
             openingAnchor = null, returnAnchorProvider = null,
-            backgroundBitmap = null, parentSessionId = parentId, openingSourceView = null, openingSourceWindow = null,
+            backgroundBitmap = null, legacyBlurredBackground = null, parentSessionId = parentId,
+            openingSourceView = null, openingSourceWindow = null,
         ) else payload?.copy(parentSessionId = parentId)
         val session = TransitionPayloadStore.create(routeId, normalizedPayload, parentId)
         intent.putTransitionIdentity(session)
@@ -128,11 +129,18 @@ object ActivityTransitionCoordinator {
             }
             log(session, nativeBackend.name, "fallback", reason)
         }
+        val legacyProfile = route.legacyProfile as? LegacyTransitionProfile.Anchored
+        val useSeamlessBackdrop = legacyProfile != null && legacyProfile.profileId != AnchoredLegacyProfileId.Welcome &&
+            normalizedPayload?.openingAnchor?.hasBounds == true
         val request = if (normalizedPayload != null && !landscape &&
-            (prepareLegacy != null || normalizedPayload.floatingAddSource)) {
+            (prepareLegacy != null || normalizedPayload.floatingAddSource || useSeamlessBackdrop)) {
             val prepared = try {
-                if (normalizedPayload.floatingAddSource) normalizedPayload.captureLegacyFloatingAdd(activity)
-                else checkNotNull(prepareLegacy)(normalizedPayload)
+                val visuals = when {
+                    normalizedPayload.floatingAddSource -> normalizedPayload.captureLegacyFloatingAdd(activity)
+                    prepareLegacy != null -> prepareLegacy(normalizedPayload)
+                    else -> normalizedPayload
+                }
+                if (useSeamlessBackdrop && !visuals.floatingAddSource) visuals.prepareSeamlessBackdrop(activity) else visuals
             } catch (error: Exception) {
                 TransitionPayloadStore.remove(session.id)
                 throw error

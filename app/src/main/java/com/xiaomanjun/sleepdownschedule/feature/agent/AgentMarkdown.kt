@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import com.kyant.shapes.RoundedRectangle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -41,7 +42,14 @@ private sealed interface AgentMarkdownRenderBlock {
 }
 
 @Composable
-fun AgentMarkdownText(markdown: String, color: Color, style: TextStyle, spacious: Boolean = false, streaming: Boolean = false) {
+fun AgentMarkdownText(
+    markdown: String,
+    color: Color,
+    style: TextStyle,
+    spacious: Boolean = false,
+    streaming: Boolean = false,
+    selectable: Boolean = !streaming,
+) {
     // Compile both block structure and inline spans once per message. Previously the block list
     // was remembered, but every Text rebuilt its AnnotatedString whenever an ancestor recomposed.
     val blocks = remember(markdown, streaming) {
@@ -59,18 +67,21 @@ fun AgentMarkdownText(markdown: String, color: Color, style: TextStyle, spacious
             }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(if (spacious) 14.dp else 7.dp)) {
-        blocks.forEach { block ->
-            when (block) {
-                is AgentMarkdownRenderBlock.Paragraph -> Text(block.text, color = color, style = style)
-                is AgentMarkdownRenderBlock.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("•", color = color, style = style)
-                    Text(block.text, modifier = Modifier.weight(1f), color = color, style = style)
+    val body: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(if (spacious) 14.dp else 7.dp)) {
+            blocks.forEach { block ->
+                when (block) {
+                    is AgentMarkdownRenderBlock.Paragraph -> Text(block.text, color = color, style = style)
+                    is AgentMarkdownRenderBlock.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("•", color = color, style = style)
+                        Text(block.text, modifier = Modifier.weight(1f), color = color, style = style)
+                    }
+                    is AgentMarkdownRenderBlock.Table -> AgentMarkdownTable(block, color, style, spacious)
                 }
-                is AgentMarkdownRenderBlock.Table -> AgentMarkdownTable(block, color, style, spacious)
             }
         }
     }
+    if (selectable) SelectionContainer { body() } else body()
 }
 
 @Composable

@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import androidx.compose.ui.geometry.Rect
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 
@@ -59,6 +60,11 @@ fun Intent.putAnchoredCollapseBounds(bounds: Rect): Intent = apply {
 }
 
 fun Activity.returnToScheduleHome() {
+    if (!OnboardingConsentStore.hasSeen(this)) {
+        // Still inside onboarding: return cleanly to the Welcome/Ready celebration stage instead of bypassing it.
+        finish()
+        return
+    }
     ActivityTransitionCoordinator.openImmediate(
         this,
         TransitionRouteId.ReturnToHome,

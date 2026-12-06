@@ -11,7 +11,7 @@ val AiImportHistoryRetentionOptions = listOf(7, 30, 90, 0)
 data class BackupDayAgentPreferences(
     val hasDecision: Boolean,
     val enabled: Boolean,
-    val dailyAiEnabled: Boolean,
+    val dailyAiEnabled: Boolean = true,
     val weatherEnabled: Boolean,
     val memoryEnabled: Boolean,
     val memory: String,
@@ -27,7 +27,8 @@ data class BackupDayAgentPreferences(
 data class BackupAiImportPreferences(
     val selectedProviderId: String,
     val managedFreeOfferDecision: String? = null,
-    val providers: List<BackupAiProvider> = emptyList()
+    val providers: List<BackupAiProvider> = emptyList(),
+    val autoUploadEduAdapter: Boolean = true
 )
 
 @Serializable

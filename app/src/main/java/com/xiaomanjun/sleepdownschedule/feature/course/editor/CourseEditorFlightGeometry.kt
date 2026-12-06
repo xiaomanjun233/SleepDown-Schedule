@@ -29,9 +29,22 @@ data class CourseEditorDayAppearance(
     val backdrop: Backdrop? = null
 )
 
-/** A short day card grows into a tall editor; glyphs must not stretch with its height. */
-internal fun courseEditorDaySourceScale(source: Rect, current: Rect): Float =
-    current.width / source.width.coerceAtLeast(1f)
+data class CourseEditorWeekAppearance(
+    val course: CourseEntity,
+    val cornerRadius: Dp,
+    val layoutWidth: Dp,
+    val columnWidth: Dp,
+    val textHeight: Dp,
+    val backdrop: Backdrop?,
+    val muted: Boolean,
+    val adjustmentLabel: String?,
+)
+
+/** Keep the measured card body proportional inside the growing editor shell. */
+internal fun courseEditorSourceScale(source: Rect, current: Rect): Float = minOf(
+    current.width / source.width.coerceAtLeast(1f),
+    current.height / source.height.coerceAtLeast(1f)
+)
 
 /** The original corner hands off to the editor together with the source content. */
 internal fun courseEditorDayCornerRadius(
@@ -45,7 +58,8 @@ internal fun courseEditorDayCornerRadius(
 internal data class CourseEditorClickedSource(
     val bounds: Rect,
     val visibleBounds: Rect,
-    val dayAppearance: CourseEditorDayAppearance
+    val dayAppearance: CourseEditorDayAppearance? = null,
+    val weekAppearance: CourseEditorWeekAppearance? = null,
 )
 
 internal class CourseEditorFlightRegistry {
@@ -67,12 +81,15 @@ internal class CourseEditorFlightRegistry {
         return true
     }
     fun captureSource(bounds: Rect, visibleBounds: Rect, appearance: CourseEditorDayAppearance) {
-        clickedSource = CourseEditorClickedSource(bounds, visibleBounds, appearance)
+        clickedSource = CourseEditorClickedSource(bounds, visibleBounds, dayAppearance = appearance)
+    }
+    fun captureSource(bounds: Rect, visibleBounds: Rect, appearance: CourseEditorWeekAppearance) {
+        clickedSource = CourseEditorClickedSource(bounds, visibleBounds, weekAppearance = appearance)
     }
     fun consumeSource(bounds: Rect?): CourseEditorClickedSource? {
         val source = clickedSource
         clickedSource = null
-        return source?.takeIf { it.bounds == bounds }
+        return source?.takeIf { it.bounds == bounds || it.visibleBounds == bounds }
     }
     fun record(week: Int, grid: CourseEditorWeekGrid) { if (!frozen) grids[week] = grid }
     fun grid(week: Int) = grids[week]

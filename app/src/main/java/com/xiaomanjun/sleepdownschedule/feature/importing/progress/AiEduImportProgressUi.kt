@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,6 +75,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -93,6 +96,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -266,6 +270,9 @@ internal fun AiEduImportConversationPane(
         val active = AiImportSettingsStore.loadForRuntime(context) ?: AiImportSettingsStore.load(context)
         AiProviderPresets.isManagedFreeId(active.profile.id)
     }
+    val autoUploadEduAdapter = remember(settingsChanges) {
+        AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)
+    }
     val scriptForCurrentPreview = verifiedScript?.takeIf {
         ownsLiveTask && it.proposal.taskId == current.taskId && current.finished && !current.awaitingUserInput && current.error == null
     }
@@ -347,7 +354,10 @@ internal fun AiEduImportConversationPane(
         rootSize = { rootSize }
     )
     val conversationScope = rememberCoroutineScope()
+    val composerFocusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     var conversationInput by remember { mutableStateOf("") }
+    var pendingInitialRestart by remember(current.taskId) { mutableStateOf(false) }
     var supplementalFiles by remember { mutableStateOf<List<AiImportFile>>(emptyList()) }
     var attachmentReading by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
@@ -400,8 +410,34 @@ internal fun AiEduImportConversationPane(
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+    val canRestartInitial = !current.awaitingConfirmation && (
+        historicalMode || AiImportTaskManager.canRestartInitial(current.taskId, current.checkpointLineageId)
+    )
     var conversationSending by remember { mutableStateOf(false) }
     var composerHeightPx by remember { mutableStateOf(0) }
+    fun handleRecallTurn(targetTurnIndex: Int) {
+        val result = AiImportTaskManager.recallToTurn(
+            context = context,
+            current = current,
+            targetTurnIndex = targetTurnIndex,
+            config = config,
+            historicalEntryId = historicalEntryId.takeIf { historicalMode }
+        ) ?: return
+        if (historicalMode) {
+            localProgress = result.progress
+            localPreviewDraft = result.restoredDraft
+            ownedRevisionTaskId = null
+        }
+        pendingInitialRestart = targetTurnIndex == 0 && !current.awaitingConfirmation
+        editingInputId = null
+        conversationSending = false
+        conversationInput = result.recalledPrompt
+        conversationScope.launch {
+            withFrameNanos { }
+            composerFocusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
     val runtimePickerState = rememberAiRuntimePickerState()
     var historySourceHidden by remember { mutableStateOf(false) }
     var historyButtonBounds by remember { mutableStateOf(Rect.Zero) }
@@ -553,12 +589,16 @@ internal fun AiEduImportConversationPane(
                     ) {
                 current.conversationTurns.forEachIndexed { index, turn ->
                     item(key = "conversation-turn-$index") {
+                        val recallTurn = if (index > 0 || (canRestartInitial && AiImportTaskManager.canRestartInitial(current.taskId, current.checkpointLineageId))) {
+                            { handleRecallTurn(index) }
+                        } else null
                         AiEduUserMessage(
                             progress = current.copy(userPrompt = turn.userPrompt),
                             textColor = textColor, config = config, backdrop = backdrop,
                             includeAttachment = index == 0,
                             showAttachment = !previewSourceHidden,
-                            onPreview = { previewAttachment = it }
+                            onPreview = { previewAttachment = it },
+                            onRecall = recallTurn
                         )
                     }
                     itemsIndexed(groupAiImportReports(turn.activityReports), key = { _, group -> "turn-$index-report-${group.first}" }) { _, group ->
@@ -584,6 +624,12 @@ internal fun AiEduImportConversationPane(
                     }
                 }
                 item(key = "current-user-message") {
+                    val currentTurnIndex = current.conversationTurns.size
+                    val recallCurrent = if (!current.awaitingConfirmation &&
+                        (currentTurnIndex > 0 || AiImportTaskManager.canRestartInitial(current.taskId, current.checkpointLineageId))
+                    ) {
+                        { handleRecallTurn(currentTurnIndex) }
+                    } else null
                     AiEduUserMessage(
                         progress = current,
                         textColor = textColor,
@@ -591,7 +637,8 @@ internal fun AiEduImportConversationPane(
                         backdrop = backdrop,
                         showAttachment = !previewSourceHidden,
                         includeAttachment = current.conversationTurns.isEmpty(),
-                        onPreview = { previewAttachment = it }
+                        onPreview = { previewAttachment = it },
+                        onRecall = recallCurrent
                     )
                 }
                 val reportGroups = groupAiImportReports(current.activityReports)
@@ -608,11 +655,13 @@ internal fun AiEduImportConversationPane(
                 current.error?.let { message ->
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                message,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            SelectionContainer {
+                                Text(
+                                    message,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                             val showKeyShortcut = usingManagedFreeAi && (
                                 message.contains("免费") || message.contains("额度") ||
                                     message.contains("上限") || message.contains("API Key") ||
@@ -621,7 +670,7 @@ internal fun AiEduImportConversationPane(
                             if (showKeyShortcut) {
                                 DialogLiquidButton(
                                     backdrop = backdrop,
-                                    label = "配置自己的 API Key",
+                                    label = "配置 API Key",
                                     onClick = {
                                         context.startActivity(
                                             Intent(context, SettingsDetailActivity::class.java)
@@ -650,14 +699,25 @@ internal fun AiEduImportConversationPane(
                     }
                 }
                 if (current.awaitingUserInput) item(key = "model-questions") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        current.clarificationQuestions.forEachIndexed { index, question ->
-                            Text("${index + 1}. $question", color = textColor, style = AiImportTextStyles.Body)
+                    SelectionContainer {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            current.clarificationQuestions.forEachIndexed { index, question ->
+                                Text("${index + 1}. $question", color = textColor, style = AiImportTextStyles.Body)
+                            }
                         }
                     }
                 }
                 if (current.assistantMessage.isNotBlank()) item(key = "assistant-reply") {
-                    AgentMarkdownText(current.assistantMessage, textColor, AiImportTextStyles.Body)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AgentMarkdownText(current.assistantMessage, textColor, AiImportTextStyles.Body)
+                        if (current.finished) {
+                            AgentMessageActionBar(
+                                copyText = current.assistantMessage,
+                                tint = textColor,
+                                alignEnd = false
+                            )
+                        }
+                    }
                 }
                 if (current.finished && !current.awaitingUserInput && current.error == null && latestDraft == null &&
                     current.assistantMessage.isBlank() && current.liveSummary.isNotBlank()) item(key = "recovery-notice") {
@@ -688,6 +748,8 @@ internal fun AiEduImportConversationPane(
                                     else -> "保存并上传"
                                 }
                             },
+                            autoUploadEduAdapter = autoUploadEduAdapter,
+                            scriptUsesManagedFreeAi = scriptForCurrentPreview?.usedManagedFreeAi ?: usingManagedFreeAi,
                             onSaveScript = scriptForCurrentPreview?.takeIf {
                                 scriptSaveState?.let { state -> !state.uploaded && !state.saving } == true
                             }?.let { script ->
@@ -770,6 +832,7 @@ internal fun AiEduImportConversationPane(
                     hasSupplementalFiles = supplementalFiles.isNotEmpty(),
                     onAddAttachment = if (canAttach && !attachmentReading)
                         ({ attachmentPicker.launch(arrayOf("*/*")) }) else null,
+                    focusRequester = composerFocusRequester,
                     modifier = Modifier,
                     onValueChange = { conversationInput = it.take(6_000) },
                     onSend = send@{
@@ -784,6 +847,15 @@ internal fun AiEduImportConversationPane(
                         if (editingInputId != null) {
                             submitPending(com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.QUEUE, prompt)
                             return@send
+                        }
+                        if (pendingInitialRestart) {
+                            val restarted = AiImportTaskManager.restartInitialImport(context, current, prompt)
+                            if (restarted != null) {
+                                ownedRevisionTaskId = restarted
+                                pendingInitialRestart = false
+                                clearComposer()
+                                return@send
+                            }
                         }
                         if (current.awaitingConfirmation) {
                             conversationInput = ""
@@ -877,7 +949,14 @@ private fun AiEduConversationTurnReply(
         if (turn.status != "已完成") Text(turn.status,
             color = if (turn.status == "已停止，等待补充") LocalAiImportTextColors.current.secondary else MaterialTheme.colorScheme.error,
             style = AiImportTextStyles.Secondary)
-        if (turn.assistantMessage.isNotBlank()) AgentMarkdownText(turn.assistantMessage, textColor, AiImportTextStyles.Body)
+        if (turn.assistantMessage.isNotBlank()) {
+            AgentMarkdownText(turn.assistantMessage, textColor, AiImportTextStyles.Body)
+            AgentMessageActionBar(
+                copyText = turn.assistantMessage,
+                tint = textColor,
+                alignEnd = false
+            )
+        }
     }
 }
 
@@ -903,15 +982,15 @@ private fun AiEduCaptureConfirmation(
         )
         Text(
             progress.confirmationMessage.ifBlank { if (hasCapturedVisual) {
-                "已准备高清视觉截取，请检查上方附件。截图会按页面顺序发送，重叠区域只用于校对，不会重复导入课程。"
+                "已生成高清分页截图，请核对上方附件。截图将按顺序发送，重叠区域仅用于对齐校验，不会重复导入课程。"
             } else if (!hasCapturedText && hasVisualCaptureAction) {
-                "当前课表可能由图片、Canvas 或跨域页面渲染。你可以进入高清识屏，应用会按页面位置截取多张清晰视口图，不会压成模糊长图；确认后才会发送给视觉模型。"
+                "该页面可能包含图片或无法直接提取文字，可进入高清识屏按页截取清晰视图，确认后发送给 AI 识别。"
             } else if (hasCapturedText && hasVisualCaptureAction) {
-                "已抓取到页面文字；如果页面包含图片、Canvas 或复杂排版，也可以改用高清视觉截取。应用会发送多张清晰视口图，不会压成模糊长图。"
+                "已提取页面文字；若页面包含图片或复杂排版，也可改用高清识屏截取清晰视图。"
             } else if (hasCapturedText) {
-                "已抓取到页面文字。需要识别图片、Canvas 或复杂排版时，可切换到支持视觉输入的模型后使用高清视觉截取。"
+                "已提取页面文字。如需识别图片或复杂排版，请先切换支持识图的模型再使用高清识屏。"
             } else {
-                "当前模型无法使用高清视觉截取。请切换到支持视觉输入的模型，或返回可复制文字的课表页面。"
+                "当前模型不支持图片识别，请切换支持识图的模型，或返回可提取文字的课表页面。"
             } },
             color = LocalAiImportTextColors.current.secondary,
             style = MaterialTheme.typography.bodyMedium
@@ -1022,7 +1101,8 @@ private fun AiEduUserMessage(
     backdrop: Backdrop?,
     showAttachment: Boolean,
     includeAttachment: Boolean = true,
-    onPreview: (AiEduAttachmentPreviewRequest) -> Unit
+    onPreview: (AiEduAttachmentPreviewRequest) -> Unit,
+    onRecall: (() -> Unit)? = null
 ) {
     val density = LocalDensity.current
     val attachment = remember(progress.attachmentTitle, progress.pageText, progress.screenshotPreviews) {
@@ -1073,18 +1153,31 @@ private fun AiEduUserMessage(
             }
         }
         if (progress.userPrompt.isNotBlank()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .wrapContentWidth(Alignment.End)
-                    .clip(UnevenRoundedRectangle(22.dp, 22.dp, 6.dp, 22.dp))
-                    .background(if (appUsesDarkTheme(config)) Color(0xFF142D49) else Color(0xFFDCEBFF))
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
-                    progress.userPrompt,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    color = textColor,
-                    style = MaterialTheme.typography.bodyLarge,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.86f)
+                        .wrapContentWidth(Alignment.End)
+                        .clip(UnevenRoundedRectangle(22.dp, 22.dp, 6.dp, 22.dp))
+                        .background(if (appUsesDarkTheme(config)) Color(0xFF142D49) else Color(0xFFDCEBFF))
+                ) {
+                    SelectionContainer {
+                        Text(
+                            progress.userPrompt,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            color = textColor,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+                AgentMessageActionBar(
+                    copyText = progress.userPrompt,
+                    tint = textColor,
+                    alignEnd = true,
+                    onRecall = onRecall
                 )
             }
         }
@@ -1395,6 +1488,8 @@ private fun AiEduInlineImportPreview(
     onCreateNew: () -> Unit,
     onOverwrite: () -> Unit,
     scriptSaveLabel: String? = null,
+    autoUploadEduAdapter: Boolean = true,
+    scriptUsesManagedFreeAi: Boolean = true,
     onSaveScript: (() -> Unit)? = null
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1416,8 +1511,15 @@ private fun AiEduInlineImportPreview(
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         if (onSaveScript != null) {
-            Text("导入成功后，脚本会保存到我的适配并上传。",
-                color = LocalAiImportTextColors.current.muted, style = AiImportTextStyles.Caption)
+            Text(
+                when {
+                    !scriptUsesManagedFreeAi -> "使用自有接口导入时，保存课表后会询问是否保存本地或上传脚本。"
+                    autoUploadEduAdapter -> "导入成功后，脚本会保存到我的适配并上传。"
+                    else -> "已关闭自动上传适配器，当前无法使用免费额度。"
+                },
+                color = LocalAiImportTextColors.current.muted,
+                style = AiImportTextStyles.Caption
+            )
         }
         LiquidAlertActions(
             actions = listOf(
@@ -1449,6 +1551,7 @@ private fun AiEduConversationComposer(
     attachmentVisible: Boolean,
     hasSupplementalFiles: Boolean,
     onAddAttachment: (() -> Unit)?,
+    focusRequester: FocusRequester = remember { FocusRequester() },
     modifier: Modifier = Modifier,
     onValueChange: (String) -> Unit,
     onSend: () -> Unit
@@ -1486,7 +1589,7 @@ private fun AiEduConversationComposer(
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester).padding(horizontal = 10.dp),
                     textStyle = AiImportTextStyles.Input.copy(color = textColor),
                     cursorBrush = SolidColor(Color(0xFF0A84FF)),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),

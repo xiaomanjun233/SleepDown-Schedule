@@ -101,7 +101,7 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
     val shizukuDownload = Uri.parse("https://shizuku.rikka.app/download/")
     val authorizationBusy = requestingShizuku || requestingRoot || restoring
     val authorizationStatus = when {
-        restoring -> "正在检查网络状态…"
+        restoring -> "正在恢复授权状态…"
         requestingShizuku -> "等待 Shizuku 授权…"
         requestingRoot -> "正在验证 root…"
         shizukuAuthorized -> "Shizuku 已授权"
@@ -265,13 +265,12 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
                 SettingsGroup(sheetBackdrop, config) {
                     SettingsInfoRow(
                         "开启超级岛",
-                        "通过「授权方式」完成 Shizuku 或 root 授权。在系统设置中开启超级岛总开关及 SleepDown 的显示权限，并允许应用自启动和后台运行。" +
-                            "授权未生效时，课程提醒会使用实时活动。"
+                        "先通过「授权方式」完成 Shizuku 或 root 授权，再到系统设置中开启超级岛和本应用的显示权限，同时建议允许自启动与后台运行。授权未生效时会自动使用普通实时活动。"
                     )
                     SettingsDivider()
                     SettingsInfoRow(
                         "启动 Shizuku",
-                        "安装 Shizuku 后，在系统开发者选项中打开无线调试。按 Shizuku 内的提示配对并启动服务，再返回通知设置授权。已 root 的设备也可通过 root 启动 Shizuku。"
+                        "安装 Shizuku 后，在系统开发者选项中开启无线调试并完成配对，启动 Shizuku 服务后再回到本页授权；已 root 设备也可直接授权。"
                     )
                     if (!shizukuRunning) {
                         SettingsDivider()
@@ -282,7 +281,7 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
                     SettingsDivider()
                     SettingsInfoRow(
                         "测试超级岛",
-                        "点击通知设置底部的「测试超级岛」，立即发送一条预览。若没有显示，检查焦点通知权限和授权状态。"
+                        "点击页面底部的「测试超级岛」可立即发送一条预览通知。若未弹出，请检查焦点通知开关和授权状态。"
                     )
                 }
             }
@@ -304,7 +303,7 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
                     SettingsDivider()
                     SettingsActionRow(
                         title = "重新显示当前超级岛",
-                        subtitle = "按当前课程重新发送。",
+                        subtitle = "根据当前课程状态重新推送超级岛",
                         buttonText = "重试",
                         iconRes = R.drawable.ic_refresh,
                         backdrop = sheetBackdrop,

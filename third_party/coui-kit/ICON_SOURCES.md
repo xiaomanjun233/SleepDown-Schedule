@@ -67,4 +67,6 @@ APK SHA-256：
 | `coui_multi_phone_filled.xml` | `b807fda855bcc40894e4a88d8707e6915234a0af` |
 | `coui_headset_filled.xml` | `f6ae77c64024aee383400a34326c8d707520c49a` |
 
+菜单行尾勾选图标 `coui_menu_selection_checkmark.xml` 来自录音（`com.coloros.soundrecorder` 17.8.8）的 `coui_menu_ic_checkbox_selected_new`。
+
 上游 [NOTICE](https://github.com/ItosEO/COUI-Kit/blob/main/NOTICE) 中关于第三方图标的来源和权利说明继续适用。

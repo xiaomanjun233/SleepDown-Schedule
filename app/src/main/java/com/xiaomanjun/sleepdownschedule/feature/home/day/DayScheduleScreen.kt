@@ -1,5 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.day
 
+import androidx.compose.ui.platform.LocalDensity
+import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopBarOverlapHeight
+import com.xiaomanjun.sleepdownschedule.feature.home.dayItemOverlapsTopBar
+
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +78,9 @@ import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowViewport
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekDayTimeline
 import com.xiaomanjun.sleepdownschedule.glass.ui.BlueStatusGlassPill
+import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
+import com.xiaomanjun.sleepdownschedule.glass.ui.TimeSlotGlassSurface
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.periodRange
 import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
 import com.xiaomanjun.sleepdownschedule.scheduleWeekForDateOrNull
@@ -270,8 +277,14 @@ internal fun DayScheduleScreen(
             }
             val listState = rememberLazyListState()
             TrackHomeWallpaperTextMotion { listState.isScrollInProgress || pagerState.isScrollInProgress }
-            val contentUnderTopBar by remember {
-                derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+            val gradientHeight = with(LocalDensity.current) { dayHomeTopBarOverlapHeight(adaptiveMetrics).roundToPx() }
+            val contentUnderTopBar by remember(listState, gradientHeight) {
+                derivedStateOf {
+                    val layout = listState.layoutInfo
+                    layout.visibleItemsInfo.any {
+                        dayItemOverlapsTopBar(it.offset, it.size, layout.beforeContentPadding, gradientHeight)
+                    }
+                }
             }
             val agentCollapsed by remember { mutableStateOf(false) }
             LaunchedEffect(contentUnderTopBar, pagerState.settledPage, onContentUnderTopBarChange) {
@@ -395,9 +408,12 @@ internal fun DayScheduleScreen(
             }
             val courseList: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
                 if (remainingDayCourses.isEmpty()) item(key = "primary-empty-$targetDate") {
-                    HomeReadableText(if (isToday && dayCourses.isNotEmpty()) "今天的课程已结束"
-                        else if (isToday) "今天没有课程" else "这一天没有课程", color = textColor,
-                        modifier = Modifier.homeSwitchGroup())
+                    val message = when {
+                        !isToday -> "这一天没有课程"
+                        dayCourses.isEmpty() -> "今天没有课程"
+                        else -> "今天的课程已结束"
+                    }
+                    DayEmptyCoursePill(message, backdrop, state.config, textColor)
                 }
                 groupedDayCourses.forEach { (part, coursesInPart) ->
                     item(key = "primary-day-part-$targetDate-${part?.name ?: "OTHER"}") {
@@ -443,8 +459,10 @@ internal fun DayScheduleScreen(
                     }
                     if (remainingSecondaryCourses.isEmpty()) {
                         item(key = "secondary-empty-$visibleDate") {
-                            HomeReadableText(if (secondaryCourses.isNotEmpty()) "当天的课程已结束" else "第二天没有课程", color = textColor.copy(alpha = 0.82f),
-                                modifier = Modifier.homeSwitchGroup())
+                            DayEmptyCoursePill(
+                                if (secondaryCourses.isNotEmpty()) "当天的课程已结束" else "第二天没有课程",
+                                backdrop, state.config, textColor,
+                            )
                         }
                     }
                     groupedSecondaryCourses.forEach { (part, coursesInPart) ->
@@ -580,6 +598,29 @@ private fun dayPartLabel(part: PeriodDayPart?): String = when (part) {
     PeriodDayPart.AFTERNOON -> "下午"
     PeriodDayPart.EVENING -> "晚上"
     null -> "其他时间"
+}
+
+@Composable
+private fun DayEmptyCoursePill(
+    text: String,
+    backdrop: Backdrop?,
+    config: ScheduleConfigEntity,
+    textColor: ComposeColor,
+) {
+    Box(Modifier.fillMaxWidth().homeSwitchGroup(), contentAlignment = Alignment.Center) {
+        val label: @Composable () -> Unit = {
+            HomeReadableText(
+                text, color = textColor,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        if (LocalVisualEffects.current.usesGlowMaterials) {
+            TimeSlotGlassSurface(backdrop, config, debugLabel = "DayEmptyCoursePill", content = label)
+        } else {
+            GlassPill(backdrop = backdrop, config = config, content = label)
+        }
+    }
 }
 
 @Composable

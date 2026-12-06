@@ -302,7 +302,7 @@ internal fun CourseEditorFormPage(
         if (draft.weeks.any { it > totalWeeks }) {
             item(key = "weeks-outside-term", contentType = "context") {
                 Text(
-                    text = "学期共 $totalWeeks 周，原排课的${compactWeekSelectionLabel(draft.weeks.filter { it > totalWeeks })}超出学期。修改其他内容会保留这些周次；需要调整时请重新选择周次。",
+                    text = "当前学期共 $totalWeeks 周，原周次（${compactWeekSelectionLabel(draft.weeks.filter { it > totalWeeks })}）已超出范围；不修改周次将保留原样。",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalContentColor.current.copy(alpha = 0.82f)

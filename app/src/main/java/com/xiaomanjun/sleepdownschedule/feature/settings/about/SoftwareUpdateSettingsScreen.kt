@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiCapsuleButton
 import com.itos.coui.button.CouiProgressButton
+import com.itos.coui.button.rememberCouiProgressTextStyle
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
@@ -122,17 +123,13 @@ internal fun SoftwareUpdateSettingsScreen(
 @Composable
 internal fun SoftwareUpdateMenu(
     backdrop: Backdrop?,
-    onReplayWelcome: () -> Unit,
     onOpenPage: (SettingsPage) -> Unit,
 ) {
-    val highlights = stringResource(R.string.software_update_view_highlights)
     val compact = LocalConfiguration.current.screenWidthDp < 600
     val dark = compact || CouiTheme.isDark
     val openPage by rememberUpdatedState(onOpenPage)
-    val replay by rememberUpdatedState(onReplayWelcome)
-    val actions = remember(highlights) {
+    val actions = remember {
         buildList {
-            add(AddMenuAction(label = highlights) { replay() })
             if (AppDistribution.supportsSelfUpdate) {
                 add(AddMenuAction(label = "自动更新设置") { openPage(SettingsPage.AutoUpdate) })
             }
@@ -290,14 +287,14 @@ private fun SoftwareUpdateHero(version: String, updateAvailable: Boolean) {
         if (updateAvailable) {
             Text("发现新版本", Modifier.align(Alignment.TopCenter).padding(top = 32.dp, start = 16.dp, end = 16.dp),
                 color = foreground, textAlign = TextAlign.Center,
-                style = rememberCouiTextStyle(CouiTextKind.PreferenceTitle).copy(fontSize = with(density) { 18.dp.toSp() }))
+                style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = with(density) { 18.dp.toSp() }))
         }
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(SleepDownFullName, color = foreground, textAlign = TextAlign.Center,
-                style = rememberCouiTextStyle(CouiTextKind.PageTitle).copy(fontSize = 26.sp, lineHeight = 32.sp))
+                style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 26.sp, lineHeight = 32.sp))
             Text(version, color = foreground.copy(alpha = .85f), textAlign = TextAlign.Center,
-                style = rememberCouiTextStyle(CouiTextKind.PreferenceValue))
+                style = rememberCouiTextStyle(CouiTextKind.ItemValue))
         }
     }
 }
@@ -310,8 +307,8 @@ private fun SoftwareUpdateDetails(
     val colors = CouiTheme.colorScheme
     val foreground = colors.onSurface
     val secondary = colors.onSurfaceVariant
-    val titleStyle = rememberCouiTextStyle(CouiTextKind.PreferenceTitle)
-    val summaryStyle = rememberCouiTextStyle(CouiTextKind.PreferenceSummary)
+    val titleStyle = rememberCouiTextStyle(CouiTextKind.ItemTitle)
+    val summaryStyle = rememberCouiTextStyle(CouiTextKind.ItemSummary)
     when {
         dialog == AppUpdateDialog.Checking -> {
             SoftwareUpdateChecking(foreground, Modifier.fillMaxWidth().padding(top = 16.dp)
@@ -347,7 +344,7 @@ private fun SoftwareUpdateDetails(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), pressFeedback = true,
                     ) {
                         Text("重新检查", color = buttonColors.content,
-                            style = rememberCouiTextStyle(CouiTextKind.Progress))
+                            style = rememberCouiProgressTextStyle())
                     }
                     SoftwareUpdateTextButton("查看更新说明", onOpenVersionNotes, raised = true)
                 }
@@ -366,7 +363,7 @@ private fun SoftwareUpdateTextButton(label: String, onClick: () -> Unit, raised:
             .copy(surface = if (raised && !dark) CouiTheme.colorScheme.surface else Color.Transparent),
         contentPadding = PaddingValues(horizontal = 12.dp), pressFeedback = true,
     ) {
-        Text(label, color = CouiTheme.colorScheme.accent, style = rememberCouiTextStyle(CouiTextKind.PreferenceSummary))
+        Text(label, color = CouiTheme.colorScheme.accent, style = rememberCouiTextStyle(CouiTextKind.ItemSummary))
     }
 }
 
@@ -378,7 +375,7 @@ internal fun SoftwareUpdateChecking(foreground: Color, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("正在检查更新…", Modifier.weight(1f), color = foreground,
-            style = rememberCouiTextStyle(CouiTextKind.PreferenceTitle))
+            style = rememberCouiTextStyle(CouiTextKind.ItemTitle))
         CircularProgressIndicator(Modifier.size(19.5.dp), color = foreground, strokeWidth = 2.dp)
     }
 }
@@ -397,7 +394,7 @@ internal fun SoftwareUpdateAction(
         trackContentColor = if (lightSurface) Color.White else colors.onSurface,
         modifier = modifier.wideUpdateButtonShadow(raised && !lightSurface && !CouiTheme.isDark),
         progress = percent?.div(100f),
-        textKind = if (lightSurface) CouiTextKind.Button else CouiTextKind.Progress,
+        textStyle = if (lightSurface) CouiButtonDefaults.textStyle() else rememberCouiProgressTextStyle(),
     )
 }
 

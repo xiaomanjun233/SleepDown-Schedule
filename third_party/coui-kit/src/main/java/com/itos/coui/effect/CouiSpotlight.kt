@@ -153,10 +153,7 @@ private fun runtimeSpotlight(
     val visible by remember(light) {
         derivedStateOf(structuralEqualityPolicy()) { light.progress > 0f }
     }
-    val shader = remember { RuntimeShader(SpotlightShader) }
-    val paint = remember(style.blendMode) {
-        Paint().apply { asComposePaint().blendMode = style.blendMode }
-    }
+    val drawing = remember { SpotlightDrawing() }
     var inputCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var inputSize by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(light, interactive, externalTouch != null) {
@@ -256,6 +253,8 @@ private fun runtimeSpotlight(
         }
         if (progress > 0f && size.width > 0f && size.height > 0f && canvas.isHardwareAccelerated) {
             val position = light.position
+            val shader = drawing.shader()
+            val paint = drawing.paint(style.blendMode)
             shader.setFloatUniform("resolution", size.width, size.height)
             shader.setFloatUniform(
                 "u_lightPosAndHeight", position.x * size.width, position.y * size.height,
@@ -269,6 +268,25 @@ private fun runtimeSpotlight(
         }
     }
     return touchModifier to if (visible) drawSpotlight else null
+}
+
+/** 静态展示时不提前编译跟手光片段，首次实际点亮绘制时再为当前节点按需创建。 */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class SpotlightDrawing {
+    private var shader: RuntimeShader? = null
+    private var paint: Paint? = null
+    private var appliedBlendMode: BlendMode? = null
+
+    fun shader(): RuntimeShader = shader ?: RuntimeShader(SpotlightShader).also { shader = it }
+
+    fun paint(blendMode: BlendMode): Paint {
+        val target = paint ?: Paint().also { paint = it }
+        if (appliedBlendMode != blendMode) {
+            target.asComposePaint().blendMode = blendMode
+            appliedBlendMode = blendMode
+        }
+        return target
+    }
 }
 
 private class SpotlightState(
@@ -396,7 +414,7 @@ private class SpotlightState(
 }
 
 // COUI SpotLight.AGSL_SOURCE, 保留厂商光照和噪声计算。
-private const val SpotlightShader = """
+internal const val SpotlightShader = """
 uniform vec4 u_lightPosAndHeight;
 uniform vec4 u_lightColorAndAmbient;
 uniform vec4 u_lightingParams;

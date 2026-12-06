@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.material
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 
@@ -23,3 +24,4 @@ internal data class VisualEffectsState(
 }
 
 internal val LocalVisualEffects = staticCompositionLocalOf { VisualEffectsState() }
+internal val LocalPersonalizedAccentEnabled = compositionLocalOf { true }

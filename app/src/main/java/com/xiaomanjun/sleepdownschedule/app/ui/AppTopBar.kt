@@ -169,7 +169,7 @@ internal fun AppTopBar(
                     backdrop = backdrop,
                     config = state.config,
                     iconRes = R.drawable.ic_more_horizontal,
-                    contentDescription = "添加菜单",
+                    contentDescription = "更多菜单",
                     selected = false,
                     visible = !addButtonHidden,
                     enabled = homeOverlayReturning || !addButtonHidden,

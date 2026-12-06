@@ -234,22 +234,21 @@ internal fun ColorOSCourseSettingsSection(
                     SettingsDivider()
                     SettingsInfoRow(
                         "后台运行",
-                        "课程组件会保存最近同步的课表，重启解锁或组件更新后会请求系统读取。" +
-                            "如果系统限制了后台运行，检查组件的电池设置。强行停止 SleepDown 或课程组件后，重新打开并同步。" +
-                            (if (isHonor) "部分荣耀机型还会校验组件签名或应用特征。" else "")
+                        "课程组件会缓存最近同步的课表。如果更新不及时，请在系统设置中允许组件自启动和后台运行；彻底关闭本应用后，需重新打开并同步一次。" +
+                            (if (isHonor) "部分荣耀机型还会校验组件签名。" else "")
                     )
                     if (ColorOSCourseExperiment.allowsParallelLiveUpdate(context)) {
                         SettingsDivider()
                         SettingsInfoRow(
                             "同时使用实时活动",
-                            if (isHonor) "当前模式同时使用 YOYO 建议与 SleepDown 实时活动。"
-                            else "流体云显示课前提醒，实时活动显示课中、课间及次日课程提醒。"
+                            if (isHonor) "当前同时启用 YOYO 建议与实时活动通知。"
+                            else "流体云负责课前提醒，实时活动负责课中、课间与次日课程提醒。"
                         )
                     }
                     SettingsDivider()
                     SettingsInfoRow(
                         "测试课程",
-                        "点击通知设置底部的测试按钮后回到桌面，约 1～2 分钟后观察。临时课程约 21～22 分钟后开始，持续 5 分钟。可通过「删除测试课程」结束测试。"
+                        "点击通知设置底部的测试按钮后回到桌面，约 1～2 分钟内会弹出预览卡片（模拟 20 分钟后开课、持续 5 分钟）。测试结束后可点击「删除测试课程」移除。"
                     )
                 }
             }

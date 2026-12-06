@@ -72,10 +72,10 @@ internal fun CourseQuietSettingsGroup(backdrop: Backdrop?, config: ScheduleConfi
     }
     GlassPreferenceSection("自动勿扰") {
         SettingsGroup(backdrop, config, Modifier.fillMaxWidth()) {
-            SettingsToggleRow("自动勿扰", "", settings.doNotDisturbEnabled,
+            SettingsToggleRow("上课自动勿扰", "", settings.doNotDisturbEnabled,
                 backdrop, enabled = !busy, onCheckedChange = { update(settings.copy(doNotDisturbEnabled = it)) })
             SettingsDivider()
-            SettingsToggleRow("自动静音／震动", "上课时静音媒体，下课恢复原音量；课中手动调整会保留", settings.soundEnabled,
+            SettingsToggleRow("自动静音／震动", "上课自动静音或震动，下课恢复；课中手动调过音量会保留", settings.soundEnabled,
                 backdrop, enabled = !busy, onCheckedChange = { update(settings.copy(soundEnabled = it)) })
             AnimatedVisibility(settings.soundEnabled,
                 enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -88,14 +88,14 @@ internal fun CourseQuietSettingsGroup(backdrop: Backdrop?, config: ScheduleConfi
                 }
             }
             SettingsDivider()
-            SettingsMinutePickerRow("提前开启", settings.advanceMinutes, { update(settings.copy(advanceMinutes = it)) },
+            SettingsMinutePickerRow("课前提前开启", settings.advanceMinutes, { update(settings.copy(advanceMinutes = it)) },
                 backdrop, config, enabled = settings.enabled && !busy, range = 0..30)
             SettingsDivider()
-            SettingsMinutePickerRow("下课后延迟恢复", settings.delayMinutes, { update(settings.copy(delayMinutes = it)) },
+            SettingsMinutePickerRow("课后延后恢复", settings.delayMinutes, { update(settings.copy(delayMinutes = it)) },
                 backdrop, config, enabled = settings.enabled && !busy, range = 0..30, pickerTitle = "选择恢复延迟")
             if (!hasAccess) {
                 SettingsDivider()
-                SettingsInfoRow("需要勿扰访问权限", "静音／震动也可能涉及系统勿扰切换；授权后自动生效；请同时允许应用在后台运行")
+                SettingsInfoRow("需要勿扰权限", "需要开启系统勿扰权限，并建议允许应用后台运行")
                 Row(Modifier.fillMaxWidth().padding(14.dp)) {
                     SettingsActionButton("授予勿扰访问权限", backdrop, onClick = {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -104,9 +104,9 @@ internal fun CourseQuietSettingsGroup(backdrop: Backdrop?, config: ScheduleConfi
             }
             if (!exactAlarms) {
                 SettingsDivider()
-                SettingsInfoRow("精确触发", "允许精确闹钟可按上课和下课时间切换；未授权时可能延迟")
+                SettingsInfoRow("定时权限", "开启闹钟与提醒权限后，上下课能更准时切换")
                 Row(Modifier.fillMaxWidth().padding(14.dp)) {
-                    SettingsActionButton("允许精确闹钟", backdrop, onClick = {
+                    SettingsActionButton("前往授权", backdrop, onClick = {
                         NotificationScheduler.exactAlarmSettingsIntent(context)?.let(context::startActivity)
                     }, modifier = Modifier.fillMaxWidth(), monochrome = true)
                 }

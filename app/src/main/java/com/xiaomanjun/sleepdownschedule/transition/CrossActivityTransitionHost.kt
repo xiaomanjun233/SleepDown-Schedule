@@ -113,6 +113,10 @@ fun CrossActivityTransitionHost(
                 resolvedReturnAnchor = { payload?.returnAnchorProvider?.resolve() },
                 profileId = profile?.profileId,
                 backgroundSnapshot = payload?.backgroundBitmap,
+                blurredBackgroundSnapshot = payload?.legacyBlurredBackground,
+                captureFloatingBackdrop = payload?.takeIf { it.floatingAddSource }?.let { source ->
+                    suspend { source.captureCleanFloatingBackdrop() }
+                },
                 animateWithoutAnchor = legacyProfile == LegacyTransitionProfile.Page,
                 destinationFirstOpening = profile?.destinationFirstOpening == true,
                 openingMode = openingMode,

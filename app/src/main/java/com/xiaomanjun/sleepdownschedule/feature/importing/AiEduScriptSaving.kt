@@ -45,6 +45,7 @@ internal data class EduVerifiedScript(
     val note: String = "",
     val courseCount: Int = 0,
     val draft: ImportDraft? = null,
+    val usedManagedFreeAi: Boolean = false,
     val submission: EduScriptSubmission = EduScriptSubmission()
 ) {
     fun matchesDraft(candidate: ImportDraft): Boolean =
@@ -86,7 +87,8 @@ internal object EduVerifiedScripts {
         source: String,
         note: String = "",
         courseCount: Int = 0,
-        draft: ImportDraft? = null
+        draft: ImportDraft? = null,
+        usedManagedFreeAi: Boolean = false
     ) {
         val label = cleanAiEduSchoolName(name)
         val proposal = EduAdapterSaveProposal(UUID.randomUUID().toString(), taskId, label, cleanLocalEduLoginUrl(loginUrl), source)
@@ -97,7 +99,8 @@ internal object EduVerifiedScripts {
             hash = hash,
             note = note,
             courseCount = courseCount,
-            draft = draft
+            draft = draft,
+            usedManagedFreeAi = usedManagedFreeAi
         )
     }
     @Synchronized fun fileChanged(taskId: String, path: String, hash: String) {

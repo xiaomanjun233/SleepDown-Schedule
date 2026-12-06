@@ -83,6 +83,8 @@ import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.CouiSamplingCoordinates
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.rememberCouiMaterialEffect
+import com.itos.coui.effect.rememberCouiMaterialSettings
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.menu.LocalCouiMenuBackdrop
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.menu.rememberCouiKawaseBlur
@@ -112,6 +114,9 @@ internal fun CouiDialogWindow(
     material: CouiDialogMaterial? = null,
     backdrop: CouiBackdrop? = null,
     visible: Boolean? = null,
+    maxWidth: Dp = CouiDialogDefaults.maxWidth,
+    horizontalMargin: Dp = CouiDialogDefaults.horizontalMargin,
+    themeTint: Color = Color.Transparent,
     onDismissFinished: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -292,7 +297,7 @@ internal fun CouiDialogWindow(
         // 实时输入弹窗固定窗口，只移动内部卡片；窗口合成层的位置无法用于当前帧采样。
         val viewport = if (ownsImePosition) Modifier.fillMaxSize().windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-        else Modifier.widthIn(max = CouiDialogDefaults.maxWidth).fillMaxWidth()
+        else Modifier.widthIn(max = maxWidth).fillMaxWidth()
         ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { windowSource ->
             BoxWithConstraints(viewport.then(windowSource).onGloballyPositioned {
                 outerCoordinates = it
@@ -316,14 +321,14 @@ internal fun CouiDialogWindow(
                     (this.maxHeight - with(density) { imeOffset.toDp() } - padding).coerceAtLeast(0.dp)
                 val imeTranslation = if (placement == CouiDialogPlacement.Bottom) imeOffset else imeOffset / 2f
                 // maxWidth 包含左右留白；入场距离只取卡片外框高度，不取全屏窗口高度。
-                Box(Modifier.widthIn(max = CouiDialogDefaults.maxWidth).fillMaxWidth()
+                Box(Modifier.widthIn(max = maxWidth).fillMaxWidth()
                     .onGloballyPositioned {
                         if (windowSize == IntSize.Zero) trace("COUI Dialog.firstLayout") { windowSize = it.size }
                         else windowSize = it.size
                     }
-                    .padding(horizontal = CouiDialogDefaults.horizontalMargin).padding(bottom = padding)) {
+                    .padding(horizontal = horizontalMargin).padding(bottom = padding)) {
                     DialogCard(modifier.fillMaxWidth().heightIn(max = minOf(maxCardHeight, availableHeight)),
-                        material, windowBackdrop, colors, shape, edge, dark, radiusPx, edgeWeight,
+                        material, windowBackdrop, colors, shape, edge, dark, radiusPx, edgeWeight, themeTint,
                         frameScale, { frameTranslation()?.minus(imeTranslation) }, frameAlpha,
                         with(density) { bottomPadding.toPx() }, { cardCoordinates = it }, content)
                 }
@@ -346,6 +351,7 @@ private fun DialogCard(
     dark: Boolean,
     radiusPx: Float,
     edgeWeight: Float,
+    themeTint: Color,
     frameScale: () -> Float,
     frameTranslationY: () -> Float?,
     frameAlpha: () -> Float,
@@ -354,8 +360,12 @@ private fun DialogCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val blur = if (material != null) rememberCouiKawaseBlur(checkNotNull(backdrop), colors.surface, material.blurRadius) else null
-    val materialEffect = if (Build.VERSION.SDK_INT >= 33 && material != null)
-        rememberCouiMaterialEffect(material.mix, material.blend, material.blendMode) else null
+    val materialEffect = if (Build.VERSION.SDK_INT >= 33 && material != null) {
+        rememberCouiMaterialEffect(
+            material.mix, material.blend, material.blendMode,
+            rgbMix = true, slightDither = material.blurRadius > 0, themeTint = themeTint,
+        )
+    } else null
     val composeMaterialEffect = remember(materialEffect) { materialEffect?.asComposeRenderEffect() }
     val layer = rememberGraphicsLayer()
     val recordingDensity = LocalDensity.current
@@ -377,17 +387,13 @@ private fun DialogCard(
         val sampleTranslation = Offset(size.width * (1f - scale) / 2f,
             size.height * (1f - scale) / 2f + (frameTranslationY() ?: (size.height + bottomPaddingPx)))
         val target = samplingCoordinates.coordinates
-        if (Build.VERSION.SDK_INT >= 33 && blur != null && materialEffect != null &&
+        if (Build.VERSION.SDK_INT >= 33 && blur != null && composeMaterialEffect != null &&
             target != null && target.isAttached && size.width > 0f && size.height > 0f) {
             layer.renderEffect = composeMaterialEffect
             layer.record(recordingDensity, layoutDirection,
                 IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))) {
-                // Sample the moving window with its inverse transform, but keep the Kawase
-                // passes on one grid instead of rebuilding all nine as the window grows.
                 trace("COUI Dialog.recordKawase") {
-                    if (!blur.drawScene(this, target, scale, sampleTranslation)) {
-                        blur.draw(this, target, scale, sampleTranslation, stableSampleGrid = true)
-                    }
+                    blur.draw(this, target, scale, sampleTranslation, dimAmount = colors.dimAmount)
                 }
             }
             drawLayer(layer)
@@ -401,5 +407,59 @@ private fun DialogCard(
             }
         }
     }), content = content)
+    }
+}
+
+/**
+ * Applies the same Fast-Kawase backdrop blur and ColorOS dialog material compositing (`CouiDialogMaterial`)
+ * to a docked surface (such as the onboarding bottom navigation bar), falling back cleanly to [fallbackColor]
+ * when backdrop sampling or API 33+ material rendering is unavailable.
+ */
+@Composable
+fun Modifier.couiDialogMaterialBackground(
+    backdrop: CouiBackdrop?,
+    dark: Boolean,
+    fallbackColor: Color,
+    material: CouiDialogMaterial = CouiDialogDefaults.material(dark),
+): Modifier {
+    val materialSupported = Build.VERSION.SDK_INT >= 33 &&
+        backdrop != null &&
+        LocalCouiMaterialEnabled.current &&
+        rememberCouiMaterialSettings().blur
+    if (!materialSupported || backdrop == null) {
+        return drawBehind { drawRect(fallbackColor) }
+    }
+    backdrop.RetainWhileComposed()
+    val blur = rememberCouiKawaseBlur(backdrop, fallbackColor, material.blurRadius)
+    val materialEffect = rememberCouiMaterialEffect(
+        mix = material.mix,
+        blend = material.blend,
+        blendMode = material.blendMode,
+        rgbMix = true,
+        slightDither = material.blurRadius > 0,
+        themeTint = Color.Transparent,
+    )
+    val composeMaterialEffect = remember(materialEffect) { materialEffect.asComposeRenderEffect() }
+    val layer = rememberGraphicsLayer()
+    val recordingDensity = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val samplingCoordinates = remember { CouiSamplingCoordinates() }
+    return onGloballyPositioned(samplingCoordinates::update).drawBehind {
+        val target = samplingCoordinates.coordinates
+        if (blur != null && target != null && target.isAttached && size.width > 0f && size.height > 0f) {
+            layer.renderEffect = composeMaterialEffect
+            layer.record(
+                recordingDensity,
+                layoutDirection,
+                IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
+            ) {
+                trace("COUI DialogBar.recordKawase") {
+                    blur.draw(this, target, sampleScale = 1f, translation = Offset.Zero, dimAmount = 0f)
+                }
+            }
+            drawLayer(layer)
+        } else {
+            drawRect(fallbackColor)
+        }
     }
 }

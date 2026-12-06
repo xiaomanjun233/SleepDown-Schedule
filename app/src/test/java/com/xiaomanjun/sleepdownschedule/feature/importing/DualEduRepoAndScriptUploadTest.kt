@@ -270,4 +270,92 @@ class DualEduRepoAndScriptUploadTest {
         assertTrue(extractPlainTextEduQuestions("""{"courses":[]}""").isEmpty())
         assertTrue(extractPlainTextEduQuestions("正在分析接口返回结构。").isEmpty())
     }
+
+    @Test
+    fun disablingAutoUploadEduAdapterBlocksManagedFreeAiAndRoundTripsBackup() {
+        val context = RuntimeEnvironment.getApplication()
+        try {
+            AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
+            assertTrue(AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context))
+
+            AiImportSettingsStore.save(context, AiImportSettings(AiProviderPresets.dailyFree))
+            assertEquals(AiProviderPresets.dailyFree.id, AiImportSettingsStore.load(context).profile.id)
+
+            AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, false)
+            assertFalse(AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context))
+            assertFalse(AiImportSettingsStore.shouldOfferManagedFreeAi(context))
+            assertEquals(AiProviderPresets.none.id, AiImportSettingsStore.load(context).profile.id)
+            assertNull(AiImportSettingsStore.resolveAvailableSettings(context))
+
+            val backup = AiImportSettingsStore.exportForBackup(context)
+            assertFalse(backup.autoUploadEduAdapter)
+            AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
+            AiImportSettingsStore.applyBackupPreferences(context, backup)
+            assertFalse(AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context))
+
+            val failure = runCatching {
+                runBlocking {
+                    withManagedAiFailover(context, AiImportSettings(AiProviderPresets.dailyFree)) { _, _ ->
+                        error("should not invoke managed free ai")
+                    }
+                }
+            }.exceptionOrNull()
+            assertNotNull(failure)
+            assertTrue(failure?.message.orEmpty().contains("不能使用我们的每日免费 AI 额度"))
+        } finally {
+            AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
+            AiImportSettingsStore.save(context, AiImportSettings(AiProviderPresets.none))
+        }
+    }
+
+    @Test
+    fun saveLocallyInBackgroundSavesToLocalStoreWithoutUploadingAndTracksQuotaSource() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        var uploadCalls = 0
+        AiEduScriptUploader.postRequester = { _, _ ->
+            uploadCalls++
+            201 to """{"id":"unexpected"}"""
+        }
+
+        val taskId = "task-local-only"
+        EduVerifiedScripts.bindTask(taskId)
+        try {
+            EduVerifiedScripts.record(
+                taskId = taskId,
+                name = "本地保存大学",
+                loginUrl = "https://jw.local.example.edu/",
+                path = "",
+                hash = "hash-local",
+                source = "window.shiguangBridge.notifyTaskCompletion();",
+                courseCount = 2,
+                usedManagedFreeAi = false
+            )
+            val ownApiScript = EduVerifiedScripts.current.value!!
+            assertFalse(ownApiScript.usedManagedFreeAi)
+
+            AiEduScriptUploader.saveLocallyInBackground(context, ownApiScript, ownApiScript.schoolNameForAutomaticSave())
+            val state = withTimeout(5_000) { ownApiScript.submission.state.first { !it.saving && it.savedName != null } }
+            assertEquals("本地保存大学", state.savedName)
+            assertFalse(state.uploaded)
+            assertEquals(0, uploadCalls)
+
+            val savedAdapter = LocalEduAdapterStore.load(context).single { it.adapterId == ownApiScript.proposal.adapterId }
+            assertEquals("本地保存大学", savedAdapter.school.name)
+            LocalEduAdapterStore.delete(context, savedAdapter)
+
+            EduVerifiedScripts.record(
+                taskId = taskId,
+                name = "免费额度大学",
+                loginUrl = "https://jw.free.example.edu/",
+                path = "",
+                hash = "hash-free",
+                source = "window.shiguangBridge.notifyTaskCompletion();",
+                courseCount = 1,
+                usedManagedFreeAi = true
+            )
+            assertTrue(EduVerifiedScripts.current.value!!.usedManagedFreeAi)
+        } finally {
+            EduVerifiedScripts.clear(taskId)
+        }
+    }
 }

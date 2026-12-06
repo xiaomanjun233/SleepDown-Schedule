@@ -19,5 +19,5 @@ internal fun importConflictNotice(draft: ImportDraft): String? {
             }
         }
     }
-    return if (conflicts) "存在时间冲突：全部课程和原始上课时间都会保留。重叠位置优先展示较早开始的课程，其余课程按顺序切换查看，不会推迟上课时间。" else null
+    return if (conflicts) "存在时间冲突：所有课程与原始上课时间都会保留；重叠时段默认优先显示较早开始的课程，其余可点击切换查看。" else null
 }

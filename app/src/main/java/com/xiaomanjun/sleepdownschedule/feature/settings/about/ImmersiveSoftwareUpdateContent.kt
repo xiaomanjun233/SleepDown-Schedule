@@ -81,7 +81,7 @@ internal fun ImmersiveSoftwareUpdateContent(
 ) {
     val top = detailContentTopPadding()
     val bottom = detailContentBottomPadding() + 4.dp + footerClearance
-    val wallpaper = if (Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.isSuperPerformance) {
+    val wallpaper = if (Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance) {
         rememberGlassLayerBackdrop(GlassBackdropDomain.Background, "software-update-wallpaper")
     } else null
     val statusScroll = rememberScrollState()
@@ -136,9 +136,9 @@ internal fun ImmersiveSoftwareUpdateContent(
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(version.substringBefore('_').substringBefore('-'), color = Color.White.copy(alpha = .9f),
                             textAlign = TextAlign.Center,
-                            style = rememberCouiTextStyle(CouiTextKind.PageTitle).copy(fontSize = 22.sp, lineHeight = 28.sp))
+                            style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 22.sp, lineHeight = 28.sp))
                         Text(SleepDownFullName, color = Color.White, textAlign = TextAlign.Center,
-                            style = rememberCouiTextStyle(CouiTextKind.PageTitle).copy(fontSize = 30.sp, lineHeight = 36.sp))
+                            style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 30.sp, lineHeight = 36.sp))
                     }
                 }
             }
@@ -210,9 +210,9 @@ private fun SoftwareUpdateStatus(
             }
             Column(Modifier.fillMaxWidth().padding(24.dp)) {
                 Text(heading, color = Color.White,
-                    style = rememberCouiTextStyle(CouiTextKind.PageTitle).copy(fontSize = 20.sp, lineHeight = 28.sp))
+                    style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 20.sp, lineHeight = 28.sp))
                 Text(summary, Modifier.padding(top = 4.dp), color = Color.White.copy(alpha = .9f),
-                    style = rememberCouiTextStyle(CouiTextKind.PreferenceValue))
+                    style = rememberCouiTextStyle(CouiTextKind.ItemValue))
                 if (primary != null || secondary != null) {
                     Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -242,8 +242,8 @@ internal fun SoftwareUpdateVersionNotes(
     val secondary = if (lightFrame) colors.onSurfaceVariant else Color.White.copy(alpha = .78f)
     val divider = if (lightFrame) colors.outlineVariant else Color.White.copy(alpha = .16f)
     val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "update-notes-arrow")
-    val headingStyle = rememberCouiTextStyle(CouiTextKind.PageTitle).copy(fontSize = 19.sp, lineHeight = 26.sp)
-    val bodyStyle = rememberCouiTextStyle(CouiTextKind.PreferenceValue).copy(fontSize = 15.sp, lineHeight = 23.sp)
+    val headingStyle = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 19.sp, lineHeight = 26.sp)
+    val bodyStyle = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(fontSize = 15.sp, lineHeight = 23.sp)
     Column(Modifier.fillMaxWidth().padding(18.dp)) {
         Text("软件版本", color = foreground, style = headingStyle)
         Text(version, Modifier.padding(top = 5.dp), color = body, style = bodyStyle)
@@ -327,6 +327,6 @@ private fun SoftwareUpdatePanelButton(label: String, onClick: () -> Unit) {
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         pressFeedback = true,
     ) {
-        Text(label, color = Color.White, style = rememberCouiTextStyle(CouiTextKind.Button))
+        Text(label, color = Color.White, style = CouiButtonDefaults.textStyle())
     }
 }

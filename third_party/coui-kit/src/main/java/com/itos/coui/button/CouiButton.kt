@@ -25,11 +25,17 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.itos.coui.effect.CouiContour
 import com.itos.coui.effect.CouiContourStyle
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
@@ -42,8 +48,10 @@ import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text
+import com.itos.coui.text.couiAdaptFontSize
+import com.itos.coui.text.couiTextStyle
+import com.itos.coui.text.couiWeightedTypeface
+import kotlin.math.roundToInt
 
 enum class CouiButtonStyle { Secondary, Primary }
 
@@ -86,6 +94,18 @@ object CouiButtonDefaults {
         accent.copy(alpha = 77f / 255f),
         Color(0x4DFFFFFF),
     )
+
+    @Composable
+    fun textStyle(): TextStyle {
+        val configuration = LocalConfiguration.current
+        val density = LocalDensity.current
+        return remember(configuration, density) {
+            val typeface = couiWeightedTypeface("sans-serif-medium", 500)
+            val pixels = couiAdaptFontSize(with(density) { 16.sp.toPx() }.roundToInt().toFloat(), configuration, 1.35f)
+            val spacing = if (Build.VERSION.SDK_INT >= 35) 1.1579f else 1.2f
+            couiTextStyle(typeface, 500, pixels, spacing, includeFontPadding = true, density = density)
+        }
+    }
 }
 
 /** 完整普通按钮：受控启用态、语义、项目形状、材质轮廓、按压形变与跟手光。 */
@@ -130,10 +150,12 @@ fun CouiButton(
         ).couiButtonFeedback(dark, source, enabled, pressFeedback = Build.VERSION.SDK_INT < 33)
         .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = CouiButtonDefaults.horizontalPadding, vertical = 4.dp), contentAlignment = Alignment.Center) {
-        Text(
+        BasicText(
             text = text,
-            kind = CouiTextKind.Button,
-            color = if (enabled) resolvedColors.content else resolvedColors.disabledContent,
+            style = CouiButtonDefaults.textStyle().copy(
+                color = if (enabled) resolvedColors.content else resolvedColors.disabledContent,
+                textAlign = TextAlign.Center,
+            ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

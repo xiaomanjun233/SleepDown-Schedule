@@ -25,14 +25,13 @@ object DayAgentPreferences {
     val changes: Flow<Long> = mutableChanges
 
     fun hasDecision(context: Context): Boolean = prefs(context).getBoolean("has_decision", false)
-    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false)
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean("enabled", true)
     fun isWeekAssistantEnabled(context: Context): Boolean = prefs(context).getBoolean("week_assistant_enabled", true)
 
     fun setWeekAssistantEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean("week_assistant_enabled", enabled) }
         mutableChanges.value += 1
     }
-    fun isDailyAiEnabled(context: Context): Boolean = prefs(context).getBoolean("daily_ai_enabled", true)
     fun isWeatherEnabled(context: Context): Boolean = prefs(context).getBoolean("weather_enabled", true)
     fun isMemoryEnabled(context: Context): Boolean = prefs(context).getBoolean("memory_enabled", false)
     fun memory(context: Context): String = prefs(context).getString("memory", null).orEmpty()
@@ -51,7 +50,6 @@ object DayAgentPreferences {
             hasDecision = storage.getBoolean("has_decision", false),
             enabled = storage.getBoolean("enabled", false),
             weekAssistantEnabled = storage.getBoolean("week_assistant_enabled", true),
-            dailyAiEnabled = storage.getBoolean("daily_ai_enabled", true),
             weatherEnabled = storage.getBoolean("weather_enabled", true),
             memoryEnabled = storage.getBoolean("memory_enabled", false),
             memory = storage.getString("memory", null).orEmpty(),
@@ -83,7 +81,6 @@ object DayAgentPreferences {
             .putBoolean("has_decision", backup.hasDecision)
             .putBoolean("enabled", backup.enabled)
             .putBoolean("week_assistant_enabled", backup.weekAssistantEnabled)
-            .putBoolean("daily_ai_enabled", backup.dailyAiEnabled)
             .putBoolean("weather_enabled", backup.weatherEnabled)
             .putBoolean("memory_enabled", backup.memoryEnabled)
             .putString("memory", backup.memory.take(MemoryMaxLength))
@@ -132,11 +129,10 @@ object DayAgentPreferences {
         mutableChanges.value += 1
     }
 
-    fun saveOptions(context: Context, dailyAiEnabled: Boolean, weatherEnabled: Boolean) {
+    fun setWeatherEnabled(context: Context, weatherEnabled: Boolean) {
         prefs(context).edit {
-                putBoolean("daily_ai_enabled", dailyAiEnabled)
-                .putBoolean("weather_enabled", weatherEnabled)
-            }
+            putBoolean("weather_enabled", weatherEnabled)
+        }
         mutableChanges.value += 1
     }
 

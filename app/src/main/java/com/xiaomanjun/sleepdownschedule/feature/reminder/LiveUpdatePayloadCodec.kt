@@ -20,6 +20,8 @@ internal object LiveUpdatePayloadCodec {
     const val EXTRA_LIVE_UPDATE_BREAK_STATUS = "live_update_break_status"
     const val EXTRA_LIVE_UPDATE_EXPIRES_AT = "live_update_expires_at"
     const val EXTRA_LIVE_UPDATE_TOMORROW_COUNT = "live_update_tomorrow_count"
+    private const val EXTRA_TOMORROW_FIRST_COURSE_NAME = "live_update_tomorrow_first_course_name"
+    private const val PREF_TOMORROW_FIRST_COURSE_NAME = "tomorrow_first_course_name"
 
     fun putPayload(intent: Intent, payload: LiveUpdatePayload): Intent =
         intent.putExtra(EXTRA_LIVE_UPDATE_KIND, payload.kind.name)
@@ -35,6 +37,7 @@ internal object LiveUpdatePayloadCodec {
             .putExtra(EXTRA_LIVE_UPDATE_BREAK_STATUS, payload.breakStatusEnabled)
             .putExtra(EXTRA_LIVE_UPDATE_EXPIRES_AT, payload.expiresAtMillis)
             .putExtra(EXTRA_LIVE_UPDATE_TOMORROW_COUNT, payload.tomorrowCourseCount)
+            .putExtra(EXTRA_TOMORROW_FIRST_COURSE_NAME, payload.tomorrowFirstCourseName)
 
     fun payloadFromIntent(intent: Intent): LiveUpdatePayload? {
         val name = intent.getStringExtra(EXTRA_LIVE_UPDATE_NAME)
@@ -73,7 +76,8 @@ internal object LiveUpdatePayloadCodec {
             duringClassEnabled = intent.getBooleanExtra(EXTRA_LIVE_UPDATE_DURING_CLASS, false),
             breakStatusEnabled = intent.getBooleanExtra(EXTRA_LIVE_UPDATE_BREAK_STATUS, true),
             expiresAtMillis = intent.getLongExtra(EXTRA_LIVE_UPDATE_EXPIRES_AT, 0L),
-            tomorrowCourseCount = intent.getIntExtra(EXTRA_LIVE_UPDATE_TOMORROW_COUNT, 0)
+            tomorrowCourseCount = intent.getIntExtra(EXTRA_LIVE_UPDATE_TOMORROW_COUNT, 0),
+            tomorrowFirstCourseName = intent.getStringExtra(EXTRA_TOMORROW_FIRST_COURSE_NAME)
         )
     }
 
@@ -92,6 +96,7 @@ internal object LiveUpdatePayloadCodec {
                 .putBoolean("break_status", payload.breakStatusEnabled)
                 .putLong("expires_at", payload.expiresAtMillis)
                 .putInt("tomorrow_count", payload.tomorrowCourseCount)
+                .putString(PREF_TOMORROW_FIRST_COURSE_NAME, payload.tomorrowFirstCourseName)
         }
     }
 
@@ -121,7 +126,8 @@ internal object LiveUpdatePayloadCodec {
             duringClassEnabled = prefs.getBoolean("during_class", false),
             breakStatusEnabled = prefs.getBoolean("break_status", true),
             expiresAtMillis = prefs.getLong("expires_at", 0L),
-            tomorrowCourseCount = prefs.getInt("tomorrow_count", 0)
+            tomorrowCourseCount = prefs.getInt("tomorrow_count", 0),
+            tomorrowFirstCourseName = prefs.getString(PREF_TOMORROW_FIRST_COURSE_NAME, null)
         )
     }
 

@@ -224,10 +224,12 @@ internal object XiaomiSuperIsland {
             else -> ""
         }
         val courseName = payload.name.ifBlank { shortText }
+        val tomorrow = payload.kind == LiveUpdateKind.TOMORROW
+        val location = payload.location.takeUnless { tomorrow && payload.tomorrowFirstCourseName == null }.orEmpty()
         val inClass = status.phase == LiveUpdatePhase.IN_CLASS
         val rightTimer = timerAt != null && (inClass || options.right == 2)
         val islandStatus = when (status.phase) {
-            LiveUpdatePhase.BEFORE_CLASS -> payload.location
+            LiveUpdatePhase.BEFORE_CLASS -> location
             LiveUpdatePhase.IN_CLASS -> "已上课"
             LiveUpdatePhase.BREAK -> "课间"
             LiveUpdatePhase.FINISHED -> "已下课"
@@ -238,12 +240,12 @@ internal object XiaomiSuperIsland {
         val nextMilestoneText = if (timerAt != null) "距$timerTarget" else islandStatus
         val islandText: (Int) -> String = { mode -> when (mode) {
             0 -> courseName
-            1 -> payload.location.ifBlank { courseName }
+            1 -> location.ifBlank { courseName }
             else -> nextMilestoneText
         } }
         val leftText = if (inClass) courseName else islandText(options.left)
-        val rightText = islandText(options.right)
-        val aodText = if (options.aod == 1) payload.location.ifBlank { courseName } else courseName
+        val rightText = if (tomorrow) payload.timeText else islandText(options.right)
+        val aodText = if (options.aod == 1) location.ifBlank { courseName } else courseName
         val left = JSONObject().put("type", 1).put("textInfo", JSONObject()
             .put("title", leftText).put("content", "")
             .put("showHighlightColor", false).put("narrowFont", false))
@@ -268,9 +270,12 @@ internal object XiaomiSuperIsland {
             .put("smallIslandArea", JSONObject().put("picInfo", JSONObject()
                 .put("type", 1).put("pic", SmallPicture)
                 .put("picDark", "miui.focus.pic_small_dark")))
-        val detail = if (payload.kind == LiveUpdateKind.TOMORROW) {
-            payload.location.ifBlank { payload.timeText }
-        } else listOf(payload.timeText, payload.location).filter(String::isNotBlank).joinToString(" · ")
+        val detail = if (tomorrow) {
+            val firstCourseText = payload.tomorrowFirstCourseName?.let { "第一节：$it" } ?: payload.location
+            listOf(firstCourseText, payload.timeText)
+        } else {
+            listOf(payload.timeText, location)
+        }.filter(String::isNotBlank).joinToString(" · ")
         val card = JSONObject()
             .put("type", 2).put("title", courseName).put("content", detail)
             .put("subTitle", "").put("extraTitle", "").put("specialTitle", "")
@@ -287,8 +292,8 @@ internal object XiaomiSuperIsland {
                 else -> "现在"
             })
             .put("title", if (timerAt != null) "" else islandStatus)
-            .put("subContent", "地点")
-            .put("subTitle", payload.location)
+            .put("subContent", if (tomorrow && location.isBlank()) "" else "地点")
+            .put("subTitle", location)
             .put("colorContent", "#666666").put("colorContentDark", "#aaaaaa")
             .put("colorTitle", "#222222").put("colorTitleDark", "#eeeeee")
             .put("colorSubContent", "#666666").put("colorSubContentDark", "#aaaaaa")

@@ -312,8 +312,8 @@ fun NormalizedCourseEditorScreen(
         val otherPageChanged = drafts.any { (page, draft) -> page != currentPage && draft != initialDrafts[page] }
         LiquidAlertDialog(
             title = "保存课程修改？",
-            message = if (otherPageChanged) "其他编辑页也有草稿。保存只应用当前页，其他页的草稿会放弃；可以继续编辑后分别保存。"
-                else "课程有未保存的修改，请选择保存、放弃或继续编辑。",
+            message = if (otherPageChanged) "其他时间段也有未保存的改动；现在保存仅生效当前页，其余改动不会保存。"
+                else "当前课程有未保存的修改，请选择保存、放弃或继续编辑。",
             actions = listOf(
                 LiquidAlertAction("保存当前页", LiquidAlertActionStyle.Primary) {
                     showExitConfirm = false

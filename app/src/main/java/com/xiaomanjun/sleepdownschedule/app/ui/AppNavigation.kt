@@ -14,6 +14,7 @@ sealed interface Screen {
 internal fun agentSettingsPage(value: String?): SettingsPage? = when (value) {
     "GENERAL" -> SettingsPage.General
     "LIQUID_GLASS" -> SettingsPage.LiquidGlass
+    "GLOW_MATERIALS" -> SettingsPage.GlowMaterials
     "WIDGETS" -> SettingsPage.Widgets
     "AI_IMPORT" -> SettingsPage.AiImport
     "DAY_AGENT" -> SettingsPage.DayAgent

@@ -1,11 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.designsystem
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +34,8 @@ import com.itos.coui.checkbox.Checkbox
 import com.itos.coui.checkbox.CouiCheckboxDefaults
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.icons.CouiIcons
+import com.itos.coui.motion.couiScaleVisibility
+import com.itos.coui.motion.rememberCouiScaleVisibility
 import com.itos.coui.navigation.CouiDockDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.theme.CouiTheme
@@ -162,7 +159,7 @@ internal fun <T> BoxScope.CardSelectionChrome(
             title = {
                 com.itos.coui.text.Text(
                     text = if (selected.isEmpty()) selection.selectLabel else "已选 ${selected.size} 项",
-                    kind = CouiTextKind.Toolbar, maxLines = 1
+                    kind = CouiTextKind.TopBar, maxLines = 1
                 )
             },
             navigationIcon = { CouiSettingsToolbarTextButton("取消", canAct, ::cancel) },
@@ -228,41 +225,43 @@ internal fun BoxScope.CardSelectionFloatingAction(
     errorMessage: String? = null,
     onClick: () -> Unit,
 ) {
+    val visibility = rememberCouiScaleVisibility(visible)
+    if (!visibility.isPresent) return
     val effects = LocalVisualEffects.current
     val height = if (effects.usesGlowMaterials) CouiDockDefaults.barHeight else LiquidHomeDockHeight
-    AnimatedVisibility(
-        visible = visible,
-        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 }
+    Column(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp)
+            .couiScaleVisibility(visibility),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            errorMessage?.let {
-                Text(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            }
-            LiquidButton(
-                onClick = onClick,
-                backdrop = backdrop,
-                modifier = Modifier.width(148.dp),
-                height = height,
-                enabled = enabled,
-                preserveMaterialWhenDisabled = true,
-                nativePrimaryColor = Color.Unspecified,
-                surfaceColor = CouiTheme.colorScheme.background.copy(alpha = 0.86f)
+        errorMessage?.let {
+            Text(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+        }
+        LiquidButton(
+            onClick = onClick,
+            backdrop = backdrop,
+            modifier = Modifier.width(148.dp),
+            height = height,
+            enabled = enabled,
+            preserveMaterialWhenDisabled = true,
+            nativePrimaryColor = Color.Unspecified,
+            surfaceColor = CouiTheme.colorScheme.background.copy(alpha = 0.86f)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(icon, null, Modifier.size(24.dp), tint = ink)
-                    com.itos.coui.text.Text(
-                        text = label,
-                        kind = CouiTextKind.GroupTitle,
-                        color = ink,
-                        maxLines = 1,
-                    )
-                }
+                Icon(icon, null, Modifier.size(24.dp), tint = ink)
+                com.itos.coui.text.Text(
+                    text = label,
+                    kind = CouiTextKind.GroupTitle,
+                    color = ink,
+                    maxLines = 1,
+                )
             }
         }
     }

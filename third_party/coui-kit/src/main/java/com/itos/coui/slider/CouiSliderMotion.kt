@@ -3,11 +3,11 @@ package com.itos.coui.slider
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
-import android.view.Choreographer
 import android.view.animation.PathInterpolator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
+import com.itos.coui.motion.CouiSeekBarFling
 import com.itos.coui.motion.CouiSpring
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -41,7 +41,7 @@ internal class CouiSliderMotion(
     private var bumpingEnd = false
     private var transition: ValueAnimator? = null
     private var dragSnap: ValueAnimator? = null
-    private var fling: Choreographer.FrameCallback? = null
+    private val fling = CouiSeekBarFling()
     private var pressed = false
     private var dragging = false
 
@@ -286,27 +286,13 @@ internal class CouiSliderMotion(
     }
 
     private fun startFling(initialVelocity: Float, frameSeconds: Float) {
-        var velocity = initialVelocity
-        var x = position.value
-        val choreographer = Choreographer.getInstance()
-        val callback = object : Choreographer.FrameCallback {
-            override fun doFrame(frameTimeNanos: Long) {
-                // Oplus World.solve 的无约束单轴分支, 不是 AndroidX 的指数衰减。
-                velocity /= 1f + 15f * frameSeconds
-                x += velocity * frameSeconds
-                val clamped = x.coerceIn(0f, length)
-                if (x >= length && !bumpingEnd) startGlitter(velocity)
-                position.snapTo(clamped)
-                setFraction(normalizePosition(clamped), vibrate = false)
-                // shortcut: 可见边界处结束惯性; 需要越界回弹或精确结束回调时再移植原厂约束体。
-                if (x != clamped || abs(velocity) < 0.1f) {
-                    fling = null
-                    onValueChangeFinished()
-                } else choreographer.postFrameCallback(this)
-            }
-        }
-        fling = callback
-        choreographer.postFrameCallback(callback)
+        fling.start(position.value, initialVelocity, frameSeconds, onFrame = { x, speed ->
+            val clamped = x.coerceIn(0f, length)
+            if (x >= length && !bumpingEnd) startGlitter(speed)
+            position.snapTo(clamped)
+            setFraction(normalizePosition(clamped), vibrate = false)
+            x == clamped
+        }, onEnd = onValueChangeFinished)
     }
 
     private fun startGlitter(velocity: Float) {
@@ -334,8 +320,7 @@ internal class CouiSliderMotion(
         transition?.cancel()
         dragSnap?.cancel()
         position.cancelComplete()
-        fling?.let { Choreographer.getInstance().removeFrameCallback(it) }
-        fling = null
+        fling.cancel()
     }
 
     private fun resetAnchor() {

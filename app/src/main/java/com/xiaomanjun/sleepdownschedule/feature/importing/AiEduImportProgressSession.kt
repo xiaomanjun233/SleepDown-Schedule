@@ -71,6 +71,120 @@ internal fun archiveImportTurn(progress: AiEduImportProgress, draft: ImportDraft
     return boundedImportConversationTurns(archived)
 }
 
+internal data class AiImportRecallResult(
+    val progress: AiEduImportProgress,
+    val recalledPrompt: String,
+    val restoredDraft: ImportDraft?,
+)
+
+internal fun rollbackAiImportToTurn(
+    current: AiEduImportProgress,
+    targetTurnIndex: Int,
+    config: ScheduleConfigEntity,
+    allowRestartInitial: Boolean,
+): AiImportRecallResult? {
+    val archived = current.conversationTurns
+    val totalTurns = archived.size + 1
+    if (targetTurnIndex !in 0 until totalTurns) return null
+    val effectiveTaskId = current.taskId.ifBlank { "recalled-${UUID.randomUUID()}" }
+    val nextGeneration = current.checkpointGeneration + 1
+    if (targetTurnIndex == 0) {
+        if (!allowRestartInitial) return null
+        val recalledPrompt = archived.firstOrNull()?.userPrompt ?: current.userPrompt
+        val nextProgress = current.copy(
+            taskId = effectiveTaskId,
+            userPrompt = recalledPrompt,
+            requestInstructions = "",
+            conversationTurns = emptyList(),
+            checkpoints = emptyList(),
+            selectedCheckpointId = null,
+            checkpointSelectionLocked = false,
+            checkpointNotice = null,
+            checkpointRevision = current.checkpointRevision + 1,
+            checkpointGeneration = nextGeneration,
+            activityReports = emptyList(),
+            steps = emptyList(),
+            reasoningOutput = "",
+            aiOutput = "",
+            assistantMessage = "",
+            clarificationQuestions = emptyList(),
+            error = null,
+            requestSent = false,
+            finished = true,
+            awaitingConfirmation = false,
+            awaitingUserInput = true,
+            liveSummary = "已撤回消息，修改后点击发送即可重新解析。",
+        )
+        return AiImportRecallResult(
+            progress = nextProgress,
+            recalledPrompt = recalledPrompt,
+            restoredDraft = null,
+        )
+    }
+
+    val recalledPrompt = if (targetTurnIndex < archived.size) {
+        archived[targetTurnIndex].userPrompt
+    } else {
+        current.userPrompt
+    }
+    val previousTurn = archived[targetTurnIndex - 1]
+    val remainingArchived = archived.take(targetTurnIndex - 1)
+    val allowedPayloads = (remainingArchived.map { it.artifactPayload } + previousTurn.artifactPayload)
+        .filter { it.isNotBlank() }
+        .toSet()
+    val retainedCheckpoints = current.checkpoints
+        .filter { it.payload in allowedPayloads }
+        .map { it.forTask(effectiveTaskId, config) }
+        .toMutableList()
+    val restoredDraft = previousTurn.artifactPayload.takeIf { it.isNotBlank() }?.let { payload ->
+        parseCheckpointDraft(payload, config).getOrNull()
+    } ?: retainedCheckpoints.lastOrNull()?.restore(config)?.getOrNull()
+    if (restoredDraft != null && previousTurn.artifactPayload.isNotBlank() &&
+        retainedCheckpoints.none { it.payload == previousTurn.artifactPayload }
+    ) {
+        retainedCheckpoints += AiImportCheckpoint.create(
+            taskId = effectiveTaskId,
+            draft = restoredDraft,
+            label = "恢复阶段",
+            kind = AiImportCheckpointKind.BASELINE,
+        )
+    }
+    val selectedCheckpointId = retainedCheckpoints.lastOrNull {
+        previousTurn.artifactPayload.isNotBlank() && it.payload == previousTurn.artifactPayload
+    }?.id ?: retainedCheckpoints.lastOrNull()?.id
+    val requestInstructions = (remainingArchived.map { it.userPrompt } + previousTurn.userPrompt)
+        .filter { it.isNotBlank() }
+        .joinToString("\n用户补充：")
+    val nextProgress = current.copy(
+        taskId = effectiveTaskId,
+        userPrompt = previousTurn.userPrompt,
+        requestInstructions = requestInstructions,
+        reasoningOutput = previousTurn.reasoningOutput,
+        aiOutput = previousTurn.aiOutput,
+        assistantMessage = previousTurn.assistantMessage,
+        activityReports = previousTurn.activityReports,
+        conversationTurns = remainingArchived,
+        checkpoints = immutableCheckpoints(retainedCheckpoints),
+        selectedCheckpointId = selectedCheckpointId,
+        checkpointSelectionLocked = false,
+        checkpointNotice = null,
+        checkpointRevision = current.checkpointRevision + 1,
+        checkpointGeneration = nextGeneration,
+        clarificationQuestions = emptyList(),
+        awaitingConfirmation = false,
+        awaitingUserInput = previousTurn.status == "已停止，等待补充",
+        requestSent = true,
+        finished = true,
+        error = null,
+        liveSummary = "已撤回消息，修改后可重新发送。",
+    )
+    return AiImportRecallResult(
+        progress = nextProgress,
+        recalledPrompt = recalledPrompt,
+        restoredDraft = restoredDraft,
+    )
+}
+
 enum class AiEduImportStepStatus {
     Done,
     Current,
@@ -206,11 +320,35 @@ object AiEduImportProgressSession {
     fun update(progress: AiEduImportProgress?) {
         synchronized(lock) {
             val current = _progress.value
-            val next = if (progress != null && current != null && current.taskId == progress.taskId)
-                progress.withCheckpointsFrom(current) else progress?.copy(checkpoints = emptyList(),
-                    selectedCheckpointId = null, checkpointSelectionLocked = false, checkpointNotice = null,
-                    checkpointRevision = 0, checkpointLineageId = progress.taskId, checkpointGeneration = 0)
+            val next = if (progress != null && current != null && current.taskId == progress.taskId) {
+                val merged = if (progress.checkpointRevision > current.checkpointRevision ||
+                    progress.checkpointGeneration > current.checkpointGeneration
+                ) progress else progress.withCheckpointsFrom(current)
+                checkpointGenerationClock = maxOf(checkpointGenerationClock, merged.checkpointGeneration)
+                merged
+            } else {
+                progress?.let { incoming ->
+                    checkpointGenerationClock = maxOf(checkpointGenerationClock, incoming.checkpointGeneration)
+                    if (incoming.checkpoints.isNotEmpty() || incoming.checkpointGeneration > 0L) {
+                        incoming.copy(
+                            checkpoints = immutableCheckpoints(incoming.checkpoints.map { it.forTask(incoming.taskId) }),
+                            checkpointLineageId = incoming.checkpointLineageId.ifBlank { incoming.taskId }
+                        )
+                    } else {
+                        incoming.copy(
+                            checkpoints = emptyList(),
+                            selectedCheckpointId = null,
+                            checkpointSelectionLocked = false,
+                            checkpointNotice = null,
+                            checkpointRevision = 0,
+                            checkpointLineageId = incoming.checkpointLineageId.ifBlank { incoming.taskId },
+                            checkpointGeneration = 0
+                        )
+                    }
+                }
+            }
             publishProgressLocked(next)
+            if (next?.selectedCheckpointId != null) restoreSelectedPreviewLocked()
         }
     }
 

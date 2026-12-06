@@ -3,15 +3,11 @@ package com.xiaomanjun.sleepdownschedule.transition.legacy
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.util.lerp
-import com.xiaomanjun.sleepdownschedule.glass.liquidPreloadedContentAlpha
 import com.xiaomanjun.sleepdownschedule.transition.AnchoredLegacyProfileId
 import kotlin.math.abs
-import kotlin.math.pow
 
 internal enum class PageMorphStyle { Card, Button, FloatingAdd, Menu, Welcome }
 
@@ -27,36 +23,36 @@ internal fun pageMorphStyle(
         else -> PageMorphStyle.Card
     }
 
-private fun easeOut(power: Float) = Easing { t -> 1f - (1f - t).pow(power) }
+internal object SharedViewFallbackMotion {
+    // Curves follow CampusMeow OpenContainer.seamless (674248b3) with a shorter flight.
+    private val backdropEasing = CubicBezierEasing(0.30f, 0f, 0.20f, 1f)
+    private val openEasing = CubicBezierEasing(0.30f, 0f, 0.10f, 1f)
+    private val closeEasing = CubicBezierEasing(0.28f, 0.08f, 0.20f, 1f)
+    val open = tween<Float>(400, easing = openEasing)
+    val close = tween<Float>(333, easing = closeEasing)
+    val backgroundOpen = tween<Float>(open.durationMillis, easing = Easing { t ->
+        backdropEasing.transform(((t - 0.04f) / 0.96f).coerceIn(0f, 1f))
+    })
+    val backgroundClose = tween<Float>(close.durationMillis, easing = Easing { t ->
+        backdropEasing.transform(((t - 0.08f) / 0.92f).coerceIn(0f, 1f))
+    })
 
-internal class SharedViewFallbackMotion(style: PageMorphStyle) {
-    // The floating add opening applies the panel's curves in its geometry. Ordinary button
-    // returns apply easing here so the aperture can narrow before its center reaches the anchor.
-    val open = when (style) {
-        PageMorphStyle.Card -> tween<Float>(540, easing = easeOut(4.5f))
-        PageMorphStyle.Button -> tween(440, easing = easeOut(4f))
-        PageMorphStyle.FloatingAdd -> tween(AnchoredPanelMotion.OpenDurationMillis, easing = LinearEasing)
-        PageMorphStyle.Menu -> tween(490, easing = easeOut(4f))
-        PageMorphStyle.Welcome -> tween(420, easing = CubicBezierEasing(0.30f, 0.50f, 0.20f, 1f))
-    }
-    val openVertical = when (style) {
-        PageMorphStyle.Card -> tween<Float>(500, easing = easeOut(5f))
-        PageMorphStyle.Button -> tween(405, easing = easeOut(5f))
-        PageMorphStyle.FloatingAdd -> open
-        PageMorphStyle.Menu -> tween(450, easing = easeOut(4.5f))
-        PageMorphStyle.Welcome -> tween(400, easing = CubicBezierEasing(0.22f, 0.52f, 0.19f, 1f))
-    }
-    private val closeMillis = when (style) {
-        PageMorphStyle.Card -> 320
-        PageMorphStyle.Button, PageMorphStyle.FloatingAdd -> 285
-        PageMorphStyle.Menu -> 310
-        PageMorphStyle.Welcome -> 280
-    }
-    val close = tween<Float>(closeMillis, easing = easeOut(3f))
-    val closeVertical = tween<Float>(closeMillis, easing = easeOut(2f))
-    val backgroundOpen = tween<Float>(open.durationMillis, easing = FastOutSlowInEasing)
-    val backgroundClose = tween<Float>(closeMillis, easing = FastOutSlowInEasing)
 }
+
+private val seamlessHandoffEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+private val seamlessSurfaceEasing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
+
+internal fun seamlessDestinationAlpha(progress: Float): Float =
+    seamlessHandoffEasing.transform(((progress - 0.04f) / 0.20f).coerceIn(0f, 1f))
+
+internal fun seamlessSurfaceMix(progress: Float): Float =
+    seamlessSurfaceEasing.transform((progress / 0.24f).coerceIn(0f, 1f))
+
+internal fun floatingAddPageAlpha(expansion: Float): Float =
+    seamlessHandoffEasing.transform(((expansion - 0.16f) / 0.26f).coerceIn(0f, 1f))
+
+internal fun floatingAddArtworkAlpha(expansion: Float): Float =
+    1f - seamlessHandoffEasing.transform((expansion / 0.08f).coerceIn(0f, 1f))
 
 internal val UnanchoredPageMotion = tween<Float>(240, easing = FastOutSlowInEasing)
 
@@ -65,13 +61,22 @@ internal fun unanchoredPageStart(full: Rect): Rect = Rect(
     full.right - full.width * 0.04f, full.bottom - full.height * 0.04f,
 )
 
+/** Edge sources begin moving toward the page center as the shell expands. */
+internal fun seamlessPageTravel(source: Rect, target: Rect, progress: Float): Float {
+    val position = progress.coerceIn(0f, 1f)
+    val distance = abs(source.center.y - target.center.y) / (target.height / 2f).coerceAtLeast(1f)
+    val edgeStrength = ((distance - 0.35f) / 0.65f).coerceIn(0f, 1f)
+    return position + 0.60f * edgeStrength * position * (1f - position)
+}
+
 internal fun sharedViewRect(source: Rect, target: Rect, progress: Float, verticalProgress: Float): Rect {
     if (progress == 0f && verticalProgress == 0f) return source
     if (progress == 1f && verticalProgress == 1f) return target
-    val width = lerp(source.width, target.width, progress)
-    val height = lerp(source.height, target.height, progress)
-    val x = lerp(source.center.x, target.center.x, progress)
-    val y = lerp(source.center.y, target.center.y, verticalProgress)
+    val amount = progress.coerceIn(0f, 1f)
+    val width = lerp(source.width, target.width, amount)
+    val height = lerp(source.height, target.height, amount)
+    val x = lerp(source.center.x, target.center.x, amount)
+    val y = lerp(source.center.y, target.center.y, verticalProgress.coerceIn(0f, 1f))
     return Rect(x - width / 2f, y - height / 2f, x + width / 2f, y + height / 2f)
 }
 
@@ -83,13 +88,13 @@ internal fun floatingAddReturnGeometry(
     verticalProgress: Float,
 ): HomeAnchoredMorphGeometry {
     if (progress == 1f && verticalProgress == 1f) return from
-    val expansion = from.expansionProgress * progress
-    val contentAlpha = liquidPreloadedContentAlpha(expansion, earlyContentHandoff = true)
+    val landingProgress = progress.coerceIn(0f, 1f)
+    val expansion = from.expansionProgress * landingProgress
     return from.copy(
         rect = sharedViewRect(source, from.rect, progress, verticalProgress),
-        cornerRadiusPx = lerp(sourceRadiusPx, from.cornerRadiusPx, progress),
-        sourceAlpha = 1f - contentAlpha,
-        contentAlpha = contentAlpha,
+        cornerRadiusPx = lerp(sourceRadiusPx, from.cornerRadiusPx, landingProgress),
+        sourceAlpha = if (expansion < 0.25f) 1f else 0f,
+        contentAlpha = seamlessDestinationAlpha(expansion),
         pathProgress = verticalProgress,
         expansionProgress = expansion,
     )
@@ -102,39 +107,16 @@ internal fun sharedViewGeometry(
     targetRadiusPx: Float,
     progress: Float,
     verticalProgress: Float,
-    style: PageMorphStyle,
 ): HomeAnchoredMorphGeometry {
-    if (style == PageMorphStyle.FloatingAdd) {
-        val phase = progress.coerceIn(0f, 1f)
-        val position = AnchoredPanelMotion.OpenPositionEasing.transform(phase)
-        val size = AnchoredPanelMotion.OpenSizeEasing.transform(phase)
-        // Keep the position's head start local to the button. Let the center of the
-        // expanding page cover the remaining distance as the size catches up.
-        val rise = minOf(source.height, (source.top - target.top).coerceAtLeast(0f)) * (position - size)
-        val rect = sharedViewRect(source, target, size, size).translate(Offset(0f, -rise))
-        val contentAlpha = liquidPreloadedContentAlpha(phase, earlyContentHandoff = true, expansionProgress = size)
-        return HomeAnchoredMorphGeometry(
-            rect = rect,
-            cornerRadiusPx = lerp(sourceRadiusPx, targetRadiusPx, size),
-            sourceScale = 1f,
-            sourceAlpha = 1f - contentAlpha,
-            surfaceAlpha = 1f,
-            contentAlpha = contentAlpha,
-            pathProgress = position,
-            expansionProgress = size,
-        )
-    }
-    val sourceEnd = if (style == PageMorphStyle.Menu) 0.42f else 0.33f
-    val contentStart = if (style == PageMorphStyle.Welcome) 0.06f else 0.10f
-    val sourceAlpha = 1f - (progress / sourceEnd).coerceIn(0f, 1f)
+    val amount = progress.coerceIn(0f, 1f)
     return HomeAnchoredMorphGeometry(
         rect = sharedViewRect(source, target, progress, verticalProgress),
-        cornerRadiusPx = lerp(sourceRadiusPx, targetRadiusPx, (progress / 0.7f).coerceIn(0f, 1f)),
-        sourceScale = lerp(1f, 1.12f, 1f - sourceAlpha),
-        sourceAlpha = sourceAlpha,
+        cornerRadiusPx = lerp(sourceRadiusPx, targetRadiusPx, amount),
+        sourceScale = 1f,
+        sourceAlpha = if (progress < 0.25f) 1f else 0f,
         surfaceAlpha = 1f,
-        contentAlpha = ((progress - contentStart) / (0.60f - contentStart)).coerceIn(0f, 1f),
+        contentAlpha = seamlessDestinationAlpha(progress),
         pathProgress = verticalProgress,
-        expansionProgress = progress,
+        expansionProgress = amount,
     )
 }

@@ -63,7 +63,7 @@ class ScheduleConverters {
 
     @TypeConverter
     fun stringToDefaultWallpaperStyle(value: String): DefaultWallpaperStyle =
-        runCatching { DefaultWallpaperStyle.valueOf(value) }.getOrDefault(DefaultWallpaperStyle.KANBAN)
+        runCatching { DefaultWallpaperStyle.valueOf(value) }.getOrDefault(DefaultWallpaperStyle.NONE)
 
     @TypeConverter
     fun dockAlignmentToString(value: DockAlignment): String = value.name

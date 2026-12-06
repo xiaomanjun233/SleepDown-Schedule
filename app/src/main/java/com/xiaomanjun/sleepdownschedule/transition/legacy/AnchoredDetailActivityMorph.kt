@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.transition.legacy
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.absoluteOffset
@@ -11,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -28,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -37,20 +33,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -60,12 +57,13 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
 import com.xiaomanjun.sleepdownschedule.glass.DeferredGlassRoundedRectangle
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen
 import com.xiaomanjun.sleepdownschedule.transition.AnchoredLegacyProfileId
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorFrame
-import com.xiaomanjun.sleepdownschedule.transition.transitionSurfaceColor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -100,6 +98,8 @@ internal fun AnchoredDetailActivityMorph(
     resolvedReturnAnchor: () -> TransitionAnchorFrame?,
     profileId: AnchoredLegacyProfileId?,
     backgroundSnapshot: Bitmap?,
+    blurredBackgroundSnapshot: Bitmap?,
+    captureFloatingBackdrop: (suspend () -> SeamlessBackdropFrame?)?,
     animateWithoutAnchor: Boolean,
     destinationFirstOpening: Boolean,
     openingMode: AnchoredDetailOpeningMode,
@@ -122,15 +122,20 @@ internal fun AnchoredDetailActivityMorph(
     val extent = remember { Animatable(initial) }
     val vertical = remember { Animatable(initial) }
     val backgroundScale = remember { Animatable(1f) }
+    var floatingBackdrop by remember { mutableStateOf<SeamlessBackdropFrame?>(null) }
+    val clearBackdrop = floatingBackdrop?.clear ?: backgroundSnapshot
+    val blurredBackdrop = floatingBackdrop?.blurred ?: blurredBackgroundSnapshot
     var returnFlight by remember { mutableStateOf<LegacyReturn?>(null) }
     val closing = returnFlight != null
     var legacyReturnStarted by remember { mutableStateOf(false) }
+    var openingMotionRunning by remember { mutableStateOf(false) }
+    var floatingSourceTransferred by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val latestOpened by rememberUpdatedState(onOpened)
     val latestFinished by rememberUpdatedState(onFinished)
     val activeAnchor = if (closing) returnFlight?.anchor else openingAnchor
     val style = pageMorphStyle(profileId, activeAnchor?.boundsInWindow, activeAnchor?.cornerRadiusPx ?: 0f, floatingAddSource)
-    val motion = remember(style) { SharedViewFallbackMotion(style) }
+    val motion = SharedViewFallbackMotion
     val targetRadius = deviceScreenCornerRadiusPx()
     val floatingAddStart = returnFlight?.floatingAddStart
     val showPresentedPage = !legacyReturnStarted && (floatingAddStart != null ||
@@ -138,7 +143,9 @@ internal fun AnchoredDetailActivityMorph(
     val currentProgress = { if (showPresentedPage) 1f else extent.value }
     val currentVertical = { if (showPresentedPage) 1f else vertical.value }
     val latestProgress = rememberUpdatedState(currentProgress)
-    val settled by remember(closing) { derivedStateOf { !detailMorphUsesTransientClip(latestProgress.value(), closing) } }
+    val settled by remember(closing) {
+        derivedStateOf { !openingMotionRunning && !detailMorphUsesTransientClip(latestProgress.value(), closing) }
+    }
 
     fun close() {
         if (returnFlight != null) return
@@ -149,16 +156,13 @@ internal fun AnchoredDetailActivityMorph(
             latestFinished()
             return
         }
-        val returnStyle = pageMorphStyle(profileId, target?.boundsInWindow, target?.cornerRadiusPx ?: 0f, floatingAddSource)
-        val returnMotion = SharedViewFallbackMotion(returnStyle)
         val start = if (floatingAddSource && hasOpeningMotion && viewport != IntSize.Zero) {
             val full = Rect(0f, 0f, viewport.width.toFloat(), viewport.height.toFloat())
             val source = openingAnchor?.boundsInWindow?.translate(-windowOffset) ?: unanchoredPageStart(full)
-            // Back can arrive before the button finishes expanding. Start the ordinary button
-            // return from the visible frame so switching curves cannot jump to a different size.
+            // A return can target different bounds. Restart its interpolation at the visible frame.
             val progress = currentProgress()
             sharedViewGeometry(source, full, openingAnchor?.cornerRadiusPx ?: targetRadius, targetRadius,
-                progress, progress, PageMorphStyle.FloatingAdd)
+                progress, seamlessPageTravel(source, full, progress))
         } else null
         returnFlight = LegacyReturn(target, fromPresentedPage, start)
         onLegacyMotionStart()
@@ -168,11 +172,12 @@ internal fun AnchoredDetailActivityMorph(
                 vertical.snapTo(1f)
             }
             legacyReturnStarted = true
+            val spec = if (target == null) UnanchoredPageMotion else motion.close
             coroutineScope {
-                if (backgroundSnapshot != null) launch { backgroundScale.animateTo(1f, returnMotion.backgroundClose) }
-                launch { extent.animateTo(0f, if (target == null) UnanchoredPageMotion else returnMotion.close) }
+                if (clearBackdrop != null) launch { backgroundScale.animateTo(1f, motion.backgroundClose) }
+                launch { extent.animateTo(0f, spec) }
                 if (!floatingAddSource || start != null) launch {
-                    vertical.animateTo(0f, if (target == null) UnanchoredPageMotion else returnMotion.closeVertical)
+                    vertical.animateTo(0f, spec)
                 }
             }
             latestFinished()
@@ -191,16 +196,26 @@ internal fun AnchoredDetailActivityMorph(
             return@LaunchedEffect
         }
         if (extent.value < 1f) {
-            onLegacyMotionStart()
-            withFrameNanos { }
-            coroutineScope {
-                if (backgroundSnapshot != null && profileId != AnchoredLegacyProfileId.Welcome) {
-                    launch { backgroundScale.animateTo(if (style == PageMorphStyle.Menu) 1.08f else 0.96f, motion.backgroundOpen) }
+            openingMotionRunning = true
+            try {
+                onLegacyMotionStart()
+                floatingSourceTransferred = true
+                withFrameNanos { }
+                if (captureFloatingBackdrop != null && backgroundSnapshot == null) {
+                    // The destination owns the original button at its anchor. The source
+                    // window can now supply the actual wallpaper underneath it.
+                    floatingBackdrop = captureFloatingBackdrop()
                 }
-                launch { extent.animateTo(1f, if (openingAnchor == null) UnanchoredPageMotion else motion.open) }
-                if (!floatingAddSource) launch {
-                    vertical.animateTo(1f, if (openingAnchor == null) UnanchoredPageMotion else motion.openVertical)
+                val spec = if (openingAnchor == null) UnanchoredPageMotion else motion.open
+                coroutineScope {
+                    if ((backgroundSnapshot != null || floatingBackdrop != null) && profileId != AnchoredLegacyProfileId.Welcome) {
+                        launch { backgroundScale.animateTo(1.08f, motion.backgroundOpen) }
+                    }
+                    launch { extent.animateTo(1f, spec) }
+                    if (!floatingAddSource) launch { vertical.animateTo(1f, spec) }
                 }
+            } finally {
+                openingMotionRunning = false
             }
         }
         latestOpened()
@@ -210,8 +225,15 @@ internal fun AnchoredDetailActivityMorph(
         viewport = it.size
         windowOffset = it.positionInWindow()
     }) {
-        if (!settled && backgroundSnapshot != null) {
-            MorphSnapshotBackground(backgroundSnapshot, { backgroundScale.value }, nativeRoundClip, Modifier.fillMaxSize())
+        if (!settled && clearBackdrop != null) {
+            if (profileId == AnchoredLegacyProfileId.Welcome) {
+                MorphSnapshotBackground(clearBackdrop, { backgroundScale.value }, nativeRoundClip, Modifier.fillMaxSize())
+            } else {
+                SeamlessPageBackdrop(
+                    clearBackdrop, blurredBackdrop, { backgroundScale.value }, Modifier.fillMaxSize(),
+                    sourceWindowOffset = windowOffset.takeIf { floatingBackdrop != null },
+                )
+            }
         }
         if (viewport != IntSize.Zero) AnchoredPageSurface(
             anchor = activeAnchor,
@@ -224,7 +246,8 @@ internal fun AnchoredDetailActivityMorph(
             floatingAddStart = floatingAddStart,
             settled = settled,
             waitForFloatingAdd = floatingAddSource && !closing && !showDestination &&
-                (openingMode == AnchoredDetailOpeningMode.HoldSourceFrame || !openingReady || !hasOpeningMotion),
+                (!floatingSourceTransferred || openingMode == AnchoredDetailOpeningMode.HoldSourceFrame ||
+                    !openingReady || !hasOpeningMotion),
             destinationFirstOpening = destinationFirstOpening && !closing,
             nativeRoundClip = nativeRoundClip,
             sourceContent = sourceContent,
@@ -265,10 +288,14 @@ private fun AnchoredPageSurface(
     val currentVertical by rememberUpdatedState(vertical)
     val geometry by remember(source, full, sourceRadius, targetRadius, style, floatingAddStart) {
         derivedStateOf {
+            val verticalProgress = when {
+                style == PageMorphStyle.Welcome -> currentVertical()
+                else -> seamlessPageTravel(source, floatingAddStart?.rect ?: full, currentVertical())
+            }
             if (floatingAddStart != null) {
-                floatingAddReturnGeometry(source, sourceRadius, floatingAddStart, currentProgress(), currentVertical())
+                floatingAddReturnGeometry(source, sourceRadius, floatingAddStart, currentProgress(), verticalProgress)
             } else {
-                sharedViewGeometry(source, full, sourceRadius, targetRadius, currentProgress(), currentVertical(), style)
+                sharedViewGeometry(source, full, sourceRadius, targetRadius, currentProgress(), verticalProgress)
             }
         }
     }
@@ -281,23 +308,35 @@ private fun AnchoredPageSurface(
     }
     val background = MaterialTheme.colorScheme.background
     val defaultAnchorColor = if (style == PageMorphStyle.FloatingAdd) MaterialTheme.colorScheme.primary else background
-    val anchorColor = remember(anchor, background, style) {
-        anchor?.surfaceColor?.let { Color(it).takeIf { color -> color.alpha >= 0.99f } }
-            ?: anchor?.bitmap?.takeIf { style == PageMorphStyle.Button || style == PageMorphStyle.FloatingAdd }
-                ?.let { Color(transitionSurfaceColor(it, defaultAnchorColor.toArgb())) }
-            ?: defaultAnchorColor
+    val roundSource = style == PageMorphStyle.Button || style == PageMorphStyle.FloatingAdd
+    val anchorColor = remember(anchor, defaultAnchorColor, roundSource, style) {
+        val fallback = anchor?.surfaceColor?.takeIf { Color(it).alpha >= 0.99f } ?: defaultAnchorColor.toArgb()
+        val bitmap = anchor?.bitmap
+        Color(if (bitmap != null && style != PageMorphStyle.Welcome) {
+            transitionBottomSurfaceColor(bitmap, fallback, roundSource)
+        } else fallback)
     }
     val currentSettled = rememberUpdatedState(settled)
     val freezeCoordinates = remember { { !currentSettled.value } }
     val showSource by remember(anchor, settled, destinationFirstOpening) {
         derivedStateOf { anchor != null && !settled && !destinationFirstOpening && geometry.sourceAlpha > 0f }
     }
+    val sourceBitmap = anchor?.bitmap?.takeIf { !it.isRecycled && source.width > 0f && source.height > 0f }
+    val circularArtwork = remember(sourceBitmap, source, roundSource, anchorColor) {
+        if (roundSource && sourceBitmap != null) RoundTransitionArtwork(sourceBitmap, anchorColor.toArgb(), source.size)
+        else null
+    }
+    val sourcePixels = remember(sourceBitmap, source, sourceRadius, density.density, roundSource) {
+        if (!roundSource && sourceBitmap != null) SeamlessSourcePixels(sourceBitmap, source, sourceRadius, density.density)
+        else null
+    }
     if (style == PageMorphStyle.FloatingAdd || style == PageMorphStyle.Welcome) {
         FixedLayoutPageSurface(
-            anchor, source, full, background, anchorColor,
+            sourcePixels, circularArtwork, source, full, background, anchorColor,
             style = style,
             geometry = { geometry },
             settled = settled,
+            drawAddIcon = anchor != null && style == PageMorphStyle.FloatingAdd,
             waitForSource = waitForFloatingAdd && !settled,
             freezeCoordinates = freezeCoordinates,
             content = content,
@@ -313,6 +352,17 @@ private fun AnchoredPageSurface(
                 alpha = if (!settled && anchor == null) currentProgress() else 1f
                 compositingStrategy = if (settled) CompositingStrategy.Auto else CompositingStrategy.Offscreen
             }
+            .drawWithContent {
+                val fill = if (settled) background else lerp(anchorColor, background, seamlessSurfaceMix(geometry.expansionProgress))
+                drawRect(fill)
+                if (showSource) {
+                    drawIntoCanvas {
+                        sourcePixels?.draw(it.nativeCanvas, Rect(Offset.Zero, size))
+                        circularArtwork?.draw(it.nativeCanvas, center, 1f - geometry.contentAlpha)
+                    }
+                }
+                drawContent()
+            }
             .layout { measurable, _ ->
                 val rect = geometry.rect
                 val width = rect.width.roundToInt().coerceAtLeast(1)
@@ -321,11 +371,6 @@ private fun AnchoredPageSurface(
                 layout(width, height) { page.place((width - viewport.width) / 2, (height - viewport.height) / 2) }
             }
     ) {
-        // The opaque shell owns the pixels during both content fades. The page always measures
-        // at its final dimensions and scales uniformly inside the shell.
-        Box(Modifier.fillMaxSize().drawBehind {
-            drawRect(if (settled) background else lerp(anchorColor, background, (geometry.expansionProgress * 2f).coerceIn(0f, 1f)))
-        })
         Box(Modifier.fillMaxSize().graphicsLayer {
             val rect = geometry.rect
             val scale = maxOf(rect.width / full.width, rect.height / full.height).coerceAtLeast(0.001f)
@@ -337,7 +382,7 @@ private fun AnchoredPageSurface(
         }.then(if (settled) Modifier else Modifier.clearAndSetSemantics {})) {
             CompositionLocalProvider(LocalGlassCoordinatesFrozen provides freezeCoordinates, content = content)
         }
-        if (showSource) {
+        if (showSource && sourceBitmap == null) {
             val sourceShape = remember(sourceRadius, density.density) {
                 DeferredGlassRoundedRectangle({ sourceRadius }, density.density)
             }
@@ -357,11 +402,7 @@ private fun AnchoredPageSurface(
                     }
                     .clip(sourceShape)
                     .clearAndSetSemantics {},
-            ) {
-                val bitmap = anchor?.bitmap
-                if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-                else sourceContent()
-            }
+            ) { sourceContent() }
         }
     }
 }
@@ -369,7 +410,8 @@ private fun AnchoredPageSurface(
 /** Animate the moving mask while the page keeps its final constraints. */
 @Composable
 private fun FixedLayoutPageSurface(
-    anchor: TransitionAnchorFrame?,
+    sourcePixels: SeamlessSourcePixels?,
+    circularArtwork: RoundTransitionArtwork?,
     source: Rect,
     viewport: Rect,
     background: Color,
@@ -377,29 +419,50 @@ private fun FixedLayoutPageSurface(
     style: PageMorphStyle,
     geometry: () -> HomeAnchoredMorphGeometry,
     settled: Boolean,
+    drawAddIcon: Boolean,
     waitForSource: Boolean,
     freezeCoordinates: () -> Boolean,
     content: @Composable () -> Unit,
 ) {
     val clip = remember { Path() }
     val welcome = style == PageMorphStyle.Welcome
-    Box(Modifier.fillMaxSize().then(if (settled) Modifier else Modifier.drawWithContent {
-        if (waitForSource) return@drawWithContent
-        val frame = geometry()
-        val radius = minOf(frame.cornerRadiusPx, frame.rect.width / 2f, frame.rect.height / 2f)
-        clip.rewind()
-        clip.addRoundRect(RoundRect(frame.rect, CornerRadius(radius)))
-        clipPath(clip) { this@drawWithContent.drawContent() }
-    })) {
+    val floatingAdd = style == PageMorphStyle.FloatingAdd
+    fun pageAlpha(frame: HomeAnchoredMorphGeometry): Float =
+        if (floatingAdd) floatingAddPageAlpha(frame.expansionProgress) else frame.contentAlpha
+    fun artworkAlpha(frame: HomeAnchoredMorphGeometry): Float =
+        if (circularArtwork == null) 0f else floatingAddArtworkAlpha(frame.expansionProgress)
+    Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
-            val color = if (settled) background else {
-                val progress = geometry().expansionProgress
-                val fill = if (welcome) (progress * 2f).coerceAtMost(1f) else homeMorphSmoothStep(0f, 0.53f, progress)
-                lerp(anchorColor, background, fill)
+            if (waitForSource) return@Canvas
+            val frame = geometry()
+            val surfaceMix = if (floatingAdd) pageAlpha(frame) else seamlessSurfaceMix(frame.expansionProgress)
+            val color = if (settled) background else lerp(anchorColor, background, surfaceMix)
+            if (settled) {
+                drawRect(color)
+            } else {
+                val radius = minOf(frame.cornerRadiusPx, frame.rect.width / 2f, frame.rect.height / 2f)
+                drawRoundRect(color, frame.rect.topLeft, frame.rect.size, CornerRadius(radius))
             }
-            drawRect(color)
+            if (!settled && frame.sourceAlpha > 0f) {
+                drawIntoCanvas {
+                    if (sourcePixels != null) {
+                        val radius = minOf(frame.cornerRadiusPx, frame.rect.width / 2f, frame.rect.height / 2f)
+                        clip.rewind()
+                        clip.addRoundRect(RoundRect(frame.rect, CornerRadius(radius)))
+                        clipPath(clip) { sourcePixels.draw(it.nativeCanvas, frame.rect) }
+                    }
+                    circularArtwork?.draw(it.nativeCanvas, frame.rect.center, artworkAlpha(frame))
+                }
+            }
         }
-        Box(Modifier.fillMaxSize().graphicsLayer {
+        Box(Modifier.fillMaxSize().then(if (settled) Modifier else Modifier.drawWithContent {
+            val frame = geometry()
+            if (waitForSource || pageAlpha(frame) <= 0f) return@drawWithContent
+            val radius = minOf(frame.cornerRadiusPx, frame.rect.width / 2f, frame.rect.height / 2f)
+            clip.rewind()
+            clip.addRoundRect(RoundRect(frame.rect, CornerRadius(radius)))
+            clipPath(clip) { this@drawWithContent.drawContent() }
+        }).graphicsLayer {
             if (settled) {
                 alpha = 1f
                 scaleX = 1f
@@ -411,7 +474,7 @@ private fun FixedLayoutPageSurface(
                 val rect = frame.rect
                 val scale = maxOf(rect.width / viewport.width, rect.height / viewport.height)
                 transformOrigin = if (welcome) TransformOrigin(0.5f, 0f) else TransformOrigin.Center
-                alpha = frame.contentAlpha
+                alpha = pageAlpha(frame)
                 scaleX = scale
                 scaleY = scale
                 translationX = rect.center.x - viewport.center.x
@@ -420,29 +483,20 @@ private fun FixedLayoutPageSurface(
         }.then(if (settled) Modifier else Modifier.clearAndSetSemantics {})) {
             CompositionLocalProvider(LocalGlassCoordinatesFrozen provides freezeCoordinates, content = content)
         }
-        if (!settled && anchor != null && (!welcome || anchor.bitmap != null)) {
+        if (!settled && !waitForSource && drawAddIcon) {
             val density = LocalDensity.current
-            val bitmap = remember(anchor.bitmap) { anchor.bitmap?.asImageBitmap() }
-            val sourceShape = remember(anchor.cornerRadiusPx, density) {
-                RoundedCornerShape(with(density) { anchor.cornerRadiusPx.toDp() })
-            }
             Box(
-                Modifier.requiredSize(with(density) { source.width.toDp() }, with(density) { source.height.toDp() })
+                Modifier.align(AbsoluteAlignment.TopLeft)
+                    .requiredSize(with(density) { source.width.toDp() }, with(density) { source.height.toDp() })
                     .graphicsLayer {
                         val frame = geometry()
                         translationX = frame.rect.center.x - source.width / 2f
                         translationY = frame.rect.center.y - source.height / 2f
-                        alpha = frame.sourceAlpha
-                        scaleX = frame.sourceScale
-                        scaleY = frame.sourceScale
-                        shape = sourceShape
-                        // Clip the captured button, whose square corners include the source page.
-                        this.clip = bitmap != null
+                        alpha = (1f - pageAlpha(frame)) * (1f - artworkAlpha(frame))
                     }.clearAndSetSemantics {},
                 contentAlignment = Alignment.Center,
             ) {
-                if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-                else Icon(Icons.Rounded.Add, null, Modifier.requiredSize(24.dp), tint = Color.White)
+                Icon(painterResource(R.drawable.ic_add_course), null, Modifier.requiredSize(24.dp), tint = Color.White)
             }
         }
     }

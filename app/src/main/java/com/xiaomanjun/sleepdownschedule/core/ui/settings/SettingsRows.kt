@@ -511,7 +511,7 @@ fun SettingsConicQuotaRow(
             if (couiEnabled) {
                 com.itos.coui.text.Text(
                     text = title,
-                    kind = com.itos.coui.text.CouiTextKind.PreferenceTitle,
+                    kind = com.itos.coui.text.CouiTextKind.ItemTitle,
                     color = couiColors.onSurface
                 )
             } else {
@@ -525,7 +525,7 @@ fun SettingsConicQuotaRow(
                 if (couiEnabled) {
                     com.itos.coui.text.Text(
                         text = subtitle,
-                        kind = com.itos.coui.text.CouiTextKind.PreferenceSummary,
+                        kind = com.itos.coui.text.CouiTextKind.ItemSummary,
                         color = couiColors.onSurfaceVariant
                     )
                 } else {
@@ -715,14 +715,14 @@ private fun SettingsPreferenceText(title: String, summary: String?, badge: Strin
     if (LocalCouiSettingsEnabled.current) {
         val colors = com.itos.coui.theme.CouiTheme.colorScheme
         Row(verticalAlignment = Alignment.CenterVertically) {
-            com.itos.coui.text.Text(text = title, kind = com.itos.coui.text.CouiTextKind.PreferenceTitle,
+            com.itos.coui.text.Text(text = title, kind = com.itos.coui.text.CouiTextKind.ItemTitle,
                 color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .3f),
                 modifier = Modifier.weight(1f, fill = false))
             if (badge != null) Text(badge, style = MaterialTheme.typography.labelSmall,
                 color = colors.accent, modifier = Modifier.padding(start = 6.dp))
         }
         if (!summary.isNullOrEmpty()) com.itos.coui.text.Text(text = summary,
-            kind = com.itos.coui.text.CouiTextKind.PreferenceSummary,
+            kind = com.itos.coui.text.CouiTextKind.ItemSummary,
             color = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = .3f))
         return
     }

@@ -17,6 +17,7 @@ internal object ManagedAiRemoteConfig {
     }
 
     internal fun managedFreeCandidates(context: Context, effort: AiReasoningEffort): List<AiImportSettings> {
+        if (!AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)) return emptyList()
         if (!BuildConfig.SLEEPDOWN_REMOTE_AI_ENABLED || BuildConfig.SLEEPDOWN_REMOTE_CONFIG_SECRET.isBlank()) return emptyList()
         val certificate = SigningCertificateDigest.current(context)
         val now = SleepDownRemoteConfig.estimatedServerTimeSeconds()
@@ -37,6 +38,9 @@ internal object ManagedAiRemoteConfig {
     ).let { it.apiKey.isNotBlank() && it.profile.baseUrl.isNotBlank() && it.profile.defaultModel.isNotBlank() }
 
     fun managedFreeStatusMessage(context: Context): String {
+        if (!AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)) {
+            return AiImportSettingsStore.AutoUploadDisabledFreeAiMessage
+        }
         val candidates = managedFreeCandidates(context, AiProviderPresets.dailyFree.reasoningEffort)
         val configs = SleepDownRemoteConfig.state.value.bootstrap?.managedAiConfigs().orEmpty()
         val ai = configs.firstOrNull { "${it.keyId}:${it.configVersion}" == candidates.firstOrNull()?.managedRouteId }

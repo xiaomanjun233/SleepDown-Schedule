@@ -140,13 +140,7 @@ fun EduSchoolPickerScreen(
             .getOrDefault(emptyList())
     }
     val effectiveBadge: (EduAdapter) -> String? = remember(adapterBadge) {
-        { adapter ->
-            adapterBadge(adapter) ?: when {
-                adapter.isSelfUseAdapter() || adapter.isAiEduImportTool() || adapter.isGeneralEduTool() -> null
-                adapter.isAiDockAdapter() -> "AI 生成"
-                else -> null
-            }
-        }
+        { adapter -> adapterBadge(adapter) ?: defaultEduAdapterBadge(adapter) }
     }
     var adapterChoices by remember { mutableStateOf<List<EduAdapter>?>(null) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -198,49 +192,73 @@ fun EduSchoolPickerScreen(
         }
     )
     adapterChoices?.let { choices ->
-        var selectedAdapterKey by remember(choices) { mutableStateOf<String?>(null) }
-        val selectedAdapter = choices.firstOrNull { it.toIntentKey() == selectedAdapterKey }
-        LiquidAlertDialog(
-            title = choices.first().school.name,
-            message = "",
-            actions = listOf(
-                LiquidAlertAction(
-                    label = "取消",
-                    style = LiquidAlertActionStyle.Cancel,
-                    onClick = { adapterChoices = null }
-                ),
-                LiquidAlertAction(
-                    label = "确认",
-                    style = LiquidAlertActionStyle.Primary,
-                    enabled = selectedAdapter != null,
-                    onClick = {
-                        selectedAdapter?.let { adapter ->
-                            adapterChoices = null
-                            onSelect(adapter)
-                        }
-                    }
-                )
-            ),
+        EduAdapterSelectionDialog(
+            choices = choices,
             config = state.config,
+            badgeText = effectiveBadge,
             onDismissRequest = { adapterChoices = null },
-            messageMaxHeight = SleepDownDesignTokens.CenteredDialog.SelectionContentMaxHeight,
-            scrollableMessageContent = true,
-            messageContent = {
-                Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    choices.forEach { adapter ->
-                        val intentKey = adapter.toIntentKey()
-                        EduAdapterChoiceCard(
-                            adapter = adapter,
-                            badgeText = effectiveBadge(adapter),
-                            selected = intentKey == selectedAdapterKey,
-                            config = state.config,
-                            onClick = { selectedAdapterKey = intentKey }
-                        )
-                    }
-                }
-            }
+            onConfirm = { adapter ->
+                adapterChoices = null
+                onSelect(adapter)
+            },
         )
     }
+}
+
+internal fun defaultEduAdapterBadge(adapter: EduAdapter): String? = when {
+    adapter.isSelfUseAdapter() || adapter.isAiEduImportTool() || adapter.isGeneralEduTool() -> null
+    adapter.isAiDockAdapter() -> "AI 生成"
+    else -> null
+}
+
+/**
+ * Original multi-adapter choice dialog shared between the dedicated Edu school picker and
+ * the in-onboarding import flow (`LiquidAlertDialog` + `EduAdapterChoiceCard`).
+ */
+@Composable
+internal fun EduAdapterSelectionDialog(
+    choices: List<EduAdapter>,
+    config: ScheduleConfigEntity,
+    badgeText: (EduAdapter) -> String? = ::defaultEduAdapterBadge,
+    onDismissRequest: () -> Unit,
+    onConfirm: (EduAdapter) -> Unit,
+) {
+    if (choices.isEmpty()) return
+    var selectedAdapterKey by remember(choices) { mutableStateOf<String?>(null) }
+    val selectedAdapter = choices.firstOrNull { it.toIntentKey() == selectedAdapterKey }
+    LiquidAlertDialog(
+        title = choices.first().school.name,
+        message = "",
+        actions = listOf(
+            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismissRequest),
+            LiquidAlertAction(
+                label = "确认",
+                style = LiquidAlertActionStyle.Primary,
+                enabled = selectedAdapter != null,
+                onClick = {
+                    selectedAdapter?.let(onConfirm)
+                },
+            ),
+        ),
+        config = config,
+        onDismissRequest = onDismissRequest,
+        messageMaxHeight = SleepDownDesignTokens.CenteredDialog.SelectionContentMaxHeight,
+        scrollableMessageContent = true,
+        messageContent = {
+            Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                choices.forEach { adapter ->
+                    val intentKey = adapter.toIntentKey()
+                    EduAdapterChoiceCard(
+                        adapter = adapter,
+                        badgeText = badgeText(adapter),
+                        selected = intentKey == selectedAdapterKey,
+                        config = config,
+                        onClick = { selectedAdapterKey = intentKey },
+                    )
+                }
+            }
+        },
+    )
 }
 
 @Composable

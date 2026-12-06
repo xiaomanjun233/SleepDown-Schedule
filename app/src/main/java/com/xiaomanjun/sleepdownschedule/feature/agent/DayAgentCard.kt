@@ -264,7 +264,7 @@ fun TodayAgentCard(
                                     AgentValidatedAction(
                                         type = AgentValidatedActionType.OPEN_SETTINGS,
                                         settingsPage = "AI_IMPORT",
-                                        summary = "绑定 API Key"
+                                        summary = "配置 API Key"
                                     )
                                 )
                             ),

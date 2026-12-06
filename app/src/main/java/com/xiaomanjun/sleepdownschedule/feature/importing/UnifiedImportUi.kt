@@ -142,7 +142,9 @@ internal fun InlineRegularImportForm(
     val navigationInset = regularImportNavigationInset()
     val showBottomBlur = navigationInset > 0.dp && (hasPreview || scroll.canScrollForward || scroll.canScrollBackward)
     val pageColor = settingsPageBackground(config)
-    val contentBackdrop = if (showBottomBlur && Build.VERSION.SDK_INT >= 33 && !AppMaterialPreferences.isSuperPerformance)
+    val contentBackdrop = if (showBottomBlur && Build.VERSION.SDK_INT >= 33 &&
+        com.itos.coui.theme.LocalCouiMaterialEnabled.current &&
+        !AppMaterialPreferences.effectiveSuperPerformance)
         rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "regular-import-bottom") else null
     Box(Modifier.fillMaxSize().imePadding()) {
         val producer = if (contentBackdrop != null) Modifier.glassBackdropProducer(contentBackdrop) else Modifier

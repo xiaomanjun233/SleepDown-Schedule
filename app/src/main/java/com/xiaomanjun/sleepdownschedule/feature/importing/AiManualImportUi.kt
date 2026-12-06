@@ -160,6 +160,20 @@ private fun extractStarLinkShareCode(value: String): String? {
         ?: text.takeIf(StarLinkBareCode::matches)
 }
 
+class InlineRegularImportHostState(
+    val text: String,
+    val onTextChange: (String) -> Unit,
+    val enabled: Boolean,
+    val resolving: Boolean,
+    val hasPreview: Boolean,
+    val message: String?,
+    val hasError: Boolean,
+    val selectedFileName: String?,
+    val onParse: () -> Unit,
+    val onUpload: () -> Unit,
+    val preview: @Composable () -> Unit,
+)
+
 @Composable
 fun NormalizedAiManualImportScreen(
     state: AppState,
@@ -177,6 +191,7 @@ fun NormalizedAiManualImportScreen(
     inlineHasPreview: Boolean = false,
     inlineSubmitting: Boolean = false,
     onInlineTextChange: (String) -> Unit = {},
+    inlineFormOverride: (@Composable (InlineRegularImportHostState) -> Unit)? = null,
     onParsed: (ImportDraft) -> Unit
 ) {
     val context = LocalContext.current
@@ -736,7 +751,30 @@ fun NormalizedAiManualImportScreen(
             }
         }
     }
-    if (inlinePreview != null) {
+    if (inlineFormOverride != null && inlinePreview != null) {
+        inlineFormOverride(
+            InlineRegularImportHostState(
+                text = jsonText,
+                onTextChange = {
+                    jsonText = it
+                    error = null
+                    routeMessage = null
+                    onInlineTextChange(it)
+                },
+                enabled = state.loaded && !aiParsing && !inlineSubmitting,
+                resolving = aiParsing,
+                hasPreview = inlineHasPreview,
+                message = error ?: routeMessage,
+                hasError = error != null,
+                selectedFileName = selectedFileName,
+                onParse = ::parseDraft,
+                onUpload = {
+                    backgroundPermissionGate.continueWithPermissionTip { fileLauncher.launch(arrayOf("*/*")) }
+                },
+                preview = { inlinePreview {} },
+            ),
+        )
+    } else if (inlinePreview != null) {
         InlineRegularImportForm(
             config = state.config,
             text = jsonText,
@@ -1102,9 +1140,9 @@ private fun AiManualImportDialogContent(
                         ) {
                             Text(
                                 if (mode == 1) {
-                                    "选择标准 .ics 日历文件后，应用会在本机识别课程时间、重复规则和时区，并直接进入导入预览。"
+                                    "选择 .ics 日历文件，直接在本机解析课程时间与循环安排并进入预览。"
                                 } else {
-                                    "支持 PDF、图片、XLSX、CSV、DOCX、PPTX、ODS、TXT、Markdown、JSON、XML 和 HTML。SleepDown 课表 JSON 会直接在本机导入。"
+                                    "支持 PDF、图片、表格及常见文档格式；SleepDown 课表文件可免 AI 直接导入。"
                                 },
                                 color = textColor.copy(alpha = 0.86f),
                                 style = MaterialTheme.typography.bodyMedium,

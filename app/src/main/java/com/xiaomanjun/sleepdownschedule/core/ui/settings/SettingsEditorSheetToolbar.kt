@@ -31,16 +31,17 @@ internal fun SettingsEditorSheetToolbar(
     backdrop: Backdrop,
     enabled: Boolean,
     onCancel: () -> Unit,
-    actionLabel: String,
-    onAction: () -> Unit,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
     actionEnabled: Boolean = true,
     cancelLabel: String = "取消",
 ) {
+    val hasAction = !actionLabel.isNullOrBlank() && onAction != null
     if (Build.VERSION.SDK_INT >= 34) {
         val sampledMaterial: (Boolean) -> CouiFloatingMaterial = remember(dark) {
             { capsule -> CouiTopAppBarButtonDefaults.systemMaterial(dark, capsule).copy(blurRadius = 25f) }
         }
-        val sampledContent = if (!AppMaterialPreferences.isSuperPerformance)
+        val sampledContent = if (com.itos.coui.theme.LocalCouiMaterialEnabled.current && !AppMaterialPreferences.effectiveSuperPerformance)
             com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop(backdrop) else null
         val buttonBackdrop = sampledContent ?: rememberCouiSheetSurfaceBackdrop()
         SheetToolbar(title = title, dark = dark, navigation = { style ->
@@ -49,9 +50,11 @@ internal fun SettingsEditorSheetToolbar(
                 Text(cancelLabel, color = LocalCouiContentColor.current, style = LocalCouiTextStyle.current)
             }
         }, actions = { style ->
-            TopAppBarButton(onClick = onAction, enabled = enabled && actionEnabled, text = true, style = if (sampledContent != null) style.copy(material = sampledMaterial) else style,
-                backdrop = buttonBackdrop) {
-                Text(actionLabel, color = LocalCouiContentColor.current, style = LocalCouiTextStyle.current)
+            if (hasAction) {
+                TopAppBarButton(onClick = onAction!!, enabled = enabled && actionEnabled, text = true, style = if (sampledContent != null) style.copy(material = sampledMaterial) else style,
+                    backdrop = buttonBackdrop) {
+                    Text(actionLabel!!, color = LocalCouiContentColor.current, style = LocalCouiTextStyle.current)
+                }
             }
         })
     } else {
@@ -61,7 +64,9 @@ internal fun SettingsEditorSheetToolbar(
         ) {
             DialogLiquidButton(backdrop, cancelLabel, onCancel, monochromeNeutral = true, enabled = enabled)
             Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            DialogLiquidButton(backdrop, actionLabel, onAction, role = DialogButtonRole.Confirm, enabled = enabled && actionEnabled)
+            if (hasAction) {
+                DialogLiquidButton(backdrop, actionLabel!!, onAction!!, role = DialogButtonRole.Confirm, enabled = enabled && actionEnabled)
+            }
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
 import com.itos.coui.layout.Item
 import com.itos.coui.layout.CouiPageDefaults
@@ -86,15 +87,15 @@ internal fun CouiSettingsTheme(config: ScheduleConfigEntity, content: @Composabl
         surfaceContainerHighest = cardSurface,
     ) else MaterialTheme.colorScheme
     val hostTypography = if (enabled) MaterialTheme.typography.copy(
-        titleLarge = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.SectionTitle),
-        titleMedium = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.PreferenceTitle),
+        titleLarge = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 18.sp, lineHeight = 25.sp),
+        titleMedium = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.ItemTitle),
         titleSmall = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.GroupTitle),
-        bodyLarge = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.Body),
-        bodyMedium = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.Body),
-        bodySmall = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.PreferenceSummary),
-        labelLarge = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.PreferenceValue),
-        labelMedium = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.Description),
-        labelSmall = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.Description),
+        bodyLarge = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.Search),
+        bodyMedium = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.Search),
+        bodySmall = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.ItemSummary),
+        labelLarge = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.ItemValue),
+        labelMedium = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.GroupFooter),
+        labelSmall = com.itos.coui.text.rememberCouiTextStyle(CouiTextKind.GroupFooter),
     ) else MaterialTheme.typography
     MaterialTheme(colorScheme = hostColors, typography = hostTypography) {
     CouiTheme(darkTheme = dark, colorScheme = colors) {
@@ -102,7 +103,7 @@ internal fun CouiSettingsTheme(config: ScheduleConfigEntity, content: @Composabl
             LocalCouiSettingsEnabled provides enabled,
             LocalSettingsDialogConfig provides config,
             LocalCouiLiquidMaterial provides liquid,
-            LocalCouiMaterialEnabled provides (enabled && !liquid && Build.VERSION.SDK_INT >= 31),
+            LocalCouiMaterialEnabled provides (LocalCouiMaterialEnabled.current && enabled && !liquid && Build.VERSION.SDK_INT >= 31),
             content = content
         )
     }
@@ -137,10 +138,10 @@ internal fun SettingsBasicComponent(
     }
     SettingsBasicComponent(modifier, startAction, endActions, bottomAction, insideMargin,
         onClick, holdDownState, enabled, iconSize = iconSize) {
-        if (title != null) Text(text = title, kind = CouiTextKind.PreferenceTitle,
+        if (title != null) Text(text = title, kind = CouiTextKind.ItemTitle,
             color = titleColor?.let { if (enabled) it.color else it.disabledColor }
                 ?: CouiTheme.colorScheme.onSurface.copy(alpha = if (enabled) .9f else .3f))
-        if (!summary.isNullOrEmpty()) Text(text = summary, kind = CouiTextKind.PreferenceSummary,
+        if (!summary.isNullOrEmpty()) Text(text = summary, kind = CouiTextKind.ItemSummary,
             color = summaryColor?.let { if (enabled) it.color else it.disabledColor }
                 ?: CouiTheme.colorScheme.onSurfaceVariant)
     }

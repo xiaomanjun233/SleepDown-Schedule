@@ -139,6 +139,11 @@ fun AiImportSettingsSection(
     var message by remember { mutableStateOf<String?>(null) }
     var testResult by remember { mutableStateOf<String?>(null) }
     var showDeleteProviderConfirm by remember { mutableStateOf(false) }
+    var autoUploadEduAdapter by remember {
+        mutableStateOf(AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context))
+    }
+    var showDisableAutoUploadDialog by remember { mutableStateOf(false) }
+    var showFreeAiRequiresUploadDialog by remember { mutableStateOf(false) }
     var providerListRevision by remember { mutableIntStateOf(0) }
     var modelUsesCustomInput by remember(saved.profile.id) {
         mutableStateOf(AiProviderPresets.modelOptions(saved.profile.id).none { it.model == saved.profile.defaultModel })
@@ -288,6 +293,7 @@ fun AiImportSettingsSection(
     )
     fun reload() {
         message = null
+        autoUploadEduAdapter = AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)
         saved = AiImportSettingsStore.load(context)
         selectedProviderId = saved.profile.id
         customProviderName = saved.profile.displayName
@@ -343,6 +349,10 @@ fun AiImportSettingsSection(
         if (isManagedFreeProvider) reload()
     }
     fun selectProvider(providerId: String) {
+        if (AiProviderPresets.isManagedFreeId(providerId) && !autoUploadEduAdapter) {
+            showFreeAiRequiresUploadDialog = true
+            return
+        }
         message = null
         // Preserve the current provider draft before switching. In particular, the
         // custom compatible endpoint must not fall back to its empty preset whenever
@@ -481,9 +491,30 @@ fun AiImportSettingsSection(
             SettingsDivider()
             SettingsInfoRow(
                 "AI 功能已停用",
-                "AI 助理将使用本地时间与课程模板，AI 对话和 AI 教务解析入口不会发起模型请求；已保存的其他服务商 Key 会保留，重新选择后可继续使用"
+                "停用后只使用本地课表，AI 不会联网；已填写的 API Key 仍会保留"
             )
         }
+                }
+            }
+        }
+        item(key = "ai-edu-auto-upload") {
+            GlassPreferenceSection("共享学校适配") {
+                SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
+                    SettingsToggleRow(
+                        title = "自动共享学校导课适配",
+                        subtitle = "AI 导课成功后自动分享给同校同学，只含导课规则，不含个人课表和账号；使用免费 AI 时需保持开启",
+                        checked = autoUploadEduAdapter,
+                        backdrop = backdrop,
+                        onCheckedChange = { enabled ->
+                            if (enabled) {
+                                AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
+                                autoUploadEduAdapter = true
+                                message = "已开启「自动共享学校导课适配」"
+                            } else {
+                                showDisableAutoUploadDialog = true
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -567,7 +598,7 @@ fun AiImportSettingsSection(
             SettingsActionRow(
                 title = "远程配置与额度",
                 subtitle = remoteConfigState.lastError?.let { "刷新失败：$it" }
-                    ?: if (remoteConfigState.isRefreshing || freeQuotaRefreshing) "正在获取最新配置与额度…" else "进入本页时按需同步，也可在这里立即刷新",
+                    ?: if (remoteConfigState.isRefreshing || freeQuotaRefreshing) "正在获取最新配置与额度…" else "打开页面时自动同步，也可手动立即刷新",
                 buttonText = "刷新", iconRes = R.drawable.ic_refresh, backdrop = backdrop,
                 enabled = !remoteConfigState.isRefreshing && !freeQuotaRefreshing,
                 onClick = {
@@ -680,9 +711,9 @@ fun AiImportSettingsSection(
         SettingsToggleRow(
             title = "Responses API",
             subtitle = if (modelSupportsResponses) {
-                "开启后 AI 导入与 AI 助理的所有请求统一使用 /responses"
+                "开启后统一通过 Responses 接口发送请求"
             } else {
-                "当前模型没有已知的 Responses 能力，将继续使用 Chat Completions"
+                "当前模型不支持 Responses 接口，将使用常规对话接口"
             },
             checked = responsesEnabled && modelSupportsResponses,
             backdrop = backdrop,
@@ -710,7 +741,7 @@ fun AiImportSettingsSection(
             SettingsDivider()
             SettingsToggleRow(
                 title = "文件上传",
-                subtitle = "允许 AI 助理向该兼容接口发送图片附件",
+                subtitle = "允许在对话与导入时向该接口发送图片",
                 checked = supportsFileUpload,
                 backdrop = backdrop,
                 onCheckedChange = {
@@ -847,6 +878,52 @@ fun AiImportSettingsSection(
             onDismissRequest = { showDeleteProviderConfirm = false }
         )
     }
+    if (showDisableAutoUploadDialog) {
+        LiquidAlertDialog(
+            title = "关闭后无法使用免费 AI",
+            message = "免费 AI 由开发者承担费用，大家共享的学校导课规则也能帮到更多同校同学。\n\n" +
+                "关闭后将无法使用每日免费 AI（自己的 API Key 或 ChatGPT 账号不受影响）。共享内容只含学校导课规则，绝不会上传你的课表、账号或密码。",
+            actions = listOf(
+                LiquidAlertAction("保持开启", LiquidAlertActionStyle.Cancel) {
+                    showDisableAutoUploadDialog = false
+                },
+                LiquidAlertAction("确认关闭", LiquidAlertActionStyle.Destructive) {
+                    showDisableAutoUploadDialog = false
+                    AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, false)
+                    autoUploadEduAdapter = false
+                    if (AiProviderPresets.isManagedFreeId(selectedProviderId)) {
+                        reload()
+                    }
+                    message = "已关闭自动共享学校导课适配，当前无法使用每日免费 AI"
+                }
+            ),
+            config = state.config,
+            onDismissRequest = { showDisableAutoUploadDialog = false }
+        )
+    }
+    if (showFreeAiRequiresUploadDialog) {
+        LiquidAlertDialog(
+            title = "需要先开启共享学校适配",
+            message = "你已关闭「自动共享学校导课适配」，暂时无法使用每日免费 AI。\n\n" +
+                "免费 AI 由开发者承担费用，需要大家一起完善各校导课支持。开启后即可继续使用，也可以改用自己的 API Key 或 ChatGPT 账号。",
+            actions = listOf(
+                LiquidAlertAction("暂不开启", LiquidAlertActionStyle.Cancel) {
+                    showFreeAiRequiresUploadDialog = false
+                },
+                LiquidAlertAction("开启并启用免费 AI", LiquidAlertActionStyle.Primary) {
+                    showFreeAiRequiresUploadDialog = false
+                    AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
+                    autoUploadEduAdapter = true
+                    selectProvider(AiProviderPresets.dailyFree.id)
+                    AiImportSettingsStore.enableManagedFreeAi(context)
+                    reload()
+                    message = "已开启自动共享学校导课适配并切换为每日免费 AI"
+                }
+            ),
+            config = state.config,
+            onDismissRequest = { showFreeAiRequiresUploadDialog = false }
+        )
+    }
 }
 
 private fun parseAiModelIdList(value: String, defaultModel: String): List<String> =
@@ -865,10 +942,10 @@ private fun AiCompatibleModelsEditor(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        com.itos.coui.text.Text(text = "兼容站模型列表", kind = com.itos.coui.text.CouiTextKind.PreferenceTitle)
+        com.itos.coui.text.Text(text = "兼容站模型列表", kind = com.itos.coui.text.CouiTextKind.ItemTitle)
         com.itos.coui.text.Text(
             text = "每行一个模型 ID，第一项用于新建接口的默认模型。",
-            kind = com.itos.coui.text.CouiTextKind.PreferenceSummary,
+            kind = com.itos.coui.text.CouiTextKind.ItemSummary,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         DialogCapsuleField(
@@ -896,7 +973,7 @@ private fun AiProviderPickerRow(
         items = presets.map { it.displayName } + "新增自定义接口",
         selectedIndex = selectedIndex,
         title = "服务商",
-        summary = "为 AI 助理、对话和课表识别选择服务。",
+        summary = "选择 AI 对话与课表导入所使用的服务",
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),

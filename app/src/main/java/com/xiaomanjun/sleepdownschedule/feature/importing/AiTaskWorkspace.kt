@@ -24,9 +24,9 @@ internal class AiTaskWorkspace(context: Context, private val edu: AiEduWorkspace
     private val eduTaskId = edu?.taskId
     val eduEvidence = edu?.let { EduImportEvidence() }
     val names get() = setOf(TaskWorkspaceTool) + if (edu != null) EduPrimaryTools + EduWorkspaceTool else emptySet()
-    fun definitions(responses: Boolean) = names.map { name ->
-        if (name in EduPrimaryTools) eduPrimaryToolDefinition(name, responses)
-        else taskWorkspaceDefinition(name, responses, allowPageImages)
+    fun definitions(responses: Boolean, strict: Boolean = responses) = names.map { name ->
+        if (name in EduPrimaryTools) eduPrimaryToolDefinition(name, responses, strict)
+        else taskWorkspaceDefinition(name, responses, allowPageImages, strict)
     }
 
     fun execute(name: String, args: JsonObject): AiMaterialReply {
@@ -57,7 +57,7 @@ internal class AiTaskWorkspace(context: Context, private val edu: AiEduWorkspace
     override fun close() { files.close() }
 }
 
-private fun eduPrimaryToolDefinition(name: String, responses: Boolean): JsonObject {
+private fun eduPrimaryToolDefinition(name: String, responses: Boolean, strict: Boolean = responses): JsonObject {
     val (description, fields, required) = when (name) {
         "NET_LOG" -> Triple("列出课表网页已捕获的真实请求，或按 ID 读取脱敏请求和响应。",
             listOf("action", "id", "maxChars"), listOf("action"))
@@ -71,7 +71,7 @@ private fun eduPrimaryToolDefinition(name: String, responses: Boolean): JsonObje
     val function = buildJsonObject {
         put("name", name)
         put("description", description)
-        put("strict", false)
+        if (strict) put("strict", false)
         put("parameters", buildJsonObject {
             put("type", "object")
             put("additionalProperties", false)
@@ -89,7 +89,12 @@ private fun eduPrimaryToolDefinition(name: String, responses: Boolean): JsonObje
         else buildJsonObject { put("type", "function"); put("function", function) }
 }
 
-internal fun taskWorkspaceDefinition(name: String, responses: Boolean, allowPageImages: Boolean = false): JsonObject {
+internal fun taskWorkspaceDefinition(
+    name: String,
+    responses: Boolean,
+    allowPageImages: Boolean = false,
+    strict: Boolean = responses
+): JsonObject {
     val edu = name == EduWorkspaceTool
     val operations = if (edu) listOf("PROBE_SCRIPT", "SCROLL", "LIST_ADAPTERS", "READ_ADAPTER", "RUN_ADAPTER", "OFFER_SAVE") + (if (allowPageImages) listOf("VIEW_PAGE") else emptyList())
         else listOf("LIST", "READ", "WRITE", "EDIT", "RUN")
@@ -97,7 +102,7 @@ internal fun taskWorkspaceDefinition(name: String, responses: Boolean, allowPage
         else listOf("path", "text", "expectedHash", "oldText", "newText", "inputJson")
     val function = buildJsonObject {
         put("name", name)
-        put("strict", false)
+        if (strict) put("strict", false)
         put("description", if (edu) "辅助教务工具：PROBE_SCRIPT 执行任务文件中的只读同源探测；SCROLL 和 VIEW_PAGE 查看页面；LIST_ADAPTERS/READ_ADAPTER/RUN_ADAPTER 查看或复用已同步适配；用户要求手动保存时可用 OFFER_SAVE 打开已验证脚本的保存并上传弹窗。新脚本在独立 RUN_SCRIPT 工具试跑。"
             else "任务私有文件工作区，路径相对本次目录。WRITE创建时expectedHash为空，覆盖/EDIT/RUN需最近READ返回的sha256；EDIT的oldText需唯一精确匹配。RUN是隔离同步JS main(input)纯数据转换，无DOM/网络/手机文件权限。教务脚本用标准拾光 Bridge，在 RUN_SCRIPT 工具试跑。")
         put("parameters", buildJsonObject {

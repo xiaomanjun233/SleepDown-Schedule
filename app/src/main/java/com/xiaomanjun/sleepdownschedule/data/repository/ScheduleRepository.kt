@@ -724,12 +724,7 @@ class ScheduleRepository(private val database: AppDatabase) {
             val destinationWeek = edited.weeks.distinct().singleOrNull() ?: targetWeek
             val config = configDao.getConfig(scheduleId) ?: error("课表已不存在")
             require(destinationWeek in 1..config.totalWeeks) { "目标周次超出学期范围" }
-            val remainingWeeks = current.weeks.filter { it != targetWeek }
-            if (remainingWeeks.isEmpty()) {
-                courseDao.deleteCourse(current.id)
-            } else {
-                courseDao.updateCourse(current.copy(weeks = remainingWeeks))
-            }
+            removeCourseOccurrence(current, targetWeek)
             val singleWeekCourse = normalizeCoursesForSchedule(
                 listOf(edited.copy(id = 0, weeks = listOf(destinationWeek), weekParity = WeekParity.ALL)), scheduleId
             ).single()
@@ -739,6 +734,41 @@ class ScheduleRepository(private val database: AppDatabase) {
             courseDao.insertCourse(singleWeekCourse)
             mergeCompatibleCourseFragments(scheduleId)
         }
+    }
+
+    suspend fun updateCourseGroupSingleWeek(
+        originals: List<CourseEntity>,
+        edited: List<CourseEntity>,
+        sourceWeek: Int,
+        destinationWeek: Int
+    ) {
+        require(originals.isNotEmpty() && edited.isNotEmpty()) { "没有可更新的课程" }
+        database.withTransaction {
+            val scheduleId = activeScheduleId()
+            val currentById = courseDao.getCourses(scheduleId).associateBy(CourseEntity::id)
+            val occurrences = originals.distinctBy(CourseEntity::id).map { original ->
+                val current = requireNotNull(currentById[original.id]) { "课程记录已变化，请重新打开" }
+                require(current == original.originalArrangement() &&
+                    sourceWeek in current.weeks && parityMatches(current.weekParity, sourceWeek)) {
+                    "课程安排已变化，请重新打开"
+                }
+                current
+            }
+            val config = configDao.getConfig(scheduleId) ?: error("课表已不存在")
+            require(destinationWeek in 1..config.totalWeeks) { "目标周次超出学期范围" }
+            val replacements = normalizeCoursesForSchedule(edited.map {
+                it.copy(id = 0, weeks = listOf(destinationWeek), weekParity = WeekParity.ALL)
+            }, scheduleId)
+            occurrences.forEach { removeCourseOccurrence(it, sourceWeek) }
+            courseDao.insertCourses(replacements)
+            mergeCompatibleCourseFragments(scheduleId)
+        }
+    }
+
+    private suspend fun removeCourseOccurrence(course: CourseEntity, week: Int) {
+        val remaining = course.weeks.filterNot { it == week }
+        if (remaining.isEmpty()) courseDao.deleteCourse(course.id)
+        else courseDao.updateCourse(course.copy(weeks = remaining))
     }
 
     suspend fun deleteCourseSingleWeek(course: CourseEntity, targetWeek: Int) {

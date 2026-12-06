@@ -168,6 +168,15 @@ class ScheduleViewModel(
         repository.updateCourseSingleWeek(original, edited, targetWeek)
     }
 
+    fun updateCourseGroupSingleWeek(
+        originals: List<CourseEntity>,
+        edited: List<CourseEntity>,
+        sourceWeek: Int,
+        destinationWeek: Int
+    ) = launchCourseMutation {
+        repository.updateCourseGroupSingleWeek(originals, edited, sourceWeek, destinationWeek)
+    }
+
     fun updateRelatedCourses(original: CourseEntity, edited: CourseEntity) =
         launchCourseMutation("课程已更新") {
         repository.updateRelatedCourses(original, edited)

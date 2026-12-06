@@ -8,19 +8,26 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.OpenOnboardingImportExtra
+import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
+import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
+import com.xiaomanjun.sleepdownschedule.app.ui.launchOnboardingEduAdapter
 import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeEntry
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.WelcomeContinueColors
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeScreen
@@ -56,17 +63,35 @@ class VersionWelcomeActivity : ComponentActivity() {
         val restoredId = savedInstanceState?.getString(OpeningSessionState)?.let(::TransitionSessionId)
         TransitionPayloadStore.session(restoredId)?.let(::waitForHome)
         setContent {
-            val wallpaperConfig by produceState<ScheduleConfigEntity?>(null) {
-                // Decode the destination wallpaper during the welcome animation. The homepage uses
-                // the same cache; otherwise its first-draw gate waits for IO after Continue.
-                val app = application as CourseScheduleApp
-                value = withContext(Dispatchers.IO) { app.repository.state.first { it.loaded }.config }
+            val app = application as CourseScheduleApp
+            val viewModel: ScheduleViewModel = viewModel(
+                factory = ScheduleViewModelFactory(app, app.repository),
+            )
+            LaunchedEffect(app) {
+                withContext(Dispatchers.IO) { app.repository.ensureDefaults() }
             }
-            wallpaperConfig?.let { rememberHomeWallpaperImages(it) }
+            val schedulesState by app.repository.allSchedulesState.collectAsStateWithLifecycle(initialValue = AppState())
+            val welcomeMode = VersionWelcomeEntry.modeForIntent(intent)
             VersionWelcomeScreen(
                 opening = opening,
                 onLightBackground = { bars.isAppearanceLightNavigationBars = it },
-                onContinue = ::openHome,
+                onContinue = { source -> openHome(source, openImport = false) },
+                onContinueAndImport = { source -> openHome(source, openImport = true) },
+                importState = schedulesState,
+                onCommitImportDraft = { draft, createNew, onFailure, onSuccess ->
+                    viewModel.importDraft(draft, createNew, onFailure = onFailure) { scheduleId ->
+                        PendingImportSetupStore.put(this@VersionWelcomeActivity, scheduleId)
+                        onSuccess(scheduleId)
+                    }
+                },
+                onLaunchEduAdapter = { adapter -> launchOnboardingEduAdapter(this@VersionWelcomeActivity, adapter) },
+                onDecline = { finishAffinity() },
+                mode = welcomeMode,
+                prepareFirstLaunch = VersionWelcomeEntry.preparesFirstLaunch(intent),
+                initialConfig = if (schedulesState.loaded) schedulesState.config else com.xiaomanjun.sleepdownschedule.model.defaultConfig(),
+                hasExistingCourses = schedulesState.loaded && schedulesState.allCourses.isNotEmpty(),
+                onSaveGeneralConfig = app::enqueueGeneralSettingsSave,
+                onSaveNotificationConfig = app::enqueueNotificationSettingsSave,
             )
         }
     }
@@ -76,11 +101,13 @@ class VersionWelcomeActivity : ComponentActivity() {
         outState.putString(OpeningSessionState, sessionId?.value)
     }
 
-    private fun openHome(source: View?) {
+    private fun openHome(source: View?, openImport: Boolean = false) {
         if (opening) return
         opening = true
         lifecycleScope.launch {
-            val destination = Intent(this@VersionWelcomeActivity, MainActivity::class.java)
+            val destination = Intent(this@VersionWelcomeActivity, MainActivity::class.java).apply {
+                if (openImport) putExtra(OpenOnboardingImportExtra, true)
+            }
             val bounds = source?.liveTransitionBoundsInActivity(this@VersionWelcomeActivity)
             try {
                 if (bounds == null) {

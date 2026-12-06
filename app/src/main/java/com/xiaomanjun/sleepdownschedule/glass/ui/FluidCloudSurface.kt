@@ -16,7 +16,7 @@ internal fun Modifier.fluidCloudTop(
     dark: Boolean,
     intensity: Float = 1f
 ): Modifier {
-    if (AppMaterialPreferences.isSuperPerformance) return this
+    if (AppMaterialPreferences.effectiveSuperPerformance) return this
     val strength = intensity.coerceIn(0f, 1.5f)
     val mask = if (dark) Color.Black else Color.White
     return drawWithCache {

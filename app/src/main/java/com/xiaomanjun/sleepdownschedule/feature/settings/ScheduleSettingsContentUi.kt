@@ -156,7 +156,7 @@ internal fun ScheduleNotificationSettingsContent(
                         SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                             SettingsToggleRow(
                                 title = if (experimentalNotifications.superIslandEnabled) "提醒按钮" else "实时活动按钮",
-                                subtitle = "显示取消提醒和课程勿扰按钮",
+                                subtitle = "在通知中显示「取消提醒」和「开启勿扰」",
                                 checked = liveUpdateActionsEnabled,
                                 backdrop = backdrop,
                                 enabled = notificationsEnabled,
@@ -165,9 +165,7 @@ internal fun ScheduleNotificationSettingsContent(
                             SettingsDivider()
                             SettingsToggleRow(
                                 title = if (experimentalNotifications.superIslandEnabled) "上课中超级岛" else "上课中实时活动",
-                                subtitle = if (experimentalNotifications.superIslandEnabled)
-                                    "开启后显示课中提醒与距下课倒计时"
-                                else "开启后会用实时活动提醒距离最近课间还有多久",
+                                subtitle = "上课时显示当前课程与距下课倒计时",
                                 checked = livePreferences.duringClassEnabled,
                                 backdrop = backdrop,
                                 enabled = notificationsEnabled,
@@ -180,9 +178,7 @@ internal fun ScheduleNotificationSettingsContent(
                             SettingsDivider()
                             SettingsToggleRow(
                                 title = "课间提醒",
-                                subtitle = if (experimentalNotifications.superIslandEnabled)
-                                    "开启后在课间显示距离下次上课还有多久"
-                                else "开启后会在课间用实时活动提醒你还有多久上课",
+                                subtitle = "课间显示距下节课开始的倒计时",
                                 checked = livePreferences.breakStatusEnabled,
                                 backdrop = backdrop,
                                 enabled = notificationsEnabled && livePreferences.duringClassEnabled,
@@ -200,7 +196,7 @@ internal fun ScheduleNotificationSettingsContent(
                         SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                             SettingsToggleRow(
                                 title = "睡前提醒",
-                                subtitle = "第二天有课时，在你设置的时间提醒你",
+                                subtitle = "明天有课时，在指定时间发送次日课程提醒",
                                 checked = livePreferences.tomorrowReminderEnabled,
                                 backdrop = backdrop,
                                 enabled = notificationsEnabled,
@@ -233,13 +229,13 @@ internal fun ScheduleNotificationSettingsContent(
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsInfoRow(
                         title = "系统权限",
-                        body = "允许通知与后台运行，及时接收课程提醒"
+                        body = "请允许通知权限和后台运行，以免错过上课提醒"
                     )
                     SettingsDivider()
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SettingsActionButton(
-                            "通知设置",
+                            "系统通知设置",
                             backdrop,
                             onClick = {
                                 val intent = if (experimentalNotifications.superIslandEnabled) {
@@ -320,15 +316,15 @@ internal fun ScheduleSettingsContent(
                 SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                     SettingsTextFieldRow("总周数", totalWeeks, { onTotalWeeksChange(it.filter(Char::isDigit)) }, KeyboardType.Number)
                     SettingsDivider()
-                    SettingsTextFieldRow("当前周（自动）", currentWeek, {}, KeyboardType.Number, enabled = false)
+                    SettingsTextFieldRow("当前周次", currentWeek, {}, KeyboardType.Number, enabled = false)
                     SettingsDivider()
-                    SettingsToggleRow("周日作为周首日", "", draftConfig.weekStartsOnSunday, backdrop,
+                    SettingsToggleRow("周日为每周第一天", "", draftConfig.weekStartsOnSunday, backdrop,
                         onCheckedChange = onWeekStartsOnSundayChange)
                     SettingsDivider()
                     SettingsToggleRow("隐藏空周末", "", draftConfig.hideEmptyWeekends, backdrop,
                         onCheckedChange = onHideEmptyWeekendsChange)
                     SettingsDivider()
-                    SettingsToggleRow("显示非本周课程", "在周视图中显示非本周课程，如对应位置处本周有课，会优先显示本周课程",
+                    SettingsToggleRow("显示非本周课程", "在周视图同时显示非本周课程，重叠时优先展示本周课程",
                         draftConfig.showNonCurrentWeekCourses, backdrop, onCheckedChange = onShowNonCurrentWeekCoursesChange)
                     SettingsDivider()
                     SettingsDatePickerRow("学期开始日期", draftConfig.termStartDate.orEmpty(), onTermStartDateChange, backdrop, config)
@@ -345,7 +341,7 @@ internal fun ScheduleSettingsContent(
                     ScheduleAdjustmentsSettingsRow(draftConfig, scheduleAdjustmentsJson,
                         onScheduleAdjustmentsChange, onOpenScheduleAdjustments)
                     SettingsDivider()
-                    SettingsNavigationRow("作息", "编辑课表作息和上课时间", onClick = onOpenPeriodSchemes)
+                    SettingsNavigationRow("作息管理", "编辑课表作息和上课时间", onClick = onOpenPeriodSchemes)
                 }
             }
         }

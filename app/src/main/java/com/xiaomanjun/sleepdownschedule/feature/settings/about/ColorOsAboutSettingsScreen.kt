@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiCapsuleButton
+import com.itos.coui.button.rememberCouiProgressTextStyle
 import com.itos.coui.motion.couiPressMotion
 import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.shape.CouiCapsuleShape
@@ -43,12 +44,16 @@ import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
 import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
 import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
@@ -75,6 +80,7 @@ internal fun ColorOsAboutSettingsScreen(
             .getOrNull() ?: BuildConfig.VERSION_NAME
     }
     val available by GiteeAppUpdater.updateAvailable.collectAsStateWithLifecycle()
+    var showWithdrawConsentDialog by remember { mutableStateOf(false) }
     val updates = rememberAppUpdateSession(version)
     val updateAvailable = updates.dialog is AppUpdateDialog.Available ||
         (updates.dialog !is AppUpdateDialog.UpToDate && available)
@@ -111,41 +117,80 @@ internal fun ColorOsAboutSettingsScreen(
                 SettingsDivider()
                 SettingsNavigationRow("隐私政策", onClick = onPrivacyPolicy)
                 SettingsDivider()
-                SettingsNavigationRow("开源许可", onClick = { open("$SleepDownSourceUrl/blob/main/LICENSE.md") })
+                SettingsNavigationRow("使用许可", onClick = { open("$SleepDownSourceUrl/blob/main/LICENSE.md") })
                 SettingsDivider()
                 SettingsNavigationRow("支持开发者", onClick = onDonate)
             }
         }
         item(key = "about-open-source") {
             GlassPreferenceSection("项目致谢") {
-                SettingsGroup(backdrop, state.config) {
-                    SettingsNavigationRow("AndroidLiquidGlass", "Kyant0 · 液态玻璃",
-                        leadingIcon = githubIcon, leadingIconTint = Color(0xFF0A84FF), minHeight = 52.dp,
-                        onClick = { open(AndroidLiquidGlassUrl) })
-                    SettingsDivider(startIndent = 56.dp)
-                    SettingsNavigationRow("MIUIX", "compose-miuix-ui · Popup",
-                        leadingIcon = githubIcon, leadingIconTint = Color(0xFFFF9500), minHeight = 52.dp,
-                        onClick = { open(MiuixUrl) })
-                    SettingsDivider(startIndent = 56.dp)
-                    SettingsNavigationRow(VisualEffectMode.ColorOsGlow.label, "COUI-Kit · ItosEO · MPL 2.0",
-                        leadingIcon = githubIcon, leadingIconTint = Color(0xFF5856D6), minHeight = 52.dp,
-                        onClick = { open(CouiKitUrl) })
-                    SettingsDivider(startIndent = 56.dp)
-                    SettingsNavigationRow("shiguang_warehouse", "XingHeYuZhuan · 教务适配",
-                        leadingIcon = githubIcon, leadingIconTint = Color(0xFF34C759), minHeight = 52.dp,
-                        onClick = { open(ShiguangWarehouseUrl) })
-                    SettingsDivider(startIndent = 56.dp)
-                    SettingsNavigationRow("AI 教务适配仓库", "edu-ai-dock · 与 Nexio 课程表共用",
-                        leadingIcon = githubIcon, leadingIconTint = colors.accentOnSurface, minHeight = 52.dp,
-                        onClick = { open(AiEduWarehouseUrl) })
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsGroup(backdrop, state.config) {
+                        SettingsNavigationRow("AndroidLiquidGlass", "Kyant0 · 液态玻璃",
+                            leadingIcon = githubIcon, leadingIconTint = Color(0xFF0A84FF), minHeight = 52.dp,
+                            onClick = { open(AndroidLiquidGlassUrl) })
+                        SettingsDivider(startIndent = 56.dp)
+                        SettingsNavigationRow("MIUIX", "compose-miuix-ui · 界面组件",
+                            leadingIcon = githubIcon, leadingIconTint = Color(0xFFFF9500), minHeight = 52.dp,
+                            onClick = { open(MiuixUrl) })
+                        SettingsDivider(startIndent = 56.dp)
+                        SettingsNavigationRow(VisualEffectMode.ColorOsGlow.label, "COUI-Kit · ItosEO · MPL 2.0",
+                            leadingIcon = githubIcon, leadingIconTint = Color(0xFF5856D6), minHeight = 52.dp,
+                            onClick = { open(CouiKitUrl) })
+                        SettingsDivider(startIndent = 56.dp)
+                        SettingsNavigationRow("shiguang_warehouse", "XingHeYuZhuan · 教务适配",
+                            leadingIcon = githubIcon, leadingIconTint = Color(0xFF34C759), minHeight = 52.dp,
+                            onClick = { open(ShiguangWarehouseUrl) })
+                        SettingsDivider(startIndent = 56.dp)
+                        SettingsNavigationRow("AI 教务适配仓库", "edu-ai-dock · 与 Nexio 课程表共用",
+                            leadingIcon = githubIcon, leadingIconTint = colors.accentOnSurface, minHeight = 52.dp,
+                            onClick = { open(AiEduWarehouseUrl) })
+                    }
+                    val footerStyle = rememberCouiTextStyle(CouiTextKind.GroupFooter)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "把课程，安排得刚刚好 ·",
+                            style = footerStyle,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "撤回同意隐私政策",
+                            modifier = Modifier
+                                .clip(CouiCapsuleShape)
+                                .clickable(onClick = { showWithdrawConsentDialog = true })
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            style = footerStyle,
+                            color = colors.accentOnSurface,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
-        item(key = "about-tagline") {
-            Text("把课程，安排得刚刚好", Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                style = rememberCouiTextStyle(CouiTextKind.PreferenceSummary), color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center)
-        }
+    }
+    if (showWithdrawConsentDialog) {
+        LiquidAlertDialog(
+            title = "撤回隐私政策同意？",
+            message = "撤回后将保留你的全部课表与设置数据，并重新进入引导协议页；若不同意隐私政策，将无法继续使用应用。",
+            actions = listOf(
+                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) {
+                    showWithdrawConsentDialog = false
+                },
+                LiquidAlertAction("撤回并重看", LiquidAlertActionStyle.Destructive) {
+                    showWithdrawConsentDialog = false
+                    OnboardingConsentStore.withdrawConsentAndRestartOnboarding(context)
+                },
+            ),
+            config = state.config,
+            onDismissRequest = { showWithdrawConsentDialog = false },
+        )
     }
 }
 
@@ -169,7 +214,7 @@ private fun AboutVersionHeader(
 ) {
     val foreground = Color.White
     val density = LocalDensity.current
-    val artwork = if (Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.isSuperPerformance) {
+    val artwork = if (Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance) {
         rememberGlassLayerBackdrop(GlassBackdropDomain.Background, "about-version-artwork")
     } else null
     val artworkProducer = if (artwork != null) Modifier.glassBackdropProducer(artwork) else Modifier
@@ -205,9 +250,9 @@ private fun AboutVersionHeader(
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 Text(SleepDownFullName, color = foreground, textAlign = TextAlign.Center,
-                    style = rememberCouiTextStyle(CouiTextKind.PageTitle).copy(fontSize = 26.sp, lineHeight = 32.sp))
+                    style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 26.sp, lineHeight = 32.sp))
                 Text(version, color = foreground.copy(alpha = .85f), textAlign = TextAlign.Center,
-                    style = rememberCouiTextStyle(CouiTextKind.PreferenceTitle).copy(
+                    style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(
                         fontSize = with(density) { 16.dp.toSp() }, lineHeight = with(density) { 22.dp.toSp() }))
             }
             CouiCapsuleButton(
@@ -223,7 +268,7 @@ private fun AboutVersionHeader(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(updateLabel, color = foreground, textAlign = TextAlign.Center,
-                        style = rememberCouiTextStyle(CouiTextKind.Progress).copy(
+                        style = rememberCouiProgressTextStyle().copy(
                             fontSize = with(density) { 14.dp.toSp() }, lineHeight = with(density) { 20.dp.toSp() }))
                     if (updateAvailable) {
                         Icon(Icons.Rounded.NorthEast, null, Modifier.size(12.dp), tint = foreground)
@@ -243,11 +288,11 @@ private fun AboutGitHubRow(
         onClick = onClick,
         endActions = { SettingsForwardIndicator(Modifier.padding(start = 4.dp)) },
     ) {
-        Text(title, style = rememberCouiTextStyle(CouiTextKind.PreferenceTitle),
+        Text(title, style = rememberCouiTextStyle(CouiTextKind.ItemTitle),
             color = colors.onSurface.copy(alpha = .9f))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(subtitle, Modifier.weight(1f, fill = false),
-                style = rememberCouiTextStyle(CouiTextKind.PreferenceSummary), color = colors.onSurfaceVariant,
+                style = rememberCouiTextStyle(CouiTextKind.ItemSummary), color = colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(githubIcon, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
         }

@@ -1,10 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.core.performance
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 
 enum class AppMaterialLevel { QUALITY, PERFORMANCE, SUPER_PERFORMANCE }
 
@@ -16,7 +18,7 @@ internal fun restoredMaterialLevel(current: AppMaterialLevel, archived: AppMater
     if (current == AppMaterialLevel.SUPER_PERFORMANCE) current else archived
 
 @androidx.compose.runtime.Composable
-internal fun effectiveAppMaterialPolicy(): EffectiveMaterialPolicy = AppMaterialPreferences.policy
+internal fun effectiveAppMaterialPolicy(): EffectiveMaterialPolicy = AppMaterialPreferences.effectivePolicy
 
 data class EffectiveMaterialPolicy(val level: AppMaterialLevel) {
     val denseMaterials: Boolean get() = level != AppMaterialLevel.SUPER_PERFORMANCE
@@ -28,14 +30,29 @@ data class EffectiveMaterialPolicy(val level: AppMaterialLevel) {
         0.15f + 0.85f * (if (blur.isFinite()) blur / maximum.coerceAtLeast(1f) else 1f).coerceIn(0f, 1f)
 }
 
-/** Device-wide rendering preference; schedule appearance values remain intact. */
+/** Liquid Glass rendering tier; Glow mode runs independently via [GlowMaterialPreferences]. */
 object AppMaterialPreferences {
     private const val Prefs = "app_material_preferences"
     var level by mutableStateOf(AppMaterialLevel.QUALITY)
         private set
+    var activeVisualEffectMode by mutableStateOf(VisualEffectMode.LiquidGlass)
+        internal set
+
     val isPerformance: Boolean get() = level == AppMaterialLevel.PERFORMANCE
     val isSuperPerformance: Boolean get() = level == AppMaterialLevel.SUPER_PERFORMANCE
     val policy: EffectiveMaterialPolicy get() = EffectiveMaterialPolicy(level)
+
+    val glowModeActive: Boolean
+        get() = activeVisualEffectMode == VisualEffectMode.ColorOsGlow && Build.VERSION.SDK_INT >= 34
+
+    val effectivePerformance: Boolean get() = !glowModeActive && isPerformance
+    val effectiveSuperPerformance: Boolean get() = !glowModeActive && isSuperPerformance
+    val effectivePolicy: EffectiveMaterialPolicy
+        get() = if (glowModeActive) EffectiveMaterialPolicy(AppMaterialLevel.QUALITY) else policy
+
+    fun syncVisualEffectMode(mode: VisualEffectMode) {
+        activeVisualEffectMode = mode
+    }
 
     fun load(context: Context) {
         val saved = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).getString("level", null)

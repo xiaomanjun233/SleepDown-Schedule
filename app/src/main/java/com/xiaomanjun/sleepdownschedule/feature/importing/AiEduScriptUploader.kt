@@ -87,6 +87,20 @@ internal object AiEduScriptUploader {
         context: Context,
         verified: EduVerifiedScript,
         school: String
+    ) = submitInBackground(context, verified, school, uploadAfterSave = true)
+
+    /** 仅将已验证通过的教务脚本保存到本地"我的适配"，不上传到云端。 */
+    fun saveLocallyInBackground(
+        context: Context,
+        verified: EduVerifiedScript,
+        school: String
+    ) = submitInBackground(context, verified, school, uploadAfterSave = false)
+
+    private fun submitInBackground(
+        context: Context,
+        verified: EduVerifiedScript,
+        school: String,
+        uploadAfterSave: Boolean
     ) {
         val cleanSchool = cleanAiEduSchoolName(school)
         if (cleanSchool.isEmpty()) return
@@ -95,16 +109,18 @@ internal object AiEduScriptUploader {
         val appContext = context.applicationContext
         background.launch {
             var savedName = previous.savedName
-            var uploaded = false
+            var uploaded = previous.uploaded
             try {
                 if (savedName != cleanSchool) {
                     LocalEduAdapterStore.save(appContext, cleanSchool, proposal.url, proposal.source,
                         id = proposal.adapterId, maintainer = AiEduScriptMaintainer)
                     savedName = cleanSchool
                 }
-                upload(appContext, cleanSchool, proposal.url, proposal.source, verified.courseCount,
-                    verified.note, adapterId = proposal.adapterId).getOrThrow()
-                uploaded = true
+                if (uploadAfterSave) {
+                    upload(appContext, cleanSchool, proposal.url, proposal.source, verified.courseCount,
+                        verified.note, adapterId = proposal.adapterId).getOrThrow()
+                    uploaded = true
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -113,6 +129,7 @@ internal object AiEduScriptUploader {
                 verified.submission.finish(savedName, uploaded)
             }
             val message = when {
+                !uploadAfterSave && savedName != null -> "教务脚本已保存到我的适配"
                 uploaded -> "教务脚本已保存并上传"
                 savedName != null -> "脚本已保存在本机，上传失败"
                 else -> "教务脚本保存失败"

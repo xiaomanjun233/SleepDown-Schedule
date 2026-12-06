@@ -41,7 +41,8 @@ internal data class LiveUpdatePayload(
     val duringClassEnabled: Boolean = false,
     val breakStatusEnabled: Boolean = true,
     val expiresAtMillis: Long = 0L,
-    val tomorrowCourseCount: Int = 0
+    val tomorrowCourseCount: Int = 0,
+    val tomorrowFirstCourseName: String? = null
 ) {
     companion object {
         const val PREFS = "live_update_service_state"
@@ -99,10 +100,14 @@ internal data class LiveUpdatePayload(
 
     fun statusAt(nowMillis: Long = System.currentTimeMillis()): LiveUpdateStatus {
         if (kind == LiveUpdateKind.TOMORROW) {
+            // Older alarms stored the complete first-course summary in the location field.
+            val firstCourseSummary = tomorrowFirstCourseName?.let { name ->
+                listOf("第一节：$name", location).filter(String::isNotBlank).joinToString(" · ")
+            } ?: location
             return LiveUpdateStatus(
                 phase = LiveUpdatePhase.TOMORROW,
                 statusText = "明日课程提醒",
-                detailText = listOf("记得检查并设置闹钟", timeText, location)
+                detailText = listOf("记得检查并设置闹钟", timeText, firstCourseSummary)
                     .filter(String::isNotBlank)
                     .joinToString(" · "),
                 minutesToTransition = 0,
@@ -164,7 +169,7 @@ internal data class LiveUpdatePayload(
                     val minutes = minutesUntil(nowMillis, last.endAtMillis)
                     return LiveUpdateStatus(
                         phase = LiveUpdatePhase.IN_CLASS,
-                        statusText = "课程进行中",
+                        statusText = "上课中",
                         detailText = "${formatTime(last.endAtMillis)}下课 · 还有${minutes}分钟",
                         minutesToTransition = minutes,
                         nextTransitionAtMillis = last.endAtMillis,
@@ -174,7 +179,7 @@ internal data class LiveUpdatePayload(
                 val minutes = minutesUntil(nowMillis, nextSegment.startAtMillis)
                 return LiveUpdateStatus(
                     phase = LiveUpdatePhase.BREAK,
-                    statusText = "课间中",
+                    statusText = "课间休息",
                     detailText = "${formatTime(nextSegment.startAtMillis)}上课 · 还有${minutes}分钟",
                     minutesToTransition = minutes,
                     nextTransitionAtMillis = nextSegment.startAtMillis,

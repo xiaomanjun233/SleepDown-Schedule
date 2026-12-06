@@ -30,7 +30,6 @@ import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.CouiMenuDefaults
 import com.itos.coui.menu.CouiMenuPlacement
 import com.itos.coui.menu.CouiMenuContourStyle
-import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.shape.CouiCapsuleShape
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
 import kotlin.math.roundToInt
@@ -54,7 +53,7 @@ private fun actionMenuStyle(dark: Boolean, placement: CouiMenuPlacement) = CouiM
     themeTint = Color.Transparent,
     contourStyle = CouiMenuContourStyle.White,
     // OVERLAY on a dark material has almost no headroom at the stock .1 setting.
-    spotlightIntensity = if (dark) 0.45f else 0.85f,
+    spotlightIntensity = if (dark) 0.22f else 0.85f,
     spotlightBlendMode = if (dark) BlendMode.Plus else BlendMode.Overlay,
     placement = placement,
 )
@@ -83,33 +82,28 @@ internal fun GlowOverflowMenuButton(dark: Boolean, interactive: Boolean, actions
         }
         if (mounted) {
             val style = actionMenuStyle(dark, CouiMenuPlacement.AnchorCenter)
-            val menu: @Composable () -> Unit = {
-                Menu(modifier = Modifier.width(menuWidth),
-                    expanded = expanded, items = items,
-                    style = if (containerColor.isSpecified) style.copy(colors = style.colors.copy(container = containerColor)) else style,
-                    offset = DpOffset(0.dp, 8.dp),
-                    onDismissRequest = {
-                        shownActions = displayedActions
-                        expanded = false
-                    },
-                    onItemClick = { item ->
-                        val action = displayedActions.getOrNull(item.value)
-                        if (expanded && !submitted && action != null) {
-                            if (!keepOpenOnSelection) {
-                                submitted = true
-                                expanded = false
-                            }
-                            action.onClick()
+            Menu(modifier = Modifier.width(menuWidth),
+                expanded = expanded, items = items,
+                style = if (containerColor.isSpecified) style.copy(colors = style.colors.copy(container = containerColor)) else style,
+                offset = DpOffset(0.dp, 8.dp),
+                onDismissRequest = {
+                    shownActions = displayedActions
+                    expanded = false
+                },
+                onItemClick = { item ->
+                    val action = displayedActions.getOrNull(item.value)
+                    if (expanded && !submitted && action != null) {
+                        if (!keepOpenOnSelection) {
+                            submitted = true
+                            expanded = false
                         }
-                    },
-                    onDismissFinished = {
-                        submitted = false
-                        mounted = false
-                    }, onMenuPositioned = { onBounds?.invoke(it) })
-            }
-            if (containerColor.isSpecified) {
-                ProvideCouiMenuBackdrop(isolateContent = false, enabled = false) { menu() }
-            } else menu()
+                        action.onClick()
+                    }
+                },
+                onDismissFinished = {
+                    submitted = false
+                    mounted = false
+                }, onMenuPositioned = { onBounds?.invoke(it) })
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

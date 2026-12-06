@@ -243,16 +243,16 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                                     message = null; editingConnection = true
                                 })
                         }
-                        GlassPreferenceCategory("备份全部课表、设置、壁纸、助手记录及 AI 导入历史，与本地 .sleepdown 备份范围一致；API Key、WebDAV 凭据和登录状态不会上传；备份文件未加密；当前开启超级性能模式时，恢复不会自动退出该模式")
+                        GlassPreferenceCategory("备份内容与本地导出一致（不含 API Key、WebDAV 密码与账号登录状态）。备份文件未加密，请妥善保管。")
                         if (savedConnection?.address?.startsWith("http://", true) == true)
-                            GlassPreferenceCategory("当前为 HTTP，传输未加密，建议使用 HTTPS")
+                            GlassPreferenceCategory("当前为 HTTP 连接，传输未加密，建议使用 HTTPS")
                     }
                 }
                 if (connectionSaved) {
                 item {
                     GlassPreferenceSection("自动备份与恢复") {
                         SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                            SettingsToggleRow("自动备份", "联网后按所选频率上传新文件；由系统调度，时间可能延后", automation.backup,
+                            SettingsToggleRow("自动备份", "联网时按周期自动备份到云端", automation.backup,
                                 backdrop, enabled = editable && connectionSaved, onCheckedChange = {
                                     WebDavAutomation.configure(context, it, automation.restoreCheck, automation.intervalHours)
                                 })
@@ -264,16 +264,16 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                                     WebDavAutomation.configure(context, automation.backup, automation.restoreCheck, it.first)
                                 } })
                             SettingsDivider()
-                            SettingsToggleRow("自动恢复检查", "定期及打开 App 时检查新备份，提示后仍须预览并确认恢复", automation.restoreCheck,
+                            SettingsToggleRow("自动检查云端备份", "发现云端有更新备份时提醒你恢复", automation.restoreCheck,
                                 backdrop, enabled = editable && connectionSaved, onCheckedChange = {
                                     WebDavAutomation.configure(context, automation.backup, it, automation.intervalHours)
                                 })
                         }
-                        GlassPreferenceCategory("自动备份保留历史文件，不自动删除远端备份；请按需在服务端清理；自动检查依赖服务端文件修改时间，无有效时间的备份仍可手动恢复")
+                        GlassPreferenceCategory("自动备份不会清理云端旧文件，可按需在网盘中整理；下方列表随时支持手动选择恢复。")
                         if (automation.status.isNotBlank()) GlassPreferenceCategory(automation.status)
                         automation.pending?.takeIf { automation.restoreCheck }?.let { entry ->
                             SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                                SettingsNavigationRow("发现远端备份", entry.name + " · 下载后预览并确认恢复", enabled = editable && connectionSaved,
+                                SettingsNavigationRow("发现云端备份", entry.name + " · 下载后预览并确认恢复", enabled = editable && connectionSaved,
                                     onClick = { download(entry) })
                             }
                         }
@@ -284,7 +284,7 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                         SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
                             SettingsTextFieldRow("文件名", filename, { filename = it }, enabled = editable)
                             SettingsDivider()
-                            SettingsNavigationRow("手动上传", "先上传临时文件，完成后提交为备份；同名文件需要确认", enabled = editable,
+                            SettingsNavigationRow("手动上传", "将当前数据上传到云端目录，若同名文件已存在会提示确认覆盖", enabled = editable,
                                 onClick = { val existing = files.firstOrNull { it.name == filename.trim() }
                                     if (existing != null) overwrite = existing else upload() })
                         }

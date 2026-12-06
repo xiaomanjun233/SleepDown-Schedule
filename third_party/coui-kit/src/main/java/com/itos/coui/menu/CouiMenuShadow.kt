@@ -53,20 +53,34 @@ internal fun rememberCouiMenuShadow(
     val child = parentTouchMotion != null
     val renderer = if (Build.VERSION.SDK_INT >= 34) remember { CouiShadowRenderer.createOrNull() } else null
     val softShadow = if (!dark || renderer == null) {
-        val shadow = Shadow(
-            radius = if (dark) 12.dp else 25.dp,
-            color = Color.Black.copy(alpha = (if (dark) .24f else .23f) * outlineAlpha().coerceIn(0f, 1f)),
-            offset = DpOffset(0.dp, if (dark) 3.dp else 6.dp),
+        val ambient = Shadow(
+            radius = if (dark) 12.dp else 26.dp,
+            color = (if (dark) Color.Black else Color(0xFF0E1726)).copy(alpha = if (dark) .24f else .18f),
+            offset = DpOffset(0.dp, if (dark) 3.dp else 7.dp),
         )
-        remember(shape, shadow, dark) {
+        val contact = if (dark) null else Shadow(
+            radius = 8.dp,
+            color = Color(0xFF0E1726).copy(alpha = .08f),
+            offset = DpOffset(0.dp, 2.dp),
+        )
+        remember(shape, ambient, contact, dark, outlineAlpha) {
             Modifier.drawWithCache {
-                val painter = ShadowContext().createDropShadowPainter(shape, shadow)
+                val context = ShadowContext()
+                val ambientPainter = context.createDropShadowPainter(shape, ambient)
+                val contactPainter = contact?.let { context.createDropShadowPainter(shape, it) }
                 val outline = if (dark) null else Path().apply {
                     addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
                 }
                 onDrawBehind {
-                    if (outline == null) painter.apply { draw(size) }
-                    else clipPath(outline, ClipOp.Difference) { painter.apply { draw(size) } }
+                    val a = outlineAlpha().coerceIn(0f, 1f)
+                    if (a > 0.005f) {
+                        if (outline == null) {
+                            with(ambientPainter) { draw(size, alpha = a) }
+                        } else clipPath(outline, ClipOp.Difference) {
+                            with(ambientPainter) { draw(size, alpha = a) }
+                            contactPainter?.let { with(it) { draw(size, alpha = a) } }
+                        }
+                    }
                 }
             }
         }

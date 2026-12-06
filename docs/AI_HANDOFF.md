@@ -1,5 +1,674 @@
 # 当前工作交接
 
+## 2026-12-06 v2.0.5 双平台发布收口（切页甩尾原曲线修复、无壁纸凝光课卡快路径、设置文案润色与 README 焕新）
+
+- **用户已授权动作**：预览并确认 `v2.0.5` 更新日志后，明确要求「先打包给我看看」验证无误后「发布双平台吧」（覆盖 GitHub 与 Gitee 同步发布 `v2.0.5`、`README.md` 更新及 `main` 同步）。
+- **本轮新增修复与优化**：
+  - **切页甩尾原曲线与回弹完整恢复**（[HomeSwitchMotion.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/HomeSwitchMotion.kt)、[ScheduleAppUi.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt)、[WeekScheduleScreen.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/week/WeekScheduleScreen.kt)）：不改 `HomeMotionSpec` 原始弹簧曲线；同壁纸切页（日/周视图，`HomeSwitchClip.None`）由容器追踪弹簧外包络、组偏移相减还原，切入切走均 100% 保留原曲线与回弹且 `HorizontalPager` 不裁切；异底色切页（主页/设置，`HomeSwitchClip.Page/TopBar`）切入页 100% 保留原甩尾与回弹，切走页保持 `0f` 随自身壁纸和顶栏整页退场，避免裁断或越界盖住相邻页顶栏。
+  - **无壁纸凝光密集课卡快路径**（[CourseGlassCard.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/ui/CourseGlassCard.kt)、[CouiMaterialSurface.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiMaterialSurface.kt)）：新增 `flatCourseFastPath`，跳过无壁纸课卡对纯色底背景的逐卡实时 `25px` 高斯模糊 FBO，改用单次 `CouiControlMaterialShader` 纯色绘制并共享 `contourPrograms` 与单层密集绘制路径。
+  - **设置与弹窗文案通俗化**（[AiImportSettingsScreen.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/AiImportSettingsScreen.kt)、[ConfirmScheduleUi.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/ConfirmScheduleUi.kt)、[GlowMaterialsSettingsScreen.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/GlowMaterialsSettingsScreen.kt)、[WebDavSettingsUi.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/backup/webdav/WebDavSettingsUi.kt)、[CourseQuietSettingsUi.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/CourseQuietSettingsUi.kt)、[ScheduleSettingsContentUi.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/ScheduleSettingsContentUi.kt)）。
+  - **README 焕新与 2.0.5 版本升号**：重写 [README.md](file:///d:/Android%20studio/CourseSchedule/README.md) 并补充 `docs/images/readme/` 官方 2.0 看板娘图标与实机/模拟器 3×2 截图及 Star History 统计；升至 `2.0.5` / `41`，补齐 [v2.0.5.md](file:///d:/Android%20studio/CourseSchedule/release-notes/v2.0.5.md) 与应用内 `assets/release-notes/v2.0.5.md`。
+- **遗留事项**：`CouiControlMaterialRenderEffectTest > versionWelcomeActionButtonRendersPastRevealWithoutCrashing` 与既有 `VersionWelcomeUiTest > inlineNoticeWaitsForUninterruptedHomeIdleAndResetsForTheNextNotice` 属于旧测试断言待后续单独清理；无关远端 PR `#113` 保持原样未动。
+
+## 2026-12-06 无壁纸默认蓝修复、浅色弹窗软阴影、底部拉伸/甩尾裁切、日视图无壁纸顶栏模糊与首启揭幕预演
+
+- **个性化取色无壁纸默认蓝修复**（[GlowAccents.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/material/GlowAccents.kt)）：
+  - `contrastingAccent` 对 `DefaultThemeAccent`（`0xFF007AFF`）保留纯净系统蓝预设（浅底 `#006FD6`/`#0066CC`、深底 `#1A8CFF`/`#3399FF`，均满足 WCAG ≥ 4.5:1），不再被 CAM16 色度截断压暗发灰；普通壁纸色度上界微调至 `48..68`。
+- **浅色模式 Popup 舒适软阴影与轮廓分离**（[GlassMiuixPopup.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt)、[CouiMenuShadow.kt](file:///d:/Android%20studio/CourseSchedule/third_party/coui-kit/src/main/java/com/itos/coui/menu/CouiMenuShadow.kt)）：
+  - Miuix 下拉/级联弹窗在浅色模式下改用双层外部软阴影（`ShadowContext().createDropShadowPainter` + `ClipOp.Difference` 裁切在圆角外，环境层 `28dp @ 0.15, offsetY=8dp` + 接触层 `8dp @ 0.08, offsetY=2dp`，色相 `#0E1726`，跟随 `expanded` 平滑显隐），取消浅色下易令玻璃内部发灰的 HWUI `shadowElevation`，并补一层冷中性描边与微调浅色磨砂底透明（`0.36f`）；COUI `Menu` 浅色阴影同步升级为双层响应式外部软阴影。
+- **首启预热纳入首页揭幕并拆分退出接管帧**（[OnboardingHomeRevealRenderer.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/onboarding/OnboardingHomeRevealRenderer.kt)、[FirstLaunchPreparation.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/onboarding/FirstLaunchPreparation.kt)、[InlineVersionWelcome.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/InlineVersionWelcome.kt)、[MainActivity.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/MainActivity.kt)、[baseline-prof.txt](file:///d:/Android%20studio/CourseSchedule/app/src/main/baseline-prof.txt)）：
+  - 抽取共用 `drawInlineHomeRevealCard`，在 `FirstLaunchPreparation` 末尾新增 6 帧 `HomeReveal` 真实硬件圆角预演（`SleepDown.Onboarding.PreviewHomeReveal = 6`，标记升级为 `first-launch-ui-v8-*.stamp`，预算 22s）。
+  - 揭幕到达 `1f` 后多提交 2 帧静态满屏帧并将绘制交回底层冻结层，再拆帧卸载 `InlineVersionWelcome`、释放冻结层并延后 `160ms` 放行 `CourseScheduleAppUi` 的 `versionWelcomeVisible` 副作用重组；`baseline-prof.txt` 增补 `GapComposer`、`Recomposer`、`CouiDialogButtonKt`。
+- **底部拉伸圆角撕裂修复**（[SeamlessSourcePixels.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/transition/legacy/SeamlessSourcePixels.kt)）：
+  - 放宽大圆角/胶囊 `side`（≤ `0.45 * W`）与 `cut`（避开 ≤ `0.50 * H` 圆角弧段），防止圆角外透明/边框像素被拉入底部；`[cut..row]` 过渡带左右翼改为延展相邻内部纵列，消除与底行 `row` 的阶跃接缝。
+- **切页甩尾动画被切走页面边界裁切修复**（[HomeSwitchMotion.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/HomeSwitchMotion.kt)）：
+  - 新增 `paneProgress(secondary)`，竖屏切页时内容 `HomeSwitchPane` 锚定到跟随组尾缘且不裁剪（背景 `homeSwitchLayer` 仍保持 `HomeSwitchClip.Page` 圆角切分），使 `HorizontalPager` / `LazyColumn` 内滞后的甩尾卡片不再在屏幕中段被容器边界裁断，总位移与弹簧回弹手感完全不变。
+- **日视图无壁纸顶栏渐变模糊修复**（[HomeTopGradient.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/HomeTopGradient.kt)、[DayScheduleScreen.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/day/DayScheduleScreen.kt)、[ScheduleAppUi.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt)）：
+  - 拆分日视图内容相交阈值（`dayHomeTopBarOverlapHeight`）与实际模糊高度（`dayHomeTopGradientHeight = maxOf(safeTop + 66.dp + 24.dp, dayContentTopPadding + 16.dp)`，`fullBlurHeight = safeTop + 56.dp`）；无壁纸时按 `homeFlatBackgroundColor(dark)` 叠加柔和渐进着色（`blurRadius = 11.dp`、`tintIntensity = 0.86f/0.90f`）并在日视图无壁纸态常驻就绪，静止无色差、滚入首像素即自然柔化。
+- **验证与实测（SDK ADB 5038/5037/mDNS 无在线真机；隔离 `Pixel_10_Pro`、宿主 GPU、`-wipe-data` 清数据冷装，轨迹与截图见 `tmp/home-entry-v13/`）**：
+  - 架构检查 `py -3 scripts/check_architecture.py` 通过（707 文件）；`git diff --check` 无空白异常；16 项定向单测全部通过（`GlowAccentsTest` 7/7、`SeamlessSourcePixelsTest` 3/3、`HomeSwitchMotionTest` 4/4、`HomeTopBarScrollStateTest` 2/2）。
+  - 完整 `assembleGithubRelease` 与 APK v2 验签通过：签名包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,732,459 字节，SHA-256 `DB532BB7F91D40C8C08DB46891DC25E9D024DF6C52810874ABF05E08B02F05E2`）。
+  - 清数据 `Pixel_10_Pro` 实测：`firstLaunchPreparation = 18.0s` 完整跑完并记录 `PreviewHomeReveal = 6`、`PreviewSettingsSearch = 1`；首次 `HomeReveal`（`534.21ms`）**33/33 帧全部 `on_time=1`**（0 掉帧、0 `shader_compile`、0 `flush layers`）；`home.png` 核验无壁纸默认蓝与 Dock 观感正常。真机实测与浅色弹窗/日视图无壁纸滚动主观观感待确认。
+
+## 2026-12-06 非金标 520ms 硬件圆角卡片展开重构与统一折中莫奈取色
+
+- **非金标入场动画重构（解决“画面撕裂、卡顿、动画太快”）**：
+  - 原先 `380ms` + `CubicBezierEasing(0.18f, 0.72f, 0.12f, 1f)` 在前 `100ms` 就冲到 `80.2%`，视觉上过快，且纯色 `#F5F7FA` 挖洞遮罩在浅色 `#F2F2F7` 课表上快速上划易产生横向切边撕裂感。另通过清数据对比实测排除了两项性能陷阱：`clipPath(Path)` 会触发每帧全屏 Stencil 模板缓冲与 20.7ms `shader_compile`（帧时飙到 17ms）；第二张离屏 `readyRevealLayer` 保留 `OnboardingReadyStage` 会触发每帧 14–34ms `flush layers`。
+  - 最终方案（[InlineVersionWelcome.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/InlineVersionWelcome.kt)、[MainActivity.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/MainActivity.kt)、[OnboardingReadyStage.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/onboarding/OnboardingReadyStage.kt)）：
+    - `MainActivity` 将已冻结的 `homeRevealLayer` 直接交给 `InlineVersionWelcome`，揭幕期间底层不再重复 blit。
+    - `InlineVersionWelcome` 底层用零离屏开销的同色柔光渐变画布 + 柔和压暗蒙层，上层对 `homeRevealLayer` 直接使用硬件 `GraphicsLayer.setRoundRectOutline` 裁切（零模板缓冲、零 `drawDoubleRoundRect`、零 `flush layers`），配合前段 26% 白色胶囊融化、柔边阴影与 1dp 高光描边，从胶囊圆角平滑展开至 `deviceScreenCornerRadiusPx()`；时长延长至 **520ms**，曲线调整为更舒缓的 `CubicBezierEasing(0.24f, 0.48f, 0.20f, 1f)`；Ready 页在 `readyPageVisible && homeReady` 时于 split-rect 背景后预热 `drawCardMorph` 管线，点击时 `reveal.snapTo(0.001f)` 且 `OnboardingReadyStage` 即时早退。
+  - `app/src/main/baseline-prof.txt` 增补 `com/kyant/backdrop/**` 规则。
+- **个性化取色改为深浅色统一折中的谷歌莫奈（Monet）HCT + Score 算法**：
+  - [GlowAccents.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/material/GlowAccents.kt) 采用 5-bit RGB 量化 → `ColorUtils.colorToM3HCT` → 莫奈 ±15° 色相直方图活跃占比与高色度加权打分；去掉深浅色分叉逻辑，深浅模式共用同一折中主色，将 CAM16 色度收敛至 **`48..64`**（浅色卡片不过饱和，深色背景仍鲜亮通透），`contrastingAccent` 同步以 HCT 色调检索收敛至 `48..66` 色度并维持 WCAG ≥ 4.5:1。
+- **验证与实测（隔离 Pixel 10 Pro、宿主 GPU、`-wipe-data` 清数据冷装，轨迹与展开中段截图在 `tmp/home-entry-v12/`；SDK ADB 5038/mDNS 无在线真机）**：
+  - 非金标 520ms 硬件圆角卡片展开全程（`SleepDown.Onboarding.HomeReveal`，共 33 帧 `14.43ms..553.47ms`）：
+    - **33/33 帧全部 `on_time=1`、`Early Present`**，**0 帧 `App Deadline Missed` / `Buffer Stuffing` / `Late Present` / 掉帧**。
+    - 每帧耗时 **2.90–7.64ms**（**均值 4.36ms**，全部低于 120Hz 的 8.33ms 预算），点击首帧 **4.85ms**，`flush commands` 仅 **0.50–1.99ms**，`flush layers` **0 次**，`shader_compile` **0 次**。
+    - 展开中段截图 `tmp/home-entry-v12/mid-reveal.png` 核验：柔和渐变底 + 阴影高光圆角卡片 + Dock 裁切整齐无撕裂无灰边。
+  - 单元测试：`GlowAccentsTest` 6/6 通过；`py -3 scripts/check_architecture.py` 通过（706 文件）；完整 `assembleGithubRelease`（6 分 55 秒）与 APK v2 验签通过。签名包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,732,459 字节，SHA-256 `228667AAA025A92B192B1FFFADC4040B4B961B71A2540C3187493A15FA972F1A`）。真机清数据实测及多壁纸取色观感待确认。
+
+## 2026-12-06 冷数据非金标展开首帧根治与莫奈 HCT 个性化取色升级
+
+- **根治冷数据“刚进去瞬间”展开卡顿**（解释为何有缓存撤回重播不卡，清数据首启开场会卡）：
+  - 原 `v7` 清数据 Perfetto 轨迹显示，点击「进入课表」后的前 3 帧存在 3 处叠加卡顿：① Frame 0 仍 `progress == 0f` 重绘了完整 `OnboardingReadyStage` + 共享玻璃背景（`flush layers` 4.65ms + `DrawFrames` 18.51ms → 25.74ms `App Deadline Missed` 并把后续 2 帧顶成 `Buffer Stuffing`）；② 展开期间 `OnboardingReadyStage` 仍留在树中，其胶囊按钮抬手回弹（`rememberCouiCapsuleMaterial` → `DrawBackdropNode` / `CouiCaustic`）及 4.4s 烟花时钟继续每帧触发 `AndroidOwner:draw`（5.51ms）并在第 2 帧触发 `DrawBackdropNode` 13.68ms JIT 编译导致直接掉帧（37.4ms 间隔）；③ `InlineVersionWelcome` 预热仅在 `64×64` 小矩形上画胶囊且未等待 `homeReady`，未命中真实全屏展开管线。
+  - 修复：`InlineVersionWelcome` 在 `HomeReveal` 启动瞬间先 `reveal.snapTo(0.001f)` 直接跳过首帧 `OnboardingReadyStage` 重绘，改为 2-op（`TextureOp` + `FillRRectOp`）揭幕绘制；并将预热改为在 `readyPageVisible && homeReady` 后（位于冻结首页层之上、split-rect 不透明 Ready 背景之下）调用同一套 `drawRevealCurtain` 绘制 3 组真实全屏姿态（起点胶囊 `0.04`、中段非胶囊圆角 `0.48`、末段贴边半透明 `0.96`），同时预热 Vulkan 管线与 ART JIT。
+  - `OnboardingReadyStage` 在非金标内联点击触发 `onReveal` 时立即早退（`revealTriggered = true`），彻底切断展开期间的烟花动画、按钮回弹与 `DrawBackdropNode` / `CouiCaustic` 渲染节点失效（金标 `VersionWelcomeActivity` 路径不受影响）。
+  - `app/src/main/baseline-prof.txt` 增补 `com/kyant/backdrop/**` 规则，安装期直接 AOT 编译 `DrawBackdropNode`。
+- **个性化取色升级为谷歌莫奈（Monet）HCT + Score 算法**：
+  - `GlowAccents.kt` 重写 `wallpaperThemeAccent`：对采样壁纸做 5-bit RGB 量化并转换至 `ColorUtils.colorToM3HCT`（CAM16 + CIE L*），使用莫奈 ±15° 色相直方图活跃占比与高色度加权打分（让鲜艳前景主体胜过更大面积的灰暗背景，同时保留极暗有色壁纸的真实色相与纯灰壁纸回退默认蓝），再在各色相的 sRGB 峰值色度区间做 Vibrant HCT 映射。
+  - `rememberWallpaperThemeAccent` 正式启用 `dark` 参数：通过 `monetControlAccent` 在深色模式下基于 HCT 提亮明度并保持高色度，浅色模式下保留饱满鲜亮主色；`contrastingAccent` 改用 HCT 色调二分检索（锁定高色度与稳定 CAM16 色相），替代原先易发灰发暗的 HSL 截断，仍严格满足 WCAG ≥ 4.5:1 对比度。
+- **验证与实测（隔离 Pixel 10 Pro、宿主 GPU、`-wipe-data` 清数据冷装，轨迹在 `tmp/home-entry-v8/`，且特意在 Ready 进场仅 1.2s 烟花未播完时点击“进入课表”；SDK ADB 5038/5037/5539 与 mDNS 无在线真机）**：
+  - 首启预演 `SleepDown Onboarding.firstLaunchPreparation`：**15,788.51ms**。
+  - 非金标 380ms 展开全程（`SleepDown.Onboarding.HomeReveal`，共 24 帧 `8.19ms..391.55ms`）：
+    - **24/24 帧全部 `on_time=1`（0 帧 `App Deadline Missed`、0 帧 `Buffer Stuffing`、0 帧 `Late Present`、0 掉帧）**。
+    - 点击首帧由 `25.74ms` 降至 **`6.12ms`**（RenderThread `DrawFrames` 由 `18.51ms` 降至 **`1.78ms`**，`flush layers` **0 次**）。
+    - 展开全程 `JIT compiling` **0 次**、`shader_compile` **0 次**、`AndroidOwner:draw` 峰值由 `5.51ms` 降至 **`0.61ms`**，每帧总耗时稳定在 **4.47–9.53ms**。
+  - 单元测试：`GlowAccentsTest` 6/6 全部通过；`py -3 scripts/check_architecture.py` 通过（706 文件）；完整 `assembleGithubRelease`（7 分 01 秒）与 APK v2 验签通过。签名包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,732,459 字节，SHA-256 `213A185A0424F694CAC2271B7A7BD2A5454B5F3FB2B0E29B2FBF99189F9B9EB1`）。真机清数据实测及多壁纸取色观感待确认。
+
+## 2026-12-06 首启预演瘦身、Baseline Profile 补齐与非金标揭幕 GPU 离屏冻结
+
+- **补齐安装期 AOT Baseline Profile**：原 `app/src/release/generated/baselineProfiles/baseline-prof.txt` 停留在 2026-07-30（含 `0` 条 COUI / 引导 / Dock / HomeSwitch 规则），`third_party/coui-kit/src/main/baseline-prof.txt` 仅 3 条，导致冷装首启依赖多轮点击触发 ART JIT。现新增 `app/src/main/baseline-prof.txt` 并扩充 `third_party/coui-kit/src/main/baseline-prof.txt`，覆盖 `MainActivity`、`InlineVersionWelcome`、`ScheduleAppUi`、引导、首页（Dock/Switch/日周视图）、玻璃、COUI 设置及 COUIKit 核心热路径。Release 合并展开后共 60,485 条规则（COUI 5,570、引导 1,412、首页 4,609），编入 `assets/dexopt/baseline.prof`（17,623 字节）。
+- **缩短首启隐藏预演时间并确保落盘**：`FirstLaunchPreparation` 升级为 `first-launch-ui-v7-*.stamp`。隐藏预演中对引导步骤与 4 张功能插画使用无动效直切（`scrollToPage` + `stepReducedMotion`），`OnboardingReadyStage` 增加 `rehearsalPreview` 单帧峰值预演去掉 4.4 秒烟花空等；引导步骤收敛为 3 个代表页（`Features` / `StyleSetup` / `ImportContent`），高校搜索与设置搜索各跑 1 轮（共用 `CouiSearchBar` 合计 2 轮），底栏保留 10 次切页与 7 次融球（每组首轮落稳 + 次轮 65ms 运动中采样，兼顾直装首启 JIT 与 GPU 管线）及 1 次翻周，看门狗收敛为 20 秒。进入协议页后延迟 2 帧再挂载首页，避免与开场切页尾帧竞争。
+- **根治非金标入场揭幕卡顿、补齐屏幕圆角并调慢尾段节奏**：
+  - `MainActivity` 在内联引导到达 `Ready` 且首页就绪后，将底层 `CourseScheduleAppUi` 一次性录制到 GPU 驻留的 `GraphicsLayer`（`CompositingStrategy.Offscreen`，零 CPU 读回），在 Ready 页及揭幕全程只做 1 次纹理 blit（`homeRevealActive` 改用 `AtomicBoolean` 避免点击首帧重组），揭幕完成后直接切回实时绘制；API 35+ 的状态栏恢复推迟到揭幕完成并卸载引导 140ms 后执行，既不与揭幕竞争 `insets_animation`，也不与退场首帧撞车。
+  - `InlineVersionWelcome` 隔离 `exitState` 与 `BackHandler` 叶子节点，点击首帧零整树重组；揭幕扩展圆角从胶囊半高平滑插值到 `deviceScreenCornerRadiusPx()`（真实屏幕物理圆角）并在末段 8% 平滑淡出遮罩，曲线调整为 `380ms` + `CubicBezierEasing(0.18f, 0.72f, 0.12f, 1f)`（起步利落、尾段舒缓减速）；在 Ready 页不透明背景后预先绘制不透明与半透明两种 `drawDoubleRoundRect`，消除揭幕首帧与末段 `DRRectOp` 着色器缓存未命中。
+  - `ScheduleAppUi` 将 `shouldRecordStableDetailFrame` 与 `screenGraphicsLayer` 录制门控到 `launchPromptsReady`，避免揭幕结束首帧叠加整屏二次录制。
+- **隔离 Pixel 10 Pro（宿主 GPU、`-wipe-data` 全新应用数据冷装）Perfetto 前后实测**（轨迹在 `tmp/home-entry-v7/`，对照 `tmp/home-entry-fix/`，采集后已关闭模拟器；SDK ADB 5038/5037/5539 与 mDNS 均无在线真机）：
+  - 首启预演 `SleepDown Onboarding.firstLaunchPreparation`：**35,037.64ms（触发 35s 超时，未跑到设置搜索且未写 `.stamp`） → 16,963.56ms（完整跑通 4 张插画、高校搜索、10 次首页切页、7 次融球及 `PreviewSettingsSearch = 1`，正常落盘 v7 `.stamp`）**；加上前置 21 个 COUI 桶（1.91s）总计 18.87s。
+  - 非金标 380ms 圆角入场揭幕（`SleepDown.Onboarding.HomeReveal`，0–400ms 全程 23 帧）：
+    - `shader_compile` 缓存未命中 **0 次**，`MeshOp` **0 次**，`insets_animation` **0 次**。
+    - 主线程 `Recomposer:recompose` 均值 **0.63ms**（峰值 **3.18ms**，原点击首帧 15.10ms）；`Choreographer#doFrame` 均值 **6.48ms**（峰值 **14.33ms**）；`postAndWait` 均值 **2.81ms**（峰值 **9.97ms**，原 44.24ms）。
+    - RenderThread `flush commands` 均值 **0.83ms/帧**（峰值 **7.46ms**，原 15–27.5ms/帧）；`DrawFrames` 均值 **9.34ms/帧**。
+    - FrameTimeline：点击首帧 25.74ms 后，整个展开过程全部 24 帧（23ms–429ms）稳定在 **4.33–16.27ms**，末段卸载与状态栏恢复完全错开。
+- **验证与产物**：
+  - `py -3 scripts/check_architecture.py` 通过（706 个生产文件）。
+  - `VersionWelcomeUiTest` 8/9 通过（仅既有未提交改动中的 `inlineNoticeWaitsForUninterruptedHomeIdleAndResetsForTheNextNotice` 因 `runOnIdle` 在测试内推进协程时钟而失败，未改动该用例）。
+  - 完整 `assembleGithubRelease` 通过（7 分 23 秒，含 R8、资源压缩、`lintVital`、`compileGithubReleaseArtProfile` 与签名），APK v2 验签通过。签名包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,732,459 字节，SHA-256 `A8C5279647DDF0C2AA0AC4BA3D29FA849AD81CBB33007C21350C43F2222C4CBD`）。真机清数据实测手感待复测。
+
+## 2026-12-06 首登公告延后与非金标揭幕渲染
+
+- 「欢迎加入交流群」等非金标内联首登公告等首页处于前台、可交互且连续空闲 1.5 秒后再展示。切页、进入导入或其它覆盖层、失去窗口焦点会中断等待。公告已显示后由现有确认和关闭流程接管。强制协议仍按原启动流程处理。
+- 非金标完成页保留入场光晕及粒子。共享背景到达完成页后停止持续呼吸，粒子随入场时钟停稳，避免等用户点击时积压全屏帧。API 29 起用 HWUI 的双圆角矩形绘制同一胶囊揭幕，API 26–28 保留 Path 绘制。
+
+## 2026-12-06 首登公告与剩余入场慢帧的关系
+
+- 用户反馈手机使用 `78A4C995…` 仍卡，要求核对首登公告。同一签名包在已确认显示公告的首次入场和公告已读后的重播，应用最长帧分别为 60.56 与 62.17 ms。按手指抬起重新对齐，前 350 ms 的揭幕阶段分别为 59.33 与 62.17 ms。公告显示的一轮在约 717 ms 有一次 14.41 ms 的测量布局，其中正文测量 3.49 ms。
+- 另用独立 Android 16 Pixel 10 Pro 数据镜像复跑同一 APK 的首次入场和四次同进程重播。第一次的最长帧是抬指后 10.10 ms 进入的 96.13 ms 帧，早于公告显示资格，FrameTimeline 标为 App Deadline Missed 与 Buffer Stuffing。揭幕区间主线程最长 RenderThread 同步等待 44.24 ms。复跑中公告发放和原定已读分组未充分验证，不能将其作为公告净增耗时的对照。轨迹在 `tmp/home-entry-notice-ab/`，确认有公告的原始对照在 `tmp/home-entry-fix/`。
+- 旧版公告建窗的长帧已有确证。当前同窗口公告仍有布局和动画开销，揭幕在公告出现前即可产生明显慢帧。SDK ADB 5038、5037、5539 和 mDNS 未发现在线真机，隔离模拟器已关闭。
+
+## 2026-12-06 非金标引导交接减少渲染竞争
+
+- 非金标首次引导在开场动画与关键着色器准备之后、正常引导操作之前，使用原窗口依次提交 COUI 预热桶。隐藏阶段去掉空闲帧间隔，最多运行 6 秒。保持原引导页、搜索和日周设置切页预演。走过内联引导的 Activity 后续不再启动同一批空闲预热。
+- 该 Activity 的首登公告用首页根布局中的实底 COUI Alert。沿用原按钮、文案、可滚动正文和已读标记，在退场结束后确认。强制协议和金标所用的原生弹窗入口沿用现有行为。
+- 使用同一 Android 16 Pixel 10 Pro 模拟器配置、独立的新数据镜像及宿主 GPU 比较新旧签名包。新版引导前 21 个 COUI 桶在 1.65 秒内完成提交。真实末页点击后 4 秒内首次应用最长帧 98.23 → 60.56 ms，主线程最长帧 96.01 → 40.22 ms。公告正常显示，确认后重播不重复出现，重播的应用最长帧 205.42 → 62.17 ms。修复版两段入场轨迹均无 COUI 补预热及 MainActivity 新建公告窗口。
+- 新版模拟器的既有全流程预演仍触及 35 秒看门狗，记录到全部四张插画、五轮引导搜索、21 次首页切换及 11 次融球。首次点「继续」仍有长帧，应用最长帧 547.88 → 309.16 ms。原始对照见 `tmp/home-entry-frame-check/` 和 `tmp/home-entry-fix/`。SDK ADB 5038、5037、5539 和 mDNS 未找到在线真机。
+- 新版进首页后首次由课表切到设置，实测 RenderThread 仍有一次 127.17 ms 的着色器 cache miss，应用最长帧 381.68 ms。本轮没有采集该场景的同机旧包对照。隔离模拟器已关闭。
+- 20 项定向测试、架构检查、差异检查、完整 `assembleGithubRelease` 和 APK v2 验签通过。签名试用包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,716,075 字节，SHA-256 `78A4C9957B0B9B148C960CAF8F657E0CF249F68C166B5723986182105CFBA858`）。
+
+## 2026-12-06 当前签名包引导入场卡顿定位
+
+- 用 Android 16 Pixel 10 Pro 隔离模拟器，宿主 GPU 渲染，安装已交付的签名包 `F2462909…`，从全新应用数据冷启动。原始 Perfetto 记录在 `tmp/home-entry-frame-check/`，覆盖首次点继续、末页入场、首次揭幕进课表、公告阅读后重播及普通冷进程启动。采集后已关闭隔离模拟器。SDK ADB 5038、5037、5539 与 mDNS 未发现在线真机。
+- 首次按「进入课表」后，实际揭幕区间的 18 个应用帧均晚呈，应用 FrameTimeline 均值 17.46 ms、最长 23.80 ms。在此区间采到的应用主线程帧远短于揭幕结束后的尖峰。
+- 同次首次入场在揭幕后运行 `COUI.Warmup.Bucket.3` 和 `Bucket.4`。点击后约 0.65 s「欢迎加入交流群」新建独立窗口，与 `Bucket.4` 时段重合。该帧主线程 96.01 ms，其中重组 22.83 ms、窗口遍历 72.68 ms，FrameTimeline 上公告首次呈现为 98.23 ms。轨迹含 `wm.addWindow`、首次 relayout 与缓冲分配。
+- 公告已读后的重播没有新建公告窗口。首页重新获得焦点后启动剩余 COUI 预热，从 `Bucket.7` 起，`Bucket.18` 内实测 RenderThread 着色器 cache miss 186.70 ms，其中驱动链接 177.77 ms。预热与公告建窗是各自可出现的负载。普通启动也有首帧开销，当前路径由系统启动画面及首页就绪门控制首绘。
+- 本轮定位使用同一 APK。最新版真机各阶段耗时仍待测，应用源码及交付 APK 未更新。
+
+## 2026-12-06 非金标引导揭幕、日视图顶栏与个性化取色
+
+- 内联引导用已经挂载和提交过帧的实时首页。进入课表时只画一块浅色遮罩，孔洞从实际胶囊布局的位置展开到全屏，时长 280ms。应用不再为这段入场录制图层、读回位图、预演四帧或做跨界面内容混合。
+- 内联 Ready 按钮直接传 Compose 的窗口坐标，减少动态效果时直接进入。SharedViewKit 引导仍使用原来的原生按钮入口。首页准备、继续导入标记及原有启动提示协调仍由各自宿主处理。
+- 日视图顶栏渐变只由实际内容相交触发。使用可见列表项的偏移、高度与顶部内边距计算是否进入渐变区，回到无相交的位置后淡出。按原有日周滚动状态路由同步到顶栏。
+- 通用设置的「个性化取色」默认开启，随设备视觉偏好持久化，通过主题即时应用到已有的壁纸控件色链路。壁纸控件色的 HSV 明度小幅上调，Dock 继续按自身材质计算选中项对比度。关闭后跳过壁纸主题取色，控件使用默认蓝色。
+- ADB 5038、5037、5539 和 mDNS 未找到设备，非金标冷场景的实际帧时待测。
+- 22 项定向测试、架构检查、差异检查与完整 `assembleGithubRelease` 通过。APK v2 签名已验，DEX 包含个性化取色设置，与旧引导揭示预演关联的追踪标记已移除。试用包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,716,075 字节，SHA-256 `F24629099B33A605BE264528C2EA13FDF946312222672A5DD24E8C3D4CDD0161`）。
+
+## 2026-12-05 非金标揭示预演、导课加号与无课胶囊
+
+- Ready 页提早启动最终入场准备。首次实际揭示前，用生产首页、Ready 位图和同一个圆角裁切绘制函数，在相同窗口隐藏预演四个关键进度。逐帧等待提交，通过 `SleepDown.Onboarding.PreviewHomeReveal` 计数。按进程复用 GPU 预演结果，已准备过的后续重播直接进入。快速点击给演练有限等待时间。
+- 导课加号从实时底窗接管后只铺实际的圆角壳体。目的页面等内容开始淡入才参与绘制，背景随着深度渐进交给按窗口坐标对齐的快照。加强 360px 背景副本的模糊并提前混入，保留一次预滤波路径。
+- 导课加号开合共用同一套内容交接。纯色壳在展开进度 0.16 前保留原加号，0.16 至 0.42 和导课页互相淡入。返回时页面先交还到扩大的圆角加号按钮，收圆前再接上原按钮的光效快照。
+- 日视图今天、其他日期和第二天预览的空态都使用较小的标签胶囊。凝光复用周视图特殊课程带的原生材质与模糊强度，液态玻璃使用现有玻璃胶囊。
+- 本轮检查 SDK ADB 5038、5037、5539 及 mDNS 均未找到设备。首启帧时、加号白框及材质效果待实机验证。
+- 26 项定向测试、架构检查、差异检查和完整 `assembleGithubRelease` 通过。APK v2 签名已验，DEX 含揭示预演与无课胶囊标记，Release 编译产物含加号开合交接函数。试用包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,716,075 字节，SHA-256 `6CC9409E44D72F2EBDE185F90E8B5DB926BC27461D9BD19AE984ABEE0704543D`）。
+
+## 2026-12-05 首登公告、日视图与非金标节奏
+
+- 非金标引导在 Ready 页预录首页和 Ready 位图，点击后直接使用已就绪图像，离场不再等待位图读回。首页已冻结为位图时，用一次圆角裁切覆盖 Ready 背景。页面恢复实时绘制后再移除过渡层。
+- 首登公告使用单个 COUI 实底窗口，取消对首页整窗的实时采样。首页接管后留出窗口稳定时间再放行公告，公告显示期间暂停通知授权、更新、备份恢复等启动提示。
+- 日视图的「今天没有课程」用居中的中性材质胶囊呈现。顶栏渐变按安全区和日视图内容起点收窄，隐藏预演复用同一范围。
+- 非金标无缝回弹移除，打开 400ms、返回 333ms，保留原有打开与返回缓动及上下入口位移。首启帧时、公告视觉与日视图仍等真机复测，ADB 5038、5037、5539 和 mDNS 均未找到设备。
+- 27 项定向测试通过，覆盖引导、弹窗生命周期、日视图空态相关逻辑与无回弹转场。架构检查、差异检查和 `assembleGithubRelease` 通过。已核验 APK v2 签名，试用包 `app/build/outputs/apk/github/release/app-github-release.apk`（2.0.4 / 40，8,716,075 字节，SHA-256 `945EB76CC8320E455853921DC791DE33C2A84FDB32C71B1069C0A152E4ED5FE5`）。
+
+## 2026-12-05 首次入场、加号壁纸衔接与课程表单材质
+
+- 非金标引导在 Ready 页面稳定后预录真实首页和首页自用的后景，转场时用扁平的 Ready 与首页位图绘制原有胶囊裁切揭示。揭示完成后恢复实时首页并等帧提交。位图准备有时限，异常时回到原绘制路径。
+- 导课加号开始动画前让目标窗口接管原按钮。底层 View 隐藏并提交窗口帧后再采集实际壁纸与 Dock，不再在按钮周围用插值补图。清晰时用实际窗口尺寸，背景模糊仍复用 360px 副本；采集超时使用实时底窗。
+- 应用内非金标无缝转场保留 360ms 打开与 300ms 返回，末段在原中心轻微越过终点并收稳。引导入场和单节课编辑器有各自原有曲线。
+- 新增单节课展开时从原空课格的中性材质自然过渡到编辑既有课程所用的表单材质。保存、取消及课程草稿语义沿用原流程。
+- 本轮 SDK ADB 的 5038、5037、5539 和 mDNS 均未发现设备。首次开场帧时、壁纸纹理及实机回弹仍待验证。
+- 54 项定向测试、架构检查、差异检查与完整 `assembleGithubRelease` 通过。成品 `app/build/outputs/apk/github/release/app-github-release.apk`，版本 `2.0.4` / `40`，大小 `8,716,075` 字节，SHA-256 `3D55152BC4206CEC00AB19213B443186C860F3EFEC2784BB7381D3E77E1C2229`。已核验 APK v2 签名及 DEX 中的新引导位图路径。
+
+## 2026-12-05 非金标无缝转场与首页单节课编辑器
+
+- 首次渲染准备改为 `first-launch-ui-v6-*.stamp`。按日↔设置、日↔周、周↔设置三组各跑 5 轮，三组各自先完整落稳再连续提交运动帧。组内共 30 次切页、20 次融球开合，保留搜索预演和翻周。35 秒看门狗不记未完成的缓存。
+- 非金标引导进首页保留原胶囊按钮与裁切揭示。在位于引导下方的真实首页就绪后分别录制 Ready 和首页图层，提交帧后才进入转场。硬件帧未确认时退回原实时绘制。
+- 应用内非金标无缝打开 360ms、返回 300ms，沿用原缓动。顶部或底部入口的中心随展开分别向下或向上移动，尺寸与最终位置仍按原时序完成。圆按钮从圆内下缘取色，只把纯色扩展到转场壳体；加号、光效等源画面以原始尺寸跟随中心淡出。普通源卡片从下缘取色并延展内部像素。原界面后景在转场前生成最长边 360px 的低成本模糊副本，运动中按缩放量和清晰底图混合；金标可用时走系统链路。
+- 首页单节课编辑器沿用原时序、轨迹和缓动。日周卡片用实际源材质和文字规格接管，周卡片使用未裁切几何和实际可见范围。表单完成布局后同步切换原卡片与接管层。正文按比例放大，壳体继续延展底色与轮廓，编辑器表面跟随原有显隐进度接入。
+- 重新枚举本机 SDK 的 5038、5037、5539 和 mDNS，均未找到设备。真机上的冷启动帧时与动画衔接仍需复测。
+- 57 项定向测试通过，覆盖上下入口位移、圆形按钮纯色延展与图标尺寸、卡片底部像素、课程编辑器几何、引导预演和金标规则。完整 `assembleGithubRelease`、架构检查和差异检查通过。试用包为 `app/build/outputs/apk/github/release/app-github-release.apk`（`2.0.4` / `40`，`8,716,075` 字节，SHA-256 `21ACAFC7DB1E208E92C1136298B20DC184B27ECF0EB30E0161C3ABF8DCB4FFDE`）。已验 APK v2 签名和 DEX 中的 v6 及预热计数标记。
+
+## 2026-12-05 缩短首次预热并统一非金标无缝转场
+
+- 日视图顶栏常驻渐变模糊，覆盖状态栏和标题后向下过渡。预热的示例日视图也录制同类渐变。继续按钮用 300ms 从灰色过渡到 COUI 亮态，点击仍由准备完成状态控制。
+- 预热改用与正式首页相同的非隔离 Dock 背景采样。三页首轮等完整甩尾与融球落稳，后四轮在动画中间提交帧并重定向。两处搜索先完成一次开合，余下轮次以同样方式重复，退出时等待收稳。采用 `first-launch-ui-v5-*.stamp`，预演协程设 35 秒上限，超时开放继续且不记已完成。
+- 只读参考本机 CampusMeow Flutter 客户端 `55bf1320` 首页的 `OpenContainer.seamless`，公共动画包来自已提交的 `674248b3`。非金标跨 Activity 和课表详情 Morph 使用 450ms 开场、378ms 回程的同参数曲线。底部延展以圆角内侧像素行补齐，保留中间页脚。引导最后的内联开场等首页提交一帧后开始，复用 Ready 的硬件图层，避免每帧重画欢迎材质和粒子。
+- 本轮 ADB 的 5038、5037、5539 及 mDNS 均未找到设备。冷启动耗时、融球首个交互及非金标内联绘制帧时待真机复测。
+- 42 项定向测试通过，覆盖引导、日周切页、非金标曲线、底部独立像素行、金标后端。架构、差异检查和完整 `assembleGithubRelease` 通过。试用包为 `app/build/outputs/apk/github/release/app-github-release.apk`（`2.0.4` / `40`，8,699,691 字节，SHA-256 `807F1DDE1F30F89E23A2D25EDA5FCC58BC3AFF1DEA363708B606C765036528F9`）。已验 APK v2 签名与 DEX 内的 v5 缓存、按钮亮起和正式 Dock 背景采样标记。
+
+## 2026-12-05 首次预热均衡覆盖日视图、周视图和设置
+
+- 首次预热的底栏顺序为「设置 → 日 → 周 → 日 → 设置 → 周 → 设置」，连跑 5 轮。六个有向切换各执行 5 次，共 30 次切页，其中 20 次融球收回或展开。每次等待正式页面甩尾、融球弹簧和窗口帧提交，走完后在设置页继续搜索预演。第一次进入周视图时预演往返翻周。预热标记更新为 `first-launch-ui-v4-*.stamp`。
+- 从实际源码序列核对六个方向的次数，通过架构检查。Perfetto 的 `SleepDown.Onboarding.PreviewHomeSwitch` 和 `SleepDown.Onboarding.PreviewDockSwitch` 可分别核对两组次数。
+- 4 项 `HomeSwitch` 定向测试和完整 `assembleGithubRelease` 通过。已核验 APK v2 签名和 DEX 中的 v4 标记及两个计数。试用包为 `app/build/outputs/apk/github/release/app-github-release.apk`（`2.0.4` / `40`，8,699,691 字节，SHA-256 `55599F2898A9F42902A54072A4561DF7111A2C66D68A610958924766CECA4F8C`）。真机预演计数与帧时待测。
+
+## 2026-12-05 欢迎预热时序、课表甩尾与金标回程
+
+- 欢迎入场和波纹完整结束后才启动 COUI 着色器准备与隐藏预演。开场显示「你好」，预热期间显示「正在优化应用」和 COUI 加载环。引导预演完成后用切周标题现有的 `HomeHeaderText` 改为「还需要一点点时间」，继续按钮在整个准备期间置灰。
+- 沿用完整引导、12 次融球与两处各 5 轮搜索。融球预演与真实 `HomeSwitchPane` 的首页/设置切换同时执行，等待页面及内容甩尾和融球弹簧落稳再计数。使用临时示例课表走生产日周视图和周 Pager，再执行正反翻周及日周切换。准备完成标记更新为 `first-launch-ui-v3-*.stamp`，页面切换计数为 `SleepDown.Onboarding.PreviewHomeSwitch`。
+- 金标回程在设备声明支持默认类型时，退出前向 SDK 显式提交默认返回配置。已挂载且仍呈现的实时按钮即使被系统暂时设为 `INVISIBLE`，也继续作为原返回目标。真实目标缺失仍走设备能力声明的安全回退。新增日志记录返回类型。PLJ110 未在线，5038、5037、5539 与 mDNS 都为空，设备上的返回效果待复测。
+- 欢迎引导、首页切换、周甩尾、SharedViewKit 共 51 项定向测试通过。架构检查、差异检查与完整 `assembleGithubRelease` 通过。签名包为 `app/build/outputs/apk/github/release/app-github-release.apk`（`2.0.4` / `40`，8,699,691 字节，SHA-256 `A303BD671501E4854A3348FB71C089A5362ADC85C94A0A963277E16F39566DF3`），已核验 APK v2 签名、GitHub 金标开关和包内预演及回程标记。
+
+## 2026-12-05 完整首次引导预演
+
+- 首次缺少本轮渲染准备标记时，欢迎页持续显示「正在优化应用」和 COUI 加载环，继续按钮在准备期间置灰。正常「你好」在准备结束后显示。继续沿用首次 Launcher 进入的门控和减少动态效果设置，重播引导与经典版本欢迎页跳过预演。
+- `FirstLaunchPreparation` 用临时状态绘制协议、四张功能插画、视觉风格、外观视图、通知、AI、权限、导入选择、两种导入内容和准备就绪页。使用生产切页动效，覆盖层挡住预演画面，协议同意、偏好保存、键盘、权限申请和导入动作仍由正式引导处理。
+- Android 14+ 预演真实 COUI Dock 在周视图与设置之间切换 12 次。引导内高校搜索与设置搜索分别运行 5 轮完整展开及收起。每段等待动画落稳和窗口帧提交，Perfetto 关注 `SleepDown.Onboarding.PreviewIllustration`、`PreviewDockSwitch`、`PreviewEduSearch` 和 `PreviewSettingsSearch`。成功后写入 `first-launch-ui-v2-*.stamp`。单场景看门狗为 15 秒，健康场景按实际绘制完成继续。
+- 四张功能插画将连续动画值推迟到图层或绘制阶段读取。AI 插画通过一次显隐阈值启动浮层入场，避免主插画的动画值逐帧重启子动画。
+- `VersionWelcomeUiTest` 7 项通过，覆盖预热状态的固定文字和按钮门控以及正式引导流程。架构检查、差异检查与 `assembleGithubRelease` 通过。已核对新包的预演标记和 APK v2 签名，版本为 `2.0.4` / `40`，路径 `app/build/outputs/apk/github/release/app-github-release.apk`，大小 `8,699,691` 字节，SHA-256 `503F7202D04E9675B8A8466E2D09D840C455D034458E96FE6024002164A1B7D7`。PLJ110 的实际预演次数和冷缓存帧时仍待复测。
+
+## 2026-12-05 首次引导等待文字轮换
+
+- 按用户澄清，在欢迎页同一位置轮流显示「你好」和「正在优化应用」加 COUI 加载环，每 1.6 秒切换。复用 COUI 加载弹窗的原生加载环，正文不带标点。准备结束时回到「你好」，继续按钮恢复可用。
+- 7 项引导测试通过，包括同一时刻仅显示一组内容、加载环跟随优化文字和继续按钮的启用时机。签名 `assembleGithubRelease` 通过，核对 APK 内的文案与 COUI 加载环、版本 `2.0.4` / `40`、APK v2 签名。产物为 `app/build/outputs/apk/github/release/app-github-release.apk`，大小 `8,683,307` 字节，SHA-256 `83C5272C5998C6D581F9A1537629D1DAE288C8043C40725E1741D19B28D05087`。
+
+## 2026-12-05 首次引导的隐藏渲染准备
+
+- 用户在上一轮签名包上反馈首点「继续」和首次融球仍卡。本轮只对从 Launcher 自动首次进入完整引导、设备支持且缺少本轮准备标记的场景置灰继续按钮并显示准备状态，具体文案和轮换方式见上节。设置重播、经典版本欢迎、已完成引导后撤回协议再进入，以及使用减少动态效果的用户跳过该阶段。
+- `FirstLaunchPreparation` 把真实协议页和真实 `CouiHomeDock` 放在不透明欢迎背景后，等待协议页入场和底栏两轮关闭/展开的实际动画完成及窗口提交。底栏演练只改局部选中状态。协议页实景准备后复用进正式引导，旧的引导空闲近似预热移除。欢迎背景在准备期间使用分块的不透明填充，避免全屏清屏优化丢弃之前的绘制。
+- 完成标记存 `codeCacheDir`，以设备系统构建指纹和预演版本命名。缺少硬件渲染或 10 秒内无法确认完成时仍开放继续，成功提交后才记录。支持 COUI 融球的 API 34+ 设备就绪后也同步标记旧的两个底栏空闲分片，避免重复预热。
+- `VersionWelcomeUiTest` 共 7 项通过，覆盖首次 Launcher 门控、手动重播与撤回协议时绕过、等待文案和继续按钮从禁用到启用，以及既有引导流程。架构检查与差异检查通过。
+- `assembleGithubRelease` 通过，试用包在 `app/build/outputs/apk/github/release/app-github-release.apk`。核对版本 `2.0.4` / `40`、APK v2 签名及 `SleepDown Onboarding.firstLaunchPreparation` 追踪标记。大小 `8,683,307` 字节，SHA-256 `723054B74E0D859FE2E8CB0C02E3873FC0CFF4B985BCEC39178D0B90E7584D04`。真机首次交互的帧时对照待补。
+
+## 2026-12-05 后台教务脚本清理与新品复核
+
+- 经本机阿里云 CLI（`ecs RunCommand`，实例 `i-bp14b4f1gyj5b6x6oe60`，`cn-hangzhou`）只读查询生产 `edu_scripts`：清理前 43 条。按 `HaoZai000/edu-ai-dock` 当前 `index/school_index.json`（106 所学校）逐条核对学校与入口，删除已合入的 28 条（id `1`–`26`、`29`、`30`），剩余 15 条（id `27`、`28`、`31`–`43`）。
+- 删除在单个事务内执行，并为每条写入 `audit_logs`（`admin_id=1`、`action='delete_edu_script'`、`result='success'`，共 28 行），删除后回读总数 15。`.sleepdown-secrets/production-credentials.txt` 中的账号在生产库已不存在（现仅所有者「小漫君」），因此未走管理 API；该文件需后续更新，否则管理台与 `Deploy-Production.ps1` 的登录类操作不可用。
+- `id 7`、`10` 的学校名写作「新疆应用职业技术大学」，但入口 `yzfw.xjavtu.edu.cn` 页面标题为「新疆农业职业技术大学」，与已合入的 `XJAVTU` 同校，按重复上传删除。`id 26`（成都理工）、`29`/`30`（新疆农业，`yzfw` 老正方入口）与 `id 7`/`10` 在删除前已下载到 `tmp/edu-uploads/`，如需比对旧入口可回看。
+- 剩余 15 条复核（当时未合并；后续已按用户授权规范化入库）：
+  - **可直接规范化入库**：`35` 广西轻工技师学院（YN 智慧校园，Angular 注入、取消中断、课程→配置→作息→notify 顺序与 `semesterStartDate`/`semesterTotalWeeks` 均正确）；`41` 东莞职业技术学院（强智 `jsxsd`，学期下拉、取消、`semesterTotalWeeks`、保存顺序正确）。
+  - **需小修**：`32` 运城职业技术大学（校区作息与自定义时间处理最完整，但把作息写在课程之前，且入口是内网 `192.168.220.206`）；`34` 四川财经职业学院（顺序正确，残留 `console.log`、失败路径也调用 `notifyTaskCompletion`、只取首个校区）；`28` 中国地质大学（武汉）（学期下拉与单双周解析可用，但取消不中止、无作息保存、数据接口 `schedule/student-schedule.jsp` 未实测）；`31` 河南农业大学（金智，GBK 解码与学期列表可用，但作息为写死 8 节、保存顺序颠倒、取消回退默认学期）；`27` 重庆工程职业技术大学（`cqpue.edu.cn`，页面下拉可用，但入口是学校首页、`/jwglxt` 同源路径未验证，学期缺失时按当前日期猜测）。
+  - **问题较多**：`39`/`38`「长春理工大学」实际是 **长春电子科技学院**（`changdian2001.com`），且 `saveCourseConfig` 使用 `{startDate,totalWeeks}` 错字段、把两节大节时间复制给每个小节；`33` 东北农业大学（入口为 webvpn，脚本按根路径请求 `/student/courseSelect/...`，跨 webvpn 前缀大概率失效；作息先于课程保存）；`36`/`37` 广东碧桂园职业学院（学期与 15 周写死，选择框不参与请求，取到作息却不保存）；`40`/`41` 同为东莞职院，`40` 为 `41` 的早期版本；`42`/`43` 常州工学院两份完全一致（`xqh_id=3` 校区写死、未处理单双周、保存结果不校验）。`40` 入口 `home.dgpt.edu.cn` 与 `jw.dgpt.edu.cn` 从外网返回 502，`33` 入口为统一认证，需校园网或 VPN 复核。
+- **规范化并入库**：11 所学校 15 条上传合并为 11 个适配，提交 `7e2e9fe` 已推送 `HaoZai000/edu-ai-dock` `main`（作者 `xiaomanjun233`，维护者「SleepDown课程表AI」，`adapter_id` 复用各上传备注中的 `SLEEPDOWN_AI_<uuid>`）：
+  - `CQPUE` 重庆工程职业技术大学、`CUG` 中国地质大学（武汉）、`HENAU` 河南农业大学、`YCVT` 运城职业技术大学、`NEAU` 东北农业大学、`SCPCFE` 四川财经职业学院、`GXQGJX` 广西轻工技师学院、`BGYPT` 广东碧桂园职业学院、`CCDZ` 长春电子科技学院、`DGPT` 东莞职业技术学院、`CZIT` 常州工学院。
+  - 统一修正：桥对象与保存结果校验、取消中止并提示、保存顺序改为课程 → 配置 → 作息 → notify、`saveCourseConfig` 改用 `semesterStartDate` / `semesterTotalWeeks`；删除 `console.log`、失败后误调 `notifyTaskCompletion` 与未使用变量。
+  - 写死项处理：`BGYPT` 学年学期与周数改读页面/校历；`CZIT` 校区改读页面隐藏域或课表记录（原写死 `xqh_id=3`）；`CQPUE`/`CUG` 移除按当前日期猜测学期；`YCVT` 入口改用学校公布的校外地址 `http://60.222.227.197/jwglxt/`（原为内网 `192.168.220.206`）；`NEAU` 按页面路径识别 WebVPN 前缀。按要求保留 `HENAU` 写死的 8 节作息与 `CCDZ` 接口推导的作息。
+  - 验证：11 份 JS `node --check` 通过；`scripts/build_index.py` 本地构建 117 所学校 / 118 个适配通过；GitHub Actions `build-index` 已重建索引（`version_id` `2026-12-04T18:23:02Z`，117 所 / 118 个），回读新条目字段正确；Gitee 镜像 `com_haooz_account/edu-ai-dock` 已同步同一版本且包含 `CQPUE`。未做各校真实账号登录实测。
+  - 后台剩余 15 条上传记录尚未删除，可继续回查原始上传；未改动 Android 代码。
+
+## 2026-12-05 COUI 冷缓存与首次融球 Perfetto 接续
+
+- 在 `codex/coui-kit-alpha21-upgrade` 现有工作树接续 Gemini 留下的 v5 预热实现。三份原始轨迹都在 `tmp/`，采集时间早于 v5 文件的最后改动。保留既有未提交改动。
+- 用本地 Perfetto Trace Processor 按真实应用 PID `14729` 和窗口核对帧。 `perfetto-onboarding-cold-20261204.pftrace` 覆盖 Launcher 启动和设置详情，应用 FrameTimeline 最长 242.54 ms，RenderThread 单帧最长 474.04 ms，单次 Vulkan 管线编译最长 134.64 ms。 `perfetto-onboarding-continue-20261204.pftrace` 的第一次点击对应主线程 43.69 ms，其中 Compose 重组 35.37 ms，同帧 RenderThread 3.11 ms。 `perfetto-metaball-first-20261204.pftrace` 的首次切换有 94.24 / 96.81 ms 的 RenderThread 帧，内含 51.73 / 68.10 ms 的 Vulkan 管线编译，应用 FrameTimeline 最长 110.63 ms。三份文件均有部分厂商 systrace 条目解析失败，以上取自可解析的应用线程和 FrameTimeline。
+- `CouiShaderWarmup` v6 优先用生产 `couiFloatingPair` 渲染附球融合和仅主胶囊的两种状态，再执行设置页模糊预热。首页预热改为不透明页面后方的同窗口原始像素绘制，使用宿主深浅主题，页面切换和覆盖层活跃时暂停。预热按窗口帧提交回调计入完成，开场和空闲预热分别保存缓存标记，保留 `COUI.Warmup.*` 轨迹切片。
+- 引导开场动画收束后，在不布局且不暴露给无障碍的容器内预组合协议内容，点击继续后移入原转场。快速点击仍直接进入协议页。内联引导等外层转场结束后再准备首页，避免首次点击同时挂载整个课表。
+- `compileGithubReleaseKotlin`、`VersionWelcomeUiTest`（6 项通过）、`assembleGithubDebug`、架构检查与 `git diff --check` 通过。Debug APK 在 `app/build/outputs/apk/github/debug/app-github-debug.apk`，SHA-256 `A8151CDBEC0DDBBE3F0D059D76AE6CFE5FFD64DEF8690407C2F4D03604C5FFB6`。
+- 实机复测仍待进行。SDK ADB `5038`、OPPO Connect `5037`、`5539` 和 mDNS 均未发现在线手机。隔离 Pixel 10 Pro 模拟器的 Android 16 软件渲染实例完成 Debug 安装并报告 `LaunchState: COLD`，在点击前退出。宿主 GPU 实例重连后仍处于 ADB 离线状态，已关闭该测试实例。本轮未取到有效的新 Perfetto 轨迹。下一次在 PLJ110 对照首点继续、首次及后续融球切换的 `COUI.Warmup.*`、RenderThread 管线 cache miss 与 FrameTimeline。
+- 用户随后要求打 Release 试用。 `assembleGithubRelease` 通过（4 分 17 秒，含 R8、资源压缩、`lintVital` 与打包），产出签名 APK `app/build/outputs/apk/github/release/app-github-release.apk`。已核对包名 `com.xiaomanjun.sleepdownschedule`、版本 `2.0.4` / `40`、APK v2 签名和本轮 COUI 预热及协议页 Trace 标记。文件大小 `8,666,923` 字节，SHA-256 `A4479B0FF86D88D81BF23179BFCABE499065442B806B550FF95D732EC7572E00`。交付本地试用包。
+
+## 2026-12-04 恢复原生 Splash Screen、按 Nexio 做法迁移双风格 Adaptive Icon 与回退光粒子烟花
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成以下改动、产出签名正式包并完成真机覆盖安装（未改动性能/预热代码；未提交、未推送）：
+  - **恢复原生系统 Splash Screen**（`MainActivity.kt`、`VersionWelcomeActivity.kt`、`values/styles.xml`；删除 `values-v31/`、`values-night-v31/`、`ic_splash_logo_light.xml`、`ic_splash_logo_dark.xml`）：
+    - 移除自定义 `windowSplashScreen*` 与 `setOnExitAnimationListener` 接管逻辑，回到系统原生 120Hz `StartingWindow` 启动过渡（仅保留一次性的旧 `sleepdown_splash_theme` 运行时覆盖清理，确保覆盖安装旧测试包后立即恢复清单默认主题）。
+  - **参照 Nexio 采用标准 `mipmap-anydpi-v26` `<adaptive-icon>` 并区分简约版与看板娘**（`AndroidManifest.xml`、`mipmap-anydpi-v26/ic_launcher_adaptive_*.xml`、`mipmap-night-anydpi-v26/ic_launcher_adaptive_*.xml`、`mipmap-xxxhdpi/ic_launcher_{minimal,kanban}_{light,dark}_{background,foreground}.webp`）：
+    - 从仓库根目录四张 `1254×1254` 原图（`简约_浅色.png`、`简约_深色.png`、`浅色模式_看板娘.png`、`深色模式_看板娘.png`）生成 `432×432`（`108dp × 108dp`）全出血无透明角背景层 + 居中对齐 `72dp` 安全区前景层（简约版去除原图外圈细描边并衔接平滑双线性渐变背景，看板娘扩展四周柔和出血）。
+    - 为全部 6 个桌面别名（`LauncherFollow/Light/Dark` 与 `LauncherKanbanFollow/Light/Dark`）及 `<application>` 接入独立 `<adaptive-icon>`，跟随模式在 `mipmap-anydpi-v26` 与 `mipmap-night-anydpi-v26` 分别声明以保留动态资源 ID；系统 Splash Screen 自动跟随当前启用的简约版或看板娘图标且深色模式无白边。
+    - 保留原有 `ic_launcher_*` 栅格资源不变，确保 Compose `painterResource`、桌面小组件、实时活动和通知小图标零回归。
+  - **准备就绪页烟花回退为上一版多层景深光粒子绽放**（`OnboardingReadyStage.kt`）：
+    - 撤销长条 `drawLine` 烟花，恢复为 5 组光粒子绽放（`BokehOrb`、`LuminousBead` 双尾影、`StarGlint`）+ 26 枚缓漂流光微粒。
+- 已执行验证：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=1`：通过（`BUILD SUCCESSFUL in 10m 21s`，含 Kotlin 编译、Manifest 与自适应图标打包、R8、Compose mapping、`lintVitalGithubRelease`、资源优化与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,666,923` 字节，SHA-256 `14B01D9579639FCE4AE244AAE7F87B9561BF77DA388DAC6B0E86AB920622F813`）。
+  - 实机覆盖安装：经 Android SDK ADB `37.0.1`（客户端与服务端均为 `D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道 `transport_id:21`）向唯一在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`，Android 17 / API 37）执行 `install -r` 返回 `Success`；设备 `base.apk` SHA-256 核验一致（`14b01d9579639fce4ae244aae7f87b9561bf77da388dac6b0e86ab920622f813`），`versionName=2.0.4` / `versionCode=40`，按规范未自动启动。
+
+## 2026-12-04 真实长条烟花重构与 Google 规范 Android 12+ Splash Screen 图标
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成以下改动、产出最新签名正式包并完成真机覆盖安装（未改动任何性能/预热代码，待用户抓取 Perfetto 轨迹后再定位；未提交、未推送）：
+  - **准备就绪页烟花重构为真实高空长条菊花/垂柳烟花**（`OnboardingReadyStage.kt`）：
+    - 彻底移除球形虚化圆斑与四角星，改用 3D Fibonacci 球面排布（外冠 `52..70` 条长光丝 + 内芯花蕊 `16..22` 条，按深度 Z 排序）与真实弹道阻力 + 重力垂坠曲线（`drag = 1.92..2.12`，`gravity = 104..136dp`）。
+    - 每发烟花先由下方划出弯曲上升尾迹并闪现起爆光斑，随后绽放 `0.34..0.54s` 跨度的真实长条弯曲光丝（沿抛物轨迹 6 段渐变采样、外层柔光带 + 内层高亮渐细丝 + 白热发光头 + 垂坠尾段细微闪烁星火粒子），复用 `FloatArray` 采样缓冲实现零每帧分配；开场 6 发错落齐放后若停留该页则每 `2.6s` 在高空轻柔补放一发。
+  - **保留 Splash Screen 并按 Google Android 12+ 规范制作日/夜矢量启动图标**（`ic_splash_logo_light.xml`、`ic_splash_logo_dark.xml`、`values-v31/styles.xml`、`values-night-v31/styles.xml`、`MainActivity.kt`；删除 `splash_transparent_icon.xml`）：
+    - 根因：原传统 `<bitmap>` 桌面图标自带预切透明圆角，系统 Splash Screen 在深色模式下套用圆形/自适应底托时会露出白色边缘。
+    - 改为标准 `288dp × 288dp` 透明画布矢量图标，主体日历与星月徽标精准居中于 Google 规范 `160dp` 安全圆内（距 `192dp` 圆形蒙版留足余量），浅色版（`#FFEDEEF3` 挖空边）与深色版（纯黑 `#FF000000` 挖空边、零白边/白晕）一一对应 `AppTheme` / `AppTheme.SplashLight` / `AppTheme.SplashDark`；`MainActivity` 正常冷启动退出同步柔和淡出 `splashView`（`230ms`）与 `iconView`（`170ms` 微缩淡出），首次引导与转场仍立即移除不拖延。
+- 已执行验证：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=1`：通过（`BUILD SUCCESSFUL in 9m 43s`，含 Kotlin 编译、矢量资源打包、R8、Compose mapping、`lintVitalGithubRelease`、资源优化与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,501,976` 字节，SHA-256 `6E7C745F345C70BEE5E0785FA857B6ADC0BCFDE69FF631E3DF2FAB31983A080B`）。
+  - 实机覆盖安装：经 Android SDK ADB `37.0.1`（客户端与服务端均为 `D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道 `transport_id:21`）向唯一在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`，Android 17 / API 37）执行 `install -r` 返回 `Success`；设备 `base.apk` SHA-256 核验一致（`6e7c745f345c70bee5e0785fa857b6adc0bcfde69ff631e3df2fab31983a080b`），`versionName=2.0.4` / `versionCode=40`，按规范未自动启动。
+
+## 2026-12-04 引导开场纯黑起波、光粒子准备就绪页与正常启动平滑过渡
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成以下视觉改动、产出最新签名正式包并完成真机覆盖安装（未改动任何性能/预热代码，待用户抓取 Perfetto 轨迹后再定位；未提交、未推送）：
+  - **引导开场纯黑起波、后段减速与增强水波扭曲**（`VersionWelcomeBackdrop.kt`、`OnboardingOpeningStage.kt`、`VersionWelcomeScreen.kt`）：
+    - `OnboardingBloomBase` 改为纯黑 `Color.Black`，`t = 0ms` 时光晕、核心光球、背景揭示圆和图标全部为 `0`（完全黑屏）；`~27..102ms` 点亮中心珍珠柔光，随后于 `110ms` 从 `radius = 0` 破波展开。
+    - `OnboardingBloomMillis = 1360ms`、`OnboardingRippleStartMillis = 110ms`、`OnboardingRippleEndMillis = 2120ms`，曲线调为 `CubicBezierEasing(0.16f, 0.62f, 0.16f, 1f)`（前段利落、后段舒缓减速，点击涟漪 `1420ms`）；`OnboardingBloomWarpShaderSource` 增强折射位移（`0.058 -> 0.088`）、展宽波长（`0.036..0.064`）、延后尾段衰减（`0.76..1.0`）并加强棱镜色散（`1.24 / 0.76`）；元素进场微调为图标 `110..520ms`、`欢迎使用` `200..620ms`、`SleepDown课程表` `260..720ms`、`你好` `540..1040ms`、`→` 胶囊 `800..1340ms`。
+  - **准备就绪页烟花重构为多层景深光粒子绽放**（`OnboardingReadyStage.kt`）：
+    - 移除原火箭线条拖尾与实心圆点，重构为 5 组错落盛开的光学光粒子束 + 26 枚持续漂浮的景深流光微粒，含三层粒子形态（背景虚化光斑 `BokehOrb`、带双尾影的径向晶透光珠 `LuminousBead`、四芒星芒 `StarGlint`）与起爆柔光环；所有径向 `Brush` 与单位星芒 `Path` 一次预建复用，`readyClock.value` 迁出组合体移入绘制/图层域与 `visibleChars` 派生状态。
+  - **优化跳过 Splash Screen 后正常冷启动“从黑屏闪现”**（`MainActivity.kt`、`values/styles.xml`、`values-v31/styles.xml`）：
+    - 区分首次引导/转场与正常进首页路径：进入引导（`enteringWelcome` / `inlineWelcomeVisible`）或从引导转场进首页（`welcomeSession != null`）仍立即 `splashView.remove()`，保持引导纯黑起波与 SharedViewKit 转场不受影响；正常冷启动进首页改为 `dismissNormalSplashSmoothly`——先通过 `contentRoot.postOnAnimation` 确保 Compose 首帧（含课表与壁纸）真正提交后再以硬件图层将 `SplashScreenView` 平滑淡出（`240ms`、`PathInterpolator(0.2f, 0f, 0f, 1f)`，不拦截触摸，并在 `onStop`/`onDestroy` 兜底清理），消除 0ms 硬切带来的黑屏闪现感。
+    - 新增 `AppTheme.SplashLight` / `AppTheme.SplashDark`（均保留透明占位图标），并在 API 31+ `MainActivity` 载入配置后通过 `splashScreen.setSplashScreenTheme(...)` 同步应用内强制浅色/深色/跟随系统偏好（配合 SharedPreferences 去重），避免系统深色 + 应用浅色时冷启先闪纯黑启动底色。
+- 已执行验证：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=1`：通过（6 项全部通过，0 失败，0 跳过；在 `OnboardingReadyStage` 改动后验证）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=1`：通过（`BUILD SUCCESSFUL in 6m 33s`，含 Kotlin 编译、R8、Compose mapping、`lintVitalGithubRelease`、资源压缩优化与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,494,559` 字节，SHA-256 `FBF9965887A98DCAA36E9348A8D3F278DD6FA68C0099A20190296E55265FED65`）。
+  - 实机覆盖安装：经 Android SDK ADB `37.0.1`（客户端与服务端均为 `D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道 `transport_id:21`）向唯一在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`，Android 17 / API 37）执行 `install -r` 返回 `Success`；设备 `base.apk` SHA-256 核验一致（`fbf9965887a98dcaa36e9348a8d3f278dd6fa68c0099a20190296e55265fed65`），`versionName=2.0.4` / `versionCode=40`，按规范未自动启动。
+
+## 2026-12-04 COUIKit 冷缓存分片预热二轮强化、精简水波纹、一键跳过引导与 Splash Screen 透明直进
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成以下改动并产出最新签名正式包（未提交、未推送、未安装）：
+  - **根治清缓存后 COUIKit 首点「继续」与进 App 前几次融球卡顿**（`CouiShaderWarmup.kt`、`CouiGradientBlur.kt`、`CouiShadowRenderer.kt`、`CouiHomeDockChrome.kt`、`CourseScheduleApp.kt`、`VersionWelcomeScreen.kt`、`ScheduleAppUi.kt`、`VersionWelcomeBackdrop.kt`）：
+    - `CouiShaderWarmup` 升级至 schema `v4` 与 11 个分片：在 `context.codeCacheDir` 以含 `Build.FINGERPRINT` 的哨兵文件精准检测冷/热缓存；`CouiCriticalShaderWarmup` 在冷缓存开场前即一并预编译开场水波 + 首点「继续」所需管线（`OnboardingBloomWarp`、`CouiContour` Button/MaterialCapsule、`Blur(30f, MIRROR)`、`Spotlight` Overlay/Plus/SrcOver、`Kawase` + `CouiMaterial`、`TopAppBarButton` light `foregroundComposition=true` + `CouiCaustic` + `Oval` 阴影）；`VersionWelcomeScreen` 在步骤切换后 `460ms` 内暂停空闲预热，避免与 `Opening -> GuidedSteps` 转场冲突。
+    - 全部离屏 `RenderEffect` 预热分片改为在真实渐变纹理 `backdropLayer` 上录制 `192×96` / `128×64` 完整离屏层并等比缩放绘制入视口，确保 100% 像素进入 GPU 编译；新增第 10 分片 `WarmGradientBlurBucket` 预热设置页/首页顶栏的 `CouiGradientBlur` 循环卷积着色器（`30f/speed=3`、`7.dp/speed=3`、`10.8.dp/null` 含 `tint = false/true`），并补齐 `TopAppBarButton` 浅色前景模式与 `20f` 模糊。
+    - `CouiShadowRenderer.ProjectionSlot` LRU 容量由 `6` 扩至 `32` 并对非快路径缩放采用 `25f` 量化步长，覆盖完整融球弹簧周期不反复淘汰重建网格；`CouiHomeDockChrome` 保持 `AndroidView(plusView)` 常驻挂载仅切换 `render`，消除切 tab 融球时的 View 拆装重排。
+  - **水波纹提速减圈数与元素进场同步**（`VersionWelcomeBackdrop.kt`、`OnboardingOpeningStage.kt`、`VersionWelcomeScreen.kt`）：
+    - `OnboardingBloomMillis = 1180ms`、`OnboardingRippleStartMillis = 110ms`、`OnboardingRippleEndMillis = 1780ms`、`RippleTravelEasing = CubicBezierEasing(0.20f, 0.48f, 0.28f, 1f)`、点击交互涟漪 `1180ms`；`OnboardingBloomWarpShaderSource` 移除第三道余波，收敛为 1 道宽润主水波 + 1 道轻尾波（`sigma 0.032..0.056`，`wakeGap = 2.95σ`），Canvas 描边环缩减为两道极轻高光（`0.14 / 0.06`）；各元素进场窗口重锁为图标 `80..480ms`、`欢迎使用` `190..600ms`、`SleepDown课程表` `250..700ms`、`你好` `540..980ms`、`→` 胶囊 `780..1260ms`。
+  - **引导「跳过」改回一键跳过全部剩余设置 & 隐藏系统 Splash Screen 图标与退场停留**（`VersionWelcomeScreen.kt`、`VersionWelcomeUiTest.kt`、`splash_transparent_icon.xml`、`values-v31/styles.xml`、`values-night-v31/styles.xml`、`MainActivity.kt`、`VersionWelcomeActivity.kt`）：
+    - 同意协议后任意步骤点击底部左侧「跳过」改为持久化默认 AI 配置并直接进入 `OnboardingStep.Ready`；`VersionWelcomeUiTest` 同步更新断言。
+    - 新增 `1dp×1dp` 透明矢量占位 `splash_transparent_icon.xml` 与 API 31+ 日/夜主题 `windowSplashScreenAnimatedIcon` / `windowSplashScreenAnimationDuration=0`，并在 `MainActivity` 与 `VersionWelcomeActivity` 注册 `splashScreen.setOnExitAnimationListener { it.remove() }`，保留桌面图标缩放动画和 SharedViewKit 的同时消除系统启动图标闪屏与退场渐变。
+- 已执行验证：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=1`：通过（`tests="6" skipped="0" failures="0" errors="0"`）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=1`：通过（`BUILD SUCCESSFUL in 8m 24s`，含 R8、Compose mapping、`lintVitalGithubRelease`、资源优化与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,494,179` 字节，SHA-256 `8C3FBD80F6531338616FD98B3F6F8594CAD2E4CDDCF4DB24D5A129E3A9E19FDA`）；未执行实机安装。
+
+## 2026-12-04 实机七轮优化：引导/融球首开零掉帧预热、图标引出背景水波、底栏弹窗同款模糊与合规隐私政策 v2.0
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成全部改动、测试、签名打包与真机覆盖安装（尚未提交/推送）：
+  - **根治冷启进引导与首次融球卡顿**（`CouiShaderWarmup.kt`、`CouiShadowRenderer.kt`、`CouiFloatingSurfaces.kt`、`CourseScheduleApp.kt`、`VersionWelcomeActivity.kt`、`VersionWelcomeScreen.kt`、`OnboardingOpeningStage.kt`、`ScheduleAppUi.kt`、`VersionWelcomeBackdrop.kt`、`ConicProgressLight.kt`）：
+    - 真机 `dumpsys gfxinfo` 实测 `Context 2`（后台第二个 `HardwareRenderer`）与主窗口 RenderThread 在 Vulkan 着色器编译锁上竞争导致 `issue draw commands` 出现 `950ms` 长帧（GPU 绘制仅 `<= 11ms`）。已将 `CouiShaderWarmup.warmAsync()` 改为纯 CPU 预热（字体族、SkSL、Shadow LUT / `MeshSpecification`），新增 `CouiIdleWindowShaderWarmup(ready)` 在主窗口（`Context 1`）首屏/首页空闲 VSync 一次性预绘制全套 COUI 管线（`CouiContour`、`Spotlight`、`CouiMetaball`、`CouiShadowRenderer` `Oval`+`SmoothCapsule`、`CouiFloatingRenderer` 单球/双球/三球 + 材质模糊、Kawase 模糊）。
+    - 移除 `VersionWelcomeScreen` 与 `OnboardingOpeningStage` 组合体内的 120Hz `elapsedMillis()`/`openingClock` 读取（全部迁入 `graphicsLayer` 与 `Canvas` 绘制域并缓存极光径向渐变），移除引导 Activity 闲置的壁纸位图解码。
+    - `CouiFloatingSurfaces` 胶囊淡入淡出改调 `shadowLayer.alpha`（避免 `transparent = true` 触发全量 `ShadowTessellator` 网格重划分），`CouiShadowRenderer.ShadowKey` 对非本地 `windowX`/`windowY` 与缩放做量化并配合 6 槽位 LRU 缓存。
+  - **由图标引出背景的同步水波纹、底部栏弹窗同款模糊与合规版隐私政策 v2.0**（`VersionWelcomeBackdrop.kt`、`OnboardingOpeningStage.kt`、`CouiMaterial.kt`、`CouiDialogWindow.kt`、`OnboardingChrome.kt`、`OnboardingPages.kt`、`SleepDownPrivacyPolicy.kt`、`VersionWelcomeUiTest.kt`）：
+    - `OnboardingOpeningStage` 图标领跑、`OnboardingRippleStartMillis = 80f..1440f` 从图标测量中心发出三道晶透波前直接揭示彩雾背景并带动「欢迎使用 / 标题 / 你好」同步展开（`VersionWelcomeUiTest` 同步将起波核心像素校验范围调整至 `height/5..height*3/5`）。
+    - 新增 `Modifier.couiDialogMaterialBackground(...)`，`OnboardingStepScaffold` 通过层级叠加 `bottomBarBackdrop` 使引导页底部操作栏呈弹窗同款 Fast-Kawase 模糊且保持内容穿底与键盘净高扣减。
+    - 参照合规版结构并严格核对本应用清单与实际接口重写 `SleepDownPrivacyPolicy`（v2.0 · 2026 年 12 月 4 日，11 章含必需/可选权限清单、真实第三方服务清单、随机 `installationId`/Free AI 单向摘要、明确无商业广告/统计/崩溃 SDK 声明与撤回同意途径）。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：在完成 `OnboardingOpeningStage.kt` 与 `CouiShaderWarmup.kt` 之前阶段改动时通过，最终仅增补 `CouiIdleWindowShaderWarmup` 的同方向引用与单测断言。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（`TEST-*.xml` 记录 `tests="6" skipped="0" failures="0" errors="0"`）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（`BUILD SUCCESSFUL in 8m 52s`，含 R8、Compose mapping、`lintVitalGithubRelease` 与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`。
+  - 经 Android SDK ADB `37.0.1`（`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道 `transport_id:20`）向在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`）执行 `install -r` 返回 `Success` 并核对 `base.apk` SHA-256（未自动启动）。
+
+## 2026-12-03 实机六轮收尾：COUI 后台离屏 GPU 管线预热、全屏水波纹带字展开、单步跳过、老用户强制首开引导与隐私政策标准 Sheet
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成全部修改与签名正式包构建（保留工作树既有未提交变更，尚未提交/推送；等待手机重新连线后覆盖安装）：
+  - **排查并解决冷启/清缓存后引导与融球卡顿**（`CouiShaderWarmup.kt`、`CouiTextMetrics.kt`、`CouiShadowRenderer.kt`、`CouiFloatingSurfaces.kt`、`CouiSpotlight.kt`、`CouiMenuBlur.kt`、`CouiMetaballRenderer.kt`、`CourseScheduleApp.kt`、`VersionWelcomeBackdrop.kt`、`ConicProgressLight.kt`）：
+    - 根因：`RuntimeShader(source)` 仅在 CPU 解析 SkSL，Android Skia/Vulkan 驱动要到首次硬件绘制时才在 RenderThread 编译 SPIR-V/GPU 管线并写入 `code_cache/`；清缓存或首次安装后触发引导（`CouiButton`、`TopAppBarButton`、`SearchBar`、`BottomSheet`、`OnboardingBloomWarp`）和融球（`CouiFloatingRenderer` 2/3 球体、`CouiShadowRenderer` 4 路网格与裁剪着色器、`CouiSpotlight` 首次按下等）会阻塞渲染线程编译数十份着色器。同时 `CouiTextMetrics.couiWeightedTypeface` 每次未命中都会重建 `Typeface`/`FontFamily`，`CouiShadowRenderer.ProjectionSlot` 单格缓存在弹簧往返时反复重划分网格。
+    - 修复：在 `third_party/coui-kit` 新增 `CouiShaderWarmup.warmAsync`，由 `CourseScheduleApp.onCreate` 在后台守护线程通过 16×16 离屏 `ImageReader` + `HardwareRenderer` 一次性实际绘制 COUI 全套着色器/RenderEffect/Mesh（含融球 1/2/3 球、`CouiShadowRenderer`、`CouiContour`、`CouiEdge`、`CouiSpotlight`、`CouiMenuBlur` Kawase、`CouiMetaballRenderer`、极光水波与圆锥光效）提前落盘 `code_cache/`；同步缓存 `CouiTextMetrics` 字体族并将 `CouiShadowRenderer.ProjectionSlot` 升级为 6 槽位 LRU 缓存。
+  - **水波纹涟漪覆盖文字与图标同步展开**（`VersionWelcomeScreen.kt`、`OnboardingOpeningStage.kt`、`VersionWelcomeBackdrop.kt`）：
+    - 将 `onboardingBloomWarp` 提升至首屏最外层共享容器（仅 `OnboardingShell.Opening` 阶段生效，结束后自动清零 `renderEffect = null`），并使水波纹窗口（`440ms..1680ms`）与文字/图标浮现窗口（`480ms..1240ms`）重叠，让水波纹带动「欢迎使用」、应用图标、标题与「你好」协同折射展开。
+  - **按单步跳过与老用户升级首开强制引导**（`VersionWelcomeScreen.kt`、`OnboardingConsentStore.kt`、`VersionWelcomeUiTest.kt`）：
+    - `VersionWelcomeScreen` 将底部左侧「跳过」从整段跳到 `Ready` 改为按步骤逐一推进（`skipCurrentStep`）。
+    - `OnboardingConsentStore` 将已阅键切换为 `"version_2_0_4_onboarding_seen"`，让已安装旧版 `2.0.x` 的老用户在首次打开本版本时也执行一次引导并尊重已有课程跳过导入页，完成后恢复正常进首页。
+  - **隐私政策 Sheet 对齐通知详情页标准写法**（`OnboardingPages.kt`、`SettingsEditorSheetToolbar.kt`）：
+    - 扩展 `SettingsEditorSheetToolbar` 支持仅左侧关闭胶囊（`actionLabel: String? = null`）；`PrivacyPolicyCouiSheet` 改用与 `ExperimentalNotificationHelpSheet` 一致的 `BottomSheet(scrollableContent = false, contentDrawsBehindNavigationBar = true)` + 启用 `LocalCouiSettingsEnabled` 的 `SleepDownSecondaryPageList`（原生 `rememberCouiOverscrollEffect()` 弹簧回弹与标准边距）+ `ProgressiveBackdropBlur` + `SettingsEditorSheetToolbar`。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（6 tests, 0 failures, 0 errors, 0 skipped）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（`BUILD SUCCESSFUL in 7m 46s`，含 R8、Compose mapping、`lintVitalGithubRelease` 与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,476,703` 字节，SHA-256 `66E831B32E342E9EEF4F04CF76361F87DD708119D23D18C59DCAC9A6E62BEBBA`）。
+  - 已检查 `5038`（SDK `adb.exe` PID `576`）、`5037`（OPPO Connect PID `21812`）与 mDNS 服务，当前均无在线设备，最终包等待用户连线后覆盖安装。
+
+## 2026-12-03 实机五轮增强：首次打开 AGSL 水波纹涟漪背景折射与交错入场
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树新增首次打开水波纹涟漪背景折射特效并完成签名正式包覆盖安装（保留工作树既有未提交变更，尚未提交/推送）：
+  - **AGSL 双环同心水波纹与交互轻触涟漪**（`VersionWelcomeBackdrop.kt`、`VersionWelcomeScreen.kt`、`OnboardingOpeningStage.kt`）：
+    - 升级 `OnboardingBloomWarpShaderSource`（API 33+ `RuntimeShader` + `RenderEffect`），在 `220ms..1680ms` 开场绽放后段与图标呈现阶段同步发出主/次双道同心高斯波包（`rippleContribution`），按径向正弦斜率对背景像素做位移折射、波形斜坡轻微 RGB 色散与波峰珠光高光，波纹收束后自动清零 `renderEffect = null` 不留离屏纹理。
+    - 在 `onboardingSharedBackdrop` 中加入仅于入场水波期出现的柔彩中景极光雾 `drawOpeningAuroraMist` 与同步扩散的珠光波前光环 `drawWaterRippleRings`，让水波纹路过屏幕中段与上下彩雾时都能折射出明显波动。
+    - `OnboardingOpeningStage` 为「欢迎使用」、应用图标（叠加入场柔光光环）、主标题、`你好` 与胶囊按钮加入柔和错峰浮现节奏，并支持轻触背景任意位置（`PointerEventPass.Final` 不拦截「继续」按钮）按触点坐标实时扩散交互水波纹。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（6 tests, 0 failures, 0 errors, 0 skipped）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（`BUILD SUCCESSFUL in 6m 56s`，含 R8、Compose mapping、`lintVitalGithubRelease` 与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,476,703` 字节，SHA-256 `E1E8642002A88D1201272D8815334AFEF94AFF8D70AA2884A0ED780C6387BAE9`）。
+  - 经 Android SDK ADB（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道 `transport_id:19`）向在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`）执行 `install -r` 覆盖安装返回 `Success`；设备 `base.apk` SHA-256 核验一致（`e1e8642002a88d1201272d8815334afef94aff8d70aa2884a0ed780c6387bae9`），`versionName=2.0.4` / `versionCode=40`，按规范未自动启动。
+
+## 2026-12-03 实机四轮修复：引导页键盘避让、教务 COUI 搜索框、常规导入文件图标与原版多适配器弹窗
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成四项收尾修复并完成签名正式打包（保留工作树既有未提交变更，尚未提交/推送；等待手机重新连线后安装）：
+  - **修复引导页键盘弹出顶出虚空白条**（`OnboardingChrome.kt`）：
+    - 在 `OnboardingStepScaffold` 内为宿主窗口临时设置 `SOFT_INPUT_ADJUST_NOTHING`（退出时还原），测量底部进度条与双按钮导航栏总高度 `bottomBarHeightPx` 并通过 `LocalOnboardingBottomBarHeightPx` 向下共享。
+    - 移除 `OnboardingScrollableStepPage` 中直接加在滚动容器上的 `.imePadding()`，改为精确扣减底栏高度后的净键盘遮挡高度 `(WindowInsets.ime.getBottom(density) - bottomBarHeightPx).coerceAtLeast(0).toDp()` 作为底部内边距，消除底部栏被顶起或上方留出空白条的问题。
+  - **教务系统搜索框与多选弹窗统一改回原版组件**（`OnboardingImportContentPage.kt`、`VersionWelcomeScreen.kt`、`EduSchoolSelectionUi.kt`）：
+    - 「教务系统」页签改用 COUI-Kit 原厂 `SearchBar`（`rememberCouiSearchBarState`，复用 `VersionWelcomeScreen` 提供的 `sharedCouiBackdrop`，支持 `搜索学校或教务工具…`、右侧动态「取消/搜索」胶囊、清空按钮与 `BackHandler` 收起）。
+    - 从 `EduSchoolSelectionUi.kt` 抽出 `EduAdapterSelectionDialog` 与 `defaultEduAdapterBadge` 供引导页与原版教务选择页共用，替换引导内的 `CouiSingleChoiceDialog`（强制 `followSystemDarkMode = false, darkMode = false` 以贴合浅色引导样式）。
+  - **「口令与文件」本地文件行改用常规导入图标**（`OnboardingImportContentPage.kt`）：
+    - 将「选择本地课表文件」行左侧图标由 `R.drawable.ic_ai_import` 替换为与 `UnifiedImportUi` 一致的 `Icons.Rounded.AttachFile`。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（6 tests, 0 failures, 0 errors, 0 skipped）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（`BUILD SUCCESSFUL in 9m 3s`，含 R8、Compose mapping、`lintVitalGithubRelease` 与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,460,319` 字节，SHA-256 `B1A5A258C5B7618C5C6F8DA6687BE6DC51D90B5275AC806F10DD8EC0C79AE0A5`）。
+  - 已检查 `5038`（SDK `adb.exe` `37.0.1`）、`5037`（OPPO Connect）与 mDNS 服务，当前均无在线设备，新包待用户连接手机后覆盖安装。
+
+## 2026-12-03 实机三轮精修：首屏呼吸柔光与静置按钮、COUI 隐私 Sheet 原厂回弹、重设计导入引导页与导课后回归完成庆祝页
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成三轮实机精修并重新打包覆盖安装（保留工作树既有未提交变更，尚未提交/推送）：
+  - **首屏欢迎页与呼吸背景柔光**（`OnboardingOpeningStage.kt`、`VersionWelcomeBackdrop.kt`）：
+    - 在图标正上方新增 `"欢迎使用"`，取消底部胶囊 `→` 按钮弹起/变形动画，改为 `WelcomeNextArrowButton` 静置胶囊随主视觉柔和淡入（`156×74dp`）。
+    - 将 `VersionWelcomeBackdrop.kt` 的 `WelcomeLightBreathMillis` 调至 `4_200f`，重构 `drawSharedHalos` 让顶部七彩柔雾与底部虹彩光晕同步呈现呼吸感（透明度、光晕扩展、柔雾对位律动与微漂移），并在 `bloom` 展开中后段提前透出（`0.38f..1f`）。
+  - **隐私政策 Sheet 切回 COUI-Kit 原厂回弹**（`OnboardingPages.kt`）：
+    - 将 `PrivacyPolicyCouiSheet` 从 `SleepDownSecondaryPageList`（引导页中因 `LocalCouiSettingsEnabled=false` 退回平台默认拉伸）改为 `BottomSheet(scrollableContent = true, fullPageOverscroll = true, leadingButton = CouiSheetButton(...), titleContent = ...)`，直接使用 COUI-Kit 标准 `CouiOverscrollEffect` RK4 全页弹簧回弹。
+  - **首次导课流程与重设计导入引导页**（`OnboardingChrome.kt`、`OnboardingBasicSetupPages.kt`、`OnboardingImportContentPage.kt`、`AiManualImportUi.kt`、`VersionWelcomeScreen.kt`、`InlineVersionWelcome.kt`、`MainActivity.kt`、`VersionWelcomeActivity.kt`、`ActivityTransitions.kt`）：
+    - 「导入你的第一张课表」（`ImportSetup`）的「支持多种导入方式」卡片改为纯介绍展示（移除箭头与点击）；删除用户文案中的实现术语，选中「立即导入第一张课表」后直接推进到新增的引导页 `OnboardingStep.ImportContent`（`OnboardingImportContentPage`）。
+    - 基于 `OnboardingStepScaffold` + COUI 分段切换（`CouiFormTabs`）重设计导入页：「口令与文件」通过 `NormalizedAiManualImportScreen` 的 `inlineFormOverride` 复用全部本地口令/文件/AI 解析逻辑，并用纯 COUI `Group` 卡呈现口令输入、剪贴板粘贴、文件选择与课程识别预览；「教务系统」提供可搜索的 COUI 高校列表与 `CouiSingleChoiceDialog` 多适配器选择，同时在 `OnboardingScrollableStepPage` 增加 `.imePadding()`。
+    - 修复 `Activity.returnToScheduleHome()`：当 `!OnboardingConsentStore.hasSeen(this)` 时直接 `finish()` 退回引导页而非 `CLEAR_TOP` 跳去首页；无论引导内确认、AI 文件页还是教务系统登录页完成导课，均回到 `OnboardingStep.Ready` 并完整播放烟花庆祝与 `→` 入场转场特效。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（`703 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（6 tests, 0 failures, 0 errors, 0 skipped）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（`BUILD SUCCESSFUL in 6m 57s`，含 R8、Compose mapping、`lintVitalGithubRelease` 与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,460,319` 字节，SHA-256 `363981b3dfa05b85ce61f46f631ad735f2301d41e9c7a364b9c96386761ac8b0`）。
+  - 经 Android SDK ADB（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道 `transport_id:17`）向唯一在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`）执行 `install -r` 覆盖安装返回 `Success`；设备 `base.apk` SHA-256 核验一致（`363981b3dfa05b85ce61f46f631ad735f2301d41e9c7a364b9c96386761ac8b0`），`versionName=2.0.4` / `versionCode=40`，按规范未自动启动。
+
+## 2026-12-03 实机二轮打磨：开场对齐Ready风格、COUI 权限/AI 图标、清除每日摘要死代码、引导内挂载导入页与关于页单行底栏
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成二轮实机打磨并重新打包覆盖安装（保留工作树既有未提交变更，尚未提交/推送）：
+  - **开场欢迎页去除线条动画，直接与准备就绪页对称布局**（`OnboardingOpeningStage.kt`、`VersionWelcomeBackdrop.kt`、`VersionWelcomeScreen.kt`）：
+    - 删除 `ColorOsKineticArt` 与 `kineticPhase` 帧循环，`OnboardingOpeningStage` 改为与 `OnboardingReadyStage` 一致的「`68.dp` 看板娘应用图标 + `SleepDown课程表` + `"你好"` + `MorphNextArrowButton`（`156×74dp`）」垂直对称排版；保留 `onboardingBloomWarp` 展开光效并延迟至离开开场后才预热首页，消除开场主线程卡顿。
+  - **清除「每日课程摘要」死代码与引导内天气开关**（`DayAgentPreferences.kt`、`DayAgentSettingsScreen.kt`、`AgentSettingRegistry.kt`、`AgentSettingPlanExecutor.kt`、`BackupAiPreferences.kt`、`OnboardingBasicSetupPages.kt`）：
+    - 移除运行时 `isDailyAiEnabled` / `daily_ai_enabled` 分支与 `OnboardingAiSetupPage` 中的「每日课程摘要」和「今日卡片显示天气」开关，精简为 `setWeatherEnabled`；`BackupDayAgentPreferences.dailyAiEnabled` 保留默认值 `true` 以保持 `.sleepdown` 备份格式兼容。
+  - **AI / 权限引导改用 COUI 原生填充图标，修复口令/ICS 图标显隐并改为引导内挂载导入页**（`OnboardingChrome.kt`、`OnboardingBasicSetupPages.kt`、`VersionWelcomeScreen.kt`、`InlineVersionWelcome.kt`、`MainActivity.kt`、`VersionWelcomeActivity.kt`）：
+    - `OnboardingStepHeroIcon` 为 `AiSetup`、`PermissionSetup`、`ServiceSetup` 分别采用 `CouiIcons.Filled.AI`、`CouiIcons.Filled.Lock`、`CouiIcons.Filled.Bell`；修复 `ImportCapabilityInfoRow` 中白色填充矢量 `ic_share_schedule` 不可见的问题（统一着色 `OnboardingTokens.AccentBlue`）。
+    - `OnboardingImportSetupPage` 恢复「立即导入第一张课表 / 暂不导入，先进入课表」单选；选择立即导入并在点击底部主按钮后，通过 `VersionWelcomeScreen` 的 `importPageContent` 槽位（由 `InlineVersionWelcome` 与 `VersionWelcomeActivity` 共用 `OnboardingMountedImportPage`）直接将 `UnifiedImportPage` 挂载于引导页内，完成后自动推进到 `Ready`（返回则退回导入选择）。
+  - **关于页底栏「把课程，安排得刚刚好 · 撤回同意隐私政策」并紧贴卡片**（`ColorOsAboutSettingsScreen.kt`、`AboutSettingsScreen.kt`）：
+    - 在致谢卡片内底部紧贴放置单行脚注 `Row`，使用 `CouiTextKind.GroupFooter` 标准样式将 Slogan 与可点击的「撤回同意隐私政策」排成一行。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（`702 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --tests com.xiaomanjun.sleepdownschedule.feature.settings.AboutSettingsUiTest --console=plain --no-parallel --max-workers=2`：通过（`VersionWelcomeUiTest` 6 项、`AboutSettingsUiTest` 2 项，0 failures, 0 errors, 0 skipped；同期之前一轮改动后已验证通过 `BackupCodecTest` 30 项、`BackupExportImportPlanTest` 6 项）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（`BUILD SUCCESSFUL in 6m 48s`，含 R8、Compose mapping、`lintVitalGithubRelease` 与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,443,935` 字节，SHA-256 `c7a7257639d74097a77936db65349074156b19c1851b7964750819cc7adf517e`）。
+  - 经 Android SDK ADB（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道）向唯一在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`，Android `17` / API `37`）执行 `install -r` 覆盖安装返回 `Success`；设备 `base.apk` SHA-256 核验一致（`c7a7257639d74097a77936db65349074156b19c1851b7964750819cc7adf517e`），`versionName=2.0.4` / `versionCode=40`，按规范未自动启动。
+
+## 2026-12-03 实机反馈修复：看板娘默认图标锁定、绽放扭曲展开与平滑丝带、功能图比例、AI/通知/权限引导拆分、直连导课、撤回同意与首页风预览重绘
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树完成全部真机反馈修复（保留工作树既有未提交变更，尚未提交/推送）：
+  - **锁定默认看板娘图标，消除首次安装切图标闪烁/闪退**（`AndroidManifest.xml`、`AppIconMode.kt`）：
+    - 将 `AndroidManifest.xml` 中 `.LauncherFollow` 设为 `android:enabled="false"`、`.LauncherKanbanFollow` 设为 `android:enabled="true"`；并在 `AppIconManager.setAliasEnabled` 中将首次冷启未显式配置时的 `COMPONENT_ENABLED_STATE_DEFAULT` 视为与默认看板娘别名匹配（不重复调用 `setComponentEnabledSetting` 杀进程重启）。
+  - **放慢首次进场绽放光效并叠加背景波前扭曲展开与平滑丝带**（`VersionWelcomeBackdrop.kt`、`OnboardingOpeningStage.kt`、`VersionWelcomeScreen.kt`）：
+    - 将 `OnboardingBloomMillis` 调至 `1120ms`（呼吸周期 `6400ms`），API 33+ 新增瞬态 AGSL `RuntimeShader` `onboardingBloomWarp`（随绽放进度产生径向透镜波前扭曲与轻缩放展开，并在 `bloom >= 1f` 归零后释放 `renderEffect = null`）及炫彩波前光环；`OnboardingOpeningStage` 延长展开与形态入场节奏（`OnboardingEntranceStartMillis = 680f`、`OnboardingMorphStartMillis = 760f`、`OnboardingMorphDurationMillis = 840f`），`ColorOsKineticArt` 改用 Catmull-Rom 三次样条 `buildSmoothCubicPath` 与多层柔光消除折线毛刺。
+  - **隐去协议与演示中的「拾光」名称，重排 AI 助理功能图比例并重绘日/周与液态玻璃/凝光首页风预览**（`SleepDownPrivacyPolicy.kt`、`OnboardingPages.kt`、`theme_preview_day_light.xml`、`theme_preview_day_dark.xml`、`theme_preview_week_light.xml`、`theme_preview_week_dark.xml`）：
+    - 将协议与引导演示中的「拾光教务」/「拾光适配器」统一改为「教务导入」；重新按真机比例排版 `AiAssistantStageIllustration` 中的 `TodayAgentCard`；重绘日/周视图预览图及 `SchematicVisualModePhonePreview`，突出液态玻璃悬浮折射透镜 Dock 与 COUI 凝光实心填色胶囊选中态的差异。
+  - **拆分通知/AI/权限引导、日视图默认开启 AI、引导内直达导入页**（`OnboardingChrome.kt`、`OnboardingBasicSetupPages.kt`、`VersionWelcomeScreen.kt`、`VersionWelcomeActivity.kt`、`InlineVersionWelcome.kt`、`MainActivity.kt`、`DayAgentPreferences.kt`、`TodayAgentHost.kt`、`HomeAssistantHost.kt`）：
+    - `ServiceSetup` 专注通知与实时活动（顶标改用 `CouiIcons.Filled.Bell`）；新增 `AiSetup`（AI 使用习惯与每日免费 AI，绑定 `AiImportSettingsStore` 与 `DayAgentPreferences`）及 `PermissionSetup`（通知、天气粗略位置 `ACCESS_COARSE_LOCATION`、精确闹钟与自动勿扰权限）；`DayAgentPreferences.isEnabled` 默认 `true` 并移除切日视图时重复弹出「启用 AI 助理？」询问；`ImportSetup` 改为引导页内直接拉起 `UnifiedImportPage`（依赖 `allSchedulesState` 实时刷新状态），并将首页提示文案更正为「右下角「+」按钮」。
+  - **关于页底部「撤回同意隐私政策」、保留数据重播引导与删去「查看亮点功能」**（`OnboardingConsentStore.kt`、`VersionWelcomeEntry.kt`、`ColorOsAboutSettingsScreen.kt`、`AboutSettingsScreen.kt`、`SoftwareUpdateSettingsScreen.kt`、`strings.xml`、`SettingsDetailActivityHost.kt`、`SettingsScreen.kt`、`ScheduleAppUi.kt`）：
+    - 在关于页底部增加「撤回同意隐私政策」入口，弹窗确认后保留全部用户课表与设置数据，经 `core.legal.OnboardingConsentStore.withdrawConsentAndRestartOnboarding` 同步清理同意标记并重启至引导协议页（`VersionWelcomeScreen` 在 `Welcome` 页支持系统返回走 `onDecline()` 直接退出）；从软件更新菜单移除「查看亮点功能」。将 `OnboardingConsentStore` 抽至 `core.legal` 以避免 `feature.settings -> feature.onboarding` 产生模块环依赖。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（`702 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）。
+  - `git diff --check`：通过（无尾随空格或冲突标记）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --tests com.xiaomanjun.sleepdownschedule.feature.settings.AboutSettingsUiTest --tests com.xiaomanjun.sleepdownschedule.feature.settings.GlowMaterialsSettingsTest --tests com.xiaomanjun.sleepdownschedule.core.identity.AppIconModeTest --console=plain --no-parallel --max-workers=2`：通过（`VersionWelcomeUiTest` 6 项、`AboutSettingsUiTest` 2 项、`GlowMaterialsSettingsTest` 4 项、`AppIconModeTest` 4 项，共 16 项，0 failures, 0 errors, 0 skipped）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（`BUILD SUCCESSFUL in 8m 24s`，含 Kotlin 编译、R8、Compose mapping、资源优化、`lintVitalGithubRelease` 与签名），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,443,935` 字节，SHA-256 `b1ae6890c6ea0145e7a5c79563ed639dfabb2900eda688a22bf59d6f8a5e5759`）。
+  - 经 Android SDK ADB 客户端与服务端 `37.0.1`（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`scripts/Invoke-Adb.ps1` `-P 5038` USB 通道 `transport_id:15`）向唯一在线设备 `3B15AE023YL00000`（`PLJ110` / `OP5E17L1`，Android `17` / API `37`）执行 `install -r` 覆盖安装返回 `Success`；设备 `base.apk` SHA-256 核验一致（`b1ae6890c6ea0145e7a5c79563ed639dfabb2900eda688a22bf59d6f8a5e5759`），`versionName=2.0.4` / `versionCode=40`，按规范未自动启动。
+
+## 2026-12-03 引导协议/跳过交互、动画稳态、真机级预览、看板娘亮白图标与液态玻璃看板娘壁纸
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树继续完成本轮全部代码与美术资源更新（未提交、未推送、尚未完成最后打包与单测重跑）：
+  - **液态玻璃预览换为白月（看板娘）定制壁纸**（`VisualEffectsSettingsScreen.kt`、`app/src/main/res/drawable-nodpi/liquid_glass_preview_{light,dark}.webp`）：
+    - 调用本地 `codex.exe`（`gpt-6-luna`）以白月人设图与 `浅色模式_看板娘.png` 为参考生成 `1024×1024` 浅色窗景/彩虹折射与深色星空弯月/极光折射预览图，压缩为 `960×960` WebP（浅色 `147,814B`、深色 `189,826B`）置于 `drawable-nodpi`，并在 `LiquidGlassDockPreview` 中按深浅主题实时加载。
+  - **浅色看板娘图标提亮与背景趋白**（`浅色模式_看板娘.png`、`scripts/crop_launcher_icons.py`、`mipmap-*/ic_launcher_kanban_light.webp`）：
+    - 使用 `codex.exe`（`gpt-6-luna`）将 `浅色模式_看板娘.png` 背景调浅至近白冰雾渐变并整体提亮后重跑 `scripts/crop_launcher_icons.py` 刷新全套 5 密度 `.webp`（`mdpi`–`xxxhdpi`）。
+  - **开场与引导跳过流、按钮动效与继续按钮天蓝色调浅**（`OnboardingOpeningStage.kt`、`OnboardingReadyStage.kt`、`OnboardingChrome.kt`、`VersionWelcomeScreen.kt`、`VersionWelcomeActivity.kt`、`InlineVersionWelcome.kt`）：
+    - 删除开场首屏右上角 `"跳过引导"` 与 `ColorOsKineticArt` 第 2 阶段八瓣花朵动画，丝带与极光波段自然衔接；去除开场/完成页胶囊按钮矢量的周期性抽搐偏移，并移除引导步底栏 `AnimatedVisibility` 显隐引起的宽度/内边距跳变（统一固定 `16.dp` 边距 + 双 `weight(1f)` 按钮）。
+    - 移除所有引导步骤右上角 `"跳过"`；`Agreement`（协议与声明）左侧次按钮改为 `"不同意"`（调用 `onDecline -> finishAffinity()` 直接退出），同意协议后进入的所有后续步骤均固定在左侧次按钮位置提供 `"跳过"`。
+    - `OnboardingTokens.AccentBlue` 调为更柔和明亮的浅天蓝 `Color(0xFF3399FF)`。
+  - **消除点选水波纹与「查看详情」、补全隐私政策、防止首页重复弹出 AI 询问**（`OnboardingBasicSetupPages.kt`、`OnboardingPages.kt`、`SettingsThemeModeUi.kt`、`SleepDownPrivacyPolicy.kt`、`VersionWelcomeEntry.kt`、`ScheduleAppUi.kt`）：
+    - 为 `IconStyleChoiceOption`、`HomeViewChoiceOption`、`VisualModePhoneChoice`、`SettingsThemeModeOptions` 的 `.selectable(...)` 统一传入 `MutableInteractionSource` + `indication = null`，去除安卓水波纹；去除协议页「SleepDown 隐私政策」行右侧 `"查看详情"` 文案仅保留 `>` 箭头。
+    - 更新 `SleepDownPrivacyPolicy.kt`（版本 `1.2`）补全多课表、教务自动刷新与适配器共享上传、ChatGPT OAuth 临时前台服务、系统 `AutomaticZenRule` 自动勿扰、厂商流体云/YOYO/超级岛与可选 Shizuku/Root、最近任务隐藏、桌面小组件与启动器图标切换、`.sleepdown`/WebDAV 备份恢复及更新反馈捐赠说明。
+    - `VersionWelcomeEntry` 新增 `hasSeen(context)`；`ScheduleAppUi.kt` 在 `!VersionWelcomeEntry.hasSeen(context)` 时才触发首页「每日免费 AI」弹窗。
+  - **凝光真机风深浅拼接预览与真实 UI 功能图重绘**（`OnboardingPages.kt`）：
+    - `SchematicVisualModePhonePreview`（凝光视效）改为基于真实浅/深色今日视图斜向双拼画风（`第8节` 天蓝胶囊、带红辉倒计时卡与 `点击卡片与 AI 助理对话`、紫调课卡、`3+1` 底部 Dock 与浅天蓝 `+` 按钮及柔和白/浅蓝边缘流光），去掉原高饱和荧光轮廓线。
+    - 重绘 `OnboardingFeaturesPage` 4 张功能图贴合真机视觉（`第14周 · 12月3日 周四`、圆角双按钮、`#B9D5FF` 星期胶囊、蓝 `8` 节次标与纵向渐变课块、真实 `TodayAgentCard` 红光进度条、紫调课程卡与 `#6BB2FA` `+` Dock）。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（`701 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked`）。
+  - `git diff --check`：通过（无尾随空格/冲突标记）。
+  - `scripts/crop_launcher_icons.py`：执行通过并更新 `mipmap-*/ic_launcher_kanban_light.webp`。
+  - 授权关闭本机模拟器 `qemu-system-x86_64` 释放虚拟提交内存后，执行 `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --tests com.xiaomanjun.sleepdownschedule.feature.settings.GlowMaterialsSettingsTest --console=plain --no-parallel --max-workers=2`：通过（`VersionWelcomeUiTest` 6 tests、`GlowMaterialsSettingsTest` 4 tests，0 failures, 0 errors, 0 skipped）。
+  - 执行 `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2`：通过（含 R8、资源压缩优化、`lintVitalGithubRelease` 与签名，耗时 `6m 53s`），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,436,201` 字节，SHA-256 `B1E5F7A4939F686A7C3B1AA54C2EAD59E54F0979FCBF9F1B3CC9314169F59AD8`）。
+  - 经 Android SDK ADB 客户端与服务端 `37.0.1`（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`-P 5038` 通道）向唯一已连接 USB 真机 `3B15AE023YL00000`（`PLJ110`，Android `17` / API `37`）执行 `install -r` 覆盖安装返回 `Success`；设备 `base.apk` SHA-256 核验一致（`b1e5f7a4939f686a7c3b1aa54c2ead59e54f0979fcbf9f1b3cc9314169f59ad8`），版本 `2.0.4` / `40`，未自动启动；未提交、未推送。
+
+## 2026-12-03 引导精细化（通知/实时活动/简洁 AI/首次导课）与彻底移除预设默认壁纸
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树继续迭代（保留工作树既有未提交变更，未提交推送、未打包安装）：
+  - **彻底删除预设默认壁纸**（`default_wallpaper_light.webp`、`default_wallpaper_dark.webp`、`WallpaperImageStore.kt`、`WallpaperReadability.kt`、`GlowAccents.kt`、`Performance.kt`、`ScheduleAppUi.kt`、`HomeWallpaper.kt`、`ScheduleSnapshotStore.kt`、`ScheduleManagerUi.kt`、`WidgetCourseColors.kt`、`GlassSurfaces.kt`、`ScheduleConverters.kt`、`GeneralSettingsScreen.kt`、`SettingsOptions.kt`、`VisualEffectsSettingsScreen.kt`、`AgentSettingRegistry.kt`、`BenchmarkWallpaperReceiver.kt`、`GlowMaterialsSettingsTest.kt`）：
+    - 删除 `app/src/main/res/drawable-nodpi/default_wallpaper_light.webp` 与 `default_wallpaper_dark.webp`，移除设置页「默认壁纸」选项、引导页「使用默认壁纸」开关、`AgentSettingRegistry` 中 `DEFAULT_WALLPAPER_STYLE` 配置项及全部默认壁纸解码/取色/占位兜底；`VisualEffectsSettingsScreen.kt` 的 `LiquidGlassDockPreview` 改为纯 Canvas 渐变背景。
+    - 为保持现有 Room 迁移与 `BackupFormatV1`（`.sleepdown` 备份）兼容，保留 `ScheduleConfigEntity.defaultWallpaperStyle` 字段与 `DefaultWallpaperStyle` 枚举，`hasAnyWallpaper()` 收敛为仅判断 `!wallpaperUri.isNullOrBlank()`，`ScheduleConverters` 未知值回退 `NONE`。
+  - **引导页 AI 简为开关、细化通知与实时活动、新增首次导课询问**（`OnboardingBasicSetupPages.kt`、`OnboardingChrome.kt`、`VersionWelcomeScreen.kt`、`InlineVersionWelcome.kt`、`VersionWelcomeActivity.kt`、`MainActivity.kt`、`ScheduleAppUi.kt`、`AiImportSettingsStore.kt`、`NotificationScheduler.kt`）：
+    - **AI 助手**：移除引导内的服务商选择与 API Key 输入，精简为单个 COUI「开启 AI 助手」开关（默认启用每日免费 AI，关闭则写入 `declined` 并切为 `none`，保留已有自有 Key 不被覆盖）。
+    - **通知与实时活动详情**：在「课程提醒」分组增加「提前提醒时间」（COUI `WheelPicker` 弹窗）与「通知样式」（COUI `SingleChoiceDialog`，支持 `普通通知` / `实时活动` 及设备支持的厂商样式）；新增「实时活动 / 课程超级岛」分组（「实时活动按钮 / 提醒按钮」、「上课中实时活动 / 上课中超级岛」、「课间提醒」、「胶囊显示内容」）与「明日课程」分组（「明日课程睡前提醒」开关 + COUI 双列 `WheelPicker`「睡前提醒时间」）。
+    - **最后一步「导入你的第一张课表」**：新增 `OnboardingStep.ImportSetup` 及扁平顶标与 COUI 单选分组（「立即导入第一张课表」推荐 / 「暂不导入，先进入课表」及支持导入渠道说明）。经 `MainActivity` (`allSchedulesState.allCourses.isNotEmpty()`) 与 `VersionWelcomeActivity` 传入 `hasExistingCourses`，若数据库已有课程则自动跳过该步；新用户选择立即导入后，在点击完成页 `→` 进入首页并就绪时自动拉起 `openUnifiedImportPage()`。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（701 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --tests com.xiaomanjun.sleepdownschedule.feature.settings.GlowMaterialsSettingsTest compileGithubReleaseKotlin --console=plain --no-parallel --max-workers=2`：通过（`VersionWelcomeUiTest` 5 tests, 0 failures, 0 errors, 0 skipped；`GlowMaterialsSettingsTest` 4 tests, 0 failures, 0 errors, 0 skipped；`compileGithubReleaseKotlin` 通过）。未运行全量 `assembleGithubRelease` 打包与实机安装。
+
+## 2026-12-03 引导补充基础设置、COUI Sheet 隐私政策、标准 COUI 排版与头部随屏滚动
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树继续迭代首次引导（保留工作树既有未提交变更，未提交推送）：
+  - **新增基础设置步骤与标准 COUI 排版规范**（`OnboardingBasicSetupPages.kt`、`OnboardingChrome.kt`、`OnboardingPages.kt`、`VersionWelcomeScreen.kt`、`InlineVersionWelcome.kt`、`MainActivity.kt`、`VersionWelcomeActivity.kt`）：
+    - 在视觉风格与完成页之间新增 **外观与视图**（`PreferencesSetup`：图标风格 `看板娘 / 简约` 实时持久化 `AppIconManager.setStyle`、默认视图 `日视图 / 周视图` 复用 `theme_preview_day_light` / `theme_preview_week_light` 与 `使用默认壁纸` 开关切换 `DefaultWallpaperStyle.KANBAN / NONE`）与 **通知与 AI 助手**（`ServiceSetup`：`开启上课提醒通知` 开关 + Android 13+ `POST_NOTIFICATIONS` 动态权限申请与授权引导行；AI 设置支持 `启用每日免费 AI`、`配置自有 API 接口` 含预设服务商芯片与密钥直填、或 `暂不开启 AI`）。
+    - 协议与声明、视觉风格、外观与视图、通知与 AI 助手全部对齐标准 COUI 排版规范：使用 `com.itos.coui.layout.Group`（外部 `GroupTitle` / `GroupFooter` + `CouiShape(24.dp, 2.5f)` 卡片）、`Divider`（`0.33.dp` 细线）、`Item`（`CouiTextKind.ItemTitle / ItemSummary / ItemValue` + `couiButtonFeedback`）；图标/视图/视效二选一取消内嵌灰框，直接对齐 `SettingsThemeModeUi.kt` 在白卡上呈现；全部开关行抽为 `OnboardingCouiSwitchItem`，采用与 `SettingsToggleRow` 一致的整行 `toggleable(Role.Switch)` + `CouiHapticFeedback.Switch` + `Switch(onCheckedChange = null, onDragCheckedChange = ...)`。
+    - 完成页 `OnboardingReadyStage` 同步展示用户刚选定的应用图标（`AppIconManager.currentIconResId`），保持单行 `"SleepDown课程表"` 与物理弹道烟花。
+  - **顶部步骤图标与大标题随滚动自然运动**（`OnboardingChrome.kt`、`OnboardingPages.kt`、`OnboardingBasicSetupPages.kt`）：
+    - 将 `62.dp` 扁平步骤图标与 `24.sp` 大标题移入 `OnboardingScrollableStepPage`（基于 `couiVerticalScroll`，短页与长页均具备 COUI 弹性回弹），滚动时图标与标题随手势自然上移缩放淡出，并在滑入顶栏后渐显居中紧凑 COUI `TopBar` 标题与顶部柔雾渐隐；内容视口补充 `clipToBounds()` 避免越界回弹穿透底栏。
+  - **隐私政策详情改为全高 COUI Sheet 并精简文案与标题栏**（`SleepDownPrivacyPolicy.kt`、`LegalAndDonationUi.kt`、`OnboardingPages.kt`、`VersionWelcomeScreen.kt`）：
+    - 移除「一句话看懂」摘要（`QuickSummary`），设置页与引导 Sheet 均仅保留政策标题、版本更新日期与 10 项正文条款；Sheet 标题栏统一为四字 `"隐私政策"`，参照 `ExperimentalNotificationHelpSheet.kt` 使用 `ProvideCouiMenuBackdrop` + `BottomSheet`、`SleepDownSecondaryPageList`、`ProgressiveBackdropBlur` 与悬浮 `SheetToolbar` + `TopAppBarButton("关闭")`，正文改用标准 COUI `Group` + `Item`。
+  - **视觉风格预览手机比例与画风对齐深色模式切换**（`OnboardingPages.kt`）：
+    - 重写 `VisualModePhoneChoice` 与 `SchematicVisualModePhonePreview`，采用与 `SettingsThemeModeUi.kt` / `theme_preview_day_light.xml` 一致的修长 `180:392` 比例、无重阴影 `#707B8B` 扁平外框与矢量线框课表布局；左侧**凝光视效**保持 `#F0F2F6` 扁平浅底与柔和卡片并随下方 `流光轮廓` 开关实时点亮游走轮廓边，右侧**液态玻璃**在扁平几何彩波壁纸上呈现半透明折射卡片/3+1 底栏、镜面扫光与青粉微色散高光边。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（701 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked）；`git diff --check` 通过。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（4 tests, 0 failures, 0 errors, 0 skipped，覆盖完整引导、四字「隐私政策」Sheet 且无「一句话看懂」、触摸滚动及基础设置项开关持久化与完成页）。
+  - 完整签名 `assembleGithubRelease --no-parallel --max-workers=1` 通过（含 R8、资源压缩、`lintVitalGithubRelease` 与签名，耗时 `8m21s`），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,745,885` 字节，SHA-256 `23e14cf0399a7a77388ccac2bb61a757a9bf468f4380571841140f8a5e21081d`）。经 Android SDK ADB 客户端（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，服务端为本机既有 `5037` 端口 `D:\Oppo Connect\daemon\bin\adb.exe`）以 `-P 5037 -s emulator-5554 install -r` 覆盖安装至模拟器 `emulator-5554`（`sdk_gphone64_x86_64`，Android `16` / API `36`）返回 `Success`，设备 `base.apk` SHA-256 核验一致，版本 `2.0.4` / `40`，未主动启动。
+
+## 2026-12-03 引导动画全面打磨：快速进场、无缝转场、COUI 顶栏返回键、图标与真实 UI/视效对比重绘
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树继续完成以下改动（保留工作树既有未提交变更，未打包安装、未提交推送）：
+  - **去除旧版「焕然一新」开场幕布，极速进入引导**（`VersionWelcomeBackdrop.kt`、`OnboardingOpeningStage.kt`、`VersionWelcomeScreen.kt`）：
+    - 移除默认引导流程中耗时的 Phase 0A 幕布下拉 + `"SleepDown课程表 / 欢迎使用"` 打字机 + 幕布上掀等待，改为 `480ms` 柔光珍珠绽放（`onboardingSharedBackdrop` + `FastBloomEasing`）直入彩虹柔雾画布、`ColorOsKineticArt`、`"你好 / 欢迎使用 SleepDown 课程表"` 与胶囊变形 `→` 按钮（总进入时长由约 `5.4s` 缩至约 `1.1s`）；保留 `ClassicUpdateWelcome` 独立模式不变。
+  - **引导动画效果与无缝转场重构**（`VersionWelcomeScreen.kt`、`OnboardingOpeningStage.kt`、`OnboardingReadyStage.kt`）：
+    - 升级 `ColorOsKineticArt` 为 9.6s 无缝循环（带柔光晕底的 6 环手写丝带 + 贝塞尔 8 瓣流光花朵与光珠 + 5 股极光波浪无缝回卷）；`MorphNextArrowButton` 修正裁切并增加就绪微动；完成页 `OnboardingReadyStage` 接入新版简约应用图标 `ic_launcher_minimal_light_vector`、升级流光彩带/带重力衰减的烟花瓣与持续呼吸星芒，移除旧看板娘底部留白。
+    - 全流程共享单一底层画布（`onboardingSharedBackdrop` 同级挂载 `couiBackdrop` 与 `glassBackdropProducer`），点击 `→` 箭头进入引导或进入完成页时改为共享画布上的景深浮升 + 晕光平滑插值过渡，消除整屏缩放横滑缝隙。
+  - **顶栏控件与引导图标优化**（`OnboardingChrome.kt`、`OnboardingPages.kt`）：
+    - 引导过程顶栏仅返回键使用正确接入的 COUI-Kit 浮层按钮（API 34+ 调用 `TopAppBarButton` + `CouiTopAppBarButtonDefaults.style/systemMaterial/shadow` + 共享 `CouiBackdrop`，低版本回退 `CouiCapsuleButton`），全流程套入 `CouiTheme(darkTheme = false)`；`跳过` / `跳过引导` 改为无边框轻量纯文字操作。
+    - 重绘 `62dp` 顶部步骤图标（隐私协议改为立体渐变盾牌 + 玻璃高光与圆润对勾；特性页改为玻璃方圆底座 + 彩虹四角星芒；视觉风格页改为双层彩底 + 磨砂流光卡）；修正隐私协议卡行内图标（替换原 `CouiIcons.Info` 手机轮廓为 `ic_material_verified_user` 蓝盾徽章 + `CouiIcons.Next` 箭头，并配齐锁与网络图标徽章）。
+  - **4 张特性插画结合真实 UI/控件 + 凝光/液态玻璃高区分度预览**（`OnboardingPages.kt`）：
+    - 特性卡 1～4 分别贴合真实 `WeekSchedule`（`HomeDateTitle` + 节次轨 + `WeekCourseBlock` + `补` 标）与 `DayTimelineCourse`（悬浮时间胶囊 + 重叠 `CourseCard`）、`TodayAgentCard` + 对话气泡 + 真实导入渠道图标（`ic_school_import` / `ic_ai_import` / `ic_share_schedule`）、流体云胶囊 + 桌面今日小组件色条行 + 自动勿扰芯片、壁纸流光卡 + 真实 3+1 `ParallelHomeDock`（`今日/课程表/设置` + 蓝色圆形 `+`）与调色板/模糊度滑条；HorizontalPager 增加滑动缩放景深。
+    - 视觉风格页升级双 `114×204dp` 手机微缩真机预览：左侧**凝光视效**呈现柔雾浅色壁纸 + 高可读磨砂卡片与 3+1 底栏，边缘流光轮廓随下方 `流光轮廓` 开关实时开关联动；右侧**液态玻璃**采用高对比多彩波浪壁纸透出超清晶莹折射卡、镜面弧形高光、青粉微色散边与液滴滑块底栏，并附副标题说明。
+- 已执行验证（最终改动后）：
+  - 二次视觉打磨同步纳入：去除步骤图标与隐私协议/特性页图标外框并恢复扁平风格（`OnboardingChrome.kt`、`OnboardingPages.kt`）；开场页仅保留「你好」（`OnboardingOpeningStage.kt`）；隐私政策详情改为 COUI 标准 `Dialog` 弹窗（`OnboardingPages.kt`）；完成页「SleepDown课程表」单行呈现，并重构基于抛物线升空 + 空气阻力衰减 + 重力下坠 + 弯曲尾迹与余烬微闪的物理烟花（`OnboardingReadyStage.kt`）。
+  - `py -3 scripts/check_architecture.py`：通过（700 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（4 tests, 0 failures, 0 errors, 0 skipped）。
+  - 完整签名 `assembleGithubRelease` 通过（含 R8、资源压缩、`lintVitalGithubRelease` 与签名，耗时 `7m20s`），产出 `app/build/outputs/apk/github/release/app-github-release.apk`（`8,735,497` 字节，SHA-256 `B3D2BABAA7BE532EAC64ECA7F37B05B8F7727529AA2E9D14D655D3E93E53C83E`）。经 Android SDK ADB 客户端 `37.0.1`（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，服务端为本机既有 `5037` 端口 `D:\Oppo Connect\daemon\bin\adb.exe` `36.0.1`）以 `-P 5037 -s emulator-5554 install -r` 覆盖安装至模拟器 `emulator-5554`（`sdk_gphone64_x86_64`，Android `16` / API `36`）返回 `Success`，设备 `base.apk` SHA-256 核验一致，版本 `2.0.4` / `40`，未主动启动。
+
+## 2026-12-03 移除 2.0 看板娘动画并定稿白月（看板娘）/ 简约矢量四套应用图标
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树继续完成以下改动（保留工作树既有未提交变更，未提交或推送）：
+  - **移除 2.0 看板娘引导动画与素材**：
+    - 删除 `app/src/main/res/drawable-nodpi/version_welcome_mascot.webp` 与 `app/src/main/res/raw/version_welcome_mascot_motion.webp`。
+    - 清理 `app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/onboarding/OnboardingOpeningStage.kt`（移除 `WelcomeMascot`、`decodeMascotMotion`、`MascotEndMillis` 及无用导入）与 `OnboardingReadyStage.kt`（移除底部探头 `R.drawable.version_welcome_mascot` 及 `mascotRise`）。
+  - **重绘并定稿 4 套新图标（简约矢量浅/深色 + 白月看板娘浅/深色）**：
+    - **看板娘图标**：先经 `codex` CLI 生成严格正面人设锚点 `shiratsuki_front_sheet.png`，再结合 `image-generator` 干净平涂赛璐璐样图锁定纯净大色块画风（去除 GPT 细碎纹路与悬浮道具），由独立会话抽出透明底人物卡 `cardB_hug_board_wave.png`（左手手指自然托住扁平彩色周课表卡片、右手颊侧比 V，按 `target_h = 1540, offset_y = -132` 二游加大近景比例下移居中），浅/深两版完全复用同一透明人物层，仅更换自绘 SVG 晨光天蓝紫渐变光束与夜空靛紫金弯月星芒背景，输出 `浅色模式_看板娘.png`、`深色模式_看板娘.png`（`1254×1254`）。
+    - **简约版图标**：参照 iOS 连续曲率超椭圆（`n=4.5`）风格绘制分层矢量 SVG，主体放大至宽 `708px`（占比约 `69%`）、顶部双吊环向中心收拢（`x = 374 / 650`）、消除顶栏外框阶梯缝、角标月牙星芒双圆几何居中，并仅在中心日历卡片、双吊环、高亮课程格与月牙角标周围添加高斯柔光（外框保持单描边），在矢量工具链（`svgo` + `svg2vectordrawable` + `@resvg/resvg-js`）中生成 `简约_浅色.png`、`简约_深色.png` 及 `app/src/main/res/drawable/ic_launcher_minimal_light_vector.xml`、`app/src/main/res/drawable/ic_launcher_minimal_dark_vector.xml`。
+    - 同步更新 `scripts/crop_launcher_icons.py`（按 `n=4.5` 超椭圆裁切并原子写入 `.webp`，避免 Windows 句柄占用报错），重新生成 `app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_{light,dark,kanban_light,kanban_dark}.webp`（共 20 张）；预览拼图留于 gitignore/未跟踪的 `tmp/icon-crop-review.png`。既有 `AndroidManifest.xml` 6 个入口别名与 `res/values/app_icon_aliases.xml` 保持不变。
+    - 额外导出的 SVG 原稿、透明抠图、`shiratsuki_front_sheet.png` 与 iOS `1024×1024` `.png` 保留在会话 scratch 目录供后续取用（未入库）。
+- 已执行验证（最终改动后）：
+  - `py -3 scripts/check_architecture.py`：通过（700 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（4 tests, 0 skipped, 0 failures, 0 errors）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 assembleGithubRelease --console=plain --no-parallel --max-workers=2` 与 `git diff --check`：通过，生成 `app/build/outputs/apk/github/release/app-github-release.apk`（8,709,581 字节，SHA-256 `148FE76E4B7149C6E8AD0BF79F2F17115C609C08CE298BE5153F10D68883C04F`）。未执行真机安装、未上传、未提交推送。
+
+## 2026-12-02 同步 COUI-Kit v0.0.1-alpha25
+
+- 在 `codex/coui-kit-alpha21-upgrade` 当前工作树将 `:sleepdown-coui` 从 alpha21 三方同步至上游 [`4080363`](https://github.com/ItosEO/COUI-Kit/commit/4080363a28f50f7c1bedec18ff05bf5922bc777a)，与 `main` 和 `v0.0.1-alpha25` 标签一致。回读核对 24 个上游模块文件。新增长截图回弹修正、锥光进度条和菜单行尾勾选模式，接入面板退场输入释放、搜索退场和着色器复用。保留模糊关闭时的纯色表面、融合几何、Mesh 回退、菜单与面板回调和低版本系统栏门控。
+- `assembleGithubRelease` 通过。2.0.4 / 40 APK 于 19:55 生成（10,032,847 字节，SHA-256 `6B4AC82127D69142A2F98BD0EE44E17DDBEC47DFAFB9D9F668EBC6E79645EA80`），V2 签名通过。未安装、上传或推送。
+- `:sleepdown-coui:testDebugUnitTest` 14 项、应用定向测试 25 项全部通过，覆盖设置搜索、旧系统兼容、菜单、底栏、自动刷新面板与首次引导。`git diff --check` 通过。
+
+## 2026-12-02 ColorOS 17 引导动画细节打磨：功能作画准确度、COUI 按钮、元素比例与原欢迎动画区分
+
+- 续自同日初版提交前工作树（分支 `codex/coui-kit-alpha21-upgrade`，保留既有未提交改动）：
+  - **与原“版本欢迎动画”清晰区分并核对 ColorOS 17 衔接**（`VersionWelcomeEntry.kt`、`VersionWelcomeBackdrop.kt`、`OnboardingOpeningStage.kt`、`VersionWelcomeScreen.kt`、`MainActivity.kt`、`InlineVersionWelcome.kt`、`VersionWelcomeActivity.kt`）：
+    - 新增 `VersionWelcomeMode`（`ColorOsOnboarding` 与 `ClassicUpdateWelcome`），保留独立单页“SleepDown课程表 / 已焕然一新 -> 继续”更新欢迎流；首次引导 Stage 0A 改用新增词条 `onboarding_welcome_headline`（`"欢迎使用"`）。
+    - 核对 ColorOS 17 `guide_page_first_startup.mp4`、`GuidePageAnimConstants.java` 与视频 `BV1QwsM6gE61`：补齐黑底“单白点 → 双白点合拢 → 爆白铺屏”；将 `WelcomeMascot` 置于面板之后，面板 `600ms` 回升自然遮蔽顶栏的同时在 `400ms` 内淡出标题；严格遵守 `WELCOME_MORPH_PARALLEL_WITH_SLIDE_UP = false`（+`48ms` 延迟）再淡入 `ColorOsKineticArt`、`你好` 与底部 `255dp -> 200×95dp -> 160×80dp` 胶囊变形 `→` 按钮。
+  - **线条动效节奏优化与比例对齐**（`OnboardingOpeningStage.kt`、`OnboardingChrome.kt`、`OnboardingReadyStage.kt`）：
+    - `ColorOsKineticArt` 改以偏心同心圆开篇并配合非线性 `KineticCurveEasing` 节奏（快展、舒缓赏鉴 6 环彩虹波、星图点线、8 瓣星芒、彩虹弧束回落），循环时长 `10.4s`。
+    - 顶栏返回键改用 `40.dp` 圆形 `CouiCapsuleButton` + `CouiIcons.Back`；移除特性第 1 页重复右上角“跳过”；`MorphNextArrowButton` 与完成页 `进入课表` 按钮均接入 `rememberCouiCapsuleMaterial` 并规范为 `160.dp × 80.dp`，完成页按钮抬高 `96.dp` 避让底部探头吉祥物；`StyleSetup` 采用 `94.dp × 192.dp` 双手机缩略图配原生 COUI `RadioButton` 与内嵌 `Switch`。
+  - **4 张功能作画贴合 SleepDown 真实体验**（`OnboardingPages.kt`）：
+    - 重绘“日周视图，一屏掌控”（斜置周视图网格+调休标签 + 日视图倒计时与 `2 节重叠` 折叠卡）、“今日 AI 与多渠道导入”（`CouiIcons.Filled.AI` 中心球与 4 条错峰气泡：今日查课 / 拾光教务 / PDF·截图·口令 / AI 调课）、“课前实况，抬眼即见”（深色流体云胶囊 + 桌面今日小组件 + `上课勿扰已就绪`）、“凝光质感，自由定制”（壁纸卡片流光轮廓 + 4 键微缩 Dock + 取色圆点），去除硬边界内框，融于白卡径向彩晕。
+- 最新验证结果：
+  - `py -3 scripts/check_architecture.py`：通过（700 production Kotlin/Java files; 0 legacy file dependencies, 39 legacy cycle edges tracked）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2`：通过（4 tests, 0 failures, 0 errors, 0 skipped，含 `classicUpdateWelcomeModeStaysSeparatedWithOriginalCopy` 与 `welcomePlaysColorOs17FlowThroughCompletion`）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 compileGithubReleaseKotlin --console=plain --no-parallel --max-workers=2` 与 `git diff --check`：通过。
+  - 本轮二次打磨后尚未重新运行 `assembleGithubRelease` 全量打包与真机安装（此前 17:18 初版打包记录保留于下方旧节）。
+
+## 2026-12-02 ColorOS 17 引导动画全流程复刻与隐私协议润色
+
+- 分支：`codex/coui-kit-alpha21-upgrade`（基于当前工作树续作，保留既有未提交改动）。
+- 主要修改：
+  - 新增 `app/src/main/java/com/xiaomanjun/sleepdownschedule/core/legal/SleepDownPrivacyPolicy.kt`，将隐私政策收口到 `core.legal` 共享，并以更自然易读的中文结构重构摘要与 10 项条款，同时保留全部既定事实披露；同步更新 `app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/LegalAndDonationUi.kt` 复用该对象。
+  - 重构 `feature/onboarding/` 为 ColorOS 17 风格的 5 阶段引导流程（参考 B 站 `BV1QwsM6gE61` 视频与 `E:\COUI` 反编译基线）：
+    - `OnboardingChrome.kt`：公共 `OnboardingStepScaffold`、`60.dp` 顶部动画图标、标题/内容错峰转场（`PathInterpolator(0.3f, 0f, 0.1f, 1f)` 曲线）、`2.dp` 底部进度条与 COUI 单/双胶囊按钮及 `ColorOsPagerIndicator`。
+    - `VersionWelcomeBackdrop.kt` & `OnboardingOpeningStage.kt`：Stage 0A 黑球绽白落幕与吉祥物欢迎 -> Stage 0B 幕布上掀、ColorOS 17 螺旋环形线稿动效（`ColorOsKineticArt`）、`你好` 打字机与形态渐变“继续”胶囊按钮。
+    - `OnboardingPages.kt`：Stage 1 协议确认与 COUI `BottomSheet` 完整隐私协议弹窗；Stage 2 4 页特性轮播卡（课表视图 / AI 智能助手含错峰悬浮气泡 / 上课提醒 / 凝光质感）；Stage 3 双手机预览样式选择（凝光视效 / 液态玻璃）与轮廓高光开关。
+    - `OnboardingReadyStage.kt` & `VersionWelcomeScreen.kt`：Stage 4 品牌字标揭示、底部探头吉祥物、彩带与烟花粒子、`一切准备就绪` 及 `进入课表`（保持 `WelcomeToHome` morph 入口签名不变）。
+  - 更新 `app/src/test/java/com/xiaomanjun/sleepdownschedule/feature/onboarding/VersionWelcomeUiTest.kt` 覆盖完整 5 阶段引导流程。
+- 已执行验证：
+  - `.\scripts\Invoke-AndroidBuild.ps1 :app:testGithubDebugUnitTest --tests com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeUiTest --console=plain --no-parallel --max-workers=2` 通过（3 tests, 0 failures, 0 errors, 0 skipped）。
+  - `.\scripts\Invoke-AndroidBuild.ps1 compileGithubReleaseKotlin --console=plain --no-parallel --max-workers=2` 通过。
+  - 按用户要求从该工作树运行 `assembleGithubRelease`，R8、资源压缩、lintVital 与打包通过。17:18 生成 2.0.4 / 40 的 Release APK（10,032,347 字节，SHA-256 `B78F5C0AEBD3383ECD09146702979EDFBEF9CB4AFA24630E4176EF13AD71010D`），已单独核验包名、版本和 V2 签名。
+  - [云盘 APK](https://drive.google.com/file/d/1CDy-mAaNR37b5YQcWmIIWLdH7GtLyh5R/view?usp=drivesdk) 已上传用户现有「SleepDown 测试包」目录，并回读核对文件名、字节数和父目录。文件保持私有。本地副本 `tmp/review-apks/SleepDown-2.0.4-onboarding-20261202-b78f5c0a.apk`。真机安装和实机走查未执行，源码未提交或推送。
+
+## 2026-11-30 凝光视效「质感视效」独立设置、视效档位隔离与设置副标题润色
+
+- **隔离液态玻璃「视效档位」与 ColorOS 凝光视效**：
+  - [AppMaterialPreferences.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/performance/AppMaterialPreferences.kt) 新增 `activeVisualEffectMode` 与 `glowModeActive`、`effectivePerformance`、`effectiveSuperPerformance`、`effectivePolicy`（并由 [VisualEffectsPreferences.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/data/preferences/VisualEffectsPreferences.kt) 与 [ProvideVisualEffects.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects.kt) 同步）；在 `ColorOsGlow`（Android 14+）生效期间不再读取液态玻璃的 `QUALITY / PERFORMANCE / SUPER_PERFORMANCE` 降级策略。
+  - 已消除 [CouiMaterialProvider.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiMaterialProvider.kt)、[CouiMaterialSurface.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiMaterialSurface.kt)、[CouiHomeMenuSurface.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiHomeMenuSurface.kt)、[CouiCapsuleButtonRenderer.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiCapsuleButtonRenderer.kt)、[ControlDialogs.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/ControlDialogs.kt)、[SleepDownDialog.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/SleepDownDialog.kt)、[GlassMiuixPopup.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt)、[CouiFormTabs.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/controls/CouiFormTabs.kt)、[ControlSegments.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/ControlSegments.kt)、[ScheduleAppUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt)、[PersonalizePanel.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/personalization/PersonalizePanel.kt)、[CourseMaterialSampling.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/CourseMaterialSampling.kt) 及相关玻璃/弹窗组件的跨模式串扰。
+- **复刻 ColorOS「质感视效」页面并接入 COUI 控件链路**：
+  - 新增 [GlowMaterialPreferences.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/performance/GlowMaterialPreferences.kt)（在 [CourseScheduleApp.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/CourseScheduleApp.kt) 启动加载），独立控制 **视觉模糊**（驱动 `LocalCouiMaterialEnabled`；开启时呈现实时模糊，关闭后在 [CouiMaterialSurface.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiMaterialSurface.kt)、[CouiFloatingSurfaces.kt](third_party/coui-kit/src/main/java/com/itos/coui/effect/CouiFloatingSurfaces.kt)、[CouiMenuMaterial.kt](third_party/coui-kit/src/main/java/com/itos/coui/menu/CouiMenuMaterial.kt)、[CouiCapsuleButtonRenderer.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiCapsuleButtonRenderer.kt)、[GlassMiuixPopup.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt)、[SleepDownDialog.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/SleepDownDialog.kt)、[GlassSurfaces.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/ui/GlassSurfaces.kt)、[CouiSettingsComponents.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/CouiSettingsComponents.kt) 等链路均直接显示为不透明实体）与 **流光轮廓**（驱动 `LocalCouiContourGlowEnabled` 与 `CouiMaterialSurface` 轮廓 shader）；按用户要求移除「动画模糊」开关。
+  - 新增 [GlowMaterialsSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/GlowMaterialsSettingsScreen.kt)，并在 [GeneralSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/GeneralSettingsScreen.kt)、[SettingsNavigationState.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/SettingsNavigationState.kt)、[SettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/SettingsScreen.kt)、[SettingsDetailActivityHost.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/SettingsDetailActivityHost.kt)、[AppNavigation.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/AppNavigation.kt) 与 [SettingsSearch.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/SettingsSearch.kt) 注册路由；按用户最终确认恢复使用从 E 盘 `E:\COUI\work\_sext_bp\app\UXDesign\UXDesign.apk` 反编译提取的 ColorOS 官方预览素材（[glow_material_stroke_on_light.webp](app/src/main/res/drawable-nodpi/glow_material_stroke_on_light.webp)、[glow_material_stroke_off_light.webp](app/src/main/res/drawable-nodpi/glow_material_stroke_off_light.webp)、[glow_material_stroke_on_dark.webp](app/src/main/res/drawable-nodpi/glow_material_stroke_on_dark.webp)、[glow_material_stroke_off_dark.webp](app/src/main/res/drawable-nodpi/glow_material_stroke_off_dark.webp)），按原生 `item_blurred_texture.xml`（`174.dp` + `ContentScale.Crop` + `Crossfade`）随浅深主题与「流光轮廓」开关切换。
+  - **修复关闭「视觉模糊」底栏黑框与课程卡片发黑**：[CouiFloatingSurfaces.kt](third_party/coui-kit/src/main/java/com/itos/coui/effect/CouiFloatingSurfaces.kt) 修复 `!materialSettings.blur` 时 `patch.layer` 绘制 `Color.Black` 且仍对 `destinationEffect` 执行 `SRC_OVER` 导致整块未裁剪矩形出现黑框的问题，改为直接写入 `opaqueFloatingColor(material)` 并通过 `opaqueFloatingMaterial(material)` / `ComposeBlendMode.SrcOver` / `floatingMaterialEffect(..., opaqueFill = true)` 仅在胶囊轮廓内绘制不透明实体底色；同步修复 [CourseGlassCard.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/ui/CourseGlassCard.kt) 与 [CouiMaterialSurface.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiMaterialSurface.kt) 在关闭「视觉模糊」后仍沿用 `#1F1F21` 黑底＋上淡下浓透明渐变导致课程卡上半部分发黑的问题，改为依据浅色壁纸/系统主题选取实体底色、均一填充课程色并匹配 `rememberCourseTextBackground` 文本对比度；[CouiMenuMaterial.kt](third_party/coui-kit/src/main/java/com/itos/coui/menu/CouiMenuMaterial.kt)、[CouiCapsuleButtonRenderer.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiCapsuleButtonRenderer.kt)、[GlassMiuixPopup.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt)、[SleepDownDialog.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/SleepDownDialog.kt) 与 [GlassSurfaces.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/ui/GlassSurfaces.kt) 保持不透明实体表现。
+- **润色设置页副标题与解释文案**（保留设置项命名、「适配器」、「取消」、「设为」）：
+  - 优化 [GeneralSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/GeneralSettingsScreen.kt)、[AiImportSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/AiImportSettingsScreen.kt)、[AutoUpdateSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/about/AutoUpdateSettingsScreen.kt)、[AutoRefreshScheduleUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/AutoRefreshScheduleUi.kt)、[ChatGptSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/ChatGptSettingsUi.kt)、[CourseQuietSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/CourseQuietSettingsUi.kt)、[DayAgentSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/DayAgentSettingsScreen.kt)、[ColorOSCourseSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/ColorOSCourseSettingsUi.kt)、[ExperimentalNotificationSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/experimental/ExperimentalNotificationSettingsUi.kt)、[ScheduleSettingsContentUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/ScheduleSettingsContentUi.kt)、[BackupRestoreSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/backup/BackupRestoreSettingsUi.kt)、[WebDavSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/backup/webdav/WebDavSettingsUi.kt) 与 [WidgetCustomizationUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/widget/WidgetCustomizationUi.kt) 中的长句与生硬表达。
+- **验证与安装**：
+  - `py -3 scripts/check_architecture.py`（695 个生产文件，0 违规）、`git diff --check`、以及 `:app:testGithubDebugUnitTest`（最新改动后 `GlowMaterialsSettingsTest` 4/4 全过，此前 `platform.coloros.*` 11 类共 40 项已过）通过。
+  - 最新完整签名 `assembleGithubRelease` 通过（含 R8、`lintVitalGithubRelease`、资源压缩与签名，耗时 `9m36s`），产出 [app-github-release.apk](app/build/outputs/apk/github/release/app-github-release.apk)（`9,983,163` 字节，SHA-256 `63ed44517f7d638e58205144e583c9c7ad2627b68b0994108843c875e9acc73b`）。22:09 经 Android SDK ADB `37.0.1`（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`5038` USB 通道）覆盖安装至 `PLJ110`（`3B15AE023YL00000`，Android `17` / API `37`）返回 `Success`，设备 `base.apk` 哈希一致，版本 `2.0.4` / `40`，`firstInstallTime` 保留，未主动启动；待真机验收官方预览图与关闭模糊后的周视图课程卡实体配色。当前分支 `codex/coui-kit-alpha21-upgrade`，未推送远端。
+
+## 2026-11-30 非 3+1 底栏死代码清理、全局文案优化与模拟器安装
+
+- **清理非 3+1 底栏死代码**：移除 [HomeDockTabs.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/HomeDockTabs.kt) 中废弃的 `parallel: Boolean` 分支及双页签模式（`"课程"` / `"设置"`），[ParallelHomeDock.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/ParallelHomeDock.kt) 直接调用固定三页签版本；将 [ScheduleAppUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt#L790) 中 `parallelPhoneNavigation` 统一为 `!homeAdaptiveMetrics.isLargeScreen`。
+- **术语统一与 P0 错位修复**（按用户口径保留 `"适配器"`、`"取消"` 与 `"设为"`）：
+  - 统一使用 **`AI 助理`**（[FeedbackEditor.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/feedback/FeedbackEditor.kt)、[TodayAgentHost.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/TodayAgentHost.kt)、[HomeAssistantHost.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/HomeAssistantHost.kt)、[strings.xml](app/src/main/res/values/strings.xml)）、**`API Key`**（[DayAgentCard.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentCard.kt)、[DayAgentPresentation.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentPresentation.kt)、[DayAgentConversationDialog.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentConversationDialog.kt)、[AiEduImportProgressUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/progress/AiEduImportProgressUi.kt)）、**`深色模式` / `浅色模式`**（[SettingsThemeModeUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/SettingsThemeModeUi.kt)、[AboutSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/about/AboutSettingsScreen.kt)）及 `"课间休息"` / `"上课中"` / `"今日已结课"`。
+  - 重命名设置项与档位：[GeneralSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/GeneralSettingsScreen.kt) 将 `"视效模式"` 改为 `"视觉风格"`、`"材质分级"`（`"质感 / 性能 / 超级性能"`）改为 `"视效档位"`（`"质感优先 / 均衡 / 流畅优先"`）、`"视效设置"` 改为 `"液态玻璃调节"`，并同步 [SettingsNavigationState.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/SettingsNavigationState.kt)、[SettingsSearch.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/SettingsSearch.kt)、[VisualEffectsSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/VisualEffectsSettingsScreen.kt)、[PersonalizePanel.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/personalization/PersonalizePanel.kt) 与 [WebDavSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/backup/webdav/WebDavSettingsUi.kt)。
+  - 修复错位与命名冲突：`SettingsPage.ScheduleManager` 标题改为 `"多课表管理"`；`VisualEffectsSettingsScreen` 滑块说明移除 iOS「清透/着色」直译；[ExperimentalNotificationSettingsUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/experimental/ExperimentalNotificationSettingsUi.kt#L104) `restoring` 状态改为 `"正在恢复授权状态…"`；[WidgetCustomizationUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/widget/WidgetCustomizationUi.kt#L149) 移除小米弹窗中无关的 ColorOS 组件提示；[ColorOsAboutSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/about/ColorOsAboutSettingsScreen.kt#L115) 改为 `"使用许可"`；[FeedbackScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/feedback/FeedbackScreen.kt#L121-L122) 筛选标签与状态统一为 `"已发布"` / `"暂不采纳"`；三点菜单无障碍标签（[AppTopBar.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/AppTopBar.kt)、[HomeChromeButtons.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/chrome/HomeChromeButtons.kt)、[ScheduleAppUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt)）改为 `"更多菜单"`；修正 `"上划"` 错别字与恢复提示多余空格。
+- **精简大段说明文案**：收敛通用设置、课程提醒、自动勿扰、当前课表、作息、自动刷新、AI 设置、ChatGPT、AI 助理设置、导入与高清识屏、课程管理与编辑、备份/WebDAV、软件更新弹窗及首页每日免费 AI / 协议 / 调休弹窗的长句说明，并同步更新 [FreeAiQuotaTest.kt](app/src/test/java/com/xiaomanjun/sleepdownschedule/data/ai/FreeAiQuotaTest.kt) 与 [SettingsHomeVisualTest.kt](app/src/test/java/com/xiaomanjun/sleepdownschedule/feature/settings/SettingsHomeVisualTest.kt)。
+- **验证与安装**：
+  - `py -3 scripts/check_architecture.py`（693 个生产文件，0 违规）、`git diff --check`、`compileGithubReleaseKotlin` 与 `:app:testGithubDebugUnitTest`（11 个测试类共 74 项：0 失败、0 错误、0 跳过）全部通过。
+  - 完整签名 `assembleGithubRelease` 通过（`4m54s`），产出 [app-github-release.apk](app/build/outputs/apk/github/release/app-github-release.apk)（`9,078,779` 字节，SHA-256 `eaae186c649708ee75a50b89d58e7338bd80107ba4552ce01d2d5922587e6f8d`）；经 Android SDK ADB `37.0.1`（`5037` 端口）覆盖安装至模拟器 `emulator-5554`（`sdk_gphone64_x86_64`，Android `16` / API `36`）返回 `Success`，设备 `base.apk` 哈希一致，版本 `2.0.4` / `40`，未主动启动。当前分支 `codex/coui-kit-alpha21-upgrade`，未推送远端。
+
+## 2026-11-29 AI 教务适配器自动上传开关与自有接口保存询问弹窗
+
+- 在 AI 设置（[AiImportSettingsScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/AiImportSettingsScreen.kt)、[AiImportSettingsStore.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportSettingsStore.kt)、[BackupAiPreferences.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/model/backup/BackupAiPreferences.kt)）新增「教务适配共享 → 在 AI 导入课表后自动上传适配器」开关（默认开启，并兼容 `BackupFormatV1`）：
+  - 关闭时弹出提示说明免费额度成本由开发者承担、依托共享适配脚本维持，关闭后不能使用每日免费 AI 额度，并自动将当前 `dailyFree` 重置为 `none`；同时在 [ManagedAiRemoteConfig.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/ManagedAiRemoteConfig.kt)、[ManagedAiFailover.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/ManagedAiFailover.kt)、[AiRuntimePicker.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiRuntimePicker.kt) 与服务商切换入口阻断 `dailyFree`；弹窗内确认「开启并启用免费 AI」会立即持久化 `dailyFree` 与开启状态。
+- 区分免费额度与用户自有接口的教务脚本处理（[AiEduScriptSaving.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiEduScriptSaving.kt)、[AiEduWorkspace.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiEduWorkspace.kt)、[AiEduScriptUploader.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiEduScriptUploader.kt)、[ConfirmScheduleUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/ConfirmScheduleUi.kt)、[ScheduleAppUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt)、[AiEduImportProgressUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/progress/AiEduImportProgressUi.kt)）：
+  - 使用「每日免费 AI」导入并保存课表后，沿用自动保存至本地并后台上传；
+  - 使用自有 API / ChatGPT 导入并保存课表后，不再后台静默上传，而是在导入过渡与新课表快速设置完成后弹出独立弹窗 `OwnApiEduScriptSaveDialog`，提供「保存本地」「保存并上传」「不保存」三个选项。
+- 最终修改后已通过 `py -3 scripts/check_architecture.py`（693 个生产文件，0 违规）、`git diff --check`、`compileGithubReleaseKotlin`（`BUILD SUCCESSFUL`），以及 `:app:testGithubDebugUnitTest` 共 5 类 41 项定向测试（`DualEduRepoAndScriptUploadTest` 9 项、`AiAutoUploadSettingUiTest` 2 项、`CouiMigrationUiTest`、`AiImportConversationPreviewUiTest`、`ChatGptSettingsStoreTest` 全部通过）。
+- 完整签名正式构建 `assembleGithubRelease` 通过（含 R8、资源压缩、`lintVitalGithubRelease` 与签名，耗时 `4m39s`），产出 [app-github-release.apk](app/build/outputs/apk/github/release/app-github-release.apk)（`9,078,743` 字节，SHA-256 `72f4cbccf8e89b35c58d36aefc505c98ebeecf3827042ca22e4675caf2ab7be2`）。23:25 经 Android SDK ADB `37.0.1`（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`5037` 端口，客户端与服务端一致）覆盖安装至模拟器 `emulator-5554`（`sdk_gphone64_x86_64`，Android `16` / API `36`）返回 `Success`，设备 `base.apk` 哈希与本地一致，版本 `2.0.4` / `40`，未主动启动。当前分支 `codex/coui-kit-alpha21-upgrade`，未推送远端。
+
+## 2026-11-29 后台教务脚本审核入库与 Issue #112 回应
+
+- 通过阿里云只读查询线上 `edu_scripts` 表全部 25 条记录（未读取或输出 `device_id`），完成拾光规范审查：确认无硬编码个人学号、密码、Cookie 或个人课表数据；排除已收录的西南大学（`SWU`）、河南牧业经济学院（`HNMY`）及同校重复上传（`xjavtu.edu.cn` 5 条合并取最优、韩山师范学院 2 条取 `#18`、浙江经济职业技术学院 2 条取 `#5`）。
+- 保留各校已验证的解析逻辑与作息时间表，按拾光规范与 `edu-ai-dock` 规则修复桥调用、取消中断（`null`/`-1`）、`saveCourseConfig` 协议字段名（`semesterStartDate` / `semesterTotalWeeks`）、`HH:mm` 零填充、保存顺序（课程 → 配置 → 作息 → `notifyTaskCompletion`）、入口 URL（如新疆农业职业技术大学改用 `https://jxgl.xjavtu.edu.cn/jw-base/`）及单双周解析，新增 17 所学校（`AHCME`、`CDUT`、`CQJY`、`CQUPT`、`CSUFT`、`FOSU`、`GXLVTC`、`HSTC`、`HSXY`、`IMTCME`、`JHUN`、`JIT`、`SUES`、`WFU`、`WUHUES`、`XJAVTU`、`ZJTIE`），沿用原 `SLEEPDOWN_AI_<uuid>` 作为 `adapter_id`、维护者「SleepDown课程表AI」。
+- 17 份 JS 均通过 `node --check`，83 所学校索引与 YAML/脚本引用校验通过；推送 `HaoZai000/edu-ai-dock` `main` 提交 [908da63](https://github.com/HaoZai000/edu-ai-dock/commit/908da6398fc2a1238bada44968a4209dde7e2c90)，GitHub Actions `build-index`（run `46240487378`）成功，GitHub 与 Gitee 镜像的 `index/school_index.json` 均已回读到 `2026-11-29T07:59:53Z` 版本（共 83 所学校，17 所新校全部收录）。未重新运行各校登录实测。
+- 在 GitHub Issue [#112](https://github.com/xiaomanjun233/SleepDown-Schedule/issues/112#issuecomment-7251672399) 回复说明自动上传适配脚本的初衷、客户端/服务端实际字段与裁剪脱敏边界，并回应提供「仅保存本地课表、跳过上传」可选项与补充隐私政策说明的建议。当前 Android 主仓未修改代码，未打包安装。
+
+## 2026-11-27 课程确认文案与星期修改范围
+
+- 首页删除课程弹窗改为简短的课程名和本次日期，删除整门课程时保留明确的全部排课提示。应用修改弹窗显示课程名和选中的星期，删除逐周日期明细。
+- 首页课程编辑可在多选星期后选择「仅本周」或「应用全部」。仅本周在同一数据库事务内替换源周的课程，写入所选星期，保留其他周次和不同课程的重叠。选择单一不同目标周时沿用原有的单次移动语义。
+- Release Kotlin 编译及课程编辑、单次移动与 Room 回归共 27 项通过。当前修改未重新打包安装。
+
+## 2026-11-27 18:07 签名包覆盖安装
+
+- 用户要求打包安装。当前工作树的 `assembleGithubRelease` 通过（4m48s），含 R8、`lintVital`、资源压缩及签名。签名 APK 为 `app/build/outputs/apk/github/release/app-github-release.apk`，版本 2.0.4 / 40，9,078,743 字节，SHA-256 `62ADA334318505F40BA4A1B2E5E93149A2038AE5534B1DCCF0FDE86323396A0C`，V2 签名核验通过。
+- 18:07:15 经 Android SDK ADB 37.0.1 客户端及服务端、5038 USB 通道覆盖安装到 `PLJ110`（`3B15AE023YL00000`，OPPO / Android 17 / API 37，用户 0），返回 `Success`。设备 `base.apk` 哈希与本地一致，首次安装时间保留。未主动启动；小米超级岛的系统渲染待小米设备验收。
+
+## 2026-11-27 公开处理反馈与小米超级岛睡前提醒修复
+
+- 用户授权公开并处理本轮 10 条待处理反馈及回复。已按审核结论公开前 9 条并回读匿名接口：现有液态玻璃、已有作息编辑和 DeepSeek 余额不足 3 条按完成归档（后台显示「已发布」），自定义字体、课前提醒延迟、切周掉帧、弹页卡顿、下拉助手闪退、小组件切主题过亮 6 条设为「暂不采纳」。后台通过既有云运维通道按记录及编辑版本校验后事务写入，已有系统审计记录；回复写入提交者详情。学校导入反馈原已公开且仍在评估中。
+- 小米超级岛睡前提醒将第一门课的名称和实际教室分别写入提醒数据。超级岛正文显示第一门课和开始时间，地点栏只显示教室，无教室时隐藏。旧闹钟仍可显示原摘要，排程签名更新会重新生成已有提醒。
+- 用户最终指定睡前提醒的文字胶囊右侧显示第一节课的开始时间，例如「08:00开始」。胶囊复用提醒中按作息计算的时间，展开卡显示第一节课的名称和地点。该修改通过 Release Kotlin 编译及 11 项定向测试。
+- Release Kotlin 编译及提醒、负载兼容、小米超级岛共 5 类 40 项定向测试通过，0 失败或跳过。超级岛反馈已公开、回复并标为「待发布」。未安装、发布应用或部署后端。
+
+## 2026-11-27 后台待处理反馈核查
+
+- 逐条核对 10 条待处理反馈与 1 条评估中反馈。已复现小米超级岛睡前提醒的发送数据问题：第一门课的摘要被重复放进「地点」栏，包含课名。2.0.4 的相关排程与超级岛源码与本轮验证版本一致。
+- 课前通知默认提前 10 分钟，定向测试验证普通通知与实时活动均按实际作息排定课前触发。精确闹钟权限缺失时会回退到非精确调度，反馈设备的权限、提醒模式及实际送达时间未取得。DeepSeek 返回的 402 是余额不足。
+- 2.0.4 保留液态玻璃视效切换、作息管理和节次编辑，个性化支持课程卡片字号，未提供应用内字体选择。新疆农业职业技术大学反馈中的公开页面返回 HTTP 200，拾光和 AI 教务线上索引的 GitHub、Gitee 两份均无该校专用适配；登录后的导入未复验。
+- 两条 ADB 通道及 mDNS 均无设备。历史采样有切周长帧，本轮未取得 2.0.3 与 2.0.4 的同机对照。页面弹出卡顿、下拉助手闪退、小组件切主题时偶发过亮仍待对应设备或日志。小组件跟随系统主题的定向测试通过。
+- GitHub Debug 共运行 12 类 56 项定向测试，0 失败、错误、跳过。其中 1 项为临时复现，从实际睡前闹钟读取负载并验证超级岛的错误字段，验证后移除。此次只调查，未修改功能或后台反馈状态。
+
+## 2026-11-27 重叠课程展开与后台反馈盘点
+
+- 在 `codex/coui-kit-alpha21-upgrade` 上修复周视图重叠预览。预览沿同一天内相交的时段收集整组课程，首尾相接的课程仍分开。周视图拖入动效继续按落点的直接交叠关系判断。
+- 展开两至三门时按可用宽度排下整组课程，窄卡缩减内边距。更多课程可横向滚动，右侧滚动边界延伸到窗口边缘，末尾仍留出安全间距。
+- 只读核对线上反馈，有 10 条待处理、1 条评估中。已向用户汇报，等用户决定是否处理其他反馈。
+- `compileGithubReleaseKotlin` 与 GitHub Debug 的 `ScheduleOverlapMotionTest`（8 项）、`WeekEditMotionTest`（16 项）通过，0 失败或跳过。待实机验收右侧滚动边界和窄屏排版。
+
+## 2026-11-26 续：反馈无限滚动与公开回复、今日助手传图卡死修复、Agent 统一选择复制与撤回重发
+
+- 当前分支 `codex/coui-kit-alpha21-upgrade`（基于 `3ca17a2b`，未推送远端；Android 主仓改动手头未单独提交，可随本轮验收后提交）：
+  - **问题反馈无限下滑、进度优先排序与公开开发者回复**：
+    - 客户端 [FeedbackScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/feedback/FeedbackScreen.kt)、[FeedbackDetailScreen.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/feedback/FeedbackDetailScreen.kt)、[FeedbackClient.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/feedback/FeedbackClient.kt)：移除「上一页 / 刷新 / 下一页」分页按钮，改为列表近底部自动追加加载的无限下滑，并按 `id` 去重与安全终止；列表与详情对所有用户展示开发者回复（`note`），`contact` 与删除仍仅提交者可见；列表卡新增两行开发者回复预览；客户端同步按状态进度（`待发布 → 开发中 → 已排期 → 评估中 → 已收到 → 已发布 → 暂不采纳 → 重复反馈`）及 `createdAt` 倒序兜底排序。
+    - 私有后端本地同步修改（**未纳入主仓 Git**）：更新 `SleepDown-Server/internal/repository/feedback.go`（`feedbackRoadmapColumns` 公开 `note` 并保留 `contact` 为空、`FeedbackItems` 与 `mine` 统一按进度 rank + `created_at DESC, id DESC` 排序）、`SleepDown-Server/web/admin/src/FeedbackWorkspace.vue` 与 `SleepDown-Server/internal/api/feedback_test.go`。注：当前 Windows 宿主机未安装 `go` 工具链，服务端测试尚未在本机执行，且线上生效需在构建并部署 `SleepDown-Server` 后生效。
+  - **今日助手发图卡住修复（小米 MiMo 等第三方视觉模型）**：
+    - 图片预处理：[AiFilePreprocessing.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiFilePreprocessing.kt) 新增 `encodeAgentImageAttachment` 并升级 `compressAiImportImage`（读取 EXIF 方向、透明图垫白底、长边限制 `1800px`、超 `1.5 MB` 渐进降质输出标准 `image/jpeg`），[DayAgentConversationDialog.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentConversationDialog.kt) 选图时在 IO 线程压缩并支持纯图片直接发送。
+    - 传输与多模态协议：[AiTransport.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiTransport.kt)（SSE 禁用 gzip 避免网关缓冲）、[AiHttp.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiHttp.kt)（`setFixedLengthStreamingMode`、`aiRequestEndpointStyle` 优先按路径识别与 `ensureStreamEnabled` 前缀快路避免大图请求体重复 JSON 序列化、`ChatCompletionSseAccumulator` 使用 `agentTextFromJson`）、[DayAgentChatTransport.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentChatTransport.kt)、[AgentOpenAiResponses.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentOpenAiResponses.kt)（仅官方 OpenAI/ChatGPT 发送 `"detail": "high"`，MiMo 补充 `max_completion_tokens` / `max_output_tokens`，仅当存在可读文本时才暴露 `READ_IMPORT_MATERIAL`，取消非 strict Chat 工具上的 `"strict": false`）、[AiTaskWorkspace.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiTaskWorkspace.kt)、[AiMaterialWorkspace.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiMaterialWorkspace.kt)、[DayAgentService.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentService.kt)（规范化 MiMo/DeepSeek 配置、`appendAgentSystemInstruction` 保证所有 `system` 消息位于对话前缀、折叠多模态图注避免连续 `user` 消息）与 [DayAgentBackground.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/background/DayAgentBackground.kt)（实时报告上传图片/等待/接收状态）。
+  - **今日助手与 AI 导入统一「选择复制」与「撤回重发」**：
+    - 新增公共组件 [AgentMessageActions.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentMessageActions.kt)（气泡下方精致的复制＋撤回重发图标栏），[AgentMarkdown.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentMarkdown.kt) 非流式正文启用 `SelectionContainer` 自由划选。
+    - 今日助手／首页下拉助手：[ScheduleDaos.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/data/local/ScheduleDaos.kt) 新增会话查询与按 ID 批量删除，[DayAgentService.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentService.kt) 新增 `DayAgentRepository.recallMessage`（先将本地图片附件读回内存再删库并清理孤立文件），[DayAgentConversationDialog.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentConversationDialog.kt) 支持选中复制、单点复制与撤回至输入框编辑重发。
+    - AI 导入／AI 教务导入／导入历史：[AiEduImportProgressSession.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiEduImportProgressSession.kt) 新增 `rollbackAiImportToTurn`，[AiImportTaskManager.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportTaskManager.kt) 新增 `recallToTurn` / `restartInitialImport` 并在完成首轮后保留可重发初始请求信息，[AiEduImportProgressUi.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/progress/AiEduImportProgressUi.kt) 与 [AiImportTranscript.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/progress/AiImportTranscript.kt) 统一接入 `SelectionContainer` 与操作栏。
+  - **本轮验证与安装**：
+    - Android 定向单元与 UI 测试全部通过：`FeedbackUiTest`、`AgentTaskLoopTest`、`AgentMultipleAttachmentsTest`、`AgentImportSourceImagesTest`、`DayAgentImageAndRecallTest`、`AiManagedProtocolRegressionTest`、`AiProviderRequestNormalizationTest`、`AiImportConversationPreviewUiTest`、`AiImportRecallActionTest`。
+    - 完整签名正式构建 `assembleGithubRelease` 通过（含 R8、资源压缩、`lintVitalGithubRelease` 与签名），产出 [app-github-release.apk](app/build/outputs/apk/github/release/app-github-release.apk)（`9,062,359` 字节，SHA-256 `6E37A61BBE94FC91624B8D2B6C558EE62DEC0C8B294D89198779ECA5A32FBA99`）。
+    - 23:31 经 Android SDK ADB（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`5038` USB 通道）覆盖安装至 `PLJ110`（`3B15AE023YL00000`，Android `17` / API `37`）返回 `Success`，设备 `base.apk` 哈希回读一致（`6e37a61b…`），版本 `2.0.4` / `40`，`firstInstallTime` 保留，未主动启动；待实机验收交互细节。
+
+## 2026-11-26 COUI-Kit v0.0.1-alpha21 升级、Miuix Popup 跟手光与 ShapeProvider 修复
+
+- 21:56 真机复测跟进修复（提交待记 / 本分支 `codex/coui-kit-alpha21-upgrade`）：
+  - **首页底栏首帧右下角「+」错乱**（对照 `PLJ110` 截图 `Screenshot_2026-11-26-21-16-29-83…jpg`）：`CouiHomeDockChrome.kt` 中 `AndroidView(plusView)` 先于 `CouiDockBar` 绘制，首帧 `LiveTransitionSourceView.cropLeft` 为 `0f`，且从 `drawWithContent` 调用 `View.invalidate()` 在首帧被吞掉，导致右下角槽位短暂绘入底栏最左端 `[今日]` 像素。现于 [LiveTransitionSourceView.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/transition/LiveTransitionSourceView.kt) 增加 `initialCropLeft` 并在 `updateCrop` 补充 `postInvalidateOnAnimation()`，同时在 [CouiHomeDockChrome.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/CouiHomeDockChrome.kt) 的 `AndroidView.update` 与 `CouiDockBar.onSizeChanged` 布局阶段提前同步 `expectedCropLeft`。
+  - **教务页搜索框丢采样**：`alpha21` 从 [SearchBar.kt](third_party/coui-kit/src/main/java/com/itos/coui/search/SearchBar.kt) 移除 `blurRadius = 20f`，导致教务选校页底部独立使用（`LocalCouiToolbarBackdrop.current == null`）的搜索框落入 `blurRadius = 0f`；在 [CouiSearchBarDefaults.kt](third_party/coui-kit/src/main/java/com/itos/coui/search/CouiSearchBarDefaults.kt) 新增 `standaloneBlurRadius = 20f`，无顶栏背景源时恢复 `20f` 模糊半径（设置顶栏内保持 `0f`）。
+  - **软件更新页右上角菜单丢采样**：[GlowMenus.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/GlowMenus.kt) 此前将 `ProvideCouiMenuBackdrop(isolateContent = false, enabled = false)` 误改为 `ProvideCouiMenuBackdrop(null)`，清空了 `SoftwareUpdateMenu` 的窗口采样源；现移除该清空包装，保留 `containerColor` 作为无采样源时的纯色兜底。
+  - **Miuix Popup 跟手形变与展开提示图标统一**：在 [GlassMiuixPopup.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt) 为 `rememberMiuixListPopupStyle` 接入 `rememberCouiTouchMotion` / `graphicsLayer` / `Modifier.couiTouchMotion`（非超级性能模式启用，冻结态保留回弹层，并在玻璃采样节点订阅形变状态与 `withTransformCompensation()`）；将 [CouiSettingsPopup.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/CouiSettingsPopup.kt) 的 `CouiIcons.Popup` 以及 `miuix-local`（[ListPopup.kt](miuix-local/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/ListPopup.kt)、[Dropdown.kt](miuix-local/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/Dropdown.kt)、[MorphHeaderRow.kt](miuix-local/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/MorphHeaderRow.kt)、[OverlayDropdownPreference.kt](miuix-local/miuix-preference/src/commonMain/kotlin/top/yukonga/miuix/kmp/preference/OverlayDropdownPreference.kt)）的 Popup 展开指示统一替换为 COUI 细线 `CouiIcons.Popup`（`14x24.dp`）及淡色 tint（深色 `0x4DFFFFFF` / 浅色 `0x42000000`）。
+  - **跟进验证与安装**：`:sleepdown-coui:lint`、`CouiMigrationUiTest`（16/16）、`AboutSettingsUiTest`（2/2）、`GlowSystemMenusTest`（6/6）与完整 `assembleGithubRelease` 均通过，产出 [app-github-release.apk](app/build/outputs/apk/github/release/app-github-release.apk)（`9,045,975` 字节，SHA-256 `5C7C69FDB3F5935AEBA2EB0A77D1F775D8B531D6B50BA273EC4BC7801414D47A`）；21:56 经 Android SDK ADB `37.0.1`（`5038` USB 通道）覆盖安装至 `PLJ110`（`3B15AE023YL00000`，Android `17` / API `37`）返回 `Success`，设备 `base.apk` 哈希回读一致（`5c7c69fd…`），版本 `2.0.4` / `40`，`firstInstallTime` 保留，未主动启动；未推送远端。
+
+- 在独立分支 `codex/coui-kit-alpha21-upgrade`（基于 `720bbda3`）完成 `third_party/coui-kit`（`:sleepdown-coui`）从上游 `34638009` + 本地 `codex/modal-bottom-sheet` 升级至 `ItosEO/COUI-Kit v0.0.1-alpha21`（`2afd97d41538c8a9ae52af52a4d73df19c154927`），提交 `5de8ad56`，并更新 `third_party/coui-kit/SLEEPDOWN_INTEGRATION.md`。
+- 工具链与 SDK（仅安装在 D 盘 `D:\Android studio\AndroidSDK`，C 盘零写入）：安装 `platforms;android-37.2`；[gradle.properties](gradle.properties) 设置 `android.suppressUnsupportedCompileSdk=37,37.2`，[app/build.gradle.kts](app/build.gradle.kts)、[benchmark/build.gradle.kts](benchmark/build.gradle.kts) 与 [third_party/coui-kit/build.gradle.kts](third_party/coui-kit/build.gradle.kts) 升级 `compileSdk` 至 `37.2`、Compose `1.13.0`、Material3 `1.5.0`、`core-ktx 1.19.1`、`lifecycle 2.10.0`。
+- BottomSheet 与破坏性 API 迁移：删除 `ModalBottomSheet.kt`，将 `PeriodSchemeEditorUi.kt`、`ScheduleRoutinesUi.kt`、`FeedbackScreen.kt`、`AutoRefreshReviewUi.kt` 全部迁至 `BottomSheet`；同步完成 `CouiTextKind`、`ChipTabRow`、`TopAppBar`、`CouiScaleVisibility` 与 `CouiBackdrop.setIsolateWhenIdle` / `minSdk = 26` API 守卫适配。
+- Miuix Popup 跟手光切换与深色弱化：[GlassMiuixPopup.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt) 的 `rememberMiuixListPopupStyle` 将 Kyant `InteractiveHighlight` 替换为 COUI `rememberCouiSpotlight(SpotlightPreset.TranslucentLarge1, ...)`；深色菜单跟手光强度下调至 [GlowMenus.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/GlowMenus.kt) & [GlassMiuixPopup.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/GlassMiuixPopup.kt) `0.22f`、[CouiMaterialSurface.kt](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiMaterialSurface.kt) `0.35f`。
+- 根因修复 `PeriodSchemeEditorLiquidGlassUiTest`（SDK 35）`performScrollTo()` 死循环与 `CouiMigrationUiTest`：`ShapeProvider.kt` 原在 `DrawBackdropNode.layoutLayerBlock` 内使用 `derivedStateOf`，Compose `1.13.0` 首次求值会触发 `Snapshot.notifyObjectsInitialized()` 冲刷待定 `SnapshotStateObserver` 回调并重入 `BottomSheet` 的 `NodeCoordinator.updateLayerParameters()`，污染静态单例 `graphicsLayerScope` 并将首个 `LiquidButton` 平移 `471px`。[ShapeProvider.kt](third-party/kyant-backdrop/src/commonMain/kotlin/com/kyant/backdrop/internal/ShapeProvider.kt) 已改用 `Snapshot.observe` 显式追踪 `State<*>` 依赖，[DynamicOutlineCacheTest.kt](third-party/kyant-backdrop/src/commonTest/kotlin/com/kyant/backdrop/internal/DynamicOutlineCacheTest.kt) 新增无全局快照冲刷与缓存外层观察回归；[CouiMigrationUiTest.kt](app/src/test/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/CouiMigrationUiTest.kt) 适配 `SettingsTimePickers` 简体中文 `LocalResources` 环境。
+- 验证与构建结果：
+  - 最后一次源码修改（`ShapeProvider.kt`）之后通过：`:kyant-backdrop:testAndroidHostTest`（`DynamicOutlineCacheTest` 3/3）、`GlassShapeInvalidationTest`（1/1）、`PeriodSchemeEditorLiquidGlassUiTest`（3/3：SDK 26 LiquidGlass、SDK 35 LiquidGlass、SDK 35 ColorOsGlow，无挂起），以及完整 `assembleGithubRelease`（含 R8、资源压缩、`lintVitalGithubRelease` 与签名），产出 [app-github-release.apk](app/build/outputs/apk/github/release/app-github-release.apk)（`9,045,975` 字节，SHA-256 `3FA6BEAAF2582F3781E9D0B733450C04215B86CE31A55A4D87CF8C6392EA0E19`）。
+  - 本轮此前（`ShapeProvider.kt` 修改前）已通过：`:sleepdown-coui:lint`、`:sleepdown-coui:testDebugUnitTest`、`CouiMigrationUiTest`（16/16）、`CouiSettingsCompatibilityTest`、`CouiSpotlightCompatibilityTest`、`GlowSystemMenusTest`、`AutoRefreshReviewUiTest`、`CouiControlMaterialRenderEffectTest`、`CouiValueControlsRouteTest`、`ColorOsDockCompositionTest`、`ControlDialogLifecycleTest`、`QuickScheduleSheetLifecycleTest`、`MaterialSourceTest`、`SettingsHomeVisualTest`。
+- ADB 安装状态：21:13 经 Android SDK ADB `37.0.1`（`D:\Android studio\AndroidSDK\platform-tools\adb.exe`，`5038` USB 通道，服务端同为 SDK `37.0.1`；`mDNS` 与 `5037` OPPO Connect `36.0.1` 均无设备）覆盖安装 [app-github-release.apk](app/build/outputs/apk/github/release/app-github-release.apk) 至 `PLJ110`（`3B15AE023YL00000`，Android `17` / API `37`）并返回 `Success`；设备 `base.apk` SHA-256（`3fa6beaa…`）与本地包一致，版本 `2.0.4` / `40`，`lastUpdateTime=2026-11-26 21:13:28`，`firstInstallTime`（`2026-08-16 01:20:27`）保留，未主动启动；未推送远端。
+
+## 2026-11-26 中山火炬职业技术学院教务适配
+
+- 按 `shiguang-edu-adapter` 实现新版正方教务适配 `ZSTP_01`。独立拾光工作目录 `tmp/shiguang-zstp-20261126`，以官方 `pending` 的 `cea486b` 为基线，本地分支 `codex/zstp-edu-adapter` 提交 `aba360e`，仅更新根索引并新增 `resources/ZSTP/adapters.yaml` 和 `zstp.js`。登录入口与[学院官网师生服务](https://www.zstp.edu.cn/ssfw.htm)一致。
+- 已登录验证学期选项、整学期 JSON、所选学期校历和校区作息接口。2026–2027 学年第 1 学期返回 26 条固定节次记录，按 `jcs` 取实际节次并去重后为 24 条。以课程、星期、周次与每节分解核对 280 项，缺少与多出均为 0。校历为 2026-08-31 起共 20 周，作息 10 节。另有 14 条仅标注周次的集中实践，脚本提示数量，不生成具体节次。
+- 真实会话下模拟 v2 Bridge 验证完整提交顺序，以及取消学期、空学期、作息保存被拒。无会话时提示重新登录，未提交课程。JavaScript 语法、官方 YAML Schema 和完整 v2 索引构建及回读通过。未执行 Android 预览或保存。
+- 用户要求「上传到我们的ai仓」后，已将同一脚本发布到共用 AI 教务仓库 `HaoZai000/edu-ai-dock` 的 `main`（[abf9302](https://github.com/HaoZai000/edu-ai-dock/commit/abf93029eb63ad609ae3654ba7a5e297b6ba6278)），登记为 `ZSTP_AI_01`，维护者为「SleepDown课程表AI」。本地按 AI 仓构建脚本验证 64 所学校索引。GitHub 与 Gitee 镜像均回读到 `2026-11-26T04:15:09Z` 版本及新条目，两端脚本 SHA-256 均与真实会话验证版一致。拾光上游仍是本地候选。
+- 用户反馈普通导入后，周视图左栏显示内置 12 节默认作息，卡片仍显示正确的校方时间。公开搜索未找到与当前学期匹配的校方作息表，已核对真实教务 `xskbcx_cxRjc` 返回的 10 节，第一节 08:30–09:15、第二节 09:20–10:05。复用脱敏数据在 `:app:testGithubDebugUnitTest` 验证 Bridge 到 Room 的新建、覆盖和首页监听，三项定向测试全部通过。刷新旧课表可复现左栏与卡片采用不同作息，但用户明确使用普通导入，手机预览节次数暂不可查，两条 ADB 通道均无设备，尚未定位该次普通导入异常。保留教务动态作息及现有发布版。
+- 按用户要求重新登录同一教务账号，使用 AI 仓线上同一 Git blob 的脚本在真实会话试跑。脚本提交的 10 节基准时段与独立读取的校区作息逐项一致。第 13 周（11 月 23–29 日）截图的 11 条固定节次与教务和脚本逐项吻合，无缺漏或多排。该周另有 7 条只注明周次的集中实践。截图差异限于客户端左侧时间轴，待核实真机实际启用的作息和周视图读到的状态。
+- 用户随后明确要求固定作息。适配器现直接提交核实过的 10 节作息，并继续按所选学期读取课程和校历。真实账号复测范围覆盖 24 条学期课程、第 13 周的全部 11 条固定节次及 10 节起止时间，确认适配脚本不请求作息接口。共用 AI 仓发布提交 [7635aa1](https://github.com/HaoZai000/edu-ai-dock/commit/7635aa127d1023046d086601a2aafb799e9a546f)，GitHub 与 Gitee 已回读同一脚本（SHA-256 `869a8822…`）。拾光本地候选同步至 `7cf2301`。固定版通过网页 Bridge 试跑，手机端周视图未复验。
+
 ## 2026-11-24 后端反馈处理、短口令日期兼容与外部 PR 审阅
 
 - 按用户指定将未处理列表第 1、2、3、5、6、10 条公开并标记为“暂不采纳”，填写对应回复；教务适配建议使用 AI 导入，无法进入教务页时提示部分学校可能要求内网，vivo 原子岛说明上架、厂商合作及无通用适配接口的限制。其余反馈状态未改。

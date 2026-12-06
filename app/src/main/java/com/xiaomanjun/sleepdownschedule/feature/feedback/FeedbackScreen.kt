@@ -34,15 +34,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -81,6 +83,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsArrowPreference
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsBasicComponent
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
 import androidx.compose.ui.draw.clip
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
@@ -115,19 +118,24 @@ private enum class FeedbackView(
     Mine("我的反馈", own = true),
     InProgress("开发中", status = FeedbackStatus.InProgress),
     PendingRelease("待发布", status = FeedbackStatus.PendingRelease),
-    Released("已完成", status = FeedbackStatus.Released),
-    Rejected("拒绝", status = FeedbackStatus.Rejected),
+    Released("已发布", status = FeedbackStatus.Released),
+    Rejected("暂不采纳", status = FeedbackStatus.Rejected),
 }
 
 private const val HiddenFeedbackCategories = "hidden_categories"
 private const val FeedbackCategoriesDescription = "选择展示的分类"
 private val FeedbackFabSize = 56.dp
 
-private sealed interface FeedbackList {
-    data object Loading : FeedbackList
-    data class Loaded(val page: FeedbackPage) : FeedbackList
-    data class Failed(val message: String) : FeedbackList
-}
+private data class FeedbackFeedState(
+    val items: List<FeedbackItem> = emptyList(),
+    val total: Int = 0,
+    val loadedPages: Int = 0,
+    val initialLoading: Boolean = true,
+    val loadingMore: Boolean = false,
+    val error: String? = null,
+    val loadMoreError: String? = null,
+    val hasMore: Boolean = false,
+)
 
 @Composable
 internal fun FeedbackScreen(
@@ -146,10 +154,11 @@ internal fun FeedbackScreen(
     onBack: (() -> Unit)? = null,
 ) {
     var view by rememberSaveable { mutableStateOf(FeedbackView.All) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
+    var feedGeneration by remember { mutableIntStateOf(0) }
+    var feed by remember { mutableStateOf(FeedbackFeedState()) }
     val selection = remember { CardDeletionSelection("选择反馈") }
     var launching by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -171,7 +180,6 @@ internal fun FeedbackScreen(
     fun setQuery(value: String) {
         if (query == value) return
         query = value
-        page = 0
     }
 
     fun changeSearch(expanded: Boolean) {
@@ -182,7 +190,6 @@ internal fun FeedbackScreen(
     fun select(next: FeedbackView) {
         if (view == next) return
         view = next
-        page = 0
     }
 
     fun toggleCategory(category: FeedbackView) {
@@ -197,27 +204,67 @@ internal fun FeedbackScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             changeSearch(false)
             if (FeedbackView.Mine in visibleCategories) view = FeedbackView.Mine else view = FeedbackView.All
-            page = 0
             refresh++
         }
     }
     BackHandler(enabled = searching && !selection.active) { changeSearch(false) }
     val term = query.trim()
-    val list by key(activeView, page, term, refresh) {
-        produceState<FeedbackList>(FeedbackList.Loading, client) {
-            if (term.isNotEmpty()) delay(280)
-            value = try {
-                FeedbackList.Loaded(client.list(activeView.own, page, term, activeView.kind, activeView.status))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                FeedbackList.Failed(feedbackError(error))
+    LaunchedEffect(activeView, term, refresh, client) {
+        val generation = ++feedGeneration
+        feed = FeedbackFeedState(initialLoading = true)
+        if (term.isNotEmpty()) delay(280)
+        try {
+            val first = client.list(activeView.own, 0, term, activeView.kind, activeView.status)
+            if (feedGeneration != generation) return@LaunchedEffect
+            val merged = first.items.distinctBy(FeedbackItem::id).sortedWith(FeedbackProgressTimeComparator)
+            feed = FeedbackFeedState(
+                items = merged,
+                total = first.total,
+                loadedPages = 1,
+                initialLoading = false,
+                hasMore = first.items.isNotEmpty() && merged.size < first.total,
+            )
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            if (feedGeneration == generation) {
+                feed = FeedbackFeedState(initialLoading = false, error = feedbackError(error))
             }
         }
     }
-    fun refreshAfterDeletion(count: Int) {
-        val remaining = (list as? FeedbackList.Loaded)?.page?.total?.minus(count)
-        if (page > 0 && remaining != null && remaining <= page * FeedbackClient.PageSize) page--
+    fun loadNextPage() {
+        if (feed.initialLoading || feed.loadingMore || !feed.hasMore) return
+        val generation = feedGeneration
+        val nextPage = feed.loadedPages
+        val requestView = activeView
+        val requestTerm = term
+        feed = feed.copy(loadingMore = true, loadMoreError = null)
+        scope.launch {
+            try {
+                val next = client.list(requestView.own, nextPage, requestTerm, requestView.kind, requestView.status)
+                if (feedGeneration != generation) return@launch
+                val merged = (feed.items + next.items).distinctBy(FeedbackItem::id)
+                    .sortedWith(FeedbackProgressTimeComparator)
+                val addedAny = merged.size > feed.items.size
+                val nextHasMore = addedAny && next.items.isNotEmpty() && merged.size < next.total
+                feed = feed.copy(
+                    items = merged,
+                    total = next.total,
+                    loadedPages = nextPage + 1,
+                    loadingMore = false,
+                    loadMoreError = null,
+                    hasMore = nextHasMore,
+                )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                if (feedGeneration == generation) {
+                    feed = feed.copy(loadingMore = false, loadMoreError = feedbackError(error))
+                }
+            }
+        }
+    }
+    fun refreshAfterDeletion(@Suppress("UNUSED_PARAMETER") count: Int) {
         refresh++
     }
     val details = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -242,8 +289,26 @@ internal fun FeedbackScreen(
         }
     }
 
-    val listState = key(activeView, page, term) { rememberLazyListState() }
-    val loadedItems = (list as? FeedbackList.Loaded)?.page?.items.orEmpty()
+    val listState = key(activeView, term) { rememberLazyListState() }
+    LaunchedEffect(listState, activeView, term, refresh, selection.active) {
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            Triple(lastVisible, layout.totalItemsCount, feed)
+        }.distinctUntilChanged().collect { (lastVisible, totalCount, current) ->
+            if (!selection.active &&
+                !current.initialLoading &&
+                current.hasMore &&
+                !current.loadingMore &&
+                current.loadMoreError == null &&
+                totalCount > 0 &&
+                lastVisible >= totalCount - 4
+            ) {
+                loadNextPage()
+            }
+        }
+    }
+    val loadedItems = feed.items
     val ownedItems = remember(loadedItems, activeView.own) {
         loadedItems.filter { activeView.own || it.owned }.associateBy(FeedbackItem::id)
     }
@@ -295,7 +360,7 @@ internal fun FeedbackScreen(
                         dark = dark,
                         leadingAction = categoryMenu,
                         selectedContentColor = accent,
-                        selectedTint = accent.copy(alpha = if (dark) 0.22f else 0.13f),
+                        selectedColor = accent.copy(alpha = if (dark) 0.22f else 0.13f),
                     )
                 } else {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -328,27 +393,25 @@ internal fun FeedbackScreen(
                 state = listState,
                 style = SleepDownSecondaryPageStyle.Content,
             ) {
-                when (val result = list) {
-                    FeedbackList.Loading -> item(key = "feedback-loading") {
+                when {
+                    feed.initialLoading -> item(key = "feedback-loading") {
                         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(26.dp))
                         }
                     }
-                    is FeedbackList.Failed -> item(key = "feedback-error") {
-                        FeedbackListMessage(result.message, "重试") { refresh++ }
+                    feed.error != null -> item(key = "feedback-error") {
+                        FeedbackListMessage(feed.error!!, "重试") { refresh++ }
                     }
-                    is FeedbackList.Loaded -> {
-                        if (result.page.items.isEmpty()) item(key = "feedback-empty") {
+                    else -> {
+                        if (feed.items.isEmpty()) item(key = "feedback-empty") {
                             val message = when {
                                 term.isNotEmpty() -> "未找到相关反馈"
                                 activeView == FeedbackView.All -> "暂无公开反馈"
                                 else -> "此分类暂无反馈"
                             }
-                            FeedbackListMessage(message, if (page > 0) "返回第一页" else "刷新") {
-                                if (page > 0) page = 0 else refresh++
-                            }
+                            FeedbackListMessage(message, "刷新") { refresh++ }
                         }
-                        items(result.page.items, key = { it.id }) { item ->
+                        items(feed.items, key = { it.id }) { item ->
                             val ownsItem = item.id in ownedItems
                             FeedbackRow(item, config, backdrop, dark, selection, ownsItem, enabled = !launching,
                                 onSelect = {
@@ -360,14 +423,25 @@ internal fun FeedbackScreen(
                                 openDetails(item.copy(owned = ownsItem), accent)
                             }
                         }
-                        if (!selection.active && (result.page.total > FeedbackClient.PageSize || page > 0)) item(key = "feedback-pagination") {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = { page-- }, enabled = page > 0) { Text("上一页") }
-                                TextButton(onClick = { refresh++ }) { Text("刷新") }
-                                TextButton(
-                                    onClick = { page++ },
-                                    enabled = (page + 1) * FeedbackClient.PageSize < result.page.total,
-                                ) { Text("下一页") }
+                        if (!selection.active && feed.items.isNotEmpty()) {
+                            when {
+                                feed.loadingMore -> item(key = "feedback-loading-more") {
+                                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(Modifier.size(22.dp))
+                                    }
+                                }
+                                feed.loadMoreError != null -> item(key = "feedback-load-more-error") {
+                                    FeedbackListMessage(feed.loadMoreError!!, "重试") { loadNextPage() }
+                                }
+                                !feed.hasMore -> item(key = "feedback-end") {
+                                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            "已加载全部 ${feed.items.size} 条反馈",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -487,7 +561,31 @@ private fun FeedbackRow(
                 SettingsArrowPreference(title = item.title, summary = summary,
                     endActions = { FeedbackStatusBadge(item, statusColor) })
             }
-            FeedbackProgress(item.stage, statusColor, dark, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp))
+            val reply = item.note.trim().replace(Regex("\\s+"), " ")
+            FeedbackProgress(
+                item.stage,
+                statusColor,
+                dark,
+                Modifier.padding(start = 20.dp, end = 20.dp, bottom = if (reply.isNotEmpty()) 10.dp else 16.dp),
+            )
+            if (reply.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
+                        .clip(RoundedRectangle(12.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.07f else 0.045f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        "开发者回复：$reply",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

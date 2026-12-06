@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.segmentbutton.CouiSegmentedControlDefaults
 import com.itos.coui.segmentbutton.SegmentedControl
 import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
@@ -64,7 +65,7 @@ internal fun CouiFormTabs(
 ) {
     val track = if (dark) CouiSegmentedControlDefaults.containerColor(true) else LightFormSegmentTrack
     if (Build.VERSION.SDK_INT >= 34) {
-        val material = if (backdrop != null && !AppMaterialPreferences.isSuperPerformance) {
+        val material = if (backdrop != null && LocalCouiMaterialEnabled.current && !AppMaterialPreferences.effectiveSuperPerformance) {
             rememberCouiGlassBackdrop(backdrop)
         } else null
         val lightTrackMaterial = remember {

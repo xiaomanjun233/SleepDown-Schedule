@@ -5,6 +5,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
+import com.xiaomanjun.sleepdownschedule.glass.GlassSourceDemand
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -14,8 +15,11 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.sleepDownPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalCenteredDialogRenderInRootScaffold
 import android.os.Build
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
@@ -25,16 +29,34 @@ import com.kyant.shapes.RoundedRectangle
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.shadow.ShadowContext
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -44,11 +66,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.zIndex
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.icons.CouiIcons
+import com.itos.coui.menu.CouiMenuDefaults
+import com.itos.coui.motion.CouiTouchMotion
+import com.itos.coui.motion.couiTouchMotion
+import com.itos.coui.motion.rememberCouiTouchMotion
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.withTransformCompensation
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
-import com.kyant.backdrop.catalog.components.liquidButtonVisualTransform
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -125,13 +152,26 @@ private class UpwardDropdownPositionProvider(
 }
 
 @Composable
+private fun rememberTransformCompensatedBackdrop(backdrop: Backdrop): Backdrop =
+    if (backdrop is LayerBackdrop) {
+        remember(backdrop) { backdrop.withTransformCompensation() }
+            .also { GlassSourceDemand.link(it, backdrop) }
+    } else backdrop
+
+@Composable
 private fun Modifier.miuixCascadingPopupSurface(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    blurRadius: Dp
+    blurRadius: Dp,
+    touchMotion: CouiTouchMotion? = null,
 ): Modifier {
     val dark = appUsesDarkTheme(config)
-    if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) {
+    val glowBlurDisabled = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesGlowMaterials &&
+        !com.itos.coui.theme.LocalCouiMaterialEnabled.current
+    if (glowBlurDisabled) {
+        return background(if (dark) Color(0xFF262628) else Color(0xFFF5F5F7))
+    }
+    if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) {
         // The popup host owns its rounded outline and border on every Android version.
         return background(com.xiaomanjun.sleepdownschedule.glass.flatControlColor(dark).copy(alpha = 0.90f))
     }
@@ -143,9 +183,9 @@ private fun Modifier.miuixCascadingPopupSurface(
     // rounded popup corners and reads as torn glass lines at the bottom corners.
     val lensHeight = 12.dp
     val lensAmount = 24.dp
-    // Match the Home menu's translucent material so the moving light is not buried in white.
-    val surfaceAlpha = if (dark) 0.40f else 0.28f
-    val surfaceColor = if (dark) Color(0xFF050505) else Color(0xFFF2F4F8)
+    // Match the Home menu's translucent material while keeping light popups crisp on white cards.
+    val surfaceAlpha = if (dark) 0.40f else 0.36f
+    val surfaceColor = if (dark) Color(0xFF050505) else Color(0xFFF6F8FC)
     val material = GlassMaterialSpec.popup(effectiveBlur).copy(
         lensHeight = lensHeight,
         lensAmount = lensAmount,
@@ -162,9 +202,7 @@ private fun Modifier.miuixCascadingPopupSurface(
         domain = GlassBackdropDomain.DialogBridge,
         materialRole = GlassMaterialRole.Popup
     )
-    val sampleBackdrop = remember(backdrop) {
-        if (backdrop is LayerBackdrop) backdrop.withTransformCompensation() else backdrop
-    }
+    val sampleBackdrop = rememberTransformCompensatedBackdrop(backdrop)
     return sleepDownGlassSurface(
         backdrop = sampleBackdrop,
         descriptor = descriptor,
@@ -197,6 +235,15 @@ private fun Modifier.miuixCascadingPopupSurface(
                 chromaticAberration = false
             )
         } },
+        onDrawBehind = if (touchMotion != null) {
+            {
+                // Subscribe the glass sample layer to ancestor graphicsLayer touch deformation.
+                touchMotion.scaleX.value
+                touchMotion.scaleY.value
+                touchMotion.translationX.value
+                touchMotion.translationY.value
+            }
+        } else null,
         onDrawSurface = {
             drawRect(surfaceColor.copy(alpha = surfaceAlpha))
         }
@@ -207,57 +254,125 @@ private fun Modifier.miuixCascadingPopupSurface(
 private fun rememberMiuixListPopupStyle(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    cornerRadius: Dp = 25.dp
+    cornerRadius: Dp = 25.dp,
+    expanded: Boolean = true,
 ): ListPopupVisualStyle {
-    val scope = rememberCoroutineScope()
     val dark = appUsesDarkTheme(config)
-    val radiusCapPx = with(LocalDensity.current) { 90.dp.toPx() }
-    val highlight = remember(scope, radiusCapPx, dark) {
-        InteractiveHighlight(scope, radius = { minOf(it.minDimension * 0.65f, radiusCapPx) },
-            ambientAlpha = if (dark) 0.08f else 0.025f,
-            spotAlpha = 0.20f, fallbackAlpha = 0.25f,
-            contrastHalo = if (dark) Color.Transparent else Color.Black.copy(alpha = 0.09f),
-            fadeOutAtReleasePosition = true)
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
+    val touchEnabled = !superPerformance && expanded
+    val touchMotion = rememberCouiTouchMotion(touchEnabled)
+    val touchTransform = if (superPerformance) Modifier else Modifier.graphicsLayer {
+        scaleX = touchMotion.scaleX.value
+        scaleY = touchMotion.scaleY.value
+        translationX = touchMotion.translationX.value
+        translationY = touchMotion.translationY.value
+        transformOrigin = TransformOrigin.Center
     }
-    // Kyant's observer does not consume input: Miuix continues to own selection and dismissal.
-    val visualInteraction = Modifier.liquidButtonVisualTransform(highlight)
-    val interaction = visualInteraction.then(highlight.gestureModifier)
+    val touchInput = if (superPerformance) Modifier else Modifier.couiTouchMotion(touchMotion, touchEnabled)
+    var surfaceCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
+    val (spotlightInput, drawSpotlight) = rememberCouiSpotlight(
+        interactive = !superPerformance,
+        preset = SpotlightPreset.TranslucentLarge1,
+        dark = dark,
+        intensity = if (dark) 0.22f else 0.85f,
+        blendMode = if (dark) BlendMode.Plus else BlendMode.Overlay,
+        diffuse = CouiMenuDefaults.spotlightDiffuse,
+        inputTarget = { _, _ -> surfaceCoordinates },
+    )
     val rim = remember(dark) {
-        BorderStroke(1.dp, Brush.verticalGradient(
-            0f to Color.White.copy(alpha = if (dark) 0.38f else 0.66f),
-            0.07f to Color.White.copy(alpha = 0.10f),
-            0.18f to Color.Transparent,
-            0.82f to Color.Transparent,
-            0.93f to Color.White.copy(alpha = 0.10f),
-            1f to Color.White.copy(alpha = if (dark) 0.38f else 0.66f)
-        ))
+        if (dark) {
+            BorderStroke(1.dp, Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.38f),
+                0.07f to Color.White.copy(alpha = 0.10f),
+                0.18f to Color.Transparent,
+                0.82f to Color.Transparent,
+                0.93f to Color.White.copy(alpha = 0.10f),
+                1f to Color.White.copy(alpha = 0.38f)
+            ))
+        } else {
+            // Subtle cool-neutral contour so light glass popups clearly separate from white cards.
+            BorderStroke(1.dp, Brush.verticalGradient(
+                0f to Color(0x180E1726),
+                0.18f to Color(0x120E1726),
+                0.82f to Color(0x140E1726),
+                1f to Color(0x1E0E1726)
+            ))
+        }
     }
+    val lightShadowAlpha = animateFloatAsState(
+        targetValue = if (!dark && expanded) 1f else 0f,
+        animationSpec = tween(durationMillis = if (expanded) 180 else 90),
+        label = "popup-light-soft-shadow"
+    )
+    // Draw a two-layer exterior soft drop shadow clipped with ClipOp.Difference so light popups
+    // lift comfortably off pure white surfaces without muddying the translucent glass interior.
+    val lightSoftShadow = if (!dark) {
+        val shadowShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+        remember(shadowShape, lightShadowAlpha) {
+            val ambientShadow = Shadow(
+                radius = 28.dp,
+                color = Color(0xFF0E1726).copy(alpha = 0.15f),
+                offset = DpOffset(0.dp, 8.dp),
+            )
+            val contactShadow = Shadow(
+                radius = 8.dp,
+                color = Color(0xFF0E1726).copy(alpha = 0.08f),
+                offset = DpOffset(0.dp, 2.dp),
+            )
+            Modifier.drawWithCache {
+                val context = ShadowContext()
+                val ambientPainter = context.createDropShadowPainter(shadowShape, ambientShadow)
+                val contactPainter = context.createDropShadowPainter(shadowShape, contactShadow)
+                val outline = Path().apply {
+                    addOutline(shadowShape.createOutline(size, layoutDirection, this@drawWithCache))
+                }
+                onDrawBehind {
+                    val a = lightShadowAlpha.value
+                    if (a > 0.005f) {
+                        clipPath(outline, ClipOp.Difference) {
+                            with(ambientPainter) { draw(size, alpha = a) }
+                            with(contactPainter) { draw(size, alpha = a) }
+                        }
+                    }
+                }
+            }
+        }
+    } else Modifier
     return ListPopupVisualStyle(
     // Independent size/origin tracks follow Nexio's current popup motion. Sampling remains
     // in the stationary canvas, with our own material and neutral interaction feedback.
     surfaceModifier = Modifier.miuixCascadingPopupSurface(
         backdrop = backdrop,
         config = config,
-        blurRadius = 10.dp
-    ).then(highlight.modifier),
+        blurRadius = 10.dp,
+        touchMotion = touchMotion.takeUnless { superPerformance },
+    )
+        .onGloballyPositioned { surfaceCoordinates = it }
+        .drawWithContent {
+            drawSpotlight?.invoke(this)
+            drawContent()
+        },
     backgroundColor = Color.Transparent,
     cornerRadius = cornerRadius,
     itemTextStyle = MiuixTheme.textStyles.main.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
     itemVerticalPadding = 7.dp,
     itemMinHeight = 40.dp,
-    border = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance)
+    border = if (superPerformance)
         BorderStroke(1.dp, com.xiaomanjun.sleepdownschedule.glass.flatControlBorder(dark)) else rim,
     morphAnimation = true,
     slideSelection = true,
     dimBackground = false,
     holdAnchor = true,
-    // Broad ambient shadow separates the light panel from white settings cards without
-    // adding a second blurred backdrop or a dark, hard outline.
-    shadowElevation = if (dark) 16.dp else 36.dp,
-    ambientShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0.42f),
-    spotShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0.22f),
-    interactionModifier = interaction,
-    suspendedInteractionModifier = visualInteraction
+    // Light mode uses the exterior ClipOp.Difference soft drop shadow above so HWUI's elevation
+    // shadow never darkens the translucent glass interior.
+    shadowElevation = if (dark) 16.dp else 0.dp,
+    ambientShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0f),
+    spotShadowColor = Color.Black.copy(alpha = if (dark) 0.125f else 0f),
+    interactionModifier = touchTransform.then(lightSoftShadow).then(touchInput).then(spotlightInput),
+    suspendedInteractionModifier = touchTransform.then(lightSoftShadow),
+    expandHintIcon = CouiIcons.Popup,
+    expandHintIconSize = DpSize(14.dp, 24.dp),
+    expandHintIconColor = Color(if (dark) 0x4DFFFFFF else 0x42000000),
     )
 }
 
@@ -295,7 +410,7 @@ internal fun SettingsMiuixDropdownPopup(
         maxHeight = maxHeight,
         dropdownColors = rememberSleepDownPopupRowColors(sleepDownPanelForegroundColor(config)),
         renderInRootScaffold = false, excludeFromBackdropCapture = true,
-        popupVisualStyle = rememberMiuixListPopupStyle(LocalSettingsPopupBackdrop.current ?: backdrop, config),
+        popupVisualStyle = rememberMiuixListPopupStyle(LocalSettingsPopupBackdrop.current ?: backdrop, config, expanded = show),
         revealLimitHeight = if (items.size > 2) 112.dp else 0.dp,
         collapseContent = collapseContent)
 }
@@ -329,8 +444,12 @@ internal fun SleepDownLiquidDropdownPreference(
     // content and low-level overlays) instead of only the flat background passed by the caller.
     val completeUnderlayBackdrop = LocalSettingsPopupBackdrop.current ?: backdrop
     val renderInRootScaffold = LocalCenteredDialogRenderInRootScaffold.current
-    val popupVisualStyle = rememberMiuixListPopupStyle(completeUnderlayBackdrop, config)
-        .copy(holdAnchor = showAnchorPressFeedback).let { style ->
+    var popupExpanded by remember { mutableStateOf(false) }
+    val popupVisualStyle = rememberMiuixListPopupStyle(
+        backdrop = completeUnderlayBackdrop,
+        config = config,
+        expanded = popupExpanded,
+    ).copy(holdAnchor = showAnchorPressFeedback).let { style ->
         if (compactTextStyle == null) style else style.copy(
             itemTextStyle = compactTextStyle,
             itemVerticalPadding = 6.dp,
@@ -370,7 +489,10 @@ internal fun SleepDownLiquidDropdownPreference(
         excludeFromBackdropCapture = true,
         popupVisualStyle = popupVisualStyle,
         dropdownColors = popupRowColors,
-        onExpandedChange = onExpandedChange,
+        onExpandedChange = {
+            popupExpanded = it
+            onExpandedChange(it)
+        },
         onSelectedIndexChange = onSelectedIndexChange
     ) }
     if (compactTextStyle == null) {
@@ -429,9 +551,12 @@ internal fun SleepDownLiquidCascadingPopup(
         providerId = "miuix-cascade-primary"
     )
     val secondaryUnderlayBackdrop: Backdrop = if (completeUnderlayBackdrop != null) {
-        rememberGlassCombinedBackdrop(completeUnderlayBackdrop, primaryPopupBackdrop)
+        rememberGlassCombinedBackdrop(
+            rememberTransformCompensatedBackdrop(completeUnderlayBackdrop),
+            rememberTransformCompensatedBackdrop(primaryPopupBackdrop),
+        )
     } else {
-        primaryPopupBackdrop
+        rememberTransformCompensatedBackdrop(primaryPopupBackdrop)
     }
     val popupContentColor = contentColor ?: sleepDownPanelForegroundColor(config)
     val entry = remember(items, popupContentColor) {
@@ -440,7 +565,8 @@ internal fun SleepDownLiquidCascadingPopup(
     val basePrimaryVisualStyle = rememberMiuixListPopupStyle(
         backdrop = completeUnderlayBackdrop,
         config = config,
-        cornerRadius = 25.dp
+        cornerRadius = 25.dp,
+        expanded = show,
     )
     val popupVisualStyle = basePrimaryVisualStyle.copy(
         itemTextStyle = itemTextStyle ?: basePrimaryVisualStyle.itemTextStyle,
@@ -456,7 +582,8 @@ internal fun SleepDownLiquidCascadingPopup(
     val secondaryPopupVisualStyle = rememberMiuixListPopupStyle(
         backdrop = secondaryUnderlayBackdrop,
         config = config,
-        cornerRadius = 25.dp
+        cornerRadius = 25.dp,
+        expanded = show,
     ).let { style -> style.copy(itemTextStyle = itemTextStyle ?: style.itemTextStyle) }
     val popupRowColors = rememberSleepDownPopupRowColors(
         contentColor ?: sleepDownPanelForegroundColor(config)

@@ -67,6 +67,7 @@ internal class HomeSwitchMotion(
     private val tracks = List(SwitchGroupCount) { mutableFloatStateOf(page.floatValue) }
     private val velocities = FloatArray(SwitchGroupCount)
     private var settledSecondary by mutableStateOf(initialSecondary)
+    private var animatingSecondary by mutableStateOf(initialSecondary)
     private var running by mutableStateOf(false)
     private var frame by mutableIntStateOf(0)
     val progress: State<Float> = page
@@ -83,6 +84,40 @@ internal class HomeSwitchMotion(
     fun groupProgress(group: Int): Float = if (landscape) page.floatValue
         else tracks[group.coerceIn(0, SwitchGroupCount - 1)].floatValue
 
+    /**
+     * Container translation progress for a pane:
+     * - Split-background panes (`pageClip != None`, e.g. Home <-> Settings) stay locked to
+     *   [progress] so backgrounds, top bars and the rounded seam never separate or overlap.
+     * - Shared-background panes (`pageClip == None`, e.g. Day <-> Week) follow the outer envelope
+     *   of all follower springs (`min(tracks)` on the left pane, `max(tracks)` on the right pane,
+     *   clamped to `[0, 1]`). Each [homeSwitchGroup] cancels that container progress back out,
+     *   preserving 100% of the original spring curve and rebound while preventing inner
+     *   `HorizontalPager` containers from chopping outgoing cards on screen.
+     */
+    fun paneProgress(secondary: Boolean, pageClip: HomeSwitchClip): Float {
+        if (landscape || pageClip != HomeSwitchClip.None) return page.floatValue
+        val extreme = if (secondary) tracks.maxOf { it.floatValue } else tracks.minOf { it.floatValue }
+        return extreme.coerceIn(0f, 1f)
+    }
+
+    /**
+     * Local horizontal offset fraction for a content group inside a pane anchored at
+     * [paneProgress]:
+     * - Shared-background panes (`pageClip == None`): exact `paneProgress - tracks[group]`, so
+     *   every incoming and outgoing card keeps the untouched original spring curve and rebound.
+     * - Split-background panes (`pageClip != None`): the incoming pane keeps exact
+     *   `page - tracks[group]` (untouched spring whip-tail and elastic rebound), while the
+     *   outgoing pane stays at `0f` so its cards glide out intact with its wallpaper and top bar
+     *   instead of being sliced by the moving rounded seam or bleeding over the neighbor's page.
+     */
+    fun groupOffsetFraction(secondary: Boolean, pageClip: HomeSwitchClip, group: Int): Float {
+        if (!moving || landscape) return 0f
+        val clampedGroup = group.coerceIn(0, SwitchGroupCount - 1)
+        val incomingSecondary = if (running) animatingSecondary else target.value
+        if (pageClip != HomeSwitchClip.None && secondary != incomingSecondary) return 0f
+        return paneProgress(secondary, pageClip) - tracks[clampedGroup].floatValue
+    }
+
     suspend fun settleAt(secondary: Boolean) {
         val end = if (secondary) 1f else 0f
         page.floatValue = end
@@ -90,6 +125,7 @@ internal class HomeSwitchMotion(
         velocities.fill(0f)
         frame++
         settledSecondary = secondary
+        animatingSecondary = secondary
         running = false
     }
 
@@ -112,6 +148,7 @@ internal class HomeSwitchMotion(
             TargetBasedAnimation(HomeMotionSpec.follower, Float.VectorConverter,
                 track.floatValue, end, velocities[index])
         }
+        animatingSecondary = secondary
         running = true
         var playTime = 0L
         var previousTime = withFrameNanos { it }
@@ -160,7 +197,7 @@ internal fun rememberHomeSwitchMotion(
 internal fun Modifier.homeSwitchLayer(
     motion: HomeSwitchMotion,
     secondary: Boolean,
-    pageClip: HomeSwitchClip = HomeSwitchClip.None
+    pageClip: HomeSwitchClip = HomeSwitchClip.None,
 ): Modifier {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val motionBlur = rememberPageMotionBlur()
@@ -179,8 +216,8 @@ internal fun Modifier.homeSwitchLayer(
             scaleX = 1f
             scaleY = 1f
             renderEffect = null
-            translationX = direction * size.width * ((if (secondary) 1f else 0f) - motion.progress.value)
-            // Both motion styles keep the original rounded page clip while moving.
+            translationX = direction * size.width * ((if (secondary) 1f else 0f) - motion.paneProgress(secondary, pageClip))
+            // Split-background panes stay locked to the rounded moving page seam.
             clip = pageClip != HomeSwitchClip.None && motion.moving
             shape = if (clip) {
                 val radius = 32.dp * motion.cornerFraction
@@ -191,7 +228,13 @@ internal fun Modifier.homeSwitchLayer(
     }
 }
 
-private class SwitchPageScope(val motion: HomeSwitchMotion, val width: State<Int>, val direction: Float)
+private class SwitchPageScope(
+    val motion: HomeSwitchMotion,
+    val width: State<Int>,
+    val direction: Float,
+    val secondary: Boolean,
+    val pageClip: HomeSwitchClip,
+)
 private val LocalSwitchPages = staticCompositionLocalOf<List<SwitchPageScope>> { emptyList() }
 
 /** Apply once per real content group, so text, cards and their decorations move together. */
@@ -219,7 +262,7 @@ internal fun Modifier.homeSwitchGroup(cardOrderFraction: Float? = null): Modifie
             // A settled page has no follower transform.
             if (!page.motion.moving || page.motion.landscape) 0.0
             else (page.direction * page.width.value *
-                (page.motion.progress.value - page.motion.groupProgress(group.intValue))).toDouble()
+                page.motion.groupOffsetFraction(page.secondary, page.pageClip, group.intValue)).toDouble()
         }.toFloat()
         clip = false
     }
@@ -249,7 +292,9 @@ internal fun HomeSwitchPane(
     val width = remember { mutableIntStateOf(0) }
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val parents = LocalSwitchPages.current
-    val pages = remember(parents, motion, direction) { parents + SwitchPageScope(motion, width, direction) }
+    val pages = remember(parents, motion, direction, secondary, pageClip) {
+        parents + SwitchPageScope(motion, width, direction, secondary, pageClip)
+    }
     val inputModifier = if (motion.moving) {
         Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
             awaitPointerEventScope {

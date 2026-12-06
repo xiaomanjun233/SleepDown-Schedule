@@ -113,10 +113,11 @@ internal fun rememberCourseMaterialSampling(
     val nativeFilter = LocalCourseBackdropFilter.current
     val density = LocalDensity.current
     val blur = preview.cardBlur ?: config.courseCardBlur
+    val glowBlurEnabled = com.itos.coui.theme.LocalCouiMaterialEnabled.current
     val recipe = when {
-        !AppMaterialPreferences.policy.denseMaterials || !config.hasAnyWallpaper() -> null
+        !AppMaterialPreferences.effectivePolicy.denseMaterials || !config.hasAnyWallpaper() -> null
         nativeMode != null -> if (nativeMode.enabled && nativeFilter != null) {
-            val radius = nativeMode.blurRadiusPx
+            val radius = if (glowBlurEnabled) nativeMode.blurRadiusPx else 0f
             remember(nativeFilter, dark, radius) { MaterialBackdropFilter(radius, effect = nativeFilter(dark, radius)) }
         } else null
         config.courseCardGlassEnabled -> {

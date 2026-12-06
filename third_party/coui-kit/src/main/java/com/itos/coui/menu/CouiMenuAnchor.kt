@@ -1,6 +1,7 @@
 package com.itos.coui.menu
 
 import android.graphics.Rect
+import android.os.Build
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -21,9 +22,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntRect
 
-/** 设置行与其菜单共用的触点锚点, 定位时再转换坐标以跟随滚动和布局变化。 */
+/** 菜单与宿主共用的锚点。设置行跟随触点，编辑工具栏跟随按钮边界。 */
 @Stable
-class CouiMenuAnchor internal constructor(private val view: View) {
+class CouiMenuAnchor internal constructor(
+    private val view: View,
+    internal val editorButtonMarginPx: Int?,
+) {
+    internal constructor(view: View) : this(view, null)
+
     internal var coordinates: LayoutCoordinates? by mutableStateOf(null, neverEqualPolicy())
     internal var pendingTouchPosition: Offset? = null
     private var clickPosition: Offset? by mutableStateOf(null)
@@ -38,7 +44,28 @@ class CouiMenuAnchor internal constructor(private val view: View) {
         }
 
     internal val visibleWindowBounds: IntRect?
-        get() = couiMenuVisibleWindowBounds(view)
+        get() {
+            val base = couiMenuVisibleWindowBounds(view) ?: return null
+            val margin = editorButtonMarginPx ?: return base
+            val root = view.rootView
+            val cutout = if (Build.VERSION.SDK_INT >= 28) root.rootWindowInsets?.displayCutout else null
+            val density = view.resources.displayMetrics.density
+            return if (Build.VERSION.SDK_INT >= 28 && cutout != null) {
+                IntRect(
+                    maxOf(base.left, margin, cutout.safeInsetLeft),
+                    maxOf(base.top + (16 * density).toInt(), cutout.safeInsetTop),
+                    minOf(base.right, root.width - maxOf(margin, cutout.safeInsetRight)),
+                    minOf(base.bottom - (32 * density).toInt(), root.height - cutout.safeInsetBottom),
+                )
+            } else {
+                IntRect(
+                    maxOf(base.left, margin),
+                    base.top + (16 * density).toInt(),
+                    minOf(base.right, root.width - margin),
+                    base.bottom - (32 * density).toInt(),
+                )
+            }
+        }
 
     /** 从原有 onClick 调用; 键盘和无障碍点击没有触点, 使用菜单原有锚点。 */
     fun open(onOpen: () -> Unit) {

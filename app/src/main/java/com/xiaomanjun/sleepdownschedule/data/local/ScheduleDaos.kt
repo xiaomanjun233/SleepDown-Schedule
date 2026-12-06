@@ -195,6 +195,12 @@ interface AgentDao {
     @Query("SELECT * FROM agent_messages WHERE scheduleId = :scheduleId AND sessionDate = :date AND status = 'READY' ORDER BY createdAt, id")
     suspend fun getReadySessionMessages(scheduleId: Int, date: String): List<AgentMessageEntity>
 
+    @Query("SELECT * FROM agent_messages WHERE scheduleId = :scheduleId AND sessionDate = :date ORDER BY createdAt, id")
+    suspend fun getSessionMessages(scheduleId: Int, date: String): List<AgentMessageEntity>
+
+    @Query("DELETE FROM agent_messages WHERE id IN (:ids)")
+    suspend fun deleteMessagesByIds(ids: List<Long>)
+
     @Query("UPDATE agent_messages SET status = :status WHERE id = :messageId")
     suspend fun updateMessageStatus(messageId: Long, status: String)
 

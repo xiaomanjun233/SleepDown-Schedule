@@ -24,6 +24,7 @@ internal class CouiMenuPositionProvider(
     private val actionHorizontalMargin = with(density) { 16.dp.roundToPx() }
     private val actionTopMargin = with(density) { 16.dp.roundToPx() }
     private val actionBottomMargin = with(density) { 32.dp.roundToPx() }
+    private val editorAnchorGap = with(density) { 8.dp.toPx().toInt() }
 
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
         layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
@@ -69,6 +70,34 @@ internal class CouiMenuPositionProvider(
             position(xCandidates, offsetX * if (rtl) -1 else 1, width, windowSize.width, horizontalMargin),
             position(yCandidates, offsetY, height, windowSize.height, verticalMargin),
         )
+    }
+
+    fun calculateTouchX(
+        touchX: Int,
+        windowWidth: Int,
+        visibleBounds: IntRect,
+        layoutDirection: LayoutDirection,
+        menuWidth: Int,
+    ): Int {
+        val minLeft = maxOf(visibleBounds.left, horizontalMargin)
+        val maxLeft = minOf(visibleBounds.right, windowWidth - horizontalMargin) - menuWidth
+        if (maxLeft < minLeft) return visibleBounds.center.x - menuWidth / 2
+
+        val horizontalOffset = if (layoutDirection == LayoutDirection.Rtl) -offsetX else offsetX
+        return (touchX - menuWidth / 2 + horizontalOffset).coerceIn(minLeft, maxLeft)
+    }
+
+    fun calculateEditorButtonPosition(anchor: IntRect, frame: IntRect, menu: IntSize): IntOffset {
+        val x = if (menu.width > frame.width) frame.center.x - menu.width / 2
+            else (anchor.center.x - menu.width / 2).coerceIn(frame.left, frame.right - menu.width)
+        val below = maxOf(frame.top, anchor.bottom + editorAnchorGap)
+        val above = minOf(frame.bottom, anchor.top - editorAnchorGap) - menu.height
+        val y = when {
+            below + menu.height <= frame.bottom -> below
+            above >= frame.top -> above
+            else -> frame.top
+        }
+        return IntOffset(x, y)
     }
 
     private fun position(candidates: IntArray, offset: Int, size: Int, window: Int, margin: Int): Int {

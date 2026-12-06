@@ -28,7 +28,8 @@ data class ScheduleOverlapPlacement(
     val overlapGroup: List<ScheduleOverlapSlot>,
     val overlapCount: Int,
     val showOverlapBadge: Boolean,
-    val stackOrder: Int
+    val stackOrder: Int,
+    val previewGroup: List<ScheduleOverlapSlot>
 )
 
 fun overlapSlotsIntersectDirectly(a: ScheduleOverlapSlot, b: ScheduleOverlapSlot): Boolean =
@@ -37,8 +38,8 @@ fun overlapSlotsIntersectDirectly(a: ScheduleOverlapSlot, b: ScheduleOverlapSlot
         a.end > b.start + OverlapEpsilon
 
 /**
- * Resolves per-slot direct overlap groups (excluding adjacent boundary periods and
- * transitive non-touching neighbors) and computes back-to-front draw ordering.
+ * Uses direct intersections for grid stacking and connected intersections for the expanded deck.
+ * Adjacent periods do not join an overlap group.
  */
 fun layoutScheduleOverlapSlots(
     slots: List<ScheduleOverlapSlot>,
@@ -61,6 +62,18 @@ fun layoutScheduleOverlapSlots(
                 .thenBy { it.stableOrder }
                 .thenBy { it.id }
         )
+        var groupIndex = 0
+        var groupEnd = Double.NEGATIVE_INFINITY
+        val previewGroupIndex = daySlots.sortedBy { it.start }.associate { slot ->
+            if (slot.start >= groupEnd - OverlapEpsilon) {
+                groupIndex += 1
+                groupEnd = slot.end
+            } else {
+                groupEnd = max(groupEnd, slot.end)
+            }
+            slot.id to groupIndex
+        }
+        val previewGroups = ordered.groupBy { previewGroupIndex.getValue(it.id) }
         ordered.forEachIndexed { stackIndex, slot ->
             val directGroup = ordered.filter { other ->
                 other.id == slot.id || overlapSlotsIntersectDirectly(slot, other)
@@ -71,7 +84,8 @@ fun layoutScheduleOverlapSlots(
                 overlapGroup = directGroup,
                 overlapCount = directGroup.size,
                 showOverlapBadge = directGroup.size > 1 && isTopOfDirectGroup,
-                stackOrder = stackIndex
+                stackOrder = stackIndex,
+                previewGroup = previewGroups.getValue(previewGroupIndex.getValue(slot.id))
             )
         }
     }

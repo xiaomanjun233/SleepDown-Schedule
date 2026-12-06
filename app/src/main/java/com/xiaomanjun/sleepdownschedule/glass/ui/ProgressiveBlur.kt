@@ -107,7 +107,9 @@ fun Modifier.progressiveBackdropBlur(
     val useLegacyBlur = LocalLegacyProgressiveBlur.current ||
         com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy().simplifiedProgressiveBlur
     val nativeBlur = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeProgressiveBlur.current
-    if (Build.VERSION.SDK_INT >= 34 && backdrop != null && LocalVisualEffects.current.usesCouiControls) {
+    if (Build.VERSION.SDK_INT >= 34 && backdrop != null &&
+        LocalVisualEffects.current.usesCouiControls &&
+        com.itos.coui.theme.LocalCouiMaterialEnabled.current) {
         val source = rememberCouiGlassBackdrop(backdrop)
         val radiusPx = with(LocalDensity.current) { blurRadius.toPx() }
         val axis = when (direction) {

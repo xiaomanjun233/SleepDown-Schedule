@@ -5,11 +5,16 @@ import com.xiaomanjun.sleepdownschedule.*
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.Base64
 import androidx.core.graphics.createBitmap
+import androidx.exifinterface.media.ExifInterface
+import com.xiaomanjun.sleepdownschedule.feature.agent.AgentImageAttachment
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
@@ -171,20 +176,97 @@ internal fun InputStream.readBytesWithLimit(maxBytes: Int): ByteArray {
     return output.toByteArray()
 }
 
-internal fun compressAiImportImage(bytes: ByteArray): ByteArray {
+internal fun compressAiImportImage(
+    bytes: ByteArray,
+    maxLongSide: Int = 1800,
+    maxOutputBytes: Int = 1_500_000,
+): ByteArray {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return bytes
-    val longSide = maxOf(bounds.outWidth, bounds.outHeight)
+    val orientation = runCatching {
+        ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL
+        )
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    val rawLongSide = maxOf(bounds.outWidth, bounds.outHeight)
     var sample = 1
-    while (longSide / sample > 1800) sample *= 2
+    while (rawLongSide / (sample * 2) >= maxLongSide) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return bytes
-    return ByteArrayOutputStream().use { output ->
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output)
-        bitmap.recycle()
-        output.toByteArray()
+    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return bytes
+    var normalized: Bitmap? = null
+    return try {
+        val oriented = applyImageExifOrientation(decoded, orientation)
+        if (oriented !== decoded) decoded.recycle()
+        normalized = scaleAndFlattenToOpaque(oriented, maxLongSide)
+        if (normalized !== oriented) oriented.recycle()
+        val target = normalized!!
+        val qualities = intArrayOf(86, 76, 66, 56)
+        var encoded = ByteArray(0)
+        for (quality in qualities) {
+            encoded = ByteArrayOutputStream().use { output ->
+                target.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                output.toByteArray()
+            }
+            if (encoded.size <= maxOutputBytes) break
+        }
+        encoded
+    } finally {
+        if (normalized != null && !normalized!!.isRecycled) normalized!!.recycle()
+        else if (!decoded.isRecycled) decoded.recycle()
     }
+}
+
+private fun applyImageExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.setRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.setRotate(-90f)
+            matrix.postScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+        else -> return bitmap
+    }
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+}
+
+private fun scaleAndFlattenToOpaque(source: Bitmap, maxLongSide: Int): Bitmap {
+    val currentLongSide = maxOf(source.width, source.height).coerceAtLeast(1)
+    val scale = if (currentLongSide > maxLongSide) maxLongSide.toFloat() / currentLongSide else 1f
+    val targetWidth = (source.width * scale).toInt().coerceAtLeast(1)
+    val targetHeight = (source.height * scale).toInt().coerceAtLeast(1)
+    if (!source.hasAlpha() && scale == 1f) return source
+    val output = createBitmap(targetWidth, targetHeight)
+    output.eraseColor(Color.WHITE)
+    Canvas(output).drawBitmap(
+        source,
+        Rect(0, 0, source.width, source.height),
+        Rect(0, 0, targetWidth, targetHeight),
+        null
+    )
+    return output
+}
+
+internal fun encodeAgentImageAttachment(file: AiImportFile): AgentImageAttachment {
+    require(file.isImage) { "请选择图片文件" }
+    val compressed = compressAiImportImage(file.bytes)
+    val isJpeg = compressed.size >= 2 &&
+        compressed[0] == 0xFF.toByte() && compressed[1] == 0xD8.toByte()
+    val mimeType = if (isJpeg) "image/jpeg" else file.mimeType
+    return AgentImageAttachment(
+        mimeType = mimeType,
+        base64 = Base64.encodeToString(compressed, Base64.NO_WRAP),
+        sourceName = file.displayName
+    )
 }
 
 private fun AiImportFile.toRenderedImage(pageIndex: Int): RenderedPageImage {

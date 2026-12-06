@@ -256,10 +256,6 @@ fun loadWallpaperBitmap(context: Context, config: ScheduleConfigEntity, useDarkD
     if (!customUri.isNullOrBlank()) {
         loadSampledBitmap(context, customUri.toUri(), maxDimension = 2600)?.let { return it }
     }
-    if (config.defaultWallpaperStyle == DefaultWallpaperStyle.KANBAN) {
-        val defaultRes = if (useDarkDefaultWallpaper) R.drawable.default_wallpaper_dark else R.drawable.default_wallpaper_light
-        return runCatching { BitmapFactory.decodeResource(context.resources, defaultRes) }.getOrNull()
-    }
     return null
 }
 

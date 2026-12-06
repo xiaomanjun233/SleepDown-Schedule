@@ -8,6 +8,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 
+/** Item offsets exclude the list's leading content padding. */
+internal fun dayItemOverlapsTopBar(itemOffset: Int, itemHeight: Int, contentTopPadding: Int, barHeight: Int): Boolean {
+    val itemTop = itemOffset + contentTopPadding
+    return itemHeight > 0 && itemTop < barHeight && itemTop + itemHeight > 0
+}
+
 /** Retained pages may not scroll again when revealed; replay their own last overlap on selection. */
 @Composable
 internal fun rememberHomeTopBarScrollReporter(

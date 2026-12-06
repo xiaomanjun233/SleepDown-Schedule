@@ -37,14 +37,19 @@ def prepare(filename, box):
 
 def save(icon, directory, name, size):
     directory.mkdir(parents=True, exist_ok=True)
-    icon.resize((size, size), Image.Resampling.LANCZOS).save(directory / (name + ".png"))
+    target = directory / (name + ".webp")
+    tmp = directory / (name + ".tmp.webp")
+    icon.resize((size, size), Image.Resampling.LANCZOS).save(
+        tmp, format="WEBP", quality=94, method=6
+    )
+    tmp.replace(target)
 
 
 def main():
     cards = []
     for stem, files, box in (
-        ("ic_launcher", ("简约_浅色.png", "简约_深色.png"), (85, 85, 1169, 1169)),
-        ("ic_launcher_kanban", ("浅色模式_看板娘.png", "深色模式_看板娘.png"), (42, 38, 1212, 1208)),
+        ("ic_launcher", ("简约_浅色.png", "简约_深色.png"), (0, 0, 1254, 1254)),
+        ("ic_launcher_kanban", ("浅色模式_看板娘.png", "深色模式_看板娘.png"), (0, 0, 1254, 1254)),
     ):
         for dark, filename in enumerate(files):
             icon = prepare(filename, box)

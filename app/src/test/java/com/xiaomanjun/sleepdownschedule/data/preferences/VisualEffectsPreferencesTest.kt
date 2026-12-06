@@ -14,19 +14,30 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class)
 class VisualEffectsPreferencesTest {
     @Test
-    fun unsetModeDefaultsToGlowAndSavedValuesStayUnchanged() {
+    fun visualModeAndPersonalizedAccentHaveIndependentDefaultsAndSavedValues() {
         val context = RuntimeEnvironment.getApplication()
         val raw = context.getSharedPreferences("visual_effects", Context.MODE_PRIVATE)
         raw.edit().clear().commit()
 
         val preferences = VisualEffectsPreferences.get(context)
         assertEquals(VisualEffectMode.ColorOsGlow, preferences.mode.value)
+        assertEquals(true, preferences.personalizedAccentEnabled.value)
 
         preferences.select(VisualEffectMode.LiquidGlass)
         assertEquals(VisualEffectMode.LiquidGlass, preferences.mode.value)
         assertEquals("liquid_glass", raw.getString("mode", null))
 
+        preferences.setPersonalizedAccentEnabled(false)
+        assertEquals(false, preferences.personalizedAccentEnabled.value)
+        assertEquals(false, raw.getBoolean("personalized_accent_enabled", true))
+        assertEquals(VisualEffectMode.LiquidGlass, preferences.mode.value)
+
         raw.edit().putString("mode", "coloros_glow").commit()
         assertEquals(VisualEffectMode.ColorOsGlow, preferences.mode.value)
+        assertEquals(false, preferences.personalizedAccentEnabled.value)
+
+        preferences.setPersonalizedAccentEnabled(true)
+        assertEquals(true, preferences.personalizedAccentEnabled.value)
+        assertEquals(true, raw.getBoolean("personalized_accent_enabled", false))
     }
 }

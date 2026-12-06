@@ -215,6 +215,25 @@ internal fun courseEditorSingleDestinationWeek(original: CourseEntity, edited: C
     if (!courseWeeksChanged(original, edited)) sourceWeek
     else edited.weeks.filter { parityMatches(edited.weekParity, it) }.distinct().singleOrNull()
 
+internal data class CourseEditorWeekScope(val originals: List<CourseEntity>, val destinationWeek: Int)
+
+internal fun courseEditorWeekScope(
+    originals: List<CourseEntity>,
+    edited: List<CourseEntity>,
+    sourceWeek: Int
+): CourseEditorWeekScope? {
+    val occurrences = originals.filter { courseEditorHasOccurrence(it, sourceWeek) }
+    if (occurrences.isEmpty() || edited.isEmpty()) return null
+    val originalWeekdays = originals.map(CourseEntity::weekday).toSet()
+    val weekdaysChanged = originalWeekdays != edited.map(CourseEntity::weekday).toSet()
+    val destination = edited.singleOrNull()?.let { replacement ->
+        val originalWeeks = originals.flatMap(CourseEntity::weeks).distinct()
+        val original = occurrences.first().copy(weeks = originalWeeks)
+        courseEditorSingleDestinationWeek(original, replacement, sourceWeek)
+    } ?: sourceWeek.takeIf { weekdaysChanged }
+    return destination?.let { CourseEditorWeekScope(occurrences, it) }
+}
+
 internal fun courseEditorOccurrenceLabel(
     course: CourseEntity,
     week: Int,

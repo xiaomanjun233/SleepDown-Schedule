@@ -52,9 +52,7 @@ fun glassUsesLightStyle(config: ScheduleConfigEntity): Boolean {
     val homeLightStyle = LocalHomeWallpaperLightStyle.current
     if (homeLightStyle != null && config.hasAnyWallpaper()) {
         val home = LocalHomeReadability.current.config
-        if (home?.id == config.id && home.wallpaperUri == config.wallpaperUri &&
-            home.defaultWallpaperStyle == config.defaultWallpaperStyle
-        ) return homeLightStyle
+        if (home?.id == config.id && home.wallpaperUri == config.wallpaperUri) return homeLightStyle
     }
     if (config.wallpaperUri.isNullOrBlank()) return !appUsesDarkTheme(config)
     return when {
@@ -121,7 +119,9 @@ fun GlassSurface(
         ), content) == true) return
     }
     val glassBackdrop = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdrop else null
-    val useGlass = glassBackdrop != null
+    val glowOpaque = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesGlowMaterials &&
+        !com.itos.coui.theme.LocalCouiMaterialEnabled.current
+    val useGlass = glassBackdrop != null && !glowOpaque
     val quality = LocalGlassQuality.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -135,7 +135,12 @@ fun GlassSurface(
         MaterialTheme.colorScheme.primaryContainer
     }
     val clearAlpha = tokens.surfaceAlpha * quality
-    val surfaceColor = surfaceColorOverride ?: if (selected) selectedColor else base.copy(alpha = clearAlpha)
+    val surfaceColor = when {
+        glowOpaque -> Color(if (lightGlass) 0xFFF5F5F7 else 0xFF262628)
+        surfaceColorOverride != null -> surfaceColorOverride
+        selected -> selectedColor
+        else -> base.copy(alpha = clearAlpha)
+    }
     val restHighlightAlpha = if (hasWallpaper) 0f else tokens.highlightAlpha * 0.72f
     val highlightAlpha = if (selected) {
         tokens.highlightAlpha + 0.10f * pressProgress
@@ -215,11 +220,11 @@ fun GlassSurface(
                 this.shape = morphAllocation.envelope.insetShapeFor(morphAllocation.geometry())
                 clip = true
             })
-            .background(if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance)
+            .background(if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance)
                 com.xiaomanjun.sleepdownschedule.glass.flatControlColor(!lightGlass).copy(alpha =
                     com.xiaomanjun.sleepdownschedule.glass.flatMaterialOpacity(tokens.role, tokens.blur.value))
                 else surfaceColor.copy(alpha = surfaceColor.alpha.coerceAtLeast(0.86f)))
-            .then(if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance)
+            .then(if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance)
                 Modifier.border(1.dp, com.xiaomanjun.sleepdownschedule.glass.flatControlBorder(!lightGlass), shape) else Modifier)
             .graphicsLayer {
                 val scale = 1f + 0.04f * pressProgress
@@ -260,6 +265,31 @@ fun GlassPill(
         onClick = onClick,
         debugLabel = "GlassPill",
         content = content
+    )
+}
+
+private val TimeSlotSurfaceTokens = GlassTokens.pill(intensity = 0.9f).copy(blur = 10.dp, useVibrancy = false)
+
+@Composable
+internal fun TimeSlotGlassSurface(
+    backdrop: Backdrop?,
+    config: ScheduleConfigEntity,
+    modifier: Modifier = Modifier,
+    shape: Shape = Capsule(),
+    debugLabel: String,
+    content: @Composable () -> Unit,
+) {
+    GlassSurface(
+        backdrop = backdrop,
+        config = config,
+        modifier = modifier,
+        shape = shape,
+        tokens = TimeSlotSurfaceTokens,
+        domain = GlassBackdropDomain.Content,
+        debugLabel = debugLabel,
+        nativeMaterial = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion(),
+        nativeBlurRadiusScale = 1.4f,
+        content = content,
     )
 }
 

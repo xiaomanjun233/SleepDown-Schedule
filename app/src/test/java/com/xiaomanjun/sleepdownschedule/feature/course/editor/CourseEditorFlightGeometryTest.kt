@@ -13,9 +13,16 @@ class CourseEditorFlightGeometryTest {
     @Test fun daySourceKeepsGlyphProportionsWhileOnlyEditorHeightGrows() {
         val source = Rect(20f, 400f, 360f, 500f)
         for (height in listOf(100f, 300f, 600f)) {
-            assertEquals(1f, courseEditorDaySourceScale(source, Rect(20f, 100f, 360f, 100f + height)), 0f)
+            assertEquals(1f, courseEditorSourceScale(source, Rect(20f, 100f, 360f, 100f + height)), 0f)
         }
-        assertEquals(0.5f, courseEditorDaySourceScale(source, Rect(0f, 0f, 170f, 600f)), 0f)
+        assertEquals(0.5f, courseEditorSourceScale(source, Rect(0f, 0f, 170f, 600f)), 0f)
+    }
+
+    @Test fun weekSourceFitsTheShorterShellAxisAndLeavesRoomForTheBottomExtension() {
+        val source = Rect(0f, 0f, 50f, 160f)
+        assertEquals(1f, courseEditorSourceScale(source, source), 0f)
+        assertEquals(1.5f, courseEditorSourceScale(source, Rect(0f, 0f, 100f, 240f)), 0f)
+        assertEquals(2f, courseEditorSourceScale(source, Rect(0f, 0f, 100f, 460f)), 0f)
     }
 
     @Test fun dayCornerUsesSourceAtHandoffStartAndEditorAtHandoffEnd() {

@@ -342,7 +342,7 @@ private fun AutoRefreshDashboardContent(
                             items = listOf("从不", "每天", "每7天"),
                             selectedIndex = AutoRefreshFrequency.selectedIndex(profile.automatic, profile.frequencyMinutes),
                             title = "自动刷新",
-                            summary = if (profile.automatic) "有网时检查，课程变化由你核对后保存" else "仅在你发起检查时取课",
+                            summary = if (profile.automatic) "有网时定期检查，有变动时会提醒你确认" else "仅在手动检查时同步最新课表",
                             backdrop = backdrop,
                             config = state.config,
                             modifier = Modifier.fillMaxWidth(),
@@ -403,7 +403,7 @@ private fun AutoRefreshDashboardContent(
                         if (!targetUnavailable) {
                             SettingsNavigationRow(
                                 title = "重新验证连接",
-                                subtitle = if (reconnectAvailable) "在学校页面登录并验证取课" else connectionStatus,
+                                subtitle = if (reconnectAvailable) "前往学校教务页重新登录并验证" else connectionStatus,
                                 enabled = !busy,
                                 onClick = { if (reconnectAvailable) onReconnect() else onRetryCatalog() }
                             )
@@ -411,14 +411,14 @@ private fun AutoRefreshDashboardContent(
                             if (profile.bindingId != null) {
                                 SettingsNavigationRow(
                                     title = "打开教务页面",
-                                    subtitle = if (reconnectAvailable) "手动取课后核对目标课表的变化" else connectionStatus,
+                                    subtitle = if (reconnectAvailable) "手动打开教务页拉取课表并对比差异" else connectionStatus,
                                     enabled = !busy,
                                     onClick = { if (reconnectAvailable) onManualRefresh() else onRetryCatalog() }
                                 )
                                 SettingsDivider()
                             }
                         }
-                        SettingsInfoRow("校园网络", "部分学校需要校园网或校园 VPN，自动刷新时也需要保持连接；会话失效后请重新登录")
+                        SettingsInfoRow("校园网络", "部分学校需要连接校园网或校园 VPN 才能访问教务系统；登录状态失效时请重新登录。")
                     }
                 }
             }
@@ -461,7 +461,7 @@ private fun AutoRefreshDashboardContent(
     }
     if (showLogout) LiquidAlertDialog(
         title = "退出自动刷新登录？",
-        message = "将移除此功能在本机保存的登录信息和头像，已导入的课表会保留。",
+        message = "将清除本机保存的登录状态与头像，已导入的课表不受影响。",
         actions = listOf(
             LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showLogout = false },
             LiquidAlertAction("退出登录", LiquidAlertActionStyle.Destructive) {

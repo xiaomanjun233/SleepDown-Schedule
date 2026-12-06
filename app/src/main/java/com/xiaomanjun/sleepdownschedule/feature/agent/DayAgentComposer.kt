@@ -326,7 +326,7 @@ internal fun AgentInputLiquidCapsule(
         )
     }
     val pressExpansion = 1.5.dp
-    val surfaceBase = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance)
+    val surfaceBase = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance)
         com.xiaomanjun.sleepdownschedule.glass.flatControlColor(foreground.luminance() > 0.5f)
         else baseSurfaceColorOverride
 

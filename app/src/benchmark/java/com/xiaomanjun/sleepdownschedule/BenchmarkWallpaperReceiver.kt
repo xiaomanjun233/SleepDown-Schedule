@@ -20,7 +20,7 @@ class BenchmarkWallpaperReceiver : BroadcastReceiver() {
             repository.savePersonalizationSnapshot(
                 current.copy(
                     wallpaperUri = null,
-                    defaultWallpaperStyle = DefaultWallpaperStyle.KANBAN,
+                    defaultWallpaperStyle = DefaultWallpaperStyle.NONE,
                     wallpaperBlur = 0f,
                     wallpaperBrightness = 1f
                 )

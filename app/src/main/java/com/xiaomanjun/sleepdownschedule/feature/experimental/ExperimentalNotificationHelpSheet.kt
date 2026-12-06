@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,8 +24,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.sheet.BottomSheet
 import com.itos.coui.sheet.CouiSheetDefaults
-import com.itos.coui.sheet.ModalBottomSheet
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
@@ -59,23 +61,28 @@ internal fun ExperimentalNotificationHelpSheet(
     ) CouiSheetDefaults.material(dark) else null
     val viewport = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) Modifier.fillMaxWidth()
         else Modifier.fillMaxSize()
-    ModalBottomSheet(
-        visible = visible,
+    val sheetVisibleState = remember { mutableStateOf(visible) }
+    SideEffect { if (sheetVisibleState.value != visible) sheetVisibleState.value = visible }
+    BottomSheet(
+        visible = sheetVisibleState,
         onDismissRequest = onDismiss,
-        title = "教程与诊断",
         dismissDescription = "关闭教程与诊断",
         dark = dark,
         showDragHandle = false,
+        scrollableContent = false,
         contentDrawsBehindNavigationBar = true,
         colors = CouiSheetDefaults.colors(dark).copy(surface = pageColor),
         material = material,
         backdrop = windowBackdrop,
+        themeTint = Color.Transparent,
         isolateContent = false,
     ) {
         val density = LocalDensity.current
         val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val sheetScene = rememberCenteredDialogSceneBackdrop("experimental-notification-help")
-        val scrollBackdrop = if (Build.VERSION.SDK_INT >= 33 && !AppMaterialPreferences.isSuperPerformance) {
+        val scrollBackdrop = if (Build.VERSION.SDK_INT >= 33 &&
+            com.itos.coui.theme.LocalCouiMaterialEnabled.current &&
+            !AppMaterialPreferences.effectiveSuperPerformance) {
             rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "experimental-notification-help-scroll") {
                 drawRect(pageColor)
                 drawContent()

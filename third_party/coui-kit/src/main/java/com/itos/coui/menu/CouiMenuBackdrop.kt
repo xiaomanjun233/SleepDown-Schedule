@@ -1,12 +1,12 @@
 package com.itos.coui.menu
 
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
-import android.view.View
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
@@ -52,8 +52,23 @@ fun ProvideCouiMenuBackdrop(
             }
         }
     } else null
-    CompositionLocalProvider(LocalCouiMenuBackdrop provides (backdrop ?: parent),
-        LocalCouiMenuWindow provides (if (backdrop == null) parentWindow else view)) {
+    CompositionLocalProvider(
+        LocalCouiMenuBackdrop provides (backdrop ?: parent),
+        LocalCouiMenuWindow provides (if (backdrop == null) parentWindow else view),
+    ) {
         content(if (backdrop == null) Modifier else Modifier.couiBackdrop(backdrop))
     }
+}
+
+/**
+ * 为当前内容提供同一窗口的既有采样源，源仍由宿主录制。
+ * 传 null 可在此范围内停用窗口背景采样，菜单会使用纯色底。
+ */
+@Composable
+fun ProvideCouiMenuBackdrop(backdrop: CouiBackdrop?, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalCouiMenuBackdrop provides backdrop,
+        LocalCouiMenuWindow provides if (backdrop == null) null else LocalCouiMenuWindow.current,
+        content = content,
+    )
 }

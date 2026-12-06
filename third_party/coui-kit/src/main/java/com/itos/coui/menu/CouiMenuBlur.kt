@@ -3,16 +3,13 @@ package com.itos.coui.menu
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.os.Build
-import android.util.LruCache
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.isFinite
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -24,8 +21,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.core.os.trace
 import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.effect.rememberCouiMaterialSettings
 import kotlin.math.ceil
 
 @Composable
@@ -34,18 +31,68 @@ fun rememberCouiMenuBlur(backdrop: CouiBackdrop, background: Color): CouiMenuBlu
 
 /** 菜单固定 radius160; 弹窗使用原厂 integer/coui_dialog_blur_radius = 200。 */
 private const val CouiMenuBlurRadius = 160
+private const val FastKawaseQuarterMaxRadius = 80
+private const val FastKawaseEighthMaxRadius = 250
+private const val FastKawaseMaxPasses = 10
+
+private data class FastKawaseSpec(
+    val scaleDivisor: Int,
+    val kawasePasses: Int,
+    val step: Float,
+) {
+    val downsampleCount: Int
+        get() = if (scaleDivisor == 16) 2 else 1
+}
+
+/** 对齐 RenderEngine BlurGenerator::fastKawaseGenerator 的三档尺度、轮数与步长。 */
+private fun fastKawaseSpec(radius: Int): FastKawaseSpec {
+    if (radius <= 0) return FastKawaseSpec(scaleDivisor = 4, kawasePasses = 0, step = 0f)
+    val scaleDivisor: Int
+    val effectiveRadius: Float
+    when {
+        radius <= FastKawaseQuarterMaxRadius -> {
+            scaleDivisor = 4
+            effectiveRadius = radius.toFloat()
+        }
+        radius <= FastKawaseEighthMaxRadius -> {
+            scaleDivisor = 8
+            effectiveRadius = (radius - 10).coerceAtLeast(0).toFloat()
+        }
+        else -> {
+            scaleDivisor = 16
+            effectiveRadius = (radius - 26).coerceAtLeast(0).toFloat()
+        }
+    }
+    val tmpRadius = effectiveRadius / 9f
+    val totalPasses = ceil(tmpRadius).toInt().coerceAtMost(FastKawaseMaxPasses)
+    val kawasePasses = (totalPasses - 1).coerceAtLeast(0)
+    val step = if (totalPasses > 1) (tmpRadius / totalPasses) / scaleDivisor else 0f
+    return FastKawaseSpec(scaleDivisor, kawasePasses, step)
+}
+
+internal class PreparedKawaseBlur(
+    val layer: GraphicsLayer,
+    val scaleX: Float,
+    val scaleY: Float,
+)
 
 /** 原厂 BackgroundBlurDrawable 的 Fast Kawase 载体, radius 为引擎等级而不是像素。 */
 @Composable
-internal fun rememberCouiKawaseBlur(backdrop: CouiBackdrop, background: Color, radius: Int): CouiMenuBlur? {
-    if (Build.VERSION.SDK_INT < 33) return null
-    val layers = List(10) { rememberGraphicsLayer() }
+internal fun rememberCouiKawaseBlur(
+    backdrop: CouiBackdrop,
+    background: Color,
+    radius: Int,
+): CouiMenuBlur? {
+    if (Build.VERSION.SDK_INT < 33 || !rememberCouiMaterialSettings().blur) return null
+    val spec = remember(radius) { fastKawaseSpec(radius) }
+    val layerCount = if (radius <= 0) 0 else spec.downsampleCount + spec.kawasePasses.coerceAtLeast(1)
+    val layers = key(layerCount) { List(layerCount) { rememberGraphicsLayer() } }
     return remember(backdrop, background, radius, layers) {
         CouiMenuBlur(backdrop, background, radius, layers)
     }
 }
 
-/** 移植 PJZ110 type2 的 Fast Kawase, radius 使用原厂引擎等级; 每轮保留独立像素网格。 */
+/** 移植 type 2 Fast Kawase，radius 使用原厂引擎等级，降采样后执行五点滤波。 */
 @RequiresApi(33)
 class CouiMenuBlur internal constructor(
     private val backdrop: CouiBackdrop,
@@ -53,191 +100,193 @@ class CouiMenuBlur internal constructor(
     private val radius: Int,
     private val layers: List<GraphicsLayer>,
 ) {
-    private var firstSize = IntSize.Zero
-    private var recordedBlurSize = IntSize.Zero
+    private val spec = fastKawaseSpec(radius)
+    private val boxDownsample = if (radius > 0) RuntimeShader(KawaseDownsampleShader) else null
+    private val kawase = RuntimeShader(KawasePassShader)
+    private var effectBlurSize = IntSize.Zero
+    private var recordedBlocks = IntSize.Zero
+    private var recordedCaptureSize = IntSize.Zero
     private var recordedDensity: Density? = null
     private var recordedLayoutDirection: LayoutDirection? = null
-    private var recordedScene: LayoutCoordinates? = null
-    private var recordedSceneSize = IntSize.Zero
-    private val sceneToTarget = Matrix()
 
     init {
         layers.forEach {
             it.compositingStrategy = CompositingStrategy.Offscreen
             it.clip = true
+            it.renderEffect = null
         }
     }
 
     fun draw(scope: DrawScope, coordinates: LayoutCoordinates) = draw(scope, coordinates, 1f, Offset.Zero)
 
     /** coordinates 为未动画的锚点；变换与消费者的实际绘制使用同一帧数据。 */
-    internal fun draw(scope: DrawScope, coordinates: LayoutCoordinates, sampleScale: Float, translation: Offset,
-        stableSampleGrid: Boolean = false) {
-        fun drawSource(target: DrawScope) {
-            target.withTransform({
-                scale(1f / sampleScale, 1f / sampleScale, Offset.Zero)
-                translate(-translation.x, -translation.y)
-            }) { backdrop.draw(this, coordinates) }
-        }
+    internal fun draw(
+        scope: DrawScope,
+        coordinates: LayoutCoordinates,
+        sampleScale: Float,
+        translation: Offset,
+        dimAmount: Float = 0f,
+    ) {
         val menuSize = scope.size
         if (!coordinates.isAttached || menuSize.width <= 0f || menuSize.height <= 0f) return
-        if (radius == 0) {
+        val prepared = prepare(scope, scope.layoutDirection, menuSize, coordinates, sampleScale, translation, dimAmount)
+        if (prepared == null) {
             scope.drawRect(background)
-            drawSource(scope)
+            if (radius == 0) drawSource(scope, coordinates, sampleScale, translation)
+            if (dimAmount > 0f) scope.drawRect(Color.Black, alpha = dimAmount)
             return
         }
-        val origin = coordinates.localToScreen(Offset.Zero)
-        val right = coordinates.localToScreen(Offset(menuSize.width, 0f))
-        val bottom = coordinates.localToScreen(Offset(0f, menuSize.height))
-        val gridScale = if (stableSampleGrid) 1f else sampleScale
-        val deviceWidth = (right - origin).getDistance() * gridScale
-        val deviceHeight = (bottom - origin).getDistance() * gridScale
-        if (!deviceWidth.isFinite() || !deviceHeight.isFinite() || deviceWidth <= 0f || deviceHeight <= 0f) {
-            scope.drawRect(background)
-            return
-        }
-
-        // native 以设备像素决定网格, 而不是 dp 或未变形的菜单尺寸。
-        val captureSize = captureSize(deviceWidth, deviceHeight)
-        val blurSize = recordCapture(scope, menuSize, captureSize) { drawSource(this) }
-        recordedScene = null
         scope.withTransform({
-            // native 使用输入区域与实际中间图尺寸的比值, 不是固定乘八。
-            scale(menuSize.width / blurSize.width, menuSize.height / blurSize.height, Offset.Zero)
+            // 原厂用输入区域与最终网格尺寸的实际比值恢复尺寸。
+            scale(prepared.scaleX, prepared.scaleY, Offset.Zero)
         }) {
-            drawLayer(layers[9])
+            drawLayer(prepared.layer)
         }
     }
 
-    /** Filter a retained producer in its own pixel space and crop it at the moving window. */
-    internal fun drawScene(scope: DrawScope, target: LayoutCoordinates, sampleScale: Float,
-        translation: Offset): Boolean {
-        val source = backdrop.sceneCoordinates?.invoke() ?: return false
-        if (radius == 0 || !target.isAttached || source.size.width <= 0 || source.size.height <= 0) return false
-        val size = source.size
-        val origin = source.localToScreen(Offset.Zero)
-        val right = source.localToScreen(Offset(size.width.toFloat(), 0f))
-        val bottom = source.localToScreen(Offset(0f, size.height.toFloat()))
-        if (!origin.isFinite || !right.isFinite || !bottom.isFinite) return false
-        val captureSize = captureSize((right - origin).getDistance(), (bottom - origin).getDistance())
-        val blurSize = if (recordedScene !== source || recordedSceneSize != size || firstSize != captureSize ||
-            recordedDensity?.density != scope.density || recordedDensity?.fontScale != scope.fontScale ||
-            recordedLayoutDirection != scope.layoutDirection) {
-            // This capture retains the producer's RenderNode. Producer updates invalidate its
-            // pixels through the dependency; changing the dialog's transform never records it.
-            recordCapture(scope, Size(size.width.toFloat(), size.height.toFloat()), captureSize) {
-                backdrop.draw(this, source)
-            }.also {
-                recordedScene = source
-                recordedSceneSize = size
-            }
-        } else recordedBlurSize
-        val localOrigin = target.screenToLocal(origin)
-        val localRight = target.screenToLocal(right)
-        val localBottom = target.screenToLocal(bottom)
-        if (!localOrigin.isFinite || !localRight.isFinite || !localBottom.isFinite) return false
-        val x = (localRight - localOrigin) / (blurSize.width * sampleScale)
-        val y = (localBottom - localOrigin) / (blurSize.height * sampleScale)
-        val offset = (localOrigin - translation) / sampleScale
-        sceneToTarget[0, 0] = x.x
-        sceneToTarget[0, 1] = x.y
-        sceneToTarget[1, 0] = y.x
-        sceneToTarget[1, 1] = y.y
-        sceneToTarget[3, 0] = offset.x
-        sceneToTarget[3, 1] = offset.y
-        scope.drawRect(background)
-        scope.withTransform({ transform(sceneToTarget) }) { drawLayer(layers[9]) }
-        return true
-    }
+    /** 录制并更新最终小尺寸模糊层；调用方可在位移期间直接复用该层而无需整窗离屏缓存。 */
+    internal fun prepare(
+        density: Density,
+        layoutDirection: LayoutDirection,
+        targetSize: Size,
+        coordinates: LayoutCoordinates,
+        sampleScale: Float = 1f,
+        translation: Offset = Offset.Zero,
+        dimAmount: Float = 0f,
+    ): PreparedKawaseBlur? {
+        if (radius <= 0 || layers.isEmpty() || !coordinates.isAttached ||
+            targetSize.width <= 0f || targetSize.height <= 0f
+        ) return null
+        val origin = coordinates.localToScreen(Offset.Zero)
+        val right = coordinates.localToScreen(Offset(targetSize.width, 0f))
+        val bottom = coordinates.localToScreen(Offset(0f, targetSize.height))
+        val deviceWidth = (right - origin).getDistance() * sampleScale
+        val deviceHeight = (bottom - origin).getDistance() * sampleScale
+        if (!deviceWidth.isFinite() || !deviceHeight.isFinite() || deviceWidth <= 0f || deviceHeight <= 0f) {
+            return null
+        }
 
-    private fun captureSize(width: Float, height: Float): IntSize =
-        IntSize(ceil(width / 16f).toInt().coerceAtLeast(1) * 8,
-            ceil(height / 16f).toInt().coerceAtLeast(1) * 8)
+        // RenderEngine 以设备像素计算 ceil(extent / 16)，再按目标档位对齐各级尺寸。
+        val blocksX = ceil(deviceWidth / 16f).toInt().coerceAtLeast(1)
+        val blocksY = ceil(deviceHeight / 16f).toInt().coerceAtLeast(1)
+        // 原厂 1/8 档先把输入双线性缩到半尺寸。1/4 与 1/16 档直接在原尺寸输入上取四点。
+        val captureSize = if (spec.scaleDivisor != 8) {
+            IntSize(ceil(deviceWidth).toInt(), ceil(deviceHeight).toInt())
+        } else {
+            IntSize(blocksX * 8, blocksY * 8)
+        }
+        val blurFactor = 16 / spec.scaleDivisor
+        val blurSize = IntSize(blocksX * blurFactor, blocksY * blurFactor)
+        updateEffects(blurSize)
 
-    private fun recordCapture(scope: DrawScope, sourceSize: Size, captureSize: IntSize,
-        drawSource: DrawScope.() -> Unit): IntSize {
-        updateEffects(captureSize)
-        layers[0].record(scope, scope.layoutDirection, captureSize) {
+        // 保存独立 Density 值，不让 GraphicsLayer 恢复回调持有 DrawScope / CacheDrawScope。
+        val recordingDensity = Density(density.density, density.fontScale)
+        layers[0].record(recordingDensity, layoutDirection, captureSize) {
+            // 补底也进入采样链, 不能在材质混色之后再补不透明背景。
             drawRect(background)
             withTransform({
-                scale(captureSize.width / sourceSize.width, captureSize.height / sourceSize.height, Offset.Zero)
-            }, drawSource)
+                scale(captureSize.width / targetSize.width, captureSize.height / targetSize.height, Offset.Zero)
+            }) {
+                drawSource(this, coordinates, sampleScale, translation)
+            }
+            // 宿主录制缺少系统遮罩，在采样层补上它以对齐窗口合成顺序。
+            if (dimAmount > 0f) drawRect(Color.Black, alpha = dimAmount)
         }
-        val blurSize = IntSize(captureSize.width / 4, captureSize.height / 4)
-        recordBlurPasses(scope, blurSize)
-        return blurSize
+        recordBlurPasses(recordingDensity, layoutDirection, blocksX, blocksY, captureSize, blurSize)
+        return PreparedKawaseBlur(
+            layer = layers.last(),
+            scaleX = targetSize.width / blurSize.width,
+            scaleY = targetSize.height / blurSize.height,
+        )
     }
 
-    private fun recordBlurPasses(scope: DrawScope, size: IntSize) {
-        val density = recordedDensity
-        if (recordedBlurSize == size && density != null && density.density == scope.density &&
-            density.fontScale == scope.fontScale && recordedLayoutDirection == scope.layoutDirection
+    private fun drawSource(
+        target: DrawScope,
+        coordinates: LayoutCoordinates,
+        sampleScale: Float,
+        translation: Offset,
+    ) {
+        target.withTransform({
+            scale(1f / sampleScale, 1f / sampleScale, Offset.Zero)
+            translate(-translation.x, -translation.y)
+        }) { backdrop.draw(this, coordinates) }
+    }
+
+    private fun recordBlurPasses(
+        recordingDensity: Density,
+        layoutDirection: LayoutDirection,
+        blocksX: Int,
+        blocksY: Int,
+        captureSize: IntSize,
+        blurSize: IntSize,
+    ) {
+        val blocks = IntSize(blocksX, blocksY)
+        val cachedDensity = recordedDensity
+        if (recordedBlocks == blocks && recordedCaptureSize == captureSize && cachedDensity != null &&
+            cachedDensity.density == recordingDensity.density &&
+            cachedDensity.fontScale == recordingDensity.fontScale &&
+            recordedLayoutDirection == layoutDirection
         ) return
-        // 固定指令只引用前驱层; RenderNode 继续跟踪动态内容, GraphicsLayer 负责恢复被回收的指令。
-        // 保存 Density 值, 不让恢复回调持有不断重定向的 DrawScope。
-        val recordingDensity = Density(scope.density, scope.fontScale)
-        for (index in 1..9) {
+        var previousSize = captureSize
+        for (index in 1..layers.lastIndex) {
             val previous = layers[index - 1]
-            layers[index].record(recordingDensity, scope.layoutDirection, size) {
+            val shrink = index <= spec.downsampleCount
+            val size = if (index < spec.downsampleCount) IntSize(blocksX * 4, blocksY * 4) else blurSize
+            if (shrink && boxDownsample != null) {
+                boxDownsample.setFloatUniform("inputSize", previousSize.width.toFloat(), previousSize.height.toFloat())
+                boxDownsample.setFloatUniform("inputScale", previousSize.width.toFloat() / size.width,
+                    previousSize.height.toFloat() / size.height)
+                boxDownsample.setFloatUniform("outputSize", size.width.toFloat(), size.height.toFloat())
+                previous.renderEffect =
+                    RenderEffect.createRuntimeShaderEffect(boxDownsample, "child").asComposeRenderEffect()
+            }
+            layers[index].record(recordingDensity, layoutDirection, size) {
                 drawLayer(previous)
             }
+            previousSize = size
         }
-        recordedBlurSize = size
+        recordedBlocks = blocks
+        recordedCaptureSize = captureSize
         recordedDensity = recordingDensity
-        recordedLayoutDirection = scope.layoutDirection
+        recordedLayoutDirection = layoutDirection
     }
 
-    private fun updateEffects(captureSize: IntSize) {
-        if (firstSize == captureSize) return
-        val effects = checkNotNull(KawaseEffects.get(KawaseRecipe(radius, captureSize)))
-        layers.forEachIndexed { index, layer -> layer.renderEffect = effects[index] }
-        firstSize = captureSize
-    }
-}
-
-private data class KawaseRecipe(val radius: Int, val captureSize: IntSize)
-
-/** Effects capture uniform values. The cache holds no window, sampled pixels or GraphicsLayer. */
-@RequiresApi(33)
-private object KawaseEffects : LruCache<KawaseRecipe, List<ComposeRenderEffect>>(8) {
-    override fun create(key: KawaseRecipe): List<ComposeRenderEffect> = trace("COUI Kawase.buildRecipe") {
-        val downsample = RuntimeShader(MenuDownsampleShader)
-        val blur = RuntimeShader(MenuKawaseShader)
-        val capture = key.captureSize
-        downsample.setFloatUniform("inputSize", capture.width.toFloat(), capture.height.toFloat())
-        blur.setFloatUniform("inputSize", capture.width / 4f, capture.height / 4f)
-        buildList {
-            add(RenderEffect.createRuntimeShaderEffect(downsample, "child").asComposeRenderEffect())
-            val step = (key.radius - 10f) / (9f * 10f)
-            for (pass in 1..9) {
-                blur.setFloatUniform("in_blurOffset", pass * step / 8f)
-                add(RenderEffect.createRuntimeShaderEffect(blur, "child").asComposeRenderEffect())
-            }
+    private fun updateEffects(blurSize: IntSize) {
+        if (effectBlurSize == blurSize || spec.kawasePasses == 0) return
+        kawase.setFloatUniform("inputSize", blurSize.width.toFloat(), blurSize.height.toFloat())
+        for (pass in 1..spec.kawasePasses) {
+            kawase.setFloatUniform("in_blurOffset", pass * spec.step)
+            layers[spec.downsampleCount + pass - 1].renderEffect =
+                RenderEffect.createRuntimeShaderEffect(kawase, "child").asComposeRenderEffect()
         }
+        effectBlurSize = blurSize
     }
 }
 
-// librenderengineextimpl.so: 0x2fd60; sampleChild 承接原 child shader 的 0.25 局部矩阵与 Clamp。
-private const val MenuDownsampleShader = """
+// 原厂在输出像素中心的 ±0.25 处取样，再经逆矩阵映射到输入像素。
+internal const val KawaseDownsampleShader = """
     uniform shader child;
     uniform float2 inputSize;
-    half offset = 0.25;
+    uniform float2 inputScale;
+    uniform float2 outputSize;
 
     half4 sampleChild(float2 xy) {
-        return child.eval(clamp(xy * 4.0, float2(0.5), inputSize - 0.5));
+        return child.eval(clamp(xy * inputScale, float2(0.5), inputSize - 0.5));
     }
 
     half4 main(float2 xy) {
-        half4 c = sampleChild(xy + float2(+offset, +offset));
-             c += sampleChild(xy + float2(+offset, -offset));
-             c += sampleChild(xy + float2(-offset, -offset));
-             c += sampleChild(xy + float2(-offset, +offset));
+        // RenderEffect 的输出仍占输入层尺寸，后续只读取原厂目标网格。
+        if (any(greaterThanEqual(xy, outputSize))) return half4(0.0);
+        half4 c = sampleChild(xy + float2(+0.25, +0.25));
+        c += sampleChild(xy + float2(+0.25, -0.25));
+        c += sampleChild(xy + float2(-0.25, -0.25));
+        c += sampleChild(xy + float2(-0.25, +0.25));
         return half4(c.rgb * 0.25, 1.0);
     }
 """
 
-// librenderengineextimpl.so: 0x33f4a; 只增加逻辑图像边界 Clamp, 不采样 RenderNode 的对齐余量。
-private const val MenuKawaseShader = """
+// RenderEngine 的五点 Kawase 滤波，Clamp 限定在各轮实际图像范围内。
+internal const val KawasePassShader = """
     uniform shader child;
     uniform float2 inputSize;
     uniform float in_blurOffset;

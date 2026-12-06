@@ -228,7 +228,8 @@ internal class AiEduWorkspace @MainThread constructor(
                         source = scriptText,
                         note = note,
                         courseCount = draft.courses.size,
-                        draft = draft
+                        draft = draft,
+                        usedManagedFreeAi = managedFreeQuotaEnabled
                     )
                 }) { "任务已切换，未保留旧任务脚本" }
                 evidence.recordVerifiedScriptDraft(draft)

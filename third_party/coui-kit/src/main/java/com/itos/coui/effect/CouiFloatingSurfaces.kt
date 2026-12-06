@@ -1,5 +1,6 @@
 package com.itos.coui.effect
 
+import android.annotation.SuppressLint
 import android.graphics.BlendMode
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
@@ -43,6 +45,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
+@SuppressLint("NewApi")
 data class CouiFloatingMaterial @RequiresApi(29) constructor(
     val firstColor: Color,
     val firstBlendMode: BlendMode,
@@ -78,31 +81,50 @@ data class CouiFloatingShadow(
     val smoothCorner: Boolean = false,
 )
 
-/** 创建时直接验证原生片段能否编译; 宿主负责报告失败, 不在绘制时吞没错误。 */
+/** 构造时取得所需的着色程序，首次编译失败时由宿主处理。 */
 @RequiresApi(34)
 class CouiFloatingRenderer private constructor(internal val surfaceCount: Int) {
     constructor() : this(3)
 
     internal val standalone = surfaceCount == 1
     internal val hasThirdBall = surfaceCount == 3
-    internal val shaders = if (standalone) {
-        listOf(RuntimeShader(couiFloatingStandaloneShader()))
-    } else {
-        val source = couiFloatingShader(hasThirdBall)
-        List(2) { slot ->
-            RuntimeShader(source).apply { setIntUniform("MATERIAL_INDEX", slot + 1) }
-        }
+    internal val materialProgram = when {
+        standalone -> SharedFloatingResources.standalone
+        hasThirdBall -> SharedFloatingResources.threeBall
+        else -> SharedFloatingResources.twoBall
     }
-    internal val causticShaders = List(surfaceCount) { RuntimeShader(CouiCausticShader) }
+    internal val causticProgram get() = SharedFloatingResources.caustic
     internal val shadowRenderer = CouiShadowRenderer.createOrNull(surfaceCount)
-    internal val destinationEffect = RenderEffect.createRuntimeShaderEffect(
-        RuntimeShader("uniform shader image; half4 main(float2 p) { return image.eval(p); }"), "image",
-    )
+    internal val destinationEffect get() = SharedFloatingResources.destinationEffect
 
     companion object {
         fun standalone(): CouiFloatingRenderer = CouiFloatingRenderer(1)
         /** 搜索框与取消按钮的真实双主体链；不创建第三个布局或内容节点。 */
         fun pair(): CouiFloatingRenderer = CouiFloatingRenderer(2)
+    }
+}
+
+/** 每次完整写入当前主体的 uniform，并在其他调用写入前生成独立的 RenderEffect 快照。 */
+@RequiresApi(34)
+internal class FloatingShaderProgram(source: String) {
+    private val shader = RuntimeShader(source)
+
+    inline fun createEffect(setUniforms: RuntimeShader.() -> Unit): RenderEffect = synchronized(shader) {
+        shader.setUniforms()
+        RenderEffect.createRuntimeShaderEffect(shader, "u_originShader")
+    }
+}
+
+@RequiresApi(34)
+internal object SharedFloatingResources {
+    val standalone by lazy { FloatingShaderProgram(couiFloatingStandaloneShader()) }
+    val twoBall by lazy { FloatingShaderProgram(couiFloatingShader(hasThirdBall = false)) }
+    val threeBall by lazy { FloatingShaderProgram(couiFloatingShader(hasThirdBall = true)) }
+    val caustic by lazy { FloatingShaderProgram(CouiCausticShader) }
+    val destinationEffect: RenderEffect by lazy {
+        RenderEffect.createRuntimeShaderEffect(
+            RuntimeShader("uniform shader image; half4 main(float2 p) { return image.eval(p); }"), "image",
+        )
     }
 }
 
@@ -120,35 +142,12 @@ private fun floatingMaterialEffect(
     foregroundComposition: Boolean,
     useMenuLightEdge: Boolean,
     verticalFusion: Boolean,
+    opaqueFill: Boolean = false,
 ): RenderEffect {
     val node = nodes[index]
     val height = bounds.height
     val origin = bounds.topLeft
     val ball = node.ball(height, origin)
-    val shader = renderer.shaders[if (renderer.standalone) 0 else material.index - 1]
-    shader.setFloatUniform("u_size", bounds.width, height)
-    shader.setFloatUniform("u_alpha", node.alpha)
-    shader.setFloatUniform("uUseMenuLightEdge", if (useMenuLightEdge) 1f else 0f)
-    shader.setFloatUniform("u_commonArray", floatArrayOf(bounds.width * .5f, height * .5f,
-        ball[0], ball[1], ball[2], ball[3], ball[4], ball[5], ball[6], ball[7], height, 0f))
-    if (renderer.standalone) {
-        shader.setFloatUniform("u_baseShapeCtxArray", floatingShapeContext(ball[2], ball[3], ball[5], ball[4]))
-    } else {
-        val balls = List(renderer.surfaceCount) { slot ->
-            val linked = slots.getOrNull(slot)?.let(nodes::get)
-            if (linked?.visible == true) linked.ball(height, origin) else FloatArray(8)
-        }
-        balls.forEachIndexed { slot, linked ->
-            shader.setFloatUniform("u_ball${slot + 1}Array", linked)
-            shader.setFloatUniform("u_ball${slot + 1}ShapeCtxArray",
-                floatingShapeContext(linked[2], linked[3], linked[5], linked[4]))
-        }
-        shader.setFloatUniform("u_preCmpArray12", floatingPair(balls[0], balls[1], 4f * density, verticalFusion))
-        if (renderer.hasThirdBall) {
-            shader.setFloatUniform("u_preCmpArray13", floatingPair(balls[0], balls[2], 4f * density))
-            shader.setFloatUniform("u_preCmpArray23", floatingPair(balls[1], balls[2], 4f * density))
-        }
-    }
     val edge = floatingEdge(ball, material.edgeWidthDp * density,
         if (contourGlowEnabled) material.edgeAlpha else 0f, material.strokeType)
     val glow = floatingInnerGlow(ball, if (contourGlowEnabled) material.innerGlowAlpha else 0f,
@@ -158,14 +157,39 @@ private fun floatingMaterialEffect(
         parameters[1] = material.lightColor.green
         parameters[2] = material.lightColor.blue
     }
-    shader.setFloatUniform("u_edgeArray", edge)
-    shader.setFloatUniform("u_shadowArray", glow)
-    shader.setFloatUniform("u_shadowShapeCtxArray", floatingShadowShapeContext(ball, glow))
-    shader.setColorUniform("u_color", Color.Transparent.toArgb())
-    shader.setColorUniform("u_themeTint", material.themeTint.toArgb())
-    val effect = RenderEffect.createChainEffect(
-        RenderEffect.createRuntimeShaderEffect(shader, "u_originShader"), inputEffect)
-    return if (foregroundComposition) effect else
+    val materialEffect = renderer.materialProgram.createEffect {
+        setFloatUniform("u_size", bounds.width, height)
+        setFloatUniform("u_alpha", node.alpha)
+        setFloatUniform("uUseMenuLightEdge", if (useMenuLightEdge) 1f else 0f)
+        setFloatUniform("u_commonArray", floatArrayOf(bounds.width * .5f, height * .5f,
+            ball[0], ball[1], ball[2], ball[3], ball[4], ball[5], ball[6], ball[7], height, 0f))
+        if (renderer.standalone) {
+            setFloatUniform("u_baseShapeCtxArray", floatingShapeContext(ball[2], ball[3], ball[5], ball[4]))
+        } else {
+            setIntUniform("MATERIAL_INDEX", material.index)
+            val balls = List(renderer.surfaceCount) { slot ->
+                val linked = slots.getOrNull(slot)?.let(nodes::get)
+                if (linked?.visible == true) linked.ball(height, origin) else FloatArray(8)
+            }
+            balls.forEachIndexed { slot, linked ->
+                setFloatUniform("u_ball${slot + 1}Array", linked)
+                setFloatUniform("u_ball${slot + 1}ShapeCtxArray",
+                    floatingShapeContext(linked[2], linked[3], linked[5], linked[4]))
+            }
+            setFloatUniform("u_preCmpArray12", floatingPair(balls[0], balls[1], 4f * density, verticalFusion))
+            if (renderer.hasThirdBall) {
+                setFloatUniform("u_preCmpArray13", floatingPair(balls[0], balls[2], 4f * density))
+                setFloatUniform("u_preCmpArray23", floatingPair(balls[1], balls[2], 4f * density))
+            }
+        }
+        setFloatUniform("u_edgeArray", edge)
+        setFloatUniform("u_shadowArray", glow)
+        setFloatUniform("u_shadowShapeCtxArray", floatingShadowShapeContext(ball, glow))
+        setColorUniform("u_color", Color.Transparent.toArgb())
+        setColorUniform("u_themeTint", resolveCouiThemeTint(material.themeTint).toArgb())
+    }
+    val effect = RenderEffect.createChainEffect(materialEffect, inputEffect)
+    return if (foregroundComposition || opaqueFill) effect else
         RenderEffect.createBlendModeEffect(renderer.destinationEffect, effect, BlendMode.SRC_OVER)
 }
 
@@ -176,24 +200,23 @@ private fun CouiFloatingSurface.causticBounds(shadow: CouiFloatingShadow): Rect 
 
 @RequiresApi(34)
 private fun floatingCausticEffect(
-    shader: RuntimeShader,
+    program: FloatingShaderProgram,
     node: CouiFloatingSurface,
     shadow: CouiFloatingShadow,
     bounds: Rect,
     foregroundComposition: Boolean,
     shadowOpacity: Float,
-): RenderEffect {
-    shader.setIntUniform("u_foregroundComposition", if (foregroundComposition) 1 else 0)
-    shader.setFloatUniform("u_offset", bounds.left - node.bounds.left, bounds.top - node.bounds.top)
-    shader.setFloatUniform("u_invScale", 1f / node.scaleX, 1f / node.scaleY)
-    shader.setFloatUniform("u_commonArray", floatArrayOf(0f, 0f, 0f, 0f, node.bounds.width,
+): RenderEffect = program.createEffect {
+    setIntUniform("u_foregroundComposition", if (foregroundComposition) 1 else 0)
+    setFloatUniform("u_offset", bounds.left - node.bounds.left, bounds.top - node.bounds.top)
+    setFloatUniform("u_invScale", 1f / node.scaleX, 1f / node.scaleY)
+    setFloatUniform("u_commonArray", floatArrayOf(0f, 0f, 0f, 0f, node.bounds.width,
         node.bounds.height, node.resolvedCornerRadius, 0f, 0f, 0f, 0f, 0f))
     val color = shadow.causticColor
-    shader.setFloatUniform("u_pyrolysisArray", floatArrayOf(color.red, color.green, color.blue,
+    setFloatUniform("u_pyrolysisArray", floatArrayOf(color.red, color.green, color.blue,
         color.alpha * node.alpha * shadowOpacity, shadow.layout.left, shadow.layout.top,
         shadow.layout.right, shadow.layout.bottom, shadow.sdf, shadow.power, shadow.powerMix,
         shadow.speed, 0.45f, 0.6f))
-    return RenderEffect.createRuntimeShaderEffect(shader, "u_originShader")
 }
 
 /**
@@ -232,12 +255,14 @@ internal fun Modifier.couiFloatingSurface(
     foregroundComposition: Boolean,
     beforeContent: (DrawScope.(Path) -> Unit)?,
     useMenuLightEdge: Boolean,
+    sampleDrawnSurfaces: Boolean = false,
     surface: () -> CouiFloatingSurface,
 ): Modifier {
     require(renderer.standalone)
     return floatingSurfaces(backdrop, renderer, listOf(material), listOf(shadow), listOf(shape),
         listOf(contentLayer), contourGlowEnabled, foregroundComposition,
         useMenuLightEdge = useMenuLightEdge,
+        sampleDrawnSurfaces = sampleDrawnSurfaces,
         beforeContent = beforeContent?.let { draw -> { _, path -> draw(path) } }) { listOf(surface()) }
 }
 
@@ -293,6 +318,25 @@ fun Modifier.couiFloatingPair(
         firstSurfaceDrawnByHost = firstSurfaceDrawnByHost, surfaces = surfaces)
 }
 
+private fun opaqueFloatingColor(material: CouiFloatingMaterial): Color =
+    if (material.firstBlendMode == BlendMode.SRC_OVER && material.firstColor.alpha > 0.01f) {
+        material.firstColor.copy(alpha = 1f)
+    } else if (material.secondColor.red < 0.5f) {
+        Color(0xFF2C2C2E)
+    } else {
+        Color(0xFFF5F5F7)
+    }
+
+private fun opaqueFloatingMaterial(material: CouiFloatingMaterial): CouiFloatingMaterial =
+    material.copy(
+        blurRadius = 0f,
+        firstColor = Color.Transparent,
+        firstBlendMode = BlendMode.DST,
+        secondColor = Color.Transparent,
+        secondBlendMode = BlendMode.DST,
+        sampleBrightness = 1f,
+    )
+
 @RequiresApi(34)
 @Composable
 private fun Modifier.floatingSurfaces(
@@ -305,6 +349,7 @@ private fun Modifier.floatingSurfaces(
     contourGlowEnabled: Boolean,
     foregroundComposition: Boolean = false,
     useMenuLightEdge: Boolean = false,
+    sampleDrawnSurfaces: Boolean = false,
     beforeContent: (DrawScope.(Int, Path) -> Unit)? = null,
     drawOrder: List<Int>? = null,
     shadowAlpha: (() -> Float)? = null,
@@ -313,11 +358,12 @@ private fun Modifier.floatingSurfaces(
     surfaces: () -> List<CouiFloatingSurface>,
 ): Modifier {
     backdrop.RetainWhileComposed()
+    val configuration = LocalConfiguration.current
     val recordingDensity = LocalDensity.current
     val density = recordingDensity.density
     val view = LocalView.current
     val display = view.display
-    val defaultLightZ = remember(display, density) {
+    val defaultLightZ = remember(configuration, display, density) {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         display?.getRealMetrics(metrics)
@@ -337,15 +383,19 @@ private fun Modifier.floatingSurfaces(
     val capsuleOutlines = remember(renderer) {
         arrayOfNulls<Pair<Size, Outline>>(renderer.surfaceCount)
     }
-    val materialInputs = remember(materials) {
+    val materialSettings = rememberCouiMaterialSettings()
+    val effectiveMaterials = remember(materials, materialSettings.blur) {
+        if (materialSettings.blur) materials else materials.map(::opaqueFloatingMaterial)
+    }
+    val materialInputs = remember(effectiveMaterials) {
         val recipes = mutableMapOf<CouiFloatingMaterial, RenderEffect>()
-        materials.map { material ->
+        effectiveMaterials.map { material ->
             // The slot index affects the mask. Identical Search materials share the input graph.
             recipes.getOrPut(material.copy(index = 1)) { couiControlMaterialEffect(material) }
         }
     }
-    val materialSlots = remember(renderer, materials) {
-        val indices = materials.map { it.index }
+    val materialSlots = remember(renderer, effectiveMaterials) {
+        val indices = effectiveMaterials.map { it.index }
         indices.indices.map { if (renderer.standalone) emptyList() else floatingBallSlots(it, indices) }
     }
     val drawGroups = remember(shadows, drawOrder) {
@@ -373,7 +423,7 @@ private fun Modifier.floatingSurfaces(
             val patches = mutableListOf<FloatingPatch>()
             fun appendPatch(layer: GraphicsLayer, crop: Rect,
                 blendMode: ComposeBlendMode = ComposeBlendMode.Src,
-                includePrefix: Boolean = true, effect: (Rect) -> RenderEffect) {
+                includePrefix: Boolean = true, opaqueFillColor: Color? = null, effect: (Rect) -> RenderEffect) {
                 val clipped = crop.intersect(viewport)
                 if (clipped.width <= 0f || clipped.height <= 0f) return
                 val bounds = Rect(floor(clipped.left), floor(clipped.top), ceil(clipped.right), ceil(clipped.bottom))
@@ -382,7 +432,7 @@ private fun Modifier.floatingSurfaces(
                 // 完整 patch 用 Src; 分离后的透明前景只使用 SrcOver。
                 layer.blendMode = blendMode
                 layer.renderEffect = effect(bounds).asComposeRenderEffect()
-                patches.add(FloatingPatch(layer, bounds, if (includePrefix) commands.toList() else emptyList()))
+                patches.add(FloatingPatch(layer, bounds, if (includePrefix) commands.toList() else emptyList(), opaqueFillColor))
                 commands.add(layer)
             }
             val outlines = nodes.mapIndexed { index, node ->
@@ -420,7 +470,7 @@ private fun Modifier.floatingSurfaces(
                     translationY = node.bounds.center.y - node.bounds.height * node.scaleY * 0.5f
                     scaleX = 1f
                     scaleY = 1f
-                    alpha = 1f
+                    alpha = node.alpha
                     clip = false
                     // alpha 不触发按主体尺寸离屏, 避免收放时裁掉外部半影。
                     compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -442,15 +492,14 @@ private fun Modifier.floatingSurfaces(
                         ceil(bounds.height * node.scaleY).toInt().coerceAtLeast(1))
                     val windowX = windowOrigin.x + layer.translationX
                     val windowY = windowOrigin.y + layer.translationY
-                    // The shadow depends on the caster and its position. Backdrop-only redraws
-                    // can replay these commands while refreshing the sampled patches below.
+                    // Opacity is modulated via shadowLayers[index].alpha so fade animations keep fast geometry.
                     trace("COUI floating.recordShadow") {
                         layer.record(density = recordingDensity, layoutDirection = layoutDirection, size = recordSize) {
                             drawIntoCanvas { canvas ->
                                 val roundedRect = node.cornerRadius != null &&
                                     node.resolvedCornerRadius < min(bounds.width, bounds.height) * 0.5f
                                 shadowRenderer.draw(canvas.nativeCanvas, index, bounds.width, bounds.height,
-                                    node.scaleX, node.scaleY, windowX, windowY, node.alpha,
+                                    node.scaleX, node.scaleY, windowX, windowY, 1f,
                                     shadowColor.toArgb(), shadow.elevation, shadow.lightY,
                                     if (shadow.lightZ > 0f) shadow.lightZ else defaultLightZ,
                                     shadow.lightRadius,
@@ -478,7 +527,7 @@ private fun Modifier.floatingSurfaces(
                         appendPatch(causticLayers[index], node.causticBounds(shadow),
                             blendMode = if (foregroundComposition) ComposeBlendMode.SrcOver else ComposeBlendMode.Src) { bounds ->
                             trace("COUI floating.causticEffect") {
-                                floatingCausticEffect(renderer.causticShaders[index], node, shadow, bounds,
+                                floatingCausticEffect(renderer.causticProgram, node, shadow, bounds,
                                     foregroundComposition, shadowOpacity)
                             }
                         }
@@ -486,13 +535,15 @@ private fun Modifier.floatingSurfaces(
                 }
                 group.forEach { index ->
                     val node = nodes[index]
-                    val material = materials[index]
+                    val material = effectiveMaterials[index]
                     appendPatch(materialLayers[index], node.materialRect(material.extension, verticalFusion),
-                        blendMode = if (foregroundComposition) ComposeBlendMode.SrcOver else ComposeBlendMode.Src,
-                        includePrefix = !foregroundComposition) { bounds ->
+                        blendMode = if (foregroundComposition || !materialSettings.blur) ComposeBlendMode.SrcOver else ComposeBlendMode.Src,
+                        includePrefix = !foregroundComposition || sampleDrawnSurfaces,
+                        opaqueFillColor = if (materialSettings.blur) null else opaqueFloatingColor(materials[index])) { bounds ->
                         trace("COUI floating.materialEffect") {
                             floatingMaterialEffect(renderer, material, materialInputs[index], index, materialSlots[index],
-                                nodes, bounds, density, contourGlowEnabled, foregroundComposition, useMenuLightEdge, verticalFusion)
+                                nodes, bounds, density, contourGlowEnabled, foregroundComposition, useMenuLightEdge, verticalFusion,
+                                opaqueFill = !materialSettings.blur)
                         }
                     }
                     commands.add(contentLayers[index])
@@ -518,9 +569,13 @@ private fun Modifier.floatingSurfaces(
                     }
                     patches.forEach { patch ->
                         patch.layer.record(size = IntSize(patch.bounds.width.toInt(), patch.bounds.height.toInt())) {
-                            translate(-patch.bounds.left, -patch.bounds.top) {
-                                if (sharedUnderlay != null) drawLayer(sharedUnderlay) else backdrop.draw(this, target)
-                                patch.prefix.forEach { drawLayer(it) }
+                            if (patch.opaqueFillColor != null) {
+                                drawRect(patch.opaqueFillColor)
+                            } else {
+                                translate(-patch.bounds.left, -patch.bounds.top) {
+                                    if (sharedUnderlay != null) drawLayer(sharedUnderlay) else backdrop.draw(this, target)
+                                    patch.prefix.forEach { drawLayer(it) }
+                                }
                             }
                         }
                     }
@@ -539,7 +594,7 @@ private fun Modifier.floatingSurfaces(
     }
 }
 
-private data class FloatingPatch(val layer: GraphicsLayer, val bounds: Rect, val prefix: List<GraphicsLayer>)
+private data class FloatingPatch(val layer: GraphicsLayer, val bounds: Rect, val prefix: List<GraphicsLayer>, val opaqueFillColor: Color? = null)
 
 private fun GraphicsLayer.setOutline(outline: Outline) {
     when (outline) {

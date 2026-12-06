@@ -89,6 +89,7 @@ class CouiBackdrop internal constructor(
     private var sampleCount = 0L
     private var lastRecordMs = 0L
     private var isolateContent = true
+    private var isolateWhenIdle = true
     private var activeConsumers by mutableIntStateOf(0)
     private var recordWhenIdle by mutableStateOf(true)
     private val redrawSignal = mutableStateOf(Unit, neverEqualPolicy())
@@ -107,6 +108,11 @@ class CouiBackdrop internal constructor(
 
     internal fun setIsolateContent(isolate: Boolean) {
         isolateContent = isolate
+        updateCompositingStrategy()
+    }
+
+    internal fun setIsolateWhenIdle(isolate: Boolean) {
+        isolateWhenIdle = isolate
         updateCompositingStrategy()
     }
 
@@ -142,7 +148,7 @@ class CouiBackdrop internal constructor(
         if (layer.isReleased) return
         // 显式不隔离的完整窗口只持有指令。消费材质自己隔离采样区，
         // 不能在打开弹窗时再强制分配一张包含 Dock/顶栏中间层的整屏纹理。
-        layer.compositingStrategy = if (isolateContent) {
+        layer.compositingStrategy = if (isolateContent && (isolateWhenIdle || activeConsumers > 0)) {
             CompositingStrategy.Offscreen
         } else {
             CompositingStrategy.Auto

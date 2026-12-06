@@ -145,7 +145,7 @@ private fun FeedbackDetailScreen(
                     }
                 }
             }
-            if (item.owned && item.note.isNotBlank()) item(key = "feedback-reply") {
+            if (item.note.isNotBlank()) item(key = "feedback-reply") {
                 SettingsGroup(backdrop, config) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("开发者回复", style = MaterialTheme.typography.titleMedium)

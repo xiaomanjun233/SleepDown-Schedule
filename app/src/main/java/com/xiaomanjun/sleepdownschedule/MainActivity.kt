@@ -27,10 +27,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,17 +58,22 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.TransitionSessionState
 import com.xiaomanjun.sleepdownschedule.transition.transitionSessionIdOrNull
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal const val OpenScheduleWeekExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_SCHEDULE_WEEK"
+internal const val OpenOnboardingImportExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_ONBOARDING_IMPORT"
 class MainActivity : ComponentActivity() {
     private val pendingExternalIcsUri = MutableStateFlow<Uri?>(null)
     private val pendingExternalIcsUriFlow = pendingExternalIcsUri.asStateFlow()
     private val pendingScheduleWeek = MutableStateFlow<Int?>(null)
+    private val pendingOnboardingImport = MutableStateFlow(false)
     private val startupContentReady = AtomicBoolean(false)
     private var startupPreDrawListener: ViewTreeObserver.OnPreDrawListener? = null
     private var inlineWelcomeVisible by mutableStateOf(false)
+    private var prepareFirstLaunch by mutableStateOf(false)
+    private var inlineWelcomeMode by mutableStateOf(com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeMode.ColorOsOnboarding)
     private var prepareInlineHome by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,13 +81,25 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { it.routeId == TransitionRouteId.WelcomeToHome }
         if (welcomeSession != null) ActivityTransitionCoordinator.prepareDestinationBeforeOnCreate(this)
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val splashPrefs = getSharedPreferences("sleepdown_splash_theme", Context.MODE_PRIVATE)
+            if (splashPrefs.contains("mode")) {
+                runCatching { splashScreen.setSplashScreenTheme(0) }
+                splashPrefs.edit().clear().apply()
+            }
+        }
         val restoreInlineWelcome = savedInstanceState?.getBoolean(InlineWelcomeVisibleState) == true
         if (welcomeSession == null && (restoreInlineWelcome || VersionWelcomeEntry.shouldShow(this, intent))) {
+            val resolvedMode = VersionWelcomeEntry.modeForIntent(intent)
+            prepareFirstLaunch = if (restoreInlineWelcome) {
+                savedInstanceState?.getBoolean(InlineFirstLaunchState) == true
+            } else VersionWelcomeEntry.shouldPrepareFirstLaunch(this, intent)
             VersionWelcomeEntry.consumeReplay(intent)
             if (!restoreInlineWelcome && useNativeWelcome()) {
-                showVersionWelcome()
+                showVersionWelcome(resolvedMode)
                 return
             }
+            inlineWelcomeMode = resolvedMode
             inlineWelcomeVisible = true
         }
         acceptEntryIntent(intent)
@@ -103,18 +126,100 @@ class MainActivity : ComponentActivity() {
                 factory = ScheduleViewModelFactory(app, app.repository)
             )
             val config by viewModel.themeConfig.collectAsStateWithLifecycle()
+            val allSchedulesState by viewModel.allSchedulesState.collectAsStateWithLifecycle()
+            val hasExistingCourses = allSchedulesState.allCourses.isNotEmpty()
             val externalIcsUri by pendingExternalIcsUriFlow.collectAsStateWithLifecycle()
             val requestedScheduleWeek by pendingScheduleWeek.collectAsStateWithLifecycle()
+            val openOnboardingImport by pendingOnboardingImport.collectAsStateWithLifecycle()
             var homeReady by remember { mutableStateOf(false) }
+            var prepareHomeReveal by remember { mutableStateOf(false) }
             var lightWelcomeNavigation by remember { mutableStateOf(false) }
+            val homeRevealLayer = rememberGraphicsLayer()
+            val homeRevealRecordedKey = remember { java.util.concurrent.atomic.AtomicReference<Any?>(null) }
+            var homeRevealLayerReady by remember { mutableStateOf(false) }
+            val homeRevealActive = remember { AtomicBoolean(false) }
+            var homeExitFreezeActive by remember { mutableStateOf(false) }
+            var welcomeEffectsVisible by remember { mutableStateOf(inlineWelcomeVisible) }
+            var statusBarsHiddenByWelcome by remember { mutableStateOf(false) }
             val welcomeState = welcomeSession?.state?.collectAsStateWithLifecycle()?.value
             val nativeWelcomeOpening = welcomeState != null && !welcomeState.terminal && welcomeState != TransitionSessionState.Open
             val welcomeOpening = nativeWelcomeOpening || inlineWelcomeVisible
             val darkTheme = appUsesDarkTheme(config)
+            LaunchedEffect(inlineWelcomeVisible) {
+                if (inlineWelcomeVisible) {
+                    welcomeEffectsVisible = true
+                } else {
+                    homeRevealActive.set(false)
+                    // Spread teardown across separate frames so InlineVersionWelcome disposal,
+                    // live Home re-rasterization, and CourseScheduleAppUi post-welcome recomposition
+                    // never collide on a single handoff frame.
+                    if (homeExitFreezeActive) {
+                        androidx.compose.runtime.withFrameNanos { }
+                        homeExitFreezeActive = false
+                    }
+                    homeRevealLayerReady = false
+                    homeRevealRecordedKey.set(null)
+                    homeRevealLayer.clip = false
+                    homeRevealLayer.setRectOutline()
+                    homeRevealLayer.compositingStrategy = CompositingStrategy.Auto
+                    if (welcomeEffectsVisible) {
+                        delay(160L)
+                        welcomeEffectsVisible = false
+                    }
+                }
+            }
             CourseScheduleTheme(config = config) {
+                val visualMode = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.effectiveMode
+                val homeRevealSnapshotKey = remember(homeReady, config, allSchedulesState, visualMode) {
+                    listOf(homeReady, config, allSchedulesState, visualMode)
+                }
+                LaunchedEffect(homeRevealSnapshotKey, inlineWelcomeVisible) {
+                    if (inlineWelcomeVisible && !homeRevealActive.get()) {
+                        homeRevealLayerReady = false
+                    }
+                }
+                val view = LocalView.current
+                val useOffscreenHomeReveal = Build.VERSION.SDK_INT >= 29 && view.isHardwareAccelerated
+                val freezeHomeForInlineWelcome =
+                    ((inlineWelcomeVisible && prepareInlineHome && prepareHomeReveal) || homeExitFreezeActive) &&
+                        homeReady && useOffscreenHomeReveal
+                LaunchedEffect(inlineWelcomeVisible, prepareInlineHome, prepareHomeReveal, homeReady, useOffscreenHomeReveal) {
+                    if (inlineWelcomeVisible && prepareInlineHome && prepareHomeReveal && homeReady && useOffscreenHomeReveal) {
+                        homeExitFreezeActive = true
+                    }
+                }
                 val timetable: @Composable () -> Unit = {
                     val homeSemantics = if (inlineWelcomeVisible) Modifier.clearAndSetSemantics {} else Modifier
-                    Box(Modifier.fillMaxSize().then(homeSemantics)) {
+                    val homeFreezeModifier = if (freezeHomeForInlineWelcome) {
+                        Modifier.drawWithContent {
+                            val frameSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                            if (frameSize.width <= 0 || frameSize.height <= 0) {
+                                drawContent()
+                                return@drawWithContent
+                            }
+                            val desiredKey = homeRevealSnapshotKey to frameSize
+                            val layerValid = homeRevealRecordedKey.get() == desiredKey && homeRevealLayer.size == frameSize
+                            if (homeRevealActive.get() && layerValid) {
+                                // InlineVersionWelcome composites homeRevealLayer directly inside
+                                // the expanding rounded card, so avoid a redundant full-screen blit.
+                                return@drawWithContent
+                            }
+                            if (!layerValid) {
+                                homeRevealLayer.clip = false
+                                homeRevealLayer.setRectOutline()
+                                homeRevealLayer.compositingStrategy = CompositingStrategy.Offscreen
+                                homeRevealLayer.record(size = frameSize) {
+                                    this@drawWithContent.drawContent()
+                                }
+                                homeRevealRecordedKey.set(desiredKey)
+                            }
+                            if (!homeRevealLayerReady) {
+                                homeRevealLayerReady = true
+                            }
+                            drawLayer(homeRevealLayer)
+                        }
+                    } else Modifier
+                    Box(Modifier.fillMaxSize().then(homeSemantics).then(homeFreezeModifier)) {
                         if (!inlineWelcomeVisible || prepareInlineHome) CourseScheduleAppUi(
                             viewModel = viewModel,
                             externalIcsUri = externalIcsUri,
@@ -129,7 +234,16 @@ class MainActivity : ComponentActivity() {
                                 homeReady = true
                                 if (startupContentReady.compareAndSet(false, true)) contentRoot.postInvalidateOnAnimation()
                             },
-                            versionWelcomeVisible = welcomeOpening,
+                            versionWelcomeVisible = nativeWelcomeOpening || welcomeEffectsVisible,
+                            prepareWelcomeReveal = inlineWelcomeVisible && prepareHomeReveal,
+                            inlineWelcomeUsed = prepareInlineHome,
+                            openOnboardingImport = openOnboardingImport,
+                            onOnboardingImportConsumed = {
+                                pendingOnboardingImport.value = false
+                                if (intent.getBooleanExtra(OpenOnboardingImportExtra, false)) {
+                                    intent.removeExtra(OpenOnboardingImportExtra)
+                                }
+                            },
                         )
                     }
                 }
@@ -142,19 +256,47 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = nativeWelcomeOpening) { }
                 if (inlineWelcomeVisible) InlineVersionWelcome(
                     activity = this@MainActivity,
-                    homeReady = homeReady,
+                    homeReady = homeReady && (!useOffscreenHomeReveal || homeRevealLayerReady),
+                    homeRevealLayer = homeRevealLayer.takeIf { useOffscreenHomeReveal && homeRevealLayerReady },
+                    state = allSchedulesState,
+                    viewModel = viewModel,
+                    mode = inlineWelcomeMode,
+                    prepareFirstLaunch = prepareFirstLaunch,
+                    initialConfig = config,
+                    hasExistingCourses = hasExistingCourses,
+                    onSaveGeneralConfig = app::enqueueGeneralSettingsSave,
+                    onSaveNotificationConfig = app::enqueueNotificationSettingsSave,
                     onPrepareHome = { prepareInlineHome = true },
+                    onPrepareHomeReveal = { prepareHomeReveal = it },
+                    onRevealActiveChanged = { active -> homeRevealActive.set(active) },
                     onLightBackground = { lightWelcomeNavigation = it },
-                    onFinished = {
+                    onFinished = { openImport ->
                         VersionWelcomeEntry.markSeen(this@MainActivity)
+                        homeRevealActive.set(false)
                         inlineWelcomeVisible = false
+                        if (openImport) pendingOnboardingImport.value = true
                     },
                 )
             }
-            if (inlineWelcomeVisible && Build.VERSION.SDK_INT >= 35) {
+            if (Build.VERSION.SDK_INT >= 35) {
+                LaunchedEffect(inlineWelcomeVisible) {
+                    if (inlineWelcomeVisible) {
+                        statusBarsHiddenByWelcome = true
+                        systemBars.hide(WindowInsetsCompat.Type.statusBars())
+                    } else if (statusBarsHiddenByWelcome) {
+                        // Let the post-reveal Home handoff frame finish before starting insets_animation.
+                        delay(140L)
+                        statusBarsHiddenByWelcome = false
+                        systemBars.show(WindowInsetsCompat.Type.statusBars())
+                    }
+                }
                 DisposableEffect(systemBars) {
-                    systemBars.hide(WindowInsetsCompat.Type.statusBars())
-                    onDispose { systemBars.show(WindowInsetsCompat.Type.statusBars()) }
+                    onDispose {
+                        if (statusBarsHiddenByWelcome) {
+                            statusBarsHiddenByWelcome = false
+                            systemBars.show(WindowInsetsCompat.Type.statusBars())
+                        }
+                    }
                 }
             }
             LaunchedEffect(welcomeOpening, darkTheme, inlineWelcomeVisible, lightWelcomeNavigation) {
@@ -178,10 +320,16 @@ class MainActivity : ComponentActivity() {
             runCatching { PlatformSharedViewKitApi.supportedProtocol() > 0 }.getOrDefault(false)
 
     @Suppress("DEPRECATION")
-    private fun showVersionWelcome() {
-        startActivity(Intent(this, VersionWelcomeActivity::class.java).addFlags(
+    private fun showVersionWelcome(
+        mode: com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeMode = VersionWelcomeEntry.modeForIntent(intent),
+    ) {
+        val target = Intent(this, VersionWelcomeActivity::class.java).addFlags(
             Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-        ))
+        )
+        intent?.extras?.let(target::putExtras)
+        VersionWelcomeEntry.writeModeExtra(target, mode)
+        VersionWelcomeEntry.writeFirstLaunchExtra(target, prepareFirstLaunch)
+        startActivity(target)
         if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         finish()
         overridePendingTransition(0, 0)
@@ -202,19 +350,30 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (VersionWelcomeEntry.shouldShow(this, intent)) {
+            val resolvedMode = VersionWelcomeEntry.modeForIntent(intent)
+            prepareFirstLaunch = VersionWelcomeEntry.shouldPrepareFirstLaunch(this, intent)
             VersionWelcomeEntry.consumeReplay(intent)
-            if (useNativeWelcome()) showVersionWelcome() else inlineWelcomeVisible = true
+            if (useNativeWelcome()) {
+                showVersionWelcome(resolvedMode)
+            } else {
+                inlineWelcomeMode = resolvedMode
+                inlineWelcomeVisible = true
+            }
         } else acceptEntryIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(InlineWelcomeVisibleState, inlineWelcomeVisible)
+        outState.putBoolean(InlineFirstLaunchState, prepareFirstLaunch)
     }
 
     private fun acceptEntryIntent(intent: Intent?) {
         val scheduleId = intent?.getIntExtra(OpenScheduleWeekExtra, 0) ?: 0
         if (scheduleId > 0) pendingScheduleWeek.value = scheduleId
+        if (intent?.getBooleanExtra(OpenOnboardingImportExtra, false) == true) {
+            pendingOnboardingImport.value = true
+        }
         acceptExternalIcsIntent(intent)
     }
 
@@ -246,6 +405,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val InlineWelcomeVisibleState = "inline_welcome_visible"
+        const val InlineFirstLaunchState = "inline_welcome_first_launch"
     }
 }
 

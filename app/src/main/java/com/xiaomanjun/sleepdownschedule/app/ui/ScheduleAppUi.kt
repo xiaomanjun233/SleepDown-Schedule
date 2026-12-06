@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalFloatingChromeBounds
+import com.itos.coui.effect.CouiIdleWindowShaderWarmup
 
 import com.xiaomanjun.sleepdownschedule.feature.settings.ScheduleConfigScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
@@ -105,7 +106,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -154,6 +157,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CenterLiquidDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertOverlay
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalToolbarBackdropBlurred
@@ -212,6 +216,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverla
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayRequest
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.OverlapEditorTarget
+import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeEntry
 import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddition
@@ -219,7 +224,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEditorScreen
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorApplyAllScope
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorHasOccurrence
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekScope
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekLandingBounds
 import com.xiaomanjun.sleepdownschedule.feature.course.management.LandscapeCourseManagementPane
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
@@ -234,6 +239,8 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchClip
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeTopGradientBlur
+import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopGradientHeight
+import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeFullBlurHeight
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomeAdaptiveMetrics
@@ -271,6 +278,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.week.weekPresentationWeekda
 import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.homeOverlayDepthProgress
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarContentInset
+import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchLayer
 import com.xiaomanjun.sleepdownschedule.feature.home.minimumWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.feature.home.normalizedWeekCardHeightScale
@@ -325,6 +333,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodec
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduScriptUploader
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript
+import com.xiaomanjun.sleepdownschedule.feature.importing.OwnApiEduScriptSaveDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.CloudShortCode
 import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleJsonShare
 import com.xiaomanjun.sleepdownschedule.feature.importing.loadAiImportFile
@@ -432,6 +441,10 @@ fun CourseScheduleAppUi(
     requestedScheduleWeekId: Int? = null,
     onRequestedScheduleWeekShown: (Int) -> Unit = {},
     versionWelcomeVisible: Boolean = false,
+    prepareWelcomeReveal: Boolean = false,
+    inlineWelcomeUsed: Boolean = false,
+    openOnboardingImport: Boolean = false,
+    onOnboardingImportConsumed: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val allSchedulesState by viewModel.allSchedulesState.collectAsStateWithLifecycle()
@@ -567,15 +580,17 @@ fun CourseScheduleAppUi(
         val session = courseEditorSessionRegistry.select(course.id, copyDraft) ?: return false
         if (session.request != null) return false
         val clickedSource = courseEditorFlightRegistry.consumeSource(sourceBounds)
-        val sourceIsDayCard = clickedSource != null || (homeMode != HomeMode.Week && sourceBounds != null)
+        val sourceIsDayCard = clickedSource?.dayAppearance != null ||
+            (clickedSource == null && homeMode != HomeMode.Week && sourceBounds != null)
         val sourceGrid = if (sourceIsDayCard) null else targetWeek?.let(courseEditorFlightRegistry::grid)
         courseEditorFlightRegistry.frozen = true
         val nextRequest = CourseEditorOverlayRequest(
             course = course,
             targetWeek = targetWeek,
-            sourceBoundsInRoot = sourceBounds,
+            sourceBoundsInRoot = clickedSource?.bounds ?: sourceBounds,
             sourceClipBoundsInRoot = clickedSource?.visibleBounds,
             sourceDayAppearance = clickedSource?.dayAppearance,
+            sourceWeekAppearance = clickedSource?.weekAppearance,
             sourceIsDayCard = sourceIsDayCard,
             copyDraft = copyDraft,
             sourceGrid = sourceGrid,
@@ -689,13 +704,12 @@ fun CourseScheduleAppUi(
     var pendingHomeAnchoredSourceScale by remember { mutableFloatStateOf(1f) }
     var showScheduleEntryPill by remember { mutableStateOf(false) }
     val landingCourse = courseEditorMotionState.closingCourseOverride
-    val editingCourseIds = courseEditorSessions
-        .filter { it.visible }.mapNotNull { it.request?.course?.id ?: it.renderedCourseId }.toSet()
+    val editingCourseIds = courseEditorSessions.mapNotNull { it.renderedCourseId }.toSet()
     val editingCourseId: Long? = if (landingCourse != null) {
         state.courses.firstOrNull {
             it.copy(id = 0, weeks = landingCourse.weeks, weekParity = landingCourse.weekParity) == landingCourse.copy(id = 0)
         }?.id
-    } else courseEditorRequest?.course?.id ?: courseEditorRenderedCourseId
+    } else courseEditorRenderedCourseId
     val activeHomeAnchoredOverlay =
         homeAnchoredOverlayRequest?.kind ?: homeAnchoredMorphState.renderedKind
     val addButtonHidden = activeHomeAnchoredOverlay == HomeAnchoredOverlayKind.Add ||
@@ -785,10 +799,8 @@ fun CourseScheduleAppUi(
     val importFloatingOverlayHost = remember(homeSidebarState) {
         DetailActivityFloatingOverlayHost { Modifier.homeSidebarContentInset(homeSidebarState) }
     }
-    // The ordinary phone dock was retired: portrait phones always use the parallel dock. Large
-    // screens keep their existing dock layout, which is not a user-selectable mode.
-    val parallelPhoneNavigation = !homeAdaptiveMetrics.isLargeScreen &&
-        homeAdaptiveMetrics.screenHeight >= homeAdaptiveMetrics.screenWidth
+    // Non-large-screen devices always use the 3+1 bottom dock; large screens use the sidebar/menu layout.
+    val parallelPhoneNavigation = !homeAdaptiveMetrics.isLargeScreen
     val glowSystemMenus = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
     val sidebarContentMetrics = remember(
         homeAdaptiveMetrics, homeSidebarState.targetContentInset, homeSidebarState.endInset,
@@ -882,6 +894,18 @@ fun CourseScheduleAppUi(
     }
     val remoteExperience by SleepDownRemoteConfig.experience.collectAsStateWithLifecycle()
     val remoteConfigState by SleepDownRemoteConfig.state.collectAsStateWithLifecycle()
+    var launchPromptsReady by remember { mutableStateOf(!versionWelcomeVisible) }
+    LaunchedEffect(versionWelcomeVisible) {
+        if (versionWelcomeVisible) launchPromptsReady = false
+        else if (!launchPromptsReady) {
+            // Let Home and window insets settle before opening a separate window.
+            withFrameNanos { }
+            delay(260)
+            launchPromptsReady = true
+        }
+    }
+    val canShowLaunchPrompts = !versionWelcomeVisible && launchPromptsReady
+    val remotePromptPending = remoteExperience.agreement != null || remoteExperience.notice != null
     fun requestSettingsExit(action: () -> Unit) {
         if (screen is Screen.Config && sidebarPage == HomeSidebarDestination.EduImport && importForm.submitting) return
         if (screen is Screen.Config && sidebarPage == HomeSidebarDestination.Courses && coursePaneExitHandler != null) {
@@ -926,6 +950,18 @@ fun CourseScheduleAppUi(
         mutableStateOf(PendingImportSetupStore.consume(context))
     }
     var retryEduScript by remember { mutableStateOf<EduVerifiedScript?>(null) }
+    var pendingOwnApiScriptDialog by remember { mutableStateOf<EduVerifiedScript?>(null) }
+    fun handleVerifiedEduScriptAfterImport(script: EduVerifiedScript) {
+        val currentState = script.submission.state.value
+        if (currentState.saving || currentState.uploaded) return
+        if (script.usedManagedFreeAi) {
+            if (AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)) {
+                AiEduScriptUploader.saveAndUploadInBackground(context, script, script.schoolNameForAutomaticSave())
+            }
+        } else {
+            pendingOwnApiScriptDialog = script
+        }
+    }
     // Daily "a holiday is coming" prompt. It asks at most once a day, stays quiet for holidays the
     // user already planned, and never competes with the agreement/notice surfaces.
     var upcomingHoliday by remember { mutableStateOf<UpcomingHoliday?>(null) }
@@ -944,9 +980,8 @@ fun CourseScheduleAppUi(
             }
         }
     }
-    LaunchedEffect(versionWelcomeVisible, remoteExperience, state.loaded, state.config.id, state.config.scheduleAdjustmentsJson) {
-        if (versionWelcomeVisible || !state.loaded) return@LaunchedEffect
-        if (remoteExperience.agreement != null || remoteExperience.notice != null) return@LaunchedEffect
+    LaunchedEffect(canShowLaunchPrompts, remotePromptPending, state.loaded, state.config.id, state.config.scheduleAdjustmentsJson) {
+        if (!canShowLaunchPrompts || !state.loaded || remotePromptPending) return@LaunchedEffect
         val holiday = HolidayReminder.upcomingHoliday(context, state.config) ?: return@LaunchedEffect
         if (HolidayReminder.claimDailyPrompt(context)) upcomingHoliday = holiday
     }
@@ -961,12 +996,15 @@ fun CourseScheduleAppUi(
                 homeDialog = HomeDialog.ConfirmImport(request.draft,
                     errorMessage = it.message ?: "课表保存失败，请重试")
             }) { scheduleId ->
-                request.verifiedScript?.let {
-                    AiEduScriptUploader.saveAndUploadInBackground(context, it, it.schoolNameForAutomaticSave())
-                }
+                request.verifiedScript?.let(::handleVerifiedEduScriptAfterImport)
                 pendingImportedSetupId = scheduleId
             }
         }
+    }
+    LaunchedEffect(openOnboardingImport, state.loaded, versionWelcomeVisible) {
+        if (!openOnboardingImport || !state.loaded || versionWelcomeVisible) return@LaunchedEffect
+        onOnboardingImportConsumed()
+        openUnifiedImportPage()
     }
     LaunchedEffect(externalIcsUri, state.loaded, versionWelcomeVisible) {
         val uri = externalIcsUri ?: return@LaunchedEffect
@@ -1134,7 +1172,7 @@ fun CourseScheduleAppUi(
     val wallpaperLoadFinished = !visualState.config.hasAnyWallpaper() ||
         wallpaperImages.renderKey == expectedWallpaperRenderKey
     val noWallpaperResolved =
-        visualState.config.defaultWallpaperStyle == DefaultWallpaperStyle.NONE &&
+        visualState.config.wallpaperUri.isNullOrBlank() &&
             wallpaperImages.renderKey == expectedWallpaperRenderKey &&
             wallpaperImages.source == null
     LaunchedEffect(wallpaperImages.renderKey, expectedWallpaperRenderKey) {
@@ -1160,7 +1198,8 @@ fun CourseScheduleAppUi(
         }
     }
     LaunchedEffect(
-        versionWelcomeVisible,
+        canShowLaunchPrompts,
+        remotePromptPending,
         state.loaded,
         startupPhase,
         screen,
@@ -1172,15 +1211,15 @@ fun CourseScheduleAppUi(
         remoteConfigState.bootstrap?.aiConfigs
     ) {
         if (
-            !versionWelcomeVisible &&
+            canShowLaunchPrompts &&
             state.loaded &&
             startupPhase == StartupPhase.FullQuality &&
             screen is Screen.Home &&
             !homeDialogVisible &&
             automaticUpdates.dialog == null &&
             courseEditorRequest == null &&
-            remoteExperience.agreement == null &&
-            remoteExperience.notice == null &&
+            !remotePromptPending &&
+            !VersionWelcomeEntry.hasSeen(context) &&
             AiImportSettingsStore.shouldOfferManagedFreeAi(context)
         ) {
             delay(240)
@@ -1978,8 +2017,8 @@ fun CourseScheduleAppUi(
     )
 
     var notificationPermissionRequested by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(versionWelcomeVisible) {
-        if (!versionWelcomeVisible && !notificationPermissionRequested &&
+    LaunchedEffect(canShowLaunchPrompts, remotePromptPending) {
+        if (canShowLaunchPrompts && !remotePromptPending && !notificationPermissionRequested &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -1995,19 +2034,46 @@ fun CourseScheduleAppUi(
             viewModel.clearSnackbar()
         }
     }
+    val pendingNotice = remoteExperience.notice?.takeIf { !versionWelcomeVisible && remoteExperience.agreement == null }
+    val noticeReady = if (inlineWelcomeUsed) {
+        rememberInlineNoticeReady(
+            noticeId = pendingNotice?.id,
+            homeIdle = canUseHomeNavigation && startupAnimation == "Idle" &&
+                !homeSidebarState.moving && !openOnboardingImport && detailMorphState is DetailMorphState.Idle &&
+                LocalWindowInfo.current.isWindowFocused,
+        )
+    } else true
+    val visibleNotice = pendingNotice?.takeIf { canShowLaunchPrompts && noticeReady }
+    Box(Modifier.fillMaxSize()) {
     // Root wrapper — ensures splash covers all content including Scaffold internals
     @OptIn(ExperimentalSharedTransitionApi::class)
     SharedTransitionLayout(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().then(
+            if (inlineWelcomeUsed && visibleNotice != null) Modifier.clearAndSetSemantics { hideFromAccessibility() }
+            else Modifier
+        )
     ) {
+    // Keep the warmup out of the captured backdrop and let the opaque page cover it.
+    CouiIdleWindowShaderWarmup(
+        ready = !inlineWelcomeUsed && glowVisuals && !versionWelcomeVisible &&
+            state.loaded && wallpaperLoadFinished && startupAnimation == "Idle" &&
+            (screen is Screen.Home || screen is Screen.Config) &&
+            !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving &&
+            !homeBackgroundOverlayActive && !homeAssistant.visible &&
+            renderedHomeDialog == null && !jumpWeekDialogMounted &&
+            automaticUpdates.dialog == null && !showManagedFreeAiOffer &&
+            detailMorphState is DetailMorphState.Idle,
+        occludedByHost = true,
+        darkTheme = homeChromeDark,
+    )
     val sharedTransitionScope = this
     val activeSharedTransitionScope = if (startupPhase == StartupPhase.FullQuality) sharedTransitionScope else null
     val courseBackdropViewport = remember { com.kyant.backdrop.BackdropViewport() }
-    val courseMaterialsEnabled = AppMaterialPreferences.policy.courseSamples(
+    val courseMaterialsEnabled = AppMaterialPreferences.effectivePolicy.courseSamples(
         visualState.config.courseCardGlassEnabled, visualState.config.courseCardGaussianBlurEnabled,
         visualState.config.hasAnyWallpaper())
     val kitCourseMaterials = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls &&
-        AppMaterialPreferences.policy.denseMaterials
+        AppMaterialPreferences.effectivePolicy.denseMaterials
     val wallpaperBrightness = rememberUpdatedState(visualState.config.wallpaperBrightness)
     val courseWallpaperSampling = rememberCourseMaterialSampling(
         source = courseWallpaperBackdrop, config = visualState.config, quality = glassQuality,
@@ -2690,7 +2756,7 @@ fun CourseScheduleAppUi(
                 // The detailed-settings handoff needs consecutive fully composed source and
                 // clean-background frames, as in the 1.1.5 implementation.
                 val shouldRecordStableDetailFrame =
-                    !versionWelcomeVisible && detailMorphState is DetailMorphState.Idle &&
+                    !versionWelcomeVisible && launchPromptsReady && detailMorphState is DetailMorphState.Idle &&
                         !rootPageMotion.moving && !homeModeMotion.moving &&
                         !courseEditorOwnsFrame &&
                         (
@@ -2772,7 +2838,7 @@ fun CourseScheduleAppUi(
                 val ready = validSize && screenGraphicsLayer.size == frameSize &&
                     lastRecordedHomeFrameKey.get() == homeCaptureFrameKey
                 // A moving pair of pages is not a stable overlay source.
-                val needsCapture = !versionWelcomeVisible && validSize && !ready &&
+                val needsCapture = !versionWelcomeVisible && launchPromptsReady && validSize && !ready &&
                     !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving
                 screenGraphicsLayer.alpha = 1f
                 if (needsCapture) {
@@ -2825,6 +2891,8 @@ fun CourseScheduleAppUi(
                 ) {
                     // The pane suppresses hidden drawing and input. Keep the chrome's text
                     // layouts and glass nodes alive, just like the retained course pages.
+                    val showTopGradient = homeContentUnderTopBar ||
+                        (homeMode == HomeMode.Day && !visualState.config.hasAnyWallpaper())
                     run {
                         val gradientHeight = if (
                             homeMode == HomeMode.Week && weekViewStyle == WeekViewStyle.BOUNDLESS
@@ -2833,10 +2901,10 @@ fun CourseScheduleAppUi(
                         } else if (homeMode == HomeMode.Week) {
                             (homeAdaptiveMetrics.topOverlayHeight - BoundlessWeekHeaderRowHeight)
                                 .coerceAtLeast(110.dp)
-                        } else homeAdaptiveMetrics.topOverlayHeight
+                        } else dayHomeTopGradientHeight(homeAdaptiveMetrics)
                         val gradientContent: @Composable () -> Unit = {
                             AnimatedVisibility(
-                                visible = homeContentUnderTopBar,
+                                visible = showTopGradient,
                                 enter = fadeIn(animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)),
                                 exit = fadeOut(animationSpec = spring(dampingRatio = 0.95f, stiffness = 560f))
                             ) {
@@ -2844,9 +2912,12 @@ fun CourseScheduleAppUi(
                                     config = visualState.config,
                                     backdrop = chromeBackdrop,
                                     height = gradientHeight,
-                                    fullBlurHeight = if (homeMode == HomeMode.Week && weekViewStyle == WeekViewStyle.BOUNDLESS) {
-                                        homeAdaptiveMetrics.safeTop + 66.dp + BoundlessWeekHeaderRowHeight - 8.dp
-                                    } else 0.dp,
+                                    fullBlurHeight = when {
+                                        homeMode == HomeMode.Day -> dayHomeFullBlurHeight(homeAdaptiveMetrics)
+                                        weekViewStyle == WeekViewStyle.BOUNDLESS ->
+                                            homeAdaptiveMetrics.safeTop + 66.dp + BoundlessWeekHeaderRowHeight - 8.dp
+                                        else -> 0.dp
+                                    },
                                     modifier = Modifier
                                 )
                             }
@@ -2879,7 +2950,7 @@ fun CourseScheduleAppUi(
                             .homeCountdownShockwave(0.75f)
                     ) {
                         val topBarContent: @Composable () -> Unit = {
-                            CompositionLocalProvider(LocalToolbarBackdropBlurred provides homeContentUnderTopBar) {
+                            CompositionLocalProvider(LocalToolbarBackdropBlurred provides showTopGradient) {
                             AppTopBar(
                                 screen = Screen.Home,
                                 state = visualState,
@@ -2951,7 +3022,7 @@ fun CourseScheduleAppUi(
                             } else {
                                 BoundlessWeekGridEndPadding
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().homeSwitchGroup(0f)
                         )
                         }
                     }
@@ -3183,9 +3254,6 @@ fun CourseScheduleAppUi(
                                         onUpdateGeneralConfig = viewModel::saveGeneralSettings,
                                         onUpdateHomeChromeBlurScale = viewModel::saveHomeChromeBlurScale,
                                         onPreviewLiveUpdate = viewModel::previewLiveUpdate,
-                                        onReplayWelcome = {
-                                            com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeEntry.replay(context)
-                                        },
                                         exitCommitRequest = settingsExitRequest,
                                         onExitCommitFinished = { completed ->
                                             val action = pendingSettingsExitAction
@@ -3785,7 +3853,7 @@ fun CourseScheduleAppUi(
             if (kind == HomeAnchoredOverlayKind.Add) {
                 HomeIconButtonVisual(
                     backdrop = homeAnchoredOverlayBackdrop, config = state.config,
-                    iconRes = R.drawable.ic_more_horizontal, contentDescription = "添加菜单",
+                    iconRes = R.drawable.ic_more_horizontal, contentDescription = "更多菜单",
                     modifier = sourceModifier, isInteractive = false
                 )
             } else {
@@ -3800,7 +3868,7 @@ fun CourseScheduleAppUi(
                 contentDescription = if (kind == HomeAnchoredOverlayKind.Personalize) {
                     "benchmark_personalize_button"
                 } else {
-                    "添加菜单"
+                    "更多菜单"
                 },
                 modifier = sourceModifier,
                 isInteractive = false
@@ -3884,7 +3952,7 @@ fun CourseScheduleAppUi(
                 backdrop = homeAnchoredOverlayBackdrop,
                 config = state.config,
                 iconRes = R.drawable.ic_more_horizontal,
-                contentDescription = "添加菜单",
+                contentDescription = "更多菜单",
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -4051,17 +4119,17 @@ fun CourseScheduleAppUi(
 
     com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt(
         state.config, chromeBackdrop,
-        canShow = !versionWelcomeVisible && !showManagedFreeAiOffer && homeDialog == null &&
-            courseEditorRequest == null && homeAnchoredOverlayRequest == null
+        canShow = canShowLaunchPrompts && !remotePromptPending && !showManagedFreeAiOffer && homeDialog == null &&
+            pendingOwnApiScriptDialog == null && courseEditorRequest == null && homeAnchoredOverlayRequest == null
     ) {
         context.startActivity(Intent(context, SettingsDetailActivity::class.java)
             .putExtra(SettingsDetailPageExtra, SettingsPage.WebDav.name))
     }
 
-    if (!versionWelcomeVisible && showManagedFreeAiOffer) {
+    if (canShowLaunchPrompts && !remotePromptPending && showManagedFreeAiOffer) {
         LiquidAlertDialog(
             title = "启用每日免费 AI？",
-            message = "SleepDown 为尚未配置模型服务的用户提供每日免费 AI 额度，可用于 AI 助理、AI 对话和 AI 教务导入。固定使用 gpt-5.6-luna 与 Responses 接口，可随时在 AI 设置中切换或关闭。",
+            message = "SleepDown 为尚未配置自有接口的用户提供每日免费 AI 额度，可用于 AI 助理、AI 对话与 AI 教务导入，可随时在 AI 设置中切换或关闭。",
             actions = listOf(
                 LiquidAlertAction("暂不启用", LiquidAlertActionStyle.Cancel) {
                     AiImportSettingsStore.declineManagedFreeAi(context)
@@ -4080,13 +4148,34 @@ fun CourseScheduleAppUi(
         )
     }
 
-    remoteExperience.agreement?.takeUnless { versionWelcomeVisible }?.let { agreement ->
+    val activeOwnApiScriptDialog = pendingOwnApiScriptDialog?.takeIf {
+        !versionWelcomeVisible && !showManagedFreeAiOffer && homeDialog == null &&
+            pendingImportedSetupId == null && quickScheduleDraft == null &&
+            remoteExperience.agreement == null && remoteExperience.notice == null
+    }
+    activeOwnApiScriptDialog?.let { script ->
+        OwnApiEduScriptSaveDialog(
+            schoolName = script.schoolNameForAutomaticSave(),
+            config = state.config,
+            onSaveLocally = {
+                pendingOwnApiScriptDialog = null
+                AiEduScriptUploader.saveLocallyInBackground(context, script, script.schoolNameForAutomaticSave())
+            },
+            onSaveAndUpload = {
+                pendingOwnApiScriptDialog = null
+                AiEduScriptUploader.saveAndUploadInBackground(context, script, script.schoolNameForAutomaticSave())
+            },
+            onDismiss = { pendingOwnApiScriptDialog = null }
+        )
+    }
+
+    remoteExperience.agreement?.takeIf { canShowLaunchPrompts }?.let { agreement ->
         LiquidAlertDialog(
             title = agreement.title,
             message = if (agreement.forceReaccept) {
-                "协议或政策已经更新，请查看新版本并确认同意后继续使用。"
+                "《${agreement.title}》已更新，请查看并同意后继续使用。"
             } else {
-                "首次使用前，请查看并同意此协议或政策。"
+                "首次使用前，请先阅读并同意《${agreement.title}》。"
             },
             actions = listOf(
                 LiquidAlertAction("查看正文", LiquidAlertActionStyle.Secondary) {
@@ -4101,32 +4190,18 @@ fun CourseScheduleAppUi(
             config = state.config,
             onDismissRequest = {}
         )
-    } ?: remoteExperience.notice?.takeUnless { versionWelcomeVisible }?.let { notice ->
-        LiquidAlertDialog(
-            title = notice.title,
-            message = notice.content,
-            actions = listOf(
-                LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
-                    SleepDownRemoteConfig.markNoticeShown(context, notice)
-                }
-            ),
-            config = state.config,
-            onDismissRequest = {
-                SleepDownRemoteConfig.markNoticeShown(context, notice)
-            }
-        )
     }
 
-    if (!versionWelcomeVisible && remoteExperience.agreement == null && remoteExperience.notice == null) {
+    if (canShowLaunchPrompts && !remotePromptPending) {
         upcomingHoliday?.let { holiday ->
             LiquidAlertDialog(
                 title = "临近${holiday.name}",
                 message = buildString {
-                    append("${holiday.name}假期 ")
+                    append("${holiday.name}假期为 ")
                     append(formatScheduleDate(holiday.start))
                     if (holiday.end != holiday.start) append(" – ${formatScheduleDate(holiday.end)}")
-                    append("，是否现在设置调休课表？")
-                    append("停课当天的课程会保留为灰色卡片，补课日按原课程日期上课。")
+                    append("，是否现在设置调休课表？\n\n")
+                    append("停课当日课程会保留为灰色卡片，补课日将按对应原日期排课。")
                 },
                 actions = listOf(
                     LiquidAlertAction("稍后再说", LiquidAlertActionStyle.Cancel) {
@@ -4202,42 +4277,29 @@ fun CourseScheduleAppUi(
                             homeDialog = dialog.copy(errorMessage = it.message ?: "保存失败，请重试")
                         }) { scheduleId ->
                             retryEduScript = null
-                            verified?.let {
-                                AiEduScriptUploader.saveAndUploadInBackground(context, it, it.schoolNameForAutomaticSave())
-                            }
+                            verified?.let(::handleVerifiedEduScriptAfterImport)
                             pendingImportedSetupId = scheduleId
                         }
                     }
                 })
         } else if (dialog is HomeDialog.ApplyCourseEdit) {
             val allScope = courseEditorApplyAllScope(dialog.originals, dialog.editedCourses, state.courses)
-            val destinationWeek = com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorSingleDestinationWeek(
-                dialog.original, dialog.edited, dialog.targetWeek)
-            val singleEdited = dialog.edited.copy(
-                id = dialog.original.id,
-                weeks = listOf(destinationWeek ?: dialog.targetWeek),
-                weekParity = WeekParity.ALL
-            )
+            val weekScope = courseEditorWeekScope(dialog.originals, dialog.editedCourses, dialog.targetWeek)
             ApplyCourseEditDialog(
-                original = dialog.original,
-                edited = dialog.edited,
-                backdrop = homeDialogBackdrop,
+                courseName = dialog.original.name,
+                weekdays = dialog.editedCourses.map(CourseEntity::weekday),
                 config = state.config,
                 targetWeek = dialog.targetWeek,
-                originals = allScope.originals,
-                editedCourses = allScope.edited,
-                singleAllowed = dialog.editedCourses.size == 1 &&
-                    destinationWeek != null &&
-                    courseEditorHasOccurrence(dialog.original, dialog.targetWeek),
+                destinationWeek = weekScope?.destinationWeek,
                 onSingle = {
-                    viewModel.updateCourseSingleWeek(
-                        dialog.original,
-                        singleEdited,
-                        dialog.targetWeek
-                    )
-                    dismissHomeDialog()
-                    closeCourseEditor()
-                    homeDisplayWeek = destinationWeek ?: dialog.targetWeek
+                    weekScope?.let { scope ->
+                        viewModel.updateCourseGroupSingleWeek(
+                            scope.originals, dialog.editedCourses, dialog.targetWeek, scope.destinationWeek
+                        )
+                        dismissHomeDialog()
+                        closeCourseEditor()
+                        homeDisplayWeek = scope.destinationWeek
+                    }
                 },
                 onAll = {
                     if (allScope.originals.size == 1 && allScope.edited.size == 1) {
@@ -4254,7 +4316,6 @@ fun CourseScheduleAppUi(
                 backdrop = homeDialogBackdrop,
                 config = state.config,
                 targetWeek = dialog.targetWeek,
-                courses = pendingCourseGroupDelete.ifEmpty { listOf(dialog.course) },
                 onSingle = {
                     deleteHomeCourses(listOf(dialog.course), dialog.targetWeek)
                 },
@@ -4341,7 +4402,7 @@ fun CourseScheduleAppUi(
         }
         }
 
-        if (!versionWelcomeVisible) AppUpdateDialogHost(
+        if (canShowLaunchPrompts && !remotePromptPending) AppUpdateDialogHost(
             session = automaticUpdates,
             backdrop = chromeBackdrop,
             config = state.config,
@@ -4360,4 +4421,23 @@ fun CourseScheduleAppUi(
     }
     }
 
+        visibleNotice?.let { notice ->
+            key(notice.id) {
+                val dismissNotice = { SleepDownRemoteConfig.markNoticeShown(context, notice) }
+                val action = LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary, onClick = dismissNotice)
+                if (inlineWelcomeUsed) {
+                    LiquidAlertOverlay(notice.title, notice.content, action, state.config, dismissNotice)
+                } else {
+                    LiquidAlertDialog(
+                        title = notice.title,
+                        message = notice.content,
+                        actions = listOf(action),
+                        config = state.config,
+                        useWindowBackdrop = false,
+                        onDismissRequest = dismissNotice,
+                    )
+                }
+            }
+        }
+    }
 }

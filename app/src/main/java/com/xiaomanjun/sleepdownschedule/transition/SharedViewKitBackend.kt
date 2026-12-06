@@ -210,6 +210,11 @@ internal class SharedViewKitBackend(
             resource.sourceView.liveTransitionBoundsOnScreen(source, coveredWindow = true)
         } else null
         val bundle = Bundle().apply {
+            // Re-arm the default shared return on the exiting Activity even for a
+            // stationary source. The finish call follows after the SDK receives this.
+            if (resource.capabilities.defaultReturnSupported) {
+                putInt(SharedViewKitContract.BackType, SharedViewKitContract.DefaultBackType)
+            }
             val original = resource.openingViewBounds
             if (original != null) {
                 if (!liveReturnTarget || (liveReturnBounds != null &&
@@ -238,8 +243,9 @@ internal class SharedViewKitBackend(
                 transitionSurfaceColor(it, android.graphics.Color.TRANSPARENT)
             } ?: android.graphics.Color.TRANSPARENT)
         }
-        if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_SHARED_VIEW_KIT_TEST && resource.openingViewBounds != null) {
-            Log.i("SharedViewKit", "route=${session.routeId.wireName} returnViewBounds=$liveReturnBounds")
+        if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_SHARED_VIEW_KIT_TEST) {
+            val backType = bundle.getInt(SharedViewKitContract.BackType, -1)
+            Log.i("SharedViewKit", "route=${session.routeId.wireName} returnViewBounds=$liveReturnBounds backType=$backType")
         }
         val updated = bundle.isEmpty || sdk("return") { api.updateReturn(activity, bundle); true } == true
         if (!updated || !session.moveTo(TransitionSessionState.Closing)) {

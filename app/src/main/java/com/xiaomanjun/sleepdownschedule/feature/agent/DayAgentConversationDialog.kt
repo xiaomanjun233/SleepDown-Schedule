@@ -54,6 +54,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -144,6 +145,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.quantizeHomeProgressiveBack
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiRuntimePicker
+import com.xiaomanjun.sleepdownschedule.feature.importing.encodeAgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.feature.importing.loadAiImportFile
 import com.xiaomanjun.sleepdownschedule.feature.importing.loadAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.importing.MaxAiImportFiles
@@ -227,6 +229,7 @@ internal fun DayAgentConversationDialog(
     var pendingCapsulesHeightPx by remember { mutableIntStateOf(0) }
     var textInputBounds by remember { mutableStateOf(Rect.Zero) }
     var imageAttachments by remember { mutableStateOf(emptyList<AgentImageAttachment>()) }
+    var attachmentProcessing by remember { mutableStateOf(false) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var runStatusesExpanded by remember { mutableStateOf(true) }
@@ -627,19 +630,28 @@ internal fun DayAgentConversationDialog(
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
             attachmentError = null
-            runCatching {
+            attachmentProcessing = true
+            try {
                 val files = loadAiImportFiles(dialogContext, uris)
                 require(imageAttachments.size + files.size <= MaxAiImportFiles) { "每组最多 $MaxAiImportFiles 张图片" }
                 val existingBytes = imageAttachments.sumOf {
                     it.base64.length.toLong() / 4 * 3 - if (it.base64.endsWith("==")) 2 else if (it.base64.endsWith("=")) 1 else 0
                 }
-                require(existingBytes + files.sumOf { it.bytes.size.toLong() } <= MaxAiImportBatchBytes) { "这组图片总大小不能超过 40MB，请分批发送" }
-                val selected = withContext(Dispatchers.IO) { files.map { file ->
-                    require(file.isImage) { "请选择图片文件" }
-                    AgentImageAttachment(file.mimeType, Base64.encodeToString(file.bytes, Base64.NO_WRAP), file.displayName)
-                } }
+                val selected = withContext(Dispatchers.IO) {
+                    files.map { file -> encodeAgentImageAttachment(file) }
+                }
+                val selectedBytes = selected.sumOf {
+                    it.base64.length.toLong() / 4 * 3 - if (it.base64.endsWith("==")) 2 else if (it.base64.endsWith("=")) 1 else 0
+                }
+                require(existingBytes + selectedBytes <= MaxAiImportBatchBytes) { "这组图片总大小不能超过 40MB，请分批发送" }
                 imageAttachments = imageAttachments + selected
-            }.onFailure { attachmentError = it.message ?: "图片读取失败" }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                attachmentError = error.message ?: "图片读取失败"
+            } finally {
+                attachmentProcessing = false
+            }
         }
     }
     DisposableEffect(state.config.id, facts.date) {
@@ -737,7 +749,7 @@ internal fun DayAgentConversationDialog(
 
     fun submitPending(mode: com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode) {
         val question = inputState.value.trim()
-        if (question.isBlank()) return
+        if (question.isBlank() && imageAttachments.isEmpty()) return
         val input = AgentTaskInput(question, images = imageAttachments)
         val accepted = editingInputId?.let { DayAgentRunCoordinator.replaceInput(state.config.id, facts.date, it, input) }
             ?: DayAgentRunCoordinator.submitInput(state.config.id, facts.date, input, mode)
@@ -746,8 +758,9 @@ internal fun DayAgentConversationDialog(
         else attachmentError = "当前无法加入候选，最多保留 16 条；输入内容已保留"
     }
     fun send(questionOverride: String? = null) {
+        if (attachmentProcessing) return
         val question = questionOverride?.trim().orEmpty().ifBlank { inputState.value.trim() }
-        if (question.isBlank()) return
+        if (question.isBlank() && imageAttachments.isEmpty()) return
         if (question.length > 6_000) { attachmentError = "消息最多 6000 字符，请缩短后发送；原文已保留"; return }
         if (editingInputId != null || sending) {
             submitPending(com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.QUEUE)
@@ -763,7 +776,9 @@ internal fun DayAgentConversationDialog(
         )
         if (homePresentation) {
             homeResponseStartId = messages.lastOrNull()?.id ?: 0L
-            homeSubmittedText = question
+            homeSubmittedText = question.ifBlank {
+                if (imageAttachments.size <= 1) "[图片]" else "[${imageAttachments.size} 张图片]"
+            }
             homeResponseVisible = true
             keyboard?.hide()
         }
@@ -775,8 +790,32 @@ internal fun DayAgentConversationDialog(
         }
     }
 
+    fun recallUserMessage(messageId: Long) {
+        DayAgentRunCoordinator.cancel(dialogContext, state.config.id, facts.date)
+        scope.launch {
+            val recalled = repository.recallMessage(state.config.id, facts.date, messageId) ?: return@launch
+            val deletedIdSet = recalled.deletedMessageIds.toSet()
+            confirmationSnapshots.keys.removeAll { it.first in deletedIdSet }
+            actionFeedback = actionFeedback.filterKeys { key ->
+                key.substringBefore(':').toLongOrNull() !in deletedIdSet
+            }
+            editingInputId = null
+            attachmentError = null
+            attachmentMenuExpanded = false
+            inputState.value = recalled.text
+            imageAttachments = recalled.images
+            if (homePresentation && compactHomeInput && homeResponseVisible) {
+                homeSubmittedText = ""
+                homeResponseVisible = false
+            }
+            withFrameNanos { }
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
+
     fun toggleSend() {
-        if (sending && inputState.value.isBlank()) {
+        if (sending && inputState.value.isBlank() && imageAttachments.isEmpty()) {
             DayAgentRunCoordinator.cancel(
                 context = dialogContext,
                 scheduleId = state.config.id,
@@ -1041,18 +1080,26 @@ internal fun DayAgentConversationDialog(
                                           }
                                           }
                                           if (userContent.text.isNotBlank()) {
-                                              Text(
-                                                  text = userContent.text,
-                                                  modifier = Modifier
-                                                      .background(
-                                                          Color(0xFF168CFF).copy(alpha = 0.88f),
-                                                          UnevenRoundedRectangle(18.dp, 18.dp, 4.dp, 18.dp)
-                                                      )
-                                                      .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                  color = Color.White,
-                                                  style = MaterialTheme.typography.bodyMedium
-                                              )
+                                              SelectionContainer {
+                                                  Text(
+                                                      text = userContent.text,
+                                                      modifier = Modifier
+                                                          .background(
+                                                              Color(0xFF168CFF).copy(alpha = 0.88f),
+                                                              UnevenRoundedRectangle(18.dp, 18.dp, 4.dp, 18.dp)
+                                                          )
+                                                          .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                      color = Color.White,
+                                                      style = MaterialTheme.typography.bodyMedium
+                                                  )
+                                              }
                                           }
+                                          AgentMessageActionBar(
+                                              copyText = userContent.text,
+                                              tint = foreground,
+                                              alignEnd = true,
+                                              onRecall = { recallUserMessage(message.id) }
+                                          )
                                       }
                                   }
                               } else {
@@ -1097,6 +1144,11 @@ internal fun DayAgentConversationDialog(
                                      }
                                      if (parsed.displayText.isNotBlank()) {
                                          AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = homePresentation)
+                                         AgentMessageActionBar(
+                                             copyText = parsed.displayText,
+                                             tint = foreground,
+                                             alignEnd = false
+                                         )
                                      }
                                      val courseActions = parsed.actions.filter { action ->
                                           action.type == AgentValidatedActionType.ADD ||
@@ -1294,7 +1346,7 @@ internal fun DayAgentConversationDialog(
                                              AgentValidatedAction(
                                                  type = AgentValidatedActionType.OPEN_SETTINGS,
                                                  settingsPage = "AI_IMPORT",
-                                                 summary = "配置自己的 API Key"
+                                                 summary = "配置 API Key"
                                              )
                                          )
                                      )
@@ -1307,7 +1359,7 @@ internal fun DayAgentConversationDialog(
                                      Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                                      if (error != null && (backgroundRun.quotaExceeded || freeChatExhausted)) {
                                          AgentOperationLiquidButton(
-                                             text = "配置自己的 API Key",
+                                             text = "配置 API Key",
                                              backdrop = backdrop,
                                              config = state.config,
                                              destructive = false,
@@ -1323,9 +1375,9 @@ internal fun DayAgentConversationDialog(
                              item {
                                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                      val exhaustedHint = if (freeChatQuotaBucket?.isPaused == true) {
-                                         "每日免费 AI 对话暂未开放，可在下方切换模型或配置自己的 API Key。"
+                                         "每日免费 AI 对话暂未开放，可在下方切换模型或配置 API Key。"
                                      } else {
-                                         "今日免费 AI 对话次数已用完（${freeChatQuotaBucket?.limit ?: 0}/${freeChatQuotaBucket?.limit ?: 0}），明天 00:00 自动重置，也可切换模型或配置自己的 API Key。"
+                                         "今日免费 AI 对话次数已用完（${freeChatQuotaBucket?.limit ?: 0}/${freeChatQuotaBucket?.limit ?: 0}），明日 00:00 重置，也可切换模型或配置 API Key。"
                                      }
                                      Text(
                                          exhaustedHint,
@@ -1333,7 +1385,7 @@ internal fun DayAgentConversationDialog(
                                          style = MaterialTheme.typography.labelMedium
                                      )
                                      AgentOperationLiquidButton(
-                                         text = "配置自己的 API Key",
+                                         text = "配置 API Key",
                                          backdrop = backdrop,
                                          config = state.config,
                                          destructive = false,
@@ -1353,8 +1405,8 @@ internal fun DayAgentConversationDialog(
                                 alpha = homeResponseMotion.value.coerceIn(0f, 1f)
                             }
                             .semantics {
-                                contentDescription = "下拉进入全屏，上划关闭助手"
-                                customActions = listOf(CustomAccessibilityAction("关闭助手") { dismissAnimated(); true })
+                                contentDescription = "下拉进入全屏，上滑关闭 AI 助理"
+                                customActions = listOf(CustomAccessibilityAction("关闭 AI 助理") { dismissAnimated(); true })
                             }
                             .pointerInput(homeHasReply, closing) {
                                 var dragY = 0f
@@ -1543,14 +1595,28 @@ internal fun DayAgentConversationDialog(
                                          onFile = { importFilePicker.launch(arrayOf("*/*")) }
                                      )
                              }
-                            if (compactHomeInput && homeResponseVisible) Text(
-                                homeSubmittedText,
-                                color = foreground,
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            ) else AgentComposerTextField(
+                            if (compactHomeInput && homeResponseVisible) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        homeSubmittedText,
+                                        color = foreground,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    val recallTargetId = messages.lastOrNull { it.role == "user" }?.id
+                                    AgentMessageActionBar(
+                                        copyText = homeSubmittedText,
+                                        tint = foreground,
+                                        onRecall = recallTargetId?.let { id -> { recallUserMessage(id) } }
+                                    )
+                                }
+                            } else AgentComposerTextField(
                                 inputState = inputState,
                                 focusRequester = focusRequester,
                                 foreground = foreground,
@@ -1576,19 +1642,24 @@ internal fun DayAgentConversationDialog(
                                 }
                             )
                             if (compactHomeInput) AgentCapsuleSendButton(
-                                sending = sending && inputState.value.isBlank(),
-                                enabled = sending || inputState.value.isNotBlank(),
+                                sending = sending && inputState.value.isBlank() && imageAttachments.isEmpty(),
+                                enabled = !attachmentProcessing && (sending || inputState.value.isNotBlank() || imageAttachments.isNotEmpty()),
                                 onClick = ::toggleSend
                             ) else AgentSendLiquidButton(
                                 backdrop = agentInputBackdrop,
-                                sending = sending && inputState.value.isBlank(),
+                                sending = sending && inputState.value.isBlank() && imageAttachments.isEmpty(),
                                 onClick = ::toggleSend
                             )
                         }
                     }
                 }
                 if (composerVisible && inputCapsuleBounds.height > 0f) AgentInputCapsules(
-                    inputs = queuedInputs, attachment = imageAttachments.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) "图片 · ${it.single().sourceName}" else "${it.size} 张图片" },
+                    inputs = queuedInputs,
+                    attachment = when {
+                        attachmentProcessing -> "正在处理图片…"
+                        imageAttachments.isNotEmpty() -> if (imageAttachments.size == 1) "图片 · ${imageAttachments.single().sourceName}" else "${imageAttachments.size} 张图片"
+                        else -> null
+                    },
                     config = state.config,
                     backdrop = composerBackdrop, foreground = foreground,
                     onEdit = { editingInputId = it.id; inputState.value = it.value.text; imageAttachments = it.value.allImages },

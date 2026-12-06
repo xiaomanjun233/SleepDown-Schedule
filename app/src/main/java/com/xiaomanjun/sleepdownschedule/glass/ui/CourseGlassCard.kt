@@ -202,6 +202,7 @@ fun CourseGlassCard(
     followLightRadius: androidx.compose.ui.unit.Dp? = null,
     muted: Boolean = false,
     flatOpacityOverride: Float? = null,
+    tintHeightPx: (() -> Float)? = null,
     morphAllocation: com.xiaomanjun.sleepdownschedule.glass.GlassMorphAllocation? = null,
     surfaceBackdrop: LayerBackdrop? = null,
     onClick: (() -> Unit)? = null,
@@ -266,7 +267,25 @@ fun CourseGlassCard(
     val previewState = LocalPersonalizationPreview.current
     val nativeMode = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode.current
     if (nativeMode?.enabled == true) {
-        val wallpaperCardGradient = hasWallpaper && course != null && nativeEdgeEffects
+        val glowOpaque = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesGlowMaterials &&
+            !com.itos.coui.theme.LocalCouiMaterialEnabled.current
+        val homeDark = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle.current?.dark
+        val effectiveOpaqueDark = if (hasWallpaper && homeDark != null) homeDark else dark
+        val opaqueBacking = if (glowOpaque) {
+            lightCardBacking ?: if (course != null) {
+                Color(if (effectiveOpaqueDark) 0xFF1F1F21 else 0xFFFFFFFF)
+            } else {
+                Color(if (dark) 0xFF262628 else 0xFFF5F5F7)
+            }
+        } else null
+        val opaqueTintAlpha = when {
+            course == null -> 0.22f
+            lightCardBacking != null -> courseTintAlpha(nativeMode.tintStrength)
+            muted -> 0.55f
+            effectiveOpaqueDark -> 0.68f
+            else -> 0.84f
+        }
+        val wallpaperCardGradient = !glowOpaque && hasWallpaper && course != null && nativeEdgeEffects
         val tintSpec = nativeCourseCardTintSpec(
             tintStrength = nativeMode.tintStrength,
             hasWallpaper = hasWallpaper,
@@ -275,25 +294,43 @@ fun CourseGlassCard(
             nativeEdgeEffects = nativeEdgeEffects,
             hasBackdrop = localBackdrop != null,
         )
-        val alpha = tintSpec.alpha
-        val topTintFloor = tintSpec.topTintFloor
+        val alpha = if (glowOpaque) opaqueTintAlpha else tintSpec.alpha
+        val topTintFloor = if (glowOpaque) 1f else tintSpec.topTintFloor
         val tintDraw: DrawScope.() -> Unit = remember(
+            glowOpaque,
             baseColor,
             alpha,
             topTintFloor,
             expandedOutlineLight,
             tintSpec.translucentOverBackdrop,
             lightCardBacking,
+            tintHeightPx,
         ) {
-            val brush = bottomLitGlassTintBrush(
-                baseColor.copy(alpha = alpha),
-                Float.POSITIVE_INFINITY,
-                topTintFloor = topTintFloor,
-                expanded = expandedOutlineLight,
-                colorTransform = if (tintSpec.translucentOverBackdrop) { it -> it } else ::tintOnBacking,
-            )
-            val draw: DrawScope.() -> Unit = { drawRect(brush) }
-            draw
+            if (glowOpaque) {
+                val fill = baseColor.copy(alpha = alpha)
+                val draw: DrawScope.() -> Unit = { drawRect(fill) }
+                draw
+            } else {
+                fun tintBrush(height: Float) = bottomLitGlassTintBrush(
+                    baseColor.copy(alpha = alpha),
+                    height,
+                    topTintFloor = topTintFloor,
+                    expanded = expandedOutlineLight,
+                    colorTransform = if (tintSpec.translucentOverBackdrop) { it -> it } else ::tintOnBacking,
+                )
+                var height = Float.POSITIVE_INFINITY
+                var brush = tintBrush(height)
+                val draw: DrawScope.() -> Unit = {
+                    val nextHeight = tintHeightPx?.invoke()?.coerceIn(1f, size.height.coerceAtLeast(1f))
+                        ?: Float.POSITIVE_INFINITY
+                    if (height != nextHeight) {
+                        height = nextHeight
+                        brush = tintBrush(height)
+                    }
+                    drawRect(brush)
+                }
+                draw
+            }
         }
         val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
         val cardBounds = remember { {
@@ -304,28 +341,36 @@ fun CourseGlassCard(
         } }
         val background = rememberCourseTextBackground(
             baseColor,
-            if (wallpaperCardGradient) alpha else alpha * topTintFloor,
-            lightCardBacking == null || tintSpec.translucentOverBackdrop,
-            nativeMode.blurRadiusPx,
-            outline = wallpaperCardGradient,
+            if (glowOpaque) opaqueTintAlpha else if (wallpaperCardGradient) alpha else alpha * topTintFloor,
+            blurred = if (glowOpaque) false else lightCardBacking == null || tintSpec.translucentOverBackdrop,
+            blurPx = if (glowOpaque) 0f else nativeMode.blurRadiusPx,
+            outline = if (glowOpaque) false else wallpaperCardGradient,
             expanded = expandedOutlineLight,
-            flatBackground = pageBackground.takeUnless { hasWallpaper },
+            flatBackground = opaqueBacking ?: pageBackground.takeUnless { hasWallpaper },
             ready = true,
             cardBounds = cardBounds,
-            flatAccentTintAlpha = alpha.takeIf { readableFlatInk },
+            flatAccentTintAlpha = if (glowOpaque) {
+                opaqueTintAlpha.takeIf { !effectiveOpaqueDark && config.courseCardColoredTextEnabled }
+            } else {
+                alpha.takeIf { readableFlatInk }
+            },
         )
         val preparedBackdrop = preparedWallpaper
         val renderer = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardRenderer.current
         if (renderer?.invoke(com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCourseCardRequest(
-                statusModifier.onGloballyPositioned { coordinates[0] = it }, shape, dark,
+                statusModifier.onGloballyPositioned { coordinates[0] = it }, shape,
+                if (glowOpaque) effectiveOpaqueDark else dark,
                 renderSurface, drawMaterialNodes, onClick, tintDraw,
                 followTouch = followTouch,
                 externalTouch = externalTouch,
                 edgeEffects = nativeEdgeEffects,
                 blurRadiusScale = tintSpec.blurRadiusScale,
-                followLightRadius = followLightRadius, backdrop = localBackdrop, blurRadius = nativeBlurRadius,
+                followLightRadius = followLightRadius,
+                backdrop = if (!hasWallpaper && wallpaper != null) wallpaper else localBackdrop,
+                blurRadius = nativeBlurRadius,
                 backdropSampleScale = editorSampleScale, causticTint = courseColor.takeIf { nativeCaustic },
-                preparedBackdrop = preparedBackdrop, flatBackdropColor = lightCardBacking
+                preparedBackdrop = preparedBackdrop,
+                flatBackdropColor = opaqueBacking ?: pageBackground.takeUnless { hasWallpaper }
             )) {
                 CompositionLocalProvider(LocalCourseTextBackground provides background) { content() }
             } == true) return
@@ -462,7 +507,7 @@ fun CourseGlassCard(
     // its pixels are identical, which otherwise repeats work on unrelated recompositions.
     val liquidSurfaceDraw: DrawScope.() -> Unit = remember(previewState, configuredAlpha,
         configuredBrightness, outlineLightEnabled, quality, hasWallpaper, baseColor,
-        expandedOutlineLight, lightGlass) {
+        expandedOutlineLight, lightGlass, tintHeightPx) {
         var cachedTint = Color.Unspecified
         var cachedHeight = Float.NaN
         var cachedBrush: Brush? = null
@@ -477,10 +522,11 @@ fun CourseGlassCard(
             brightnessAttenuation
         val tint = baseColor.copy(alpha = tintAlpha)
         if (outlineLightEnabled) {
-            if (cachedTint != tint || cachedHeight != size.height) {
+            val height = tintHeightPx?.invoke()?.coerceIn(1f, size.height.coerceAtLeast(1f)) ?: size.height
+            if (cachedTint != tint || cachedHeight != height) {
                 cachedTint = tint
-                cachedHeight = size.height
-                cachedBrush = bottomLitGlassTintBrush(tint, size.height, expanded = expandedOutlineLight,
+                cachedHeight = height
+                cachedBrush = bottomLitGlassTintBrush(tint, height, expanded = expandedOutlineLight,
                     colorTransform = { courseGlassSurfaceColor(it, lightGlass) })
             }
             drawRect(requireNotNull(cachedBrush))
