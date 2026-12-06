@@ -148,7 +148,7 @@ class AboutSettingsUiTest {
         more.performClick()
         compose.onNodeWithText("历史日志").performClick()
         compose.onNodeWithText("新增首次使用的多步引导流程", substring = true).assertExists()
-        compose.onNodeWithText("2.0.5").performClick()
+        compose.onNodeWithText("2.0.5.1").performClick()
         compose.onNodeWithText("2.0.4").performClick()
         compose.onNodeWithText("新增周课表重叠课程堆叠展示与展开预览", substring = true).assertExists()
         compose.onNodeWithText("2.0.4").performClick()
