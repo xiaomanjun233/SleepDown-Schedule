@@ -63,7 +63,7 @@ internal fun Modifier.verticalGlassAccent(
     surroundingEdgeGlow: Boolean = false
 ): Modifier {
     val bounds = morphAllocation?.localBounds()
-    if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) return this
+    if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) return this
     val clipShape = morphAllocation?.let { it.envelope.insetShapeFor(it.geometry()) } ?: shape
     val lightWallpaper = surroundingEdgeGlow && lightGlass
     val edgeColor = accentColor

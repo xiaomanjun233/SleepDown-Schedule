@@ -163,30 +163,30 @@ fun BackupRestoreSettingsScreen(
     ) {
         item(key = "backup-scope") {
             BackupGuideCarousel(
-                sectionTitle = "会备份什么",
+                sectionTitle = "备份内容",
                 pages = listOf(
                     BackupGuidePage(
                         R.drawable.ic_material_event,
                         "全部课表与课程",
-                        "保存全部课表、课程、上课周数、节次时间，以及你调整过的作息。",
+                        "包含全部课表、课程、上课周次、节次时间及自定义作息。",
                         tint = Color(0xFF4B8DFF),
                     ),
                     BackupGuidePage(
                         R.drawable.ic_material_settings_backup_restore,
                         "个性化设置",
-                        "保存卡片样式、深色模式、首页、课程提醒、AI 助理、AI 服务选项和小组件样式。",
+                        "包含卡片样式、外观主题、首页布局、课程提醒、AI 设置与小组件样式。",
                         tint = Color(0xFF8C78E8),
                     ),
                     BackupGuidePage(
                         R.drawable.ic_material_photo_library,
                         "图片与导入记录",
-                        "保存正在使用的课表和小组件壁纸、助手图片，以及 AI 导入记录。",
+                        "包含正在使用的课表与小组件壁纸、AI 助理图片及 AI 导入历史。",
                         tint = Color(0xFF39A89A),
                     ),
                     BackupGuidePage(
                         R.drawable.ic_material_verified_user,
                         "敏感信息留在本机",
-                        "API Key、教务登录状态和系统权限不会进入备份。备份文件没有加密，请不要发送给他人。",
+                        "API Key、教务登录状态与系统权限不会被备份。备份文件未加密，请勿分享给他人。",
                         tint = Color(0xFFE09B3F),
                     )
                 ),
@@ -195,11 +195,11 @@ fun BackupRestoreSettingsScreen(
             )
         }
         item(key = "backup-actions") {
-            GlassPreferenceSection("保存或恢复") {
+            GlassPreferenceSection("本地备份") {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsActionRow(
-                        title = "保存当前数据",
-                        subtitle = "把上面的内容保存成一个 .sleepdown 备份文件",
+                        title = "导出备份",
+                        subtitle = "将当前课表与设置导出为 .sleepdown 文件",
                         buttonText = "保存",
                         iconRes = R.drawable.ic_share_schedule,
                         backdrop = backdrop,
@@ -240,7 +240,7 @@ fun BackupRestoreSettingsScreen(
                     SettingsDivider()
                     SettingsActionRow(
                         title = "从备份恢复",
-                        subtitle = "先看看备份里有什么；确认前不会改动现在的数据",
+                        subtitle = "选择备份文件后可先预览内容，确认前不会修改当前数据",
                         buttonText = "选择",
                         iconRes = R.drawable.ic_download,
                         backdrop = backdrop,
@@ -350,15 +350,15 @@ fun BackupRestorePreviewScreen(
                 val warningSuffix = if (result.warnings.isEmpty()) {
                     ""
                 } else {
-                    " 有 ${result.warnings.size} 项内容需要你在恢复后重新检查。"
+                    "，另有 ${result.warnings.size} 项内容需在恢复后核对"
                 }
-                statusMessage = "恢复完成。$warningSuffix"
+                statusMessage = "恢复完成$warningSuffix。"
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 showFailure(
                     title = "恢复没有完成",
-                    guidance = "请重新打开 SleepDown 查看结果；如果恢复已经开始，应用会自动继续处理未完成的步骤",
+                    guidance = "请重新打开 SleepDown 查看结果，未完成的恢复会自动继续处理。",
                     error = error
                 )
             } finally {
@@ -401,9 +401,9 @@ fun BackupRestorePreviewScreen(
     if (showReplaceConfirmation && previewState != null && busyLabel == null) {
         val report = previewState.report
         val replacementMessage = if (report.requiresExplicitReplaceConfirmation) {
-            "确认后，当前课表、设置和相关图片会被这份备份替换，应用里不能撤销。API Key、登录状态和系统权限不会被改动。"
+            "确认后将替换当前课表、设置及相关图片，且无法撤销。API Key、登录状态与系统权限不受影响。"
         } else {
-            "确认后，会把这份备份里的课表、设置和图片恢复到应用。"
+            "确认后将把这份备份中的课表、设置与图片恢复到应用。"
         }
         LiquidAlertDialog(
             title = if (report.requiresExplicitReplaceConfirmation) {
@@ -583,9 +583,9 @@ private fun BackupPreviewContent(
                 SettingsInfoRow(
                     "用这份备份恢复",
                     if (report.requiresExplicitReplaceConfirmation) {
-                        "继续后还会再确认一次。确认后，当前课表和设置会被这份备份替换。"
+                        "点击「继续恢复」后还会再确认一次，确认后将使用这份备份替换当前数据。"
                     } else {
-                        "继续后还会再确认一次，然后把备份内容恢复到应用。"
+                        "点击「继续恢复」后还会再确认一次，确认后将恢复备份内容。"
                     }
                 )
                 SettingsDivider()

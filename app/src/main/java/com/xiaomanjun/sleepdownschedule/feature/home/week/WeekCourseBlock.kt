@@ -396,6 +396,7 @@ fun WeekCourseBlock(
     val dragBody by rememberUpdatedState(onDragWeekEditOverlay)
     val finishBodyDrag by rememberUpdatedState(onFinishMoveOverlay)
     val cancelBodyDrag by rememberUpdatedState(onCancelWeekEditOverlay)
+    val editorTapRegistry = com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry.current
     val clickBody by rememberUpdatedState<() -> Unit> {
         if (copyMotion?.active != true) {
             val bounds = refreshOwnBounds()
@@ -406,11 +407,28 @@ fun WeekCourseBlock(
                     sourceRect = bounds,
                     sourceCornerPx = with(density) { cardCorner.toPx() }
                 )
-            } else if (editingAllowed) onCourseClick(course, bounds)
-            else adjustedOccurrenceDate?.let { adjustedEditor?.invoke(course.id, it, bounds) }
+            } else {
+                val coordinates = ownCoordinatesRef[0]
+                if (bounds != null && coordinates?.isAttached == true && editorTapRegistry != null) {
+                    val fullBounds = Rect(coordinates.localToRoot(Offset.Zero), coordinates.localToRoot(
+                        Offset(coordinates.size.width.toFloat(), coordinates.size.height.toFloat())
+                    ))
+                    val label = if (editingAllowed) null else if (muted) "停" else "补"
+                    val inset = if (label == null) 0.dp else courseBadgeContentInset(
+                        with(density) { courseAdjustmentBadgeHeight() }, cardCorner
+                    )
+                    editorTapRegistry.captureSource(fullBounds, bounds,
+                        com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekAppearance(
+                            course, cardCorner, cardLayoutWidth, gridColumnWidth,
+                            (displayedHeight - inset).coerceAtLeast(0.dp), activeCardBackdrop, subdued, label
+                        )
+                    )
+                }
+                if (editingAllowed) onCourseClick(course, bounds)
+                else adjustedOccurrenceDate?.let { adjustedEditor?.invoke(course.id, it, bounds) }
+            }
         }
     }
-    val editorTapRegistry = com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry.current
     val editorTapOwner = remember(course.id, editWeek, periodIndex) { Any() }
     androidx.compose.runtime.DisposableEffect(editorTapRegistry, editorTapOwner) {
         editorTapRegistry?.registerTarget(editorTapOwner, editWeek, day = false,

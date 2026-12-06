@@ -80,6 +80,7 @@ internal data class CouiSettingsSearch(
     val expanded: Boolean,
     val onQueryChange: (String) -> Unit,
     val onExpandedChange: (Boolean) -> Unit,
+    val requestInputFocus: Boolean = true,
 )
 
 @Composable
@@ -87,6 +88,7 @@ internal fun CouiSettingsRootScaffold(
     title: String,
     config: ScheduleConfigEntity,
     search: CouiSettingsSearch,
+    rootSearchState: CouiSearchBarState? = null,
     content: @Composable (PaddingValues, Backdrop, LazyListState, Boolean, suspend () -> Unit) -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -94,9 +96,9 @@ internal fun CouiSettingsRootScaffold(
         list.canScrollForward || list.canScrollBackward
     }
     val density = LocalDensity.current
-    val searchState = rememberCouiSearchBarState(search.expanded)
+    val searchState = rootSearchState ?: rememberCouiSearchBarState(search.expanded)
     val searchClosing = !search.expanded && searchState.blocksHeaderScroll
-    BackHandler(enabled = search.expanded) { search.onExpandedChange(false) }
+    BackHandler(enabled = search.expanded && search.requestInputFocus) { search.onExpandedChange(false) }
     LaunchedEffect(searchClosing) {
         if (searchClosing) list.stopScroll(MutatePriority.PreventUserInput)
     }
@@ -267,6 +269,7 @@ internal fun CouiSettingsPageScaffold(
                                             onExpandedChange = rootSearch.onExpandedChange,
                                             placeholder = "搜索设置项", cancelText = "取消", clearDescription = "清空搜索",
                                             shadowProgress = largeHeader?.state?.collapsedFraction ?: 0f,
+                                            requestInputFocus = rootSearch.requestInputFocus,
                                         ) else if (rootSearch != null) CouiCompatibleSettingsSearch(rootSearch,
                                             backdrop = source.takeIf { sampling && LocalCouiLiquidMaterial.current })
                                     }

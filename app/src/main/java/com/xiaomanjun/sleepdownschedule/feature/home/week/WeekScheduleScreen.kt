@@ -486,7 +486,8 @@ internal fun SinglePillWeekScheduleScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
+                        .height(44.dp)
+                        .homeSwitchGroup(0f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -514,7 +515,8 @@ internal fun SinglePillWeekScheduleScreen(
                         modifier = Modifier
                             .height(46.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = weekHeaderOuterHorizontalPadding, vertical = 4.dp),
+                            .padding(horizontal = weekHeaderOuterHorizontalPadding, vertical = 4.dp)
+                            .homeSwitchGroup(0f),
                         contentAlignment = Alignment.Center
                     ) {
                         WeekHeaderPill(headerBackdrop, state.config, selected = false) {

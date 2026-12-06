@@ -245,7 +245,12 @@ object AppIconManager {
         } else {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
-        if (packageManager.getComponentEnabledSetting(component) != desiredState) {
+        val currentState = packageManager.getComponentEnabledSetting(component)
+        val manifestDefaultEnabled = alias == LauncherAlias.KANBAN_FOLLOW
+        if (currentState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && enabled == manifestDefaultEnabled) {
+            return
+        }
+        if (currentState != desiredState) {
             packageManager.setComponentEnabledSetting(
                 component,
                 desiredState,

@@ -1,112 +1,78 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
 import android.animation.ValueAnimator
-import android.content.res.Resources
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
+import androidx.compose.ui.geometry.Rect
 import android.view.accessibility.AccessibilityManager
-import android.widget.ImageView
 import androidx.activity.compose.BackHandler
-import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.core.os.trace
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
-import com.itos.coui.button.CouiButton
-import com.itos.coui.button.CouiButtonDefaults
-import com.xiaomanjun.sleepdownschedule.R
+import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.effect.CouiCoveredWindowShaderWarmup
+import com.itos.coui.effect.CouiCriticalShaderWarmup
+import com.itos.coui.effect.CouiShaderWarmup
+import com.itos.coui.menu.ProvideCouiMenuBackdrop
+import com.itos.coui.theme.CouiTheme
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.couiIlluminatedCapsuleMaterial
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.xiaomanjun.sleepdownschedule.glass.retainGlassSources
-import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
-import java.io.IOException
-import java.text.BreakIterator
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-internal const val WelcomeFirstLineMillis = WelcomePanelSettleMillis + 80f
-internal const val WelcomeSecondLineMillis = WelcomeFirstLineMillis + 445f
-internal const val WelcomeContinueMillis = WelcomeSecondLineMillis + 485f
-private const val LineRevealMillis = 440f
-private const val ContinueRevealMillis = 220f
-internal val WelcomeContinueColors = CouiButtonDefaults.secondaryColors(dark = false, material = true)
-    .copy(surface = Color.White.copy(alpha = 0.47f))
-// The 3.583 s character animation has a short hold before releasing its decoder.
-private const val MascotEndMillis = WelcomePanelSettleMillis + 3_750f
-private val WelcomeClockSaver = Saver<Animatable<Float, AnimationVector1D>, Float>(
-    save = { it.value },
-    restore = { Animatable(it) },
-)
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
 private fun rememberWelcomeReducedMotion(): Boolean {
@@ -117,269 +83,622 @@ private fun rememberWelcomeReducedMotion(): Boolean {
     }
 }
 
+private enum class OnboardingShell {
+    Opening,
+    GuidedSteps,
+    Ready,
+}
+
+private val OnboardingClockSaver = Saver<Animatable<Float, AnimationVector1D>, Float>(
+    save = { it.value },
+    restore = { Animatable(it) },
+)
+
+internal fun onboardingShellEnter(forward: Boolean, reducedMotion: Boolean): EnterTransition {
+    val duration = if (reducedMotion) 0 else 360
+    val delay = if (reducedMotion) 0 else 60
+    val easing = OnboardingTokens.TransitionEasing
+    return fadeIn(tween(duration, delay, easing)) +
+        scaleIn(tween(duration, delay, easing), initialScale = if (forward) 0.95f else 1.04f) +
+        slideInVertically(tween(duration, delay, easing)) { height -> if (forward) height / 18 else -height / 18 }
+}
+
+internal fun onboardingShellExit(forward: Boolean, reducedMotion: Boolean): ExitTransition {
+    val duration = if (reducedMotion) 0 else 250
+    val easing = OnboardingTokens.TransitionEasing
+    return fadeOut(tween(duration, easing = easing)) +
+        scaleOut(tween(duration, easing = easing), targetScale = if (forward) 1.05f else 0.95f) +
+        slideOutVertically(tween(duration, easing = easing)) { height -> if (forward) -height / 18 else height / 18 }
+}
+
 @Composable
 internal fun VersionWelcomeScreen(
     opening: Boolean,
     onLightBackground: (Boolean) -> Unit,
     onContinue: (View?) -> Unit,
     onPrepareHome: () -> Unit = {},
+    onPrepareHomeReveal: (Boolean) -> Unit = {},
+    onRevealHome: ((Rect?, Boolean) -> Unit)? = null,
+    mode: VersionWelcomeMode = VersionWelcomeMode.ColorOsOnboarding,
+    prepareFirstLaunch: Boolean = false,
+    initialConfig: ScheduleConfigEntity = defaultConfig(),
+    hasExistingCourses: Boolean = false,
+    onSaveGeneralConfig: (ScheduleConfigEntity) -> Unit = {},
+    onSaveNotificationConfig: (ScheduleConfigEntity) -> Unit = {},
+    onContinueAndImport: ((View?) -> Unit)? = null,
+    importState: AppState = AppState(),
+    onCommitImportDraft: (
+        draft: ImportDraft,
+        createNew: Boolean,
+        onFailure: (Throwable) -> Unit,
+        onSuccess: (Int) -> Unit,
+    ) -> Unit = { _, _, _, _ -> },
+    onLaunchEduAdapter: (EduAdapter) -> Unit = {},
+    onDecline: () -> Unit = {},
 ) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val reducedMotion = rememberWelcomeReducedMotion()
-    val name = stringResource(R.string.app_product_name)
-    val headline = stringResource(R.string.version_welcome_headline)
-    val duration = MascotEndMillis
-    val clock = rememberSaveable(saver = WelcomeClockSaver) {
-        Animatable(if (reducedMotion) duration else 0f)
+    if (mode == VersionWelcomeMode.ClassicUpdateWelcome) {
+        ClassicVersionWelcomeStage(
+            opening = opening,
+            reducedMotion = reducedMotion,
+            onLightBackground = onLightBackground,
+            onContinue = onContinue,
+            onPrepareHome = onPrepareHome,
+        )
+        return
     }
-    val elapsedMillis = remember(clock) { { clock.value } }
-    BackHandler { if (!opening) onContinue(null) }
-    LaunchedEffect(lifecycle, clock, duration, reducedMotion, opening) {
-        if (opening) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val remaining = (duration - clock.value).roundToInt()
-            if (remaining > 0) {
-                if (reducedMotion) clock.snapTo(duration)
-                else clock.animateTo(duration, tween(remaining, easing = LinearEasing))
+
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    var step by rememberSaveable { mutableStateOf(OnboardingStep.Welcome) }
+    var wantImport by rememberSaveable { mutableStateOf(true) }
+    var openImportAfterOnboarding by rememberSaveable { mutableStateOf(false) }
+    var importContentFooter by remember { mutableStateOf(OnboardingImportFooterState()) }
+    val featurePagerState = rememberPagerState(pageCount = { OnboardingFeatureCards.size })
+    val scope = rememberCoroutineScope()
+    var draftConfig by remember { mutableStateOf(initialConfig) }
+    var hasLocalConfigEdits by remember { mutableStateOf(false) }
+    LaunchedEffect(initialConfig) {
+        if (!hasLocalConfigEdits) {
+            draftConfig = initialConfig
+        }
+    }
+    LaunchedEffect(hasExistingCourses, step) {
+        if (hasExistingCourses && (step == OnboardingStep.ImportSetup || step == OnboardingStep.ImportContent)) {
+            openImportAfterOnboarding = false
+            step = OnboardingStep.Ready
+        }
+    }
+    val updateGeneralConfig: (ScheduleConfigEntity) -> Unit = { next ->
+        draftConfig = next
+        hasLocalConfigEdits = true
+        onSaveGeneralConfig(next)
+    }
+    val updateNotificationConfig: (ScheduleConfigEntity) -> Unit = { next ->
+        draftConfig = next
+        hasLocalConfigEdits = true
+        onSaveNotificationConfig(next)
+    }
+
+    val totalOpeningMillis = maxOf(OnboardingMorphEndMillis + 80f, OnboardingRippleEndMillis + 40f)
+    val openingClock = rememberSaveable(saver = OnboardingClockSaver) {
+        Animatable(if (reducedMotion) totalOpeningMillis else 0f)
+    }
+    val openingSettled by remember(openingClock, totalOpeningMillis) {
+        derivedStateOf { openingClock.value >= totalOpeningMillis }
+    }
+    val preparationStamp = remember(context, prepareFirstLaunch, reducedMotion) {
+        if (prepareFirstLaunch && !reducedMotion && Build.VERSION.SDK_INT >= 33) {
+            runCatching { firstLaunchPreparationStamp(context).takeUnless { it.exists() } }.getOrNull()
+        } else null
+    }
+    var firstLaunchUiReady by remember(preparationStamp) {
+        mutableStateOf(preparationStamp == null || step != OnboardingStep.Welcome)
+    }
+    var guidedPagePrepared by remember { mutableStateOf(false) }
+    val preparationPending = !firstLaunchUiReady && step == OnboardingStep.Welcome
+    var finalPreparationPhase by remember(preparationStamp) { mutableStateOf(false) }
+    val agreementPage = remember(reducedMotion) {
+        movableContentOf<(Float) -> Unit> { onHeaderCollapseChanged ->
+            trace("SleepDown Onboarding.agreementContent") {
+                OnboardingAgreementPage(
+                    title = "协议与声明",
+                    reducedMotion = reducedMotion,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                )
             }
         }
     }
-    val showTitle by remember(clock) { derivedStateOf { clock.value >= WelcomeFirstLineMillis } }
-    val showAction by remember(clock) { derivedStateOf { clock.value >= WelcomeContinueMillis } }
-    val lightVisible by remember(clock) { derivedStateOf { clock.value >= WelcomePanelSettleMillis } }
-    val latestPrepareHome by rememberUpdatedState(onPrepareHome)
-    LaunchedEffect(lightVisible) { if (lightVisible) latestPrepareHome() }
-    val lightNavigation by remember(clock) {
-        derivedStateOf { clock.value >= WelcomeWhiteFrameMillis }
+    var criticalWarmupReady by remember(context, preparationStamp) {
+        mutableStateOf(preparationStamp == null || !CouiShaderWarmup.needsCriticalWarmup(context))
     }
-    LaunchedEffect(lightNavigation) { onLightBackground(lightNavigation) }
+    val prepareHomeShaders = onRevealHome != null &&
+        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
+    var homeShadersAttempted by remember(preparationStamp) { mutableStateOf(false) }
+    var iconWaveOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    var tapRippleOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    val tapRippleProgress = remember { Animatable(1f) }
+    val triggerTapRipple: (Offset) -> Unit = { origin ->
+        if (!reducedMotion && !opening && !preparationPending) {
+            tapRippleOrigin = origin
+            scope.launch {
+                tapRippleProgress.snapTo(0f)
+                tapRippleProgress.animateTo(1f, tween(1_420, easing = LinearEasing))
+            }
+        }
+    }
+    LaunchedEffect(lifecycle, openingClock, totalOpeningMillis, reducedMotion, opening) {
+        if (opening) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val remaining = (totalOpeningMillis - openingClock.value).roundToInt()
+            if (remaining > 0) {
+                if (reducedMotion) openingClock.snapTo(totalOpeningMillis)
+                else openingClock.animateTo(totalOpeningMillis, tween(remaining, easing = LinearEasing))
+            }
+        }
+    }
+
+    val lightBackgroundReady by remember(openingClock, step) {
+        derivedStateOf { step != OnboardingStep.Welcome || openingClock.value >= OnboardingBloomMillis * 0.65f }
+    }
+    LaunchedEffect(lightBackgroundReady) { onLightBackground(lightBackgroundReady) }
+
     var lightPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(lifecycle, lightVisible, reducedMotion, opening) {
-        if (!lightVisible || reducedMotion || opening) return@LaunchedEffect
+    val preparingScene = preparationPending && openingSettled && !opening &&
+        lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val openingMessage = when {
+        !preparingScene -> OnboardingOpeningMessage.Greeting
+        finalPreparationPhase -> OnboardingOpeningMessage.StillPreparing
+        else -> OnboardingOpeningMessage.Preparing
+    }
+    val inlineReady = onRevealHome != null && step == OnboardingStep.Ready
+    LaunchedEffect(lifecycle, reducedMotion, opening, preparingScene, inlineReady) {
+        if (reducedMotion || opening || preparingScene || inlineReady) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var previous = withFrameNanos { it }
             while (true) {
                 withFrameNanos { time ->
-                    lightPhase = (lightPhase + (time - previous) / (WelcomeLightBreathMillis * 1_000_000f)) % 1f
+                    val deltaNanos = (time - previous).coerceAtLeast(0L)
+                    lightPhase = (lightPhase + deltaNanos / (WelcomeLightBreathMillis * 1_000_000f)) % 1f
                     previous = time
                 }
             }
         }
     }
-    val lightBackdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Background, "welcome-light")
-    BoxWithConstraints(
-        Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        val maxDrop = if (maxWidth >= 600.dp) 96.dp else 72.dp
-        val density = LocalDensity.current
-        val statusTop = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() }
-        val panelDrop = maxOf(statusTop, (maxHeight * 0.15f).coerceAtMost(maxDrop))
-        val margin = (maxWidth * 0.085f).coerceIn(12.dp, 64.dp)
-        val titleTop = panelDrop + (maxHeight * 0.16f).coerceAtMost(72.dp)
-        val rail = Modifier.widthIn(max = 680.dp).fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = margin)
 
-        Box(
-            Modifier.matchParentSize(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Box(Modifier.matchParentSize()
-                .glassBackdropProducer(lightBackdrop, enabled = showAction && Build.VERSION.SDK_INT >= 31)
-                .versionWelcomeBackdrop(panelDrop, elapsedMillis, lightPhase = { lightPhase }))
-            WelcomeMascot(
-                rail.height(panelDrop + 8.dp),
-                elapsedMillis,
-                reducedMotion,
-                paused = opening,
+    val navigateBack: () -> Unit = {
+        if (!opening) {
+            when (step) {
+                OnboardingStep.Welcome -> onDecline()
+                OnboardingStep.Agreement -> step = OnboardingStep.Welcome
+                OnboardingStep.Features -> {
+                    if (featurePagerState.currentPage > 0) {
+                        scope.launch { featurePagerState.animateScrollToPage(featurePagerState.currentPage - 1) }
+                    } else {
+                        step = OnboardingStep.Agreement
+                    }
+                }
+                OnboardingStep.StyleSetup -> step = OnboardingStep.Features
+                OnboardingStep.PreferencesSetup -> step = OnboardingStep.StyleSetup
+                OnboardingStep.ServiceSetup -> step = OnboardingStep.PreferencesSetup
+                OnboardingStep.AiSetup -> step = OnboardingStep.ServiceSetup
+                OnboardingStep.PermissionSetup -> step = OnboardingStep.AiSetup
+                OnboardingStep.ImportSetup -> step = OnboardingStep.PermissionSetup
+                OnboardingStep.ImportContent -> step = OnboardingStep.ImportSetup
+                OnboardingStep.Ready -> step = if (hasExistingCourses) {
+                    OnboardingStep.PermissionSetup
+                } else {
+                    OnboardingStep.ImportSetup
+                }
+            }
+        }
+    }
+
+    BackHandler(onBack = navigateBack)
+
+    val shell = when (step) {
+        OnboardingStep.Welcome -> OnboardingShell.Opening
+        OnboardingStep.Ready -> OnboardingShell.Ready
+        else -> OnboardingShell.GuidedSteps
+    }
+    val shellTransition = updateTransition(shell, label = "onboarding-shell")
+    val latestPrepareHome by rememberUpdatedState(onPrepareHome)
+    val latestPrepareHomeReveal by rememberUpdatedState(onPrepareHomeReveal)
+    LaunchedEffect(shell, shellTransition) {
+        latestPrepareHomeReveal(shell == OnboardingShell.Ready)
+        if (shell != OnboardingShell.Opening) {
+            // Inline onboarding mounts the timetable here. Let the new shell settle first.
+            snapshotFlow { shellTransition.currentState == shell && !shellTransition.isRunning }.first { it }
+            repeat(2) { withFrameNanos { } }
+            latestPrepareHome()
+        }
+    }
+
+    val targetHalo = if (shell == OnboardingShell.GuidedSteps) 0.14f else 1f
+    val haloStrength by animateFloatAsState(
+        targetValue = targetHalo,
+        animationSpec = if (reducedMotion) tween(0) else tween(460, easing = OnboardingTokens.TransitionEasing),
+        label = "onboarding-shared-halo",
+    )
+
+    val sharedGlassBackdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Background, "onboarding-shared-glass")
+    val sharedCouiBackdrop = rememberCouiBackdrop(diagnosticName = "onboarding-shared-coui")
+    val glassEnabled = Build.VERSION.SDK_INT >= 31 && !opening &&
+        (shell == OnboardingShell.Opening || shell == OnboardingShell.Ready)
+    val guidedContent: @Composable (CouiBackdrop, Boolean, FirstLaunchGuideRehearsal?) -> Unit = { backdrop, preparing, rehearsal ->
+        val renderedStep = rehearsal?.step ?: step
+        val pagerState = rehearsal?.pagerState ?: featurePagerState
+        val activeStep = if (renderedStep in listOf(
+                OnboardingStep.Agreement,
+                OnboardingStep.Features,
+                OnboardingStep.StyleSetup,
+                OnboardingStep.PreferencesSetup,
+                OnboardingStep.ServiceSetup,
+                OnboardingStep.AiSetup,
+                OnboardingStep.PermissionSetup,
+                OnboardingStep.ImportSetup,
+                OnboardingStep.ImportContent,
             )
-            if (showTitle) {
-                WelcomeHeading(
-                    name, headline, elapsedMillis,
-                    modifier = rail.fillMaxHeight()
-                        .padding(top = titleTop)
-                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = 100.dp)
-                        .verticalScroll(rememberScrollState()),
+        ) {
+            renderedStep
+        } else {
+            OnboardingStep.Agreement
+        }
+        val title = when (activeStep) {
+            OnboardingStep.Agreement -> "协议与声明"
+            OnboardingStep.Features -> "认识 SleepDown"
+            OnboardingStep.StyleSetup -> "选择视觉风格"
+            OnboardingStep.PreferencesSetup -> "外观与视图"
+            OnboardingStep.ServiceSetup -> "通知与实时活动"
+            OnboardingStep.AiSetup -> "AI 助手与习惯"
+            OnboardingStep.PermissionSetup -> "权限授权"
+            OnboardingStep.ImportSetup -> "导入你的第一张课表"
+            OnboardingStep.ImportContent -> "导入课表"
+            else -> ""
+        }
+        val progress = when (activeStep) {
+            OnboardingStep.Agreement -> 0.14f
+            OnboardingStep.Features -> 0.25f + 0.14f * ((pagerState.currentPage + 1f) / OnboardingFeatureCards.size)
+            OnboardingStep.StyleSetup -> 0.48f
+            OnboardingStep.PreferencesSetup -> 0.60f
+            OnboardingStep.ServiceSetup -> 0.72f
+            OnboardingStep.AiSetup -> 0.80f
+            OnboardingStep.PermissionSetup -> if (hasExistingCourses) 0.94f else 0.88f
+            OnboardingStep.ImportSetup -> 0.93f
+            OnboardingStep.ImportContent -> 0.97f
+            else -> 1f
+        }
+        val persistAiDefaultIfEnabled: () -> Unit = {
+            if (!AiImportSettingsStore.isManagedFreeDeclined(context) &&
+                AiImportSettingsStore.load(context).profile.id == AiProviderPresets.none.id &&
+                !AiImportSettingsStore.hasUserConfiguredApiKey(context)
+            ) {
+                AiImportSettingsStore.enableManagedFreeAi(context)
+            }
+            if (!DayAgentPreferences.hasDecision(context)) {
+                DayAgentPreferences.setEnabled(
+                    context,
+                    enabled = DayAgentPreferences.isEnabled(context),
+                    markDecided = true,
                 )
             }
         }
+        val primaryButton = when (activeStep) {
+            OnboardingStep.Agreement -> OnboardingButtonSpec(
+                label = "同意并继续",
+                onClick = { step = OnboardingStep.Features },
+            )
+            OnboardingStep.Features -> {
+                val hasNextCard = pagerState.currentPage < OnboardingFeatureCards.lastIndex
+                OnboardingButtonSpec(
+                    label = if (hasNextCard) "下一个" else "继续",
+                    onClick = {
+                        if (hasNextCard) {
+                            scope.launch {
+                                featurePagerState.animateScrollToPage(featurePagerState.currentPage + 1)
+                            }
+                        } else {
+                            step = OnboardingStep.StyleSetup
+                        }
+                    },
+                )
+            }
+            OnboardingStep.StyleSetup -> OnboardingButtonSpec(
+                label = "继续",
+                onClick = { step = OnboardingStep.PreferencesSetup },
+            )
+            OnboardingStep.PreferencesSetup -> OnboardingButtonSpec(
+                label = "继续",
+                onClick = { step = OnboardingStep.ServiceSetup },
+            )
+            OnboardingStep.ServiceSetup -> OnboardingButtonSpec(
+                label = "继续",
+                onClick = { step = OnboardingStep.AiSetup },
+            )
+            OnboardingStep.AiSetup -> OnboardingButtonSpec(
+                label = "继续",
+                onClick = {
+                    persistAiDefaultIfEnabled()
+                    step = OnboardingStep.PermissionSetup
+                },
+            )
+            OnboardingStep.PermissionSetup -> OnboardingButtonSpec(
+                label = if (hasExistingCourses) "完成设置" else "继续",
+                onClick = {
+                    persistAiDefaultIfEnabled()
+                    if (hasExistingCourses) {
+                        openImportAfterOnboarding = false
+                        step = OnboardingStep.Ready
+                    } else {
+                        step = OnboardingStep.ImportSetup
+                    }
+                },
+            )
+            OnboardingStep.ImportSetup -> OnboardingButtonSpec(
+                label = if (hasExistingCourses || !wantImport) "完成设置" else "立即导入",
+                onClick = {
+                    if (hasExistingCourses || !wantImport) {
+                        openImportAfterOnboarding = false
+                        step = OnboardingStep.Ready
+                    } else {
+                        step = OnboardingStep.ImportContent
+                    }
+                },
+            )
+            OnboardingStep.ImportContent -> OnboardingButtonSpec(
+                label = when (rehearsal?.showEducation) {
+                    true -> "更新高校列表"
+                    false -> "选择文件导入"
+                    null -> importContentFooter.label
+                },
+                enabled = rehearsal != null || importContentFooter.enabled,
+                onClick = importContentFooter.onClick,
+            )
+            else -> OnboardingButtonSpec("继续", {})
+        }
+        val skipAllRemainingSteps: () -> Unit = {
+            persistAiDefaultIfEnabled()
+            openImportAfterOnboarding = false
+            step = OnboardingStep.Ready
+        }
+        val secondaryButton = when (activeStep) {
+            OnboardingStep.Agreement -> OnboardingButtonSpec(
+                label = "不同意",
+                onClick = onDecline,
+            )
+            else -> OnboardingButtonSpec(
+                label = "跳过",
+                onClick = skipAllRemainingSteps,
+            )
+        }
+
+        val stepReducedMotion = reducedMotion || rehearsal != null
+        OnboardingStepScaffold(
+            step = activeStep,
+            title = title,
+            progressFraction = progress,
+            reducedMotion = stepReducedMotion,
+            topBarBackdrop = backdrop,
+            primaryButton = if (preparing) primaryButton.copy(onClick = {}) else primaryButton,
+            secondaryButton = if (preparing) secondaryButton.copy(onClick = {}) else secondaryButton,
+            onBack = if (preparing) ({}) else navigateBack,
+            manageWindowInsets = !preparing,
+            onStepSettled = rehearsal?.let { preview -> { preview.settledStep = it } },
+        ) { contentStep, onHeaderCollapseChanged ->
+            when (contentStep) {
+                OnboardingStep.Agreement -> agreementPage(onHeaderCollapseChanged)
+                OnboardingStep.Features -> OnboardingFeaturesPage(
+                    title = "认识 SleepDown",
+                    pagerState = pagerState,
+                    reducedMotion = stepReducedMotion,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                    onIllustrationSettled = rehearsal?.let { preview -> { preview.settledIllustration = it } },
+                )
+                OnboardingStep.StyleSetup -> OnboardingStyleSetupPage(
+                    title = "选择视觉风格",
+                    reducedMotion = stepReducedMotion,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                )
+                OnboardingStep.PreferencesSetup -> OnboardingPreferencesSetupPage(
+                    title = "外观与视图",
+                    reducedMotion = stepReducedMotion,
+                    config = draftConfig,
+                    onUpdateGeneralConfig = if (preparing) ({}) else updateGeneralConfig,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                )
+                OnboardingStep.ServiceSetup -> OnboardingServiceSetupPage(
+                    title = "通知与实时活动",
+                    reducedMotion = stepReducedMotion,
+                    config = draftConfig,
+                    onUpdateNotificationConfig = if (preparing) ({}) else updateNotificationConfig,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                )
+                OnboardingStep.AiSetup -> OnboardingAiSetupPage(
+                    title = "AI 助手与习惯",
+                    reducedMotion = stepReducedMotion,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                    preparing = preparing,
+                )
+                OnboardingStep.PermissionSetup -> OnboardingPermissionSetupPage(
+                    title = "权限授权",
+                    reducedMotion = stepReducedMotion,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                )
+                OnboardingStep.ImportSetup -> OnboardingImportSetupPage(
+                    title = "导入你的第一张课表",
+                    reducedMotion = stepReducedMotion,
+                    wantImport = wantImport,
+                    onSelectWantImport = { if (!preparing) wantImport = it },
+                    hasExistingCourses = hasExistingCourses,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                )
+                OnboardingStep.ImportContent -> OnboardingImportContentPage(
+                    title = "导入课表",
+                    reducedMotion = stepReducedMotion,
+                    searchBackdrop = backdrop,
+                    state = importState,
+                    hasExistingCourses = hasExistingCourses,
+                    onCommitImportDraft = if (preparing) ({ _, _, _, _ -> }) else onCommitImportDraft,
+                    onLaunchEduAdapter = if (preparing) ({}) else onLaunchEduAdapter,
+                    onFinished = {
+                        if (!preparing) {
+                            openImportAfterOnboarding = false
+                            step = OnboardingStep.Ready
+                        }
+                    },
+                    onFooterStateChanged = { if (!preparing) importContentFooter = it },
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                    rehearsal = rehearsal,
+                )
+                else -> Unit
+            }
+        }
+    }
+    val latestGuidedContent by rememberUpdatedState(guidedContent)
+    val guidedPage = remember {
+        movableContentOf<CouiBackdrop, Boolean, FirstLaunchGuideRehearsal?> { backdrop, preparing, rehearsal ->
+            latestGuidedContent(backdrop, preparing, rehearsal)
+        }
+    }
+
+    CouiTheme(darkTheme = false) {
+        ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { windowSource ->
         Box(
-            rail.align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 24.dp),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(windowSource)
+                .onboardingBloomWarp(
+                    bloomProgress = {
+                        if (reducedMotion || shell != OnboardingShell.Opening) 1f
+                        else segment(openingClock.value, 0f, OnboardingBloomMillis)
+                    },
+                    rippleProgress = {
+                        if (reducedMotion || shell != OnboardingShell.Opening) 1f
+                        else segment(openingClock.value, OnboardingRippleStartMillis, OnboardingRippleEndMillis)
+                    },
+                    waveOrigin = { iconWaveOrigin },
+                    tapRippleOrigin = { tapRippleOrigin },
+                    tapRippleProgress = {
+                        if (reducedMotion || shell != OnboardingShell.Opening) 1f
+                        else tapRippleProgress.value
+                    },
+                    reducedMotion = reducedMotion,
+                ),
         ) {
-            if (showAction) {
-                val lightMaterial = if (Build.VERSION.SDK_INT >= 31) {
-                    retainGlassSources(lightBackdrop)
-                    couiIlluminatedCapsuleMaterial(lightBackdrop, CouiButtonDefaults.shape)
-                } else Modifier
-                LiveTransitionButton(modifier = Modifier.graphicsLayer {
-                    alpha = WelcomeTextEasing.transform(segment(
-                        elapsedMillis(), WelcomeContinueMillis, WelcomeContinueMillis + ContinueRevealMillis,
-                    ))
-                }) { source ->
-                    CouiButton(
-                        modifier = Modifier.widthIn(min = 164.dp).heightIn(min = 52.dp),
-                        text = stringResource(R.string.version_welcome_continue),
-                        dark = false,
-                        colors = WelcomeContinueColors,
-                        backgroundModifier = lightMaterial,
-                        onClick = { if (!opening) onContinue(source.takeUnless { reducedMotion }) },
+            // Warmup runs behind the opaque shared backdrop at full alpha=1f so HWUI/Skia compiles
+            // the exact VkPipelines cleanly with zero visible pixels and zero zero-alpha culling.
+            if (preparingScene && !criticalWarmupReady) {
+                CouiCriticalShaderWarmup(
+                    extraEffects = remember { listOfNotNull(createOnboardingBloomWarpWarmupEffect()) },
+                    occludedByHost = true,
+                    onFinished = { criticalWarmupReady = true },
+                )
+            }
+            if (Build.VERSION.SDK_INT >= 33 && preparingScene && criticalWarmupReady && preparationStamp != null) {
+                if (prepareHomeShaders && !homeShadersAttempted) {
+                    CouiCoveredWindowShaderWarmup(
+                        darkTheme = com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme(draftConfig),
+                        onFinished = { homeShadersAttempted = true },
+                    )
+                } else {
+                    FirstLaunchPreparation(
+                        config = draftConfig,
+                        stamp = preparationStamp,
+                        onFinalPhase = { finalPreparationPhase = true },
+                        onFinished = { prepared ->
+                            guidedPagePrepared = prepared
+                            firstLaunchUiReady = true
+                        },
+                        guided = { backdrop, rehearsal -> guidedPage(backdrop, true, rehearsal) },
+                    )
+                }
+            }
+
+            // Single shared sibling underlay: eliminates any screen-edge seam across shells
+            // and safely feeds both COUI TopAppBarButton and illuminated capsule buttons.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .couiBackdrop(sharedCouiBackdrop)
+                    .glassBackdropProducer(sharedGlassBackdrop, enabled = glassEnabled)
+                    .onboardingSharedBackdrop(
+                        bloomProgress = {
+                            if (reducedMotion || shell != OnboardingShell.Opening) 1f
+                            else segment(openingClock.value, 0f, OnboardingBloomMillis)
+                        },
+                        rippleProgress = {
+                            if (reducedMotion || shell != OnboardingShell.Opening) 1f
+                            else segment(openingClock.value, OnboardingRippleStartMillis, OnboardingRippleEndMillis)
+                        },
+                        waveOrigin = { iconWaveOrigin },
+                        tapRippleOrigin = { tapRippleOrigin },
+                        tapRippleProgress = {
+                            if (reducedMotion || shell != OnboardingShell.Opening) 1f
+                            else tapRippleProgress.value
+                        },
+                        haloStrength = { haloStrength },
+                        lightPhase = { lightPhase },
+                        coverPreparation = preparingScene || (onRevealHome != null && shell == OnboardingShell.Ready),
+                    ),
+            )
+
+            // Seamless depth-glide & crossfade over the continuous shared backdrop
+            if (!preparationPending && !reducedMotion && openingSettled && !opening && shell == OnboardingShell.Opening &&
+                shellTransition.currentState == shell && !shellTransition.isRunning
+            ) {
+                // Prepare the real consent content while the intro is settled. AnimatedContent
+                // moves it into the guided page on Continue; it has no layout or input here.
+                Layout(
+                    content = {
+                        if (guidedPagePrepared) guidedPage(sharedCouiBackdrop, true, null)
+                        else agreementPage {}
+                    },
+                    modifier = Modifier.clearAndSetSemantics {},
+                ) { _, _ -> layout(0, 0) {} }
+            }
+            shellTransition.AnimatedContent(
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val forward = targetState.ordinal >= initialState.ordinal
+                    val enter = onboardingShellEnter(forward, reducedMotion)
+                    val exit = onboardingShellExit(forward, reducedMotion)
+                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                },
+            ) { activeShell ->
+                when (activeShell) {
+                    OnboardingShell.Opening -> OnboardingOpeningStage(
+                        opening = opening,
+                        message = openingMessage,
+                        continueBlocked = preparationPending,
+                        reducedMotion = reducedMotion,
+                        elapsedMillis = { openingClock.value },
+                        sharedBackdrop = sharedGlassBackdrop.takeIf { glassEnabled },
+                        onIconCenterPositioned = { iconWaveOrigin = it },
+                        onBackgroundRipple = triggerTapRipple,
+                        onAdvanceToSteps = { step = OnboardingStep.Agreement },
+                    )
+
+                    OnboardingShell.GuidedSteps -> guidedPage(sharedCouiBackdrop, false, null)
+
+                    OnboardingShell.Ready -> OnboardingReadyStage(
+                        opening = opening,
+                        reducedMotion = reducedMotion,
+                        sharedBackdrop = sharedGlassBackdrop.takeIf { glassEnabled },
+                        onReveal = onRevealHome?.let { reveal ->
+                            { bounds -> reveal(bounds, openImportAfterOnboarding) }
+                        },
+                        onContinue = { source ->
+                            if (openImportAfterOnboarding && onContinueAndImport != null) {
+                                onContinueAndImport(source)
+                            } else {
+                                onContinue(source)
+                            }
+                        },
                     )
                 }
             }
         }
-    }
-}
-
-private val WelcomeTextEasing = CubicBezierEasing(0.30f, 0f, 0.10f, 1f)
-
-@Composable
-internal fun WelcomeHeading(name: String, headline: String, elapsedMillis: () -> Float, modifier: Modifier = Modifier) {
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    BoxWithConstraints(modifier) {
-        val availableWidth = Constraints(maxWidth = (constraints.maxWidth * 0.95f).toInt())
-        val preferred = (maxWidth.value * 0.125f).coerceIn(26f, 40f)
-        val style = remember(name, headline, availableWidth, density, measurer) {
-            val base = TextStyle(
-                color = Color(0xFF171719),
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.SemiBold,
-            )
-            fun fits(size: Float): Boolean {
-                val font = base.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp)
-                return listOf(name, headline).all { line ->
-                    val layout = measurer.measure(AnnotatedString(line), font, softWrap = false, maxLines = 1,
-                        constraints = availableWidth, density = density)
-                    !layout.hasVisualOverflow && layout.getLineEnd(0) == line.length
-                }
-            }
-            val fontSize = if (fits(preferred)) preferred else {
-                var lower = 1f
-                var upper = preferred
-                repeat(9) {
-                    val mid = (lower + upper) / 2f
-                    if (fits(mid)) lower = mid else upper = mid
-                }
-                lower
-            }
-            base.copy(fontSize = fontSize.sp, lineHeight = (fontSize * 1.2f).sp)
-        }
-        Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
-            WelcomeRevealLine(name, style, WelcomeFirstLineMillis, elapsedMillis)
-            WelcomeRevealLine(headline, style, WelcomeSecondLineMillis, elapsedMillis)
         }
     }
-}
-
-@Composable
-private fun WelcomeRevealLine(
-    text: String,
-    style: TextStyle,
-    startMillis: Float,
-    elapsedMillis: () -> Float,
-) {
-    val elapsed by remember(startMillis, elapsedMillis) {
-        derivedStateOf { (elapsedMillis() - startMillis).coerceIn(-1f, LineRevealMillis) }
-    }
-    if (elapsed < 0f) return
-    if (elapsed >= LineRevealMillis) {
-        BasicText(AnnotatedString(text), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-        return
-    }
-    val ends = remember(text) {
-        val boundaries = BreakIterator.getCharacterInstance().apply { setText(text) }
-        generateSequence { boundaries.next().takeUnless { it == BreakIterator.DONE } }.toList()
-    }
-    val blurRadius = with(LocalDensity.current) { 5.dp.toPx() }
-    val visibleText = buildAnnotatedString {
-        append(text)
-        var start = 0
-        for ((index, end) in ends.withIndex()) {
-            val delay = 150f * index / (ends.size - 1).coerceAtLeast(1)
-            val sharp = smoothSegment(elapsed, delay, delay + 255f)
-            addStyle(
-                SpanStyle(
-                    color = style.color.copy(alpha = 0.10f + sharp * 0.90f),
-                    shadow = if (sharp < 1f) Shadow(
-                        color = style.color.copy(alpha = 0.70f * (1f - sharp)),
-                        offset = Offset.Zero, blurRadius = blurRadius * (1f - sharp),
-                    ) else Shadow.None,
-                ),
-                start, end,
-            )
-            start = end
-        }
-    }
-    BasicText(
-        visibleText,
-        modifier = Modifier.graphicsLayer { alpha = WelcomeTextEasing.transform(segment(elapsed, 0f, 270f)) },
-        style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-    )
-}
-
-@Composable
-private fun WelcomeMascot(modifier: Modifier, elapsedMillis: () -> Float, reduceMotion: Boolean, paused: Boolean) {
-    val resources = LocalContext.current.resources
-    val showMascot by remember(elapsedMillis) { derivedStateOf { elapsedMillis() >= WelcomePanelSettleMillis } }
-    val settled by remember(elapsedMillis) { derivedStateOf { elapsedMillis() >= MascotEndMillis } }
-    val motion = if (!reduceMotion && !settled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        produceState<Drawable?>(null, resources) {
-            value = withContext(Dispatchers.IO) { decodeMascotMotion(resources) }
-        }.value
-    } else null
-    if (!showMascot) return
-
-    val entranceDrawable = motion
-    val poster = painterResource(R.drawable.version_welcome_mascot)
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.CenterStart) {
-        val sprite = Modifier.fillMaxHeight().aspectRatio(
-            poster.intrinsicSize.width / poster.intrinsicSize.height,
-            matchHeightConstraintsFirst = true,
-        )
-        if (entranceDrawable != null) {
-            AndroidView(
-                factory = { context ->
-                    ImageView(context).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        setImageDrawable(entranceDrawable)
-                        (entranceDrawable as? android.graphics.drawable.Animatable)?.start()
-                    }
-                },
-                modifier = sprite,
-                onRelease = { view ->
-                    (view.drawable as? android.graphics.drawable.Animatable)?.stop()
-                    view.setImageDrawable(null)
-                },
-                update = { view ->
-                    if (paused) (view.drawable as? android.graphics.drawable.Animatable)?.stop()
-                },
-            )
-        } else {
-            Image(
-                painter = poster,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = sprite.graphicsLayer {
-                    val reveal = WelcomeTextEasing.transform(segment(
-                        elapsedMillis(), WelcomePanelSettleMillis, WelcomePanelSettleMillis + 400f,
-                    ))
-                    translationY = size.height * (1f - reveal)
-                },
-            )
-        }
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.P)
-private fun decodeMascotMotion(resources: Resources): AnimatedImageDrawable? = try {
-    val source = ImageDecoder.createSource(resources, R.raw.version_welcome_mascot_motion)
-    (ImageDecoder.decodeDrawable(source) as? AnimatedImageDrawable)?.apply { repeatCount = 0 }
-} catch (_: IOException) {
-    null
 }

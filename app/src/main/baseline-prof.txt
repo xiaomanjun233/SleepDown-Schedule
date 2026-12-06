@@ -1,0 +1,33 @@
+# SleepDown hot startup, onboarding, home switch, Dock, glass, and COUI settings paths.
+# Supplements app/src/release/generated/baselineProfiles/baseline-prof.txt so new COUI/onboarding
+# code paths AOT-compile on install instead of relying on multi-round runtime JIT warmup.
+HSPLcom/xiaomanjun/sleepdownschedule/MainActivity**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/MainActivity**;
+HSPLcom/xiaomanjun/sleepdownschedule/app/ui/InlineVersionWelcome**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/app/ui/InlineVersionWelcome**;
+HSPLcom/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi**;
+HSPLcom/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects**;
+HSPLcom/xiaomanjun/sleepdownschedule/feature/onboarding/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/feature/onboarding/**;
+HSPLcom/xiaomanjun/sleepdownschedule/feature/home/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/feature/home/**;
+HSPLcom/xiaomanjun/sleepdownschedule/glass/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/glass/**;
+HSPLcom/kyant/backdrop/**;->**(**)**
+Lcom/kyant/backdrop/**;
+HPLcom/xiaomanjun/sleepdownschedule/core/ui/settings/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/core/ui/settings/**;
+HPLcom/xiaomanjun/sleepdownschedule/core/ui/designsystem/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/core/ui/designsystem/**;
+HPLcom/xiaomanjun/sleepdownschedule/core/ui/chrome/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/core/ui/chrome/**;
+HPLcom/xiaomanjun/sleepdownschedule/core/ui/material/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/core/ui/material/**;
+HSPLandroidx/compose/runtime/GapComposer;->**(**)**
+Landroidx/compose/runtime/GapComposer;
+HSPLandroidx/compose/runtime/Recomposer;->**(**)**
+Landroidx/compose/runtime/Recomposer;
+HSPLcom/itos/coui/dialog/CouiDialogButtonKt;->**(**)**
+Lcom/itos/coui/dialog/CouiDialogButtonKt;

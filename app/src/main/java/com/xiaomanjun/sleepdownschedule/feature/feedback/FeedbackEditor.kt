@@ -47,7 +47,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val FeedbackAreas = listOf("未选择", "课表与课程", "导入课表", "通知与小组件", "界面与动画", "AI 助手", "其他")
+private val FeedbackAreas = listOf("未选择", "课表与课程", "导入课表", "通知与小组件", "界面与动画", "AI 助理", "其他")
 private val FeedbackKindLabels = FeedbackKind.entries.map { it.label }
 
 @Composable
@@ -197,7 +197,7 @@ internal fun FeedbackEditor(
                 }
                 item("feedback-message") {
                     Text(
-                        error.ifBlank { "管理员审核后可公开反馈原文。联系方式仅你和管理员可见。" },
+                        error.ifBlank { "审核通过后可公开反馈内容，联系方式仅开发者可见。" },
                         modifier = Modifier.padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (error.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

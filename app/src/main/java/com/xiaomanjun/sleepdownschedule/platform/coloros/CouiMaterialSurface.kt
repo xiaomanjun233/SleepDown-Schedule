@@ -1,7 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.platform.coloros
 
 import android.graphics.BlendMode
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import com.itos.coui.backdrop.drawCouiBackdrop
@@ -32,14 +36,15 @@ import com.itos.coui.effect.CouiSpotlightTouch
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiControlMaterialEffect
 import com.itos.coui.effect.CouiControlMaterialShader
+import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.drawCouiCaustic
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.floatingactionbutton.CouiFabDefaults
 import com.itos.coui.motion.couiTouchMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
 import com.itos.coui.navigation.CouiDockStyle
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
-import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockDarkFollowIntensity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockLightFollowIntensity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
@@ -92,7 +97,8 @@ internal fun CouiMaterialSurface(
 ): Boolean {
     val source = request.backdrop
     if (source == null && !course) return false
-    if (AppMaterialPreferences.isSuperPerformance) return false
+    val materialBlurEnabled = LocalCouiMaterialEnabled.current
+    val contourGlowEnabled = LocalCouiContourGlowEnabled.current
     val home = LocalHomeMaterialStyle.current
     val dock = request.role == NativeMaterialSurfaceRole.HomeDock
     val navigation = request.role == NativeMaterialSurfaceRole.HomeNavigation
@@ -174,8 +180,14 @@ internal fun CouiMaterialSurface(
     val preparedBackdrop = request.preparedBackdrop
         ?: (source as? CourseMaterialSampling)?.takeIf { it.textureReady }
     val wallpaperSampling = preparedBackdrop as? CourseMaterialSampling
-    val needsLiveSample = preparedBackdrop == null ||
-        (lighting && causticTint != null && flatBacking == null && wallpaperSampling?.hasStaticBitmap != true)
+    val contourSource = wallpaperSampling ?: (source as? CourseMaterialSampling)
+    // Without a wallpaper, the background behind dense course cards is a constant flat color.
+    // Skipping per-card live Gaussian blur FBOs and using the single-owner dense path keeps
+    // no-wallpaper timetables at least as fast as wallpaper mode with identical material colors.
+    val flatCourseFastPath = course && preparedBackdrop == null && flatBacking != null &&
+        request.blurRadius == null && motion == null
+    val needsLiveSample = !flatCourseFastPath && (preparedBackdrop == null ||
+        (lighting && causticTint != null && flatBacking == null && wallpaperSampling?.hasStaticBitmap != true))
     val backdrop = if (needsLiveSample && source != null && request.renderSurface && request.materialVisible) {
         rememberCouiGlassBackdrop(source)
     } else null
@@ -206,15 +218,38 @@ internal fun CouiMaterialSurface(
         } else Modifier
     } else Modifier
     val tintScale = if (request.role == NativeMaterialSurfaceRole.Form) 0f else request.tintAlphaScale
+    val effectiveBlurScale = if (materialBlurEnabled) request.blurRadiusScale else 0f
     val surfaceMaterial = baseMaterial.copy(
         blurRadius = (request.blurRadius?.let { with(density) { it.toPx() } } ?: baseMaterial.blurRadius) *
-            request.blurRadiusScale,
+            effectiveBlurScale,
         firstColor = baseMaterial.firstColor.copy(alpha = baseMaterial.firstColor.alpha * tintScale),
         secondColor = baseMaterial.secondColor.copy(alpha = baseMaterial.secondColor.alpha * tintScale),
         sampleBrightness = if (course || indicator) request.sampleBrightness
             else home?.sampleBrightness ?: request.sampleBrightness,
     )
-    val background = if (preparedBackdrop != null && request.renderSurface && request.materialVisible) {
+    val opaqueSurfaceColor = if (course) {
+        flatBacking ?: Color(if (dark) 0xFF1F1F21 else 0xFFFFFFFF)
+    } else {
+        flatBacking ?: Color(if (dark) 0xFF262628 else 0xFFF5F5F7)
+    }
+    val background = if (!materialBlurEnabled) {
+        Modifier
+    } else if (flatCourseFastPath && request.renderSurface && request.materialVisible) {
+        val brightness = surfaceMaterial.sampleBrightness.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+        val effectiveFlat = if (brightness <= 0.999f) {
+            Color(flatBacking.red * brightness, flatBacking.green * brightness, flatBacking.blue * brightness, flatBacking.alpha)
+        } else flatBacking
+        val flatPaint = remember(effectiveFlat, baseMaterial) {
+            val argb = effectiveFlat.toArgb()
+            val constant = LinearGradient(0f, 0f, 1f, 0f, argb, argb, Shader.TileMode.CLAMP)
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = CouiControlMaterialShader(baseMaterial)(constant)
+            }
+        }
+        Modifier.drawBehind {
+            drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, flatPaint)
+        }
+    } else if (preparedBackdrop != null && request.renderSurface && request.materialVisible) {
         if (wallpaperSampling?.supportsTexture == true) {
             // Filter the sampled pixels in the same draw. Canvas destination blend passes
             // otherwise force HWUI to split and copy the framebuffer for every dense card.
@@ -244,8 +279,9 @@ internal fun CouiMaterialSurface(
             this.sampleScale = sampleScale
         })
     } else Modifier
-    val sharedContour = course && preparedBackdrop is CourseMaterialSampling
-    val contour = if (lighting && !sharedContour) remember(course, menu, dialog) {
+    val drawContour = lighting && contourGlowEnabled
+    val sharedContour = course && contourSource != null
+    val contour = if (drawContour && !sharedContour) remember(course, menu, dialog) {
         when {
             course -> CouiContour(style = CouiContourStyle.LauncherFolder)
             menu -> CouiContour()
@@ -253,12 +289,12 @@ internal fun CouiMaterialSurface(
             else -> CouiContour(style = CouiContourStyle.MaterialCircle)
         }
     } else null
-    val paint = if (lighting) remember { Paint(Paint.ANTI_ALIAS_FLAG) } else null
+    val paint = if (drawContour) remember { Paint(Paint.ANTI_ALIAS_FLAG) } else null
     val draw = rememberUpdatedState(drawLight)
     val decoration = Modifier.drawWithCache {
-        val corners = if (lighting) colorOsMaterialCorners(shape(), size, this, layoutDirection) else null
+        val corners = if (drawContour) colorOsMaterialCorners(shape(), size, this, layoutDirection) else null
         val painter = if (sharedContour && corners != null)
-            wallpaperSampling?.contourPrograms?.forGeometry(size, this.density, corners.radius, corners.weight) else contour
+            contourSource?.contourPrograms?.forGeometry(size, this.density, corners.radius, corners.weight) else contour
         if (corners != null && paint != null && painter != null) {
             paint.shader = painter.shader(size, this.density, corners.radius,
                 if (menu) corners.weight.coerceAtLeast(2f) else corners.weight,
@@ -273,15 +309,18 @@ internal fun CouiMaterialSurface(
                 }, 1f, lineWidthPx = 2.5f * this.density)
         }
         onDrawBehind {
+            if (!materialBlurEnabled && request.renderSurface && request.materialVisible) {
+                drawRect(opaqueSurfaceColor)
+            }
             latest.value.onDrawTint?.invoke(this)
-            if (corners != null && paint != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+            if (drawContour && corners != null && paint != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                 drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
             }
             draw.value?.invoke(this)
         }
     }
 
-    if (course && preparedBackdrop != null && motion == null) {
+    if (course && (preparedBackdrop != null || flatCourseFastPath) && motion == null) {
         // Dense cards have one drawing owner. Caustics remain outside the outline; body,
         // contour and content share the same clip without three permanent RenderNodes.
         val card = request.modifier

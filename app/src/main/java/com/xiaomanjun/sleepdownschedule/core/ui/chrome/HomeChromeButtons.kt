@@ -132,7 +132,7 @@ internal fun HomeActionCapsuleVisual(
                 )
             }
             Box(
-                modifier = interactionModifier("添加菜单", moreInteraction, onMore)
+                modifier = interactionModifier("更多菜单", moreInteraction, onMore)
                     .let { Modifier.weight(1f).then(it) },
                 contentAlignment = Alignment.Center
             ) {

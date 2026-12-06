@@ -181,7 +181,7 @@ internal fun ParallelHomeDock(
                     blurRadius = homeChromeBlur(1.3.dp, config))
             }
             CompositionLocalProvider(LocalContentColor provides ink) {
-                HomeDockTabs(selectedIndex, true, config, backdrop, light,
+                HomeDockTabs(selectedIndex, config, backdrop, light,
                     modifier = Modifier.offset {
                         IntOffset((((groupWidth - dockWidth) / 2).toPx() * (1f - split.value)).roundToInt(), dockTop.roundToPx())
                     }.width(dockWidth).excludeParentPullGesture().semantics { testTag = "parallel_home_dock" },

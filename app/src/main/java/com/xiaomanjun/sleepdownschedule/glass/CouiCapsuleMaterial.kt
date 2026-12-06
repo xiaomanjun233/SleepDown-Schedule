@@ -21,6 +21,7 @@ import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.couiControlMaterialEffectOrNull
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.withTransformCompensation
@@ -110,8 +111,12 @@ internal fun couiIlluminatedCapsuleMaterial(backdrop: Backdrop, shape: Shape): M
 @RequiresApi(31)
 @Composable
 private fun couiControlMaterial(backdrop: Backdrop, shape: Shape, material: CouiFloatingMaterial): Modifier {
-    val effect = remember(material) {
-        couiControlMaterialEffectOrNull(material)?.asComposeRenderEffect()
+    val blurEnabled = LocalCouiMaterialEnabled.current
+    val effectiveMaterial = remember(material, blurEnabled) {
+        if (blurEnabled || material.blurRadius == 0f) material else material.copy(blurRadius = 0f)
+    }
+    val effect = remember(effectiveMaterial) {
+        couiControlMaterialEffectOrNull(effectiveMaterial)?.asComposeRenderEffect()
     } ?: return Modifier
     val source = remember(backdrop) {
         if (backdrop is LayerBackdrop) backdrop.withTransformCompensation() else backdrop

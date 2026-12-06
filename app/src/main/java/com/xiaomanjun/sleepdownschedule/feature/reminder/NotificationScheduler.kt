@@ -233,7 +233,7 @@ object NotificationScheduler {
                     periods = previousDayPeriods,
                     zone = scheduleZone
                 )
-                val payload = tomorrowPayload(scheduleDate, dayCourses, dayPeriods, trigger, scheduleZone)
+                val payload = tomorrowPayload(scheduleDate, dayCourses, dayPeriods, trigger)
                 if (trigger > now) {
                     schedulePayloadAlarm(
                         context = context,
@@ -317,7 +317,7 @@ object NotificationScheduler {
             .sortedWith(compareBy({ it.schemeId }, { it.periodIndex }))
             .joinToString(";") { "${it.schemeId},${it.periodIndex},${it.startTime},${it.endTime}" }
         return listOf(
-            "live-update-boundaries-v5-date-timetables",
+            "live-update-boundaries-v6-tomorrow-course-details",
             today.toString(),
             ZoneId.systemDefault().id,
             config.totalWeeks,
@@ -605,29 +605,23 @@ object NotificationScheduler {
         targetDate: LocalDate,
         courses: List<CourseEntity>,
         periods: List<PeriodEntity>,
-        triggerAtMillis: Long,
-        zone: ZoneId
+        triggerAtMillis: Long
     ): LiveUpdatePayload {
         val first = courses.minByOrNull { courseStartTime(it, periods) ?: LocalTime.MAX }
         val firstTime = first?.let { courseStartTime(it, periods) }
-        val firstSummary = buildString {
-            first?.let { course ->
-                append("第一节：${course.name}")
-                course.location?.takeIf(String::isNotBlank)?.let { append(" · $it") }
-            }
-        }
         val expiry = tomorrowReminderExpiryEpochMillis(triggerAtMillis)
         return LiveUpdatePayload(
             kind = LiveUpdateKind.TOMORROW,
             name = "明天有${courses.size}门课",
             timeText = firstTime?.let { "${it}开始" }.orEmpty(),
-            location = firstSummary,
+            location = first?.location.orEmpty(),
             showActions = true,
             muteKey = "tomorrow:$targetDate",
             muteUntil = expiry.toString(),
             chipTextMode = LiveUpdateChipTextMode.NORMAL,
             expiresAtMillis = expiry,
-            tomorrowCourseCount = courses.size
+            tomorrowCourseCount = courses.size,
+            tomorrowFirstCourseName = first?.name
         )
     }
 
@@ -652,7 +646,7 @@ object NotificationScheduler {
             periods = state.periods,
             zone = zone
         )
-        val payload = tomorrowPayload(tomorrow, tomorrowCourses, state.periods, trigger, zone)
+        val payload = tomorrowPayload(tomorrow, tomorrowCourses, state.periods, trigger)
         return payload.takeIf { nowMillis >= trigger && !it.shouldStop(nowMillis) }
     }
 
@@ -1196,7 +1190,10 @@ object NotificationScheduler {
     }
 
     fun requestRefresh(context: Context, forceReschedule: Boolean = false, onComplete: () -> Unit = {}) {
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as? CourseScheduleApp ?: run {
+            onComplete()
+            return
+        }
         // Acquire before the receiver returns; goAsync alone does not keep the CPU awake.
         app.applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {

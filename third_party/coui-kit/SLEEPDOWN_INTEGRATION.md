@@ -1,5 +1,11 @@
 # SleepDown 的 COUI 源码接入
 
+## 2026-12-02 同步至上游 v0.0.1-alpha25
+
+- `:sleepdown-coui` 从 `2afd97d` 同步至 ItosEO/COUI-Kit 的 [`4080363`](https://github.com/ItosEO/COUI-Kit/commit/4080363a28f50f7c1bedec18ff05bf5922bc777a)，与本次核对的 `main` 和 `v0.0.1-alpha25` 标签一致。构建继续使用仓库内源码。
+- 纳入上游锥光进度条、菜单行尾勾选模式、长截图与滚动回弹修正，以及底部面板退场时的输入释放和搜索关闭后的顶栏过渡。同步了菜单行尾勾对应资源与来源说明。
+- 浮动材质按独立表面、双主体和三主体共用着色程序。各主体生成自己的效果快照，保留 SleepDown 的融合几何、关闭模糊时的纯色材质和 Mesh 兼容回退。`BottomSheet` 继续对系统栏 API 做版本门控，保留宿主的面板宽度、生命周期回调和正文布局扩展。
+
 ## 2026-11-26 升级至上游 v0.0.1-alpha21
 
 - **上游基线**：由 `3463800923d62f5b8c3156f0ad96265a24170aa1`（合入 `codex/modal-bottom-sheet@8e64196c`）升级至 `ItosEO/COUI-Kit` tag `v0.0.1-alpha21`（[`2afd97d41538c8a9ae52af52a4d73df19c154927`](https://github.com/ItosEO/COUI-Kit/commit/2afd97d41538c8a9ae52af52a4d73df19c154927)），跳过 `navigation3/` 与上游发布/Demo 工程。
@@ -27,7 +33,7 @@ Sheet 顶栏按钮由宿主显式传入正文 backdrop 与透明模糊配方，�
 
 来源：https://github.com/ItosEO/COUI-Kit
 
-当前上游核心基线为 [`3463800923d62f5b8c3156f0ad96265a24170aa1`](https://github.com/ItosEO/COUI-Kit/commit/3463800923d62f5b8c3156f0ad96265a24170aa1)，于 2026-11-10 从 GitHub `main` 获取。以 `261658dc` 及此前分段分支 `5fad559a` 作三方同步。采用已合并的分段控件、速度采样及浅色轮廓，保留 SleepDown 的构建兼容、材质开关、Mesh 保护、融合采样优化及 Dock/Button 扩展。上游可选 `coui-icons` 模块及发布、Demo、网站工程独立于本接入。宿主既有设置页面继续使用保留的兼容图标及对应来源声明。源码接入保留 MPL 2.0 和第三方许可。
+2026-11-10 的上游核心基线为 [`3463800923d62f5b8c3156f0ad96265a24170aa1`](https://github.com/ItosEO/COUI-Kit/commit/3463800923d62f5b8c3156f0ad96265a24170aa1)，当时从 GitHub `main` 获取。以 `261658dc` 及此前分段分支 `5fad559a` 作三方同步。采用已合并的分段控件、速度采样及浅色轮廓，保留 SleepDown 的构建兼容、材质开关、Mesh 保护、融合采样优化及 Dock/Button 扩展。上游可选 `coui-icons` 模块及发布、Demo、网站工程独立于本接入。宿主既有设置页面继续使用保留的兼容图标及对应来源声明。源码接入保留 MPL 2.0 和第三方许可。
 
 宿主保留 minSdk 26。只在本应用已接入的设置路径支持旧系统：Android 12 以下不录制或采样材质背景，顶栏、分组和控件保留 COUI 几何及排版；需要更高系统的浮动按钮由宿主按版本提供同尺寸普通表面。未接入组件仍遵循源码的 RequiresApi，不得因为模块 minSdk 降低而无条件调用。
 

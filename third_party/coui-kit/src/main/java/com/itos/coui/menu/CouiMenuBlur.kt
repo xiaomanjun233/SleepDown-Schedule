@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.itos.coui.backdrop.CouiBackdrop
+import com.itos.coui.effect.rememberCouiMaterialSettings
 import kotlin.math.ceil
 
 @Composable
@@ -82,7 +83,7 @@ internal fun rememberCouiKawaseBlur(
     background: Color,
     radius: Int,
 ): CouiMenuBlur? {
-    if (Build.VERSION.SDK_INT < 33) return null
+    if (Build.VERSION.SDK_INT < 33 || !rememberCouiMaterialSettings().blur) return null
     val spec = remember(radius) { fastKawaseSpec(radius) }
     val layerCount = if (radius <= 0) 0 else spec.downsampleCount + spec.kawasePasses.coerceAtLeast(1)
     val layers = key(layerCount) { List(layerCount) { rememberGraphicsLayer() } }
@@ -263,7 +264,7 @@ class CouiMenuBlur internal constructor(
 }
 
 // 原厂在输出像素中心的 ±0.25 处取样，再经逆矩阵映射到输入像素。
-private const val KawaseDownsampleShader = """
+internal const val KawaseDownsampleShader = """
     uniform shader child;
     uniform float2 inputSize;
     uniform float2 inputScale;
@@ -285,7 +286,7 @@ private const val KawaseDownsampleShader = """
 """
 
 // RenderEngine 的五点 Kawase 滤波，Clamp 限定在各轮实际图像范围内。
-private const val KawasePassShader = """
+internal const val KawasePassShader = """
     uniform shader child;
     uniform float2 inputSize;
     uniform float in_blurOffset;

@@ -112,6 +112,7 @@ fun SearchBar(
     colors: CouiSearchBarColors = CouiSearchBarDefaults.colors(dark),
     enabled: Boolean = true,
     themeTint: Color = CouiTheme.materialTintFor(dark),
+    requestInputFocus: Boolean = true,
     onAction: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
@@ -174,8 +175,8 @@ fun SearchBar(
             if (onAction != null) onAction() else onExpandedChange(false)
         }
     }
-    LaunchedEffect(state.expanded, enabled) {
-        if (enabled && state.expanded) {
+    LaunchedEffect(state.expanded, enabled, requestInputFocus) {
+        if (enabled && state.expanded && requestInputFocus) {
             trace("COUI Search.requestIme") { if (requester.requestFocus()) keyboard?.show() }
         }
         else releaseInput()

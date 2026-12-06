@@ -59,7 +59,7 @@ internal fun rememberDayAgentPresentation(
             if (lesson.finalLesson) "距下课" else "距课间"
         lesson?.phase == AgentLessonPhase.IN_CLASS -> "上课中"
         lesson?.phase == AgentLessonPhase.BREAK && finalTenMinutes -> "距上课"
-        lesson?.phase == AgentLessonPhase.BREAK -> "课间中"
+        lesson?.phase == AgentLessonPhase.BREAK -> "课间休息"
         lesson?.phase == AgentLessonPhase.BEFORE && finalTenMinutes -> "距上课"
         lesson?.phase == AgentLessonPhase.BEFORE -> "下节课"
         previewTomorrow -> "明日首课"
@@ -69,13 +69,13 @@ internal fun rememberDayAgentPresentation(
     val countdownText = when {
         finalTenMinutes -> agentCountdownText(remainingSeconds)
         lesson?.phase == AgentLessonPhase.IN_CLASS && remainingMinutes != null ->
-            if (lesson.finalLesson) "${remainingMinutes} 分钟后下课" else "${remainingMinutes} 分钟后课间"
+            if (lesson.finalLesson) "${remainingMinutes} 分钟后下课" else "${remainingMinutes} 分钟后进入课间"
         lesson?.phase == AgentLessonPhase.BREAK && remainingMinutes != null -> "${remainingMinutes} 分钟后上课"
         nextSlot != null && remainingMinutes != null && (focusOverride != null || now.toLocalTime() >= LocalTime.of(6, 0)) ->
             "${remainingMinutes} 分钟后"
         previewTomorrow -> ""
         facts.today.isEmpty() -> "轻松一天"
-        else -> "今日完成"
+        else -> "今日已结课"
     }
     // Class and break both read down for their whole duration; the final ten minutes only
     // change the countdown typography to MM:SS.
@@ -105,8 +105,8 @@ internal fun rememberDayAgentPresentation(
     val weatherAlertText = weather?.let(::weatherAlertText)
     val assistantHintText = if (weatherAlertText == null) {
         when {
-            hasApiKey -> assistantStatusHint ?: "点击卡片和助手对话"
-            showApiKeyHint -> "绑定 API Key 后可以启用更多智慧功能"
+            hasApiKey -> assistantStatusHint ?: "点击卡片与 AI 助理对话"
+            showApiKeyHint -> "配置 API Key 后可使用完整对话功能"
             else -> null
         }
     } else null
@@ -160,7 +160,7 @@ internal fun rememberFreeAiChatCardHint(hasApiKey: Boolean): String? {
 }
 
 internal fun freeAiChatCardHint(bucket: FreeAiQuotaBucket): String? = when {
-    bucket.isPaused -> "免费 AI 对话暂未开放 · 点击配置 Key"
-    bucket.isExhausted -> "今日免费对话已用完 · 点击配置 Key"
+    bucket.isPaused -> "免费 AI 对话暂未开放 · 点击配置 API Key"
+    bucket.isExhausted -> "今日免费对话已用完 · 点击配置 API Key"
     else -> null
 }

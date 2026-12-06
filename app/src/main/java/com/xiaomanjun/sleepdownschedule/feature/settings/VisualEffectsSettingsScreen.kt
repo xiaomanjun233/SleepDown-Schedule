@@ -124,7 +124,7 @@ fun VisualEffectsSettingsScreen(
     if (effects.usesGlowMaterials || superPerformance) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = if (effects.usesGlowMaterials) "凝光视效下无需调整液态玻璃" else "超级性能模式下不可用",
+                text = if (effects.usesGlowMaterials) "当前使用凝光视效，无需单独调节" else "当前为流畅优先档位，已关闭液态玻璃",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -141,7 +141,7 @@ fun VisualEffectsSettingsScreen(
     val darkTheme = appUsesDarkTheme(state.config)
     val previewConfig = state.config.copy(
         wallpaperUri = null,
-        defaultWallpaperStyle = DefaultWallpaperStyle.KANBAN,
+        defaultWallpaperStyle = DefaultWallpaperStyle.NONE,
         dockAlignment = DockAlignment.CENTER,
         homeChromeBlurScale = previewBlurScale
     )
@@ -200,7 +200,7 @@ fun VisualEffectsSettingsScreen(
                     )
                 }
                 Text(
-                    text = "清透会更加透明；着色会提高不透明度，为内容和控件增加对比度",
+                    text = "向左调节更通透，向右调节会提高模糊度与不透明度，增强文字与控件对比度",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -286,8 +286,8 @@ private fun LiquidGlassDockPreview(
             ) {
                 Image(
                     painter = painterResource(
-                        if (darkTheme) R.drawable.default_wallpaper_dark
-                        else R.drawable.default_wallpaper_light
+                        if (darkTheme) R.drawable.liquid_glass_preview_dark
+                        else R.drawable.liquid_glass_preview_light
                     ),
                     contentDescription = "液态玻璃预览壁纸",
                     contentScale = ContentScale.Crop,

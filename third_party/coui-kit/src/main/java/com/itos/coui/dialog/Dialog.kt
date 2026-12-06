@@ -2,31 +2,61 @@ package com.itos.coui.dialog
 
 import com.itos.coui.theme.CouiTheme
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.tappableElementIgnoringVisibility
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.dialog
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -36,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.itos.coui.backdrop.CouiBackdrop
+import kotlinx.coroutines.flow.first
 
 /** 受控操作。主操作省略 [colors] 时使用主题填色。关闭、状态变更及业务提交由宿主处理。 */
 data class CouiDialogAction(val text: String, val onClick: () -> Unit, val enabled: Boolean = true,
@@ -141,22 +172,123 @@ private fun DialogWithActions(
 ) {
     CouiDialogWindow(modifier, onDismissRequest, colors, dark, placement, shape, cornerRadius,
         properties, material, backdrop, visible, themeTint = themeTint, onDismissFinished = onDismissFinished) {
-        var messageLines by remember(message) { mutableIntStateOf(1) }
-        var multipleRows by remember(actionRows.size) { mutableStateOf(actionRows.size > 1) }
-        val tall = messageLines > 1 || multipleRows
-        Column(Modifier.fillMaxWidth()) {
-            if (!title.isNullOrEmpty()) DialogTitle(title, colors.title)
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                if (!message.isNullOrEmpty()) DialogText(text = message, kind = DialogTextKind.Message, color = colors.message, modifier =
-                    Modifier.fillMaxWidth().padding(horizontal = CouiDialogDefaults.contentPadding)
-                        .padding(top = if (title.isNullOrEmpty() && !tall) CouiDialogDefaults.messageTopWithoutTitle else 0.dp,
-                            bottom = if (title.isNullOrEmpty() && !tall) CouiDialogDefaults.messageBottomWithoutTitle
-                                else CouiDialogDefaults.messageBottom),
-                    onLineCount = { if (messageLines != it) messageLines = it })
-                content()
-            }
-            DialogActions(actionRows, overflowOrder, destructiveAction, colors, dark, material != null, themeTint) { multipleRows = it }
+        DialogActionContent(title, message, colors, dark, material != null, themeTint, actionRows,
+            overflowOrder, destructiveAction, content)
+    }
+}
+
+/** Opaque alert for a host that already owns a full-size modal layer. */
+@Composable
+fun DialogInContent(
+    visible: Boolean,
+    title: String,
+    message: String,
+    confirmAction: CouiDialogAction,
+    dark: Boolean,
+    onDismissRequest: () -> Unit,
+    onDismissFinished: () -> Unit,
+) {
+    val colors = CouiDialogDefaults.themeColors(dark)
+    val centered = isWideDialogHost()
+    val visibility = remember { MutableTransitionState(false) }
+    val finish by rememberUpdatedState(onDismissFinished)
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    SideEffect { visibility.targetState = visible }
+    LaunchedEffect(visible) {
+        if (!visible) {
+            snapshotFlow { visibility.isIdle && !visibility.currentState }.first { it }
+            finish()
         }
+    }
+    val density = LocalDensity.current
+    val navHeight = WindowInsets.navigationBars.getBottom(density)
+    val gestureNavigation = WindowInsets.tappableElementIgnoringVisibility.getBottom(density) == 0
+    val bottomPadding = with(density) {
+        CouiDialogDefaults.bottomPaddingPx(navHeight, gestureNavigation, density).toDp()
+    }
+    val configuration = LocalConfiguration.current
+    val maxCardHeight = when {
+        centered -> CouiDialogDefaults.wideCenterMaxHeight
+        configuration.screenWidthDp > configuration.screenHeightDp -> CouiDialogDefaults.landscapeMaxHeight
+        else -> CouiDialogDefaults.maxHeight - CouiDialogDefaults.bottomMargin
+    }
+    val margin = if (centered) 0.dp else bottomPadding
+    val enter = tween<Float>(CouiDialogDefaults.enterDuration, easing = CouiDialogDefaults.enterEasing)
+    val exit = tween<Float>(CouiDialogDefaults.centerExitDuration, easing = CouiDialogDefaults.exitEasing)
+    val slideIn = slideInVertically(tween(CouiDialogDefaults.enterDuration,
+        easing = CouiDialogDefaults.enterEasing)) { it + navHeight }
+    val slideOut = slideOutVertically(tween(CouiDialogDefaults.enterDuration,
+        easing = CouiDialogDefaults.exitEasing)) { it + navHeight }
+    AnimatedVisibility(
+        visibleState = visibility,
+        enter = EnterTransition.None,
+        exit = ExitTransition.None,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(Modifier.fillMaxSize().semantics {
+            dialog()
+            paneTitle = title
+        }) {
+            Box(
+                Modifier.matchParentSize()
+                    .animateEnterExit(enter = fadeIn(enter), exit = fadeOut(exit))
+                    .background(Color.Black.copy(alpha = colors.dimAmount))
+                    .pointerInput(Unit) { detectTapGestures { dismiss() } }
+            )
+            Box(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                contentAlignment = if (centered) Alignment.Center else Alignment.BottomCenter,
+            ) {
+                Box(
+                    Modifier.widthIn(max = CouiDialogDefaults.maxWidth)
+                        .fillMaxWidth()
+                        .animateEnterExit(
+                            enter = if (centered) scaleIn(enter, initialScale = 0.8f) + fadeIn(enter) else slideIn,
+                            exit = if (centered) fadeOut(exit) else slideOut,
+                        )
+                        .padding(horizontal = CouiDialogDefaults.horizontalMargin)
+                        .padding(bottom = margin)
+                        .heightIn(max = maxCardHeight)
+                        .clip(CouiDialogDefaults.shape)
+                        .background(colors.surface.copy(alpha = 1f))
+                        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                ) {
+                    DialogActionContent(title, message, colors, dark, false, Color.Transparent,
+                        listOf(listOf(confirmAction)), null, null) {}
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DialogActionContent(
+    title: String?,
+    message: String?,
+    colors: CouiDialogColors,
+    dark: Boolean,
+    hasMaterial: Boolean,
+    themeTint: Color,
+    actionRows: List<List<CouiDialogAction>>,
+    overflowOrder: List<CouiDialogAction>?,
+    destructiveAction: CouiDialogAction?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var messageLines by remember(message) { mutableIntStateOf(1) }
+    var multipleRows by remember(actionRows.size) { mutableStateOf(actionRows.size > 1) }
+    val tall = messageLines > 1 || multipleRows
+    Column(Modifier.fillMaxWidth()) {
+        if (!title.isNullOrEmpty()) DialogTitle(title, colors.title)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            if (!message.isNullOrEmpty()) DialogText(text = message, kind = DialogTextKind.Message, color = colors.message, modifier =
+                Modifier.fillMaxWidth().padding(horizontal = CouiDialogDefaults.contentPadding)
+                    .padding(top = if (title.isNullOrEmpty() && !tall) CouiDialogDefaults.messageTopWithoutTitle else 0.dp,
+                        bottom = if (title.isNullOrEmpty() && !tall) CouiDialogDefaults.messageBottomWithoutTitle
+                            else CouiDialogDefaults.messageBottom),
+                onLineCount = { if (messageLines != it) messageLines = it })
+            content()
+        }
+        DialogActions(actionRows, overflowOrder, destructiveAction, colors, dark, hasMaterial, themeTint) { multipleRows = it }
     }
 }
 

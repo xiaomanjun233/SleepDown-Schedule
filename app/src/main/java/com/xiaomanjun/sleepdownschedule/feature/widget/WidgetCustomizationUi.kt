@@ -146,7 +146,7 @@ fun WidgetCustomizationScreen(
     if (showManualWidgetHelp) {
         LiquidAlertDialog(
             title = "手动添加方法",
-            message = "返回桌面，长按空白处，打开“小组件”或“添加小部件”，找到 SleepDown，再选择“今日课程 2×2”等组件。小米桌面可能需要继续进入“安卓小部件”。不同桌面版本的入口名称可能不同；普通桌面小组件无需安装额外的 ColorOS 课程组件。",
+            message = "返回桌面并长按空白处，进入「小组件」或「添加小部件」，在「安卓小部件」中找到 SleepDown，选择「今日课程 2×2」等组件即可添加。不同桌面版本的入口名称可能略有差异。",
             actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary, onClick = { showManualWidgetHelp = false })), config = state.config,
             onDismissRequest = { showManualWidgetHelp = false }
         )
@@ -448,7 +448,7 @@ fun WidgetCustomizationScreen(
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsToggleRow(
                         title = "使用自定义背景",
-                        subtitle = if (!hasBackgroundImage) "先选择一张图片" else "同时控制已添加的同类组件；关闭后保留各自图片与取景。",
+                        subtitle = if (!hasBackgroundImage) "请先选择一张背景图片" else "同步控制桌面同类小组件；关闭后保留各自图片与取景",
                         checked = backgroundEnabled,
                         backdrop = backdrop,
                         enabled = hasBackgroundImage,

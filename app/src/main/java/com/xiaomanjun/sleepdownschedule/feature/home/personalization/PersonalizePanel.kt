@@ -119,7 +119,7 @@ fun PersonalizePanel(
     val weekContentRows = if (mode == HomeMode.Week) 3 else 0
     val nativeMaterialMode = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode.current
     val nativeVisualMode = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardRenderer.current != null
-    val nativeMaterialActive = nativeMaterialMode?.enabled == true && !AppMaterialPreferences.isSuperPerformance
+    val nativeMaterialActive = nativeMaterialMode?.enabled == true && !AppMaterialPreferences.effectiveSuperPerformance
     val inheritedCoursePalette = LocalCourseCardPalette.current
     var showCourseColorDialog by remember { mutableStateOf(false) }
     var courseColorDialogMode by remember { mutableStateOf(CourseCardColorMode.SOLID) }
@@ -618,7 +618,7 @@ fun PersonalizePanel(
                 )
                 PersonalizeSectionDivider(13 + weekContentRows)
                 PersonalizeGroupTitle("材质", 13 + weekContentRows)
-                val superPerformance = AppMaterialPreferences.isSuperPerformance
+                val superPerformance = AppMaterialPreferences.effectiveSuperPerformance
                 val glassLocked = (!state.config.hasAnyWallpaper() && !nativeMaterialActive) || superPerformance
                 nativeMaterialMode?.let { material ->
                     if (nativeMaterialActive) {
@@ -676,8 +676,8 @@ fun PersonalizePanel(
                 }
                 if (glassLocked && !nativeVisualMode) {
                     Text(
-                        if (superPerformance) "超级性能模式下不可用：液态玻璃、折射、轮廓光与高斯模糊。退出后恢复原参数。"
-                        else "设置壁纸以启用课程卡片液态玻璃效果",
+                        if (superPerformance) "流畅优先档位下已关闭液态玻璃、折射、轮廓光与高斯模糊，切回其他档位后恢复。"
+                        else "设置首页壁纸后即可开启课程卡片液态玻璃效果",
                         style = MaterialTheme.typography.bodySmall,
                         color = personalizePanelForegroundColor(state.config).copy(alpha = 0.60f),
                         modifier = Modifier
@@ -779,7 +779,7 @@ fun PersonalizePanel(
                             maxCourseCardBlur * 100f,
                         valueRange = 0f..100f,
                         backdrop = backdrop,
-                        label = { if (superPerformance) "课程卡片不透明度 ${(AppMaterialPreferences.policy.opacity(it, 100f) * 100).toInt()}%" else "课程卡片模糊 ${it.toInt()}%" },
+                        label = { if (superPerformance) "课程卡片不透明度 ${(AppMaterialPreferences.effectivePolicy.opacity(it, 100f) * 100).toInt()}%" else "课程卡片模糊 ${it.toInt()}%" },
                         onCommit = {
                             onUpdateConfig(
                                 PersonalizeCardBlurSlider,
@@ -802,7 +802,7 @@ fun PersonalizePanel(
                     )
                 }
                 if (!nativeVisualMode && state.config.courseCardGlassEnabled && !glassLocked &&
-                    !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isPerformance) {
+                    !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectivePerformance) {
                     PersonalizeValueSlider(
                         sliderKey = PersonalizeCardRefractionSlider,
                         modifier = Modifier,

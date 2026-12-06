@@ -252,7 +252,7 @@ private fun AiImportChatPreview(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            "我已整理出 ${draft.courses.size} 门课程，并完成节次、周次和时间校验。请检查下面的预览，确认后才会写入课表。",
+                            "已识别 ${draft.courses.size} 门课程并完成校验，核对下方预览后即可保存。",
                             color = textColor,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -367,6 +367,33 @@ internal fun EduScriptSaveDialog(
         confirmLabel = "保存并上传",
         requireNonBlank = true,
         autoFocus = initialName.isBlank()
+    )
+}
+
+@Composable
+internal fun OwnApiEduScriptSaveDialog(
+    schoolName: String,
+    config: ScheduleConfigEntity,
+    onSaveLocally: () -> Unit,
+    onSaveAndUpload: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val label = schoolName.trim()
+    val summary = if (label.isNotBlank()) {
+        "已为「$label」生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。"
+    } else {
+        "已生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。"
+    }
+    LiquidAlertDialog(
+        title = "保存学校导课适配？",
+        message = "$summary\n\n共享内容只含学校导课规则，绝不包含你的个人课表、账号或密码。",
+        actions = listOf(
+            LiquidAlertAction("保存并共享", LiquidAlertActionStyle.Primary, onClick = onSaveAndUpload),
+            LiquidAlertAction("仅存本机", LiquidAlertActionStyle.Secondary, onClick = onSaveLocally),
+            LiquidAlertAction("暂不保存", LiquidAlertActionStyle.Cancel, onClick = onDismiss)
+        ),
+        config = config,
+        onDismissRequest = onDismiss
     )
 }
 

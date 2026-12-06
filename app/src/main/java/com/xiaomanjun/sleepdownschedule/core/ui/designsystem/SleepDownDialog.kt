@@ -546,11 +546,12 @@ fun LiquidAlertDialog(
     onDismissRequest: () -> Unit,
     messageMaxHeight: Dp = 240.dp,
     scrollableMessageContent: Boolean = false,
+    useWindowBackdrop: Boolean = true,
     messageContent: (@Composable () -> Unit)? = null
 ) {
     ControlAlertDialog(AlertDialogRequest(
         title, message, actions, appUsesDarkTheme(config), onDismissRequest,
-        messageMaxHeight, scrollableMessageContent, messageContent
+        messageMaxHeight, scrollableMessageContent, messageContent, useWindowBackdrop = useWindowBackdrop,
     ))
 }
 
@@ -658,8 +659,9 @@ fun DialogLiquidButton(
         else -> null
     }
     val glow = LocalButtonMaterial.current != null
-    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance
-    val neutralFlat = superPerformance && !highContrast && role != DialogButtonRole.Confirm && !destructiveFilled
+    val glowOpaque = glow && !com.itos.coui.theme.LocalCouiMaterialEnabled.current
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
+    val neutralFlat = (superPerformance || glowOpaque) && !highContrast && role != DialogButtonRole.Confirm && !destructiveFilled
     val textColor = if (glow) {
         if (role == DialogButtonRole.Confirm || destructiveFilled || controlDark) Color.White else Color.Black
     } else if (neutralFlat) {
@@ -676,9 +678,10 @@ fun DialogLiquidButton(
     } else when (role) {
         DialogButtonRole.Confirm -> controlAccentColor(
             if (com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsEnabled.current)
-                MaterialTheme.colorScheme.primary else Color(0xFF0A84FF)).copy(alpha = 0.82f)
+                MaterialTheme.colorScheme.primary else Color(0xFF0A84FF))
+            .copy(alpha = if (glowOpaque) 1f else 0.82f)
         DialogButtonRole.Cancel -> if (destructiveFilled) {
-            Color(0xFFFF453A).copy(alpha = 0.78f)
+            Color(0xFFFF453A).copy(alpha = if (glowOpaque) 1f else 0.78f)
         } else {
             Color.Black.copy(alpha = if (controlDark) 0.42f else 0.30f)
         }
@@ -757,7 +760,7 @@ fun DialogCapsuleField(
         ?: requestedForeground?.let { it.luminance() > 0.5f }
         ?: appUsesDarkTheme(config)
     val fieldBase = if (dark) Color(0xFF2C2C2E) else Color.White
-    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
     val background = if (superPerformance) com.xiaomanjun.sleepdownschedule.glass.flatControlColor(dark)
         else fieldBase.copy(alpha = if (dark) 0.54f else 0.70f)
     val fieldShape = RoundedRectangle(cornerRadius ?: if (minLines == 1)

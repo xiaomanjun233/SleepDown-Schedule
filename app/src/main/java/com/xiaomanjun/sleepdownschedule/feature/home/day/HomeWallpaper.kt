@@ -121,7 +121,7 @@ internal fun HomeWallpaper(
             previousReducedBitmap = null
         }
     }
-    if (bitmap == null || (!useSavedCrop && config.defaultWallpaperStyle != DefaultWallpaperStyle.KANBAN)) return
+    if (bitmap == null || !useSavedCrop) return
     Box(Modifier.fillMaxSize()) {
         previousBitmap?.let { old ->
             val previous = wallpaperBitmapForRender(old, previousReducedBitmap, previousBlurredBitmap,

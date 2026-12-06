@@ -63,13 +63,15 @@ internal class OpenAiResponsesAgentRunner(
         importWorkspace: Boolean = false,
         acceptSteering: () -> List<AgentTaskInput> = { interaction?.acceptSteering().orEmpty() }
     ): String {
+        val includeImageDetail = settings.usesOfficialOpenAiEndpoint() ||
+            settings.profile.id == AiProviderPresets.chatGpt.id
         val instructions = chatMessages
             .filter { it["role"]?.jsonPrimitive?.contentOrNull == "system" }
             .mapNotNull { it["content"]?.jsonPrimitive?.contentOrNull }
             .joinToString("\n\n")
         val input = chatMessages
             .filterNot { it["role"]?.jsonPrimitive?.contentOrNull == "system" }
-            .map(::toResponsesInputMessage)
+            .map { toResponsesInputMessage(it, includeImageDetail) }
             .toMutableList()
         val completedOneShotTools = cachedTools.toMutableSet()
         val evidenceKeys = mutableSetOf<String>()
@@ -80,7 +82,7 @@ internal class OpenAiResponsesAgentRunner(
             !importWorkspace && agentNeedsScheduleRead(chatMessages)
 
         return harness.run(step = step@ { round ->
-            input += acceptSteering().map { toResponsesInputMessage(agentUserMessage(it.text, it.allImages)) }
+            input += acceptSteering().map { toResponsesInputMessage(agentUserMessage(it.text, it.allImages), includeImageDetail) }
             interaction?.checkActive()
             onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "正在思考"))
             telemetry.requestStarted()
@@ -98,14 +100,15 @@ internal class OpenAiResponsesAgentRunner(
                                 } else DayAgentPrompts.TaskOutputRetry
                             } else "",
                         input = input,
-                        stream = false,
+                        stream = interaction != null,
                         includeTools = true,
                         includeMemoryTool = includeMemoryTool,
                         excludedTools = completedOneShotTools,
                         reasoningEffort = settings.profile.reasoningEffort,
                         importWorkspace = importWorkspace,
                         requireRead = requireRead
-                    )
+                    ),
+                    imageCount = countResponsesInputImages(input)
                 )
             )
             telemetry.recordUsage(decision.usage)
@@ -179,7 +182,7 @@ internal class OpenAiResponsesAgentRunner(
                 result
             }
             telemetry.recordToolResults(results)
-            input += agentMaterialImageMessages(results).map(::toResponsesInputMessage)
+            input += agentMaterialImageMessages(results).map { toResponsesInputMessage(it, includeImageDetail) }
             results.singleOrNull()?.proposedAnswer?.let { answer ->
                 if (interaction?.hasSteering() == true) return@let
                 onDelta(answer)
@@ -302,18 +305,24 @@ internal class OpenAiResponsesAgentRunner(
                 put("summary", "auto")
             }
         })
+        when (settings.profile.id) {
+            AiProviderPresets.deepSeek.id -> put("max_output_tokens", 393216)
+            AiProviderPresets.mimo.id,
+            AiProviderPresets.mimoTokenPlan.id,
+            AiProviderPresets.dailyFree.id -> put("max_output_tokens", 131072)
+        }
         if (includeTools) {
             val tools = agentResponsesToolDefinitions(includeMemoryTool,
                 if (requireRead) emptySet() else excludedTools, importWorkspace = importWorkspace,
-                materialSource = materials?.hasContent == true,
+                materialSource = materials?.hasReadableText == true,
                 materialImages = materials?.canView == true && AiProviderPresets.supportsImageInput(settings.profile),
-                workspaceTools = materials?.taskWorkspace?.definitions(false).orEmpty())
+                workspaceTools = materials?.taskWorkspace?.definitions(responses = false, strict = true).orEmpty())
             put("tools", if (requireRead) agentReadRecoveryTools(tools) else tools)
             put("tool_choice", if (requireRead) "required" else "auto")
         }
     }
 
-    private fun post(settings: AiImportSettings, body: JsonObject): String {
+    private fun post(settings: AiImportSettings, body: JsonObject, imageCount: Int = 0): String {
         request?.let { return it(settings, body) }
         if (interaction != null) {
             val path = settings.profile.responsesPath.trim('/')
@@ -321,10 +330,10 @@ internal class OpenAiResponsesAgentRunner(
                 else normalizeAiBaseUrlForProvider(settings.profile.id, settings.profile.baseUrl).trimEnd('/')
             return postJson(if (path.isEmpty()) base else "$base/$path", settings.apiKey, body.toString(),
                 settings.profile.authType, settings.profile.id,
-                AiImportNetworkContext("AGENT", interaction = interaction, onReasoningUpdate = onReasoning, onPhase = interaction.onHttpPhase))
+                AiImportNetworkContext("AGENT", imageCount = imageCount, interaction = interaction, onReasoningUpdate = onReasoning, onPhase = interaction.onHttpPhase))
         }
         if (settings.profile.id == AiProviderPresets.chatGpt.id) {
-            val connection = open(settings, body)
+            val connection = open(settings, body, stream = false)
             return try {
                 checkChatGptResponse(connection)
                 connection.readChatGptResponse(checkActive = { interaction?.checkActive() })
@@ -333,7 +342,7 @@ internal class OpenAiResponsesAgentRunner(
                 connection.disconnect()
             }
         }
-        val connection = open(settings, body)
+        val connection = open(settings, body, stream = false)
         val code = connection.responseCode
         val source = if (code in 200..299) connection.inputStream else connection.errorStream
         val response = source?.bufferedReader()?.use { it.readAiBoundedText() }.orEmpty()
@@ -356,7 +365,7 @@ internal class OpenAiResponsesAgentRunner(
         }
         phase(AiImportHttpPhase.REQUEST_CREATED)
         phase(AiImportHttpPhase.BODY_WRITE_START)
-        val connection = open(settings, body)
+        val connection = open(settings, body, stream = true)
         try {
         phase(AiImportHttpPhase.BODY_WRITE_END)
         val code = connection.responseCode
@@ -429,8 +438,9 @@ internal class OpenAiResponsesAgentRunner(
         }
     }
 
-    private fun open(settings: AiImportSettings, body: JsonObject): HttpURLConnection {
+    private fun open(settings: AiImportSettings, body: JsonObject, stream: Boolean = false): HttpURLConnection {
         if (settings.profile.id == AiProviderPresets.chatGpt.id) {
+            val bodyBytes = chatGptResponsesBody(body).toString().toByteArray(Charsets.UTF_8)
             val connection = openAiPostConnection(
                 url = "https://api.openai.com/v1/responses",
                 apiKey = "",
@@ -440,7 +450,8 @@ internal class OpenAiResponsesAgentRunner(
             )
             return try {
                 interaction?.attach(connection)
-                connection.outputStream.use { it.write(chatGptResponsesBody(body).toString().toByteArray(Charsets.UTF_8)) }
+                connection.setFixedLengthStreamingMode(bodyBytes.size)
+                connection.outputStream.use { it.write(bodyBytes) }
                 connection
             } catch (error: Throwable) {
                 ChatGptInferenceSessions.release(connection)
@@ -456,16 +467,18 @@ internal class OpenAiResponsesAgentRunner(
             normalizeAiBaseUrlForProvider(settings.profile.id, settings.profile.baseUrl).trimEnd('/')
         }
         val endpoint = if (path.isEmpty()) base else "$base/$path"
+        val bodyBytes = body.toString().toByteArray(Charsets.UTF_8)
         return openAiPostConnection(
             url = endpoint,
             apiKey = settings.apiKey,
             authType = settings.profile.authType,
             contentType = "application/json; charset=utf-8",
-            accept = null
+            accept = if (stream) "text/event-stream" else "application/json"
         ).apply {
             try {
                 interaction?.attach(this)
-                outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                setFixedLengthStreamingMode(bodyBytes.size)
+                outputStream.use { it.write(bodyBytes) }
             } catch (error: Throwable) {
                 disconnect()
                 interaction?.checkActive()
@@ -483,7 +496,13 @@ internal class OpenAiResponsesAgentRunner(
     }
 }
 
-private fun toResponsesInputMessage(message: JsonObject): JsonObject {
+private fun countResponsesInputImages(input: List<JsonObject>): Int =
+    input.sumOf { message ->
+        val content = message["content"] as? JsonArray ?: return@sumOf 0
+        content.count { (it as? JsonObject)?.get("type")?.jsonPrimitive?.contentOrNull == "input_image" }
+    }
+
+private fun toResponsesInputMessage(message: JsonObject, includeImageDetail: Boolean): JsonObject {
     val role = message["role"]?.jsonPrimitive?.contentOrNull ?: "user"
     val content = message["content"]
     return buildJsonObject {
@@ -504,7 +523,7 @@ private fun toResponsesInputMessage(message: JsonObject): JsonObject {
                                 item["image_url"]?.jsonObject
                                     ?.get("url")?.jsonPrimitive?.contentOrNull.orEmpty()
                             )
-                            put("detail", "high")
+                            if (includeImageDetail) put("detail", "high")
                         })
                     }
                 }

@@ -103,7 +103,7 @@ internal fun CouiSettingsTheme(config: ScheduleConfigEntity, content: @Composabl
             LocalCouiSettingsEnabled provides enabled,
             LocalSettingsDialogConfig provides config,
             LocalCouiLiquidMaterial provides liquid,
-            LocalCouiMaterialEnabled provides (enabled && !liquid && Build.VERSION.SDK_INT >= 31),
+            LocalCouiMaterialEnabled provides (LocalCouiMaterialEnabled.current && enabled && !liquid && Build.VERSION.SDK_INT >= 31),
             content = content
         )
     }

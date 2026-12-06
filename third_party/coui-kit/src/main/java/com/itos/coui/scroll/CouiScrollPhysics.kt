@@ -1,10 +1,8 @@
 package com.itos.coui.scroll
 
 import kotlin.math.abs
-import kotlin.math.cosh
 import kotlin.math.exp
 import kotlin.math.min
-import kotlin.math.sinh
 import kotlin.math.sqrt
 
 /** SpringOverScroller 的轴：两遍预测、fling 专用过阻尼插值及 RK4 回弹。长度均为像素。 */
@@ -114,9 +112,10 @@ internal class CouiScrollPhysics(private val animationLevel: Int,
             val previous = position
             elapsed = elapsedMillis?.coerceAtLeast(0f) ?: (elapsed + frameSeconds * 1000f)
             interpolate(elapsed / duration)
-            if (abs(velocity) < 5) { running = false; return false }
             if ((position - target) * (previous - target) <= 0) {
                 position = target
+                running = false
+            } else if (abs(velocity) < 5) {
                 running = false
             }
         }
@@ -166,21 +165,32 @@ internal class CouiScrollPhysics(private val animationLevel: Int,
         private val damping = 1.15
         private val dampedFrequency = sqrt(damping * damping - 1.0) * frequency
         private val initial = min(abs(initialVelocity.toDouble()), 20000.0) / 15000f
+        private val positiveExponent = damping - damping * frequency
+        private val negativeExponent = -(damping + damping * frequency)
         private val final = origin(1f).let { if (it != 0f && !it.isNaN()) it else 1f }
 
+        // 合并双曲函数与衰减指数，避免长时间挂起恢复后 fraction 过大导致 Infinity * 0 = NaN。
         private fun origin(fraction: Float): Float {
             val time = fraction.coerceAtLeast(0f).toDouble()
-            return (1.0 - (sinh(damping * time) * (frequency * damping - initial) +
-                cosh(damping * time) * dampedFrequency) * exp(-damping * frequency * time) / dampedFrequency).toFloat()
+            val expPositive = exp(positiveExponent * time)
+            val expNegative = exp(negativeExponent * time)
+            val sinhDecayed = (expPositive - expNegative) * 0.5
+            val coshDecayed = (expPositive + expNegative) * 0.5
+            return (1.0 - (sinhDecayed * (frequency * damping - initial) +
+                coshDecayed * dampedFrequency) / dampedFrequency).toFloat()
         }
 
         fun value(fraction: Float): Float = origin(fraction) / final
 
         fun speed(fraction: Float): Float {
             val time = fraction.coerceAtLeast(0f).toDouble()
+            val expPositive = exp(positiveExponent * time)
+            val expNegative = exp(negativeExponent * time)
+            val sinhDecayed = (expPositive - expNegative) * 0.5
+            val coshDecayed = (expPositive + expNegative) * 0.5
             val factor = initial * damping * frequency + dampedFrequency * dampedFrequency - damping * damping * frequency * frequency
-            return abs((cosh(damping * time) * ((damping * frequency - initial) - frequency * dampedFrequency) * damping +
-                sinh(damping * time) * factor) * exp(-damping * frequency * time) / dampedFrequency).toFloat()
+            return abs((coshDecayed * ((damping * frequency - initial) - frequency * dampedFrequency) * damping +
+                sinhDecayed * factor) / dampedFrequency).toFloat()
         }
     }
 

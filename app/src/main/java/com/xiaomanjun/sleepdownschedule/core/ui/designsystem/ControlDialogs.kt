@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.designsystem
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -17,16 +18,23 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.dialog.*
 import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import android.os.Build
 
 /** Missing sampling pixels change only the decoration, never the window or its content. */
 @Composable
-private fun dialogMaterial(dark: Boolean, backdrop: CouiBackdrop?): CouiDialogMaterial? =
-    if (backdrop != null && Build.VERSION.SDK_INT >= 33 &&
-        !AppMaterialPreferences.isSuperPerformance) CouiDialogDefaults.material(dark) else null
+private fun dialogMaterial(dark: Boolean, backdrop: CouiBackdrop?): CouiDialogMaterial? {
+    if (backdrop == null || Build.VERSION.SDK_INT < 33 || AppMaterialPreferences.effectiveSuperPerformance) {
+        return null
+    }
+    val base = CouiDialogDefaults.material(dark)
+    return if (LocalCouiMaterialEnabled.current) base else base.copy(blurRadius = 0)
+}
 
 /** 业务只在实际退场后交接；移除一个仍显示的窗口（如模式切换）不触发确认。 */
 private class DialogLifetime {
@@ -56,10 +64,35 @@ private fun DialogCompletion(lifetime: DialogLifetime, onFinished: (() -> Unit)?
     }
 }
 
+/** Keep the startup alert in the existing window while the homepage takes over. */
+@Composable
+internal fun LiquidAlertOverlay(
+    title: String,
+    message: String,
+    action: LiquidAlertAction,
+    config: ScheduleConfigEntity,
+    onDismissRequest: () -> Unit,
+) {
+    val lifetime = remember { DialogLifetime() }
+    val dark = appUsesDarkTheme(config)
+    val dismiss = { lifetime.close(onDismissRequest) }
+    DialogCompletion(lifetime, null)
+    BackHandler(onBack = dismiss)
+    DialogInContent(
+        visible = !lifetime.closed,
+        title = title,
+        message = message,
+        confirmAction = couiActions(listOf(action), lifetime, dark).single(),
+        dark = dark,
+        onDismissRequest = dismiss,
+        onDismissFinished = { lifetime.finished = true },
+    )
+}
+
 @Composable
 private fun ControlDialogBody(hostSize: androidx.compose.ui.unit.IntSize, dark: Boolean, content: @Composable () -> Unit) {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-    val glowMaterial = Build.VERSION.SDK_INT >= 33 && !AppMaterialPreferences.isSuperPerformance
+    val glowMaterial = Build.VERSION.SDK_INT >= 33 && !AppMaterialPreferences.effectiveSuperPerformance
     CompositionLocalProvider(LocalControlDialogSurface provides true,
         LocalControlDialogHeading provides { title -> DialogHeading(title, CouiDialogDefaults.themeColors(dark)) },
         LocalControlDialogActionBar provides { original, modifier ->
@@ -113,7 +146,7 @@ private fun actionSlots(original: List<LiquidAlertAction>, converted: List<CouiD
 
 @Composable
 internal fun ControlAlertDialog(request: AlertDialogRequest) {
-    val backdrop = rememberCouiWindowBackdrop()
+    val backdrop = rememberCouiWindowBackdrop().takeIf { request.useWindowBackdrop }
     val lifetime = remember { DialogLifetime() }
     DialogCompletion(lifetime, request.onDismissFinished)
     val visible = request.visible && !lifetime.closed
@@ -125,13 +158,15 @@ internal fun ControlAlertDialog(request: AlertDialogRequest) {
         else lifetime.close(request.onDismissRequest)
     }
     val material = dialogMaterial(request.dark, backdrop)
+    val theme = CouiDialogDefaults.themeColors(request.dark)
+    val colors = if (request.useWindowBackdrop) theme else theme.copy(surface = theme.surface.copy(alpha = 1f))
     if (slots[0] != null) {
         // 标准 Alert 直接消费上游排版、滚动和动作区，不用宿主 Text 近似其字体与行高。
         com.itos.coui.dialog.Dialog(onDismissRequest = dismiss, confirmAction = checkNotNull(slots[0]),
             dismissAction = slots[1], neutralAction = slots[2],
             title = request.title.takeIf { it.isNotBlank() },
             message = request.message.takeIf { request.messageContent == null && it.isNotBlank() },
-            dark = request.dark, colors = CouiDialogDefaults.themeColors(request.dark),
+            dark = request.dark, colors = colors,
             material = material, backdrop = backdrop, visible = visible,
             onDismissFinished = { lifetime.finished = true }) {
             request.messageContent?.let { body ->
@@ -144,7 +179,7 @@ internal fun ControlAlertDialog(request: AlertDialogRequest) {
         return
     }
     ContentDialog(onDismissRequest = dismiss, dark = request.dark,
-        colors = CouiDialogDefaults.themeColors(request.dark),
+        colors = colors,
         material = material,
         backdrop = backdrop, visible = visible,
         onDismissFinished = { lifetime.finished = true },

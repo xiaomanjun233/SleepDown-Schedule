@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +28,11 @@ class ScheduleOverlapMotionTest {
         assertEquals(setOf("a", "c"), placements.getValue("c").overlapGroup.map { it.id }.toSet())
         assertEquals(listOf("next"), placements.getValue("next").overlapGroup.map { it.id })
         assertEquals(listOf("tue"), placements.getValue("tue").overlapGroup.map { it.id })
+        for (id in listOf("a", "b", "c")) {
+            assertEquals(listOf("a", "b", "c"), placements.getValue(id).previewGroup.map { it.id })
+        }
+        assertEquals(listOf("next"), placements.getValue("next").previewGroup.map { it.id })
+        assertEquals(listOf("tue"), placements.getValue("tue").previewGroup.map { it.id })
 
         // "b" covers "a"'s top edge; "next" does not overlap.
         assertFalse(placements.getValue("a").showOverlapBadge)
@@ -34,6 +40,20 @@ class ScheduleOverlapMotionTest {
         assertTrue(placements.getValue("c").showOverlapBadge)
         assertFalse(placements.getValue("next").showOverlapBadge)
         assertFalse(placements.getValue("tue").showOverlapBadge)
+    }
+
+    @Test
+    fun threeCardsFitTheCompactDeckWhileLargerGroupsCanScroll() {
+        val density = Density(1f)
+        val availableWidth = 266
+        val spacing = 10
+
+        val threeCardWidth = density.overlapDeckCardWidth(availableWidth, spacing, cardCount = 3)
+        assertEquals(availableWidth, 3 * threeCardWidth + 2 * spacing)
+
+        val fourCardWidth = density.overlapDeckCardWidth(availableWidth, spacing, cardCount = 4)
+        assertEquals(116, fourCardWidth)
+        assertTrue(4 * fourCardWidth + 3 * spacing > availableWidth)
     }
 
     @Test

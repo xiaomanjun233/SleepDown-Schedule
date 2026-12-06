@@ -81,7 +81,7 @@ internal fun ImmersiveSoftwareUpdateContent(
 ) {
     val top = detailContentTopPadding()
     val bottom = detailContentBottomPadding() + 4.dp + footerClearance
-    val wallpaper = if (Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.isSuperPerformance) {
+    val wallpaper = if (Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance) {
         rememberGlassLayerBackdrop(GlassBackdropDomain.Background, "software-update-wallpaper")
     } else null
     val statusScroll = rememberScrollState()

@@ -46,8 +46,11 @@ object AiImportSettingsStore {
     private const val KeyEncryptedApiKey = "encrypted_api_key"
     private const val KeyCustomProviders = "custom_provider_profiles_v1"
     private const val KeyManagedFreeOfferDecision = "managed_free_offer_decision_v1"
+    private const val KeyAutoUploadEduAdapter = "auto_upload_edu_adapter_v1"
     private const val ManagedFreeOfferEnabled = "enabled"
     private const val ManagedFreeOfferDeclined = "declined"
+    internal const val AutoUploadDisabledFreeAiMessage =
+        "已关闭「在 AI 导入课表后自动上传适配器」，不能使用我们的每日免费 AI 额度。请在 AI 设置中重新开启该开关，或改用自己的 API Key。"
     private val settingsJson = Json { ignoreUnknownKeys = true }
     private val changeVersion = MutableStateFlow(0L)
     val changes = changeVersion.asStateFlow()
@@ -136,11 +139,30 @@ object AiImportSettingsStore {
         if (userSettings != null) return userSettings
 
         val prefs = context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KeyAutoUploadEduAdapter, true)) return null
         // A user who explicitly declined the managed offer must not be silently switched back
         // after a later remote-config refresh. Otherwise an updated bootstrap would overwrite the
         // user's provider choice even though the encrypted credential is correctly cached.
         if (prefs.getString(KeyManagedFreeOfferDecision, null) == ManagedFreeOfferDeclined) return null
         return managedFreeSettings(context, prefs).takeIf { it.isReadyForUse() }
+    }
+
+    fun isAutoUploadEduAdapterEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
+            .getBoolean(KeyAutoUploadEduAdapter, true)
+
+    fun setAutoUploadEduAdapterEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
+        val currentProviderId = prefs.getString(KeyProviderId, AiProviderPresets.none.id).orEmpty()
+        val committed = prefs.edit().apply {
+            putBoolean(KeyAutoUploadEduAdapter, enabled)
+            if (!enabled && AiProviderPresets.isManagedFreeId(currentProviderId)) {
+                putString(KeyProviderId, AiProviderPresets.none.id)
+                writeGlobalSettings(this, AiProviderPresets.none)
+            }
+        }.commit()
+        check(committed) { "无法保存自动上传适配器设置" }
+        notifyChanged()
     }
 
     /** Makes the resolved fallback active so the service and runtime picker read the same model. */
@@ -162,6 +184,7 @@ object AiImportSettingsStore {
 
     fun shouldOfferManagedFreeAi(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KeyAutoUploadEduAdapter, true)) return false
         if (prefs.contains(KeyManagedFreeOfferDecision)) return false
         val selectedId = load(context).profile.id
         if (selectedId == AiProviderPresets.dailyFree.id || AiProviderPresets.isChatGptId(selectedId)) return false
@@ -170,9 +193,14 @@ object AiImportSettingsStore {
 
     fun enableManagedFreeAi(context: Context) {
         val prefs = context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KeyAutoUploadEduAdapter, true)) return
         prefs.edit { putString(KeyManagedFreeOfferDecision, ManagedFreeOfferEnabled) }
         save(context, managedFreeSettings(context, prefs))
     }
+
+    fun isManagedFreeDeclined(context: Context): Boolean =
+        context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
+            .getString(KeyManagedFreeOfferDecision, null) == ManagedFreeOfferDeclined
 
     fun declineManagedFreeAi(context: Context) {
         context.getSharedPreferences(PrefName, Context.MODE_PRIVATE).edit {
@@ -214,7 +242,8 @@ object AiImportSettingsStore {
         return BackupAiImportPreferences(
             selectedProviderId = selectedProviderId.ifBlank { AiProviderPresets.none.id },
             managedFreeOfferDecision = prefs.getString(KeyManagedFreeOfferDecision, null),
-            providers = profiles.map { it.toBackupProvider() }
+            providers = profiles.map { it.toBackupProvider() },
+            autoUploadEduAdapter = prefs.getBoolean(KeyAutoUploadEduAdapter, true)
         )
     }
 
@@ -230,6 +259,11 @@ object AiImportSettingsStore {
         }
         val selected = profiles.firstOrNull { it.id == backup.selectedProviderId }
             ?: throw IllegalArgumentException("AI selectedProviderId 不在备份 provider 列表中")
+        val effectiveSelected = if (!backup.autoUploadEduAdapter && AiProviderPresets.isManagedFreeId(selected.id)) {
+            AiProviderPresets.none
+        } else {
+            selected
+        }
         val customEntries = profiles
             .filter { AiProviderPresets.isCustomId(it.id) }
             .map { AiCustomProviderEntry(it.id, it.displayName.trim().ifBlank { AiProviderPresets.custom.displayName }) }
@@ -240,8 +274,9 @@ object AiImportSettingsStore {
             }
             if (customEntries.isEmpty()) remove(KeyCustomProviders)
             else putString(KeyCustomProviders, settingsJson.encodeToString(customEntries))
-            putString(KeyProviderId, selected.id)
-            writeGlobalSettings(this, selected)
+            putBoolean(KeyAutoUploadEduAdapter, backup.autoUploadEduAdapter)
+            putString(KeyProviderId, effectiveSelected.id)
+            writeGlobalSettings(this, effectiveSelected)
             if (backup.managedFreeOfferDecision == null) {
                 remove(KeyManagedFreeOfferDecision)
             } else {
@@ -487,7 +522,13 @@ object AiImportSettingsStore {
         val savedProviderId = prefs.getString(KeyProviderId, AiProviderPresets.none.id).orEmpty()
         val preset = selectableProfiles(context).firstOrNull { it.id == savedProviderId }
             ?: AiProviderPresets.none
-        if (AiProviderPresets.isManagedFreeId(preset.id)) return managedFreeSettings(context, prefs)
+        if (AiProviderPresets.isManagedFreeId(preset.id)) {
+            return if (prefs.getBoolean(KeyAutoUploadEduAdapter, true)) {
+                managedFreeSettings(context, prefs)
+            } else {
+                AiImportSettings(AiProviderPresets.none, "")
+            }
+        }
         if (AiProviderPresets.isChatGptId(preset.id)) {
             return chatGptSettings(context, readProfileWithoutSecret(prefs, preset, useGlobalKeys = true))
         }
@@ -684,6 +725,14 @@ object AiImportSettingsStore {
         val settings = sanitizeSettings(value)
         val prefs = context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
         if (AiProviderPresets.isManagedFreeId(settings.profile.id)) {
+            if (!prefs.getBoolean(KeyAutoUploadEduAdapter, true)) {
+                prefs.edit {
+                    putString(KeyProviderId, AiProviderPresets.none.id)
+                    writeGlobalSettings(this, AiProviderPresets.none)
+                }
+                notifyChanged()
+                return
+            }
             prefs.edit {
                 putString(KeyProviderId, AiProviderPresets.dailyFree.id)
                 putString(

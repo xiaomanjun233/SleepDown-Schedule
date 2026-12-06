@@ -74,6 +74,7 @@ class SharedViewKitBackendTest {
 
     @Test fun dockPassesItsAttachedViewAndReturnsToItWithoutABitmapProjection() = runBlocking {
         api.supportsViewWithAlpha = true
+        api.supportsDefaultReturn = true
         val button = View(source)
         attachSource(button, 54, 54)
         val request = request(routeId = TransitionRouteId.HomeDockToImport)
@@ -90,8 +91,13 @@ class SharedViewKitBackendTest {
         api.callbacks!!.onEnd(SharedViewKitContract.Open)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, button.visibility)
-        assertTrue(backend.requestClose(source, request.session))
-        assertNull(api.returnBundle)
+        val destination = Robolectric.buildActivity(Activity::class.java).setup().get()
+        assertTrue(backend.requestClose(destination, request.session))
+        assertSame(destination, api.returnActivity)
+        val returnBundle = checkNotNull(api.returnBundle)
+        assertEquals(SharedViewKitContract.DefaultBackType, returnBundle.getInt(SharedViewKitContract.BackType, -1))
+        assertFalse(returnBundle.containsKey(SharedViewKitContract.Bitmap))
+        assertFalse(returnBundle.containsKey(SharedViewKitContract.Bounds))
         api.callbacks!!.onEnd(SharedViewKitContract.Back)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(button.isAttachedToWindow)
@@ -475,6 +481,7 @@ class SharedViewKitBackendTest {
         var supportsReturnBitmap = false
         var supportsViewWithAlpha = false
         var supportsSafeReturn = true
+        var supportsDefaultReturn = false
         var protocol = 100
         var provideOptions = true
         var optionsCalls = 0
@@ -489,7 +496,7 @@ class SharedViewKitBackendTest {
         override fun supportedProtocol() = protocol
         override fun extras() = mapOf(SharedViewKitContract.Bounds to "rect|WINDOW|bounds") +
             (if (supportsSafeReturn) mapOf(SharedViewKitContract.BackType to
-                "int|VIEW_ANIM_FOLLOW_SYSTEM,VIEW_ANIM_FADE_OUT|back") else emptyMap()) +
+                "int|${if (supportsDefaultReturn) "VIEW_ANIM_DEFAULT," else ""}VIEW_ANIM_FOLLOW_SYSTEM,VIEW_ANIM_FADE_OUT|back") else emptyMap()) +
             (if (supportsReturnBitmap) mapOf(SharedViewKitContract.Bitmap to "Bitmap||return pixels") else emptyMap()) +
             (if (supportsViewWithAlpha) mapOf(SharedViewKitContract.ViewWithAlpha to "boolean") else emptyMap())
         override fun options(source: View, extras: Bundle,

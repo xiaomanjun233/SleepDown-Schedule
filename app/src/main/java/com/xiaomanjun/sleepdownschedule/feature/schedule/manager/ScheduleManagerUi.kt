@@ -725,8 +725,8 @@ fun ScheduleCarouselCard(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val dark = appUsesDarkTheme(config)
-    var bitmap by remember(config.wallpaperUri, config.defaultWallpaperStyle, dark) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(config.wallpaperUri, config.defaultWallpaperStyle, dark) {
+    var bitmap by remember(config.wallpaperUri, dark) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(config.wallpaperUri, dark) {
         bitmap = withContext(Dispatchers.IO) { loadWallpaperBitmap(context, config, dark) }
     }
     val deleteVisible = deleteReveal > 0.05f
@@ -880,12 +880,11 @@ fun ScheduleHomeSnapshotPreview(
         config.courseCardColorMode,
         config.cardColorArgb,
         config.courseCardPalette,
-        config.defaultWallpaperStyle,
         wallpaperBitmap
     ) {
         resolvedCourseCardPalette(
             config,
-            if (config.defaultWallpaperStyle == DefaultWallpaperStyle.NONE && wallpaperBitmap == null) {
+            if (wallpaperBitmap == null) {
                 DefaultCourseCardPalette
             } else {
                 emptyList()
@@ -908,25 +907,11 @@ fun ScheduleHomeSnapshotPreview(
                 contentScale = ContentScale.Crop
             )
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (appUsesDarkTheme(config)) 0.20f else 0.04f)))
-        } else if (config.defaultWallpaperStyle == DefaultWallpaperStyle.NONE) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(if (appUsesDarkTheme(config)) Color(0xFF111111) else Color.White)
-            )
         } else {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                if (appUsesDarkTheme(config)) Color(0xFF101014) else Color(0xFFF7FAFF),
-                                previewBaseColor.copy(alpha = if (appUsesDarkTheme(config)) 0.22f else 0.30f),
-                                if (appUsesDarkTheme(config)) Color(0xFF050505) else Color.White
-                            )
-                        )
-                    )
+                    .background(if (appUsesDarkTheme(config)) Color(0xFF111111) else Color.White)
             )
         }
         Column(

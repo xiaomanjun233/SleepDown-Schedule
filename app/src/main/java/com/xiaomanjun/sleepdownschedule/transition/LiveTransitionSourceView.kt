@@ -306,7 +306,10 @@ internal fun View.isTransitionReturnTarget(activity: Activity): Boolean {
     val root = rootView
     var node = this
     while (node !== root) {
-        if (node.visibility != View.VISIBLE) return false
+        // SharedViewKit may temporarily hide its registered View. The live button's
+        // presentation flag above already handles the disappearance of the actual control.
+        val heldByKit = node === this && this is LiveTransitionSourceView && node.visibility == View.INVISIBLE
+        if (node.visibility != View.VISIBLE && !heldByKit) return false
         node = node.parent as? View ?: return false
     }
     return true

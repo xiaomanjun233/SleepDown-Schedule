@@ -21,11 +21,10 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 
-/** Both phone modes use the same Dock cells and material; parallel mode adds one cell. */
+/** Shared 3-tab phone Dock cells and liquid glass material. */
 @Composable
 internal fun HomeDockTabs(
     selectedIndex: Int,
-    parallel: Boolean,
     config: ScheduleConfigEntity,
     backdrop: Backdrop?,
     lightGlass: Boolean,
@@ -33,9 +32,11 @@ internal fun HomeDockTabs(
     containerSurfaceEnabled: Boolean = true,
     onSelect: (Int) -> Unit
 ) {
-    val tabs = if (parallel) listOf(
-        R.drawable.ic_day_view to "今日", R.drawable.ic_week_view to "课程表", R.drawable.ic_settings to "设置"
-    ) else listOf(R.drawable.ic_week_view to "课程", R.drawable.ic_settings to "设置")
+    val tabs = listOf(
+        R.drawable.ic_day_view to "今日",
+        R.drawable.ic_week_view to "课程表",
+        R.drawable.ic_settings to "设置"
+    )
     if (backdrop == null) {
         GlassPill(backdrop = null, config = config, modifier = modifier) {
             Row(Modifier.height(54.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {

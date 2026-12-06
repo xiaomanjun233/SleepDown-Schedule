@@ -90,30 +90,6 @@ fun SettingsHomeStartModeRow(
 }
 
 @Composable
-fun SettingsDefaultWallpaperRow(
-    selected: DefaultWallpaperStyle,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    onSelected: (DefaultWallpaperStyle) -> Unit
-) {
-    val options = DefaultWallpaperStyle.entries
-    SleepDownLiquidDropdownPreference(
-        items = options.map { style ->
-            if (style == DefaultWallpaperStyle.KANBAN) "看板娘" else "无"
-        },
-        selectedIndex = options.indexOf(selected).coerceAtLeast(0),
-        title = "默认壁纸",
-        backdrop = backdrop,
-        config = config,
-        modifier = Modifier.fillMaxWidth(),
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        maxHeight = 240.dp,
-        onExpandedChange = {},
-        onSelectedIndexChange = { index -> options.getOrNull(index)?.let(onSelected) }
-    )
-}
-
-@Composable
 internal fun SettingsDayViewModeRow(
     selected: DayViewMode,
     backdrop: Backdrop?,

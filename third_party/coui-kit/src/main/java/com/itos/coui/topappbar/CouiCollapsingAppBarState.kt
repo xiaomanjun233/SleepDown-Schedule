@@ -157,8 +157,8 @@ class CouiCollapsingAppBarState internal constructor(rangePx: Float, initialFrac
         animation.animateToFinalPosition(target)
     }
 
-    internal fun updateSearch(expanded: Boolean, active: Boolean) {
-        searchLocked = active
+    internal fun updateSearch(expanded: Boolean, locked: Boolean) {
+        searchLocked = locked
         if (searching == expanded) return
         searching = expanded
         if (expanded) restoreOffset = if (offsetPx >= rangePx) rangePx else 0f

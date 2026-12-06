@@ -11,12 +11,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.home.WeekCourseAdditionCorner
-import androidx.compose.foundation.layout.offset
+import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseCardTextContent
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -198,7 +200,8 @@ data class CourseEditorOverlayRequest(
     val sourceClipBoundsInRoot: Rect? = null,
     val sourceDayAppearance: CourseEditorDayAppearance? = null,
     val sourceHandoff: CourseEditorSourceHandoff? = null,
-    val creating: Boolean = false
+    val creating: Boolean = false,
+    val sourceWeekAppearance: CourseEditorWeekAppearance? = null,
 )
 
 
@@ -313,6 +316,7 @@ internal fun CourseEditorContainerOverlayHost(
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var editorContentMounted by remember { mutableStateOf(false) }
     var editorContentLaidOut by remember { mutableStateOf(false) }
+    var sourceTaken by remember { mutableStateOf(false) }
     val progress = motionState.progress
     val latestOnRenderedCourseIdChange by rememberUpdatedState(onRenderedCourseIdChange)
     val latestOnPhaseChange by rememberUpdatedState(onPhaseChange)
@@ -338,6 +342,7 @@ internal fun CourseEditorContainerOverlayHost(
                 motionState.backgroundRetarget.reset()
                 editorContentMounted = preloadContent
                 editorContentLaidOut = false
+                sourceTaken = false
                 motionState.retractTo(null)
                 val cookie = System.identityHashCode(request)
                 if (Build.VERSION.SDK_INT >= 29) Trace.beginAsyncSection("SleepDown Editor.prepare", cookie)
@@ -345,7 +350,6 @@ internal fun CourseEditorContainerOverlayHost(
                     updatePhase(CourseEditorOverlayPhase.Preparing)
                     renderedRequest = request
                     request.sourceHandoff?.bindProgress?.invoke { progress.value }
-                    latestOnRenderedCourseIdChange(request.course.id)
                     progress.snapTo(0f)
                     val initialZoom = 1f + (CourseEditorMotion.BackgroundZoomOpenScale - 1f) *
                         (request.sourceHandoff?.backgroundDepth ?: 0f).coerceIn(0f, 1f)
@@ -355,11 +359,13 @@ internal fun CourseEditorContainerOverlayHost(
                         withFrameNanos { }
                         waitedFrames++
                     }
-                    latestAwaitOpeningGate()
                     if (preloadContent) {
                         snapshotFlow { editorContentLaidOut }.first { it }
-                        // The first layout is sufficient; the same form stays mounted through motion.
                     }
+                    // Switch the real card and the measured shell in the same state update.
+                    sourceTaken = true
+                    latestOnRenderedCourseIdChange(request.course.id)
+                    latestAwaitOpeningGate()
                     request.sourceHandoff?.awaitReady?.invoke()
                 } finally {
                     request.sourceHandoff?.release?.invoke()
@@ -426,6 +432,7 @@ internal fun CourseEditorContainerOverlayHost(
             }
             motionState.backgroundZoom.snapTo(1f)
             editorContentMounted = false
+            sourceTaken = false
             updatePhase(CourseEditorOverlayPhase.Disposing)
             renderedRequest = null
             latestOnRenderedCourseIdChange(null)
@@ -441,6 +448,7 @@ internal fun CourseEditorContainerOverlayHost(
                 motionState.backgroundZoom.snapTo(1f)
             }
             editorContentMounted = false
+            sourceTaken = false
             latestOnRenderedCourseIdChange(null)
             motionState.retractTo(null)
             if (motionState.phase != CourseEditorOverlayPhase.Idle) {
@@ -549,6 +557,7 @@ internal fun CourseEditorContainerOverlayHost(
     // the visual source. Keep the source layout captured with the request instead.
     val sourceIsWeekCard = !shownRequest.sourceIsDayCard
     val dayAppearance = shownRequest.sourceDayAppearance
+    val weekAppearance = shownRequest.sourceWeekAppearance?.takeIf { sourceRect == shownRequest.sourceBoundsInRoot }
     val previewCornerProgress = LocalPersonalizationPreview.current?.weekCardCornerProgress
         ?: config.weekCardCornerProgress
     val sourceCornerPx = remember(
@@ -558,19 +567,20 @@ internal fun CourseEditorContainerOverlayHost(
         sourceIsWeekCard,
         shownRequest.creating,
         dayAppearance?.cornerRadius,
+        weekAppearance?.cornerRadius,
         previewCornerProgress
     ) {
         with(density) {
             if (shownRequest.creating) {
                 WeekCourseAdditionCorner.toPx()
             } else if (sourceIsWeekCard) {
-                adaptiveWeekCardCornerRadius(
+                (weekAppearance?.cornerRadius ?: adaptiveWeekCardCornerRadius(
                     cardWidth = sourceRect.width.toDp(),
                     cardHeight = sourceRect.height.toDp(),
                     windowWidth = adaptiveMetrics.screenWidth,
                     windowHeight = adaptiveMetrics.screenHeight,
                     progress = previewCornerProgress
-                ).toPx()
+                )).toPx()
             } else {
                 (dayAppearance?.cornerRadius ?: DayCourseCardCornerRadius).toPx()
             }
@@ -646,10 +656,10 @@ internal fun CourseEditorContainerOverlayHost(
     }
     val closingMorph = overlayPhase == CourseEditorOverlayPhase.Closing ||
         overlayPhase == CourseEditorOverlayPhase.Disposing
-    val sourceCourse = dayAppearance?.course ?: shownRequest.course
+    val sourceCourse = dayAppearance?.course ?: weekAppearance?.course ?: shownRequest.course
     val shellCourse = if (closingMorph) motionState.closingCourseOverride ?: sourceCourse else sourceCourse
-    val sourceMuted = dayAppearance?.muted ?: (shownRequest.sourceAdjustmentLabel == "停")
-    val sourceBadge = dayAppearance?.adjustmentLabel ?: shownRequest.sourceAdjustmentLabel
+    val sourceMuted = dayAppearance?.muted ?: weekAppearance?.muted ?: (shownRequest.sourceAdjustmentLabel == "停")
+    val sourceBadge = dayAppearance?.adjustmentLabel ?: weekAppearance?.adjustmentLabel ?: shownRequest.sourceAdjustmentLabel
     val frameState = remember(morphSpec, sourceRect, targetRect, closingMorph, overlayPhase, density, motionState) {
         derivedStateOf {
             morphSpec.frame(
@@ -692,7 +702,7 @@ internal fun CourseEditorContainerOverlayHost(
         }
     }
     val animatedModifier = Modifier
-        .offset {
+        .absoluteOffset {
             val animatedRect = morphFrame.rect
             IntOffset(
                 animatedRect.left.roundToInt(),
@@ -711,11 +721,11 @@ internal fun CourseEditorContainerOverlayHost(
             with(density) {
                 val radius = if (sourceIsWeekCard) morphFrame.cornerRadiusPx else {
                     courseEditorDayCornerRadius(
-                        sourceCornerPx, courseEditorDaySourceScale(sourceRect, morphFrame.rect),
+                        sourceCornerPx, courseEditorSourceScale(sourceRect, morphFrame.rect),
                         32.dp.toPx(), morphFrame.content.destinationContentAlpha
                     )
                 }
-                radius.coerceIn(6.dp.toPx(), 36.dp.toPx()).toDp()
+                radius.coerceAtLeast(0f).toDp()
             }
         }
     }
@@ -741,8 +751,8 @@ internal fun CourseEditorContainerOverlayHost(
     }
     // A day card or shortcut preview starts on the wallpaper before introducing the page underlay.
     val blendedMorphBackdrop = com.xiaomanjun.sleepdownschedule.glass.ui.rememberCrossfadeBackdrop(
-        source = if (!shownRequest.creating && hasSourceTransform &&
-            (shownRequest.sourceIsDayCard || shownRequest.sourceHandoff != null)) {
+        source = if (hasSourceTransform &&
+            (shownRequest.creating || shownRequest.sourceIsDayCard || shownRequest.sourceHandoff != null)) {
             sourceCardBackdrop
         } else backdrop,
         destination = backdrop,
@@ -752,14 +762,13 @@ internal fun CourseEditorContainerOverlayHost(
     // Start with the clicked day card's actual input and sampling path, then hand off to
     // the screen-space scene. This also keeps stopped cards' complete material at frame 0.
     val morphBackdrop = when {
-        shownRequest.creating -> sourceCardBackdrop ?: backdrop
         shownRequest.sourceIsDayCard && morphFrame.shapeProgress <= 0.12f && dayAppearance != null ->
             dayAppearance.backdrop
         else -> blendedMorphBackdrop
     }
     val shortcutOwnsSource = shownRequest.sourceHandoff != null &&
         (overlayPhase == CourseEditorOverlayPhase.Idle || overlayPhase == CourseEditorOverlayPhase.Preparing)
-    val morphSurfaceAlpha = if (shortcutOwnsSource) 0f else 1f
+    val morphSurfaceAlpha = if (sourceTaken && !shortcutOwnsSource) 1f else 0f
     val sourceCoverAlpha = remember(frameState, hasSourceTransform, overlayPhase) {
         derivedStateOf {
             if (hasSourceTransform) {
@@ -776,6 +785,15 @@ internal fun CourseEditorContainerOverlayHost(
     val showSourceCover by remember(sourceCoverAlpha) {
         derivedStateOf { sourceCoverAlpha.value > 0.001f }
     }
+    val sourceMaterialBackdrop = when {
+        dayAppearance != null -> dayAppearance.backdrop
+        weekAppearance != null -> weekAppearance.backdrop
+        else -> sourceCardBackdrop
+    }
+    val sourceBodyHeight = remember(frameState, sourceRect) {
+        { sourceRect.height * courseEditorSourceScale(sourceRect, frameState.value.rect) }
+    }
+    val sourceBodyDirection = if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
     val sourceBlurEffects = remember(density) {
         List(5) { step -> platformBlurRenderEffect(with(density) { (6.dp * (step / 4f)).toPx() }) }
     }
@@ -831,12 +849,14 @@ internal fun CourseEditorContainerOverlayHost(
             backdrop = morphBackdrop,
             config = config,
             course = shellCourse,
-            creating = shownRequest.creating,
             muted = sourceMuted,
             expandedOutlineLight = shownRequest.sourceIsDayCard,
             shape = shellShape,
             progressProvider = { morphFrame.shapeProgress },
             alpha = morphSurfaceAlpha,
+            surfaceAlpha = if (hasSourceTransform) {
+                { 1f - sourceCoverAlpha.value }
+            } else { { 1f } },
             surfaceBackdrop = editorFormBackdrop,
             modifier = when {
                 materialAllocation != null -> Modifier.glassMorphHost(materialAllocation)
@@ -855,7 +875,6 @@ internal fun CourseEditorContainerOverlayHost(
                     .fillMaxSize()
                     .then(if (materialAllocation != null) Modifier.glassMorphContent(materialAllocation) else Modifier)
                     .clip(shellShape)
-                    .courseEditorContentTaper { taper.value }
             ) {
                 if (editorContentMounted && (preloadContent ||
                         request != null && overlayPhase == CourseEditorOverlayPhase.Open)) {
@@ -874,6 +893,7 @@ internal fun CourseEditorContainerOverlayHost(
                             onDismissHandlerChange = onDismissHandlerChange,
                             onSave = saveEditedCourse,
                             onDelete = deleteEditedCourse,
+                            modifier = Modifier.courseEditorContentTaper { taper.value },
                             liveFrame = remember(frameState) { { frameState.value } },
                             interactive = overlayPhase == CourseEditorOverlayPhase.Open,
                             onContentLaidOut = { editorContentLaidOut = true }
@@ -881,47 +901,62 @@ internal fun CourseEditorContainerOverlayHost(
                     }
                 }
                 if (showSourceCover && shownRequest.creating) {
-                    Icon(
-                        painterResource(R.drawable.ic_add_course), contentDescription = null,
-                        tint = glassForegroundColor(config),
-                        modifier = Modifier.align(Alignment.Center).size(23.dp).graphicsLayer {
-                            alpha = sourceCoverAlpha.value
-                            compositingStrategy = CompositingStrategy.ModulateAlpha
-                        }
-                    )
-                } else if (showSourceCover) {
-                    CourseEditorSourceContent(
-                        course = shellCourse,
+                    CourseCreationGlass(
+                        backdrop = sourceCardBackdrop ?: backdrop,
                         config = config,
-                        sourceIsWide = !sourceIsWeekCard,
-                        adaptiveMetrics = adaptiveMetrics,
-                        adjustmentLabel = sourceBadge,
-                        dayAppearance = dayAppearance,
-                        muted = sourceMuted,
-                        sourceCorner = with(density) { sourceCornerPx.toDp() },
-                        modifier = Modifier
-                            // Measure the source once at its original card size. In particular,
-                            // stopped day cards must not rewrap their text as the shell widens.
-                            .wrapContentSize(Alignment.TopStart, unbounded = true)
-                            .requiredSize(
-                                with(density) { sourceRect.width.toDp() },
-                                with(density) { sourceRect.height.toDp() }
+                        shape = shellShape,
+                        modifier = Modifier.matchParentSize().graphicsLayer { alpha = sourceCoverAlpha.value },
+                    ) {
+                        Box(Modifier.matchParentSize().courseEditorContentTaper { taper.value }, contentAlignment = Alignment.Center) {
+                            Icon(
+                                painterResource(R.drawable.ic_add_course), contentDescription = null,
+                                tint = glassForegroundColor(config),
+                                modifier = Modifier.size(23.dp),
                             )
-                            .graphicsLayer {
-                                transformOrigin = TransformOrigin(0f, 0f)
-                                scaleX = morphFrame.rect.width / sourceRect.width
-                                // A day card is much shorter than the destination. Scaling Y
-                                // independently changes glyph proportions and line spacing.
-                                scaleY = if (sourceIsWeekCard) morphFrame.rect.height / sourceRect.height
-                                    else courseEditorDaySourceScale(sourceRect, morphFrame.rect)
-                                alpha = sourceCoverAlpha.value
-                                val step = (morphFrame.content.sourceBlurPx / sourceBlurMaxPx * 4f)
-                                    .roundToInt().coerceIn(0, 4)
-                                renderEffect = sourceBlurEffects[step]
-                                compositingStrategy = if (renderEffect == null) CompositingStrategy.ModulateAlpha
-                                    else CompositingStrategy.Offscreen
-                            }
-                    )
+                        }
+                    }
+                } else if (showSourceCover) {
+                    CourseGlassCard(
+                        backdrop = sourceMaterialBackdrop,
+                        config = config,
+                        course = shellCourse,
+                        muted = sourceMuted,
+                        expandedOutlineLight = !sourceIsWeekCard,
+                        followTouch = false,
+                        shape = shellShape,
+                        tintHeightPx = sourceBodyHeight,
+                        modifier = Modifier.matchParentSize().graphicsLayer { alpha = sourceCoverAlpha.value }
+                    ) {
+                        Box(Modifier.fillMaxSize().courseEditorContentTaper { taper.value }) {
+                            CourseEditorSourceContent(
+                                course = shellCourse,
+                                config = config,
+                                sourceIsWide = !sourceIsWeekCard,
+                                adaptiveMetrics = adaptiveMetrics,
+                                adjustmentLabel = sourceBadge,
+                                dayAppearance = dayAppearance,
+                                weekAppearance = weekAppearance,
+                                muted = sourceMuted,
+                                sourceCorner = with(density) { sourceCornerPx.toDp() },
+                                modifier = Modifier
+                                    .wrapContentSize(Alignment.TopStart, unbounded = true)
+                                    .requiredSize(
+                                        with(density) { sourceRect.width.toDp() },
+                                        with(density) { sourceRect.height.toDp() }
+                                    )
+                                    .graphicsLayer {
+                                        val scale = courseEditorSourceScale(sourceRect, morphFrame.rect)
+                                        transformOrigin = TransformOrigin(0.5f, 0f)
+                                        translationX = sourceBodyDirection * (morphFrame.rect.width - sourceRect.width) / 2f
+                                        scaleX = scale
+                                        scaleY = scale
+                                        val step = (morphFrame.content.sourceBlurPx / sourceBlurMaxPx * 4f)
+                                            .roundToInt().coerceIn(0, 4)
+                                        renderEffect = sourceBlurEffects[step]
+                                    }
+                            )
+                        }
+                    }
                 }
                 if (preloadContent && overlayPhase != CourseEditorOverlayPhase.Open) {
                     Box(Modifier.fillMaxSize().pointerInput(Unit) {
@@ -932,7 +967,7 @@ internal fun CourseEditorContainerOverlayHost(
                 }
             }
         }
-        if (showSourceCover && sourceBadge != null) {
+        if (sourceTaken && !shortcutOwnsSource && showSourceCover && sourceBadge != null) {
             // The original badge straddles the card's rounded edge. Keep its clone outside
             // the shell clip too, otherwise a stopped/makeup card starts with a cut-off badge.
             Box(animatedModifier.graphicsLayer {
@@ -940,22 +975,20 @@ internal fun CourseEditorContainerOverlayHost(
                 // Modulate the vector label directly so alpha does not crop its small outset.
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }.courseEditorContentTaper { taper.value }) {
-                // The day source's text keeps its original height and scales uniformly. Keep
-                // its badge on that same source card, instead of pinning it to the growing
-                // editor bottom and sending it along a different path from the source glyphs.
-                val badgeSourceModifier = if (sourceIsWeekCard) Modifier.fillMaxSize() else Modifier
+                val badgeSourceModifier = Modifier
                     .wrapContentSize(Alignment.TopStart, unbounded = true)
                     .requiredSize(with(density) { sourceRect.width.toDp() }, with(density) { sourceRect.height.toDp() })
                     .graphicsLayer {
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = courseEditorDaySourceScale(sourceRect, morphFrame.rect)
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        translationX = sourceBodyDirection * (morphFrame.rect.width - sourceRect.width) / 2f
+                        scaleX = courseEditorSourceScale(sourceRect, morphFrame.rect)
                         scaleY = scaleX
                     }
                 Box(badgeSourceModifier) {
                     com.xiaomanjun.sleepdownschedule.feature.home.CourseAdjustmentBadge(
-                        sourceBadge, backdrop, config,
+                        sourceBadge, sourceMaterialBackdrop, config,
                         Modifier.align(Alignment.BottomEnd)
-                            .courseBadgeCornerAnchor(if (sourceIsWeekCard) corner.value else with(density) { sourceCornerPx.toDp() })
+                            .courseBadgeCornerAnchor(with(density) { sourceCornerPx.toDp() })
                     )
                 }
             }
@@ -978,6 +1011,7 @@ private fun CourseEditorFormLayer(
     onDismissHandlerChange: ((() -> Unit)?) -> Unit,
     onSave: (List<CourseEntity>, List<CourseEntity>) -> Unit,
     onDelete: (List<CourseEntity>) -> Unit,
+    modifier: Modifier = Modifier,
     liveFrame: (() -> LiquidMorphFrame)? = null,
     interactive: Boolean = true,
     onContentLaidOut: () -> Unit = {}
@@ -1006,7 +1040,7 @@ private fun CourseEditorFormLayer(
         CourseEditorMotion.formRowEntrance(rowIndex, formStagger.value)
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .then(if (interactive) Modifier else Modifier.clearAndSetSemantics { })
             .graphicsLayer {
@@ -1098,25 +1132,17 @@ private fun CourseEditorAnimatedContainer(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     course: CourseEntity,
-    creating: Boolean = false,
     muted: Boolean,
     expandedOutlineLight: Boolean,
     shape: androidx.compose.ui.graphics.Shape,
     progressProvider: () -> Float,
     alpha: Float,
+    surfaceAlpha: () -> Float,
     surfaceBackdrop: LayerBackdrop,
     modifier: Modifier = Modifier,
     morphAllocation: GlassMorphAllocation? = null,
     content: @Composable () -> Unit
 ) {
-    if (creating) {
-        CourseCreationGlass(
-            backdrop = backdrop, config = config, shape = shape,
-            modifier = modifier.graphicsLayer { this.alpha = alpha },
-            formBackdrop = surfaceBackdrop
-        ) { content() }
-        return
-    }
     if (!com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion()) {
         val base = if (muted) MutedCourseLightColor else courseCardBaseColor(config, course)
         val tintAlpha = courseGlassTintAlpha(config.cardAlpha, LocalGlassQuality.current, config.hasAnyWallpaper())
@@ -1124,6 +1150,7 @@ private fun CourseEditorAnimatedContainer(
             surfaceColor = base.copy(alpha = tintAlpha), shape = shape,
             modifier = modifier.graphicsLayer { this.alpha = alpha },
             surfaceBackdrop = surfaceBackdrop,
+            surfaceAlpha = surfaceAlpha,
             bottomLitTint = true,
             // Keep a plain local blur through motion and Open, on the existing crossfaded scene.
             backdrop = backdrop,
@@ -1167,7 +1194,7 @@ private fun CourseEditorAnimatedContainer(
     val flatEditorOpacity by remember(config.courseCardBlur, config.courseCardGlassEnabled) {
         derivedStateOf {
             courseEditorInterpolate(
-                com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.policy.opacity(
+                com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectivePolicy.opacity(
                     config.courseCardBlur, com.xiaomanjun.sleepdownschedule.model.courseCardBlurMaximum(config.courseCardGlassEnabled)),
                 com.xiaomanjun.sleepdownschedule.glass.FlatControlOpacity,
                 courseEditorSmoothStep(0.12f, 0.62f, currentProgress.value.invoke())
@@ -1195,7 +1222,7 @@ private fun CourseEditorAnimatedContainer(
         expandedOutlineLight = expandedOutlineLight,
         followTouch = false,
         nativeEdgeEffects = false,
-        modifier = Modifier.fillMaxSize().drawWithContent {
+        modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = surfaceAlpha() }.drawWithContent {
             trace("SleepDown Editor.drawMaterial") { drawContent() }
         }.glassBackdropProducer(surfaceBackdrop),
         shape = shape,
@@ -1218,6 +1245,7 @@ private fun CourseEditorSourceContent(
     adaptiveMetrics: HomeAdaptiveMetrics,
     adjustmentLabel: String?,
     dayAppearance: CourseEditorDayAppearance?,
+    weekAppearance: CourseEditorWeekAppearance?,
     muted: Boolean,
     sourceCorner: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
@@ -1238,8 +1266,12 @@ private fun CourseEditorSourceContent(
                 adjustmentLabel = adjustmentLabel
             )
         } else {
-            com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseOverlayCardContent(
-                course, config, muted = muted, badgeInset = badgeInset)
+            BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = badgeInset)) {
+                WeekCourseCardTextContent(
+                    course, config, weekAppearance?.layoutWidth ?: maxWidth,
+                    weekAppearance?.textHeight ?: maxHeight, weekAppearance?.columnWidth ?: maxWidth, muted
+                )
+            }
         }
     }
 }

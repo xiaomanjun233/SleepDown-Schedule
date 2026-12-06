@@ -38,8 +38,12 @@ internal data class SegmentControlRequest(
 internal fun ControlSegments(request: SegmentControlRequest, highContrast: Boolean = false) {
     if (request.labels.isEmpty()) return
     val glow = LocalVisualEffects.current.usesGlowMaterials
-    val sampled = request.backdrop?.takeUnless { Build.VERSION.SDK_INT < Build.VERSION_CODES.S || LocalControlDialogSurface.current ||
-        AppMaterialPreferences.isSuperPerformance }
+    val sampled = request.backdrop?.takeUnless {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            LocalControlDialogSurface.current ||
+            AppMaterialPreferences.effectiveSuperPerformance ||
+            (glow && !com.itos.coui.theme.LocalCouiMaterialEnabled.current)
+    }
     val shell = when {
         !request.containerSurfaceEnabled -> Modifier
         sampled == null -> Modifier.background(Color(if (request.dark) 0xFF292929 else 0xFFEBEBEB), CouiCapsuleShape)

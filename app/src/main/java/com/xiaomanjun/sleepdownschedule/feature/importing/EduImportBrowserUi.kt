@@ -371,8 +371,8 @@ private fun inspectEduPageCapture(pageText: String): EduPageCaptureIssue? {
 
     if (scheduleSignals < 2 && timeSignals < 2) {
         return EduPageCaptureIssue(
-            step = "抓不到课表页：当前页不像课表",
-            message = "抓不到课表页：当前页面没有明显课程、节次或时间表信息。这个学校可能需要先点进具体课表查询结果页，或当前拾光适配器抓不到课表页。"
+            step = "未在当前页面检测到课表",
+            message = "当前页面未检测到明显的课程或时间表信息。请先进入具体的「课表查询」结果页；若当前适配器无法抓取，也可改用 AI 解析页面。"
         )
     }
 

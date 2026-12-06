@@ -9,6 +9,7 @@ internal object SharedViewKitContract {
     const val Bitmap = "sharedView.bitmap"
     const val ViewWithAlpha = "sharedView.viewWithAlpha"
     const val Radius = "sharedView.radius"
+    const val DefaultBackType = 0
     const val Open = 0
     const val Back = 1
 }
@@ -19,7 +20,8 @@ internal data class SharedViewKitCapabilities(
     val fallbackType: Int?,
     val returnBitmap: Boolean = false,
     val explicitBounds: Boolean = false,
-    val viewWithAlpha: Boolean = false
+    val viewWithAlpha: Boolean = false,
+    val defaultReturnSupported: Boolean = false,
 ) {
     companion object {
         fun from(extras: Map<String, String>): SharedViewKitCapabilities {
@@ -37,7 +39,15 @@ internal data class SharedViewKitCapabilities(
                 returnBitmap = extras.containsKey(SharedViewKitContract.Bitmap),
                 explicitBounds = extras.containsKey(SharedViewKitContract.Bounds),
                 viewWithAlpha = extras.containsKey(SharedViewKitContract.ViewWithAlpha),
+                defaultReturnSupported = supportsDefaultReturn(extras[SharedViewKitContract.BackType]),
             )
+        }
+
+        private fun supportsDefaultReturn(metadata: String?): Boolean {
+            val parts = metadata?.split('|') ?: return false
+            if (!parts.first().trim().equals("int", ignoreCase = true)) return false
+            val types = parts.getOrNull(1).orEmpty()
+            return types.isBlank() || types.split(',').any { it.trim() == "VIEW_ANIM_DEFAULT" }
         }
 
         private fun returnType(metadata: String?): Int? {

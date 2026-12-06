@@ -36,6 +36,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDate
+import com.itos.coui.effect.CouiShaderWarmup
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreService
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentRepository
@@ -66,7 +67,10 @@ class CourseScheduleApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CouiShaderWarmup.warmAsync(this)
         AppMaterialPreferences.load(this)
+        com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences.load(this)
+        com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences.get(this)
         com.xiaomanjun.sleepdownschedule.feature.importing.chatgpt.ChatGptAuthManager.initialize(this)
         AppIconManager.onIconApplied = { changed ->
             NotificationScheduler.refreshLiveUpdateIcon(this)

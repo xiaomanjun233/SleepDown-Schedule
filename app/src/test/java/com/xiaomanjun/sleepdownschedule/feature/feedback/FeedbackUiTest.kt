@@ -29,9 +29,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
@@ -165,7 +167,7 @@ class FeedbackUiTest {
         assertEquals(setOf("owned", "second"), service.deletedIds.toSet())
     }
 
-    @Test fun detailsDeleteOnlyWhenTheFeedbackIsOwned() {
+    @Test fun detailsShowDeveloperReplyPubliclyAndDeleteOnlyWhenOwned() {
         val service = InMemoryFeedback()
         val item = FeedbackItem("owned", "feature", "我的建议", "原始正文", "received",
             contact = "contact@example.invalid", note = "开发者已收到", createdAt = 2, updatedAt = 2)
@@ -176,14 +178,69 @@ class FeedbackUiTest {
             MaterialTheme { FeedbackDetailPage(selected, defaultConfig(), service, {}, { returned = true }) }
         }
         compose.onNodeWithContentDescription("删除反馈").assertDoesNotExist()
-        compose.onNodeWithText("开发者回复").assertDoesNotExist()
+        compose.onNodeWithText("开发者回复").assertIsDisplayed()
+        compose.onNodeWithText("开发者已收到").assertIsDisplayed()
+        compose.onNodeWithText("联系方式 · contact@example.invalid").assertDoesNotExist()
         compose.runOnIdle { selected = item.copy(owned = true) }
         compose.onNodeWithText("原始正文").assertIsDisplayed()
         compose.onNodeWithText("开发者已收到").assertIsDisplayed()
+        compose.onNodeWithText("联系方式 · contact@example.invalid").assertIsDisplayed()
         compose.onNodeWithContentDescription("删除反馈").performClick()
         compose.onNodeWithText("删除").performClick()
         compose.waitUntil { returned }
         assertEquals(listOf("owned"), service.deletedIds)
+    }
+
+    @Test fun infiniteScrollLoadsNextPageWithoutPaginationButtonsAndShowsReplyPreview() {
+        val pagedItems = (1..25).map { index ->
+            FeedbackItem(
+                id = "item-$index",
+                kind = "bug",
+                title = "反馈条目 #$index",
+                description = "反馈详情内容 $index",
+                status = "in_progress",
+                note = if (index == 1) "下个版本修复此问题" else "",
+                createdAt = (1000 - index).toLong(),
+                updatedAt = (1000 - index).toLong(),
+            )
+        }
+        val service = InMemoryFeedback(roadmapItems = pagedItems)
+        compose.setContent { MaterialTheme { FeedbackScreen(defaultConfig(), service) } }
+        waitForText("反馈条目 #1")
+        compose.onNodeWithText("开发者回复：下个版本修复此问题").assertIsDisplayed()
+        compose.onNodeWithText("上一页").assertDoesNotExist()
+        compose.onNodeWithText("下一页").assertDoesNotExist()
+
+        compose.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+            .performScrollToIndex(19)
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+            .performTouchInput {
+                repeat(4) { swipeUp() }
+            }
+        waitForText("反馈条目 #25")
+        compose.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+            .performScrollToIndex(25)
+        waitForText("已加载全部 25 条反馈")
+    }
+
+    @Test fun feedbackComparatorSortsByProgressRankThenNewestCreatedAt() {
+        val sample = listOf(
+            FeedbackItem("dup", "bug", "重复", "d", "duplicate", createdAt = 999, updatedAt = 999),
+            FeedbackItem("rej", "bug", "拒绝", "d", "rejected", createdAt = 999, updatedAt = 999),
+            FeedbackItem("rel", "bug", "发布", "d", "released", createdAt = 999, updatedAt = 999),
+            FeedbackItem("rec", "bug", "收到", "d", "received", createdAt = 999, updatedAt = 999),
+            FeedbackItem("rev", "bug", "评估", "d", "reviewing", createdAt = 999, updatedAt = 999),
+            FeedbackItem("pln", "bug", "排期", "d", "planned", createdAt = 999, updatedAt = 999),
+            FeedbackItem("old-wip", "bug", "开发中旧", "d", "in_progress", createdAt = 100, updatedAt = 100),
+            FeedbackItem("new-wip", "bug", "开发中新", "d", "in_progress", createdAt = 300, updatedAt = 300),
+            FeedbackItem("pre", "bug", "待发布", "d", "pending_release", createdAt = 200, updatedAt = 200),
+        ).sortedWith(FeedbackProgressTimeComparator)
+
+        assertEquals(
+            listOf("pre", "new-wip", "old-wip", "pln", "rev", "rec", "rel", "rej", "dup"),
+            sample.map { it.id },
+        )
     }
 
     @Test fun usesTheSameFeedbackTokenForSearchSubmitHistoryAndDeletion() = runBlocking {
@@ -235,9 +292,11 @@ class FeedbackUiTest {
         }
     }
 
-    private class InMemoryFeedback : FeedbackService {
-        private val roadmap = FeedbackItem("roadmap", "bug", "日历显示", "日期显示反馈", "in_progress",
-            createdAt = 1, updatedAt = 1)
+    private class InMemoryFeedback(
+        private val roadmapItems: List<FeedbackItem> = listOf(
+            FeedbackItem("roadmap", "bug", "日历显示", "日期显示反馈", "in_progress", createdAt = 1, updatedAt = 1)
+        )
+    ) : FeedbackService {
         var lastQuery = ""
         var lastKind: FeedbackKind? = null
         var submission: FeedbackItem? = null
@@ -250,10 +309,13 @@ class FeedbackUiTest {
         ): FeedbackPage {
             lastQuery = query
             lastKind = kind
-            val items = if (own) listOfNotNull(submission?.copy(title = "已收到的建议"), secondSubmission) else listOf(roadmap)
+            val items = if (own) listOfNotNull(submission?.copy(title = "已收到的建议"), secondSubmission) else roadmapItems
             val matching = items.filter { it.title.contains(query) &&
                 (kind == null || it.kind == kind.wire) && (status == null || it.status == status.wire) }
-            return FeedbackPage(matching, matching.size)
+                .sortedWith(FeedbackProgressTimeComparator)
+            val from = (page * FeedbackClient.PageSize).coerceAtMost(matching.size)
+            val to = (from + FeedbackClient.PageSize).coerceAtMost(matching.size)
+            return FeedbackPage(matching.subList(from, to), matching.size)
         }
 
         override suspend fun submit(

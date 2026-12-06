@@ -940,8 +940,8 @@ internal fun CourseManagementDetailPage(
             LiquidAlertDialog(
                 title = "保存修改？",
                 message = validationMessage
-                    ?: if (hasConfirmedDeletion) "已确认的删除会提交。其余课程修改要一起保存吗？"
-                    else "你修改了课程安排。保存完成后才会退出课程详情。",
+                    ?: if (hasConfirmedDeletion) "已删除的课程将会移除，是否同时保存其余修改？"
+                    else "课程安排已修改，是否保存后退出？",
                 actions = listOf(
                     LiquidAlertAction(
                         label = "继续编辑",

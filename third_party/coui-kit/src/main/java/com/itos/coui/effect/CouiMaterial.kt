@@ -42,17 +42,29 @@ internal fun rememberCouiMaterialEffect(
 ): RenderEffect {
     val resolvedTint = resolveCouiThemeTint(themeTint)
     return remember(mix, blend, blendMode, rgbMix, slightDither, resolvedTint) {
-        val tintEnabled = resolvedTint.alpha > 0f
-        val shader = RuntimeShader(
-            "const bool RGB_MIX = $rgbMix;\nconst bool SLIGHT_DITHER = $slightDither;\n" +
-                "const bool THEME_TINT = $tintEnabled;\n" + CouiMaterialShader,
-        )
-        shader.setFloatUniform("uMixColor", mix.red, mix.green, mix.blue, mix.alpha)
-        shader.setFloatUniform("uBlendColor", blend.red, blend.green, blend.blue, blend.alpha)
-        shader.setFloatUniform("uColorDodge", if (blendMode == CouiMaterialBlendMode.ColorDodge) 1f else 0f)
-        if (tintEnabled) shader.setColorUniform("uThemeTint", resolvedTint.toArgb())
-        RenderEffect.createRuntimeShaderEffect(shader, "content")
+        createCouiMaterialRenderEffect(mix, blend, blendMode, rgbMix, slightDither, resolvedTint)
     }
+}
+
+@RequiresApi(33)
+internal fun createCouiMaterialRenderEffect(
+    mix: Color,
+    blend: Color,
+    blendMode: CouiMaterialBlendMode,
+    rgbMix: Boolean,
+    slightDither: Boolean,
+    resolvedTint: Color = Color.Transparent,
+): RenderEffect {
+    val tintEnabled = resolvedTint.alpha > 0f
+    val shader = RuntimeShader(
+        "const bool RGB_MIX = $rgbMix;\nconst bool SLIGHT_DITHER = $slightDither;\n" +
+            "const bool THEME_TINT = $tintEnabled;\n" + CouiMaterialShader,
+    )
+    shader.setFloatUniform("uMixColor", mix.red, mix.green, mix.blue, mix.alpha)
+    shader.setFloatUniform("uBlendColor", blend.red, blend.green, blend.blue, blend.alpha)
+    shader.setFloatUniform("uColorDodge", if (blendMode == CouiMaterialBlendMode.ColorDodge) 1f else 0f)
+    if (tintEnabled) shader.setColorUniform("uThemeTint", resolvedTint.toArgb())
+    return RenderEffect.createRuntimeShaderEffect(shader, "content")
 }
 
 internal const val CouiMaterialShaderFunctions = """

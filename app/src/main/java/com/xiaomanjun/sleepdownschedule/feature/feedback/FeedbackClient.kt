@@ -30,21 +30,26 @@ internal enum class FeedbackKind(val wire: String, val label: String) {
     Feature("feature", "功能建议"),
 }
 
-internal enum class FeedbackStatus(val wire: String, val label: String, val step: Int) {
-    Received("received", "已收到", 1),
-    Reviewing("reviewing", "评估中", 2),
-    Planned("planned", "已排期", 3),
-    InProgress("in_progress", "开发中", 4),
-    PendingRelease("pending_release", "待发布", 5),
-    Released("released", "已发布", 6),
-    Rejected("rejected", "暂不采纳", 0),
-    Duplicate("duplicate", "重复反馈", 0),
-    Unknown("", "状态更新", 0);
+internal enum class FeedbackStatus(val wire: String, val label: String, val step: Int, val sortRank: Int) {
+    Received("received", "已收到", 1, 5),
+    Reviewing("reviewing", "评估中", 2, 4),
+    Planned("planned", "已排期", 3, 3),
+    InProgress("in_progress", "开发中", 4, 2),
+    PendingRelease("pending_release", "待发布", 5, 1),
+    Released("released", "已发布", 6, 6),
+    Rejected("rejected", "暂不采纳", 0, 7),
+    Duplicate("duplicate", "重复反馈", 0, 8),
+    Unknown("", "状态更新", 0, 9);
 
     companion object {
         const val StepCount = 6
     }
 }
+
+internal val FeedbackProgressTimeComparator: Comparator<FeedbackItem> =
+    compareBy<FeedbackItem> { it.stage.sortRank }
+        .thenByDescending { it.createdAt }
+        .thenByDescending { it.id }
 
 @Serializable
 internal data class FeedbackItem(

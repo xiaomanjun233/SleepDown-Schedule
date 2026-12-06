@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.GlowCourseShortcutMenu
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.GlowOverflowMenuButton
@@ -74,16 +73,11 @@ internal fun ProvideCouiMaterials(
     content: @Composable () -> Unit,
 ) {
     val kit = if (Build.VERSION.SDK_INT >= 34) remember { couiRenderers() } else null
-    val superPerformance = AppMaterialPreferences.isSuperPerformance
-    val renderers = if (couiControlsEnabled && kit != null) {
-        if (superPerformance) {
-            kit.copy(surface = null, menuSurface = null, cardLight = null, followLight = null)
-        } else kit
-    } else ControlMaterialRenderers.LiquidGlass
+    val renderers = if (couiControlsEnabled && kit != null) kit else ControlMaterialRenderers.LiquidGlass
     val courseMode = if (couiControlsEnabled && kit != null) {
         rememberCourseCardMaterialPreferences(CouiCourseBlurRadiusPx)
     } else null
-    val glowSurface = kit?.surface?.takeUnless { superPerformance }
+    val glowSurface = kit?.surface
     CompositionLocalProvider(LocalGlowMaterialSurfaceRenderer provides glowSurface) {
         ProvideControlMaterials(renderers, courseCardMode = courseMode, content = content)
     }

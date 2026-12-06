@@ -78,7 +78,6 @@ fun SettingsScreen(
     onUpdateGeneralConfig: (ScheduleConfigEntity) -> Unit = onUpdateConfig,
     onUpdateHomeChromeBlurScale: (Float) -> Unit,
     onPreviewLiveUpdate: (ScheduleConfigEntity) -> Unit,
-    onReplayWelcome: () -> Unit,
     onCreateSchedule: (String) -> Unit = {},
     onActivateSchedule: (Int, (() -> Unit)?) -> Unit = { _, _ -> },
     onRenameSchedule: (Int, String) -> Unit = { _, _ -> },
@@ -279,7 +278,7 @@ fun SettingsScreen(
                                         buttonHeight = 42.dp
                                     )
                                 } else if (targetPage == SettingsPage.SoftwareUpdate) {
-                                    SoftwareUpdateMenu(topBackdrop, onReplayWelcome, onOpenPage = ::pushTabletDetailPage)
+                                    SoftwareUpdateMenu(topBackdrop, onOpenPage = ::pushTabletDetailPage)
                                 }
                             },
                             modifier = Modifier.fillMaxSize().then(landscapePageBlur(switchingCategory))
@@ -403,6 +402,7 @@ private fun SettingsPageContent(
             backdrop = backdrop,
             onUpdateConfig = onUpdateGeneralConfig,
             onOpenLiquidGlass = { onPageChange(SettingsPage.LiquidGlass) },
+            onOpenGlowMaterials = { onPageChange(SettingsPage.GlowMaterials) },
             exitCommitRequest = exitCommitRequest,
             onExitCommitFinished = onExitCommitFinished
         )
@@ -410,6 +410,10 @@ private fun SettingsPageContent(
             state = state,
             backdrop = backdrop,
             onUpdateBlurScale = onUpdateHomeChromeBlurScale
+        )
+        SettingsPage.GlowMaterials -> GlowMaterialsSettingsScreen(
+            state = state,
+            backdrop = backdrop,
         )
         SettingsPage.Widgets -> WidgetCustomizationScreen(
             state,

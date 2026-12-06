@@ -79,6 +79,7 @@ internal fun CouiHomeDock(
     onSelect: (Int) -> Unit,
     onOpenMenu: (DockImportSource) -> Unit,
     onPlusPositioned: (Rect) -> Unit = {},
+    onAttachmentSettled: ((Boolean) -> Unit)? = null,
 ): Boolean {
     if (Build.VERSION.SDK_INT < 34) {
         android.util.Log.i("SleepDownCOUI",
@@ -181,12 +182,14 @@ internal fun CouiHomeDock(
         Box(Modifier.align(Alignment.BottomCenter)
             .padding(bottom = bottomInset + 8.dp)
             .graphicsLayer { translationY = imeCompensation.toFloat() }) {
-            if (plusVisible && plusView != null) {
+            if (plusView != null) {
+                // Keep the SharedViewKit source View attached across tab switches so Dock metaball
+                // animations never incur AndroidView detach/reattach layout passes mid-spring.
                 AndroidView(
                     factory = { plusView },
                     modifier = Modifier.align(Alignment.CenterEnd).size(CouiDockDefaults.plusSize),
                     update = {
-                        it.updatePresentation(density, layoutDirection, render = !buttonHidden)
+                        it.updatePresentation(density, layoutDirection, render = plusVisible && !buttonHidden)
                         it.updateCrop(expectedCropLeft)
                     },
                 )
@@ -239,6 +242,7 @@ internal fun CouiHomeDock(
                 menuWidth = dockWidth,
                 showPlusSurface = { plusView?.showsOverflow != false },
                 onSelection = { trace("SleepDown Dock.select") { onSelect(it) } },
+                onAttachmentSettled = onAttachmentSettled,
                 plusInputModifier = Modifier.onGloballyPositioned {
                     if (plusVisible) onPlusPositioned(it.boundsInRoot())
                 }.then(if (plusEnabled) Modifier.captureTransitionPress(plusView, activity?.window) else Modifier),

@@ -122,7 +122,7 @@ fun LargeTopAppBar(
     val state = scrollBehavior?.state
     SideEffect {
         state?.updateRange(density, hasSearchBar = false, expandedHeight = expandedHeight, collapsedHeight = collapsedHeight)
-        state?.updateSearch(expanded = false, active = false)
+        state?.updateSearch(expanded = false, locked = false)
     }
     TopAppBarSurface(modifier.fillMaxWidth(), backdrop,
         referenceBlurRadius = with(density) { CouiTopAppBarDefaults.systemBlurRadiusPx.toDp() },

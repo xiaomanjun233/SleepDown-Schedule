@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -43,9 +45,16 @@ internal fun SettingsThemeModeOptions(
     ) {
         listOf(false, true).forEach { dark ->
             val selected = darkMode == dark
+            val interactionSource = remember { MutableInteractionSource() }
             Column(
                 modifier = Modifier.weight(1f)
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelected(dark) }),
+                    .selectable(
+                        selected = selected,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.RadioButton,
+                        onClick = { onSelected(dark) },
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val preview = when {
@@ -62,7 +71,7 @@ internal fun SettingsThemeModeOptions(
                 )
                 Spacer(Modifier.height(24.dp))
                 BasicText(
-                    text = if (dark) "暗色模式" else "亮色模式",
+                    text = if (dark) "深色模式" else "浅色模式",
                     style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
                         fontWeight = FontWeight.Medium,
                         color = if (selected) CouiTheme.colorScheme.accent else CouiTheme.colorScheme.onSurfaceVariant)

@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +21,14 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeTopBarScrollStateTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun dailyItemsMustActuallyReachTheBlurRegion() {
+        assertFalse(dayItemOverlapsTopBar(0, 32, 110, 94))
+        assertFalse(dayItemOverlapsTopBar(-16, 32, 110, 94))
+        assertTrue(dayItemOverlapsTopBar(-17, 32, 110, 94))
+        assertFalse(dayItemOverlapsTopBar(-142, 32, 110, 94))
+        assertFalse(dayItemOverlapsTopBar(-30, 0, 110, 94))
+    }
 
     @Test fun retainedPagesRestoreTheirOwnOverlapAndScheduleSwitchClearsIt() {
         val mode = mutableStateOf(HomeMode.Week)

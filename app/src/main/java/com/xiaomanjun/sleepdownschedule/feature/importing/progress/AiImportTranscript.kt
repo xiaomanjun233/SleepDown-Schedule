@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentMarkdownText
+import com.xiaomanjun.sleepdownschedule.feature.agent.AgentMessageActionBar
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportReport
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportReportKind
 import com.xiaomanjun.sleepdownschedule.feature.importing.normalizeAiImportReport
@@ -47,11 +49,30 @@ internal fun AiImportTranscriptEntry(report: AiImportReport, streaming: Boolean 
     val model = report.kind == AiImportReportKind.MODEL
     val colors = LocalAiImportTextColors.current
     if (report.kind == AiImportReportKind.USER) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            Text(report.text, color = colors.primary, style = AiImportTextStyles.Body,
-                modifier = Modifier.fillMaxWidth(0.86f).clip(com.kyant.shapes.RoundedRectangle(20.dp))
-                    .background(if (colors.primary.luminance() > 0.5f) androidx.compose.ui.graphics.Color(0xFF142D49) else androidx.compose.ui.graphics.Color(0xFFDCEBFF))
-                    .padding(horizontal = 16.dp, vertical = 12.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            SelectionContainer {
+                Text(
+                    report.text,
+                    color = colors.primary,
+                    style = AiImportTextStyles.Body,
+                    modifier = Modifier.fillMaxWidth(0.86f)
+                        .clip(com.kyant.shapes.RoundedRectangle(20.dp))
+                        .background(
+                            if (colors.primary.luminance() > 0.5f) androidx.compose.ui.graphics.Color(0xFF142D49)
+                            else androidx.compose.ui.graphics.Color(0xFFDCEBFF)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+            AgentMessageActionBar(
+                copyText = report.text,
+                tint = colors.primary,
+                alignEnd = true
+            )
         }
         return
     }

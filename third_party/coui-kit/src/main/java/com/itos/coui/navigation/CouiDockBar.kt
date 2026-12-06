@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +64,7 @@ import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import com.itos.coui.theme.CouiIcon as Icon
 import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 /** 与 Demo/CouiBottomBar 相同的附件弹簧：response 0.55s、damping 0.65。 */
 private const val CouiDockFabExpansionResponse = 0.55f
@@ -147,6 +151,7 @@ fun CouiDockBar(
     showPlusSurface: () -> Boolean = { true },
     onSelection: (Int) -> Unit,
     plusInputModifier: Modifier = Modifier,
+    onAttachmentSettled: ((Boolean) -> Unit)? = null,
     onPlusClick: (Rect) -> Unit,
 ) {
     require(items.isNotEmpty() && selectedIndex in items.indices)
@@ -177,11 +182,23 @@ fun CouiDockBar(
         animationSpec = CouiDockDefaults.attachmentSpring(),
         label = "CouiDockPlusAlpha",
     )
+    val targetPlusScale = if (plusVisible) 1f else 0.5f
     val plusScale = animateFloatAsState(
-        targetValue = if (plusVisible) 1f else 0.5f,
+        targetValue = targetPlusScale,
         animationSpec = CouiDockDefaults.attachmentSpring(),
         label = "CouiDockPlusScale",
     )
+    if (onAttachmentSettled != null) {
+        val reportAttachmentSettled by rememberUpdatedState(onAttachmentSettled)
+        LaunchedEffect(plusVisible, plusEnabled) {
+            snapshotFlow {
+                rawPlusSlot.value == targetPlusSlot &&
+                    plusAlpha.value == targetPlusAlpha &&
+                    plusScale.value == targetPlusScale
+            }.first { it }
+            reportAttachmentSettled(plusVisible)
+        }
+    }
     val menuWidthPx = with(density) { menuWidth.toPx() }
     val plusSizePx = with(density) { CouiDockDefaults.plusSize.toPx() }
     val heightPx = with(density) { CouiDockDefaults.barHeight.toPx() }

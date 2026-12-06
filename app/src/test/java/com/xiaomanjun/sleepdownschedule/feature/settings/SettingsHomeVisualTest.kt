@@ -93,10 +93,10 @@ class SettingsHomeVisualTest {
                 }
             }
         }
-        compose.onNodeWithText("亮色模式").assertIsDisplayed()
-        compose.onNodeWithText("暗色模式").assertIsDisplayed()
+        compose.onNodeWithText("浅色模式").assertIsDisplayed()
+        compose.onNodeWithText("深色模式").assertIsDisplayed()
         writeSettingsVisualArtifact("general-appearance-native.png", compose.onRoot().captureToImage().asAndroidBitmap())
-        compose.onNodeWithText("暗色模式").performClick()
+        compose.onNodeWithText("深色模式").performClick()
         compose.runOnIdle {
             assertTrue(updated.darkMode)
             org.junit.Assert.assertFalse(updated.followSystemDarkMode)

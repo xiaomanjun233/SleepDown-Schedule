@@ -134,8 +134,8 @@ class FreeAiQuotaTest {
 
     @Test
     fun compactCardHintsReflectPausedExhaustedAndLowQuota() {
-        assertEquals("免费 AI 对话暂未开放 · 点击配置 Key", freeAiChatCardHint(FreeAiQuotaBucket(0, 0, 0)))
-        assertEquals("今日免费对话已用完 · 点击配置 Key", freeAiChatCardHint(FreeAiQuotaBucket(20, 20, 0)))
+        assertEquals("免费 AI 对话暂未开放 · 点击配置 API Key", freeAiChatCardHint(FreeAiQuotaBucket(0, 0, 0)))
+        assertEquals("今日免费对话已用完 · 点击配置 API Key", freeAiChatCardHint(FreeAiQuotaBucket(20, 20, 0)))
         assertNull(freeAiChatCardHint(FreeAiQuotaBucket(17, 20, 3)))
         assertNull(freeAiChatCardHint(FreeAiQuotaBucket(10, 20, 10)))
         assertNull(freeAiChatCardHint(FreeAiQuotaBucket(100, -1, -1)))

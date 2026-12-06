@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,9 @@ import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceSection
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
@@ -64,6 +68,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsValueRow
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -78,6 +83,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 fun AboutSettingsScreen(state: AppState, backdrop: Backdrop?) {
     val context = LocalContext.current
     val topPadding = detailContentTopPadding()
+    var showWithdrawConsentDialog by remember { mutableStateOf(false) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: BuildConfig.VERSION_NAME }
             .getOrDefault(BuildConfig.VERSION_NAME)
@@ -149,7 +155,7 @@ fun AboutSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     SettingsDivider()
                     SettingsInfoRow(
                         "你的课表，当然该有你的样子",
-                        "壁纸取景、课程卡片、玻璃效果、深色外观、提醒和桌面小组件都可以按需要调整。"
+                        "壁纸取景、课程卡片、玻璃效果、深色模式、提醒和桌面小组件都可以按需要调整。"
                     )
                 }
             }
@@ -221,23 +227,66 @@ fun AboutSettingsScreen(state: AppState, backdrop: Backdrop?) {
         }
         item(key = "about-credits") {
             GlassPreferenceSection("项目致谢") {
-                SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
-                    SettingsValueRow("液态玻璃效果", "AndroidLiquidGlass · Kyant")
-                    SettingsDivider()
-                    SettingsValueRow("设置与界面组件", "MIUIX · compose-miuix-ui")
-                    if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
+                        SettingsValueRow("液态玻璃效果", "AndroidLiquidGlass · Kyant")
                         SettingsDivider()
-                        SettingsNavigationRow(VisualEffectMode.ColorOsGlow.label, "COUI-Kit · ItosEO · MPL 2.0",
-                            onClick = { openProjectPage(CouiKitUrl) })
+                        SettingsValueRow("设置与界面组件", "MIUIX · compose-miuix-ui")
+                        if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) {
+                            SettingsDivider()
+                            SettingsNavigationRow(VisualEffectMode.ColorOsGlow.label, "COUI-Kit · ItosEO · MPL 2.0",
+                                onClick = { openProjectPage(CouiKitUrl) })
+                        }
+                        SettingsDivider()
+                        SettingsValueRow("教务适配资源", "shiguang_warehouse · XingHeYuZhuan")
+                        SettingsDivider()
+                        SettingsNavigationRow("AI 教务适配仓库", "edu-ai-dock · 与 Nexio 课程表共用",
+                            onClick = { openProjectPage(AiEduWarehouseUrl) })
                     }
-                    SettingsDivider()
-                    SettingsValueRow("教务适配资源", "shiguang_warehouse · XingHeYuZhuan")
-                    SettingsDivider()
-                    SettingsNavigationRow("AI 教务适配仓库", "edu-ai-dock · 与 Nexio 课程表共用",
-                        onClick = { openProjectPage(AiEduWarehouseUrl) })
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "把课程，安排得刚刚好 ·",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "撤回同意隐私政策",
+                            modifier = Modifier
+                                .clip(RoundedRectangle(12.dp))
+                                .clickable { showWithdrawConsentDialog = true }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
+    }
+    if (showWithdrawConsentDialog) {
+        LiquidAlertDialog(
+            title = "撤回隐私政策同意？",
+            message = "撤回后将保留你的全部课表与设置数据，并重新进入引导协议页；若不同意隐私政策，将无法继续使用应用。",
+            actions = listOf(
+                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) {
+                    showWithdrawConsentDialog = false
+                },
+                LiquidAlertAction("撤回并重看", LiquidAlertActionStyle.Destructive) {
+                    showWithdrawConsentDialog = false
+                    OnboardingConsentStore.withdrawConsentAndRestartOnboarding(context)
+                },
+            ),
+            config = state.config,
+            onDismissRequest = { showWithdrawConsentDialog = false },
+        )
     }
 }
 

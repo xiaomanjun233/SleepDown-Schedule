@@ -18,6 +18,9 @@ import com.kyant.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassGradientColor
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeTopOverlayHeight
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.homeFlatBackgroundColor
 import com.xiaomanjun.sleepdownschedule.feature.home.day.WallpaperToneOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.day.wallpaperGlassSamplingDim
 import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekHeaderRowHeight
@@ -30,6 +33,17 @@ import kotlinx.coroutines.flow.first
 internal fun boundlessHomeTopGradientHeight(metrics: HomeAdaptiveMetrics): Dp =
     metrics.safeTop + 66.dp + BoundlessWeekHeaderRowHeight + 12.dp
 
+// Overlap threshold stays just above the initial day content start so resting pages stay clear.
+internal fun dayHomeTopBarOverlapHeight(metrics: HomeAdaptiveMetrics): Dp =
+    minOf(metrics.safeTop + 68.dp, metrics.dayContentTopPadding - 2.dp)
+        .coerceAtLeast(metrics.safeTop + 36.dp)
+
+// Visual gradient blur covers the full top bar plus a soft progressive tail into scrolled cards.
+internal fun dayHomeTopGradientHeight(metrics: HomeAdaptiveMetrics): Dp =
+    maxOf(metrics.safeTop + 66.dp + 24.dp, metrics.dayContentTopPadding + 16.dp)
+
+internal fun dayHomeFullBlurHeight(metrics: HomeAdaptiveMetrics): Dp = metrics.safeTop + 56.dp
+
 @Composable
 fun HomeTopGradientBlur(
     config: ScheduleConfigEntity,
@@ -38,57 +52,77 @@ fun HomeTopGradientBlur(
     height: Dp = HomeTopOverlayHeight,
     fullBlurHeight: Dp = 0.dp
 ) {
+    val hasWallpaper = config.hasAnyWallpaper()
+    val dark = appUsesDarkTheme(config)
     val lightGlass = glassUsesLightStyle(config)
-    val tintColor = if (lightGlass) HomeLightGlassGradientColor else ComposeColor(0xFF111111)
+    val tintColor = if (!hasWallpaper) {
+        homeFlatBackgroundColor(dark)
+    } else if (lightGlass) {
+        HomeLightGlassGradientColor
+    } else {
+        ComposeColor(0xFF111111)
+    }
     Box(modifier = modifier) {
         ProgressiveBackdropBlur(
             backdrop = backdrop,
             tintColor = tintColor,
             height = height,
-            blurRadius = 7.dp,
-            // Pure blur: no white/dark tint base. A faint tint remains only as the API<33 fallback
-            // brush (the runtime shader path is driven by tintIntensity = 0).
-            tintIntensity = 0f,
+            blurRadius = if (hasWallpaper) 7.dp else 11.dp,
+            // With wallpaper, keep pure blur so the wallpaper is not washed out; without wallpaper,
+            // blend smoothly into the flat page background just like the COUI top app bar.
+            tintIntensity = if (hasWallpaper) 0f else if (dark) 0.86f else 0.90f,
             direction = ProgressiveBlurDirection.TopToBottom,
             // The Nexio radius curve needs its own plateau; alpha-mask parameters alone do not
             // stop the blur radius from shrinking before the boundless weekday/date header.
             radiusFadeStart = (fullBlurHeight.value / height.value).coerceIn(0f, 0.95f),
-            topMaskFadeStart = 0.85f,
+            topMaskFadeStart = if (hasWallpaper) 0.85f else 0.62f,
             topMaskFadeEnd = 1f,
-            fallbackTintStops = listOf(
-                0f to tintColor.copy(alpha = if (lightGlass) 0.12f else 0.16f),
-                0.6f to tintColor.copy(alpha = if (lightGlass) 0.05f else 0.07f),
-                1f to ComposeColor.Transparent
-            )
+            topTintFadeStart = 0.40f,
+            topTintFadeEnd = 1f,
+            fallbackTintStops = if (hasWallpaper) {
+                listOf(
+                    0f to tintColor.copy(alpha = if (lightGlass) 0.12f else 0.16f),
+                    0.6f to tintColor.copy(alpha = if (lightGlass) 0.05f else 0.07f),
+                    1f to ComposeColor.Transparent
+                )
+            } else {
+                listOf(
+                    0f to tintColor.copy(alpha = 0.94f),
+                    0.58f to tintColor.copy(alpha = 0.62f),
+                    1f to ComposeColor.Transparent
+                )
+            }
         )
         // Wallpaper brightness: the backdrop sampled above already carries the glass sampling dim,
         // but the remainder dim (WallpaperToneOverlay) is kept outside the backdrop producers so
         // course cards stay bright. Re-apply that exact remainder inside the gradient zone so the
         // chrome does not read brighter ("发白") than the dimmed wallpaper around it.
-        val brightness = config.wallpaperBrightness.coerceIn(0.35f, 1f)
-        val totalDim = (1f - brightness).coerceIn(0f, 0.65f)
-        val samplingDim = wallpaperGlassSamplingDim(brightness)
-        val remainderDim = if (samplingDim >= 0.999f) {
-            0f
-        } else {
-            ((totalDim - samplingDim) / (1f - samplingDim)).coerceIn(0f, 0.65f)
-        }
-        if (remainderDim > 0.001f) {
-            val dimColor = ComposeColor.Black.copy(alpha = remainderDim)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(height)
-                    .drawBehind {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to dimColor,
-                                0.85f to dimColor.copy(alpha = dimColor.alpha * 0.6f),
-                                1f to ComposeColor.Transparent
+        if (hasWallpaper) {
+            val brightness = config.wallpaperBrightness.coerceIn(0.35f, 1f)
+            val totalDim = (1f - brightness).coerceIn(0f, 0.65f)
+            val samplingDim = wallpaperGlassSamplingDim(brightness)
+            val remainderDim = if (samplingDim >= 0.999f) {
+                0f
+            } else {
+                ((totalDim - samplingDim) / (1f - samplingDim)).coerceIn(0f, 0.65f)
+            }
+            if (remainderDim > 0.001f) {
+                val dimColor = ComposeColor.Black.copy(alpha = remainderDim)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(height)
+                        .drawBehind {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to dimColor,
+                                    0.85f to dimColor.copy(alpha = dimColor.alpha * 0.6f),
+                                    1f to ComposeColor.Transparent
+                                )
                             )
-                        )
-                    }
-            )
+                        }
+                )
+            }
         }
     }
 }

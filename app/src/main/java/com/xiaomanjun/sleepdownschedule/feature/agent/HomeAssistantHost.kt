@@ -189,19 +189,6 @@ internal fun HomeAssistantHost(
     }
     if (controller.visible) TopAssistantSystemBars(hidden = foreground)
 
-    if (controller.stage == HomeAssistantStage.Conversation && !decided) {
-        LiquidAlertDialog(
-            title = "启用 AI 助理？",
-            message = "下拉首页即可与助手对话。课程提醒与倒计时在本机计算，对话和文件解析使用你选择的 AI 服务。",
-            actions = listOf(
-                LiquidAlertAction("暂不启用", LiquidAlertActionStyle.Cancel) {
-                    DayAgentPreferences.setEnabled(context, false); controller.reset()
-                },
-                LiquidAlertAction("启用", LiquidAlertActionStyle.Primary) { DayAgentPreferences.setEnabled(context, true) }
-            ), config = state.config,
-            onDismissRequest = { controller.reset() }
-        )
-    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val safeTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
         // Capture the physical cutout before hiding system bars. Some OEMs report no cutout

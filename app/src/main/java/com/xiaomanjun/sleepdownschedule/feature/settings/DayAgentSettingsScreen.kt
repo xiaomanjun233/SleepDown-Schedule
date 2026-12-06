@@ -66,12 +66,12 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsInfoRow(
                         "AI 助理",
-                        "日视图展示今日安排；周视图下拉进入对话，在课前与开始时提醒；两个入口共享消息记录"
+                        "日视图展示今日安排，周视图下拉即可进入对话并接收课前提醒，两处共享同一份对话记录。"
                     )
                     SettingsDivider()
                     SettingsToggleRow(
                         title = "启用 AI 助理",
-                        subtitle = "显示课程、空档、天气与问答入口",
+                        subtitle = "展示课程、空闲时段、天气与问答入口",
                         checked = enabled,
                         backdrop = backdrop,
                         onCheckedChange = {
@@ -82,7 +82,7 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     SettingsDivider()
                     SettingsToggleRow(
                         title = "周视图 AI 助理",
-                        subtitle = "启用首页下拉对话与课程节点提醒",
+                        subtitle = "允许在周视图下拉唤起 AI 助理",
                         checked = weekAssistantEnabled,
                         backdrop = backdrop,
                         enabled = enabled,
@@ -94,23 +94,19 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     SettingsDivider()
                     SettingsToggleRow(
                         title = "天气提醒",
-                        subtitle = "使用设备粗略位置查询天气",
+                        subtitle = "根据设备大致位置获取当地天气信息",
                         checked = weatherEnabled,
                         backdrop = backdrop,
                         enabled = enabled,
                         onCheckedChange = {
                             weatherEnabled = it
-                            DayAgentPreferences.saveOptions(
-                                context,
-                                DayAgentPreferences.isDailyAiEnabled(context),
-                                it
-                            )
+                            DayAgentPreferences.setWeatherEnabled(context, it)
                         }
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = "助手记忆",
-                        subtitle = "跨天记住你明确表达的长期偏好与背景",
+                        title = "助理记忆",
+                        subtitle = "跨天记住你的偏好设置与常用信息",
                         checked = memoryEnabled,
                         backdrop = backdrop,
                         onCheckedChange = {
@@ -139,7 +135,7 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
             GlassPreferenceSection("导入历史") {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SleepDownLiquidDropdownPreference(
-                        items = listOf("7 天后", "30 天后", "90 天后", "手动删除"),
+                        items = listOf("7 天后", "30 天后", "90 天后", "不自动清理"),
                         selectedIndex = AiImportHistoryStore.retentionOptions.indexOf(historyRetentionDays).coerceAtLeast(1),
                         title = "自动清理导入历史",
                         backdrop = backdrop,
@@ -154,7 +150,7 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                             ]
                             AiImportHistoryStore.setRetentionDays(context, historyRetentionDays)
                             historyMessage = if (historyRetentionDays == 0) {
-                                "导入历史将由你手动删除"
+                                "导入历史将不会自动清理"
                             } else {
                                 "导入历史将在 $historyRetentionDays 天后自动删除"
                             }
@@ -163,7 +159,7 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     SettingsDivider()
                     SettingsActionRow(
                         title = "清空导入历史",
-                        subtitle = "删除本机保存的最近导入上下文，不影响已经导入的课表",
+                        subtitle = "清除本地保存的导入记录，不会删除已导入的课表",
                         buttonText = "清空",
                         iconRes = R.drawable.ic_delete_history,
                         backdrop = backdrop,
@@ -206,7 +202,7 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
         )
     ) {
         Text(
-            "这里保存的是助手可跨天使用的简短长期记忆；你可以直接修改；关闭记忆后内容会保留，但不会再注入对话或由助手更新",
+            "此处保存跨天使用的长期记忆，可直接修改。关闭记忆后仅暂停使用与更新，原有内容仍会保留。",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

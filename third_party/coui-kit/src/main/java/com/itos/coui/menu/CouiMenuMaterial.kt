@@ -94,7 +94,9 @@ internal fun couiMenuMaterial(
     val themeTint = LocalCouiMenuStyle.current.themeTint
     val effectiveTint = if (themeTintEnabled) resolveCouiThemeTint(themeTint) else Color.Transparent
     val runtimeShaderSupported = Build.VERSION.SDK_INT >= 33
-    val blurredBackdrop = rememberCouiMenuBlur(backdrop, surface)
+    val materialBlur = com.itos.coui.effect.rememberCouiMaterialSettings().blur
+    val surfaceColor = if (materialBlur) surface else surface.copy(alpha = 1f)
+    val blurredBackdrop = if (materialBlur) rememberCouiMenuBlur(backdrop, surfaceColor) else null
     val backgroundLayer = rememberGraphicsLayer()
     val source = remember(backgroundLayer, shape) { CouiMenuMaterialSource(backgroundLayer, shape) }
     val density = LocalDensity.current
@@ -151,7 +153,7 @@ internal fun couiMenuMaterial(
                 touchMotion.translationY.value + (parentTouchMotion?.translationY?.value ?: 0f),
             )
             val target = coordinates
-            drawRect(surface)
+            drawRect(surfaceColor)
             if (target != null && target.isAttached && size.width > 0f && size.height > 0f &&
                 scaleX > 0f && scaleY > 0f && translation.isFinite
             ) {
@@ -164,10 +166,12 @@ internal fun couiMenuMaterial(
                     layoutDirection = layoutDirection,
                     size = IntSize(size.width.toInt() + blurPadding * 2, size.height.toInt() + blurPadding * 2),
                 ) {
-                    if (Build.VERSION.SDK_INT >= 33 && blurredBackdrop != null) {
+                    if (!materialBlur) {
+                        drawRect(surfaceColor)
+                    } else if (Build.VERSION.SDK_INT >= 33 && blurredBackdrop != null) {
                         blurredBackdrop.draw(this, target)
                     } else {
-                        drawRect(surface)
+                        drawRect(surfaceColor)
                         // Gaussian 的 Decal 采样保留边界外留白, 不把菜单边缘当成源图边缘。
                         translate(blurPadding.toFloat(), blurPadding.toFloat()) {
                             backdrop.draw(this, target)

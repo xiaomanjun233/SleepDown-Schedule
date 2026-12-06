@@ -38,16 +38,22 @@ internal class DayAgentChatTransport(
     private val interaction: AiImportInteraction? = null,
     private val onReasoning: ((String) -> Unit)? = null
 ) {
-    fun post(settings: AiImportSettings, body: String): String {
+    fun post(settings: AiImportSettings, body: String, imageCount: Int = 0): String {
         if (interaction != null) {
             val path = settings.profile.chatCompletionsPath.trim('/')
             val base = if (path.isEmpty()) settings.profile.baseUrl.trim().trimEnd('/')
                 else normalizeAiBaseUrlForProvider(settings.profile.id, settings.profile.baseUrl).trimEnd('/')
             return postJson(if (path.isEmpty()) base else "$base/$path", settings.apiKey, body,
                 settings.profile.authType, settings.profile.id,
-                AiImportNetworkContext("AGENT", interaction = interaction, onReasoningUpdate = onReasoning, onPhase = interaction.onHttpPhase))
+                AiImportNetworkContext(
+                    "AGENT",
+                    imageCount = imageCount,
+                    interaction = interaction,
+                    onReasoningUpdate = onReasoning,
+                    onPhase = interaction.onHttpPhase
+                ))
         }
-        val connection = openConnection(settings, body)
+        val connection = openConnection(settings, body, stream = false)
         return try {
             connection.readResponse(settings.profile.id)
         } catch (error: Throwable) {
@@ -70,7 +76,7 @@ internal class DayAgentChatTransport(
         }
         phase(AiImportHttpPhase.REQUEST_CREATED)
         phase(AiImportHttpPhase.BODY_WRITE_START)
-        val connection = openConnection(settings, body)
+        val connection = openConnection(settings, body, stream = true)
         return try {
             phase(AiImportHttpPhase.BODY_WRITE_END)
             val code = connection.responseCode
@@ -128,7 +134,7 @@ internal class DayAgentChatTransport(
                         onDelta(content)
                     }
                 }
-                check(finishReason == "stop") { "AI 最终回复未正常结束，请重试。" }
+                check(finishReason == "stop" || (finishReason.isEmpty() && hasFinalContent)) { "AI 最终回复未正常结束，请重试。" }
                 if (!hasFinalContent) throw MissingAgentBodyException()
                 finishAiImportStream(result.toString(), publishFinal = {
                     interaction?.publishStream(importStream?.reasoning?.isNotEmpty() == true, result.toString(), force = true)
@@ -176,13 +182,25 @@ internal class DayAgentChatTransport(
         importWorkspace: Boolean = false,
         materials: com.xiaomanjun.sleepdownschedule.feature.importing.AiMaterialWorkspace? = null
     ): String = buildJsonObject {
-        put("model", settings.profile.defaultModel)
+        val config = settings.toProviderConfig().normalizedForRequest()
+        put("model", config.model)
         put("stream", stream)
-        if (AiProviderPresets.isManagedFreeId(settings.profile.id) && settings.profile.managedReasoningOptions != null) {
-            put("reasoning_effort", settings.profile.reasoningEffort.apiValue)
-        } else put("temperature", 0.35)
+        when {
+            AiProviderPresets.isManagedFreeId(config.providerId) && config.managedReasoningControlled -> {
+                put("reasoning_effort", config.reasoningEffort.apiValue)
+            }
+            settings.usesDeepSeekChatEndpoint() -> {
+                putChatSamplingAndReasoning(config)
+            }
+            else -> {
+                put("temperature", 0.35)
+            }
+        }
+        if (config.usesMimoProtocol()) {
+            put("max_completion_tokens", 131072)
+        }
         if (settings.usesOfficialOpenAiEndpoint()) put("store", false)
-        val policy = com.xiaomanjun.sleepdownschedule.core.ai.AgentContextPolicy(settings.profile.contextWindowTokens)
+        val policy = com.xiaomanjun.sleepdownschedule.core.ai.AgentContextPolicy(config.contextWindowTokens)
         val projection = policy.project(messages, responses = false)
         policy.requireFits(projection.messages)
         put("messages", buildJsonArray { projection.messages.forEach(::add) })
@@ -191,12 +209,9 @@ internal class DayAgentChatTransport(
                 "tools",
                 agentToolDefinitions(
                     includeMiMoWebSearch = !importWorkspace && supportsMiMoOfficialWebSearch(
-                        providerId = settings.profile.id,
-                        baseUrl = normalizeAiBaseUrlForProvider(
-                            settings.profile.id,
-                            settings.profile.baseUrl
-                        ),
-                        model = settings.profile.defaultModel
+                        providerId = config.providerId,
+                        baseUrl = config.baseUrl,
+                        model = config.model
                     ),
                     forceMiMoWebSearch = !importWorkspace && forceMiMoWebSearch,
                     includeMemoryTool = includeMemoryTool,
@@ -204,9 +219,12 @@ internal class DayAgentChatTransport(
                     strictFunctions = settings.usesOfficialOpenAiEndpoint(),
                     excludedTools = excludedTools.filterNot { it.name in projection.rereadTools }.toSet(),
                     importWorkspace = importWorkspace,
-                    materialSource = materials?.hasContent == true,
+                    materialSource = materials?.hasReadableText == true,
                     materialImages = materials?.canView == true && AiProviderPresets.supportsImageInput(settings.profile),
-                    workspaceTools = materials?.taskWorkspace?.definitions(false).orEmpty()
+                    workspaceTools = materials?.taskWorkspace?.definitions(
+                        responses = false,
+                        strict = settings.usesOfficialOpenAiEndpoint()
+                    ).orEmpty()
                 )
             )
             put("tool_choice", "auto")
@@ -219,7 +237,8 @@ internal class DayAgentChatTransport(
 
     private fun openConnection(
         settings: AiImportSettings,
-        body: String
+        body: String,
+        stream: Boolean = false
     ): HttpURLConnection {
         val path = settings.profile.chatCompletionsPath.trim('/')
         val base = if (path.isEmpty()) {
@@ -228,16 +247,18 @@ internal class DayAgentChatTransport(
         } else {
             normalizeAiBaseUrlForProvider(settings.profile.id, settings.profile.baseUrl).trimEnd('/')
         }
+        val bodyBytes = body.toByteArray(Charsets.UTF_8)
         val connection = openAiPostConnection(
             url = if (path.isEmpty()) base else "$base/$path",
             apiKey = settings.apiKey,
             authType = settings.profile.authType,
             contentType = "application/json; charset=utf-8",
-            accept = null
+            accept = if (stream) "text/event-stream" else "application/json"
         )
         try {
             interaction?.attach(connection)
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            connection.setFixedLengthStreamingMode(bodyBytes.size)
+            connection.outputStream.use { it.write(bodyBytes) }
             return connection
         } catch (error: Throwable) {
             connection.disconnect()

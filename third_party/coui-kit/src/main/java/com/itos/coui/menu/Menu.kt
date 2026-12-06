@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,6 +117,7 @@ private val CouiMenuDividerThickness = 1.dp
 private val CouiMenuDividerGap = 5.dp
 private val CouiMenuDividerHeight = (CouiMenuDividerGap - CouiMenuItemStateVerticalInset) * 2f + CouiMenuDividerThickness
 private const val CouiMenuSelectedContainerAlpha = 0.12f
+private val LocalShowSelectionCheckmark = staticCompositionLocalOf { false }
 
 /**
  * COUI 菜单项数据。
@@ -724,9 +726,11 @@ private fun <T> CouiMenuRow(
     val clickInteractionSource = remember { MutableInteractionSource() }
     val selectedColor = LocalCouiMenuStyle.current.colors.primary
     val onSurfaceColor = item.textColor ?: LocalCouiMenuStyle.current.colors.onSurface
+    val showSelectionCheckmark = LocalShowSelectionCheckmark.current
+    val highlightSelected = item.selected && !showSelectionCheckmark
     val textColor = when {
         !item.enabled -> onSurfaceColor.copy(alpha = CouiMenuDefaults.disabledContentAlpha)
-        item.selected -> selectedColor
+        highlightSelected -> selectedColor
         else -> onSurfaceColor
     }
     val rowModifier = Modifier
@@ -735,7 +739,7 @@ private fun <T> CouiMenuRow(
         .padding(horizontal = CouiMenuItemStateHorizontalInset, vertical = CouiMenuItemStateVerticalInset)
         .clip(LocalCouiMenuStyle.current.itemShape)
         .then(
-            if (item.selected) {
+            if (highlightSelected) {
                 Modifier.background(selectedColor.copy(alpha = CouiMenuSelectedContainerAlpha))
             } else {
                 Modifier
@@ -816,6 +820,19 @@ private fun <T> CouiMenuRow(
                     else -> 0.30f
                 }),
             )
+        } else if (showSelectionCheckmark && item.selected) {
+            Spacer(Modifier.width(8.dp))
+            // 原厂选择器只在启用时绘制勾，禁用的选中项仍保留行尾空间。
+            if (item.enabled) {
+                Icon(
+                    painter = painterResource(com.itos.coui.R.drawable.coui_menu_selection_checkmark),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = onSurfaceColor,
+                )
+            } else {
+                Spacer(Modifier.size(24.dp))
+            }
         }
     }
 }
@@ -858,10 +875,38 @@ fun <T> Menu(
     onSpotlightDiagnostic: ((SpotlightDiagnostic) -> Unit)? = null,
     onDismissFinished: () -> Unit = {},
     onMenuPositioned: (Rect) -> Unit = {},
+) = Menu(
+    modifier = modifier, expanded = expanded, onDismissRequest = onDismissRequest,
+    items = items, onItemClick = onItemClick, showSelectionCheckmark = false, style = style,
+    offset = offset, properties = properties, anchor = anchor, headerText = headerText,
+    headerTextAlign = headerTextAlign, themeTint = themeTint, onSpotlightDiagnostic = onSpotlightDiagnostic,
+    onDismissFinished = onDismissFinished, onMenuPositioned = onMenuPositioned,
+)
+
+/** showSelectionCheckmark 开启时，选中项使用行尾勾；带子菜单的父项优先显示展开图标。 */
+@Composable
+fun <T> Menu(
+    modifier: Modifier = Modifier,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    items: List<CouiMenuItem<T>>,
+    onItemClick: (CouiMenuItem<T>) -> Unit,
+    showSelectionCheckmark: Boolean,
+    style: CouiMenuStyle = CouiMenuDefaults.style(),
+    offset: DpOffset = DpOffset.Zero,
+    properties: PopupProperties = PopupProperties(focusable = true),
+    anchor: CouiMenuAnchor? = null,
+    headerText: String? = null,
+    headerTextAlign: TextAlign = TextAlign.Center,
+    themeTint: Color = style.themeTint,
+    onSpotlightDiagnostic: ((SpotlightDiagnostic) -> Unit)? = null,
+    onDismissFinished: () -> Unit = {},
+    onMenuPositioned: (Rect) -> Unit = {},
 ) {
     val resolvedStyle = if (themeTint == style.themeTint) style else style.copy(themeTint = themeTint)
     CompositionLocalProvider(
         LocalCouiMenuStyle provides resolvedStyle,
+        LocalShowSelectionCheckmark provides showSelectionCheckmark,
         LocalCouiMenuDiagnostic provides onSpotlightDiagnostic,
     ) {
         CouiMenuContent(

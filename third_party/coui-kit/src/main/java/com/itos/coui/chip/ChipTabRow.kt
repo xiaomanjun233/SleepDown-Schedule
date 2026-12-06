@@ -137,7 +137,9 @@ fun ChipTabRow(
     disabledContentColor: Color = CouiChipTabDefaults.contentColor(dark, false),
     textStyle: TextStyle = CouiChipTabDefaults.themeTextStyle(),
     contourGlowEnabled: Boolean = LocalCouiContourGlowEnabled.current,
-    renderers: List<CouiFloatingRenderer> = remember(items.map { it.key }) { items.map { CouiFloatingRenderer.standalone() } },
+    renderers: List<CouiFloatingRenderer> = items.map { item ->
+        key(item.key) { remember { CouiFloatingRenderer.standalone() } }
+    },
     selectedColor: Color? = null,
     selectedContentColor: Color = contentColor,
     themeTint: Color = CouiTheme.materialTintFor(dark),

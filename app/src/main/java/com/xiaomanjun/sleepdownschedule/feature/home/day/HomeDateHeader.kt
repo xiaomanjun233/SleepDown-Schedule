@@ -82,6 +82,7 @@ internal fun HomeDateTitle(
     dateRangeEnd: LocalDate?,
     beforeScheduleTerm: Boolean,
     afterScheduleTerm: Boolean,
+    showWeather: Boolean = true,
     onReturnToday: () -> Unit
 ) {
     val color = homeForegroundColor(state.config)
@@ -113,7 +114,7 @@ internal fun HomeDateTitle(
                 )
             }
             title.AnimatedVisibility(
-                visible = { it.mode == HomeMode.Week },
+                visible = { showWeather && it.mode == HomeMode.Week },
                 enter = fadeIn(HomeHeaderMotionSpec),
                 exit = fadeOut(HomeHeaderMotionSpec)
             ) {

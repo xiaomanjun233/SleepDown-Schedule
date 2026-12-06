@@ -52,7 +52,7 @@ internal fun Modifier.morphDialogMaterial(
     renderEnabled: () -> Boolean = { true }
 ): Modifier {
     val sampled = if (backdrop != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
-        com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.policy.denseMaterials) {
+        com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectivePolicy.denseMaterials) {
         val descriptor = rememberGlassSurfaceDescriptor("MorphDialogGaussian", domain, GlassMaterialRole.SimpleBlur)
         val material = remember(blurRadius) { GlassMaterialSpec.simpleBlur(blurRadius) }
         val effects = remember(blurRadius) { GlassEffectFrame(blur = blurRadius) }

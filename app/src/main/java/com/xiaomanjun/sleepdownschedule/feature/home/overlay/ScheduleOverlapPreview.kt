@@ -74,6 +74,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -455,6 +456,12 @@ internal fun CourseOverlapBadge(
     }
 }
 
+internal fun Density.overlapDeckCardWidth(availableWidth: Int, spacing: Int, cardCount: Int): Int {
+    val fittedWidth = (availableWidth - spacing * (cardCount - 1)) / cardCount
+    val minimumWidth = if (cardCount > 3) 116.dp.roundToPx() else 1
+    return fittedWidth.coerceIn(minimumWidth, 196.dp.roundToPx())
+}
+
 internal fun overlapExpandedCardCornerRadius(
     cardWidth: Dp,
     cardHeight: Dp,
@@ -554,7 +561,7 @@ internal fun CourseOverlapOverlay(
         val axisWidthPx = with(density) { axisWidthDp.toPx() }
         val axisGapPx = with(density) { axisGapDp.toPx() }
         val sideMarginPx = with(density) { sideMarginDp.toPx() }
-        val cardSpacingPx = with(density) { cardSpacingDp.toPx() }
+        val cardSpacingPx = with(density) { cardSpacingDp.roundToPx() }
         val minSlotHeightPx = with(density) { 12.dp.toPx() }
 
         val gridHeightPx = min(
@@ -563,22 +570,23 @@ internal fun CourseOverlapOverlay(
         )
         val gridUnitPx = gridHeightPx / rowCount.toFloat()
 
-        val maxDeckViewportWidthPx = (safeWidthPx - sideMarginPx * 2f - axisWidthPx - axisGapPx)
-            .coerceAtLeast(with(density) { 120.dp.toPx() })
-        val rawCardWidthPx = (maxDeckViewportWidthPx - cardSpacingPx * (entries.size - 1).coerceAtLeast(0)) /
-            entries.size.coerceAtLeast(1)
-        val cardWidthPx = rawCardWidthPx.coerceIn(
-            with(density) { 116.dp.toPx() },
-            with(density) { 196.dp.toPx() }
-        )
+        val maxDeckWidthPx = floor(safeWidthPx - sideMarginPx * 2f - axisWidthPx - axisGapPx)
+            .toInt().coerceAtLeast(1)
+        val cardWidthPx = density.overlapDeckCardWidth(maxDeckWidthPx, cardSpacingPx, entries.size)
         val cardWidthDp = with(density) { cardWidthPx.toDp() }
-        val totalDeckWidthPx = entries.size * cardWidthPx + (entries.size - 1).coerceAtLeast(0) * cardSpacingPx
-        val deckViewportWidthPx = min(totalDeckWidthPx, maxDeckViewportWidthPx)
+        val totalDeckWidthPx = entries.size * cardWidthPx + (entries.size - 1) * cardSpacingPx
+        val deckGuideWidthPx = min(totalDeckWidthPx, maxDeckWidthPx)
 
-        // Center the [TimeAxis + Gap + CardDeck] group horizontally in the safe screen width.
-        val combinedGroupWidthPx = axisWidthPx + axisGapPx + deckViewportWidthPx
+        val combinedGroupWidthPx = axisWidthPx + axisGapPx + deckGuideWidthPx
         val groupLeftPx = safeLeftPx + ((safeWidthPx - combinedGroupWidthPx) * 0.5f).coerceAtLeast(sideMarginPx)
-        val deckViewportLeftPx = groupLeftPx + axisWidthPx + axisGapPx
+        val deckLeftPx = (groupLeftPx + axisWidthPx + axisGapPx).roundToInt()
+        // Put the right gutter inside the scrolling content so cards travel to the window edge.
+        val deckScrollWidthPx = (constraints.maxWidth - deckLeftPx).coerceAtLeast(1)
+        val deckEndPaddingPx = if (totalDeckWidthPx > deckGuideWidthPx) {
+            (deckScrollWidthPx - deckGuideWidthPx).coerceAtLeast(0)
+        } else {
+            0
+        }
 
         val gridTopPx = safeTopPx + max(
             with(density) { 104.dp.toPx() },
@@ -607,7 +615,7 @@ internal fun CourseOverlapOverlay(
         }
 
         fun targetRectInScreenFor(index: Int, entry: ScheduleOverlapEntry): Rect {
-            val left = deckViewportLeftPx + index * (cardWidthPx + cardSpacingPx) - scrollOffsetPx
+            val left = deckLeftPx + index * (cardWidthPx + cardSpacingPx) - scrollOffsetPx
             val top = gridTopPx + ((entry.startSlot - rangeStartIndex) * gridUnitPx).toFloat()
             val height = max(
                 with(density) { 48.dp.toPx() },
@@ -657,11 +665,11 @@ internal fun CourseOverlapOverlay(
                     modifier = guideModifier
                         .offset {
                             IntOffset(
-                                deckViewportLeftPx.roundToInt(),
+                                deckLeftPx,
                                 gridTopPx.roundToInt()
                             )
                         }
-                        .width(with(density) { deckViewportWidthPx.toDp() })
+                        .width(with(density) { deckGuideWidthPx.toDp() })
                         .height(with(density) { gridHeightPx.toDp() })
                         .graphicsLayer {
                             alpha = chrome.opacity
@@ -882,17 +890,18 @@ internal fun CourseOverlapOverlay(
                     modifier = Modifier
                         .offset {
                             IntOffset(
-                                deckViewportLeftPx.roundToInt(),
+                                deckLeftPx,
                                 gridTopPx.roundToInt()
                             )
                         }
-                        .width(with(density) { deckViewportWidthPx.toDp() })
+                        .width(with(density) { deckScrollWidthPx.toDp() })
                         .height(with(density) { gridHeightPx.toDp() })
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .horizontalScroll(scrollState, enabled = deckInteractive),
+                            .horizontalScroll(scrollState, enabled = deckInteractive)
+                            .padding(end = with(density) { deckEndPaddingPx.toDp() }),
                         horizontalArrangement = Arrangement.spacedBy(cardSpacingDp)
                     ) {
                         entries.forEach { entry ->
@@ -942,9 +951,6 @@ internal fun CourseOverlapOverlay(
                                     }
                                 }
                             }
-                        }
-                        if (totalDeckWidthPx > deckViewportWidthPx) {
-                            Spacer(Modifier.width(8.dp))
                         }
                     }
                 }
@@ -1336,6 +1342,7 @@ internal fun ExpandedOverlapCardBody(
     val secondaryColor = textColor.copy(alpha = 0.80f)
     val compactVertical = cardHeight < 108.dp
     val compactHorizontal = cardWidth < 136.dp
+    val narrowCard = cardWidth < 96.dp
     val timeText = remember(course, periods) {
         courseTimeLabel(course, periods)
     }
@@ -1344,7 +1351,7 @@ internal fun ExpandedOverlapCardBody(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    horizontal = if (compactHorizontal) 10.dp else 12.dp,
+                    horizontal = if (narrowCard) 6.dp else if (compactHorizontal) 10.dp else 12.dp,
                     vertical = if (compactVertical) 8.dp else 12.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1353,7 +1360,7 @@ internal fun ExpandedOverlapCardBody(
             Text(
                 text = course.name,
                 color = textColor,
-                fontSize = if (compactVertical || compactHorizontal) 14.sp else 16.sp,
+                fontSize = if (narrowCard) 13.sp else if (compactVertical || compactHorizontal) 14.sp else 16.sp,
                 lineHeight = if (compactVertical || compactHorizontal) 18.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -1389,7 +1396,7 @@ internal fun ExpandedOverlapCardBody(
                 Text(
                     text = timeText,
                     color = textColor.copy(alpha = 0.74f),
-                    fontSize = 11.sp,
+                    fontSize = if (narrowCard) 10.sp else 11.sp,
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,

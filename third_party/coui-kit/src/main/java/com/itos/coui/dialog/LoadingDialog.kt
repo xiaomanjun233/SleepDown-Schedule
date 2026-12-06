@@ -103,7 +103,7 @@ fun LoadingDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(LoadingDialogDefaults.spacing, Alignment.CenterVertically),
         ) {
-            LoadingIndicator(dark)
+            CouiLoadingIndicator(dark = dark)
             BasicText(
                 text = message,
                 style = rememberDialogTextStyle(DialogTextKind.Loading).copy(color = colors.message, textAlign = TextAlign.Center),
@@ -115,15 +115,15 @@ fun LoadingDialog(
 }
 
 @Composable
-private fun LoadingIndicator(dark: Boolean) {
-    val frame by rememberInfiniteTransition(label = "LoadingDialog").animateFloat(
+fun CouiLoadingIndicator(modifier: Modifier = Modifier, dark: Boolean = CouiTheme.isDark) {
+    val frame by rememberInfiniteTransition(label = "COUI Loading").animateFloat(
         initialValue = 0f,
         targetValue = LoadingDialogDefaults.lastKeyframe + 1f,
         animationSpec = infiniteRepeatable(tween(LoadingDialogDefaults.durationMillis, easing = LinearEasing)),
         label = "Frame",
     )
     val color = if (dark) Color.White else Color.Black
-    Canvas(Modifier.size(LoadingDialogDefaults.indicatorSize)) {
+    Canvas(modifier.size(LoadingDialogDefaults.indicatorSize)) {
         val current = frame.coerceAtMost(LoadingDialogDefaults.lastKeyframe)
         val middle = LoadingDialogDefaults.shortestArcKeyframe
         val trim: Float

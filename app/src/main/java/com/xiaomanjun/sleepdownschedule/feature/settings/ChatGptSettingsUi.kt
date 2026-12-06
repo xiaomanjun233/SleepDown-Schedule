@@ -87,12 +87,12 @@ internal fun ChatGptSettingsPanel(
         GlassPreferenceSection("ChatGPT 账号") {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 SettingsInfoRow(
-                    title = if (signedIn) account.email ?: account.displayName ?: "ChatGPT" else "使用你的 ChatGPT 套餐",
+                    title = if (signedIn) account.email ?: account.displayName ?: "ChatGPT" else "连接 ChatGPT 账号",
                     body = when {
                         auth.isSigningIn -> auth.loginStage.label
                         planEnabled -> "已授权用于 AI 对话、AI 助理和课表识别。"
-                        signedIn -> "账号已登录，请授权使用 ChatGPT 套餐后继续。"
-                        else -> "登录后使用套餐内的 AI 用量，无需填写 API Key。"
+                        signedIn -> "账号已登录，请完成授权以启用服务。"
+                        else -> "登录后直接使用账号订阅额度，无需配置 API Key。"
                     },
                     badgeText = when {
                         auth.isSigningIn -> "登录中"
@@ -105,7 +105,11 @@ internal fun ChatGptSettingsPanel(
                     Column(Modifier.fillMaxWidth().padding(settingsPreferencePadding()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingsActionButton(
-                            label = if (auth.isSigningIn) "取消登录" else "使用 ChatGPT 继续",
+                            label = when {
+                                auth.isSigningIn -> "取消登录"
+                                signedIn -> "授权访问"
+                                else -> "登录 ChatGPT"
+                            },
                             backdrop = backdrop,
                             modifier = Modifier.fillMaxWidth(), enabled = !signingOut,
                             monochrome = auth.isSigningIn,
@@ -119,7 +123,7 @@ internal fun ChatGptSettingsPanel(
                                 }
                             }
                         )
-                        if (!auth.isSigningIn) Text("将在浏览器安全窗口中完成授权。登录信息仅加密保存在此设备。",
+                        if (!auth.isSigningIn) Text("将跳转系统浏览器完成授权，登录凭据仅加密保存在本地。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -162,7 +166,7 @@ internal fun ChatGptSettingsPanel(
                                 onSelectedIndexChange = { index -> efforts.getOrNull(index)?.let(onReasoningChanged) }
                             )
                         } else {
-                            SettingsInfoRow("思考强度", "当前模型使用默认强度，暂未提供可调档位。")
+                            SettingsInfoRow("思考强度", "当前模型暂不支持调整思考强度，将按默认档位运行。")
                         }
                         SettingsDivider()
                     }
@@ -191,13 +195,13 @@ internal fun ChatGptSettingsPanel(
                             }
                             usage.diagnostic?.let { append(it).append("\n") }
                         }
-                        append("套餐余额和使用限制请在 ChatGPT 官方用量页查看。此处显示最近一次调用状态，无法直接查询套餐剩余额度。")
+                        append("此处仅显示最近一次调用的状态；剩余额度请前往 ChatGPT 官网查看。")
                     },
                     badgeText = if (planEnabled && usage.limitReached) "用量受限" else null
                 )
                 SettingsDivider()
                 SettingsNavigationRow(
-                    title = "管理用量", subtitle = "打开 ChatGPT 用量设置",
+                    title = "管理用量", subtitle = "前往 ChatGPT 官网查看账户用量",
                     onClick = {
                         try { ChatGptBrowser.open(context, "https://chatgpt.com/settings/usage") }
                         catch (error: ChatGptAuthException) { actionMessage = error.message }

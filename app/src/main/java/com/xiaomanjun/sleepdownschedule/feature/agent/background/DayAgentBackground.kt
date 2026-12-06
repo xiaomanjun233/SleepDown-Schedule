@@ -71,7 +71,7 @@ internal object DayAgentRunCoordinator {
         val entry = entry(scheduleId, date)
         return synchronized(entry) {
             if (!entry.state.value.running) return@synchronized false
-            if (input.text.isBlank() || input.text.length > 6_000) return@synchronized false
+            if ((input.text.isBlank() && input.allImages.isEmpty()) || input.text.length > 6_000) return@synchronized false
             entry.mailbox.trySubmit(input, mode) != null
         }
     }
@@ -129,6 +129,28 @@ internal object DayAgentRunCoordinator {
                 while (true) {
                 val interaction = com.xiaomanjun.sleepdownschedule.feature.importing.AiImportInteraction(currentInput.text)
                 interaction.mailbox = entry.mailbox
+                interaction.onTransportPhase = phaseCallback@{ phase ->
+                    if (entry.generation != generation) return@phaseCallback
+                    val label = when (phase) {
+                        com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHttpPhase.BODY_WRITE_START ->
+                            if (currentInput.allImages.isNotEmpty()) "正在上传图片" else "正在发送请求"
+                        com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHttpPhase.BODY_WRITE_END ->
+                            "已发送，等待模型响应"
+                        com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHttpPhase.FIRST_EVENT,
+                        com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHttpPhase.BODY_READ_START ->
+                            "正在接收模型回复"
+                        else -> null
+                    } ?: return@phaseCallback
+                    val status = AgentRunStatus(AgentRunStatusIcon.THINKING, label)
+                    entry.state.update { current ->
+                        val statuses = if (current.statuses.lastOrNull()?.icon == AgentRunStatusIcon.THINKING) {
+                            current.statuses.dropLast(1) + status
+                        } else {
+                            current.statuses + status
+                        }
+                        current.copy(statuses = statuses)
+                    }
+                }
                 entry.interaction = interaction
                 entry.state.value = DayAgentBackgroundRunState(running = true,
                     statuses = listOf(AgentRunStatus(AgentRunStatusIcon.THINKING, "正在准备")))

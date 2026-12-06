@@ -83,6 +83,8 @@ import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.CouiSamplingCoordinates
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.rememberCouiMaterialEffect
+import com.itos.coui.effect.rememberCouiMaterialSettings
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.menu.LocalCouiMenuBackdrop
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.menu.rememberCouiKawaseBlur
@@ -405,5 +407,59 @@ private fun DialogCard(
             }
         }
     }), content = content)
+    }
+}
+
+/**
+ * Applies the same Fast-Kawase backdrop blur and ColorOS dialog material compositing (`CouiDialogMaterial`)
+ * to a docked surface (such as the onboarding bottom navigation bar), falling back cleanly to [fallbackColor]
+ * when backdrop sampling or API 33+ material rendering is unavailable.
+ */
+@Composable
+fun Modifier.couiDialogMaterialBackground(
+    backdrop: CouiBackdrop?,
+    dark: Boolean,
+    fallbackColor: Color,
+    material: CouiDialogMaterial = CouiDialogDefaults.material(dark),
+): Modifier {
+    val materialSupported = Build.VERSION.SDK_INT >= 33 &&
+        backdrop != null &&
+        LocalCouiMaterialEnabled.current &&
+        rememberCouiMaterialSettings().blur
+    if (!materialSupported || backdrop == null) {
+        return drawBehind { drawRect(fallbackColor) }
+    }
+    backdrop.RetainWhileComposed()
+    val blur = rememberCouiKawaseBlur(backdrop, fallbackColor, material.blurRadius)
+    val materialEffect = rememberCouiMaterialEffect(
+        mix = material.mix,
+        blend = material.blend,
+        blendMode = material.blendMode,
+        rgbMix = true,
+        slightDither = material.blurRadius > 0,
+        themeTint = Color.Transparent,
+    )
+    val composeMaterialEffect = remember(materialEffect) { materialEffect.asComposeRenderEffect() }
+    val layer = rememberGraphicsLayer()
+    val recordingDensity = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val samplingCoordinates = remember { CouiSamplingCoordinates() }
+    return onGloballyPositioned(samplingCoordinates::update).drawBehind {
+        val target = samplingCoordinates.coordinates
+        if (blur != null && target != null && target.isAttached && size.width > 0f && size.height > 0f) {
+            layer.renderEffect = composeMaterialEffect
+            layer.record(
+                recordingDensity,
+                layoutDirection,
+                IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
+            ) {
+                trace("COUI DialogBar.recordKawase") {
+                    blur.draw(this, target, sampleScale = 1f, translation = Offset.Zero, dimAmount = 0f)
+                }
+            }
+            drawLayer(layer)
+        } else {
+            drawRect(fallbackColor)
+        }
     }
 }

@@ -1,12 +1,14 @@
 package com.xiaomanjun.sleepdownschedule
 
 import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.ui.geometry.Rect
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.homePersonalizationTrajectoryGeometry
-import com.xiaomanjun.sleepdownschedule.transition.legacy.PageMorphStyle
 import com.xiaomanjun.sleepdownschedule.transition.legacy.SharedViewFallbackMotion
 import com.xiaomanjun.sleepdownschedule.transition.legacy.floatingAddReturnGeometry
+import com.xiaomanjun.sleepdownschedule.transition.legacy.floatingAddArtworkAlpha
+import com.xiaomanjun.sleepdownschedule.transition.legacy.floatingAddPageAlpha
+import com.xiaomanjun.sleepdownschedule.transition.legacy.seamlessPageTravel
 import com.xiaomanjun.sleepdownschedule.transition.legacy.sharedViewGeometry
 import com.xiaomanjun.sleepdownschedule.transition.legacy.sharedViewRect
 import org.junit.Assert.assertEquals
@@ -15,58 +17,88 @@ import org.junit.Test
 
 class TransitionFallbackMotionTest {
     @Test
-    fun floatingAddUsesThePersonalizationCurvesWithABoundedRise() {
+    fun floatingAddKeepsItsColorAndIconWhileTheShellIsAlreadyLargerThanTheButton() {
         val source = Rect(300f, 710f, 356f, 766f)
         val page = Rect(0f, 0f, 384f, 800f)
-        val motion = SharedViewFallbackMotion(PageMorphStyle.FloatingAdd)
-        val open = TargetBasedAnimation(motion.open, Float.VectorConverter, 0f, 1f)
-        fun at(progress: Float) = sharedViewGeometry(source, page, 28f, 32f, progress, progress, PageMorphStyle.FloatingAdd)
+        val expandedButton = sharedViewRect(source, page, .16f, .16f)
+        assertTrue(expandedButton.width > source.width && expandedButton.height > expandedButton.width)
+        assertEquals(0f, floatingAddPageAlpha(.16f), 0f)
+        assertEquals(0f, floatingAddArtworkAlpha(.16f), 0f)
+        assertTrue(floatingAddPageAlpha(.29f) in 0.4f..0.6f)
+        assertEquals(1f, floatingAddPageAlpha(.42f), .0001f)
+        assertEquals(1f, floatingAddArtworkAlpha(0f), 0f)
+    }
 
+    @Test
+    fun openAndCloseApproachTheirEndpointsWithoutOvershooting() {
+        val source = Rect(300f, 710f, 356f, 766f)
+        val page = Rect(0f, 0f, 384f, 800f)
+        val open = TargetBasedAnimation(SharedViewFallbackMotion.open, Float.VectorConverter, 0f, 1f)
+        val close = TargetBasedAnimation(SharedViewFallbackMotion.close, Float.VectorConverter, 1f, 0f)
+        for (step in 0..100) {
+            assertTrue(open.getValueFromNanos(open.durationNanos * step / 100) in 0f..1f)
+            assertTrue(close.getValueFromNanos(close.durationNanos * step / 100) in 0f..1f)
+        }
+        val openEnd = open.getValueFromNanos(open.durationNanos)
+        val closeEnd = close.getValueFromNanos(close.durationNanos)
+        assertEquals(page, sharedViewRect(source, page, openEnd, openEnd))
+        assertEquals(source, sharedViewRect(source, page, closeEnd, closeEnd))
+    }
+
+    @Test
+    fun edgeSourcesMoveTowardTheCenterWhileTheShellExpands() {
+        val page = Rect(0f, 0f, 384f, 800f)
+        val top = Rect(300f, 10f, 356f, 66f)
+        val bottom = Rect(300f, 734f, 356f, 790f)
+        val middle = Rect(300f, 372f, 356f, 428f)
+        for (source in listOf(top, bottom, middle)) {
+            fun at(progress: Float) = sharedViewRect(source, page, progress, seamlessPageTravel(source, page, progress))
+
+            assertEquals(source, at(0f))
+            assertEquals(page, at(1f))
+            val simultaneous = sharedViewRect(source, page, .2f, .2f)
+            assertEquals(simultaneous.height, at(.2f).height, 0.0001f)
+            if (source == top) assertTrue(at(.2f).center.y > simultaneous.center.y)
+            if (source == bottom) assertTrue(at(.2f).center.y < simultaneous.center.y)
+            if (source == middle) assertEquals(simultaneous, at(.2f))
+        }
+    }
+
+    @Test
+    fun openingUsesTheSeamlessContainerCurveForPositionAndSize() {
+        val source = Rect(300f, 710f, 356f, 766f)
+        val page = Rect(0f, 0f, 384f, 800f)
+        val motion = SharedViewFallbackMotion
+        val open = TargetBasedAnimation(motion.open, Float.VectorConverter, 0f, 1f)
+        val reference = CubicBezierEasing(0.30f, 0f, 0.10f, 1f)
+        fun at(progress: Float) = sharedViewGeometry(source, page, 28f, 32f, progress, progress)
+
+        assertEquals(400_000_000L, open.durationNanos)
         assertEquals(source, at(open.getValueFromNanos(0)).rect)
-        val lifted = at(open.getValueFromNanos(16_000_000L))
-        assertTrue(lifted.rect.width > source.width && lifted.rect.width < source.width + 2f)
-        assertTrue(lifted.rect.center.y in (source.center.y - 16f)..(source.center.y - 7f))
-        assertEquals(1f, lifted.sourceAlpha, 0f)
-        for (progress in listOf(.08f, .17f, .32f, .55f, .82f)) {
-            val panel = homePersonalizationTrajectoryGeometry(source, page, progress, 32f)
-            val floating = at(progress)
-            assertEquals(panel.pathProgress, floating.pathProgress, .0001f)
-            assertEquals(panel.expansionProgress, floating.expansionProgress, .0001f)
-            assertEquals(panel.rect.width, floating.rect.width, .001f)
-            val centerAfterExpansion = sharedViewRect(source, page, floating.expansionProgress, floating.expansionProgress).center.y
-            assertTrue(floating.rect.center.y in (centerAfterExpansion - source.height)..centerAfterExpansion)
-            assertEquals(1f, floating.sourceAlpha + floating.contentAlpha, .0001f)
+        for (time in listOf(18L, 54L, 150L, 280L, 380L)) {
+            val progress = reference.transform(time / 400f)
+            assertEquals(progress, open.getValueFromNanos(time * 1_000_000L), .0001f)
+            assertEquals(sharedViewRect(source, page, progress, progress), at(progress).rect)
         }
         assertEquals(page, at(open.getValueFromNanos(open.durationNanos)).rect)
     }
 
     @Test
-    fun floatingAddUsesTheOrdinaryButtonReturnFromTheVisibleFrame() {
+    fun floatingAddReturnsFromTheVisibleFrameAfterAnInterruption() {
         val anchor = Rect(300f, 710f, 356f, 766f)
         val page = Rect(0f, 0f, 384f, 800f)
-        val motion = SharedViewFallbackMotion(PageMorphStyle.FloatingAdd)
-        val button = SharedViewFallbackMotion(PageMorphStyle.Button)
+        val motion = SharedViewFallbackMotion
         val close = TargetBasedAnimation(motion.close, Float.VectorConverter, 1f, 0f)
-        val vertical = TargetBasedAnimation(motion.closeVertical, Float.VectorConverter, 1f, 0f)
-        val buttonClose = TargetBasedAnimation(button.close, Float.VectorConverter, 1f, 0f)
-        val buttonVertical = TargetBasedAnimation(button.closeVertical, Float.VectorConverter, 1f, 0f)
-        assertEquals(buttonClose.durationNanos, close.durationNanos)
-        assertEquals(buttonVertical.durationNanos, vertical.durationNanos)
-        for (frame in 0..15) {
-            val time = close.durationNanos * frame / 15L
-            assertEquals(buttonClose.getValueFromNanos(time), close.getValueFromNanos(time), .0001f)
-            assertEquals(buttonVertical.getValueFromNanos(time), vertical.getValueFromNanos(time), .0001f)
-        }
 
         for (openingProgress in listOf(.30f, 1f)) {
-            val start = sharedViewGeometry(anchor, page, 28f, 32f, openingProgress, openingProgress,
-                PageMorphStyle.FloatingAdd)
-            fun at(time: Long) = floatingAddReturnGeometry(anchor, 28f, start, close.getValueFromNanos(time),
-                vertical.getValueFromNanos(time))
+            val start = sharedViewGeometry(anchor, page, 28f, 32f, openingProgress, openingProgress)
+            fun at(time: Long) = close.getValueFromNanos(time).let { progress ->
+                floatingAddReturnGeometry(anchor, 28f, start, progress, progress)
+            }
             assertEquals(start, at(0L))
             val moving = at(100_000_000L)
             assertEquals(sharedViewRect(anchor, start.rect, close.getValueFromNanos(100_000_000L),
-                vertical.getValueFromNanos(100_000_000L)), moving.rect)
+                close.getValueFromNanos(100_000_000L)), moving.rect)
             assertTrue(moving.rect.width > anchor.width)
             assertTrue(moving.rect.center.y < anchor.center.y)
             assertEquals(anchor, at(close.durationNanos).rect)
@@ -75,18 +107,16 @@ class TransitionFallbackMotionTest {
     }
 
     @Test
-    fun buttonReturnsToTheExactAnchorWithSeparateSizeAndPositionCurves() {
-        val motion = SharedViewFallbackMotion(PageMorphStyle.Button)
+    fun closeUsesTheSeamlessReturnCurveAndLandsOnTheExactAnchor() {
+        val motion = SharedViewFallbackMotion
         val close = TargetBasedAnimation(motion.close, Float.VectorConverter, 1f, 0f)
-        val vertical = TargetBasedAnimation(motion.closeVertical, Float.VectorConverter, 1f, 0f)
+        val reference = CubicBezierEasing(0.28f, 0.08f, 0.20f, 1f)
         val source = Rect(300f, 710f, 356f, 766f)
         val page = Rect(0f, 0f, 384f, 800f)
-        fun boundsAt(time: Long) = sharedViewRect(source, page, close.getValueFromNanos(time), vertical.getValueFromNanos(time))
+        fun boundsAt(time: Long) = close.getValueFromNanos(time).let { sharedViewRect(source, page, it, it) }
+        assertEquals(333_000_000L, close.durationNanos)
         assertEquals(page, boundsAt(0))
-        val moving = boundsAt(100_000_000L)
-        assertTrue(moving.width in source.width..page.width)
-        assertTrue(moving.center.y < sharedViewRect(source, page, close.getValueFromNanos(100_000_000L),
-            close.getValueFromNanos(100_000_000L)).center.y)
+        assertEquals(1f - reference.transform(100f / 333f), close.getValueFromNanos(100_000_000L), .0001f)
         assertEquals(source, boundsAt(close.durationNanos))
     }
 
@@ -94,11 +124,13 @@ class TransitionFallbackMotionTest {
     fun openingKeepsAnOpaqueSurfaceWhileSourceAndPageContentCrossOver() {
         val source = Rect(100f, 712f, 284f, 768f)
         val page = Rect(0f, 0f, 384f, 800f)
-        fun at(fraction: Float) = sharedViewGeometry(source, page, 28f, 32f, fraction, fraction, PageMorphStyle.Welcome)
+        fun at(fraction: Float) = sharedViewGeometry(source, page, 28f, 32f, fraction, fraction)
         assertEquals(source, at(0f).rect)
         assertEquals(0f, at(0f).contentAlpha)
         assertTrue(at(0.20f).sourceAlpha > 0f && at(0.20f).contentAlpha > 0f)
         assertEquals(1f, at(0.20f).surfaceAlpha)
+        assertEquals(1f, at(0.24f).contentAlpha, .0001f)
+        assertEquals(0f, at(0.25f).sourceAlpha, .0001f)
         assertEquals(page, at(1f).rect)
         assertEquals(1f, at(1f).contentAlpha)
     }

@@ -92,9 +92,9 @@ fun CollapsingTopAppBar(
         bottomExtension = if (hasSearchBar) CouiCollapsingAppBarDefaults.searchBlurExtension
             else CouiCollapsingAppBarDefaults.titleOnlyBlurExtension,
         gradientSpeed = CouiTopAppBarDefaults.systemGradientSpeed, gradientColor = backgroundColor, dark = dark,
-        // 正文直接跟随已接受的滚动，标题保留弹簧跟随；模糊不能等标题追上后才补亮。
-        backgroundAlpha = if (!hasSearchBar || searchActive) 1f else
-            (state.contentOffsetPx / (30 * density.density)).coerceIn(0f, 1f),
+        // 正文直接跟随已接受的滚动，标题保留弹簧跟随；搜索退场时与页面进度取大以连续淡出，避免解锁瞬间跳变。
+        backgroundAlpha = if (!hasSearchBar) 1f else
+            maxOf((state.contentOffsetPx / (30 * density.density)).coerceIn(0f, 1f), p),
         topExtension = { with(density) { offset.toDp() } }, useCouiBlur = useCouiBlur) {
         Layout(modifier = Modifier.statusBarsPadding(), content = {
             BasicText(title, Modifier.semantics { heading() }.graphicsLayer {

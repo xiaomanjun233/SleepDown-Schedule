@@ -126,7 +126,7 @@ internal fun AiImportBackgroundPermissionTip(
     if (!state.showTip) return
     LiquidAlertDialog(
         title = "建议允许后台运行",
-        message = "AI 教务导入需要几十秒处理课程信息。\n部分手机系统会限制应用后台网络，\n切换后台可能导致导入中断。\n建议开启后台运行权限。",
+        message = "AI 教务导入通常需要几十秒完成处理。为防止切到后台后系统限制网络导致中断，建议允许应用后台运行。",
         actions = listOf(
             LiquidAlertAction(
                 label = "取消",

@@ -77,7 +77,12 @@ internal fun openAiPostConnection(
     }
     setAiAuthHeader(apiKey, authType, model)
     setRequestProperty("Content-Type", contentType)
-    accept?.let { setRequestProperty("Accept", it) }
+    accept?.let {
+        setRequestProperty("Accept", it)
+        if (it.equals("text/event-stream", ignoreCase = true)) {
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+    }
     if (authType == AiAuthType.ChatGptOAuth) ChatGptInferenceSessions.register(this, generation)
     }
 }

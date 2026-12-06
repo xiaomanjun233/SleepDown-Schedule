@@ -123,17 +123,13 @@ internal fun SoftwareUpdateSettingsScreen(
 @Composable
 internal fun SoftwareUpdateMenu(
     backdrop: Backdrop?,
-    onReplayWelcome: () -> Unit,
     onOpenPage: (SettingsPage) -> Unit,
 ) {
-    val highlights = stringResource(R.string.software_update_view_highlights)
     val compact = LocalConfiguration.current.screenWidthDp < 600
     val dark = compact || CouiTheme.isDark
     val openPage by rememberUpdatedState(onOpenPage)
-    val replay by rememberUpdatedState(onReplayWelcome)
-    val actions = remember(highlights) {
+    val actions = remember {
         buildList {
-            add(AddMenuAction(label = highlights) { replay() })
             if (AppDistribution.supportsSelfUpdate) {
                 add(AddMenuAction(label = "自动更新设置") { openPage(SettingsPage.AutoUpdate) })
             }

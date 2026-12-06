@@ -367,7 +367,7 @@ private class CouiGradientRenderer(
     }
 }
 
-private fun gradientKernelRadius(referenceBlurRadiusPx: Float): Int =
+internal fun gradientKernelRadius(referenceBlurRadiusPx: Float): Int =
     ceil((referenceBlurRadiusPx * SigmaScale + 0.5f) * 3f / BlurOffsetPx).toInt()
 
 private fun gradientPadding(kernelRadius: Int): Float = kernelRadius * BlurOffsetPx + 1f
@@ -394,7 +394,7 @@ private const val GradientNoiseShader = """
 """
 
 // libhwui.so: OplusGradientGaussianBlurEffect::make_blur_effect, 保留整数半径、权重和剩余中心权重。
-private fun gradientGaussianShader(kernelRadius: Int, gradientSpeed: Float?, tint: Boolean): String = """
+internal fun gradientGaussianShader(kernelRadius: Int, gradientSpeed: Float?, tint: Boolean): String = """
     const int in_blurRadius = $kernelRadius;
     const float PI = 3.1415926;
     uniform shader child;

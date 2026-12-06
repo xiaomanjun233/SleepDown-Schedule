@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -55,6 +56,9 @@ import kotlin.math.sqrt
 
 internal val LocalCouiClipUpwardOverscroll = staticCompositionLocalOf { false }
 
+// ColorOS 长截图的像素拼接路径用此来源注入触摸，Compose 仍会将其分发为 UserInput。
+private const val COLOR_OS_LONG_SCREENSHOT_TOUCH_SOURCE = 0x10001002
+
 /**
  * Settings COUIRecyclerView 的纵向越界阻尼和回弹；不绘制平台 glow / Compose stretch。
  * 每个滚动容器持有独立实例，传给 verticalScroll 的 overscrollEffect，不能多节点共用。
@@ -71,12 +75,13 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
     private var touched = false
     private var disposed = false
     private var overflowFling = false
+    private var longScreenshotGesture = false
     override val isInProgress: Boolean get() = translation != 0f || physics.running
     internal val drawsAboveViewport: Boolean get() = translation.toInt() < 0
     override val node: DelegatableNode = EdgeNode()
 
     override fun applyToScroll(delta: Offset, source: NestedScrollSource, performScroll: (Offset) -> Offset): Offset {
-        if (disposed) return performScroll(delta)
+        if (disposed || longScreenshotGesture) return performScroll(delta)
         if (source != NestedScrollSource.UserInput) {
             val consumed = performScroll(delta)
             val available = delta.y - consumed.y
@@ -245,8 +250,14 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
             val changes = pointerEvent.changes
             val down = if (!touched) changes.firstOrNull { it.pressed && !it.previousPressed } else null
             if (down != null) {
+                // UP 后的惯性也需要停在内容边界，直到下一次输入才重新判断来源。
+                longScreenshotGesture = pointerEvent.motionEvent?.source == COLOR_OS_LONG_SCREENSHOT_TOUCH_SOURCE
                 touched = true; stop()
+                if (longScreenshotGesture) translation = 0f
                 downTime = down.uptimeMillis
+            }
+            if (!touched && (pointerEvent.type == PointerEventType.Scroll || pointerEvent.type == PointerEventType.PanStart)) {
+                longScreenshotGesture = false
             }
             // Settings 屏蔽 POINTER_DOWN；首次之后仅活动指针抬起才换点击基准，计时不重置。
             val next = down ?: if (changes.any { it.id == activePointer && !it.pressed }) {
@@ -264,7 +275,13 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
             }
         }
         override fun onCancelPointerInput() { finishTouch(cancelled = true) }
-        override fun onDetach() { touched = false; activePointer = null; stop(); translation = 0f }
+        override fun onDetach() {
+            touched = false
+            activePointer = null
+            longScreenshotGesture = false
+            stop()
+            translation = 0f
+        }
     }
 }
 

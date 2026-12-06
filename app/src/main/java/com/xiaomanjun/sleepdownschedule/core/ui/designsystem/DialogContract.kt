@@ -17,6 +17,7 @@ internal data class AlertDialogRequest(
     val visible: Boolean = true,
     val deferDismissUntilHost: Boolean = false,
     val onDismissFinished: (() -> Unit)? = null,
+    val useWindowBackdrop: Boolean = true,
 )
 
 internal val LocalControlDialogSurface = compositionLocalOf { false }

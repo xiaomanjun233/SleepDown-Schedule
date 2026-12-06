@@ -314,7 +314,7 @@ fun PeriodSchemeManagementScreen(
     if (pendingBaselineRestore && current != null && baselineSuggestion != null) {
         LiquidAlertDialog(
             title = "整理基准作息？",
-            message = "将以 ${baselineSuggestion.matchedCourseCount} 门课程共用的 ${baselineSuggestion.periods.size} 节时间作为常规基准作息，并保留其余 ${baselineSuggestion.customCourseCount} 门不同作息课程的自定义时间。",
+            message = "将以 ${baselineSuggestion.matchedCourseCount} 门课程共用的 ${baselineSuggestion.periods.size} 节时间作为常规基准作息，其余 ${baselineSuggestion.customCourseCount} 门课程保持各自的自定义时间。",
             actions = listOf(
                 LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) {
                     if (!busy) pendingBaselineRestore = false

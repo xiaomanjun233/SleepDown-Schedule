@@ -428,7 +428,7 @@ fun homeWallpaperRenderKey(
     config: ScheduleConfigEntity,
     useDarkDefaultWallpaper: Boolean
 ): String {
-    val sourceKey = "${config.wallpaperUri}|${config.defaultWallpaperStyle}|$useDarkDefaultWallpaper"
+    val sourceKey = "${config.wallpaperUri.orEmpty()}|$useDarkDefaultWallpaper"
     return "$sourceKey|blur=${bucketWallpaperBlur(config.wallpaperBlur)}"
 }
 
@@ -437,14 +437,13 @@ fun rememberHomeWallpaperImages(config: ScheduleConfigEntity): State<HomeWallpap
     val context = LocalContext.current.applicationContext
     val useDarkDefaultWallpaper = appUsesDarkTheme(config)
     val blurBucket = bucketWallpaperBlur(config.wallpaperBlur)
-    val sourceKey = remember(config.wallpaperUri, config.defaultWallpaperStyle, useDarkDefaultWallpaper) {
-        "${config.wallpaperUri}|${config.defaultWallpaperStyle}|$useDarkDefaultWallpaper"
+    val sourceKey = remember(config.wallpaperUri, useDarkDefaultWallpaper) {
+        "${config.wallpaperUri.orEmpty()}|$useDarkDefaultWallpaper"
     }
     val renderKey = remember(sourceKey, blurBucket) {
         homeWallpaperRenderKey(config, useDarkDefaultWallpaper)
     }
-    val explicitNoWallpaper = config.wallpaperUri.isNullOrBlank() &&
-        config.defaultWallpaperStyle == DefaultWallpaperStyle.NONE
+    val explicitNoWallpaper = config.wallpaperUri.isNullOrBlank()
     // Keep the last rendered image while only the blur bucket is changing.  Keying
     // this state by renderKey used to replace it with an empty bitmap for one frame,
     // which was visible as a flash whenever the blur slider crossed an integer.

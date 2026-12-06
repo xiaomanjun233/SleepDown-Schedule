@@ -1,7 +1,10 @@
 package com.itos.coui.effect
 
 // PJZ110 libhwui OplusMaterialEffectMetaBallShader: setCornerParams 对应 cornerType=4。
-internal fun couiFloatingShader(hasThirdBall: Boolean): String = buildString {
+internal fun couiFloatingShader(hasThirdBall: Boolean): String =
+    if (hasThirdBall) FloatingThreeBallShaderSource else FloatingTwoBallShaderSource
+
+private fun buildCouiFloatingShader(hasThirdBall: Boolean): String = buildString {
     // Both siblings submit the same program. A uniform selects the material slot without
     // forcing HWUI to link a separate fragment program when the second capsule first appears.
     append("#version 300\nuniform int MATERIAL_INDEX;\n", CouiMaterialShaderFunctions, FloatingBaseUniforms,
@@ -18,14 +21,22 @@ internal fun couiFloatingShader(hasThirdBall: Boolean): String = buildString {
 }
 
 // BaseShader 的非融球 cornerType=4 分支, 不声明关联主体或计算 pair。
-internal fun couiFloatingStandaloneShader(): String = "#version 300\n" + CouiMaterialShaderFunctions +
-    FloatingBaseUniforms + "uniform float u_baseShapeCtxArray[12];\n" + FloatingLightingUniforms +
-    FloatingShapeFunctions + FloatingLightingFunctions + FloatingRect + FloatingStandaloneRect +
-    "return rectData;}" + FloatingStandaloneMain
+internal fun couiFloatingStandaloneShader(): String = FloatingStandaloneShaderSource
 
-// 只复用浮动组件的表面光效, 不接入采样、融球、投影或导数抗锯齿。
-internal fun couiFloatingContourShader(): String = CouiMaterialShaderFunctions + FloatingLightingUniforms + FloatingShapeFunctions +
-    FloatingLightingFunctions + FloatingContourMain
+internal fun couiFloatingContourShader(): String = FloatingContourShaderSource
+
+private val FloatingTwoBallShaderSource by lazy { buildCouiFloatingShader(hasThirdBall = false) }
+private val FloatingThreeBallShaderSource by lazy { buildCouiFloatingShader(hasThirdBall = true) }
+private val FloatingStandaloneShaderSource by lazy {
+    "#version 300\n" + CouiMaterialShaderFunctions +
+        FloatingBaseUniforms + "uniform float u_baseShapeCtxArray[12];\n" + FloatingLightingUniforms +
+        FloatingShapeFunctions + FloatingLightingFunctions + FloatingRect + FloatingStandaloneRect +
+        "return rectData;}" + FloatingStandaloneMain
+}
+private val FloatingContourShaderSource by lazy {
+    CouiMaterialShaderFunctions + FloatingLightingUniforms + FloatingShapeFunctions +
+        FloatingLightingFunctions + FloatingContourMain
+}
 
 private const val FloatingBaseUniforms = """
 uniform shader u_originShader;

@@ -11,14 +11,38 @@ import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
+private data class CouiTypefaceKey(val family: String, val weight: Int)
+
+private val couiTypefaceCache = ConcurrentHashMap<CouiTypefaceKey, Typeface>()
+private val couiFontFamilyCache = ConcurrentHashMap<CouiTypefaceKey, FontFamily>()
+
 internal fun couiWeightedTypeface(family: String, weight: Int): Typeface {
-    val base = Typeface.create(family, Typeface.NORMAL)
-    return when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> Typeface.create(base, weight, false)
-        weight >= 600 -> Typeface.create(base, Typeface.BOLD)
-        else -> base
+    val key = CouiTypefaceKey(family, weight)
+    return couiTypefaceCache.getOrPut(key) {
+        val base = Typeface.create(family, Typeface.NORMAL)
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> Typeface.create(base, weight, false)
+            weight >= 600 -> Typeface.create(base, Typeface.BOLD)
+            else -> base
+        }
+    }
+}
+
+private fun cachedFontFamily(family: String, weight: Int, typeface: Typeface): FontFamily =
+    couiFontFamilyCache.getOrPut(CouiTypefaceKey(family, weight)) { FontFamily(typeface) }
+
+internal fun warmCouiTypefaces() {
+    listOf(
+        "sans-serif" to 400,
+        "sans-serif-medium" to 500,
+        "sans-serif-medium" to 550,
+        "sans-serif-semibold" to 700,
+    ).forEach { (family, weight) ->
+        val typeface = couiWeightedTypeface(family, weight)
+        cachedFontFamily(family, weight, typeface)
     }
 }
 
@@ -29,7 +53,10 @@ internal fun couiTextStyle(typeface: Typeface, weight: Int, pixels: Float, lineS
     val base = metrics.descent - metrics.ascent
     // lineSpacingMultiplier 作用于 ascent/descent；额外间距在行下方，末行不加。
     val height = base + (base * (lineSpacing - 1f)).roundToInt()
-    return TextStyle(fontFamily = FontFamily(typeface), fontWeight = FontWeight(weight), fontSynthesis = FontSynthesis.None,
+    val resolvedFamily = couiTypefaceCache.entries.firstOrNull { it.value === typeface }?.key?.let {
+        cachedFontFamily(it.family, it.weight, typeface)
+    } ?: FontFamily(typeface)
+    return TextStyle(fontFamily = resolvedFamily, fontWeight = FontWeight(weight), fontSynthesis = FontSynthesis.None,
         fontSize = with(density) { pixels.toSp() }, lineHeight = with(density) { height.toFloat().toSp() },
         platformStyle = PlatformTextStyle(includeFontPadding = includeFontPadding),
         lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Top,

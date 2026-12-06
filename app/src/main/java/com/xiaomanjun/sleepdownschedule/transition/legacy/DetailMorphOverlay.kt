@@ -4,15 +4,10 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -24,19 +19,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -48,25 +45,13 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-
-val DetailOpenEasing = Easing { fraction ->
-    val inverse = 1f - fraction
-    1f - inverse * inverse * inverse * inverse
-}
-
-val DetailExitEasing = Easing { fraction ->
-    1f - (1f - fraction) *
-        (1f - fraction) *
-        (1f - fraction)
-}
+import kotlinx.coroutines.withContext
 
 val BackgroundOpenEasing = CubicBezierEasing(0.3f, 0.72f, 0.2f, 1.0f)
 val BackgroundExitEasing = CubicBezierEasing(0.3f, 0.65f, 0.35f, 1.0f)
 
-const val DETAIL_OPEN_DURATION = 520
-const val DETAIL_SYSTEM_BACK_DURATION = 370
-const val DETAIL_TOOLBAR_BACK_DURATION = 400
 const val BACKGROUND_OPEN_DURATION = 520
 const val BACKGROUND_EXIT_DURATION = 370
 private const val DETAIL_MOTION_BLUR_MAX_DP = 8f
@@ -146,11 +131,12 @@ fun DetailScheduleMorphOverlay(
     val density = LocalDensity.current
     val morphProgress = remember(request) { Animatable(0f) }
     val backgroundScale = remember(request) { Animatable(1f) }
-    val closing = remember(request) { androidx.compose.runtime.mutableStateOf(false) }
+    var blurredBackground by remember(request) { mutableStateOf<Bitmap?>(null) }
+    val closing = remember(request) { mutableStateOf(false) }
     var exitCommitRequest by remember(request) { mutableIntStateOf(0) }
-    var exitUsesToolbarDuration by remember(request) { mutableStateOf(false) }
+    val motion = SharedViewFallbackMotion
 
-    fun close(useToolbarDuration: Boolean) {
+    fun close() {
         if (closing.value) return
         closing.value = true
         onMorphStateChange(DetailMorphState.Closing)
@@ -159,23 +145,13 @@ fun DetailScheduleMorphOverlay(
                 launch {
                     backgroundScale.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = BACKGROUND_EXIT_DURATION,
-                            easing = BackgroundExitEasing
-                        )
+                        animationSpec = motion.backgroundClose
                     )
                 }
                 launch {
                     morphProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(
-                            durationMillis = if (useToolbarDuration) {
-                                DETAIL_TOOLBAR_BACK_DURATION
-                            } else {
-                                DETAIL_SYSTEM_BACK_DURATION
-                            },
-                            easing = DetailExitEasing
-                        )
+                        animationSpec = motion.close
                     )
                 }
             }
@@ -184,7 +160,6 @@ fun DetailScheduleMorphOverlay(
     }
 
     BackHandler(enabled = !closing.value) {
-        exitUsesToolbarDuration = false
         exitCommitRequest++
     }
 
@@ -194,23 +169,19 @@ fun DetailScheduleMorphOverlay(
         // Creating the backdrop-heavy page after p > 0.1 caused a large mid-animation frame.
         withFrameNanos { }
         withFrameNanos { }
+        blurredBackground = withContext(Dispatchers.Default) { blurSeamlessBackdrop(request.backgroundSnapshot) }
+        if (closing.value) return@LaunchedEffect
         coroutineScope {
             launch {
                 backgroundScale.animateTo(
-                    targetValue = 0.92f,
-                    animationSpec = tween(
-                        durationMillis = BACKGROUND_OPEN_DURATION,
-                        easing = BackgroundOpenEasing
-                    )
+                    targetValue = 1.08f,
+                    animationSpec = motion.backgroundOpen
                 )
             }
             launch {
                 morphProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = DETAIL_OPEN_DURATION,
-                        easing = DetailOpenEasing
-                    )
+                    animationSpec = motion.open
                 )
             }
         }
@@ -221,32 +192,31 @@ fun DetailScheduleMorphOverlay(
         val screenWidth = with(density) { maxWidth.toPx() }
         val screenHeight = with(density) { maxHeight.toPx() }
         val source = request.sourceBounds
-        val initialContainerScale = (source.width / screenWidth).coerceAtLeast(0.001f)
-        val sourceSnapshotCorner = (
-            source.height / 2f / initialContainerScale / density.density
-            ).dp
+        val pageColor = MaterialTheme.colorScheme.background
+        val sourceColor = remember(request.sourceCardSnapshot, pageColor) {
+            Color(transitionBottomSurfaceColor(request.sourceCardSnapshot, pageColor.toArgb()))
+        }
+        val sourcePixels = remember(request.sourceCardSnapshot, source, density.density) {
+            SeamlessSourcePixels(request.sourceCardSnapshot, source, source.height / 2f, density.density)
+        }
         val morphValues = remember(request, screenWidth, screenHeight) {
+            val viewport = Rect(0f, 0f, screenWidth, screenHeight)
             derivedStateOf {
-                val p = morphProgress.value
+                val progress = morphProgress.value
+                val p = progress.coerceIn(0f, 1f)
                 val backgroundAlpha = (p * 0.5f).coerceIn(0f, 0.5f)
-                val sourceSnapshotAlpha = (1f - p * 3f).coerceIn(0f, 1f)
-                val contentAlpha = ((p - 0.1f) / 0.5f).coerceIn(0f, 1f)
-                val initialScale = source.width / screenWidth
-                val scale = initialScale + (1f - initialScale) * p
-                val sourceCenterX = source.left + source.width / 2f
-                val screenCenterX = screenWidth / 2f
-                val translationX = (sourceCenterX - screenCenterX) * (1f - p)
-                val translationY = source.top * (1f - p)
-                val clipBottom = source.height + 20f +
-                    (screenHeight - source.height - 20f) * p
+                val sourceSnapshotAlpha = if (p < 0.25f) 1f else 0f
+                val contentAlpha = seamlessDestinationAlpha(p)
+                val rect = sharedViewRect(source, viewport, progress, seamlessPageTravel(source, viewport, p))
+                val scale = (rect.width / screenWidth).coerceAtLeast(0.001f)
                 DetailMorphValues(
                     backgroundAlpha = backgroundAlpha,
                     sourceSnapshotAlpha = sourceSnapshotAlpha,
                     contentAlpha = contentAlpha,
-                    translationX = translationX,
-                    translationY = translationY,
+                    translationX = rect.center.x - viewport.center.x,
+                    translationY = rect.top,
                     scale = scale,
-                    clipBottom = clipBottom,
+                    clipBottom = rect.height / scale,
                     progress = p
                 )
             }
@@ -257,8 +227,8 @@ fun DetailScheduleMorphOverlay(
         val showSourceSnapshot by remember(morphValues) {
             derivedStateOf { morphValues.value.sourceSnapshotAlpha > 0f }
         }
-        val morphStillAnimating by remember(morphValues) {
-            derivedStateOf { morphValues.value.progress < 0.999f }
+        val morphStillAnimating by remember(morphValues, morphProgress) {
+            derivedStateOf { morphProgress.isRunning || morphValues.value.progress < 0.999f }
         }
         val animatedClipShape = remember(request, screenWidth, morphValues) {
             DetailMorphClipShape(
@@ -269,30 +239,7 @@ fun DetailScheduleMorphOverlay(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    // Read the Animatable here so each frame only invalidates this layer;
-                    // the blur radius shares the same deferred read instead of being
-                    // recomputed in composition every frame.
-                    val bgScale = backgroundScale.value
-                    scaleX = bgScale
-                    scaleY = bgScale
-                    shape = RoundedRectangle(20.dp)
-                    clip = bgScale < 0.999f
-                    val blurProgress = ((1f - bgScale) / (1f - 0.92f)).coerceIn(0f, 1f)
-                    val blurPx = (blurProgress * 6f).coerceIn(0f, 6f) * density.density
-                    renderEffect = platformBlurRenderEffect(blurPx)
-                }
-        ) {
-            Image(
-                bitmap = request.backgroundSnapshot.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        SeamlessPageBackdrop(request.backgroundSnapshot, blurredBackground, { backgroundScale.value }, Modifier.fillMaxSize())
 
         Box(
             Modifier
@@ -325,23 +272,13 @@ fun DetailScheduleMorphOverlay(
                     renderEffect = platformBlurRenderEffect(
                         detailMotionBlurRadiusDp(values.progress) * density.density
                     )
+                }.drawBehind {
+                    drawRect(lerp(sourceColor, pageColor, seamlessSurfaceMix(values.progress)))
+                    if (showSourceSnapshot) {
+                        drawIntoCanvas { sourcePixels.draw(it.nativeCanvas, Rect(Offset.Zero, Size(size.width, values.clipBottom))) }
+                    }
                 }
         ) {
-            if (showSourceSnapshot) {
-                Image(
-                    bitmap = request.sourceCardSnapshot.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            shape = RoundedRectangle(sourceSnapshotCorner)
-                            clip = true
-                        }
-                        .graphicsLayer { alpha = values.sourceSnapshotAlpha },
-                    contentScale = ContentScale.FillWidth
-                )
-            }
             Box(
                 Modifier
                     .fillMaxSize()
@@ -349,11 +286,8 @@ fun DetailScheduleMorphOverlay(
             ) {
                 content(
                     exitCommitRequest,
-                    {
-                        exitUsesToolbarDuration = true
-                        exitCommitRequest++
-                    },
-                    { saved -> if (saved) close(useToolbarDuration = exitUsesToolbarDuration) }
+                    { exitCommitRequest++ },
+                    { saved -> if (saved) close() }
                 )
             }
         }

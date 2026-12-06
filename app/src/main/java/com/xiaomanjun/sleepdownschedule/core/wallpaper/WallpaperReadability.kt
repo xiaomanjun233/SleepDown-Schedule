@@ -69,7 +69,7 @@ internal fun sampleVisibleWallpaperColors(
 }
 
 internal fun ScheduleConfigEntity.hasAnyWallpaper(): Boolean {
-    return !wallpaperUri.isNullOrBlank() || defaultWallpaperStyle == DefaultWallpaperStyle.KANBAN
+    return !wallpaperUri.isNullOrBlank()
 }
 
 internal fun homeFlatBackgroundColor(dark: Boolean): ComposeColor =

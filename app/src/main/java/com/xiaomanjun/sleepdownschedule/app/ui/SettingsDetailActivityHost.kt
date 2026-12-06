@@ -76,6 +76,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.AiImportSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.AutoRefreshScheduleSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.DayAgentSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.GeneralSettingsScreen
+import com.xiaomanjun.sleepdownschedule.feature.settings.GlowMaterialsSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.PeriodSchemeManagementScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.TimeSlotCourseManagementScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.TimeSlotCourseEditorScreen
@@ -304,9 +305,6 @@ open class SettingsDetailActivityHost : ComponentActivity() {
                         } else if (section == SettingsPage.SoftwareUpdate) {
                             SoftwareUpdateMenu(
                                 topBackdrop,
-                                onReplayWelcome = {
-                                    com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeEntry.replay(this@SettingsDetailActivityHost)
-                                },
                                 onOpenPage = ::openSettingsPage,
                             )
                         }
@@ -324,12 +322,24 @@ open class SettingsDetailActivityHost : ComponentActivity() {
                                     Intent(this@SettingsDetailActivityHost, SettingsDetailActivity::class.java)
                                         .putExtra(SettingsDetailPageExtra, SettingsPage.LiquidGlass.name)
                                 )
+                            },
+                            onOpenGlowMaterials = {
+                                ActivityTransitionCoordinator.openImmediate(
+                                    this@SettingsDetailActivityHost,
+                                    TransitionRouteId.SettingsToSettingsDetail,
+                                    Intent(this@SettingsDetailActivityHost, SettingsDetailActivity::class.java)
+                                        .putExtra(SettingsDetailPageExtra, SettingsPage.GlowMaterials.name)
+                                )
                             }
                         )
                         SettingsPage.LiquidGlass -> VisualEffectsSettingsScreen(
                             state = state,
                             backdrop = backdrop,
                             onUpdateBlurScale = viewModel::saveHomeChromeBlurScale
+                        )
+                        SettingsPage.GlowMaterials -> GlowMaterialsSettingsScreen(
+                            state = state,
+                            backdrop = backdrop,
                         )
                         SettingsPage.Widgets -> WidgetCustomizationScreen(
                             state = state,

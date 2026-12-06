@@ -5,6 +5,7 @@ import android.app.Application
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CourseQuietSettings
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CourseQuietWindow
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseQuietWindows
+import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode
@@ -19,6 +20,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -76,6 +78,32 @@ class TimetableReminderSchedulingTest {
                 assertEquals(start, NotificationScheduler.selectImmediateCoursePayload(payloads, start + 60_000, 10)?.startAtMillis())
             }
         }
+    }
+
+    @Test fun tomorrowAlarmKeepsTheFirstCourseAndLocationSeparateInXiaomiIsland() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val course = lesson(2, "高等数学 · 一班", baselineDate).copy(location = "东楼 · A101")
+        val scheduledState = state.copy(
+            config = state.config.copy(notificationMode = NotificationMode.LIVE_UPDATE),
+            courses = listOf(course)
+        )
+        NotificationScheduler.scheduleToday(context, scheduledState, preferences.copy(tomorrowReminderEnabled = true))
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        val alarm = alarms.first {
+            NotificationScheduler.payloadFromIntent(shadowOf(it.operation).savedIntent)
+                ?.muteKey == "tomorrow:$baselineDate"
+        }
+        val payload = checkNotNull(NotificationScheduler.payloadFromIntent(shadowOf(alarm.operation).savedIntent))
+        val status = payload.statusAt(alarm.triggerAtTime)
+        val fields = JSONObject(XiaomiSuperIsland.parameters(payload, status, "明日课程", alarm.triggerAtTime))
+            .getJSONObject("param_v2")
+        val island = fields.getJSONObject("param_island").getJSONObject("bigIslandArea")
+        assertEquals("明天有1门课", island.getJSONObject("imageTextInfoLeft").getJSONObject("textInfo").getString("title"))
+        assertEquals("08:00开始", island.getJSONObject("textInfo").getString("title"))
+        assertEquals("第一节：高等数学 · 一班 · 08:00开始", fields.getJSONObject("baseInfo").getString("content"))
+        assertEquals("地点", fields.getJSONObject("hintInfo").getString("subContent"))
+        assertEquals("东楼 · A101", fields.getJSONObject("hintInfo").getString("subTitle"))
+        assertEquals("记得检查并设置闹钟 · 08:00开始 · 第一节：高等数学 · 一班 · 东楼 · A101", status.detailText)
     }
 
     @Test fun automaticQuietWindowsFollowDateRulesAndTheIndependentScheme() {

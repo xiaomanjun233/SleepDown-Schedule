@@ -54,6 +54,7 @@ internal class AiMaterialWorkspace(
     private val additionalImages = mutableListOf<RenderedPageImage>()
     val pageCount get() = originalPageCount + additionalImages.size
     val hasContent get() = text.isNotBlank() || pageCount > 0 || refresh != null || files.isNotEmpty()
+    val hasReadableText get() = text.isNotBlank() || refresh != null || files.isNotEmpty()
     val canView: Boolean get() = view != null || additionalImages.isNotEmpty() ||
         files.any { it.canView } || supplementalFiles.any { it.canView }
     fun appendImage(image: RenderedPageImage) { require(additionalImages.size < 100); additionalImages += image }

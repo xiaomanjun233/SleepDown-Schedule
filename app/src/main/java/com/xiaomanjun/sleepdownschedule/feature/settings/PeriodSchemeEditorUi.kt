@@ -483,7 +483,7 @@ internal fun PeriodSchemeEditor(
                 if (showExitConfirmation) LiquidAlertDialog(
                     "保存作息调整",
                     saveMessage ?: if (session.draft.topologyOperations.isEmpty()) "要保存这张课表的作息调整吗？"
-                    else "节次结构会同步到本课表各套作息，保存前会检查课程的节次。",
+                    else "增删节次会同步到当前课表的所有作息；若已有课程超出新节数将无法保存。",
                     listOf(
                         LiquidAlertAction("保存", LiquidAlertActionStyle.Primary) { showExitConfirmation = false; leave(true) },
                         LiquidAlertAction("不保存", LiquidAlertActionStyle.Destructive) { showExitConfirmation = false; leave(false) },
@@ -512,7 +512,7 @@ internal fun PeriodSchemeEditor(
                 }
                 deletingBlock?.let { block ->
                     LiquidAlertDialog("移除${block.title}", if (block.isBreak) "后续课程将在当前时段内提前 ${block.minutes} 分钟，节次编号不变。"
-                        else "这套作息的节次编号将连续调整，删除后可从课间下方添加节次。如果课程占用了被删除的节次，保存会被阻止。",
+                        else "移除后后续节次编号会顺次前移；若已有课程占用被删除的节次，请调整后再保存。",
                         listOf(LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = { deletingBlock = null }),
                             LiquidAlertAction("移除", LiquidAlertActionStyle.Destructive, onClick = {
                                 session.let { edit ->

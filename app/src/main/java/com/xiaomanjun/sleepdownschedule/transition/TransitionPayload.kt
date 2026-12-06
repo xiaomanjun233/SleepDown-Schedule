@@ -7,11 +7,18 @@ import android.os.Looper
 import android.view.View
 import android.view.Window
 import androidx.compose.ui.geometry.Rect
+import androidx.core.graphics.ColorUtils
 import com.xiaomanjun.sleepdownschedule.glass.captureGlassWindowRegion
+import com.xiaomanjun.sleepdownschedule.glass.awaitGlassFrameCommit
+import com.xiaomanjun.sleepdownschedule.transition.legacy.SeamlessBackdropFrame
+import com.xiaomanjun.sleepdownschedule.transition.legacy.blurSeamlessBackdrop
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class TransitionAnchorFrame(
     val boundsInWindow: Rect,
@@ -112,6 +119,7 @@ data class TransitionPayload(
     val openingSourceView: View? = null,
     val openingSourceWindow: Window? = null,
     val floatingAddSource: Boolean = false,
+    val legacyBlurredBackground: Bitmap? = null,
 )
 
 /** Only copy the moving button. The live source window supplies the clean underlay. */
@@ -125,6 +133,54 @@ internal suspend fun TransitionPayload.captureLegacyFloatingAdd(activity: Activi
             TransitionAnchorProvider { it.resolve()?.copy(bitmap = bitmap) }
         },
     )
+}
+
+internal suspend fun TransitionPayload.captureCleanFloatingBackdrop(): SeamlessBackdropFrame? {
+    val source = openingSourceView as? LiveTransitionSourceView ?: return null
+    if (!source.hiddenForLegacyMorph) return null
+    val activity = source.context as? Activity ?: return null
+    return withTimeoutOrNull(180L) {
+        val decor = activity.window.decorView
+        if (!decor.awaitGlassFrameCommit()) return@withTimeoutOrNull null
+        val bounds = Rect(0f, 0f, decor.width.toFloat(), decor.height.toFloat())
+        val clear = captureGlassWindowRegion(activity.window, bounds) ?: return@withTimeoutOrNull null
+        withContext(Dispatchers.Default) { SeamlessBackdropFrame(clear, blurSeamlessBackdrop(clear)) }
+    }
+}
+
+internal suspend fun TransitionPayload.prepareSeamlessBackdrop(activity: Activity): TransitionPayload {
+    val anchor = openingAnchor?.takeIf { it.hasBounds } ?: return this
+    val decor = activity.window.decorView
+    val window = Rect(0f, 0f, decor.width.toFloat(), decor.height.toFloat())
+    val captured = if (backgroundBitmap == null && !window.isEmpty) withTimeoutOrNull(180L) {
+        captureGlassWindowRegion(activity.window, window, maxSidePx = 900)
+    } else null
+    val clear = backgroundBitmap ?: captured ?: return this
+    val padding = 8f * decor.resources.displayMetrics.density
+    return withContext(Dispatchers.Default) {
+        if (captured != null) {
+            // Remove the original button from the stationary snapshot so only its shell moves.
+            val scaleX = clear.width / window.width
+            val scaleY = clear.height / window.height
+            val source = anchor.boundsInWindow.inflate(padding)
+            val left = (source.left * scaleX).roundToInt().coerceIn(0, clear.width - 1)
+            val right = (source.right * scaleX).roundToInt().coerceIn(left + 1, clear.width)
+            val top = (source.top * scaleY).roundToInt().coerceIn(0, clear.height - 1)
+            val bottom = (source.bottom * scaleY).roundToInt().coerceIn(top + 1, clear.height)
+            val width = right - left
+            val above = IntArray(width)
+            val below = IntArray(width)
+            val row = IntArray(width)
+            clear.getPixels(above, 0, width, left, (top - 1).coerceAtLeast(0), width, 1)
+            clear.getPixels(below, 0, width, left, bottom.coerceAtMost(clear.height - 1), width, 1)
+            for (y in top until bottom) {
+                val blend = (y - top + 1f) / (bottom - top + 1f)
+                for (x in row.indices) row[x] = ColorUtils.blendARGB(above[x], below[x], blend)
+                clear.setPixels(row, 0, width, left, y, width, 1)
+            }
+        }
+        copy(backgroundBitmap = clear, legacyBlurredBackground = blurSeamlessBackdrop(clear))
+    }
 }
 
 private class CleanupHandle(private val cleanup: () -> Unit) {

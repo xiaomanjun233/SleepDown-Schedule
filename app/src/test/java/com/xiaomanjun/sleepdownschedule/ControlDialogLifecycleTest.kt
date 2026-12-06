@@ -14,6 +14,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CenteredDialogContentTransition
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertOverlay
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
@@ -40,6 +46,38 @@ import com.itos.coui.menu.ProvideCouiMenuBackdrop
 @Config(sdk = [35], application = Application::class)
 class ControlDialogLifecycleTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun startupAlertUsesTheHostAndConfirmsAfterExit() {
+        val shown = mutableStateOf(true)
+        var acknowledged = 0
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize().testTag("startup-root")) {
+                    if (shown.value) {
+                        LiquidAlertOverlay(
+                            title = "公告",
+                            message = "内容",
+                            action = LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
+                                acknowledged++
+                                shown.value = false
+                            },
+                            config = defaultConfig(),
+                            onDismissRequest = { shown.value = false },
+                        )
+                    }
+                }
+            }
+        }
+        val action = compose.onNodeWithText("知道了")
+        action.assert(hasAnyAncestor(hasTestTag("startup-root")))
+        compose.mainClock.autoAdvance = false
+        action.performClick()
+        compose.runOnIdle { assertEquals(0, acknowledged) }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        action.assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, acknowledged) }
+    }
 
     @Test fun nativePickerResizeCanReverseWithoutOvershootingEitherLayout() {
         val expanded = mutableStateOf(false)

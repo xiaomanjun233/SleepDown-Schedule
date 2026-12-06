@@ -58,7 +58,7 @@ class InteractiveHighlight(
     private var runtimeHighlight: RuntimeHighlight? = null
 
     private fun DrawScope.drawHighlightLayer() {
-        if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) return
+        if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) return
         val progress = pressProgressAnimation.value
         if (progress <= 0f) return
         val highlightPosition = exactExternalPosition ?: releasePosition ?: positionAnimation.value
@@ -103,14 +103,14 @@ class InteractiveHighlight(
         }
     }
 
-    val modifier: Modifier get() = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) Modifier else highlightModifier
+    val modifier: Modifier get() = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) Modifier else highlightModifier
     private val highlightModifier: Modifier = Modifier.drawWithContent {
         drawHighlightLayer()
         drawContent()
     }
 
     /** Draws the pointer-following light after child content for lifted foreground surfaces. */
-    val foregroundModifier: Modifier get() = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) Modifier else foregroundHighlightModifier
+    val foregroundModifier: Modifier get() = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) Modifier else foregroundHighlightModifier
     private val foregroundHighlightModifier: Modifier = Modifier.drawWithContent {
         drawContent()
         drawHighlightLayer()
@@ -118,7 +118,7 @@ class InteractiveHighlight(
 
     private fun settle(generation: Long = inputGeneration) {
         animationScope.launch {
-            if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) {
+            if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) {
                 pressProgressAnimation.snapTo(0f)
                 positionAnimation.snapTo(startPosition)
                 return@launch
@@ -141,7 +141,7 @@ class InteractiveHighlight(
      * pointerInput modifier.
      */
     fun updateExternal(position: Offset, pressed: Boolean, followPointerExactly: Boolean = false) {
-        if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) {
+        if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) {
             if (externalPressActive) { externalPressActive = false; ++inputGeneration; settle() }
             return
         }
@@ -174,7 +174,7 @@ class InteractiveHighlight(
         }
     }
 
-    val gestureModifier: Modifier get() = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) Modifier else highlightGestureModifier
+    val gestureModifier: Modifier get() = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) Modifier else highlightGestureModifier
     private val highlightGestureModifier: Modifier =
         Modifier.pointerInput(animationScope) {
             var gestureAccepted = false

@@ -80,7 +80,9 @@ internal fun ExperimentalNotificationHelpSheet(
         val density = LocalDensity.current
         val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val sheetScene = rememberCenteredDialogSceneBackdrop("experimental-notification-help")
-        val scrollBackdrop = if (Build.VERSION.SDK_INT >= 33 && !AppMaterialPreferences.isSuperPerformance) {
+        val scrollBackdrop = if (Build.VERSION.SDK_INT >= 33 &&
+            com.itos.coui.theme.LocalCouiMaterialEnabled.current &&
+            !AppMaterialPreferences.effectiveSuperPerformance) {
             rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "experimental-notification-help-scroll") {
                 drawRect(pageColor)
                 drawContent()

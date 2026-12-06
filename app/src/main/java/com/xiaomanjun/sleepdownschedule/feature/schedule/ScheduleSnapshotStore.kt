@@ -67,20 +67,7 @@ object ScheduleSnapshotStore {
         val safeHeight = height.coerceAtLeast(1)
         val output = createBitmap(safeWidth, safeHeight)
         val canvas = Canvas(output)
-        val wallpaper = BitmapFactory.decodeResource(
-            context.resources,
-            if (dark) R.drawable.default_wallpaper_dark else R.drawable.default_wallpaper_light
-        )
-        if (wallpaper != null) {
-            val scale = maxOf(safeWidth.toFloat() / wallpaper.width, safeHeight.toFloat() / wallpaper.height)
-            val sourceWidth = (safeWidth / scale).toInt().coerceAtMost(wallpaper.width)
-            val sourceHeight = (safeHeight / scale).toInt().coerceAtMost(wallpaper.height)
-            val left = ((wallpaper.width - sourceWidth) / 2).coerceAtLeast(0)
-            val top = ((wallpaper.height - sourceHeight) / 2).coerceAtLeast(0)
-            canvas.drawBitmap(wallpaper, Rect(left, top, left + sourceWidth, top + sourceHeight), Rect(0, 0, safeWidth, safeHeight), null)
-        } else {
-            canvas.drawColor(if (dark) Color.rgb(8, 8, 10) else Color.rgb(242, 246, 252))
-        }
+        canvas.drawColor(if (dark) Color.rgb(8, 8, 10) else Color.rgb(242, 246, 252))
         val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(if (dark) 92 else 72, 255, 255, 255) }
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(72, 255, 255, 255); strokeWidth = safeWidth / 360f }
         val margin = safeWidth * 0.045f

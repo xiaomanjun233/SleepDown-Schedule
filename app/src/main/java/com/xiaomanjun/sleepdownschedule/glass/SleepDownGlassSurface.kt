@@ -76,7 +76,7 @@ internal const val FlatControlOpacity = 0.90f
 internal fun flatMaterialOpacity(role: GlassMaterialRole, blur: Float, override: Float? = null): Float =
     if (role != GlassMaterialRole.CourseCard && role != GlassMaterialRole.Dialog &&
         role != GlassMaterialRole.MorphShell) FlatControlOpacity
-    else override?.coerceIn(0f, 1f) ?: AppMaterialPreferences.policy.opacity(blur, 64f)
+    else override?.coerceIn(0f, 1f) ?: AppMaterialPreferences.effectivePolicy.opacity(blur, 64f)
 
 private fun Modifier.flatMaterial(shape: () -> Shape, color: Color, enabled: () -> Boolean = { true }) =
     drawWithCache {
@@ -181,7 +181,7 @@ fun rememberGlassCombinedBackdrop(
 
 fun Modifier.glassBackdropProducer(backdrop: LayerBackdrop, recordKey: (() -> Any?)? = null,
     enabled: Boolean = true): Modifier = composed {
-    val record = enabled && (AppMaterialPreferences.policy.denseMaterials || GlassSourceDemand.required(backdrop))
+    val record = enabled && (AppMaterialPreferences.effectivePolicy.denseMaterials || GlassSourceDemand.required(backdrop))
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     androidx.compose.runtime.DisposableEffect(backdrop, record) {
@@ -235,7 +235,7 @@ fun Modifier.sleepDownGlassSurface(
     fallbackColor: Color? = null,
     fallbackOpacity: Float? = null
 ): Modifier {
-    if (!AppMaterialPreferences.policy.samples(usage)) {
+    if (!AppMaterialPreferences.effectivePolicy.samples(usage)) {
         val color = fallbackColor ?: flatControlColor(MaterialTheme.colorScheme.background.luminance() < 0.5f)
         val opacity = flatMaterialOpacity(material.role, material.blur.value, fallbackOpacity)
         return flatMaterial(shape, color.copy(alpha = opacity), renderEnabled)
@@ -520,7 +520,7 @@ fun Modifier.sleepDownPlainGlassSurface(
     usage: MaterialUsage = MaterialUsage.CONTROL,
     effects: BackdropEffectScope.() -> Unit
 ): Modifier {
-    if (!AppMaterialPreferences.policy.samples(usage)) {
+    if (!AppMaterialPreferences.effectivePolicy.samples(usage)) {
         val color = flatControlColor(MaterialTheme.colorScheme.background.luminance() < 0.5f)
             .copy(alpha = flatMaterialOpacity(material.role, material.blur.value))
         return flatMaterial(shape, color)

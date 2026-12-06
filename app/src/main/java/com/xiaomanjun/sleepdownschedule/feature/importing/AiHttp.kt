@@ -33,6 +33,7 @@ private fun request(url: String, apiKey: String, method: String, body: ByteArray
         setRequestProperty("Accept", "application/json")
     }
     return try {
+        connection.setFixedLengthStreamingMode(body.size)
         connection.outputStream.use { it.write(body) }
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
@@ -169,6 +170,7 @@ private fun safeRequest(
     requestContext.interaction?.attach(connection)
     return try {
         trace.mark(AiImportHttpPhase.BODY_WRITE_START)
+        connection.setFixedLengthStreamingMode(body.size)
         connection.outputStream.use { it.write(body) }
         trace.mark(AiImportHttpPhase.BODY_WRITE_END)
         val status = connection.responseCode
@@ -228,14 +230,26 @@ internal fun postJson(
 
 /** Custom gateways may intentionally use a root URL; request shape still identifies the wire API. */
 internal fun aiRequestEndpointStyle(url: String, body: String): AiEndpointStyle {
+    val path = runCatching { URL(url).path }.getOrDefault("")
+    if (path.contains("/chat/completions")) return AiEndpointStyle.CHAT_COMPLETIONS
+    if (path.contains("/responses")) return AiEndpointStyle.RESPONSES
     val request = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
     return when {
         request?.containsKey("messages") == true -> AiEndpointStyle.CHAT_COMPLETIONS
         request?.containsKey("input") == true -> AiEndpointStyle.RESPONSES
-        URL(url).path.contains("/chat/completions") -> AiEndpointStyle.CHAT_COMPLETIONS
-        URL(url).path.contains("/responses") -> AiEndpointStyle.RESPONSES
         else -> AiEndpointStyle.KIMI_FILE_EXTRACT
     }
+}
+
+private fun ensureStreamEnabled(body: String): String {
+    val header = body.take(512)
+    if (header.contains("\"stream\":true") && !header.contains("\"stream\":false")) return body
+    return runCatching {
+        val jsonObject = Json.parseToJsonElement(body).jsonObject
+        val mutable = jsonObject.toMutableMap()
+        mutable["stream"] = JsonPrimitive(true)
+        JsonObject(mutable).toString()
+    }.getOrDefault(body)
 }
 
 private fun postChatCompletionStreaming(
@@ -246,12 +260,7 @@ private fun postChatCompletionStreaming(
     providerId: String? = null,
     requestContext: AiImportNetworkContext
 ): String {
-    val streamedBody = runCatching {
-        val jsonObject = Json.parseToJsonElement(body).jsonObject
-        val mutable = jsonObject.toMutableMap()
-        mutable["stream"] = JsonPrimitive(true)
-        JsonObject(mutable).toString()
-    }.getOrDefault(body)
+    val streamedBody = ensureStreamEnabled(body)
     val bodyBytes = streamedBody.toByteArray(Charsets.UTF_8)
     val trace = AiImportHttpTrace(
         url,
@@ -270,6 +279,7 @@ private fun postChatCompletionStreaming(
     requestContext.interaction?.attach(connection)
     return try {
         trace.mark(AiImportHttpPhase.BODY_WRITE_START)
+        connection.setFixedLengthStreamingMode(bodyBytes.size)
         connection.outputStream.use { it.write(bodyBytes) }
         trace.mark(AiImportHttpPhase.BODY_WRITE_END)
         val status = connection.responseCode
@@ -327,11 +337,7 @@ private fun postResponsesStreaming(
 ): String {
     val streamedBody = if (authType == AiAuthType.ChatGptOAuth) {
         chatGptResponsesBody(Json.parseToJsonElement(body).jsonObject).toString()
-    } else runCatching {
-        val values = Json.parseToJsonElement(body).jsonObject.toMutableMap()
-        values["stream"] = JsonPrimitive(true)
-        JsonObject(values).toString()
-    }.getOrDefault(body)
+    } else ensureStreamEnabled(body)
     val bodyBytes = streamedBody.toByteArray(Charsets.UTF_8)
     val trace = AiImportHttpTrace(
         url,
@@ -353,6 +359,7 @@ private fun postResponsesStreaming(
     requestContext.interaction?.attach(connection)
     return try {
         trace.mark(AiImportHttpPhase.BODY_WRITE_START)
+        connection.setFixedLengthStreamingMode(bodyBytes.size)
         connection.outputStream.use { it.write(bodyBytes) }
         trace.mark(AiImportHttpPhase.BODY_WRITE_END)
         val status = connection.responseCode
@@ -512,7 +519,7 @@ internal class ChatCompletionSseAccumulator {
         sawChunk = true
         val delta = choice["delta"].takeUnless { it == JsonNull }?.jsonObject
         if (delta != null) {
-            runCatching { delta["content"]?.jsonPrimitive?.contentOrNull }
+            runCatching { com.xiaomanjun.sleepdownschedule.feature.agent.agentTextFromJson(delta["content"]) }
                 .getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                     content.append(it)
                     activity = AiImportActivity("正在接收模型输出（${content.length} 字符）", AiImportActivitySource.STATUS)

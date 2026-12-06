@@ -68,6 +68,9 @@ internal suspend fun <T> withManagedAiFailover(
     block: suspend (AiImportSettings, ManagedAiAttempt) -> T
 ): T {
     if (!AiProviderPresets.isManagedFreeId(settings.profile.id)) return block(settings, ManagedAiAttempt())
+    check(AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)) {
+        AiImportSettingsStore.AutoUploadDisabledFreeAiMessage
+    }
     val candidates = ManagedAiRemoteConfig.managedFreeCandidates(context, settings.profile.reasoningEffort)
         .filter { !requiresVision || AiProviderPresets.supportsImageInput(it.profile) }
     require(candidates.isNotEmpty() || !requiresVision) { "每日免费 AI 暂无可用的图片模型，请切换视觉模型。" }

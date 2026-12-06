@@ -35,9 +35,11 @@ object AiImportTaskManager {
         val interaction: AiImportInteraction, val request: RestartableAiImportRequest? = null,
         val acceptsFiles: Boolean = false,
         val resumeRevision: ((Context, AiEduImportProgress, String) -> String)? = null,
-        val quotaActionId: String = taskId
+        val quotaActionId: String = taskId,
+        val lineageId: String = taskId
     )
     @Volatile private var restartableImport: RestartableImport? = null
+    @Volatile private var lastInitialImport: RestartableImport? = null
     private val inboxes = ConcurrentHashMap<String, com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox<com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput>>()
     private val emptyInputs = kotlinx.coroutines.flow.MutableStateFlow<List<com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Input<com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput>>>(emptyList())
     internal fun observeInputs(taskId: String) = inboxes[taskId]?.inputs ?: emptyInputs
@@ -61,6 +63,105 @@ object AiImportTaskManager {
     }
 
     fun canInterrupt(taskId: String): Boolean = restartableImport?.taskId == taskId
+
+    internal fun canRestartInitial(taskId: String, lineageId: String = ""): Boolean {
+        val retained = lastInitialImport ?: return false
+        if (retained.request == null) return false
+        return retained.taskId == taskId ||
+            (lineageId.isNotBlank() && retained.lineageId == lineageId)
+    }
+
+    internal fun cancelForRecall(context: Context, taskId: String) {
+        val task = restartableImport?.takeIf { it.taskId == taskId }
+        task?.interaction?.mailbox?.pause()
+        task?.interaction?.markCancelled()
+        pendingTasks.remove(taskId)
+        inboxes[taskId]?.pause()
+        activeJob?.cancel()
+        if (task != null) {
+            (context.applicationContext as CourseScheduleApp).applicationScope.launch(Dispatchers.IO) {
+                task.interaction.disconnect()
+            }
+        }
+        AiImportForegroundService.finishRouting(context.applicationContext, taskId)
+    }
+
+    internal fun recallToTurn(
+        context: Context,
+        current: AiEduImportProgress,
+        targetTurnIndex: Int,
+        config: ScheduleConfigEntity,
+        historicalEntryId: String? = null
+    ): AiImportRecallResult? {
+        if (!current.finished || restartableImport?.taskId == current.taskId) {
+            cancelForRecall(context, current.taskId)
+        }
+        val allowInitial = current.awaitingConfirmation ||
+            canRestartInitial(current.taskId, current.checkpointLineageId)
+        val result = rollbackAiImportToTurn(
+            current = current,
+            targetTurnIndex = targetTurnIndex,
+            config = config,
+            allowRestartInitial = allowInitial
+        ) ?: return null
+        val appContext = context.applicationContext
+        if (targetTurnIndex == 0 && !current.awaitingConfirmation) {
+            lastInitialImport?.let { retained ->
+                restartableImport = retained.copy(
+                    taskId = result.progress.taskId,
+                    lineageId = result.progress.checkpointLineageId.ifBlank { retained.lineageId }
+                )
+            }
+        } else {
+            restartableImport = null
+        }
+        if (historicalEntryId == null) {
+            AiEduImportProgressSession.update(result.progress)
+        }
+        val restored = result.restoredDraft
+        if (restored != null) {
+            (appContext as? CourseScheduleApp)?.applicationScope?.launch(Dispatchers.IO) {
+                if (historicalEntryId != null) {
+                    AiImportHistoryStore.update(appContext, historicalEntryId, restored, result.progress)
+                } else {
+                    AiImportHistoryStore.updateMatching(appContext, restored, restored, result.progress)
+                }
+            }
+        }
+        return result
+    }
+
+    internal fun restartInitialImport(
+        context: Context,
+        progress: AiEduImportProgress,
+        prompt: String
+    ): String? {
+        val retained = lastInitialImport?.takeIf { it.request != null } ?: return null
+        val request = retained.request ?: return null
+        val settings = AiImportSettingsStore.loadForRuntime(context) ?: AiImportSettingsStore.load(context)
+        val trimmed = prompt.trim()
+        if (trimmed.isBlank()) return null
+        return startTask(
+            context = context,
+            initialProgress = progress.copy(
+                userPrompt = trimmed,
+                requestInstructions = trimmed,
+                conversationTurns = emptyList(),
+                checkpoints = emptyList(),
+                selectedCheckpointId = null,
+                awaitingConfirmation = false,
+                awaitingUserInput = false,
+                clarificationQuestions = emptyList(),
+                finished = false,
+                error = null
+            ),
+            scheduleConfig = retained.config,
+            settings = settings,
+            acceptsFiles = retained.acceptsFiles,
+            quotaActionId = retained.quotaActionId,
+            request = request
+        )
+    }
 
     fun pauseImport(context: Context, taskId: String): Boolean {
         val task = restartableImport?.takeIf { it.taskId == taskId } ?: return false
@@ -141,6 +242,7 @@ object AiImportTaskManager {
         initialProgress: AiEduImportProgress
     ): String {
         val appContext = context.applicationContext
+        lastInitialImport = null
         cancelPreviousAttempt(appContext)
         val taskId = UUID.randomUUID().toString()
         AiEduImportProgressSession.clearActions()
@@ -384,8 +486,12 @@ object AiImportTaskManager {
             interaction = interaction,
             request = request,
             acceptsFiles = acceptsFiles,
-            quotaActionId = effectiveQuotaActionId
+            quotaActionId = effectiveQuotaActionId,
+            lineageId = initialProgress.checkpointLineageId.ifBlank { preserveCheckpointsFromTaskId ?: taskId }
         )
+        if (preserveCheckpointsFromTaskId == null) {
+            lastInitialImport = restartableImport
+        }
         AiEduImportProgressSession.beginTask(
             initialProgress.copy(
                 taskId = taskId,

@@ -167,6 +167,9 @@ internal fun AiRuntimePicker(
             .filter { profile ->
                 if (profile.id == AiProviderPresets.chatGpt.id) {
                     com.xiaomanjun.sleepdownschedule.feature.importing.chatgpt.ChatGptAuthManager.hasSession(context)
+                } else if (AiProviderPresets.isManagedFreeId(profile.id)) {
+                    AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context) &&
+                        AiImportSettingsStore.loadProvider(context, profile.id).apiKey.isNotBlank()
                 } else AiImportSettingsStore.loadProvider(context, profile.id).apiKey.isNotBlank()
             }
     }

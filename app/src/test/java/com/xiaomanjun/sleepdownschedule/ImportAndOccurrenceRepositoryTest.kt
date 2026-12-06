@@ -73,4 +73,40 @@ class ImportAndOccurrenceRepositoryTest {
         assertEquals(listOf(4, 5), result.single { it.weekday == 1 }.weeks)
         assertEquals(listOf(4), result.single { it.weekday == 5 }.weeks)
     }
+
+    @Test fun changingSeveralWeekdaysForOneWeekPreservesOtherWeeksAndTheOverlappingCourse() = runBlocking {
+        repository.addCourse(course())
+        repository.addCourse(course().copy(name = "英语", weekday = 2, weeks = listOf(3)))
+        val before = db.courseDao().getCourses(1)
+        val original = before.single { it.name == "数学" }
+        val overlap = before.single { it.name == "英语" }
+
+        repository.updateCourseGroupSingleWeek(
+            originals = listOf(original),
+            edited = listOf(original.copy(weekday = 2), original.copy(weekday = 4)),
+            sourceWeek = 3,
+            destinationWeek = 3
+        )
+
+        val after = db.courseDao().getCourses(1)
+        assertEquals(overlap, after.single { it.name == "英语" })
+        assertEquals(mapOf(1 to listOf(4, 5), 2 to listOf(3), 4 to listOf(3)),
+            after.filter { it.name == "数学" }.associate { it.weekday to it.weeks })
+    }
+
+    @Test fun invalidWeekdayInASingleWeekEditLeavesEveryOccurrenceInPlace() = runBlocking {
+        repository.addCourse(course())
+        val before = db.courseDao().getCourses(1)
+        val original = before.single()
+
+        assertTrue(runCatching {
+            repository.updateCourseGroupSingleWeek(
+                originals = before,
+                edited = listOf(original.copy(weekday = 2), original.copy(weekday = 8)),
+                sourceWeek = 3,
+                destinationWeek = 3
+            )
+        }.isFailure)
+        assertEquals(before, db.courseDao().getCourses(1))
+    }
 }
