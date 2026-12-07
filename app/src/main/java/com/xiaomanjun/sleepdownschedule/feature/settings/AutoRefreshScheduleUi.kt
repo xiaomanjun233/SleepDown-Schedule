@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
+import com.xiaomanjun.sleepdownschedule.EduImportActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
@@ -40,10 +42,13 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.loadWallpaperSource
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSource
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchoolPickerScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.describeAdapterRefresh
 import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerReconnectBindingExtra
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerRefreshTargetExtra
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -111,6 +116,15 @@ fun AutoRefreshScheduleSettingsScreen(
         }
     }
     val authLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+    fun launchConnection(adapter: EduAdapter, scheduleId: Int, bindingId: String? = null) {
+        val intent = if (adapter.source == EduAdapterSource.XIQUEER) {
+            Intent(context, EduImportActivity::class.java)
+                .putExtra("edu_adapter", adapter.toIntentKey())
+                .putExtra(XiqueerRefreshTargetExtra, scheduleId)
+                .putExtra(XiqueerReconnectBindingExtra, bindingId)
+        } else SwuUnifiedAuthActivity.intent(context, adapter, scheduleId)
+        authLauncher.launch(intent)
+    }
     val saved = profile
     if (saved != null) {
         val repository = (context.applicationContext as CourseScheduleApp).repository
@@ -130,7 +144,7 @@ fun AutoRefreshScheduleSettingsScreen(
             ),
             onReconnect = {
                 savedAdapter?.let {
-                    authLauncher.launch(SwuUnifiedAuthActivity.intent(context, it, saved.scheduleId))
+                    launchConnection(it, saved.scheduleId, saved.bindingId)
                 }
             },
             reconnectAvailable = savedAdapter != null,
@@ -155,7 +169,7 @@ fun AutoRefreshScheduleSettingsScreen(
             backdrop = backdrop,
             availableAdapters = adapters,
             onSelect = { selected ->
-                authLauncher.launch(SwuUnifiedAuthActivity.intent(context, selected, state.config.id))
+                launchConnection(selected, state.config.id)
             }
         )
     } else {
@@ -339,20 +353,21 @@ private fun AutoRefreshDashboardContent(
                             SettingsInfoRow("后台检查", if (profile.connection == RefreshConnection.BrowserOnly)
                                 "可在教务页面手动核对" else "连接验证后恢复")
                         } else SleepDownLiquidDropdownPreference(
-                            items = listOf("从不", "每天", "每7天"),
-                            selectedIndex = AutoRefreshFrequency.selectedIndex(profile.automatic, profile.frequencyMinutes),
+                            items = AutoRefreshFrequency.options,
+                            selectedIndex = AutoRefreshFrequency.selectedIndex(profile.automatic, profile.frequencyMinutes, profile.checkOnOpen),
                             title = "自动刷新",
-                            summary = if (profile.automatic) "有网时定期检查，有变动时会提醒你确认" else "仅在手动检查时同步最新课表",
+                            summary = when {
+                                !profile.automatic -> "使用下方按钮检查课表"
+                                profile.checkOnOpen -> "应用进入前台时检查，有变动时提醒确认"
+                                else -> "系统在有网时定期检查，有变动时提醒确认"
+                            },
                             backdrop = backdrop,
                             config = state.config,
                             modifier = Modifier.fillMaxWidth(),
                             insideMargin = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
                             enabled = !switchingTarget,
                             onSelectedIndexChange = { index ->
-                                updateProfile { it.copy(
-                                    automatic = index != 0,
-                                    frequencyMinutes = if (index == 2) AutoRefreshFrequency.WeeklyMinutes else AutoRefreshFrequency.DailyMinutes
-                                ) }
+                                updateProfile { AutoRefreshFrequency.applySelection(it, index) }
                             }
                         )
                         SettingsDivider()
@@ -362,7 +377,7 @@ private fun AutoRefreshDashboardContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             SettingsActionButton(
-                                if (hasPendingReview) "刷新课表"
+                                if (hasPendingReview) "核对课表变化"
                                 else if (refreshing) "正在检查…"
                                 else if (profile.connection == RefreshConnection.BrowserOnly) "打开教务核对"
                                 else if (!profile.canCheckInBackground) "重新验证连接"
@@ -400,15 +415,23 @@ private fun AutoRefreshDashboardContent(
             item(key = "connection") {
                 GlassPreferenceSection("登录与连接") {
                     SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
+                        profile.xiqueer?.let {
+                            SettingsInfoRow("学期", it.term.name)
+                            SettingsDivider()
+                        }
                         if (!targetUnavailable) {
                             SettingsNavigationRow(
                                 title = "重新验证连接",
-                                subtitle = if (reconnectAvailable) "前往学校教务页重新登录并验证" else connectionStatus,
+                                subtitle = when {
+                                    !reconnectAvailable -> connectionStatus
+                                    profile.xiqueer != null -> "重新登录喜鹊儿并验证课表"
+                                    else -> "前往学校教务页重新登录并验证"
+                                },
                                 enabled = !busy,
                                 onClick = { if (reconnectAvailable) onReconnect() else onRetryCatalog() }
                             )
                             SettingsDivider()
-                            if (profile.bindingId != null) {
+                            if (profile.bindingId != null && profile.xiqueer == null) {
                                 SettingsNavigationRow(
                                     title = "打开教务页面",
                                     subtitle = if (reconnectAvailable) "手动打开教务页拉取课表并对比差异" else connectionStatus,
@@ -418,7 +441,11 @@ private fun AutoRefreshDashboardContent(
                                 SettingsDivider()
                             }
                         }
-                        SettingsInfoRow("校园网络", "部分学校需要连接校园网或校园 VPN 才能访问教务系统；登录状态失效时请重新登录。")
+                        if (profile.xiqueer != null) {
+                            SettingsInfoRow("登录会话", "登录失效时，重新连接喜鹊儿即可恢复检查。")
+                        } else {
+                            SettingsInfoRow("校园网络", "部分学校需要连接校园网或校园 VPN 才能访问教务系统；登录状态失效时请重新登录。")
+                        }
                     }
                 }
             }

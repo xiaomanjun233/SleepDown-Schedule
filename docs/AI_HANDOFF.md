@@ -1,5 +1,12 @@
 # 当前工作交接
 
+## 2026-12-07 喜鹊儿课表导入与自动检查
+
+- 外部贡献分支 `codex/xiqueer-timetable` 从上游 `main` 的 `52854b35` 派生，面向上游 `main` 提交 PR。用户授权 Fork、提交、推送、创建 PR 和真机安装测试。
+- 导入与刷新共用 Kotlin 喜鹊儿客户端。绑定保存学校、学期、目标课表和加密会话。实际周期、校验与验收结果记录在对应 PR 中。
+- 登录表单与加载状态复用玻璃控件，导入后的刷新频率在弹窗内单选，文案随明暗主题切换。Release Kotlin 编译、GitHub Debug 打包和 17 项定向单测均通过，测试版已覆盖安装至 vivo V2547A（Android 17）。
+- 按用户要求先提供真机测试包，获用户同意后提交 [PR #120](https://github.com/xiaomanjun233/SleepDown-Schedule/pull/120)。此前的 Fork Actions 运行因审批超时未启动作业，最终 CI 状态以该 PR 为准。
+
 ## 2026-12-07 v2.0.5.2 低版本 Android 兼容修复与双平台正式发布
 
 - **用户已授权动作**：确认发布修复版本（`2.0.5.2` / `versionCode 43`，正式版 `prerelease = false`），授权完成新分支提交、PR 审查与合入 `main`、构建签名 Release APK 及 GitHub / Gitee 双平台发布 `v2.0.5.2`。

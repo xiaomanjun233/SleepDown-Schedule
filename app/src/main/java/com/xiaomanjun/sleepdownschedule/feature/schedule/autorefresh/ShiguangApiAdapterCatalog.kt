@@ -8,6 +8,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.ShiguangWarehouse
 import com.xiaomanjun.sleepdownschedule.feature.importing.isAiEduImportTool
 import com.xiaomanjun.sleepdownschedule.feature.importing.localEduSchoolId
 import com.xiaomanjun.sleepdownschedule.feature.importing.publishedAiEduAdapter
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerAdapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
@@ -25,7 +26,7 @@ internal object ShiguangApiAdapterCatalog {
     }
 
     suspend fun loadLoginAdapters(context: Context): List<EduAdapter> = withContext(Dispatchers.IO) {
-        ShiguangWarehouse.loadVisibleAdapters(context).filterNot(EduAdapter::isAiEduImportTool)
+        ShiguangWarehouse.loadVisibleAdapters(context).filterNot(EduAdapter::isAiEduImportTool) + XiqueerAdapter
     }
 
     private fun key(adapter: EduAdapter) = adapter.school.id to adapter.adapterId

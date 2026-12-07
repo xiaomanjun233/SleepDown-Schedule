@@ -1,6 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
 import android.app.Application
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerSchool
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerSession
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerTerm
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -60,6 +63,27 @@ class RetainedSessionPolicyTest {
         assertEquals(saved.interactionAnswers, updated.interactionAnswers)
         assertEquals(saved.frequencyMinutes, updated.frequencyMinutes)
         assertTrue(updated.automaticRefreshEnabled)
+    }
+
+    @Test fun savedXiqueerSessionRestoresItsPinnedTermWithoutAWebViewProfile() {
+        val school = XiqueerSchool("fixture-school", "测试学校")
+        val session = XiqueerSession.fromLogin(
+            JSONObject().put("userid", "fixture-user").put("usertype", "STU").put("token", "fixture-token"),
+            school
+        )
+        val binding = XiqueerRefreshBinding(session, XiqueerTerm("fixture-term", "测试学期", current = false))
+        val ready = parseAutoRefreshProfile(legacy()
+            .put("bindingId", AutoRefreshWebSession.newBindingId())
+            .put("connection", RefreshConnection.Ready.name)
+            .put("xiqueer", binding.toJson())
+            .put("checkOnOpen", true))
+
+        assertNull(ready.browserProfileName)
+        assertTrue(ready.checkOnOpen)
+        assertTrue(ready.automaticRefreshEnabled)
+        assertEquals("fixture-term", ready.xiqueer?.term?.code)
+        assertEquals(school, ready.xiqueer?.session?.school)
+        assertFalse(ready.copy(connection = RefreshConnection.SignInRequired).automaticRefreshEnabled)
     }
 
     @Test fun choosingATargetPreservesOtherConnectionStates() {

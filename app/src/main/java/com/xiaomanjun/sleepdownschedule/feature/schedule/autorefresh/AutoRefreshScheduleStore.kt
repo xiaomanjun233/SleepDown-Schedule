@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerSession
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerTerm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -21,6 +23,21 @@ internal enum class RefreshConnection(val label: String) {
     OptionsRequired("需要重新确认教务选项"),
     AdapterChanged("需要重新验证适配器"),
     ScheduleMissing("待选择目标课表")
+}
+
+internal data class XiqueerRefreshBinding(val session: XiqueerSession, val term: XiqueerTerm) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("session", session.encode())
+        .put("termCode", term.code)
+        .put("termName", term.name)
+
+    companion object {
+        fun fromJson(json: JSONObject): XiqueerRefreshBinding {
+            val term = XiqueerTerm(json.getString("termCode"), json.getString("termName"), current = false)
+            require(term.code.isNotBlank())
+            return XiqueerRefreshBinding(XiqueerSession.decode(json.getString("session")), term)
+        }
+    }
 }
 
 internal data class AutoRefreshScheduleProfile(
@@ -41,12 +58,14 @@ internal data class AutoRefreshScheduleProfile(
     val interactionAnswers: Map<String, String> = emptyMap(),
     val avatarPath: String? = null,
     val lastRefreshAt: Long = 0,
-    val lastResult: String = "尚未刷新"
+    val lastResult: String = "尚未刷新",
+    val checkOnOpen: Boolean = false,
+    val xiqueer: XiqueerRefreshBinding? = null
 ) {
     val browserProfileName: String? get() = bindingId?.takeIf { isolatedBrowser }
         ?.let(AutoRefreshWebSession::profileName)
-    val canCheckInBackground: Boolean get() = connection == RefreshConnection.Ready &&
-        browserProfileName != null && scriptFingerprint != null && authenticatedUrl != null
+    val canCheckInBackground: Boolean get() = connection == RefreshConnection.Ready && bindingId != null &&
+        (xiqueer != null || browserProfileName != null && scriptFingerprint != null && authenticatedUrl != null)
     val automaticRefreshEnabled: Boolean get() = automatic && canCheckInBackground
 
     fun matches(school: String, adapter: String, schedule: Int): Boolean =
@@ -135,6 +154,8 @@ internal object AutoRefreshScheduleStore {
         .put("connection", connection.name)
         .put("automatic", automatic)
         .put("frequencyMinutes", frequencyMinutes)
+        .put("checkOnOpen", checkOnOpen)
+        .put("xiqueer", xiqueer?.toJson())
         .put("authenticatedUrl", authenticatedUrl)
         .put("desktopMode", desktopMode)
         .put("interactionAnswers", JSONObject(interactionAnswers))
@@ -198,6 +219,9 @@ internal fun parseAutoRefreshProfile(json: JSONObject): AutoRefreshScheduleProfi
         connection = connection,
         automatic = optBoolean("automatic", false),
         frequencyMinutes = AutoRefreshFrequency.normalize(optLong("frequencyMinutes", AutoRefreshFrequency.DailyMinutes)),
+        checkOnOpen = optBoolean("checkOnOpen"),
+        xiqueer = optJSONObject("xiqueer")?.takeIf { bindingId != null }
+            ?.let { runCatching { XiqueerRefreshBinding.fromJson(it) }.getOrNull() },
         authenticatedUrl = optString("authenticatedUrl").takeIf { bindingId != null && AutoRefreshLoginRoutes.isSessionPage(it) },
         desktopMode = optBoolean("desktopMode"),
         interactionAnswers = optJSONObject("interactionAnswers")?.takeIf { bindingId != null }?.let { answers ->

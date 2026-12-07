@@ -108,6 +108,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.feature.home.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.*
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerAdapter
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
@@ -137,7 +138,7 @@ fun EduSchoolPickerScreen(
     }
     val adapters = availableAdapters ?: remember(warehouseGeneration) {
         runCatching { ShiguangWarehouse.loadVisibleAdapters(context) }
-            .getOrDefault(emptyList())
+            .getOrDefault(emptyList()) + XiqueerAdapter
     }
     val effectiveBadge: (EduAdapter) -> String? = remember(adapterBadge) {
         { adapter -> adapterBadge(adapter) ?: defaultEduAdapterBadge(adapter) }

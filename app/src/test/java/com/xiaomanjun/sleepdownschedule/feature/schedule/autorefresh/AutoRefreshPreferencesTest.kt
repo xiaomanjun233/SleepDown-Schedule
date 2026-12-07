@@ -8,11 +8,23 @@ class AutoRefreshPreferencesTest {
     @Test fun oldShortIntervalsMigrateWithoutEnablingDisabledRefresh() {
         listOf(0L, 15L, 30L, 60L, 360L, 720L, 1440L).forEach {
             assertEquals(1440L, AutoRefreshFrequency.normalize(it))
-            assertEquals(0, AutoRefreshFrequency.selectedIndex(false, it))
-            assertEquals(1, AutoRefreshFrequency.selectedIndex(true, it))
+            assertEquals(0, AutoRefreshFrequency.selectedIndex(false, it, false))
+            assertEquals(2, AutoRefreshFrequency.selectedIndex(true, it, false))
         }
         assertEquals(10080L, AutoRefreshFrequency.normalize(10080))
-        assertEquals(2, AutoRefreshFrequency.selectedIndex(true, 10080))
+        assertEquals(4, AutoRefreshFrequency.selectedIndex(true, 10080, false))
+    }
+
+    @Test fun choicesRoundTripAndOnlyOpenModeSkipsPeriodicScheduling() {
+        val profile = AutoRefreshScheduleProfile("test", "学校", "adapter", "教务", 1)
+        AutoRefreshFrequency.options.indices.forEach { index ->
+            val selected = AutoRefreshFrequency.applySelection(profile, index)
+            assertEquals(index != 0, selected.automatic)
+            assertEquals(index == 1, selected.checkOnOpen)
+            assertEquals(index, AutoRefreshFrequency.selectedIndex(selected.automatic, selected.frequencyMinutes, selected.checkOnOpen))
+        }
+        assertEquals(4320L, AutoRefreshFrequency.applySelection(profile, 3).frequencyMinutes)
+        assertEquals(20160L, AutoRefreshFrequency.applySelection(profile, 5).frequencyMinutes)
     }
 
     @Test fun choicesSurviveReorderingAndNeverSilentlySwitchSemester() {
