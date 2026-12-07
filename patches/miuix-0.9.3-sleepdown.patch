@@ -237,10 +237,10 @@ index 2625662..ae0c780 100644
          ListPopupColumn {
              DropdownEntriesPopupContent(
 diff --git a/miuix-preference/src/commonMain/kotlin/top/yukonga/miuix/kmp/preference/OverlayDropdownPreference.kt b/miuix-preference/src/commonMain/kotlin/top/yukonga/miuix/kmp/preference/OverlayDropdownPreference.kt
-index e1f4230..8ca895a 100644
+index e1f4230..4fbfaca 100644
 --- a/miuix-preference/src/commonMain/kotlin/top/yukonga/miuix/kmp/preference/OverlayDropdownPreference.kt
 +++ b/miuix-preference/src/commonMain/kotlin/top/yukonga/miuix/kmp/preference/OverlayDropdownPreference.kt
-@@ -3,22 +3,35 @@
+@@ -3,22 +3,37 @@
  
  package top.yukonga.miuix.kmp.preference
  
@@ -264,25 +264,29 @@ index e1f4230..8ca895a 100644
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
 +import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.vector.ImageVector
 +import androidx.compose.ui.graphics.graphicsLayer
  import androidx.compose.ui.hapticfeedback.HapticFeedbackType
  import androidx.compose.ui.platform.LocalHapticFeedback
  import androidx.compose.ui.semantics.Role
  import androidx.compose.ui.text.style.TextAlign
  import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.DpSize
  import androidx.compose.ui.unit.dp
 +import kotlinx.coroutines.Job
 +import kotlinx.coroutines.launch
  import top.yukonga.miuix.kmp.basic.BasicComponent
  import top.yukonga.miuix.kmp.basic.BasicComponentColors
  import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-@@ -27,10 +40,68 @@ import top.yukonga.miuix.kmp.basic.DropdownColors
+@@ -27,10 +42,77 @@ import top.yukonga.miuix.kmp.basic.DropdownColors
  import top.yukonga.miuix.kmp.basic.DropdownDefaults
  import top.yukonga.miuix.kmp.basic.DropdownEntry
  import top.yukonga.miuix.kmp.basic.DropdownItem
 +import top.yukonga.miuix.kmp.basic.ListPopupVisualStyle
 +import top.yukonga.miuix.kmp.basic.LocalListPopupVisualStyle
  import top.yukonga.miuix.kmp.basic.Text
++import top.yukonga.miuix.kmp.icon.MiuixIcons
++import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
  import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
  import top.yukonga.miuix.kmp.theme.MiuixTheme
  
@@ -301,7 +305,14 @@ index e1f4230..8ca895a 100644
 +}
 +
 +@Composable
-+private fun PopupTriggerContent(text: String?, actionColor: Color, modifier: Modifier = Modifier) {
++private fun PopupTriggerContent(
++    text: String?,
++    actionColor: Color,
++    icon: ImageVector = MiuixIcons.Basic.ArrowUpDown,
++    iconSize: DpSize = DropdownDefaults.ArrowSize,
++    iconColor: Color = actionColor,
++    modifier: Modifier = Modifier,
++) {
 +    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
 +        if (!text.isNullOrEmpty()) {
 +            Text(
@@ -312,7 +323,7 @@ index e1f4230..8ca895a 100644
 +                textAlign = TextAlign.End,
 +            )
 +        }
-+        DropdownArrowEndAction(actionColor = actionColor)
++        DropdownArrowEndAction(actionColor = iconColor, icon = icon, iconSize = iconSize)
 +    }
 +}
 +
@@ -345,7 +356,7 @@ index e1f4230..8ca895a 100644
  /**
   * A dropdown with a title and a summary.
   *
-@@ -71,6 +142,8 @@ fun OverlayDropdownPreference(
+@@ -71,6 +153,8 @@ fun OverlayDropdownPreference(
      enabled: Boolean = true,
      showValue: Boolean = true,
      renderInRootScaffold: Boolean = true,
@@ -354,7 +365,7 @@ index e1f4230..8ca895a 100644
      onExpandedChange: ((Boolean) -> Unit)? = null,
      onSelectedIndexChange: ((Int) -> Unit)? = null,
  ) {
-@@ -104,6 +177,8 @@ fun OverlayDropdownPreference(
+@@ -104,6 +188,8 @@ fun OverlayDropdownPreference(
          enabled = enabled,
          showValue = showValue,
          renderInRootScaffold = renderInRootScaffold,
@@ -363,7 +374,7 @@ index e1f4230..8ca895a 100644
          collapseOnSelection = true,
          onExpandedChange = onExpandedChange,
      )
-@@ -125,6 +200,8 @@ fun OverlayDropdownPreference(
+@@ -125,6 +211,8 @@ fun OverlayDropdownPreference(
      enabled: Boolean = true,
      showValue: Boolean = true,
      renderInRootScaffold: Boolean = true,
@@ -372,7 +383,7 @@ index e1f4230..8ca895a 100644
      collapseOnSelection: Boolean = true,
      onExpandedChange: ((Boolean) -> Unit)? = null,
  ) {
-@@ -143,6 +220,13 @@ fun OverlayDropdownPreference(
+@@ -143,6 +231,13 @@ fun OverlayDropdownPreference(
          }
      }
  
@@ -386,7 +397,17 @@ index e1f4230..8ca895a 100644
      val itemsNotEmpty = entry.items.isNotEmpty()
      val actualEnabled = enabled && itemsNotEmpty
  
-@@ -174,41 +258,59 @@ fun OverlayDropdownPreference(
+@@ -151,6 +246,9 @@ fun OverlayDropdownPreference(
+     } else {
+         MiuixTheme.colorScheme.disabledOnSecondaryVariant
+     }
++    val arrowIcon = popupVisualStyle.expandHintIcon ?: MiuixIcons.Basic.ArrowUpDown
++    val arrowSize = popupVisualStyle.expandHintIconSize ?: DropdownDefaults.ArrowSize
++    val arrowColor = if (actualEnabled) popupVisualStyle.expandHintIconColor ?: actionColor else actionColor
+ 
+     val handleClick = remember(actualEnabled) {
+         {
+@@ -174,41 +272,72 @@ fun OverlayDropdownPreference(
          summaryColor = summaryColor,
          startAction = startAction,
          endActions = {
@@ -397,6 +418,9 @@ index e1f4230..8ca895a 100644
 +                PopupTriggerContent(
 +                    text = selectedValueText,
 +                    actionColor = actionColor,
++                    icon = arrowIcon,
++                    iconSize = arrowSize,
++                    iconColor = arrowColor,
 +                    modifier = Modifier.graphicsLayer { alpha = if (triggerTransferred.value) 0f else 1f },
 +                )
 +            } else {
@@ -416,8 +440,10 @@ index e1f4230..8ca895a 100644
                      )
                  }
 +                DropdownArrowEndAction(
-+                    actionColor = actionColor,
++                    actionColor = arrowColor,
 +                    modifier = Modifier.graphicsLayer { alpha = if (popupVisualStyle.holdAnchor) anchorContentAlpha else 1f },
++                    icon = arrowIcon,
++                    iconSize = arrowSize,
 +                )
              }
 -            DropdownArrowEndAction(
@@ -442,7 +468,15 @@ index e1f4230..8ca895a 100644
 +                    onFractionProgress = if (trackAnchorAlpha) ({ fractionState.floatValue = it }) else null,
 +                    revealLimitHeight = revealLimitHeight,
 +                    collapseContent = if (popupVisualStyle.morphAnimation) {
-+                        { PopupTriggerContent(selectedValueText, actionColor) }
++                        {
++                            PopupTriggerContent(
++                                text = selectedValueText,
++                                actionColor = actionColor,
++                                icon = arrowIcon,
++                                iconSize = arrowSize,
++                                iconColor = arrowColor,
++                            )
++                        }
 +                    } else null,
                  )
              }
@@ -456,7 +490,7 @@ index e1f4230..8ca895a 100644
          enabled = actualEnabled,
      )
  }
-@@ -229,6 +331,8 @@ fun OverlayDropdownPreference(
+@@ -229,6 +358,8 @@ fun OverlayDropdownPreference(
      enabled: Boolean = true,
      showValue: Boolean = true,
      renderInRootScaffold: Boolean = true,
@@ -465,7 +499,7 @@ index e1f4230..8ca895a 100644
      collapseOnSelection: Boolean = entries.size <= 1,
      onExpandedChange: ((Boolean) -> Unit)? = null,
  ) {
-@@ -247,8 +351,14 @@ fun OverlayDropdownPreference(
+@@ -247,8 +378,14 @@ fun OverlayDropdownPreference(
          }
      }
  
@@ -480,7 +514,17 @@ index e1f4230..8ca895a 100644
      val actualEnabled = enabled && hasEntries
  
      val actionColor = if (actualEnabled) {
-@@ -279,43 +389,65 @@ fun OverlayDropdownPreference(
+@@ -256,6 +393,9 @@ fun OverlayDropdownPreference(
+     } else {
+         MiuixTheme.colorScheme.disabledOnSecondaryVariant
+     }
++    val arrowIcon = popupVisualStyle.expandHintIcon ?: MiuixIcons.Basic.ArrowUpDown
++    val arrowSize = popupVisualStyle.expandHintIconSize ?: DropdownDefaults.ArrowSize
++    val arrowColor = if (actualEnabled) popupVisualStyle.expandHintIconColor ?: actionColor else actionColor
+ 
+     val handleClick = remember(actualEnabled) {
+         {
+@@ -279,43 +419,78 @@ fun OverlayDropdownPreference(
          summaryColor = summaryColor,
          startAction = startAction,
          endActions = {
@@ -504,6 +548,9 @@ index e1f4230..8ca895a 100644
 -                    color = actionColor,
 -                    textAlign = TextAlign.End,
 +                    actionColor = actionColor,
++                    icon = arrowIcon,
++                    iconSize = arrowSize,
++                    iconColor = arrowColor,
 +                    modifier = Modifier.graphicsLayer { alpha = if (triggerTransferred.value) 0f else 1f },
 +                )
 +            } else {
@@ -519,8 +566,10 @@ index e1f4230..8ca895a 100644
 +                    )
 +                }
 +                DropdownArrowEndAction(
-+                    actionColor = actionColor,
++                    actionColor = arrowColor,
 +                    modifier = Modifier.graphicsLayer { alpha = if (popupVisualStyle.holdAnchor) anchorContentAlpha else 1f },
++                    icon = arrowIcon,
++                    iconSize = arrowSize,
                  )
              }
 -            DropdownArrowEndAction(
@@ -545,7 +594,15 @@ index e1f4230..8ca895a 100644
 +                    onFractionProgress = if (trackAnchorAlpha) ({ fractionState.floatValue = it }) else null,
 +                    revealLimitHeight = revealLimitHeight,
 +                    collapseContent = if (popupVisualStyle.morphAnimation) {
-+                        { PopupTriggerContent(selectedValueText, actionColor) }
++                        {
++                            PopupTriggerContent(
++                                text = selectedValueText,
++                                actionColor = actionColor,
++                                icon = arrowIcon,
++                                iconSize = arrowSize,
++                                iconColor = arrowColor,
++                            )
++                        }
 +                    } else null,
                  )
              }
@@ -626,7 +683,7 @@ index c97844f..86e0473 100644
                  role = role,
                  onClick = { currentOnClick?.invoke() },
 diff --git a/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/Dropdown.kt b/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/Dropdown.kt
-index 0a2fa72..d0a8462 100644
+index 0a2fa72..bdcd842 100644
 --- a/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/Dropdown.kt
 +++ b/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/Dropdown.kt
 @@ -4,6 +4,8 @@
@@ -655,7 +712,7 @@ index 0a2fa72..d0a8462 100644
  import androidx.compose.runtime.Immutable
  import androidx.compose.runtime.NonRestartableComposable
  import androidx.compose.runtime.Stable
-@@ -25,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
+@@ -25,17 +34,20 @@ import androidx.compose.runtime.rememberUpdatedState
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.draw.drawBehind
@@ -663,7 +720,10 @@ index 0a2fa72..d0a8462 100644
  import androidx.compose.ui.graphics.BlendMode
  import androidx.compose.ui.graphics.BlendModeColorFilter
  import androidx.compose.ui.graphics.Color
-@@ -34,8 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.graphics.ColorFilter
++import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.font.FontWeight
  import androidx.compose.ui.unit.Dp
  import androidx.compose.ui.unit.DpSize
  import androidx.compose.ui.unit.dp
@@ -674,7 +734,25 @@ index 0a2fa72..d0a8462 100644
  import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
  import top.yukonga.miuix.kmp.icon.basic.Check
  import top.yukonga.miuix.kmp.theme.MiuixTheme
-@@ -91,19 +102,8 @@ fun DropdownImpl(
+@@ -45,13 +57,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
+ fun RowScope.DropdownArrowEndAction(
+     actionColor: Color,
+     modifier: Modifier = Modifier,
++    icon: ImageVector = MiuixIcons.Basic.ArrowUpDown,
++    iconSize: DpSize = DropdownDefaults.ArrowSize,
+ ) {
+     val colorFilter = remember(actionColor) { ColorFilter.tint(actionColor) }
+     Image(
+         modifier = modifier
+-            .size(width = DropdownDefaults.ArrowSize.width, height = DropdownDefaults.ArrowSize.height)
++            .size(width = iconSize.width, height = iconSize.height)
+             .align(Alignment.CenterVertically),
+-        imageVector = MiuixIcons.Basic.ArrowUpDown,
++        imageVector = icon,
+         colorFilter = colorFilter,
+         contentDescription = null,
+     )
+@@ -91,19 +105,8 @@ fun DropdownImpl(
      isLast: Boolean = index == optionSize - 1,
      onSelectedIndexChange: (Int) -> Unit,
  ) {
@@ -696,7 +774,7 @@ index 0a2fa72..d0a8462 100644
      val backgroundColor = if (isSelected) {
          dropdownColors.selectedContainerColor
      } else {
-@@ -129,39 +129,83 @@ fun DropdownImpl(
+@@ -129,39 +132,83 @@ fun DropdownImpl(
          else -> dropdownColors.summaryColor
      }
  
@@ -791,7 +869,7 @@ index 0a2fa72..d0a8462 100644
              verticalAlignment = Alignment.CenterVertically,
              horizontalArrangement = Arrangement.Start,
          ) {
-@@ -169,8 +213,9 @@ fun DropdownImpl(
+@@ -169,8 +216,9 @@ fun DropdownImpl(
              Column {
                  Text(
                      text = item.text,
@@ -803,7 +881,7 @@ index 0a2fa72..d0a8462 100644
                      color = titleColor,
                  )
                  item.summary?.let {
-@@ -184,9 +229,7 @@ fun DropdownImpl(
+@@ -184,20 +232,22 @@ fun DropdownImpl(
          }
  
          if (hasSubmenu) {
@@ -811,19 +889,28 @@ index 0a2fa72..d0a8462 100644
 -            // compete with selected/leaf items. The chevron is intentionally static —
 -            // only the cloned header in the secondary popup rotates during expansion.
 +            // Paired chevrons identify an expandable row in the same column.
++            val chevronIcon = visualStyle.expandHintIcon ?: MiuixIcons.Basic.ArrowUpDown
              val chevronColor = when {
                  !enabled -> MiuixTheme.colorScheme.disabledOnSecondaryVariant
                  isSelected -> dropdownColors.selectedContentColor
-@@ -197,7 +240,7 @@ fun DropdownImpl(
+-                else -> dropdownColors.summaryColor
++                else -> visualStyle.expandHintIconColor ?: dropdownColors.summaryColor
              }
+             val chevronColorFilter = remember(chevronColor) {
+                 BlendModeColorFilter(chevronColor, BlendMode.SrcIn)
+             }
++            val chevronModifier = visualStyle.expandHintIconSize?.let {
++                Modifier.padding(start = DropdownDefaults.CheckIconStartPadding).size(it)
++            } ?: ChevronIconBaseModifier
              Image(
-                 modifier = ChevronIconBaseModifier,
+-                modifier = ChevronIconBaseModifier,
 -                imageVector = MiuixIcons.Basic.ArrowRight,
-+                imageVector = MiuixIcons.Basic.ArrowUpDown,
++                modifier = chevronModifier,
++                imageVector = chevronIcon,
                  colorFilter = chevronColorFilter,
                  contentDescription = null,
              )
-@@ -344,6 +387,7 @@ data class DropdownItem(
+@@ -344,6 +394,7 @@ data class DropdownItem(
      val icon: @Composable ((Modifier) -> Unit)? = null,
      val summary: String? = null,
      val children: List<DropdownItem>? = null,
@@ -831,7 +918,7 @@ index 0a2fa72..d0a8462 100644
  ) {
      /**
       * [SpinnerEntry] compatibility
-@@ -359,6 +403,18 @@ data class DropdownItem(
+@@ -359,6 +410,18 @@ data class DropdownItem(
      )
  }
  
@@ -851,7 +938,7 @@ index 0a2fa72..d0a8462 100644
      /** Minimum row height when the dropdown is shown in dialog mode. */
      val MinHeight: Dp = 56.dp
 diff --git a/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/ListPopup.kt b/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/ListPopup.kt
-index 6ec1abe..e82074d 100644
+index 6ec1abe..cad3c38 100644
 --- a/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/ListPopup.kt
 +++ b/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/ListPopup.kt
 @@ -3,10 +3,13 @@
@@ -920,7 +1007,7 @@ index 6ec1abe..e82074d 100644
  import kotlin.math.abs
  import kotlin.math.min
  
-@@ -68,7 +87,33 @@ private fun PopupPositionProvider.Align.resolve(layoutDirection: LayoutDirection
+@@ -68,7 +87,36 @@ private fun PopupPositionProvider.Align.resolve(layoutDirection: LayoutDirection
  }
  
  private const val MAX_ITEMS_FOR_WIDTH = 8
@@ -948,6 +1035,9 @@ index 6ec1abe..e82074d 100644
 +    val spotShadowColor: Color = Color.Black.copy(alpha = 0.125f),
 +    // Keep visual settling, but detach the pointer observer while a child menu owns input.
 +    val suspendedInteractionModifier: Modifier = Modifier,
++    val expandHintIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
++    val expandHintIconSize: androidx.compose.ui.unit.DpSize? = null,
++    val expandHintIconColor: Color? = null,
 +)
 +
 +/** Optional app-level material applied consistently to every Miuix list-popup host. */
@@ -955,7 +1045,7 @@ index 6ec1abe..e82074d 100644
  
  /**
   * A column that automatically aligns the width to the widest item.
-@@ -80,6 +125,15 @@ fun ListPopupColumn(
+@@ -80,6 +128,15 @@ fun ListPopupColumn(
      content: @Composable () -> Unit,
  ) {
      val scrollState = rememberScrollState()
@@ -971,7 +1061,7 @@ index 6ec1abe..e82074d 100644
  
      val measurePolicy = remember {
          object : MeasurePolicy {
-@@ -133,9 +187,10 @@ fun ListPopupColumn(
+@@ -133,9 +190,10 @@ fun ListPopupColumn(
                      val w = measurables[i].maxIntrinsicWidth(Int.MAX_VALUE)
                      if (w > maxIntrinsic) maxIntrinsic = w
                  }
@@ -984,7 +1074,7 @@ index 6ec1abe..e82074d 100644
                  var height = 0
                  for (i in 0 until heightCount) {
                      height += measurables[i].minIntrinsicHeight(listWidth)
-@@ -146,11 +201,17 @@ fun ListPopupColumn(
+@@ -146,11 +204,17 @@ fun ListPopupColumn(
      }
  
      Layout(
@@ -1004,7 +1094,7 @@ index 6ec1abe..e82074d 100644
          measurePolicy = measurePolicy,
      )
  }
-@@ -196,20 +257,34 @@ interface PopupPositionProvider {
+@@ -196,20 +260,34 @@ interface PopupPositionProvider {
  }
  
  object ListPopupDefaults {
@@ -1045,7 +1135,7 @@ index 6ec1abe..e82074d 100644
  
      /** Default animation spec used to settle the popup back to its resting state after a gesture. */
      val ResetAnimationSpec = spring(dampingRatio = 0.82f, stiffness = 362.5f, visibilityThreshold = 0.0001f)
-@@ -234,7 +309,7 @@ object ListPopupDefaults {
+@@ -234,7 +312,7 @@ object ListPopupDefaults {
       * @param horizontalMargin The extra horizontal margin applied to the popup.
       */
      fun dropdownPositionProvider(
@@ -1054,7 +1144,7 @@ index 6ec1abe..e82074d 100644
          horizontalMargin: Dp = 0.dp,
      ): PopupPositionProvider = object : PopupPositionProvider {
          private val margins = PaddingValues(horizontal = horizontalMargin, vertical = verticalMargin)
-@@ -409,6 +484,7 @@ fun rememberListPopupLayoutInfo(
+@@ -409,6 +487,7 @@ fun rememberListPopupLayoutInfo(
      val statusBars = WindowInsets.statusBars
      val navigationBars = WindowInsets.navigationBars
      val captionBar = WindowInsets.captionBar
@@ -1062,7 +1152,7 @@ index 6ec1abe..e82074d 100644
  
      val margins = popupPositionProvider.getMargins()
      val popupMargin = remember(layoutDirection, density, margins) {
-@@ -423,6 +499,8 @@ fun rememberListPopupLayoutInfo(
+@@ -423,6 +502,8 @@ fun rememberListPopupLayoutInfo(
      }
  
      val containerSize = windowInfo.containerSize
@@ -1071,7 +1161,7 @@ index 6ec1abe..e82074d 100644
  
      val windowBounds = remember(
          layoutDirection,
-@@ -431,6 +509,8 @@ fun rememberListPopupLayoutInfo(
+@@ -431,6 +512,8 @@ fun rememberListPopupLayoutInfo(
          statusBars,
          navigationBars,
          captionBar,
@@ -1080,7 +1170,7 @@ index 6ec1abe..e82074d 100644
          containerSize,
      ) {
          with(density) {
-@@ -438,7 +518,8 @@ fun rememberListPopupLayoutInfo(
+@@ -438,7 +521,8 @@ fun rememberListPopupLayoutInfo(
                  left = displayCutout.getLeft(this, layoutDirection),
                  top = statusBars.getTop(this),
                  right = containerSize.width - displayCutout.getRight(this, layoutDirection),
@@ -1090,7 +1180,7 @@ index 6ec1abe..e82074d 100644
              )
          }
      }
-@@ -599,29 +680,111 @@ fun ListPopupContent(
+@@ -599,29 +683,111 @@ fun ListPopupContent(
      popupLayoutPosition: PopupLayoutPosition,
      localTransformOrigin: TransformOrigin,
      modifier: Modifier = Modifier,
@@ -1209,7 +1299,7 @@ index 6ec1abe..e82074d 100644
      }
  }
  
-@@ -639,35 +802,36 @@ internal fun Modifier.popupClipReveal(
+@@ -639,35 +805,36 @@ internal fun Modifier.popupClipReveal(
      popupLayoutPosition: PopupLayoutPosition,
      cornerRadius: Dp,
      squircleEnabled: Boolean,
@@ -1255,7 +1345,7 @@ index 6ec1abe..e82074d 100644
              }
          } else {
              translate(top = clipStart) {
-@@ -675,6 +839,7 @@ internal fun Modifier.popupClipReveal(
+@@ -675,6 +842,7 @@ internal fun Modifier.popupClipReveal(
                      translate(top = -clipStart) {
                          this@onDrawWithContent.drawContent()
                      }
@@ -3132,7 +3222,7 @@ index 2264dae..487d412 100644
          }
      }
 diff --git a/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/MorphHeaderRow.kt b/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/MorphHeaderRow.kt
-index 7c5575e..330ade8 100644
+index 7c5575e..584c1b1 100644
 --- a/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/MorphHeaderRow.kt
 +++ b/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/layout/MorphHeaderRow.kt
 @@ -4,6 +4,8 @@
@@ -3245,14 +3335,25 @@ index 7c5575e..330ade8 100644
                              fontWeight = FontWeight.Medium,
                              color = titleColor,
                          )
-@@ -109,32 +151,46 @@ internal fun MorphHeaderRow(
-                             width = DropdownDefaults.ChevronSize.width,
-                             height = DropdownDefaults.ChevronSize.height,
+@@ -102,39 +144,55 @@ internal fun MorphHeaderRow(
+                         }
+                     }
+                 }
++                val chevronIcon = visualStyle.expandHintIcon ?: MiuixIcons.Basic.ArrowUpDown
++                val chevronSize = visualStyle.expandHintIconSize ?: DropdownDefaults.ChevronSize
+                 Image(
+                     modifier = Modifier
+                         .padding(start = DropdownDefaults.CheckIconStartPadding)
+                         .size(
+-                            width = DropdownDefaults.ChevronSize.width,
+-                            height = DropdownDefaults.ChevronSize.height,
++                            width = chevronSize.width,
++                            height = chevronSize.height,
                          )
 -                        .graphicsLayer { rotationZ = arrowRotation() },
 -                    imageVector = MiuixIcons.Basic.ArrowRight,
 +                        .graphicsLayer { rotationZ = arrowRotation() * 2f },
-+                    imageVector = MiuixIcons.Basic.ArrowUpDown,
++                    imageVector = chevronIcon,
                      colorFilter = chevronColorFilter,
                      contentDescription = null,
                  )
@@ -3298,7 +3399,7 @@ index 7c5575e..330ade8 100644
          val target = if (anchorHeightPx <= 0) {
              intrinsicTotal
          } else {
-@@ -145,7 +201,8 @@ internal fun MorphHeaderRow(
+@@ -145,7 +203,8 @@ internal fun MorphHeaderRow(
          val width = placeable.width.coerceAtMost(constraints.maxWidth)
  
          layout(width, target) {
