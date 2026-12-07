@@ -2,19 +2,24 @@ package com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,16 +30,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.itos.coui.dialog.CouiLoadingIndicator
 import com.kyant.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.core.ui.controls.ConicGlowProgressBar
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.DialogCapsuleField
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidDialogSize
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsActionButton
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -65,6 +82,7 @@ internal fun XiqueerLoginScreen(
     var visible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("") }
+    var weekProgress by remember { mutableStateOf<Float?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -75,6 +93,7 @@ internal fun XiqueerLoginScreen(
         focus.clearFocus()
         error = null
         status = label
+        weekProgress = null
         job = scope.launch {
             try {
                 action()
@@ -126,16 +145,17 @@ internal fun XiqueerLoginScreen(
     ) {
         Column(Modifier.widthIn(max = 540.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (login == null) {
-                OutlinedTextField(
+                DialogCapsuleField(
                     value = query,
                     onValueChange = { query = it; schools = emptyList(); school = null; error = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("学校名称") },
-                    singleLine = true,
+                    placeholder = "学校名称",
+                    config = config,
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "学校名称" },
+                    fieldTextColor = MaterialTheme.colorScheme.onSurface,
                     enabled = !busy,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    imeAction = ImeAction.Search,
                     keyboardActions = KeyboardActions(onSearch = { search() }),
-                    trailingIcon = { TextButton(onClick = ::search, enabled = !busy && query.isNotBlank()) { Text("搜索") } }
+                    trailingContent = { TextButton(onClick = ::search, enabled = !busy && query.isNotBlank()) { Text("搜索") } }
                 )
                 if (schools.isNotEmpty()) {
                     SleepDownLiquidDropdownPreference(
@@ -148,30 +168,51 @@ internal fun XiqueerLoginScreen(
                         onSelectedIndexChange = { school = schools.getOrNull(it - 1); error = null }
                     )
                 }
-                OutlinedTextField(
+                DialogCapsuleField(
                     value = account,
                     onValueChange = { account = it; error = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("喜鹊儿账号") },
-                    singleLine = true,
+                    placeholder = "喜鹊儿账号",
+                    config = config,
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription = "喜鹊儿账号"
+                        contentType = ContentType.Username
+                    },
+                    fieldTextColor = MaterialTheme.colorScheme.onSurface,
                     enabled = !busy,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                    imeAction = ImeAction.Next,
+                    keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) })
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it; error = null },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("密码") },
-                    supportingText = { Text("密码为小写字母+大写字母+数字+特殊字符的组合") },
-                    singleLine = true,
-                    enabled = !busy,
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { signIn() }),
-                    trailingIcon = {
-                        TextButton(onClick = { visible = !visible }, enabled = !busy) { Text(if (visible) "隐藏" else "显示") }
-                    }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DialogCapsuleField(
+                        value = password,
+                        onValueChange = { password = it; error = null },
+                        placeholder = "密码",
+                        config = config,
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = "密码"
+                            contentType = ContentType.Password
+                        },
+                        fieldTextColor = MaterialTheme.colorScheme.onSurface,
+                        enabled = !busy,
+                        keyboardType = KeyboardType.Password,
+                        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardActions = KeyboardActions(onDone = { signIn() }),
+                        trailingContent = {
+                            IconButton(onClick = { visible = !visible }, enabled = !busy) {
+                                Icon(
+                                    if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (visible) "隐藏密码" else "显示密码"
+                                )
+                            }
+                        }
+                    )
+                    Text(
+                        "密码为小写字母+大写字母+数字+特殊字符的组合",
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 SettingsActionButton("登录", backdrop, ::signIn, Modifier.fillMaxWidth(),
                     enabled = !busy && school != null && account.isNotBlank() && password.isNotEmpty())
             } else {
@@ -188,17 +229,49 @@ internal fun XiqueerLoginScreen(
                 SettingsActionButton(if (connecting) "验证并连接" else "获取课表", backdrop, onClick = {
                     val term = login.term ?: return@SettingsActionButton
                     runRequest("正在获取课表…", "课表获取失败，请检查网络后重试") {
-                        onFetch(login.session, term) { week, total -> status = "正在获取第 $week / $total 周课表…" }
+                        onFetch(login.session, term) { week, total ->
+                            status = "正在获取第 $week / $total 周课表…"
+                            weekProgress = (week - 1).toFloat() / total
+                        }
                     }
                 }, modifier = Modifier.fillMaxWidth(), enabled = !busy && login.term != null)
                 if (!busy) TextButton(onClick = { onLoginChange(null); error = null }) { Text("切换账号") }
             }
             if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(status, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { job?.cancel() }) { Text("取消") }
+                XiqueerLoadingPanel(status, weekProgress, config, backdrop) { job?.cancel() }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
+
+@Composable
+private fun XiqueerLoadingPanel(
+    status: String,
+    progress: Float?,
+    config: ScheduleConfigEntity,
+    backdrop: Backdrop?,
+    onCancel: () -> Unit
+) {
+    val dark = appUsesDarkTheme(config)
+    LiquidDialogSurface(backdrop, config, Modifier.fillMaxWidth(), size = LiquidDialogSize.Compact) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (progress == null) CouiLoadingIndicator(Modifier.size(20.dp).progressSemantics(), dark = dark)
+                Text(status, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                DialogLiquidButton(backdrop, "取消", onCancel, shadowEnabled = false)
+            }
+            progress?.let {
+                ConicGlowProgressBar(
+                    progress = it,
+                    accent = MaterialTheme.colorScheme.primary,
+                    darkSurface = dark,
+                    modifier = Modifier.progressSemantics(it)
+                )
+            }
         }
     }
 }

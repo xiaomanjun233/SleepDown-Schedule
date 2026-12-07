@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
@@ -33,7 +35,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidDialogChoiceCard
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.sleepDownPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.MissingCourseScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.ConfirmScheduleScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen
@@ -123,13 +126,13 @@ open class EduImportActivityHost : ComponentActivity() {
                         title = adapter?.school?.name ?: "教务导入",
                         config = state.config,
                         onBack = { finish() },
-                        isolateContentFromBackdrop = true,
+                        isolateContentFromBackdrop = !isXiqueer,
                         compactTopBar = true,
                         centerCompactTitle = true,
                         compactTitleMatchesSettings = true,
                         preserveStatusBarSpace = true,
-                        topBarBackdropOverride = eduWebContentBackdrop,
-                        topBarBackgroundColor = webToolbarColor
+                        topBarBackdropOverride = eduWebContentBackdrop.takeUnless { isXiqueer },
+                        topBarBackgroundColor = webToolbarColor.takeUnless { isXiqueer }
                     ) { backdrop ->
                         if (adapter == null || (refreshRequest && retainedSession == null)) {
                             Box(
@@ -259,6 +262,7 @@ open class EduImportActivityHost : ComponentActivity() {
                 }
                 importedXiqueer?.let { imported ->
                     val binding = imported.binding
+                    val foreground = sleepDownPanelForegroundColor(state.config)
                     LiquidAlertDialog(
                         title = "为此课表设置自动刷新",
                         message = "",
@@ -276,10 +280,12 @@ open class EduImportActivityHost : ComponentActivity() {
                                         val result = AutoRefreshScheduleCoordinator.connectXiqueer(
                                             app, binding, imported.scheduleId, imported.previousBinding, xiqueerFrequency
                                         )
-                                        if (result.success && importedXiqueer != null) {
+                                        if (!result.success) {
+                                            xiqueerConnectionError = result.message
+                                        } else if (importedXiqueer != null) {
                                             importedXiqueer = null
                                             returnToScheduleHome()
-                                        } else xiqueerConnectionError = result.message
+                                        }
                                     } finally {
                                         xiqueerConnecting = false
                                     }
@@ -291,19 +297,20 @@ open class EduImportActivityHost : ComponentActivity() {
                             importedXiqueer = null
                             returnToScheduleHome()
                         },
+                        scrollableMessageContent = true,
                         messageContent = {
-                            Column {
-                                Text("${binding.session.school.name} · ${binding.term.name}")
-                                if (imported.replacing) Text("连接后，现有教务绑定将切换到这张课表。")
-                                SleepDownLiquidDropdownPreference(
-                                    items = AutoRefreshFrequency.options,
-                                    selectedIndex = xiqueerFrequency,
-                                    title = "检查频率",
-                                    backdrop = null,
-                                    config = state.config,
-                                    enabled = !xiqueerConnecting,
-                                    onSelectedIndexChange = { xiqueerFrequency = it }
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("${binding.session.school.name} · ${binding.term.name}", color = foreground)
+                                if (imported.replacing) Text("连接后，现有教务绑定将切换到这张课表。", color = foreground)
+                                Text("检查频率", color = foreground, style = MaterialTheme.typography.labelLarge)
+                                AutoRefreshFrequency.options.forEachIndexed { index, label ->
+                                    LiquidDialogChoiceCard(
+                                        title = label,
+                                        selected = xiqueerFrequency == index,
+                                        config = state.config,
+                                        onClick = { if (!xiqueerConnecting) xiqueerFrequency = index }
+                                    )
+                                }
                                 xiqueerConnectionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             }
                         }
