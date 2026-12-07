@@ -5,9 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,20 +30,39 @@ import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.MissingCourseScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.ConfirmScheduleScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.eduAdapterFromIntentKey
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSource
 import com.xiaomanjun.sleepdownschedule.feature.importing.isGeneralEduTool
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerLogin
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerLoginScreen
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerReconnectBindingExtra
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerRefreshTargetExtra
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.fetchXiqueerTimetable
+import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshFrequency
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshWebSession
+import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.XiqueerRefreshBinding
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalLegacyProgressiveBlur
 import com.xiaomanjun.sleepdownschedule.transition.legacy.returnToScheduleHome
+
+private data class ImportedXiqueer(
+    val binding: XiqueerRefreshBinding,
+    val scheduleId: Int,
+    val previousBinding: String?,
+    val replacing: Boolean
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 open class EduImportActivityHost : ComponentActivity() {
@@ -55,6 +77,21 @@ open class EduImportActivityHost : ComponentActivity() {
             )
             val state by viewModel.state.collectAsStateWithLifecycle()
             val adapter = remember { eduAdapterFromIntentKey(intent.getStringExtra(EduAdapterExtra)) }
+            val isXiqueer = adapter?.source == EduAdapterSource.XIQUEER
+            val xiqueerRefreshTarget = remember {
+                intent.getIntExtra(XiqueerRefreshTargetExtra, 0).takeIf { isXiqueer && it > 0 }
+            }
+            val previousConnection = remember(isXiqueer) { if (isXiqueer) AutoRefreshScheduleStore.load(app) else null }
+            val reconnectBinding = remember {
+                intent.getStringExtra(XiqueerReconnectBindingExtra)
+            }
+            val previousXiqueer = previousConnection?.takeIf { it.bindingId == reconnectBinding }?.xiqueer
+            var xiqueerLogin by remember { mutableStateOf<XiqueerLogin?>(null) }
+            var xiqueerBinding by remember { mutableStateOf<XiqueerRefreshBinding?>(null) }
+            var importedXiqueer by remember { mutableStateOf<ImportedXiqueer?>(null) }
+            var xiqueerFrequency by remember { mutableStateOf(0) }
+            var xiqueerConnecting by remember { mutableStateOf(false) }
+            var xiqueerConnectionError by remember { mutableStateOf<String?>(null) }
             val refreshRequest = remember {
                 intent.getBooleanExtra(AutoRefreshWebSession.RestoreSessionExtra, false)
             }
@@ -102,6 +139,37 @@ open class EduImportActivityHost : ComponentActivity() {
                             ) {
                                 MissingCourseScreen(onBack = { finish() })
                             }
+                        } else if (isXiqueer) {
+                            XiqueerLoginScreen(
+                                config = state.config,
+                                backdrop = backdrop,
+                                login = xiqueerLogin,
+                                previousSchool = previousXiqueer?.session?.school,
+                                previousTerm = previousXiqueer?.term,
+                                connecting = xiqueerRefreshTarget != null,
+                                onLoginChange = { xiqueerLogin = it },
+                                onFetch = { session, term, progress ->
+                                    val targetId = xiqueerRefreshTarget
+                                    check(reconnectBinding == null || previousXiqueer != null) {
+                                        "教务连接已改变，请返回自动刷新设置重新打开"
+                                    }
+                                    val target = if (targetId == null) state else app.repository.scheduleSnapshot(targetId)
+                                    val draft = fetchXiqueerTimetable(session, term, target, progress)
+                                    val binding = XiqueerRefreshBinding(session, term)
+                                    if (targetId == null) {
+                                        xiqueerBinding = binding
+                                        saveError = null
+                                        pendingDraft = draft
+                                    } else {
+                                        val result = AutoRefreshScheduleCoordinator.connectXiqueer(
+                                            app, binding, targetId, previousConnection?.bindingId
+                                        )
+                                        check(result.success) { result.message }
+                                        setResult(RESULT_OK)
+                                        finish()
+                                    }
+                                }
+                            )
                         } else {
                             EduImportActivityScreen(
                                 state = state,
@@ -163,7 +231,7 @@ open class EduImportActivityHost : ComponentActivity() {
                                 draft = previewDraft,
                                 submitting = submitting,
                                 errorMessage = saveError,
-                                warning = if (adapter.isGeneralEduTool()) "可能部分节次信息会有误，请自行检查修改。" else null,
+                                warning = if (adapter.isGeneralEduTool() && !isXiqueer) "可能部分节次信息会有误，请自行检查修改。" else null,
                                 backdrop = backdrop,
                                 onCancel = { if (!submitting) pendingDraft = null },
                                 onConfirm = { createNewSchedule ->
@@ -176,13 +244,70 @@ open class EduImportActivityHost : ComponentActivity() {
                                         saveError = it.message ?: "保存失败，请重试"
                                     }) { scheduleId ->
                                         PendingImportSetupStore.put(this@EduImportActivityHost, scheduleId)
-                                        returnToScheduleHome()
+                                        val binding = xiqueerBinding
+                                        if (binding == null) returnToScheduleHome()
+                                        else {
+                                            val previous = AutoRefreshScheduleStore.load(app)
+                                            importedXiqueer = ImportedXiqueer(binding, scheduleId, previous?.bindingId, previous != null)
+                                        }
                                     }
                                 }
                             )
                         }
                     }
                     }
+                }
+                importedXiqueer?.let { imported ->
+                    val binding = imported.binding
+                    LiquidAlertDialog(
+                        title = "为此课表设置自动刷新",
+                        message = "",
+                        actions = listOf(
+                            LiquidAlertAction("暂不设置", LiquidAlertActionStyle.Cancel, enabled = !xiqueerConnecting) {
+                                importedXiqueer = null
+                                returnToScheduleHome()
+                            },
+                            LiquidAlertAction(if (xiqueerConnecting) "正在连接…" else "连接",
+                                LiquidAlertActionStyle.Primary, enabled = !xiqueerConnecting, dismissOnClick = false) {
+                                xiqueerConnecting = true
+                                xiqueerConnectionError = null
+                                scope.launch {
+                                    try {
+                                        val result = AutoRefreshScheduleCoordinator.connectXiqueer(
+                                            app, binding, imported.scheduleId, imported.previousBinding, xiqueerFrequency
+                                        )
+                                        if (result.success && importedXiqueer != null) {
+                                            importedXiqueer = null
+                                            returnToScheduleHome()
+                                        } else xiqueerConnectionError = result.message
+                                    } finally {
+                                        xiqueerConnecting = false
+                                    }
+                                }
+                            }
+                        ),
+                        config = state.config,
+                        onDismissRequest = {
+                            importedXiqueer = null
+                            returnToScheduleHome()
+                        },
+                        messageContent = {
+                            Column {
+                                Text("${binding.session.school.name} · ${binding.term.name}")
+                                if (imported.replacing) Text("连接后，现有教务绑定将切换到这张课表。")
+                                SleepDownLiquidDropdownPreference(
+                                    items = AutoRefreshFrequency.options,
+                                    selectedIndex = xiqueerFrequency,
+                                    title = "检查频率",
+                                    backdrop = null,
+                                    config = state.config,
+                                    enabled = !xiqueerConnecting,
+                                    onSelectedIndexChange = { xiqueerFrequency = it }
+                                )
+                                xiqueerConnectionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            }
+                        }
+                    )
                 }
             }
         }

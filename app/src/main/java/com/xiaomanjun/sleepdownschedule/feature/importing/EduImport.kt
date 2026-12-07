@@ -21,7 +21,8 @@ data class EduSchool(
 
 enum class EduAdapterSource {
     SHIGUANG,
-    AI_DOCK
+    AI_DOCK,
+    XIQUEER
 }
 
 data class EduAdapter(

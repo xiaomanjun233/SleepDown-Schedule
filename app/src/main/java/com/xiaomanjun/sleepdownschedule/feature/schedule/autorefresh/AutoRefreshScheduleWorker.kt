@@ -18,6 +18,9 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleExce
 import com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerAdapter
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.XiqueerSignInRequired
+import com.xiaomanjun.sleepdownschedule.feature.importing.xiqueer.fetchXiqueerTimetable
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -97,6 +100,7 @@ internal object AutoRefreshScheduleCoordinator {
             authenticatedUrl = authenticatedUrl,
             desktopMode = desktopMode,
             automatic = sameSchedule?.automatic ?: false,
+            checkOnOpen = sameSchedule?.checkOnOpen ?: false,
             frequencyMinutes = sameSchedule?.frequencyMinutes ?: AutoRefreshFrequency.DailyMinutes,
             avatarPath = sameSchedule?.avatarPath,
             lastRefreshAt = sameSchedule?.lastRefreshAt ?: 0
@@ -117,15 +121,7 @@ internal object AutoRefreshScheduleCoordinator {
                     lastResult = if (isolatedBrowser) "此适配器需要在教务页面操作，可手动核对课表"
                         else "当前 WebView 无法隔离后台登录会话，可在教务页面手动核对")
             }
-            AutoRefreshScheduleStore.save(app, connected)
-            AutoRefreshReviewStore.clear(app)
-            retireProfile(previous?.browserProfileName?.takeIf { it != connected.browserProfileName })
-            val message = runCatching { AutoRefreshScheduleWorker.updateSchedule(app, connected) }
-                .fold(
-                    onSuccess = { connected.lastResult },
-                    onFailure = { "教务连接已保存，定时任务暂未启动" }
-                )
-            AutoRefreshOutcome(true, message, connected)
+            saveConnection(app, previous, connected)
         } catch (timeout: TimeoutCancellationException) {
             AutoRefreshOutcome(false, "验证教务连接超时，请检查网络后重试", previous)
         } catch (cancelled: CancellationException) {
@@ -135,49 +131,134 @@ internal object AutoRefreshScheduleCoordinator {
         }
     }
 
-    suspend fun refreshSaved(context: Context, manual: Boolean = false, scheduledBinding: String? = null): AutoRefreshOutcome =
-        refreshMutex.withLock {
-            val profile = AutoRefreshScheduleStore.load(context)
-            if (!manual && (scheduledBinding == null || profile?.bindingId != scheduledBinding ||
-                    profile?.automaticRefreshEnabled != true)) return@withLock AutoRefreshOutcome(true, "")
-            if (profile == null) return@withLock AutoRefreshOutcome(false, "请先连接教务系统")
-            if (!profile.canCheckInBackground) {
-                return@withLock AutoRefreshOutcome(false, profile.connection.label, profile)
-            }
-            val app = context.applicationContext as CourseScheduleApp
-            try {
-                val target = snapshot(app, profile.scheduleId)
-                try {
-                    ShiguangWarehouseUpdater.refreshIfStale(context)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // An unavailable repository does not prevent a previously cached adapter from running.
-                }
-                val adapters = ShiguangApiAdapterCatalog.loadLoginAdapters(context)
-                val adapter = ShiguangApiAdapterCatalog.find(adapters, profile.schoolId, profile.adapterId, profile.adapterSource)
-                val source = adapter?.let { ShiguangApiAdapterCatalog.backgroundScriptOrNull(app, it) }
-                if (source == null || ShiguangApiAdapterCatalog.fingerprint(source) != profile.scriptFingerprint) {
-                    throw RefreshFailure("教务适配已更新，请重新验证连接", RefreshConnection.AdapterChanged)
-                }
-                val fetched = AutoRefreshShiguangRunner.fetch(app, profile, target, source)
-                val message = stageReview(app, profile, target, fetched.draft, manual)
-                val updated = AutoRefreshScheduleStore.update(app) { current ->
-                    current.copy(interactionAnswers = fetched.answers, lastRefreshAt = System.currentTimeMillis(), lastResult = message)
-                }
-                AutoRefreshOutcome(true, message, updated)
-            } catch (_: TimeoutCancellationException) {
-                recordFailure(app, "教务取课超时，请检查校园网络", retryable = true)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: RefreshFailure) {
-                recordFailure(app, failure.message.orEmpty(), failure.connection, failure.retryable)
-            } catch (_: java.io.IOException) {
-                recordFailure(app, "教务网络请求失败，请稍后重试", retryable = true)
-            } catch (_: Exception) {
-                recordFailure(app, "无法检查课表变化，可打开教务页面核对")
-            }
+    suspend fun connectXiqueer(
+        context: Context,
+        binding: XiqueerRefreshBinding,
+        scheduleId: Int,
+        expectedPreviousBinding: String?,
+        frequencyIndex: Int? = null
+    ): AutoRefreshOutcome = refreshMutex.withLock {
+        val app = context.applicationContext as CourseScheduleApp
+        val previous = AutoRefreshScheduleStore.load(app)
+        if (previous?.bindingId != expectedPreviousBinding) {
+            return@withLock AutoRefreshOutcome(false, "教务连接已改变，请重新打开后操作", previous)
         }
+        val sameSchedule = previous?.takeIf { it.xiqueer != null && it.scheduleId == scheduleId }
+        try {
+            snapshot(app, scheduleId)
+            val profile = AutoRefreshScheduleProfile(
+                schoolId = XiqueerAdapter.school.id,
+                schoolName = binding.session.school.name,
+                adapterId = XiqueerAdapter.adapterId,
+                adapterName = XiqueerAdapter.adapterName,
+                scheduleId = scheduleId,
+                bindingId = AutoRefreshWebSession.newBindingId(),
+                adapterSource = XiqueerAdapter.source.name,
+                connection = RefreshConnection.Ready,
+                automatic = sameSchedule?.automatic ?: false,
+                checkOnOpen = sameSchedule?.checkOnOpen ?: false,
+                frequencyMinutes = sameSchedule?.frequencyMinutes ?: AutoRefreshFrequency.DailyMinutes,
+                avatarPath = sameSchedule?.avatarPath,
+                lastResult = "喜鹊儿已连接，可检查课表变化",
+                xiqueer = binding
+            )
+            val connected = frequencyIndex?.let { AutoRefreshFrequency.applySelection(profile, it) } ?: profile
+            saveConnection(app, previous, connected)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            AutoRefreshOutcome(false, failure.message ?: "无法保存喜鹊儿连接", previous)
+        }
+    }
+
+    private suspend fun saveConnection(
+        app: CourseScheduleApp,
+        previous: AutoRefreshScheduleProfile?,
+        connected: AutoRefreshScheduleProfile
+    ): AutoRefreshOutcome {
+        AutoRefreshScheduleStore.save(app, connected)
+        AutoRefreshReviewStore.clear(app)
+        retireProfile(previous?.browserProfileName?.takeIf { it != connected.browserProfileName })
+        val message = runCatching { AutoRefreshScheduleWorker.updateSchedule(app, connected) }
+            .fold(
+                onSuccess = { connected.lastResult },
+                onFailure = { "教务连接已保存，定时任务暂未启动" }
+            )
+        return AutoRefreshOutcome(true, message, connected)
+    }
+
+    suspend fun checkOnForeground(context: Context) {
+        val profile = AutoRefreshScheduleStore.load(context) ?: return
+        if (!profile.checkOnOpen || !profile.automaticRefreshEnabled || !refreshMutex.tryLock()) return
+        try {
+            refreshLocked(context, manual = false, scheduledBinding = profile.bindingId, foreground = true)
+        } finally {
+            refreshMutex.unlock()
+        }
+    }
+
+    suspend fun refreshSaved(context: Context, manual: Boolean = false, scheduledBinding: String? = null): AutoRefreshOutcome =
+        refreshMutex.withLock { refreshLocked(context, manual, scheduledBinding) }
+
+    private suspend fun refreshLocked(
+        context: Context,
+        manual: Boolean,
+        scheduledBinding: String?,
+        foreground: Boolean = false
+    ): AutoRefreshOutcome {
+        val profile = AutoRefreshScheduleStore.load(context)
+            ?: return if (manual) AutoRefreshOutcome(false, "请先连接教务系统") else AutoRefreshOutcome(true, "")
+        if (!manual && (scheduledBinding == null || profile.bindingId != scheduledBinding ||
+                !profile.automaticRefreshEnabled || profile.checkOnOpen != foreground)) {
+            return AutoRefreshOutcome(true, "")
+        }
+        if (!profile.canCheckInBackground) return AutoRefreshOutcome(false, profile.connection.label, profile)
+        val app = context.applicationContext as CourseScheduleApp
+        return try {
+            val target = snapshot(app, profile.scheduleId)
+            val binding = profile.xiqueer
+            val fetched = if (binding != null) {
+                AutoRefreshFetch(fetchXiqueerTimetable(binding.session, binding.term, target), emptyMap())
+            } else fetchShiguang(app, profile, target)
+            val message = stageReview(app, profile, target, fetched.draft, manual)
+            val updated = AutoRefreshScheduleStore.update(app) { current ->
+                current.copy(interactionAnswers = fetched.answers, lastRefreshAt = System.currentTimeMillis(), lastResult = message)
+            }
+            AutoRefreshOutcome(true, message, updated)
+        } catch (_: TimeoutCancellationException) {
+            recordFailure(app, "教务取课超时，请检查校园网络", retryable = true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: XiqueerSignInRequired) {
+            recordFailure(app, failure.message.orEmpty(), RefreshConnection.SignInRequired)
+        } catch (failure: RefreshFailure) {
+            recordFailure(app, failure.message.orEmpty(), failure.connection, failure.retryable)
+        } catch (_: java.io.IOException) {
+            recordFailure(app, "教务网络请求失败，请稍后重试", retryable = true)
+        } catch (_: Exception) {
+            val message = if (profile.xiqueer != null) "无法取得完整的喜鹊儿课表，请稍后重试"
+                else "无法检查课表变化，可打开教务页面核对"
+            recordFailure(app, message)
+        }
+    }
+
+    private suspend fun fetchShiguang(app: CourseScheduleApp, profile: AutoRefreshScheduleProfile,
+        target: com.xiaomanjun.sleepdownschedule.AppState): AutoRefreshFetch {
+        try {
+            ShiguangWarehouseUpdater.refreshIfStale(app)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A cached adapter can still run when the repository is unavailable.
+        }
+        val adapters = ShiguangApiAdapterCatalog.loadLoginAdapters(app)
+        val adapter = ShiguangApiAdapterCatalog.find(adapters, profile.schoolId, profile.adapterId, profile.adapterSource)
+        val source = adapter?.let { ShiguangApiAdapterCatalog.backgroundScriptOrNull(app, it) }
+        if (source == null || ShiguangApiAdapterCatalog.fingerprint(source) != profile.scriptFingerprint) {
+            throw RefreshFailure("教务适配已更新，请重新验证连接", RefreshConnection.AdapterChanged)
+        }
+        return AutoRefreshShiguangRunner.fetch(app, profile, target, source)
+    }
 
     suspend fun confirmReview(context: Context, id: String, useIncoming: Set<Int>, useIncomingTerm: Boolean): String =
         refreshMutex.withLock {
@@ -313,7 +394,7 @@ class AutoRefreshScheduleWorker(
             policy: ExistingPeriodicWorkPolicy
         ) {
             val manager = WorkManager.getInstance(context.applicationContext)
-            if (profile?.automaticRefreshEnabled != true) {
+            if (profile?.automaticRefreshEnabled != true || profile.checkOnOpen) {
                 manager.cancelUniqueWork(WorkName)
                 return
             }
