@@ -1,6 +1,7 @@
 package com.itos.coui.dialog
 
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Composable
@@ -140,5 +141,6 @@ object CouiDialogDefaults {
     fun primaryActionColors(accent: Color): CouiDialogActionColors = DialogButtonDefaults.primaryColors(accent)
 
     /** 项目材质的 API 门槛；调用方仍须提供窗口源。 */
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
     fun isMaterialSupported(): Boolean = Build.VERSION.SDK_INT >= 33
 }

@@ -264,6 +264,7 @@ object CouiShaderWarmup {
 
 private val warmupTraceIds = AtomicInteger()
 
+@RequiresApi(29)
 private class CouiWarmupFrame(private val view: View, private val label: String) {
     private val submitted = CompletableDeferred<Unit>()
     private val traceId = warmupTraceIds.incrementAndGet()
@@ -297,6 +298,7 @@ private class CouiWarmupFrame(private val view: View, private val label: String)
     }
 }
 
+@RequiresApi(29)
 @Composable
 private fun CouiWarmupFrameHost(frame: CouiWarmupFrame, content: @Composable () -> Unit) {
     DisposableEffect(frame) {
@@ -314,6 +316,7 @@ private fun CouiWarmupFrameHost(frame: CouiWarmupFrame, content: @Composable () 
  * native pixel scale before the opening animation begins. Covers both the opening ripple AND the
  * first "Continue" transition so neither the opening animation nor the first tap on Continue stalls.
  */
+@RequiresApi(33)
 @Composable
 fun CouiCriticalShaderWarmup(
     extraEffects: List<RenderEffect> = emptyList(),
@@ -493,6 +496,36 @@ private fun CouiWindowShaderWarmup(
     timeLimitMillis: Long? = null,
     onFinished: (() -> Unit)? = null,
 ) {
+    if (Build.VERSION.SDK_INT < 33) {
+        val focused = LocalWindowInfo.current.isWindowFocused
+        val latestFinished by rememberUpdatedState(onFinished)
+        LaunchedEffect(ready, focused) {
+            if (ready && focused) latestFinished?.invoke()
+        }
+        return
+    }
+    CouiWindowShaderWarmupApi33(
+        ready = ready,
+        occludedByHost = occludedByHost,
+        darkTheme = darkTheme,
+        settleFrames = settleFrames,
+        gapFrames = gapFrames,
+        timeLimitMillis = timeLimitMillis,
+        onFinished = onFinished,
+    )
+}
+
+@RequiresApi(33)
+@Composable
+private fun CouiWindowShaderWarmupApi33(
+    ready: Boolean,
+    occludedByHost: Boolean,
+    darkTheme: Boolean,
+    settleFrames: Int,
+    gapFrames: Int,
+    timeLimitMillis: Long? = null,
+    onFinished: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val focused = LocalWindowInfo.current.isWindowFocused
@@ -554,6 +587,7 @@ private val Api34WarmupBuckets = setOf(
     CouiShaderWarmup.BUCKET_OPPOSITE_STANDALONE,
 )
 
+@RequiresApi(33)
 @Composable
 private fun CouiWarmupBucket(bucket: Int, occludedByHost: Boolean, darkTheme: Boolean) {
     when (bucket) {

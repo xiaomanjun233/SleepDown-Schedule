@@ -588,7 +588,7 @@ internal fun VersionWelcomeScreen(
         ) {
             // Warmup runs behind the opaque shared backdrop at full alpha=1f so HWUI/Skia compiles
             // the exact VkPipelines cleanly with zero visible pixels and zero zero-alpha culling.
-            if (preparingScene && !criticalWarmupReady) {
+            if (Build.VERSION.SDK_INT >= 33 && preparingScene && !criticalWarmupReady) {
                 CouiCriticalShaderWarmup(
                     extraEffects = remember { listOfNotNull(createOnboardingBloomWarpWarmupEffect()) },
                     occludedByHost = true,

@@ -6,6 +6,7 @@ import android.graphics.RenderEffect
 import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -151,6 +152,7 @@ half4 main(float2 coord) {
  * Builds a tiny sample `RenderEffect` using [OnboardingBloomWarpShaderSource] so Stage-0 critical
  * warmup compiles the opening water-ripple VkPipeline before frame 1 of the animation starts.
  */
+@RequiresApi(33)
 internal fun createOnboardingBloomWarpWarmupEffect(): RenderEffect? {
     if (Build.VERSION.SDK_INT < 33) return null
     return runCatching {
@@ -180,12 +182,44 @@ internal fun Modifier.onboardingBloomWarp(
     tapRippleOrigin: () -> Offset = { Offset.Unspecified },
     tapRippleProgress: () -> Float = { 1f },
     reducedMotion: Boolean,
+): Modifier {
+    if (reducedMotion) return this
+    if (Build.VERSION.SDK_INT >= 33) {
+        return onboardingBloomWarpApi33(
+            bloomProgress = bloomProgress,
+            rippleProgress = rippleProgress,
+            waveOrigin = waveOrigin,
+            tapRippleOrigin = tapRippleOrigin,
+            tapRippleProgress = tapRippleProgress,
+        )
+    }
+    return graphicsLayer {
+        val b = bloomProgress().coerceIn(0f, 1f)
+        val rp = rippleProgress().coerceIn(0f, 1f)
+        val tp = tapRippleProgress().coerceIn(0f, 1f)
+        val rippleActive = rp > 0.004f && rp < 0.996f
+        val tapActive = tp > 0.004f && tp < 0.996f
+        if (rippleActive || tapActive) {
+            val scaleWave = if (b < 0.78f) lerp(1.028f, 1f, FastBloomEasing.transform(segment(b, 0f, 0.78f))) else 1f
+            scaleX = scaleWave
+            scaleY = scaleWave
+        } else {
+            scaleX = 1f
+            scaleY = 1f
+        }
+    }
+}
+
+@RequiresApi(33)
+private fun Modifier.onboardingBloomWarpApi33(
+    bloomProgress: () -> Float,
+    rippleProgress: () -> Float,
+    waveOrigin: () -> Offset,
+    tapRippleOrigin: () -> Offset,
+    tapRippleProgress: () -> Float,
 ): Modifier = composed {
-    if (reducedMotion) return@composed this
     val warpShader = remember {
-        if (Build.VERSION.SDK_INT >= 33) {
-            runCatching { RuntimeShader(OnboardingBloomWarpShaderSource) }.getOrNull()
-        } else null
+        runCatching { RuntimeShader(OnboardingBloomWarpShaderSource) }.getOrNull()
     }
     graphicsLayer {
         val b = bloomProgress().coerceIn(0f, 1f)
@@ -198,7 +232,7 @@ internal fun Modifier.onboardingBloomWarp(
             val scaleWave = if (b < 0.78f) lerp(1.028f, 1f, FastBloomEasing.transform(segment(b, 0f, 0.78f))) else 1f
             scaleX = scaleWave
             scaleY = scaleWave
-            if (Build.VERSION.SDK_INT >= 33 && warpShader != null && size.width > 0f && size.height > 0f) {
+            if (warpShader != null && size.width > 0f && size.height > 0f) {
                 val customOrigin = waveOrigin()
                 val originX = if (customOrigin != Offset.Unspecified) customOrigin.x else size.width * 0.5f
                 val originY = if (customOrigin != Offset.Unspecified) customOrigin.y else size.height * 0.35f

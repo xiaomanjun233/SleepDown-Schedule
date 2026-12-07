@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.RequiresApi
 import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.LiveUpdateActionReceiver
 import com.xiaomanjun.sleepdownschedule.R
@@ -134,18 +135,7 @@ internal object LiveUpdateNotificationRenderer {
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentText("$infoLine\n$countdownLine")
             if (Build.VERSION.SDK_INT >= 36) {
-                builder.setStyle(
-                    Notification.ProgressStyle()
-                        // 参照 llpower 的写法：用单个白色小圆点作为 tracker 图标，
-                        // 不再叠加 Point，避免进度条上出现两个重叠的进度图示。
-                        .setProgressTrackerIcon(
-                            Icon.createWithResource(context, R.drawable.ic_live_dot)
-                        )
-                        .setProgressSegments(listOf(
-                            Notification.ProgressStyle.Segment(100)
-                        ))
-                        .setProgress(progress)
-                )
+                Api36LiveUpdateStyle.applyProgressStyle(context, builder, progress)
             } else {
                 builder.setStyle(null).setProgress(100, progress, false)
             }
@@ -287,4 +277,22 @@ internal object LiveUpdateNotificationRenderer {
             ?: false
     }
 
+}
+
+private object Api36LiveUpdateStyle {
+    @RequiresApi(36)
+    fun applyProgressStyle(context: Context, builder: Notification.Builder, progress: Int) {
+        builder.setStyle(
+            Notification.ProgressStyle()
+                // 参照 llpower 的写法：用单个白色小圆点作为 tracker 图标，
+                // 不再叠加 Point，避免进度条上出现两个重叠的进度图示。
+                .setProgressTrackerIcon(
+                    Icon.createWithResource(context, R.drawable.ic_live_dot)
+                )
+                .setProgressSegments(listOf(
+                    Notification.ProgressStyle.Segment(100)
+                ))
+                .setProgress(progress)
+        )
+    }
 }

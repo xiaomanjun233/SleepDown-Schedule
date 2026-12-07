@@ -214,6 +214,7 @@ class CouiShadowRenderer(surfaceCount: Int = 1) {
         val lightY: Float, val lightZ: Float, val lightRadius: Float, val outline: CouiShadowOutline,
         val radius: Float, val clipping: Boolean)
 
+    @RequiresApi(34)
     private class ProjectionSlot {
         // Hold a full metaball spring sweep (~25-30 quantized scale frames) without evicting meshes.
         private val entries = LinkedHashMap<ShadowKey, ProjectionDraw>(40, 0.75f, true)
@@ -230,6 +231,7 @@ class CouiShadowRenderer(surfaceCount: Int = 1) {
         }
     }
 
+    @RequiresApi(34)
     private class ProjectionDraw(val key: ShadowKey, val projection: ShadowProjection, val paint: Paint,
         val mesh: Mesh? = null, val node: RenderNode? = null, val path: Path? = null,
         val clipShader: RuntimeShader? = null) {
