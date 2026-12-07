@@ -16,7 +16,8 @@
   const navMenu = document.querySelector(".global-nav nav");
   const navIndicator = navMenu?.querySelector(".nav-indicator");
   const navLinks = [...document.querySelectorAll(".global-nav nav a")];
-  const sections = navLinks
+  const hashLinks = navLinks.filter((link) => link.getAttribute("href")?.startsWith("#"));
+  const sections = hashLinks
     .map((link) => document.querySelector(link.getAttribute("href")))
     .filter(Boolean);
 
@@ -66,6 +67,11 @@
   };
 
   const renderNavPhase = (index) => {
+    if (!sections.length) {
+      const preset = navLinks.findIndex((link) => link.classList.contains("active"));
+      if (preset >= 0) setIndicator(preset, true);
+      return;
+    }
     navLinks.forEach((link, linkIndex) => link.classList.toggle("active", linkIndex === index));
     setIndicator(index);
   };
@@ -81,7 +87,7 @@
     navProgressFrame = requestAnimationFrame(updateActiveNav);
   };
 
-  navLinks.forEach((link, index) => link.addEventListener("click", (event) => {
+  hashLinks.forEach((link, index) => link.addEventListener("click", (event) => {
     const target = document.querySelector(link.getAttribute("href"));
     if (!target) return;
     event.preventDefault();
@@ -165,6 +171,12 @@
       render(index + (delta < 0 ? 1 : -1));
       startAutoplay();
     });
+    gallery.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      render(index + (event.key === "ArrowRight" ? 1 : -1));
+      startAutoplay();
+    });
 
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) startAutoplay();
@@ -172,6 +184,66 @@
     }, { threshold: 0.25 });
     visibilityObserver.observe(gallery);
     render(index);
+  });
+
+  document.querySelectorAll("[data-engine-showcase]").forEach((showcase) => {
+    const buttons = [...showcase.querySelectorAll("[data-engine-tab]")];
+    const preview = showcase.querySelector("[data-engine-preview]");
+    const strip = showcase.querySelector("[data-engine-strip]");
+    const title = showcase.querySelector("[data-engine-title]");
+    const desc = showcase.querySelector("[data-engine-desc]");
+    const states = {
+      "glow-light": {
+        dark: false,
+        img: "assets/screens/glow-light.webp",
+        screen: "assets/screens/week-light.webp",
+        alt: "SleepDown 课程表浅色凝光周视图",
+        title: "细腻柔和的凝光质感，桌面和课卡一样顺滑",
+        desc: "悬浮底栏、课程卡片、搜索栏与弹出菜单统一起来，不抢壁纸风头；没设壁纸时也会保持纯净清透的系统蓝，滑动再多课程也跟手。"
+      },
+      "glow-dark": {
+        dark: true,
+        img: "assets/screens/glow-dark.webp",
+        screen: "assets/screens/week-dark.webp",
+        alt: "SleepDown 课程表深色凝光周视图",
+        title: "柔和耐看的深色光影，深夜看课不刺眼",
+        desc: "深色外观下自动切换柔光描边、冷中性阴影与护眼配色，在暗光环境里依然清楚通透，不发灰也不刺眼。"
+      },
+      "liquid": {
+        dark: false,
+        img: "assets/screens/liquid-light.webp",
+        screen: "assets/screens/general-settings.webp",
+        alt: "SleepDown 课程表通用设置中的双视效与个性化取色",
+        title: "跟着壁纸自动配色，凝光或液态玻璃随心换",
+        desc: "在「通用设置」里可以随时切换凝光与液态玻璃，开关壁纸个性化取色，还能让看板娘图标跟着深浅色自动换装。"
+      },
+      "coui": {
+        dark: false,
+        img: "assets/screens/glow-light.webp",
+        screen: "assets/screens/settings-light.webp",
+        alt: "SleepDown 课程表重新梳理的设置页与悬浮搜索",
+        title: "重新梳理的设置页，找功能更直觉",
+        desc: "所有设置页都换成更顺眼的分组卡片，顶部悬浮搜索一步直达设置项，多课表管理、自动刷新与隐私设置清晰好找。"
+      }
+    };
+    buttons.forEach((btn) => btn.addEventListener("click", () => {
+      const key = btn.dataset.engineTab;
+      const cfg = states[key];
+      if (!cfg) return;
+      buttons.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      showcase.classList.toggle("is-dark", cfg.dark);
+      if (preview) {
+        preview.src = cfg.screen;
+        preview.alt = cfg.alt;
+      }
+      if (strip) strip.src = cfg.img;
+      if (title) title.textContent = cfg.title;
+      if (desc) desc.textContent = cfg.desc;
+    }));
   });
 
   const supportsScrollTimeline = CSS.supports?.("animation-timeline: view()") ?? false;

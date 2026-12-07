@@ -3,35 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="SleepDown 课程表：支持日视图、周视图、多种课表导入、课程提醒、桌面小组件与今日助手的 Android 课程表。">
+  <meta name="description" content="SleepDown 课程表：支持凝光与液态玻璃双视效、重叠课程自由排课、多源教务导入、桌面小组件与 AI 今日助理的 Android 课程表。">
   <meta name="theme-color" content="#f5f7fa">
-  <meta property="og:title" content="SleepDown 课程表">
-  <meta property="og:description" content="日视图、周视图、多种课表导入与今日助手。">
-  <meta property="og:image" content="assets/brand/sleepdown-icon-transparent.webp">
+  <meta property="og:title" content="SleepDown 课程表 · 把课程，安排得刚刚好">
+  <meta property="og:description" content="凝光与液态玻璃双视效、重叠课程自由排课、多源导课与 AI 今日助理，无需注册，本地留存。">
+  <meta property="og:image" content="assets/brand/sleepdown-icon-v2-light.png">
   <title>SleepDown 课程表 · 把课程，安排得刚刚好</title>
-  <link rel="icon" href="assets/brand/sleepdown-icon-transparent.webp">
-  <link rel="stylesheet" href="styles.css?v=20260913-filing">
+  <link rel="icon" href="assets/brand/sleepdown-icon-v2-light.webp">
+  <link rel="stylesheet" href="styles.css?v=20261207-privacy-svg">
 </head>
 <body>
   <!--
     DESIGN SYSTEM
     Primary #007AFF from the Android app theme; neutral canvas #F5F7FA / #FFFFFF.
-    Noto Sans SC / HarmonyOS Sans SC typography; 24px–40px feature radii.
-    Rhythm: centered hero → feature overview → alternating full-width chapters → compact details → download.
-    Motion: flat horizontal image stacks and scroll reveals only; no 3D phone rotations.
+    Noto Sans SC / HarmonyOS Sans SC typography; 24px–36px feature radii.
+    Rhythm: centered hero → overview → schedule & overlapping stacking → import → AI agent → dual visual engine → details → privacy → download.
   -->
   <a class="skip-link" href="#main">跳到主要内容</a>
 
   <header class="global-nav" data-nav>
     <a class="nav-brand" href="#top" aria-label="SleepDown 课程表首页">
-      <picture><img src="assets/brand/sleepdown-icon-transparent.webp" alt=""></picture>
+      <picture>
+        <img src="assets/brand/sleepdown-icon-v2-light.webp" alt="">
+      </picture>
       <span>SleepDown 课程表</span>
     </a>
     <nav aria-label="主导航">
       <span class="nav-indicator" aria-hidden="true"></span>
       <a href="#features">功能亮点</a>
-      <a href="#privacy">隐私</a>
-      <a href="#about">作者</a>
+      <a href="#privacy">隐私合规</a>
+      <a href="#about">关于</a>
     </nav>
     <a class="nav-cta" href="https://app.sharess.cn/page/app/detail?id=mpQZZyU9qXNiTSW1PsWTfIHFmgUYlu7sgSX3E8KERhylUw%3D%3D" target="_blank" rel="noreferrer">下载</a>
   </header>
@@ -40,33 +41,35 @@
     <section class="hero" id="top">
       <div class="hero-copy reveal">
         <picture class="hero-app-icon">
-          <img src="assets/brand/sleepdown-icon-transparent.webp" alt="SleepDown 课程表图标">
+          <img src="assets/brand/sleepdown-icon-v2-light.webp" alt="SleepDown 课程表看板娘图标">
         </picture>
+        <p class="hero-version-pill"><i aria-hidden="true"></i><span>SleepDown 课程表 · 凝光 × 液态玻璃</span></p>
         <h1>把课程，安排得刚刚好</h1>
+        <p class="hero-lead">全新凝光与液态玻璃双视效，搭配多源教务导课与 AI 今日助理。不用注册，不弹广告，每天什么时候上课、去哪间教室，看一眼就踏实。</p>
         <div class="hero-actions">
           <a class="button primary" href="https://app.sharess.cn/page/app/detail?id=mpQZZyU9qXNiTSW1PsWTfIHFmgUYlu7sgSX3E8KERhylUw%3D%3D" target="_blank" rel="noreferrer"><img class="button-icon" src="assets/brand/appshare.svg" alt="">AppShare 下载 <span>↗</span></a>
           <a class="button text-button" href="https://github.com/xiaomanjun233/SleepDown-Schedule/releases/latest" target="_blank" rel="noreferrer"><img class="button-icon github-icon" src="assets/brand/github.svg" alt="">GitHub Release <span>›</span></a>
           <a class="button text-button gitee-button" href="https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases" target="_blank" rel="noreferrer"><img class="button-icon gitee-icon" src="assets/brand/gitee.ico" alt="">Gitee Release <span>›</span></a>
         </div>
-        <p class="compatibility">支持 Android 8.0 及以上<sup class="footnote-mark"><a href="#note-android-min" aria-label="查看脚注 1">1</a></sup> · 持续更新</p>
+        <p class="compatibility">支持 Android 8.0 及以上<sup class="footnote-mark"><a href="#note-android-min" aria-label="查看脚注 1">1</a></sup> · 免费无广告 · 数据本地留存</p>
       </div>
 
-      <div class="screenshot-stage hero-stage reveal" data-gallery data-autoplay="true">
+      <div class="screenshot-stage hero-stage reveal" data-gallery data-autoplay="true" tabindex="0" aria-label="SleepDown 课程表界面截图轮播">
         <div class="shot-stack" aria-live="polite">
           <figure class="flat-shot active" data-shot data-pos="active">
             <div class="shot-fallback light"><span>周视图</span></div>
-            <img src="assets/screens/phone-hero-week.webp" alt="SleepDown 课程表手机周视图，使用应用默认壁纸" onerror="this.hidden=true">
-            <figcaption>一周安排，完整展开</figcaption>
+            <img src="assets/screens/week-light.webp" fetchpriority="high" decoding="async" alt="SleepDown 课程表浅色凝光周视图" onerror="this.hidden=true">
+            <figcaption>一周安排，一目了然</figcaption>
           </figure>
           <figure class="flat-shot" data-shot data-pos="right">
             <div class="shot-fallback light"><span>日视图</span></div>
-            <img src="assets/screens/phone-day-courses.webp" alt="SleepDown 课程表手机日视图，展示真实课程卡片" onerror="this.hidden=true">
-            <figcaption>今天的课，清楚就好</figcaption>
+            <img src="assets/screens/day-light.webp" decoding="async" alt="SleepDown 课程表浅色凝光日视图与实时课态" onerror="this.hidden=true">
+            <figcaption>今天的课，清清爽爽</figcaption>
           </figure>
           <figure class="flat-shot" data-shot data-pos="left">
-            <div class="shot-fallback dark"><span>今日助手</span></div>
-            <img src="assets/screens/phone-assistant-chat.webp" alt="SleepDown 课程表今日助手回答整学期课程问题" onerror="this.hidden=true">
-            <figcaption>问一句，就知道接下来</figcaption>
+            <div class="shot-fallback dark"><span>深色凝光</span></div>
+            <img src="assets/screens/week-dark.webp" decoding="async" alt="SleepDown 课程表深色凝光周视图" onerror="this.hidden=true">
+            <figcaption>夜里看课，同样柔和护眼</figcaption>
           </figure>
         </div>
         <div class="gallery-control">
@@ -79,41 +82,41 @@
           </button>
         </div>
       </div>
-      <a class="scroll-hint" href="#overview">向下了解 SleepDown 课程表 <i></i></a>
+      <a class="scroll-hint" href="#overview">向下了解更多 <i></i></a>
     </section>
 
     <section class="overview section" id="overview">
       <div class="section-heading reveal">
-        <p class="eyebrow">概览</p>
+        <p class="eyebrow">全新体验</p>
         <h2>一张课表，也值得好好设计。</h2>
-        <p>SleepDown 课程表以液态玻璃为主要视觉语言，把课表、导入和今日助手放进同一套清晰、连贯的界面里。</p>
+        <p>从看清今天的下一节课，到管理一整个学期的调休与变更，一切都在同一套通透、轻快的界面里自然展开。</p>
       </div>
 
       <div class="overview-grid">
         <article class="overview-card overview-glass reveal" id="feature-liquid-glass">
-          <div class="overview-media"><img class="overview-shot" src="assets/screens/phone-day-courses.jpg" alt="SleepDown 课程表真实日视图液态玻璃课程卡片局部"></div>
+          <div class="overview-media"><img class="overview-shot" loading="lazy" decoding="async" src="assets/screens/week-light.webp" alt="SleepDown 课程表周视图凝光课程卡片与悬浮 Dock"></div>
           <div class="card-copy">
-            <p class="card-kicker">液态玻璃视效<sup class="footnote-mark"><a href="#note-glass" aria-label="查看脚注 2">2</a></sup></p>
-            <h3>保留壁纸，也保留信息的层次。</h3>
-            <p>课程卡片会结合壁纸取色、模糊、亮度和着色强度形成玻璃层次；浅色与深色外观都有对应的可读性处理。</p>
+            <p class="card-kicker">凝光 × 液态玻璃<sup class="footnote-mark"><a href="#note-glass" aria-label="查看脚注 2">2</a></sup></p>
+            <h3>通透有光影，信息依然一眼看清。</h3>
+            <p>喜欢细腻柔和的凝光质感，还是流动通透的液态玻璃？随系统版本与喜好自由切换，浅色清爽，深色护眼，还能跟着你的壁纸一起变色。</p>
           </div>
         </article>
 
         <article class="overview-card overview-import reveal">
-          <div class="overview-media"><img class="overview-shot" src="assets/screens/phone-import.png" alt="SleepDown 课程表真实导入入口局部"></div>
+          <div class="overview-media"><img class="overview-shot" loading="lazy" decoding="async" src="assets/screens/import-edu.webp" alt="SleepDown 课程表教务系统与 AI 脚本库统一导入页"></div>
           <div class="card-copy">
-            <p class="card-kicker">多方式导入</p>
-            <h3>手动录入、文件和教务系统，都有入口。</h3>
-            <p>你可以逐节添加，也可以从教务系统、ICS、文本、表格、图片或 PDF 整理课表。导入结果会先进入预览页。</p>
+            <p class="card-kicker">导课更省心</p>
+            <h3>教务、口令、图片还是 PDF，都能直接导入。</h3>
+            <p>点一下底栏「+」号就能把课表带进来。无论是学校教务系统、同学发来的短口令，还是截图和 PDF 文档，都会先整理给你预览确认。</p>
           </div>
         </article>
 
         <article class="overview-card overview-agent reveal">
-          <div class="overview-media"><img class="overview-shot" src="assets/screens/phone-assistant-chat.webp" alt="SleepDown 课程表真实今日助手回答界面局部"></div>
+          <div class="overview-media"><img class="overview-shot" loading="lazy" decoding="async" src="assets/screens/agent-chat.webp" alt="SleepDown 课程表今日 AI 助理对话界面"></div>
           <div class="card-copy">
-            <p class="card-kicker">今日助手</p>
-            <h3>课表里的问题，可以直接问。</h3>
-            <p>它可以查询下节课、空闲时间或整周安排。涉及课程和设置变更时，会先列出计划，再等你确认。</p>
+            <p class="card-kicker">AI 今日助理</p>
+            <h3>课程表里的事，开口问一句就好。</h3>
+            <p>下节课在哪、某天哪有空、调休怎么算，随时问它。想批量调整课程时，它会先列好方案，等你点头再动手。</p>
           </div>
         </article>
       </div>
@@ -121,47 +124,60 @@
 
     <section class="chapter chapter-schedule section" id="features">
       <div class="chapter-heading reveal">
-        <p class="eyebrow">课表</p>
-        <h2>今天有重点，一周有全貌。</h2>
-        <p>两种视图共用同一份课表数据。教学周可按开学日期推算，课程时间、地点、教师和周次按当前视图重新排布。</p>
+        <p class="eyebrow">日视图与周视图</p>
+        <h2>今天专心赶课，整周心里有数。</h2>
+        <p>日视图陪你盯紧眼下这一节，周视图摊开整周安排。周一或周日作首日、单双周、不同日期作息与新学期复用，都顺着你的习惯来。</p>
       </div>
       <div class="wide-showcase reveal">
         <div class="showcase-copy">
-          <p class="showcase-kicker">两种视图</p>
-          <h3>今天单独看，一周一起看。</h3>
-          <p>周视图适合检查整周安排，日视图会突出当前课程、上下课时间和当天摘要。</p>
+          <p class="showcase-kicker">两种视角</p>
+          <h3>换个视角，刚刚好看到你需要的。</h3>
+          <p>周视图把七天课程清清爽爽摆出来；切换到日视图，正在上哪节课、还有多久下课，打开手机就能看到。</p>
         </div>
         <div class="showcase-screen schedule-crop">
           <figure class="schedule-view">
-            <figcaption>周视图</figcaption>
-            <img src="assets/screens/phone-hero-week.webp" alt="SleepDown 课程表完整周视图" onerror="this.hidden=true">
+            <figcaption>周视图 · 浅色凝光</figcaption>
+            <img loading="lazy" decoding="async" src="assets/screens/week-light.webp" alt="SleepDown 课程表周视图（浅色凝光）" onerror="this.hidden=true">
           </figure>
           <figure class="schedule-view">
-            <figcaption>日视图</figcaption>
-            <img src="assets/screens/phone-day-courses.webp" alt="SleepDown 课程表完整日视图" onerror="this.hidden=true">
+            <figcaption>日视图 · 实时课态与今日助理</figcaption>
+            <img loading="lazy" decoding="async" src="assets/screens/day-light.webp" alt="SleepDown 课程表日视图（浅色凝光）" onerror="this.hidden=true">
           </figure>
         </div>
+      </div>
+
+      <div class="schedule-highlights">
+        <article class="highlight-pill-card reveal">
+          <p class="card-kicker">重叠课程自由排</p>
+          <h3>撞时间的课，也能叠放得明明白白。</h3>
+          <p>同一时间撞了选修或实验课也不用再纠结。编辑时自由拖放叠起来，课卡角上会标出几门课，点一下就能像翻便签一样逐门查看。</p>
+        </article>
+        <article class="highlight-pill-card reveal">
+          <p class="card-kicker">多套日期作息</p>
+          <h3>换了校区或调休周，时间自己跟着变。</h3>
+          <p>除了常规作息，还能按日期叠加冬季作息、放假调休和午休等特殊时段。到了对应日期，周视图会自动切换成当天的真实上下课时间。</p>
+        </article>
       </div>
     </section>
 
     <section class="chapter chapter-import section">
       <div class="chapter-heading reveal">
-        <p class="eyebrow">导入</p>
-        <h2>课表从哪里来，都先让你确认。</h2>
-        <p>AI 导入整理文件、图片与文本；AI 教务导入读取当前教务页面；教务导入连接已适配的学校或通用系统。生成的课程都会先进入预览页，再由你确认。</p>
+        <p class="eyebrow">多方式导入</p>
+        <h2>不管课表在哪里，进来之前都由你核对。</h2>
+        <p>所有来源统一汇进一个入口：左边丢口令、文件和图片，右边连学校教务。识别完先预览，确认无误再存进你的课表。</p>
       </div>
       <div class="import-card-grid">
         <article class="import-card reveal" id="feature-ai-import">
-          <div class="import-card-media import-manual-media"><img src="assets/screens/import-manual.jpg" alt="SleepDown 课程表 AI 文件与图片导入"></div>
-          <div class="import-card-copy"><p class="card-kicker">AI 导入<sup class="footnote-mark"><a href="#note-ai-import" aria-label="查看脚注 3">3</a></sup></p><h3>把现成的课表资料，整理成可编辑课程。</h3><p>可粘贴文本，或选择 PDF、表格和课表图片。模型返回结果后，先检查课程、节次和周次，再决定是否保存。</p></div>
-        </article>
-        <article class="import-card reveal" id="feature-ai-edu">
-          <div class="import-card-media import-ai-media"><img src="assets/screens/import-ai-edu.jpg" alt="SleepDown 课程表 AI 教务页面识别与确认"></div>
-          <div class="import-card-copy"><p class="card-kicker">AI 教务导入<sup class="footnote-mark"><a href="#note-ai-edu" aria-label="查看脚注 4">4</a></sup></p><h3>当前教务页面，也能作为导入资料。</h3><p>应用会先展示抓取到的页面文字；遇到复杂排版时，可改用高清视图。资料确认发送后，再由模型整理课表。</p></div>
+          <div class="import-card-media import-manual-media"><img loading="lazy" decoding="async" src="assets/screens/import-preview.webp" alt="SleepDown 课程表导入预览与 AI 对话微调"></div>
+          <div class="import-card-copy"><p class="card-kicker">文件、图片与口令<sup class="footnote-mark"><a href="#note-ai-import" aria-label="查看脚注 3">3</a></sup></p><h3>截图、PDF、文件还是口令，丢进来就能识别。</h3><p>直接识别 SleepDown 云端短口令（15 分钟有效）、WakeUp / 星链口令与日历文件；发来课表照片或 PDF 也能智能拆解，还能继续跟 AI 聊着微调。</p></div>
         </article>
         <article class="import-card reveal" id="feature-edu-import">
-          <div class="import-card-media import-school-media"><img src="assets/screens/import-school.jpg" alt="SleepDown 课程表学校与通用教务选择页面"></div>
-          <div class="import-card-copy"><p class="card-kicker">教务导入<sup class="footnote-mark"><a href="#note-edu" aria-label="查看脚注 5">5</a></sup></p><h3>已有适配的学校，可以直接走教务流程。</h3><p>选择学校或通用教务服务后，在对应页面完成登录和课程获取；支持范围以当前适配列表为准。</p></div>
+          <div class="import-card-media import-ai-media"><img loading="lazy" decoding="async" src="assets/screens/import-edu.webp" alt="SleepDown 课程表教务导入双仓库与悬浮搜索"></div>
+          <div class="import-card-copy"><p class="card-kicker">双源教务适配<sup class="footnote-mark"><a href="#note-edu" aria-label="查看脚注 5">5</a></sup></p><h3>覆盖更多高校，还能自己悄悄帮你核对变更。</h3><p>同步拾光适配库与 AI 教务脚本库，支持按名字快速搜学校。绑定教务会话后可定期检查调课变动，有变化时再弹窗让你逐条确认。</p></div>
+        </article>
+        <article class="import-card reveal" id="feature-ai-edu">
+          <div class="import-card-media import-school-media"><img loading="lazy" decoding="async" src="assets/screens/ai-settings.webp" alt="SleepDown 课程表 AI 设置与自动共享学校导课适配"></div>
+          <div class="import-card-copy"><p class="card-kicker">AI 教务导入<sup class="footnote-mark"><a href="#note-ai-edu" aria-label="查看脚注 4">4</a></sup></p><h3>学校没在列表里？让 AI 现场帮你看页面。</h3><p>在学校教务网页登录后点一下，AI 会读懂当前页面结构生成导课规则。导课成功后还能顺手共享给同校同学，下次大家一起省事。</p></div>
         </article>
       </div>
     </section>
@@ -169,64 +185,84 @@
     <section class="chapter chapter-agent section" id="ai">
       <div class="chapter-heading reveal">
         <p class="eyebrow">AI 今日助手<sup class="footnote-mark"><a href="#note-assistant" aria-label="查看脚注 6">6</a></sup></p>
-        <h2>会回答，也会动手。但最后由你做主。</h2>
-        <p>日视图会显示与当天课程有关的提示；询问 Agent 负责查询，操作 Agent 负责生成修改计划。真正写入课程或设置前，仍要经过你的确认。</p>
+        <h2>既能随时回答，也能帮你把课表理顺。</h2>
+        <p>内置每日免费额度，也支持填入你自己的 DeepSeek、OpenAI、小米 MiMo 等接口或 ChatGPT 账号。对话记录和偏好只留在本机，随时可看可删。</p>
       </div>
       <div class="assistant-card-grid">
         <article class="assistant-card reveal" id="feature-agent-prompt">
-          <div class="assistant-card-media assistant-prompt-media"><img src="assets/screens/phone-day-courses.jpg" alt="SleepDown 课程表日视图中的今日助手提示卡片"></div>
-          <div class="assistant-card-copy"><p class="card-kicker">提示卡片</p><h3>当天值得注意的信息，直接放在日视图。</h3><p>提示会参考当前课程、时间、教学周和可选天气信息；不需要先进入聊天页面。</p></div>
+          <div class="assistant-card-media assistant-prompt-media"><img loading="lazy" decoding="async" src="assets/screens/day-light.webp" alt="SleepDown 课程表日视图中的今日助手实时课态卡片"></div>
+          <div class="assistant-card-copy"><p class="card-kicker">日视图实时卡片</p><h3>下一节课在哪、几点下课，首页直接告诉你。</h3><p>把当天最关心的课程倒计时、节次和天气放在日视图最上面，不用翻来翻去，点一下卡片就能接上对话。</p></div>
         </article>
         <article class="assistant-card reveal" id="feature-agent-query">
-          <div class="assistant-card-media assistant-query-media"><img src="assets/screens/assistant-query.jpg" alt="SleepDown 课程表询问 Agent 整理整学期课程"></div>
-          <div class="assistant-card-copy"><p class="card-kicker">询问 Agent</p><h3>用一句话，查询今天、下周或整个学期。</h3><p>助手会读取当前课表和必要设置，整理课程、地点、教师与空闲时间，再用自然语言回答。</p></div>
+          <div class="assistant-card-media assistant-query-media"><img loading="lazy" decoding="async" src="assets/screens/agent-chat.webp" alt="SleepDown 课程表今日 AI 助理询问界面"></div>
+          <div class="assistant-card-copy"><p class="card-kicker">随时发图发文件</p><h3>扔一张调课通知或整学期课表，直接问它怎么安排。</h3><p>查空课、问教室、算哪周最忙，它都会结合你的真实作息与调休来回答；记住过的习惯也能随时打开修改或清空。</p></div>
         </article>
         <article class="assistant-card reveal" id="feature-agent-action">
-          <div class="assistant-card-media assistant-action-media"><img src="assets/screens/assistant-action.jpg" alt="SleepDown 课程表操作 Agent 预演并确认课程修改"></div>
-          <div class="assistant-card-copy"><p class="card-kicker">操作 Agent</p><h3>先列出要改什么，再等你决定是否执行。</h3><p>恢复、调整或批量修改会拆成具体步骤，并标明涉及的课程和周次；确认后才会写入数据。</p></div>
+          <div class="assistant-card-media assistant-action-media"><img loading="lazy" decoding="async" src="assets/screens/course-edit.webp" alt="SleepDown 课程表课程调整与修改确认"></div>
+          <div class="assistant-card-copy"><p class="card-kicker">先商量再修改</p><h3>要改课程或设置？先列出清单等你确认。</h3><p>无论是新增一门实验课、批量顺延周次还是调整提醒，都会先把改动前后摊开给你看，绝不擅自改写你的课表。</p></div>
         </article>
       </div>
     </section>
 
     <section class="chapter chapter-appearance section">
       <div class="chapter-heading reveal">
-        <p class="eyebrow">外观</p>
+        <p class="eyebrow">质感与外观</p>
         <h2>你的课表，当然该有你的样子。</h2>
-        <p>横竖屏可分别设置壁纸取景；课程卡片支持配色、着色强度、模糊、亮度和玻璃效果。应用图标也可跟随深色模式切换。</p>
+        <p>挑一张喜欢的壁纸，控件色调会顺着画面主色自然贴合；不想放壁纸时，留白也干净克制。深浅色分开调，怎么顺眼怎么来。</p>
       </div>
+
+      <div class="engine-showcase reveal" data-engine-showcase>
+        <div class="engine-copy">
+          <div class="engine-tabs" role="tablist" aria-label="切换视觉与界面预览">
+            <button type="button" class="active" role="tab" aria-selected="true" data-engine-tab="glow-light">浅色凝光</button>
+            <button type="button" role="tab" aria-selected="false" data-engine-tab="glow-dark">深色凝光</button>
+            <button type="button" role="tab" aria-selected="false" data-engine-tab="liquid">壁纸与取色</button>
+            <button type="button" role="tab" aria-selected="false" data-engine-tab="coui">全新设置页</button>
+          </div>
+          <h3 data-engine-title>细腻柔和的凝光质感，桌面和课卡一样顺滑</h3>
+          <p data-engine-desc>悬浮底栏、课程卡片、搜索栏与弹出菜单统一起来，不抢壁纸风头；没设壁纸时也会保持纯净清透的系统蓝，滑动再多课程也跟手。</p>
+          <div class="engine-material-strip">
+            <img data-engine-strip loading="lazy" decoding="async" src="assets/screens/glow-light.webp" alt="SleepDown 课程表材质高光与轮廓对比预览">
+          </div>
+        </div>
+        <div class="engine-preview-frame">
+          <img data-engine-preview loading="lazy" decoding="async" src="assets/screens/week-light.webp" alt="SleepDown 课程表浅色凝光周视图">
+        </div>
+      </div>
+
       <div class="appearance-grid">
         <article class="appearance-item reveal">
           <div class="appearance-visual appearance-personalization">
-            <img src="assets/screens/appearance-personalization.jpg" alt="SleepDown 课程表壁纸、周视图行高与课程卡片颜色设置" onerror="this.hidden=true">
+            <img loading="lazy" decoding="async" src="assets/screens/personalize.webp" alt="SleepDown 课程表个性化设置：壁纸模糊、行高与圆角" onerror="this.hidden=true">
           </div>
-          <div class="appearance-caption"><p>外观调节</p><h3>壁纸怎么取景，卡片怎么显色，都可以单独设置。</h3></div>
+          <div class="appearance-caption"><p>壁纸与配色</p><h3>壁纸怎么裁、卡片圆角多大，都能细细调。</h3><p>横竖屏壁纸分开取景，模糊度和卡片字号实时预览；开启个性化取色后，按钮和重点标签会自动沾上壁纸的温柔色彩。</p></div>
         </article>
         <article class="appearance-item reveal">
-          <div class="appearance-visual appearance-dark"><img src="assets/screens/appearance-dark-week.jpg" alt="SleepDown 课程表深色模式周视图" onerror="this.hidden=true"></div>
-          <div class="appearance-caption"><p>深色适配</p><h3>深色外观有自己的壁纸、玻璃层次和应用图标。</h3></div>
+          <div class="appearance-visual appearance-dark"><img loading="lazy" decoding="async" src="assets/screens/week-dark.webp" alt="SleepDown 课程表深色凝光周视图" onerror="this.hidden=true"></div>
+          <div class="appearance-caption"><p>深色模式与图标</p><h3>白天清透，夜里沉静，连图标也跟着换装。</h3><p>深色外观用上克制耐看的柔光描边；应用图标支持看板娘浅色、深色或跟随系统自动切换，晚上打开也很舒服。</p></div>
         </article>
         <article class="appearance-item reveal">
-          <div class="appearance-visual appearance-multi-schedule"><img src="assets/screens/appearance-multi-schedule.jpg" alt="SleepDown 课程表多课表管理与新课表预览" onerror="this.hidden=true"></div>
-          <div class="appearance-caption"><p>多课表管理</p><h3>不同学期或用途的课表，可以分开管理和切换。</h3></div>
+          <div class="appearance-visual appearance-multi-schedule"><img loading="lazy" decoding="async" src="assets/screens/multi-schedule.webp" alt="SleepDown 课程表多课表管理与卡片预览" onerror="this.hidden=true"></div>
+          <div class="appearance-caption"><p>多课表切换</p><h3>这个学期、考研冲刺还是双学位，卡片一滑就切。</h3><p>多份课表互不打扰，滑选卡片就能预览并切换；开启新学期还能直接沿用原来的作息时间，不用从头再填。</p></div>
         </article>
       </div>
     </section>
 
     <section class="chapter chapter-more section">
       <div class="chapter-heading reveal">
-        <p class="eyebrow">更多能力</p>
-        <h2>常用的事，每一步都顺手。</h2>
-        <p>单节课程可以独立调整；提醒时间可以自定义；桌面小组件则把当天安排放到桌面，并保留独立的外观设置。</p>
+        <p class="eyebrow">贴心细节</p>
+        <h2>平时用得上的小事，每一步都顺手。</h2>
+        <p>从临时换教室、上课自动静音，到桌面小组件与平板横屏，都帮你提前打磨好了。</p>
       </div>
       <div class="more-grid">
-        <article class="more-feature-card reveal"><div class="more-feature-media more-edit-media"><img src="assets/screens/more-course-edit.jpg" alt="SleepDown 课程表单节课程编辑界面"></div><div class="more-feature-copy"><p class="card-kicker">课程编辑</p><h3>课程名、地点、节次和周次，可以分别调整。</h3><p>一门课的不同周次可以拆开修改；也能调整教师、单双周和备注，或删除指定范围内的课程。</p></div></article>
-        <article class="more-feature-card reveal" id="feature-reminder"><div class="more-feature-media more-reminder-media"><img src="assets/screens/more-reminder.jpg" alt="SleepDown 课程表课程提醒与勿扰操作"></div><div class="more-feature-copy"><p class="card-kicker">课程提醒<sup class="footnote-mark"><a href="#note-reminder" aria-label="查看脚注 7">7</a></sup></p><h3>提前多久提醒，由你设置。</h3><p>提醒可显示课程、地点和倒计时；在系统支持时，还可直接取消本次提醒或开启勿扰。</p></div></article>
-        <article class="more-feature-card reveal" id="feature-widget"><div class="more-feature-media more-widget-media"><img src="assets/screens/more-widget-v2.jpg" alt="SleepDown 课程表桌面小组件个性化设置"></div><div class="more-feature-copy"><p class="card-kicker">桌面小组件<sup class="footnote-mark"><a href="#note-widget" aria-label="查看脚注 8">8</a></sup></p><h3>今天的课程，可以直接放到桌面。</h3><p>不同尺寸的今日课程和今日助手组件可分别设置背景、取景、缩放、模糊与亮度。</p></div></article>
+        <article class="more-feature-card reveal"><div class="more-feature-media more-edit-media"><img loading="lazy" decoding="async" src="assets/screens/course-manage.webp" alt="SleepDown 课程表便签式课程管理"></div><div class="more-feature-copy"><p class="card-kicker">便签式课程管理</p><h3>换教室、调单双周，点一下就能改好。</h3><p>每门课像一张清楚的小便签，教师、教室和不同周次的安排一目了然；长按可以批量整理，单条安排侧滑就能删掉。</p></div></article>
+        <article class="more-feature-card reveal" id="feature-reminder"><div class="more-feature-media more-reminder-media"><img loading="lazy" decoding="async" src="assets/screens/notification-settings.webp" alt="SleepDown 课程表课程提醒与上课自动勿扰设置"></div><div class="more-feature-copy"><p class="card-kicker">提醒与上课勿扰<sup class="footnote-mark"><a href="#note-reminder" aria-label="查看脚注 7">7</a></sup></p><h3>课前准时提醒，进教室自动静音。</h3><p>按课程真实时间提前通知，上课时自动开启勿扰或静音，下课悄悄恢复。部分机型还支持在流体云、超级岛或 YOYO 卡片看实时倒计时。</p></div></article>
+        <article class="more-feature-card reveal" id="feature-widget"><div class="more-feature-media more-widget-media"><img loading="lazy" decoding="async" src="assets/screens/widget-settings.webp" alt="SleepDown 课程表桌面小组件个性化设置"></div><div class="more-feature-copy"><p class="card-kicker">桌面小组件<sup class="footnote-mark"><a href="#note-widget" aria-label="查看脚注 8">8</a></sup></p><h3>不打开应用，在桌面就能看今天有什么课。</h3><p>提供多种尺寸的今日课程与今日助手小组件，还能单独挑选小组件的背景图片、调节模糊和亮度，融进你的桌面壁纸。</p></div></article>
       </div>
       <div class="tablet-proof reveal" id="feature-hd">
-        <div><p class="eyebrow">大屏布局<sup class="footnote-mark"><a href="#note-hd" aria-label="查看脚注 9">9</a></sup></p><h3>屏幕变大，课表也跟着展开。</h3><p>在较宽窗口中，日视图、周视图、设置页和今日助手会使用更适合大屏的列数、间距与操作区域。</p></div>
+        <div><p class="eyebrow">平板与横屏<sup class="footnote-mark"><a href="#note-hd" aria-label="查看脚注 9">9</a></sup></p><h3>屏幕变大，视野也跟着舒展开。</h3><p>到了平板或横屏窗口，侧栏和双栏排布会自动展开，左边看今天，右边翻课表或调设置，不再只是把手机界面硬生生拉宽。</p></div>
         <figure class="hd-stage">
-          <img src="assets/screens/tablet-hd-day.jpg" alt="SleepDown 课程表 HD 横屏日视图" onerror="this.hidden=true">
+          <img loading="lazy" decoding="async" src="assets/screens/tablet-hd.webp" alt="SleepDown 课程表平板横屏 HD 布局" onerror="this.hidden=true">
           <figcaption>平板与横屏专属布局</figcaption>
         </figure>
       </div>
@@ -235,38 +271,220 @@
     <section class="privacy section" id="privacy">
       <div class="privacy-inner reveal">
         <p class="eyebrow">数据与隐私</p>
-        <h2>基础数据留在本机，联网由你开启。</h2>
-        <p>课表、设置、壁纸取景和助手记忆分别保存在本地 Room 数据库或应用私有存储中。需要联网的功能<sup class="footnote-mark"><a href="#note-data" aria-label="查看脚注 10">10</a></sup>只在使用时传输完成任务所需的数据。</p>
+        <h2>你的课表留在你手里，用什么才开什么。</h2>
+        <p>不用注册账号，不插商业广告，也不在后台乱扫手机。只有你主动点开联网功能时，才会按需要传输最少的数据<sup class="footnote-mark"><a href="#note-data" aria-label="查看脚注 10">10</a></sup>。</p>
         <div class="privacy-points">
           <article class="privacy-item">
-            <div class="privacy-visual local-data" aria-hidden="true"><i class="lucide-glyph glyph-database"></i><i class="lucide-glyph glyph-lock"></i></div>
-            <b>查看课表，不需要把课程上传到服务器。</b>
-            <span>基础课表、设置与个性化数据默认保存在应用私有空间，日常查看和编辑均在本机完成。</span>
+            <div class="privacy-visual local-data" aria-hidden="true">
+              <svg class="privacy-art" viewBox="0 0 360 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="pl-glass" x1="90" y1="34" x2="232" y2="246" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffffff" stop-opacity="0.96"/>
+                    <stop offset="1" stop-color="#e3f0ff" stop-opacity="0.82"/>
+                  </linearGradient>
+                  <linearGradient id="pl-screen" x1="100" y1="44" x2="220" y2="236" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffffff"/>
+                    <stop offset="1" stop-color="#f2f7ff"/>
+                  </linearGradient>
+                  <linearGradient id="pl-c1" x1="109" y1="98" x2="157" y2="158" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#98adff"/>
+                    <stop offset="1" stop-color="#cad6ff"/>
+                  </linearGradient>
+                  <linearGradient id="pl-c2" x1="161" y1="98" x2="209" y2="140" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#5daeff"/>
+                    <stop offset="1" stop-color="#b9dcff"/>
+                  </linearGradient>
+                  <linearGradient id="pl-c3" x1="109" y1="164" x2="157" y2="210" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#5cd3b0"/>
+                    <stop offset="1" stop-color="#b9f0df"/>
+                  </linearGradient>
+                  <linearGradient id="pl-c4" x1="161" y1="146" x2="209" y2="200" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ff99b8"/>
+                    <stop offset="1" stop-color="#ffd1e0"/>
+                  </linearGradient>
+                  <linearGradient id="pl-shackle" x1="220" y1="124" x2="258" y2="164" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffffff"/>
+                    <stop offset="1" stop-color="#cde3ff"/>
+                  </linearGradient>
+                  <linearGradient id="pl-lock" x1="205" y1="158" x2="273" y2="216" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#2c92ff"/>
+                    <stop offset="1" stop-color="#0b67e6"/>
+                  </linearGradient>
+                  <filter id="pl-shadow" x="62" y="16" width="194" height="264" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#184785" flood-opacity="0.16"/>
+                  </filter>
+                  <filter id="pl-lock-shadow" x="186" y="114" width="106" height="128" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#0a479e" flood-opacity="0.28"/>
+                  </filter>
+                </defs>
+                <circle cx="250" cy="74" r="18" fill="#ffffff" fill-opacity="0.48"/>
+                <circle cx="72" cy="196" r="12" fill="#ffffff" fill-opacity="0.34"/>
+                <g filter="url(#pl-shadow)">
+                  <rect x="87" y="34" width="144" height="212" rx="30" fill="url(#pl-glass)" stroke="#ffffff" stroke-width="2"/>
+                  <rect x="97" y="44" width="124" height="192" rx="22" fill="url(#pl-screen)"/>
+                  <rect x="141" y="52" width="36" height="5.5" rx="2.75" fill="#d9e6f6"/>
+                  <rect x="109" y="68" width="54" height="8.5" rx="4.25" fill="#1e2d47" fill-opacity="0.78"/>
+                  <rect x="109" y="81.5" width="34" height="5.5" rx="2.75" fill="#94a3b8" fill-opacity="0.55"/>
+                  <rect x="109" y="98" width="48" height="60" rx="11" fill="url(#pl-c1)"/>
+                  <rect x="116" y="108" width="24" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.9"/>
+                  <rect x="116" y="116.5" width="32" height="3.8" rx="1.9" fill="#ffffff" fill-opacity="0.62"/>
+                  <rect x="161" y="98" width="48" height="42" rx="11" fill="url(#pl-c2)"/>
+                  <rect x="168" y="108" width="26" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.9"/>
+                  <rect x="168" y="116.5" width="20" height="3.8" rx="1.9" fill="#ffffff" fill-opacity="0.62"/>
+                  <rect x="109" y="164" width="48" height="46" rx="11" fill="url(#pl-c3)"/>
+                  <rect x="116" y="174" width="22" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.9"/>
+                  <rect x="116" y="182.5" width="30" height="3.8" rx="1.9" fill="#ffffff" fill-opacity="0.62"/>
+                  <rect x="161" y="146" width="48" height="54" rx="11" fill="url(#pl-c4)"/>
+                  <rect x="168" y="156" width="24" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.9"/>
+                  <rect x="123" y="218" width="72" height="9" rx="4.5" fill="#e4eef9"/>
+                </g>
+                <g filter="url(#pl-lock-shadow)">
+                  <path d="M220 162 V146 C220 134 228.5 126 239 126 C249.5 126 258 134 258 146 V162" stroke="url(#pl-shackle)" stroke-width="10.5" stroke-linecap="round"/>
+                  <path d="M223 156 V146 C223 137 230 130 239 130" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.85" stroke-linecap="round"/>
+                  <rect x="205" y="158" width="68" height="58" rx="18" fill="url(#pl-lock)" stroke="#ffffff" stroke-opacity="0.72" stroke-width="1.5"/>
+                  <rect x="213" y="164" width="52" height="11" rx="5.5" fill="#ffffff" fill-opacity="0.22"/>
+                  <circle cx="239" cy="183" r="5.5" fill="#ffffff"/>
+                  <rect x="236.5" y="185" width="5" height="12" rx="2.5" fill="#ffffff"/>
+                </g>
+              </svg>
+            </div>
+            <b>课表和记录，默认只存你自己的手机里。</b>
+            <span>课表安排、作息设置、壁纸取景和助理聊天记录都留在本机。我们不会收集你的姓名、手机号、身份证号或任何硬件设备号。</span>
           </article>
           <article class="privacy-item">
-            <div class="privacy-visual file-access" aria-hidden="true"><i class="lucide-glyph glyph-folder"></i><i class="lucide-glyph glyph-lock"></i></div>
-            <b>选择文件时，由 Android 系统把关<sup class="footnote-mark"><a href="#note-file-access" aria-label="查看脚注 11">11</a></sup>。</b>
-            <span>导入文件会调用系统文件选择器；应用只获得你主动选中文件的访问权，不会自行浏览其他文件。</span>
+            <div class="privacy-visual file-access" aria-hidden="true">
+              <svg class="privacy-art" viewBox="0 0 360 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="pp-back" x1="78" y1="72" x2="282" y2="222" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#3a8dff"/>
+                    <stop offset="1" stop-color="#1966db"/>
+                  </linearGradient>
+                  <linearGradient id="pp-photo" x1="104" y1="56" x2="188" y2="152" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ff9ebb"/>
+                    <stop offset="0.52" stop-color="#ffd59e"/>
+                    <stop offset="1" stop-color="#8ec5ff"/>
+                  </linearGradient>
+                  <linearGradient id="pp-pocket" x1="74" y1="118" x2="286" y2="226" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffffff" stop-opacity="0.92"/>
+                    <stop offset="1" stop-color="#dcebff" stop-opacity="0.86"/>
+                  </linearGradient>
+                  <linearGradient id="pp-badge-lock" x1="243" y1="114" x2="269" y2="135" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#2b8eff"/>
+                    <stop offset="1" stop-color="#0a66e0"/>
+                  </linearGradient>
+                  <filter id="pp-card-shadow" x="86" y="38" width="194" height="136" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#174587" flood-opacity="0.14"/>
+                  </filter>
+                  <filter id="pp-pocket-shadow" x="50" y="102" width="260" height="154" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#144080" flood-opacity="0.18"/>
+                  </filter>
+                  <filter id="pp-badge-shadow" x="212" y="80" width="88" height="88" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0d4899" flood-opacity="0.22"/>
+                  </filter>
+                </defs>
+                <path d="M78 96 Q78 72 102 72 H144 C154 72 159 76 165 82 L172 88 C175 91 179 92 184 92 H258 Q282 92 282 116 V198 Q282 222 258 222 H102 Q78 222 78 198 Z" fill="url(#pp-back)"/>
+                <g filter="url(#pp-card-shadow)">
+                  <g transform="rotate(-7 146 104)">
+                    <rect x="104" y="56" width="84" height="96" rx="15" fill="url(#pp-photo)" stroke="#ffffff" stroke-width="2"/>
+                    <circle cx="164" cy="80" r="8.5" fill="#ffffff" fill-opacity="0.88"/>
+                    <path d="M110 132 Q128 106 146 122 T182 114 V144 Q182 146 180 146 H112 Q110 146 110 144 Z" fill="#ffffff" fill-opacity="0.46"/>
+                  </g>
+                  <g transform="rotate(5 215 104)">
+                    <rect x="170" y="52" width="90" height="104" rx="15" fill="#ffffff" stroke="#e2eeff" stroke-width="1.5"/>
+                    <rect x="183" y="67" width="38" height="6.5" rx="3.25" fill="#007aff" fill-opacity="0.88"/>
+                    <rect x="183" y="80" width="60" height="4.5" rx="2.25" fill="#cbd5e1"/>
+                    <rect x="183" y="92" width="30" height="22" rx="6" fill="#dcecff"/>
+                    <rect x="217" y="92" width="30" height="22" rx="6" fill="#e6e4ff"/>
+                    <rect x="183" y="120" width="64" height="14" rx="5" fill="#dbf5eb"/>
+                  </g>
+                </g>
+                <g filter="url(#pp-pocket-shadow)">
+                  <rect x="74" y="118" width="212" height="108" rx="24" fill="url(#pp-pocket)" stroke="#ffffff" stroke-width="2"/>
+                  <rect x="82" y="122" width="196" height="8" rx="4" fill="#ffffff" fill-opacity="0.5"/>
+                  <rect x="148" y="170" width="64" height="7" rx="3.5" fill="#89b8f8" fill-opacity="0.5"/>
+                </g>
+                <g filter="url(#pp-badge-shadow)">
+                  <circle cx="256" cy="118" r="27" fill="#ffffff" stroke="#e3efff" stroke-width="1.5"/>
+                  <path d="M248.5 115 V109.5 C248.5 105.2 251.9 101.8 256 101.8 C260.1 101.8 263.5 105.2 263.5 109.5 V115" stroke="#1677ff" stroke-width="3.6" stroke-linecap="round"/>
+                  <rect x="243" y="114" width="26" height="21" rx="6" fill="url(#pp-badge-lock)"/>
+                  <circle cx="256" cy="123" r="2.2" fill="#ffffff"/>
+                  <rect x="255" y="124" width="2" height="4.5" rx="1" fill="#ffffff"/>
+                </g>
+              </svg>
+            </div>
+            <b>选图片或文件时，由系统把关只交给你选的那一份<sup class="footnote-mark"><a href="#note-file-access" aria-label="查看脚注 11">11</a></sup>。</b>
+            <span>导入课表和换壁纸都走系统自带选择器，应用只能看到你亲手点选的文件。通知、闹钟、勿扰和天气位置全都可选，不给也能正常看课表。</span>
           </article>
           <article class="privacy-item">
-            <div class="privacy-visual user-control" aria-hidden="true"><i class="lucide-glyph glyph-shield"></i></div>
-            <b>AI、天气与版本检查，按功能需要联网。</b>
-            <span>启用联网功能前，应确认所选服务商的隐私政策、计费规则和数据处理方式。</span>
+            <div class="privacy-visual user-control" aria-hidden="true">
+              <svg class="privacy-art" viewBox="0 0 360 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="ps-aura" x1="112" y1="42" x2="248" y2="238" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffffff" stop-opacity="0.34"/>
+                    <stop offset="1" stop-color="#ffffff" stop-opacity="0.08"/>
+                  </linearGradient>
+                  <linearGradient id="ps-shield" x1="120" y1="58" x2="240" y2="218" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffffff"/>
+                    <stop offset="1" stop-color="#dcebff"/>
+                  </linearGradient>
+                  <linearGradient id="ps-badge" x1="154" y1="106" x2="206" y2="164" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#0f6ef0"/>
+                    <stop offset="1" stop-color="#38bdf8"/>
+                  </linearGradient>
+                  <filter id="ps-shield-shadow" x="88" y="42" width="184" height="202" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="16" stdDeviation="12" flood-color="#083882" flood-opacity="0.28"/>
+                  </filter>
+                  <filter id="ps-check-shadow" x="132" y="92" width="96" height="96" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0c58c4" flood-opacity="0.26"/>
+                  </filter>
+                </defs>
+                <circle cx="180" cy="140" r="118" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+                <circle cx="180" cy="140" r="92" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5"/>
+                <circle cx="246" cy="60" r="16" fill="#ffffff" fill-opacity="0.14"/>
+                <path d="M180 42 C208 42 234 55 256 64 C262 66.5 266 72 266 79 V132 C266 184 228 220 185 236 C181.8 237.2 178.2 237.2 175 236 C132 220 94 184 94 132 V79 C94 72 98 66.5 104 64 C126 55 152 42 180 42 Z" fill="url(#ps-aura)" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.5"/>
+                <g filter="url(#ps-shield-shadow)">
+                  <path d="M180 58 C202 58 224 68 240 76 C245 78.5 248 83 248 89 V132 C248 173 218 202 184 216 C181.4 217 178.6 217 176 216 C142 202 112 173 112 132 V89 C112 83 115 78.5 120 76 C136 68 158 58 180 58 Z" fill="url(#ps-shield)" stroke="#ffffff" stroke-width="2"/>
+                  <path d="M180 61 C159 61 138 70.5 122 78.5 C117.5 80.7 115 84.5 115 89.5 V132 C115 170 143 197.5 176 211.5 L180 213 V61 Z" fill="#ffffff" fill-opacity="0.45"/>
+                </g>
+                <g filter="url(#ps-check-shadow)">
+                  <circle cx="180" cy="134" r="32" fill="url(#ps-badge)"/>
+                  <path d="M165.5 134.5 L175.5 144.5 L196 123.5" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <path d="M242 52 L244.2 58.3 L250.5 60.5 L244.2 62.7 L242 69 L239.8 62.7 L233.5 60.5 L239.8 58.3 Z" fill="#ffffff" fill-opacity="0.88"/>
+              </svg>
+            </div>
+            <b>哪怕用上云端和 AI，也尽量少传、用完即走。</b>
+            <span>免费 AI 额度通过本地不可逆摘要核验；课表短口令 15 分钟自动过期；绑定个人 WebDAV 网盘时数据直连你的网盘，全程加密保护。</span>
           </article>
+        </div>
+
+        <div class="privacy-compliance-bar">
+          <div class="privacy-compliance-meta">
+            <b>《SleepDown 课程表隐私政策》2.0 版（2026 年 12 月 4 日更新）</b>
+            <p>把每一项系统权限、联网接口、第三方服务、数据保留期限与「撤回同意隐私政策」入口都写得明明白白，随时可查。</p>
+            <div class="privacy-compliance-tags">
+              <span>无需注册账号</span>
+              <span>零广告 / 零商业统计 SDK</span>
+              <span>支持随时撤回同意</span>
+            </div>
+          </div>
+          <a class="button primary" href="privacy.html">查看完整隐私政策 <span>›</span></a>
         </div>
       </div>
     </section>
 
     <section class="about section" id="about">
       <div class="about-card reveal">
-        <picture class="about-icon"><img src="assets/brand/sleepdown-icon-transparent.webp" alt="SleepDown 课程表应用图标"></picture>
+        <picture class="about-icon"><img src="assets/brand/sleepdown-icon-v2-light.webp" alt="SleepDown 课程表看板娘图标"></picture>
         <div class="about-copy">
           <p class="eyebrow">关于 SleepDown 课程表</p>
           <h2>小漫君独立设计与开发。</h2>
-          <p>SleepDown 课程表是一款面向学生的 Android 课程表应用，覆盖课表导入、日常查看、课程提醒、桌面小组件和个性化设置，由小漫君独立设计、开发并维护。</p>
+          <p>因为想做一款自己每天打开都觉得顺眼、顺手的课表，小漫君从零设计并持续打磨 SleepDown 课程表。欢迎来 GitHub 逛逛源码，或者进 QQ 交流群（<strong>1108032519</strong>）一起聊聊想法。</p>
           <div class="about-links">
             <a href="https://github.com/xiaomanjun233" target="_blank" rel="noreferrer">作者 GitHub <span>↗</span></a>
             <a href="https://github.com/xiaomanjun233/SleepDown-Schedule" target="_blank" rel="noreferrer">查看项目源码 <span>↗</span></a>
+            <a href="https://gitee.com/xiaomanjun233/SleepDown-Schedule" target="_blank" rel="noreferrer">Gitee 镜像仓库 <span>↗</span></a>
+            <a href="privacy.html">隐私政策 <span>›</span></a>
           </div>
         </div>
       </div>
@@ -274,10 +492,10 @@
 
     <section class="download section">
       <div class="download-card reveal">
-        <picture class="download-icon"><img src="assets/brand/sleepdown-icon-transparent.webp" alt=""></picture>
-        <p class="eyebrow">SLEEPDOWN SCHEDULE</p>
+        <picture class="download-icon"><img src="assets/brand/sleepdown-icon-v2-light.webp" alt=""></picture>
+        <p class="eyebrow">立即下载</p>
         <h2>下一节课，现在就清楚。</h2>
-        <p>支持 Android 8.0 及以上<sup class="footnote-mark"><a href="#note-download-android" aria-label="查看脚注 12">12</a></sup> · 持续更新</p>
+        <p>支持 Android 8.0 及以上<sup class="footnote-mark"><a href="#note-android-min" aria-label="查看脚注 1">1</a></sup> · 免费无广告 · 数据本地留存</p>
         <div class="hero-actions">
           <a class="button primary" href="https://app.sharess.cn/page/app/detail?id=mpQZZyU9qXNiTSW1PsWTfIHFmgUYlu7sgSX3E8KERhylUw%3D%3D" target="_blank" rel="noreferrer"><img class="button-icon" src="assets/brand/appshare.svg" alt="">AppShare 下载 <span>↗</span></a>
           <a class="button text-button" href="https://github.com/xiaomanjun233/SleepDown-Schedule/releases/latest" target="_blank" rel="noreferrer"><img class="button-icon github-icon" src="assets/brand/github.svg" alt="">GitHub Release <span>›</span></a>
@@ -289,29 +507,28 @@
   </main>
 
   <footer>
-    <div class="footer-top"><a class="nav-brand" href="#top"><picture><img src="assets/brand/sleepdown-icon-transparent.webp" alt=""></picture><span>SleepDown 课程表</span></a><span>把课程，安排得刚刚好。</span></div>
+    <div class="footer-top"><a class="nav-brand" href="#top"><picture><img src="assets/brand/sleepdown-icon-v2-light.webp" alt=""></picture><span>SleepDown 课程表</span></a><span>把课程，安排得刚刚好。</span></div>
     <div class="footer-grid">
-      <div><b>下载</b><a href="https://app.sharess.cn/page/app/detail?id=mpQZZyU9qXNiTSW1PsWTfIHFmgUYlu7sgSX3E8KERhylUw%3D%3D" target="_blank" rel="noreferrer">AppShare</a><a href="https://github.com/xiaomanjun233/SleepDown-Schedule/releases" target="_blank" rel="noreferrer">GitHub Releases</a><a href="https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases" target="_blank" rel="noreferrer">Gitee 发行版</a></div>
-      <div><b>项目</b><a href="https://github.com/xiaomanjun233/SleepDown-Schedule" target="_blank" rel="noreferrer">源代码</a><a href="https://github.com/xiaomanjun233/SleepDown-Schedule/issues" target="_blank" rel="noreferrer">问题反馈</a><a href="https://github.com/xiaomanjun233/SleepDown-Schedule/blob/main/LICENSE.md" target="_blank" rel="noreferrer">许可证</a></div>
-      <div><b>作者</b><a href="https://github.com/xiaomanjun233" target="_blank" rel="noreferrer">小漫君 / xiaomanjun233</a></div>
+      <div><b>下载与版本</b><a href="https://app.sharess.cn/page/app/detail?id=mpQZZyU9qXNiTSW1PsWTfIHFmgUYlu7sgSX3E8KERhylUw%3D%3D" target="_blank" rel="noreferrer">AppShare</a><a href="https://github.com/xiaomanjun233/SleepDown-Schedule/releases" target="_blank" rel="noreferrer">GitHub Releases（含厂商实验入口）</a><a href="https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases" target="_blank" rel="noreferrer">Gitee 发行版</a></div>
+      <div><b>项目与文档</b><a href="https://github.com/xiaomanjun233/SleepDown-Schedule" target="_blank" rel="noreferrer">源代码</a><a href="https://github.com/xiaomanjun233/SleepDown-Schedule/issues" target="_blank" rel="noreferrer">问题反馈</a><a href="https://github.com/xiaomanjun233/SleepDown-Schedule/blob/main/LICENSE.md" target="_blank" rel="noreferrer">源码可见许可 1.1</a></div>
+      <div><b>合规与联系</b><a href="privacy.html">隐私政策（版本 2.0）</a><a href="https://github.com/xiaomanjun233" target="_blank" rel="noreferrer">作者：小漫君 / xiaomanjun233</a><span>QQ 交流群：1108032519</span></div>
     </div>
     <div class="feature-notes" id="feature-notes" aria-label="功能脚注">
       <ol>
-        <li id="note-android-min"><span>1.</span><p>Android 8.0 是应用的最低安装版本。部分视觉效果和系统集成功能需要更高版本，实际表现以设备系统与厂商实现为准。</p></li>
-        <li id="note-glass"><span>2.</span><p>完整液态玻璃效果仅支持 Android 13 及以上；较低版本使用兼容样式。壁纸、模糊、亮度和着色效果也会受到设备图形能力与系统实现影响。</p></li>
-        <li id="note-ai-import"><span>3.</span><p>AI 导入可使用 SleepDown 提供的每日共享免费额度，或自行配置兼容模型接口。文件类型支持、费用、速度、图片理解能力和结果准确度取决于额度状态、网络、服务商与所选模型；导入结果仍需由用户核对。</p></li>
-        <li id="note-ai-edu"><span>4.</span><p>AI 教务导入会在用户确认后，把当前教务页面提取出的文字或高清视图发送给所选模型整理。页面结构、模型能力与上下文长度可能影响识别结果，发送前请检查资料内容。</p></li>
-        <li id="note-edu"><span>5.</span><p>教务导入仅适用于当前已适配的学校与通用教务系统，具体范围以<a href="https://github.com/xingheyuzhuan/shiguang_warehouse" target="_blank" rel="noreferrer">适配列表</a>为准；网站结构变化也可能影响获取结果。登录发生在相应教务页面，请只在可信的学校站点输入账号信息。</p></li>
-        <li id="note-assistant"><span>6.</span><p>今日助手的可用性、响应速度、费用和结果准确度取决于共享额度状态、网络、服务商与所选模型。操作 Agent 会先展示计划和影响范围，只有在用户确认后才写入课程或设置。</p></li>
-        <li id="note-reminder"><span>7.</span><p>课程提醒的送达时间、通知样式、直接取消与勿扰操作受 Android 版本、通知权限、系统能力和厂商后台策略影响。</p></li>
-        <li id="note-widget"><span>8.</span><p>桌面小组件的可用尺寸、刷新频率和外观效果受 Android 版本、桌面启动器、系统省电策略与组件权限影响。</p></li>
-        <li id="note-hd"><span>9.</span><p>HD 布局依据可用窗口宽度与方向自适应启用，不以设备名称简单判断。分屏、自由窗口和系统显示缩放可能改变最终排布。</p></li>
-        <li id="note-data"><span>10.</span><p>基础课表数据默认保存在本机；使用 AI 导入、今日助手或天气时，完成请求所需的文字、图片或上下文会发送到相应服务端。重要课表建议自行保留原始文件或备份。</p></li>
-        <li id="note-file-access"><span>11.</span><p>文件导入使用 Android 存储访问框架的系统选择器。应用获得的是用户所选文件 URI 的访问权，而非对全部存储空间的访问权；可选位置、云端文件提供方以及授权能否长期保留，取决于 Android 版本、系统组件和文件提供方。</p></li>
-        <li id="note-download-android"><span>12.</span><p>下载版本支持 Android 8.0 及以上。完整液态玻璃效果仅支持 Android 13 及以上；系统提醒、小组件等能力仍取决于设备系统、权限和厂商实现。</p></li>
+        <li id="note-android-min"><span>1.</span><p>Android 8.0（API 26）是应用的最低安装版本，目标 SDK 36。部分视觉效果与系统集成能力需要更高版本，实际表现以设备系统与厂商实现为准。</p></li>
+        <li id="note-glass"><span>2.</span><p>Android 14 及以上支持跨品牌 ColorOS 凝光视效；完整液态玻璃效果支持 Android 13 及以上；较低版本（Android 8.0–12）自动使用兼容样式，实际呈现受设备图形能力影响。</p></li>
+        <li id="note-ai-import"><span>3.</span><p>AI 导入可使用每日共享免费额度，或自行配置 OpenAI、DeepSeek、小米 MiMo 等兼容模型接口。PDF 优先在本地提取文字，无可选文字且允许识图时按设置转为图片发送；导入结果需由用户核对。</p></li>
+        <li id="note-ai-edu"><span>4.</span><p>AI 教务导入会在用户确认后，把当前教务页面提取出的文字或高清视图发送给所选模型生成脚本。教务适配规则共享默认遵循用户主动确认与设置开关。</p></li>
+        <li id="note-edu"><span>5.</span><p>教务导入复用 <a href="https://github.com/ShiGuangSchedule/shiguang_warehouse" target="_blank" rel="noreferrer">拾光仓库</a> 适配资源，并集成与 <a href="https://github.com/HaoZai000/NexioSchedule" target="_blank" rel="noreferrer">NexioSchedule</a> 共用的 AI 教务脚本库。登录发生在学校教务网页，请只在可信站点输入账号凭据。</p></li>
+        <li id="note-assistant"><span>6.</span><p>今日助手的可用性、响应速度与结果准确度取决于额度、网络与所选模型。操作 Agent 会先展示计划和影响范围，只有在用户确认后才写入课程或设置。</p></li>
+        <li id="note-reminder"><span>7.</span><p>课程提醒、实时活动与 <code>AutomaticZenRule</code> 自动勿扰受 Android 版本、权限和厂商后台策略影响。<code>github</code> 渠道包含按设备出现的流体云 / YOYO / 超级岛与金标 <code>SharedViewKit</code> 实验能力；<code>store</code> 渠道关闭对应实验入口。</p></li>
+        <li id="note-widget"><span>8.</span><p>桌面小组件的可用尺寸、刷新频率和外观效果受 Android 版本、桌面启动器与系统省电策略影响。</p></li>
+        <li id="note-hd"><span>9.</span><p>HD 大屏布局依据可用窗口宽度与方向自适应启用，兼容平板、横屏、分屏与自由窗口。</p></li>
+        <li id="note-data"><span>10.</span><p>基础课表保存在本机 Room 数据库；应用联网时仅向 <code>api.sleepdownschedule.cn</code> 发送去标识化随机 <code>installationId</code> 统计及获取 AES-256-GCM 加密配置；使用 AI、天气、节假日、WebDAV 或 15 分钟云端短口令时，仅传输完成该功能所需的最小必要数据。完整条款见 <a href="privacy.html">隐私政策 2.0</a>。</p></li>
+        <li id="note-file-access"><span>11.</span><p>文件与壁纸选择通过 Android 系统选择器（SAF / Photo Picker）实现，应用仅获单次选中文件 URI 的访问权；Android 9 及以下导出共享目录时按需请求存储写入权限。</p></li>
       </ol>
     </div>
-    <p class="legal">本项目为源码可见项目，并非 OSI 定义的开源软件。修改、分发与商业使用请遵循 SleepDown 课程表署名非商业许可 1.0。隐私区图标来自 <a href="https://lucide.dev" target="_blank" rel="noreferrer">Lucide</a>，按 ISC/MIT 许可使用。</p>
+    <p class="legal">本项目为源码可见项目，并非 OSI 定义的开源软件。修改与分发请遵循 <a href="https://github.com/xiaomanjun233/SleepDown-Schedule/blob/main/LICENSE.md" target="_blank" rel="noreferrer">SleepDown 署名非商业、源码可见许可 1.1</a>。</p>
     <p class="copyright">© 2026 xiaomanjun233. SleepDown Schedule.</p>
     <p class="filing-links" aria-label="网站备案信息">
       <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">桂ICP备2026017947号-1</a>
@@ -319,6 +536,6 @@
     </p>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261207-privacy-svg"></script>
 </body>
 </html>
