@@ -318,6 +318,7 @@ fun Modifier.couiFloatingPair(
         firstSurfaceDrawnByHost = firstSurfaceDrawnByHost, surfaces = surfaces)
 }
 
+@RequiresApi(29)
 private fun opaqueFloatingColor(material: CouiFloatingMaterial): Color =
     if (material.firstBlendMode == BlendMode.SRC_OVER && material.firstColor.alpha > 0.01f) {
         material.firstColor.copy(alpha = 1f)
@@ -327,6 +328,7 @@ private fun opaqueFloatingColor(material: CouiFloatingMaterial): Color =
         Color(0xFFF5F5F7)
     }
 
+@RequiresApi(29)
 private fun opaqueFloatingMaterial(material: CouiFloatingMaterial): CouiFloatingMaterial =
     material.copy(
         blurRadius = 0f,

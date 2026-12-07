@@ -1,5 +1,13 @@
 # 当前工作交接
 
+## 2026-12-07 v2.0.5.2 低版本 Android 兼容修复与双平台正式发布
+
+- **用户已授权动作**：确认发布修复版本（`2.0.5.2` / `versionCode 43`，正式版 `prerelease = false`），授权完成新分支提交、PR 审查与合入 `main`、构建签名 Release APK 及 GitHub / Gitee 双平台发布 `v2.0.5.2`。
+- **根因与修复**：
+  - [ScheduleCalendar.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/schedule/ScheduleCalendar.kt)：`effectiveCurrentWeek` 原调用 `Math.floorDiv(days, 7)` 编译为 `java/lang/Math.floorDiv(JI)J`（仅 API 31+），导致 API 26–30 开启自动计算当前周次时启动/刷新直接触发 `NoSuchMethodError`；改为 `Math.floorDiv(days, 7L)`。
+  - [VersionWelcomeBackdrop.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/onboarding/VersionWelcomeBackdrop.kt)、[VersionWelcomeScreen.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/onboarding/VersionWelcomeScreen.kt)、[CouiShaderWarmup.kt](file:///d:/Android%20studio/CourseSchedule/third_party/coui-kit/src/main/java/com/itos/coui/effect/CouiShaderWarmup.kt)、[SearchBar.kt](file:///d:/Android%20studio/CourseSchedule/third_party/coui-kit/src/main/java/com/itos/coui/search/SearchBar.kt)、[RenderEffectCompat.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/ui/RenderEffectCompat.kt)、[ProgressiveBlur.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/ui/ProgressiveBlur.kt)、[AppUpdate.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/update/AppUpdate.kt)、[LiveUpdateNotificationRenderer.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/reminder/LiveUpdateNotificationRenderer.kt) 等：将 API 29/31/33/34/36 平台类与方法调用隔离至对应 `@RequiresApi` 边界并修复 `coui-kit` 全部 19 处 `NewApi` Lint 错误。
+- **验证与状态**：纯代码、Lint 与 Robolectric（API 26/30）校验已完成；真机/模拟器实机回归待在低版本设备确认，无关 PR `#113` 保持原样未纳入本版。
+
 ## 2026-12-06 v2.0.5 撤包、浅色弹窗双层框修复与 v2.0.5.1 双平台正式补发
 
 - **撤包记录**：`v2.0.5` 发布后真机发现浅色模式下拉菜单（如「AI 设置 → 思考强度」）外圈多出一层大白框，已立即撤回双平台 `v2.0.5`（GitHub 删除附件并转草稿，Gitee 删除 Release，`latest` 立即回退 `v2.0.4`，保留原标签）。

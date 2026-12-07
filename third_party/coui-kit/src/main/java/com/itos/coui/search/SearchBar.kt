@@ -1,6 +1,7 @@
 package com.itos.coui.search
 
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -210,12 +211,8 @@ fun SearchBar(
     val shadow = remember(dark, density, contour) {
         CouiTopAppBarButtonDefaults.shadow(dark, true, density.density, contour, search = true)
     }
-    val cancelBlurEffects = if (Build.VERSION.SDK_INT >= 31) remember {
-        List(5) { step ->
-            val radius = CouiSearchBarDefaults.cancelContentBlurRadius * step / 4f
-            if (step == 0) null else android.graphics.RenderEffect.createBlurEffect(radius, radius,
-                android.graphics.Shader.TileMode.DECAL).asComposeRenderEffect()
-        }
+    val cancelBlurEffects = if (Build.VERSION.SDK_INT >= 31) {
+        remember { createSearchCancelBlurEffects() }
     } else null
     val surfaceModifier = if (Build.VERSION.SDK_INT >= 34 && renderer != null) Modifier.couiFloatingPair(
         surfaceBackdrop, renderer, listOf(CouiTopAppBarButtonDefaults.systemMaterial(dark, true).copy(index = 1,
@@ -332,3 +329,14 @@ fun SearchBar(
         }
     }
 }
+
+@RequiresApi(31)
+private fun createSearchCancelBlurEffects(): List<androidx.compose.ui.graphics.RenderEffect?> =
+    List(5) { step ->
+        val radius = CouiSearchBarDefaults.cancelContentBlurRadius * step / 4f
+        if (step == 0) null else android.graphics.RenderEffect.createBlurEffect(
+            radius,
+            radius,
+            android.graphics.Shader.TileMode.DECAL,
+        ).asComposeRenderEffect()
+    }

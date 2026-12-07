@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.glass.ui
 import android.os.Build
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,47 +111,18 @@ fun Modifier.progressiveBackdropBlur(
     if (Build.VERSION.SDK_INT >= 34 && backdrop != null &&
         LocalVisualEffects.current.usesCouiControls &&
         com.itos.coui.theme.LocalCouiMaterialEnabled.current) {
-        val source = rememberCouiGlassBackdrop(backdrop)
-        val radiusPx = with(LocalDensity.current) { blurRadius.toPx() }
-        val axis = when (direction) {
-            ProgressiveBlurDirection.TopToBottom -> CouiGradientDirection.TopToBottom
-            ProgressiveBlurDirection.BottomToTop -> CouiGradientDirection.BottomToTop
-            ProgressiveBlurDirection.LeftToRight, ProgressiveBlurDirection.RailThreeWay -> CouiGradientDirection.RightToLeft
-            ProgressiveBlurDirection.RightToLeft -> CouiGradientDirection.LeftToRight
-        }
-        val mask = remember(direction, tintColor, tintIntensity, topMaskFadeStart, topMaskFadeEnd,
-            topTintFadeStart, topTintFadeEnd) {
-            RuntimeShader(progressiveBlurShaderSource(direction)).apply {
-                setColorUniform("tint", tintColor.toArgb())
-                setFloatUniform("tintIntensity", tintIntensity.coerceIn(0f, 1f))
-                if (direction != ProgressiveBlurDirection.BottomToTop) {
-                    setFloatUniform("maskFadeStart", topMaskFadeStart.coerceIn(0f, 1f))
-                    setFloatUniform("maskFadeEnd", topMaskFadeEnd.coerceAtLeast(topMaskFadeStart + .01f))
-                    setFloatUniform("tintFadeStart", topTintFadeStart.coerceIn(0f, 1f))
-                    setFloatUniform("tintFadeEnd", topTintFadeEnd.coerceAtLeast(topTintFadeStart + .01f))
-                }
-            }
-        }
-        val effects: com.itos.coui.backdrop.CouiBackdropEffectScope.() -> Unit = remember(mask) {
-            var previousSize = Size.Unspecified
-            var previousPadding = Float.NaN
-            var effect: androidx.compose.ui.graphics.RenderEffect? = null
-            val applyMask: com.itos.coui.backdrop.CouiBackdropEffectScope.() -> Unit = {
-                if (size != previousSize || padding != previousPadding) {
-                    previousSize = size
-                    previousPadding = padding
-                    mask.setFloatUniform("size", size.width, size.height)
-                    mask.setFloatUniform("contentOrigin", padding, padding)
-                    effect = RenderEffect.createRuntimeShaderEffect(mask, "content").asComposeRenderEffect()
-                }
-                renderEffect = effect
-            }
-            applyMask
-        }
-        // AppBarBlurHelper and the Kit toolbar use the stock speed of 3. Keep the host mask
-        // and its explicit full-blur region below the weekday header.
-        return drawCouiGradientBackdrop(source, fadeHeightPx = 0f, referenceBlurRadiusPx = radiusPx,
-            gradientSpeed = 3f, direction = axis, fullBlurFraction = radiusFadeStart, effects = effects)
+        return couiProgressiveBackdropBlur(
+            backdrop = backdrop,
+            tintColor = tintColor,
+            blurRadius = blurRadius,
+            tintIntensity = tintIntensity,
+            direction = direction,
+            topMaskFadeStart = topMaskFadeStart,
+            topMaskFadeEnd = topMaskFadeEnd,
+            topTintFadeStart = topTintFadeStart,
+            topTintFadeEnd = topTintFadeEnd,
+            radiusFadeStart = radiusFadeStart,
+        )
     }
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null) {
         val material = remember(blurRadius, tintIntensity) {
@@ -296,4 +268,61 @@ internal fun progressiveBlurShaderSource(direction: ProgressiveBlurDirection): S
             return color * mask;
         }
     """.trimIndent()
+}
+
+@RequiresApi(34)
+@Composable
+private fun Modifier.couiProgressiveBackdropBlur(
+    backdrop: Backdrop,
+    tintColor: Color,
+    blurRadius: Dp,
+    tintIntensity: Float,
+    direction: ProgressiveBlurDirection,
+    topMaskFadeStart: Float,
+    topMaskFadeEnd: Float,
+    topTintFadeStart: Float,
+    topTintFadeEnd: Float,
+    radiusFadeStart: Float,
+): Modifier {
+    val source = rememberCouiGlassBackdrop(backdrop)
+    val radiusPx = with(LocalDensity.current) { blurRadius.toPx() }
+    val axis = when (direction) {
+        ProgressiveBlurDirection.TopToBottom -> CouiGradientDirection.TopToBottom
+        ProgressiveBlurDirection.BottomToTop -> CouiGradientDirection.BottomToTop
+        ProgressiveBlurDirection.LeftToRight, ProgressiveBlurDirection.RailThreeWay -> CouiGradientDirection.RightToLeft
+        ProgressiveBlurDirection.RightToLeft -> CouiGradientDirection.LeftToRight
+    }
+    val mask = remember(direction, tintColor, tintIntensity, topMaskFadeStart, topMaskFadeEnd,
+        topTintFadeStart, topTintFadeEnd) {
+        RuntimeShader(progressiveBlurShaderSource(direction)).apply {
+            setColorUniform("tint", tintColor.toArgb())
+            setFloatUniform("tintIntensity", tintIntensity.coerceIn(0f, 1f))
+            if (direction != ProgressiveBlurDirection.BottomToTop) {
+                setFloatUniform("maskFadeStart", topMaskFadeStart.coerceIn(0f, 1f))
+                setFloatUniform("maskFadeEnd", topMaskFadeEnd.coerceAtLeast(topMaskFadeStart + .01f))
+                setFloatUniform("tintFadeStart", topTintFadeStart.coerceIn(0f, 1f))
+                setFloatUniform("tintFadeEnd", topTintFadeEnd.coerceAtLeast(topTintFadeStart + .01f))
+            }
+        }
+    }
+    val effects: com.itos.coui.backdrop.CouiBackdropEffectScope.() -> Unit = remember(mask) {
+        var previousSize = Size.Unspecified
+        var previousPadding = Float.NaN
+        var effect: androidx.compose.ui.graphics.RenderEffect? = null
+        val applyMask: com.itos.coui.backdrop.CouiBackdropEffectScope.() -> Unit = {
+            if (size != previousSize || padding != previousPadding) {
+                previousSize = size
+                previousPadding = padding
+                mask.setFloatUniform("size", size.width, size.height)
+                mask.setFloatUniform("contentOrigin", padding, padding)
+                effect = RenderEffect.createRuntimeShaderEffect(mask, "content").asComposeRenderEffect()
+            }
+            renderEffect = effect
+        }
+        applyMask
+    }
+    // AppBarBlurHelper and the Kit toolbar use the stock speed of 3. Keep the host mask
+    // and its explicit full-blur region below the weekday header.
+    return drawCouiGradientBackdrop(source, fadeHeightPx = 0f, referenceBlurRadiusPx = radiusPx,
+        gradientSpeed = 3f, direction = axis, fullBlurFraction = radiusFadeStart, effects = effects)
 }

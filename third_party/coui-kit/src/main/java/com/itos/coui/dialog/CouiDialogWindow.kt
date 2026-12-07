@@ -8,6 +8,7 @@ import com.itos.coui.effect.CouiContourStyle
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import androidx.annotation.RequiresApi
 import android.view.Gravity
 import android.view.Window
 import android.view.WindowManager
@@ -429,6 +430,16 @@ fun Modifier.couiDialogMaterialBackground(
     if (!materialSupported || backdrop == null) {
         return drawBehind { drawRect(fallbackColor) }
     }
+    return couiDialogMaterialBackgroundApi33(backdrop, fallbackColor, material)
+}
+
+@RequiresApi(33)
+@Composable
+private fun Modifier.couiDialogMaterialBackgroundApi33(
+    backdrop: CouiBackdrop,
+    fallbackColor: Color,
+    material: CouiDialogMaterial,
+): Modifier {
     backdrop.RetainWhileComposed()
     val blur = rememberCouiKawaseBlur(backdrop, fallbackColor, material.blurRadius)
     val materialEffect = rememberCouiMaterialEffect(

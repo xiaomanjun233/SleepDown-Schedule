@@ -17,6 +17,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
@@ -540,28 +541,12 @@ class UpdateDownloadForegroundService : Service() {
             .setColor(Notification.COLOR_DEFAULT)
             .requestPromotedOngoing(if (progress == null) "下载中" else "$progress%")
         if (Build.VERSION.SDK_INT >= 36) {
-            builder.setStyle(downloadProgressStyle(progress))
+            Api36DownloadProgressStyle.apply(this, builder, progress)
         } else {
             builder.setProgress(100, progress ?: 0, progress == null)
         }
         return builder.build()
     }
-
-    @Suppress("NewApi")
-    private fun downloadProgressStyle(progress: Int?): Notification.ProgressStyle =
-        Notification.ProgressStyle()
-            // 与课程进度实时活动一致：用单个白色小圆点作为 tracker 图标，
-            // 不再叠加 Point，避免进度条上出现两个重叠的进度图示。
-            .setProgressTrackerIcon(
-                Icon.createWithResource(this, R.drawable.ic_live_dot)
-            )
-            .setProgressSegments(
-                listOf(
-                    Notification.ProgressStyle.Segment(100)
-                )
-            )
-            .setProgress(progress ?: 0)
-            .setProgressIndeterminate(progress == null)
 
     private fun completedNotification(
         name: String,
@@ -602,11 +587,11 @@ class UpdateDownloadForegroundService : Service() {
                 if (packageKind == DownloadPackageKind.CourseComponent) builder
                 else builder.requestPromotedOngoing("待安装")
             }
-            .let { builder ->
+            .apply {
                 if (Build.VERSION.SDK_INT >= 36) {
-                    builder.setStyle(downloadProgressStyle(100))
+                    Api36DownloadProgressStyle.apply(this@UpdateDownloadForegroundService, this, 100)
                 } else {
-                    builder.setProgress(100, 100, false)
+                    setProgress(100, 100, false)
                 }
             }
             .build()
@@ -658,6 +643,27 @@ class UpdateDownloadForegroundService : Service() {
         const val EXTRA_PACKAGE_KIND = "update_package_kind"
         private const val CHANNEL_ID = "app_update_live_progress"
         private const val NOTIFICATION_ID = 20260720
+    }
+}
+
+private object Api36DownloadProgressStyle {
+    @RequiresApi(36)
+    fun apply(context: Context, builder: Notification.Builder, progress: Int?) {
+        builder.setStyle(
+            Notification.ProgressStyle()
+                // 与课程进度实时活动一致：用单个白色小圆点作为 tracker 图标，
+                // 不再叠加 Point，避免进度条上出现两个重叠的进度图示。
+                .setProgressTrackerIcon(
+                    Icon.createWithResource(context, R.drawable.ic_live_dot)
+                )
+                .setProgressSegments(
+                    listOf(
+                        Notification.ProgressStyle.Segment(100)
+                    )
+                )
+                .setProgress(progress ?: 0)
+                .setProgressIndeterminate(progress == null)
+        )
     }
 }
 

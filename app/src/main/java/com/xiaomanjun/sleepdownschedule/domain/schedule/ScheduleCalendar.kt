@@ -90,7 +90,7 @@ fun effectiveCurrentWeek(config: ScheduleConfigEntity, today: LocalDate = LocalD
     val startDate = parseScheduleDate(config.termStartDate) ?: return config.currentWeek.coerceIn(1, config.totalWeeks)
     val start = scheduleCalendarWeekStart(config, startDate)
     val days = ChronoUnit.DAYS.between(start, today)
-    val calculated = (Math.floorDiv(days, 7) + 1).toInt()
+    val calculated = (Math.floorDiv(days, 7L) + 1).toInt()
     return calculated.coerceIn(1, config.totalWeeks)
 }
 
