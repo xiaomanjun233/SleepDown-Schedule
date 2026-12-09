@@ -298,6 +298,8 @@ object NotificationScheduler {
                     it.weeks.joinToString(","),
                     it.customStartTime.orEmpty(),
                     it.customEndTime.orEmpty(),
+                    // A partial override can change a future date without changing today's projection.
+                    it.customPeriodTimes.orEmpty(),
                     it.independentPeriodSchemeId,
                     courseTimeSegments(it, periods).joinToString(",") { bell -> "${bell.index},${bell.start}-${bell.end}" },
                     it.weekParity.name
