@@ -43,6 +43,12 @@ internal fun newestRestoreCandidate(entries: List<WebDavEntry>, state: WebDavAut
             entry.name != state.lastUploadedName && entry.changeKey() != state.acknowledged
     }.maxWithOrNull(compareBy<WebDavEntry> { it.modifiedMillis() }.thenBy { it.name })
 
+internal fun pendingRestoreAfterListing(entries: List<WebDavEntry>, state: WebDavAutomationState): WebDavEntry? {
+    if (!state.restoreCheck) return null
+    val pendingKey = state.pending?.changeKey()
+    return newestRestoreCandidate(entries, state) ?: entries.firstOrNull { it.changeKey() == pendingKey }
+}
+
 /** Local opt-ins are intentionally outside the ordinary backup preference whitelist. */
 internal object WebDavAutomation {
     val frequencies = listOf(6 to "每 6 小时", 12 to "每 12 小时", 24 to "每天", 168 to "每周")
@@ -135,9 +141,13 @@ class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : Corou
                 ?: return@withLock fail("请在 WebDAV 页面重新保存连接")
             val client = WebDavClient(connection)
             if (initial.restoreCheck) {
-                val candidate = newestRestoreCandidate(client.list(), WebDavAutomation.load(app))
-                WebDavAutomation.update(app) { current -> current.copy(lastCheckAt = System.currentTimeMillis(),
-                    pending = if (current.restoreCheck) candidate ?: current.pending else null) }
+                val entries = client.list()
+                WebDavAutomation.update(app) { current ->
+                    current.copy(
+                        lastCheckAt = System.currentTimeMillis(),
+                        pending = pendingRestoreAfterListing(entries, current),
+                    )
+                }
             }
             val settings = WebDavAutomation.load(app)
             if (settings.backup && !inputData.getBoolean("checkOnly", false) &&
