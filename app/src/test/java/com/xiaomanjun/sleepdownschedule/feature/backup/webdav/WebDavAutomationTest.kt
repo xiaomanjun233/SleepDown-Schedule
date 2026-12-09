@@ -21,4 +21,27 @@ class WebDavAutomationTest {
         val replacement = newest.copy(modified = "Thu, 08 Oct 2026 11:00:00 GMT", etag = "\"3\"")
         assertEquals(replacement, newestRestoreCandidate(listOf(old, replacement), state))
     }
+
+    @Test fun successfulListingClearsAPendingBackupThatNoLongerExists() {
+        val state = WebDavAutomationState(
+            restoreCheck = true, pending = newest, lastReviewedAt = newest.modifiedMillis()!!,
+        )
+
+        assertNull(pendingRestoreAfterListing(emptyList(), state))
+        assertNull(pendingRestoreAfterListing(listOf(old), state))
+    }
+
+    @Test fun anAcknowledgedBackupRemainsAvailableWhileTheSameFileStillExists() {
+        val state = WebDavAutomationState(
+            restoreCheck = true,
+            pending = newest,
+            acknowledged = newest.changeKey(),
+            lastReviewedAt = newest.modifiedMillis()!!,
+        )
+        val replacement = newest.copy(modified = "Thu, 08 Oct 2026 11:00:00 GMT", etag = "\"3\"")
+
+        assertEquals(newest, pendingRestoreAfterListing(listOf(old, newest), state))
+        assertEquals(replacement, pendingRestoreAfterListing(listOf(old, replacement), state))
+        assertNull(pendingRestoreAfterListing(listOf(newest), state.copy(restoreCheck = false)))
+    }
 }
