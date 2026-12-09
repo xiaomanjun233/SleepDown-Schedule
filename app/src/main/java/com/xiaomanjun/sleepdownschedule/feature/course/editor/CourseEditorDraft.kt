@@ -274,6 +274,7 @@ internal fun courseApplyAllScope(
             candidate.weekParity == original.weekParity &&
             candidate.note.orEmpty().trim() == original.note.orEmpty().trim() &&
             candidate.customColorArgb == original.customColorArgb &&
+            candidate.credit == original.credit &&
             (changingClock || (
                 candidate.customStartTime == original.customStartTime &&
                     candidate.customEndTime == original.customEndTime &&
