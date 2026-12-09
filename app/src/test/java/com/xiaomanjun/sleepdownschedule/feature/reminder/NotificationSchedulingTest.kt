@@ -1,6 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.reminder
 
 import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
+import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangement
+import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveCourseOccurrence
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
+import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
+import com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity
+import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
 
 import java.time.LocalDate
 import java.time.LocalTime
@@ -141,6 +148,39 @@ class NotificationSchedulingTest {
         )
 
         assertNotEquals(firstDay, nextDay)
+    }
+
+    @Test
+    fun partialLessonOverrideInvalidatesAlarmsWhenOnlyAFutureDatesClockChanges() {
+        val today = LocalDate.of(2026, 9, 7)
+        val tomorrow = today.plusDays(1)
+        val config = defaultConfig().copy(activeTimetableComboId = 1)
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45"), PeriodEntity(2, "10:00", "10:45"))
+        val catalog = TimetableCatalog(
+            times = listOf(
+                PeriodSchemeTimeEntity(10, 1, "08:00", "08:45"),
+                PeriodSchemeTimeEntity(10, 2, "10:00", "10:45"),
+                PeriodSchemeTimeEntity(20, 1, "09:00", "09:45"),
+            ),
+            combos = listOf(TimetableComboEntity(1, "日期作息", 10)),
+            rules = listOf(TimetableDateRuleEntity(1, 0, 20, tomorrow.toString(), tomorrow.toString())),
+        )
+        val before = CourseEntity(
+            id = 42, name = "高等数学", teacher = null, location = null, weekday = tomorrow.dayOfWeek.value,
+            periods = listOf(1, 2), weeks = listOf(1), weekParity = WeekParity.ALL, note = null,
+            customPeriodTimes = "1,08:00-08:45",
+        )
+        val after = before.copy(customPeriodTimes = null)
+        fun projectToday(course: CourseEntity) = projectCourseArrangement(course, config, periods, catalog, today)
+        fun signature(course: CourseEntity) = NotificationScheduler.scheduleSignature(
+            AppState(courses = listOf(projectToday(course)), config = config, periods = periods, timetableCatalog = catalog),
+            today = today,
+        )
+
+        assertEquals(courseTimeSegments(projectToday(before), periods), courseTimeSegments(projectToday(after), periods))
+        assertEquals(LocalTime.of(8, 0), resolveCourseOccurrence(before, config, periods, catalog, tomorrow).segments.first().start)
+        assertEquals(LocalTime.of(9, 0), resolveCourseOccurrence(after, config, periods, catalog, tomorrow).segments.first().start)
+        assertNotEquals(signature(before), signature(after))
     }
 
     @Test
