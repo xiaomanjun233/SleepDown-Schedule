@@ -121,4 +121,18 @@ class CourseEditorGroupingTest {
         assertEquals(setOf(41L, 42L), timeEdit.originals.map(CourseEntity::id).toSet())
         assertEquals(listOf(41L), noteEdit.originals.map(CourseEntity::id))
     }
+
+    @Test
+    fun applyAllKeepsAnOtherwiseIdenticalCourseWithDifferentCreditSeparate() {
+        val original = course(41, weekday = 1, weeks = listOf(1)).copy(credit = 1f)
+        val matching = course(42, weekday = 1, weeks = listOf(2)).copy(credit = 1f)
+        val otherCredit = course(43, weekday = 1, weeks = listOf(3)).copy(credit = 2f)
+        val edited = original.copy(location = "B102")
+        val scope = courseEditorApplyAllScope(
+            listOf(original), listOf(edited), listOf(original, matching, otherCredit),
+        )
+
+        assertEquals(listOf(41L, 42L), scope.originals.map(CourseEntity::id))
+        assertEquals(listOf(edited.copy(weeks = listOf(1, 2))), scope.edited)
+    }
 }
