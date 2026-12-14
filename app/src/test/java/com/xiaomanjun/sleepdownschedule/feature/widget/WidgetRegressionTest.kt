@@ -18,6 +18,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceRepository
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)

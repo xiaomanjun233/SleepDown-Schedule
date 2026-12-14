@@ -51,6 +51,34 @@ class ArchitectureTest(unittest.TestCase):
         deps = self.scan_alias_fixture('import com.xiaomanjun.sleepdownschedule.Loop\nval value: Loop? = null')
         self.assertEqual([], [item for item in deps if item.source == "core"])
 
+    def test_published_root_types_resolve_to_their_own_layers(self):
+        for name, target in architecture.ROOT_TYPES.items():
+            for reference in (f"import {architecture.PACKAGE}.{name} as Bound",
+                              f"import {architecture.PACKAGE}.*\nval bound: {name}? = null"):
+                with self.subTest(reference=reference):
+                    refs = self.scan_alias_fixture(reference)
+                    self.assertIn(f"core -> {target}", architecture.assess(refs)[0])
+
+    def test_root_database_cannot_depend_on_widget_feature(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            folder = root / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
+            folder.mkdir(parents=True)
+            (folder / "AppDatabase.kt").write_text(
+                f"import {architecture.PACKAGE}.feature.widget.WidgetAppearanceDao",
+                encoding="utf-8")
+            self.assertIn("data -> feature.widget", architecture.assess(architecture.scan(root)[0])[0])
+
+    def test_application_owner_cannot_be_used_from_a_feature(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            folder = root / "app/src/main/java" / architecture.PACKAGE.replace('.', '/') / "feature/home"
+            folder.mkdir(parents=True)
+            (folder / "Screen.kt").write_text(
+                f"import {architecture.PACKAGE}.*\nval app = context.applicationContext as CourseScheduleApp",
+                encoding="utf-8")
+            self.assertIn("feature.home -> app", architecture.assess(architecture.scan(root)[0])[0])
+
     def dependency(self, source, target, path="sample.kt"):
         return architecture.Dependency(path, 3, source, target)
 

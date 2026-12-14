@@ -8,7 +8,6 @@ import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
-import com.xiaomanjun.sleepdownschedule.feature.widget.*
 
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIdentity
 
@@ -22,6 +21,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 import com.xiaomanjun.sleepdownschedule.feature.agent.orphanedAgentAttachmentNames
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceRepository
 
 enum class BackupRestoreFaultPoint {
     AFTER_VALIDATED,

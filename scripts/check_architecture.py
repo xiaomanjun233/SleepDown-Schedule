@@ -21,6 +21,8 @@ FORBIDDEN = {
     "transition": {"app", "feature", "platform", "data"},
 }
 LAYERS = set(FORBIDDEN) | {"app"}
+# These types keep their published names in the root package.
+ROOT_TYPES = {"CourseScheduleApp": "app", "AppDatabase": "data"}
 REFERENCE = re.compile(r"\b" + re.escape(PACKAGE) + r"\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 ROOT_ALIAS = re.compile(r"\btypealias\s+(\w+)\s*=\s*" + re.escape(PACKAGE) + r"\.([\w.]+)")
 ROOT_WILDCARD = re.compile(r"^import\s+" + re.escape(PACKAGE) + r"\.\*\s*;?\s*$", re.MULTILINE)
@@ -103,7 +105,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
                     continue
                 parts = path.relative_to(package_root).parts
                 # Stable root Android entrypoints participate as application assembly.
-                owner = node(list(parts[:-1])) or "app"
+                owner = node(list(parts[:-1])) or ROOT_TYPES.get(path.stem, "app")
                 source = code_only(path.read_text(encoding="utf-8"))
                 units.append((path.relative_to(root).as_posix(), owner, source))
                 if len(parts) == 1:
@@ -115,6 +117,8 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
         if direct:
             return {direct}
         alias = reference.split(".")[0]
+        if alias in ROOT_TYPES:
+            return {ROOT_TYPES[alias]}
         if alias in visited:
             return set()
         return {target for value in aliases.get(alias, ())
@@ -124,7 +128,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
         references = [(match[1], match.start()) for match in REFERENCE.finditer(source)]
         if ROOT_WILDCARD.search(source):
             references.extend((match[0], match.start()) for match in re.finditer(r"\b\w+\b", source)
-                if match[0] in aliases)
+                if match[0] in aliases or match[0] in ROOT_TYPES)
         for reference, offset in references:
             for target in targets(reference):
                 if target != owner:

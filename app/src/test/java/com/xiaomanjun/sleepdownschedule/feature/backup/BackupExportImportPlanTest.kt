@@ -11,6 +11,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 
 class BackupExportImportPlanTest {
     @Test

@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -27,12 +27,12 @@ import com.xiaomanjun.sleepdownschedule.courseStartTime
 import com.xiaomanjun.sleepdownschedule.coursesForDate
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.widget.TodayTomorrowWidgetLayoutMetrics
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceEntity
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundRenderer
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundResult
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetDefaultAppearanceId
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import com.xiaomanjun.sleepdownschedule.feature.widget.todayTomorrowWidgetLayoutMetrics
 import com.xiaomanjun.sleepdownschedule.feature.widget.widgetRenderSizes

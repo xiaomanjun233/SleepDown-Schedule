@@ -3,11 +3,12 @@ package com.xiaomanjun.sleepdownschedule.feature.backup
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.widget.*
 
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconMode
 
 import kotlinx.serialization.Serializable
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 
 @Serializable
 enum class BackupImportMode {

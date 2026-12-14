@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.widget.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
@@ -42,6 +42,9 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentWeatherRepository
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 
 internal enum class TodayWidgetVariant { LARGE, SQUARE }
 

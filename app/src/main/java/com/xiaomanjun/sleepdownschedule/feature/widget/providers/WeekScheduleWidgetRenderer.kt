@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
 
 import android.app.PendingIntent
@@ -33,10 +33,10 @@ import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.home.day.visibleWeekdaysForBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceEntity
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetDefaultAppearanceId
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import com.xiaomanjun.sleepdownschedule.feature.widget.readableWidgetTextColor
 import com.xiaomanjun.sleepdownschedule.feature.widget.widgetRenderSize

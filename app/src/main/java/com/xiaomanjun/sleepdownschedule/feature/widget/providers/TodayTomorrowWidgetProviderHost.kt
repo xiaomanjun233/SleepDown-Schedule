@@ -1,11 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 
 open class TodayTomorrowWidgetProviderHost : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {

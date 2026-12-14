@@ -22,7 +22,7 @@ internal const val APP_DATABASE_VERSION = 51
         com.xiaomanjun.sleepdownschedule.model.PeriodSchemeLibraryMigrationEntity::class,
         com.xiaomanjun.sleepdownschedule.model.AgentDailySessionEntity::class,
         com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity::class,
-        com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceEntity::class
+        com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity::class
     ],
     views = [com.xiaomanjun.sleepdownschedule.model.PeriodEntity::class],
     version = APP_DATABASE_VERSION,
@@ -36,6 +36,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun configDao(): com.xiaomanjun.sleepdownschedule.data.local.ConfigDao
     abstract fun periodSchemeDao(): com.xiaomanjun.sleepdownschedule.data.local.PeriodSchemeDao
     abstract fun scheduleProfileDao(): com.xiaomanjun.sleepdownschedule.data.local.ScheduleProfileDao
-    abstract fun widgetAppearanceDao(): com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceDao
+    abstract fun widgetAppearanceDao(): com.xiaomanjun.sleepdownschedule.data.local.WidgetAppearanceDao
     abstract fun agentDao(): com.xiaomanjun.sleepdownschedule.data.local.AgentDao
 }

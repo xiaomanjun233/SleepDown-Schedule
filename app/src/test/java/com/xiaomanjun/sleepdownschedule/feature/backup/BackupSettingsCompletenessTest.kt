@@ -8,6 +8,7 @@ import java.lang.reflect.Modifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 
 class BackupSettingsCompletenessTest {
     @Test

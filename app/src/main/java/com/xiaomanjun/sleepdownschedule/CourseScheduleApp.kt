@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule
 
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.feature.importing.ManagedAiRemoteConfig
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.app.ui.*
@@ -45,7 +45,7 @@ import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreService
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentRepository
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentImportRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiDraftReviser
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceRepository
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceRepository
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseBridge
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator

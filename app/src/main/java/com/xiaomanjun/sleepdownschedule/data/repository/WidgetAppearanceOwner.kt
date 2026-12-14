@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.widget
+package com.xiaomanjun.sleepdownschedule.data.repository
 
 internal interface WidgetAppearanceOwner {
     val widgetAppearanceRepository: WidgetAppearanceRepository
