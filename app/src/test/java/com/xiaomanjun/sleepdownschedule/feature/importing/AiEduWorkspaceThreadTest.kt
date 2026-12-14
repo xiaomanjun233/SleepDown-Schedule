@@ -142,7 +142,7 @@ class AiEduWorkspaceThreadTest {
             .restore(defaultConfig()).getOrThrow()
         assertEquals("验证课程", verified.courses.single().name)
         assertTrue(checkNotNull(EduVerifiedScripts.current.value).matchesDraft(preview))
-        AiEduImportProgressSession.requestFinalImport(preview, createNewSchedule = true, liveTaskId = "thread-fixture")
+        AiEduImportProgressSession.requestFinalImport(preview, createNewSchedule = true, expectedScheduleId = 1, liveTaskId = "thread-fixture")
         val request = checkNotNull(AiEduImportProgressSession.finalImportRequest.value)
         assertTrue(AiEduImportProgressSession.claimFinalImportRequest(request))
         assertFalse(AiEduImportProgressSession.claimFinalImportRequest(request))

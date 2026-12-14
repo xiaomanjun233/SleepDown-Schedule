@@ -39,7 +39,7 @@ class ScheduleRepositoryDataBoundaryTest {
     fun defaultScheduleImportWritesConfigPeriodsAndCoursesToScheduleOne() = runBlocking {
         repository.ensureDefaults()
 
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14))
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), expectedScheduleId = 1)
 
         val snapshot = repository.snapshot()
         assertEquals(1, snapshot.config.id)
@@ -54,7 +54,7 @@ class ScheduleRepositoryDataBoundaryTest {
     fun newScheduleImportNormalizesTargetScheduleAndDoesNotPolluteScheduleOne() = runBlocking {
         repository.ensureDefaults()
 
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), createNewSchedule = true)
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), createNewSchedule = true, expectedScheduleId = 1)
 
         val activeId = database.scheduleProfileDao().getActiveProfile()!!.id
         val allCourses = database.courseDao().getAllCourses()
@@ -71,7 +71,7 @@ class ScheduleRepositoryDataBoundaryTest {
     @Test
     fun savingSettingsAfterFourteenPeriodImportKeepsImportedPeriods() = runBlocking {
         repository.ensureDefaults()
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14))
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), expectedScheduleId = 1)
         val imported = repository.snapshot()
 
         repository.saveConfig(imported.config, imported.periods)
@@ -82,10 +82,10 @@ class ScheduleRepositoryDataBoundaryTest {
     @Test
     fun editingImportedCourseKeepsItInActiveSchedule() = runBlocking {
         repository.ensureDefaults()
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14))
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), expectedScheduleId = 1)
         val importedCourse = repository.snapshot().courses.first()
 
-        repository.updateCourse(importedCourse.copy(name = "Edited", scheduleId = 999))
+        repository.updateCourse(importedCourse, importedCourse.copy(name = "Edited", scheduleId = 999))
 
         val editedCourse = repository.snapshot().courses.single()
         assertEquals(importedCourse.id, editedCourse.id)
@@ -96,13 +96,13 @@ class ScheduleRepositoryDataBoundaryTest {
     @Test
     fun staleEditorCannotMoveCourseIntoAnotherSchedule() = runBlocking {
         repository.ensureDefaults()
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14))
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), expectedScheduleId = 1)
         val firstScheduleCourse = repository.snapshot().courses.first()
         val secondId = repository.createSchedule("Second")
         repository.activateSchedule(secondId)
 
         try {
-            repository.updateCourse(firstScheduleCourse.copy(name = "Must not move"))
+            repository.updateCourse(firstScheduleCourse, firstScheduleCourse.copy(name = "Must not move"))
             fail("Expected stale edit to be rejected")
         } catch (_: IllegalStateException) {
             // Expected: the edited entity no longer belongs to the active schedule.
@@ -120,7 +120,7 @@ class ScheduleRepositoryDataBoundaryTest {
     @Test
     fun staleEditorCannotDeleteCourseFromInactiveSchedule() = runBlocking {
         repository.ensureDefaults()
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14))
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), expectedScheduleId = 1)
         val firstScheduleCourse = repository.snapshot().courses.first()
         repository.activateSchedule(repository.createSchedule("Second"))
 
@@ -150,7 +150,7 @@ class ScheduleRepositoryDataBoundaryTest {
             )
         )
         val agentSnapshot = repository.snapshot().courses.single()
-        repository.updateCourse(agentSnapshot.copy(name = "Manual edit"))
+        repository.updateCourse(agentSnapshot, agentSnapshot.copy(name = "Manual edit"))
 
         val result = repository.executeAgentPlan(
             AgentPlan(
@@ -177,7 +177,7 @@ class ScheduleRepositoryDataBoundaryTest {
     @Test
     fun switchingSchedulesShowsEachScheduleConfigAndPeriods() = runBlocking {
         repository.ensureDefaults()
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14))
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), expectedScheduleId = 1)
         val secondId = repository.createSchedule("Second")
         repository.activateSchedule(secondId)
         repository.saveConfig(defaultConfig(secondId).copy(totalWeeks = 16), defaultPeriods(secondId).take(10))
@@ -198,7 +198,7 @@ class ScheduleRepositoryDataBoundaryTest {
     @Test
     fun activeStateExcludesOtherSchedulePayloadsWhileManagerStateKeepsThem() = runBlocking {
         repository.ensureDefaults()
-        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14))
+        repository.importDraft(sampleDraft(totalWeeks = 18, periodCount = 14), expectedScheduleId = 1)
         val secondId = repository.createSchedule("Second")
         repository.activateSchedule(secondId)
         repository.addCourse(

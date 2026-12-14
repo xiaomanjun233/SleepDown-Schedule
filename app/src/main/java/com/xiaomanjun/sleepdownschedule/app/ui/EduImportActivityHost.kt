@@ -170,7 +170,7 @@ open class EduImportActivityHost : ComponentActivity() {
                                     if (submitting) return@ConfirmScheduleScreen
                                     submitting = true
                                     saveError = null
-                                    viewModel.importDraft(previewDraft, createNewSchedule,
+                                    viewModel.importDraft(previewDraft, createNewSchedule, state.config.id,
                                         historySource = adapter.school.name, onFailure = {
                                         submitting = false
                                         saveError = it.message ?: "保存失败，请重试"

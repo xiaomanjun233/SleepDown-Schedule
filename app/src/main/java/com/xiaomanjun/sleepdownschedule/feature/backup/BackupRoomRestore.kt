@@ -6,6 +6,7 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.*
 import com.xiaomanjun.sleepdownschedule.model.MulticolorCourseCardArgb
 
 import androidx.room.withTransaction
+import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 
 data class BackupRoomRestoreRows(
     val schedules: List<ScheduleProfileEntity>,
@@ -398,7 +399,7 @@ object BackupRoomRestoreMapper {
 }
 
 class BackupRoomReplaceTransaction(private val database: AppDatabase) {
-    suspend fun replace(rows: BackupRoomRestoreRows) {
+    suspend fun replace(rows: BackupRoomRestoreRows, commitToken: String = java.util.UUID.randomUUID().toString()) {
         database.withTransaction {
             val schemeDao = database.periodSchemeDao()
             val merge = mergeBackupSchemeRows(schemeDao.getAllSchemes(), schemeDao.getAllTimes(),
@@ -428,6 +429,7 @@ class BackupRoomReplaceTransaction(private val database: AppDatabase) {
             if (rows.agentDailySessions.isNotEmpty()) database.agentDao().upsertDailySessions(rows.agentDailySessions)
             if (rows.agentMessages.isNotEmpty()) database.agentDao().upsertMessages(rows.agentMessages)
             rows.widgetAppearances.forEach { database.widgetAppearanceDao().upsert(it) }
+            database.commitReceiptDao().record(LocalCommitReceipt(LocalCommitReceipt.RESTORE, commitToken))
         }
     }
 }

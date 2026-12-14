@@ -536,11 +536,11 @@ object AiEduImportProgressSession {
         }
     }
 
-    internal fun requestFinalImport(draft: ImportDraft, createNewSchedule: Boolean, liveTaskId: String? = null) {
+    internal fun requestFinalImport(draft: ImportDraft, createNewSchedule: Boolean, expectedScheduleId: Int, liveTaskId: String? = null) {
         val verified = liveTaskId?.let { taskId ->
             EduVerifiedScripts.current.value?.takeIf { it.proposal.taskId == taskId && it.matchesDraft(draft) }
         }
-        _finalImportRequest.value = AiEduFinalImportRequest(draft, createNewSchedule, verified)
+        _finalImportRequest.value = AiEduFinalImportRequest(draft, createNewSchedule, expectedScheduleId, verified)
     }
 
     internal fun claimFinalImportRequest(request: AiEduFinalImportRequest): Boolean =
@@ -598,5 +598,6 @@ private fun AiEduImportProgress.withCheckpointsFrom(source: AiEduImportProgress)
 internal data class AiEduFinalImportRequest(
     val draft: ImportDraft,
     val createNewSchedule: Boolean,
+    val expectedScheduleId: Int,
     val verifiedScript: EduVerifiedScript?
 )

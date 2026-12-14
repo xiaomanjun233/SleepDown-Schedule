@@ -409,7 +409,7 @@ internal fun UnifiedImportPage(
                                     if (form.submitting) return@confirm
                                     form.submitting = true
                                     form.saveError = null
-                                    viewModel.importDraft(draft, createNew, onFailure = {
+                                    viewModel.importDraft(draft, createNew, state.config.id, onFailure = {
                                         form.submitting = false
                                         form.saveError = it.message ?: "保存失败，请重试"
                                     }) { scheduleId ->

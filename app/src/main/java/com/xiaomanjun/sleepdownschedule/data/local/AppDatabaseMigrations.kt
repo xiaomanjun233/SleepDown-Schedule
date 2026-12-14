@@ -974,7 +974,12 @@ internal val APP_DATABASE_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_46_47,
     MIGRATION_47_48,
     MIGRATION_48_49,
-    MIGRATION_49_50
+    MIGRATION_49_50,
+    object : Migration(50, 51) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE local_commit_receipts (operation TEXT NOT NULL PRIMARY KEY, token TEXT NOT NULL)")
+        }
+    }
 )
 
 private fun addWallpaperCropColumns(db: SupportSQLiteDatabase) {

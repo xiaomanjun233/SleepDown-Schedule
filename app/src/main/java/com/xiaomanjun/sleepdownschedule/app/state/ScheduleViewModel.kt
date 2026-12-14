@@ -127,14 +127,24 @@ class ScheduleViewModel(
             repository.copyCourses(courses)
         }
 
-    fun updateCourse(course: CourseEntity) = launchCourseMutation("课程已更新") {
-        repository.updateCourse(course)
-    }
-
-    fun replaceCourseGroup(originals: List<CourseEntity>, replacements: List<CourseEntity>) =
-        launchCourseMutation("课程已更新") {
-            repository.replaceCourseGroup(originals, replacements)
+    fun applyCourseEdit(
+        originals: List<CourseEntity>,
+        edited: List<CourseEntity>,
+        sourceWeek: Int?,
+        destinationWeek: Int?,
+        onFinished: (Boolean) -> Unit
+    ) = launchCourseMutation(
+        successMessage = if (sourceWeek == null) "课程已更新" else null,
+        onSuccess = { onFinished(true) }, onFailure = { onFinished(false) }
+    ) {
+        when {
+            sourceWeek != null -> repository.updateCourseGroupSingleWeek(
+                originals, edited, sourceWeek, requireNotNull(destinationWeek)
+            )
+            originals.size == 1 && edited.size == 1 -> repository.updateCourse(originals.single(), edited.single())
+            else -> repository.replaceCourseGroup(originals, edited)
         }
+    }
 
     fun replaceCourseGroupAndThen(
         originals: List<CourseEntity>,
@@ -166,15 +176,6 @@ class ScheduleViewModel(
     fun updateCourseSingleWeek(original: CourseEntity, edited: CourseEntity, targetWeek: Int) =
         launchCourseMutation {
         repository.updateCourseSingleWeek(original, edited, targetWeek)
-    }
-
-    fun updateCourseGroupSingleWeek(
-        originals: List<CourseEntity>,
-        edited: List<CourseEntity>,
-        sourceWeek: Int,
-        destinationWeek: Int
-    ) = launchCourseMutation {
-        repository.updateCourseGroupSingleWeek(originals, edited, sourceWeek, destinationWeek)
     }
 
     fun updateRelatedCourses(original: CourseEntity, edited: CourseEntity) =
@@ -249,12 +250,13 @@ class ScheduleViewModel(
     fun importDraft(
         draft: ImportDraft,
         createNewSchedule: Boolean = false,
+        expectedScheduleId: Int,
         historySource: String = "常规导入",
         onFailure: ((Throwable) -> Unit)? = null,
         onDone: (Int) -> Unit
     ) = viewModelScope.launch {
         try {
-            val scheduleId = repository.importDraft(draft, createNewSchedule)
+            val scheduleId = repository.importDraft(draft, createNewSchedule, expectedScheduleId)
             val historySaved = draft.source != ImportDraftSource.STANDARD || withContext(Dispatchers.IO) {
                 runCatching {
                     AiImportHistoryStore.record(app, draft, progress = null, sourceSummary = historySource)

@@ -990,7 +990,7 @@ fun CourseScheduleAppUi(
             if (!AiEduImportProgressSession.claimFinalImportRequest(request)) return@let
             retryEduScript = null
             importHandoff.retainSource(visualState, state.courses, request.draft.courses.size)
-            viewModel.importDraft(request.draft, request.createNewSchedule, onFailure = {
+            viewModel.importDraft(request.draft, request.createNewSchedule, request.expectedScheduleId, onFailure = {
                 importHandoff.submissionFailed()
                 retryEduScript = request.verifiedScript
                 homeDialog = HomeDialog.ConfirmImport(request.draft,
@@ -4272,7 +4272,7 @@ fun CourseScheduleAppUi(
                     if (importHandoff.beginSubmission(visualState, state.courses, dialog.draft.courses.size)) {
                         val verified = retryEduScript?.takeIf { it.matchesDraft(dialog.draft) }
                         homeDialog = dialog.copy(errorMessage = null)
-                        viewModel.importDraft(dialog.draft, createNew, onFailure = {
+                        viewModel.importDraft(dialog.draft, createNew, state.config.id, onFailure = {
                             importHandoff.submissionFailed()
                             homeDialog = dialog.copy(errorMessage = it.message ?: "保存失败，请重试")
                         }) { scheduleId ->
@@ -4285,30 +4285,28 @@ fun CourseScheduleAppUi(
         } else if (dialog is HomeDialog.ApplyCourseEdit) {
             val allScope = courseEditorApplyAllScope(dialog.originals, dialog.editedCourses, state.courses)
             val weekScope = courseEditorWeekScope(dialog.originals, dialog.editedCourses, dialog.targetWeek)
+            var saving by remember(dialog) { mutableStateOf(false) }
+            fun save(originals: List<CourseEntity>, edited: List<CourseEntity>, destination: Int?) {
+                if (saving || !homeDialogVisible) return
+                saving = true
+                viewModel.applyCourseEdit(originals, edited, destination?.let { dialog.targetWeek }, destination) { success ->
+                    saving = false
+                    if (success && homeDialog === dialog) {
+                        dismissHomeDialog()
+                        closeCourseEditor()
+                        if (destination != null) homeDisplayWeek = destination
+                    }
+                }
+            }
             ApplyCourseEditDialog(
                 courseName = dialog.original.name,
                 weekdays = dialog.editedCourses.map(CourseEntity::weekday),
                 config = state.config,
                 targetWeek = dialog.targetWeek,
                 destinationWeek = weekScope?.destinationWeek,
-                onSingle = {
-                    weekScope?.let { scope ->
-                        viewModel.updateCourseGroupSingleWeek(
-                            scope.originals, dialog.editedCourses, dialog.targetWeek, scope.destinationWeek
-                        )
-                        dismissHomeDialog()
-                        closeCourseEditor()
-                        homeDisplayWeek = scope.destinationWeek
-                    }
-                },
-                onAll = {
-                    if (allScope.originals.size == 1 && allScope.edited.size == 1) {
-                        viewModel.updateCourse(allScope.edited.single())
-                    } else viewModel.replaceCourseGroup(allScope.originals, allScope.edited)
-                    dismissHomeDialog()
-                    closeCourseEditor()
-                },
-                onCancel = { dismissHomeDialog() }
+                onSingle = { weekScope?.let { save(it.originals, dialog.editedCourses, it.destinationWeek) } },
+                onAll = { save(allScope.originals, allScope.edited, null) },
+                onCancel = { if (!saving) dismissHomeDialog() }
             )
         } else if (dialog is HomeDialog.ApplyCourseDelete) {
             ApplyCourseDeleteDialog(

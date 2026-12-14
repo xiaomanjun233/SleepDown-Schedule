@@ -108,7 +108,7 @@ class MajorityPeriodBaselineTest {
             periods = defaultPeriods(),
             courses = frozenCampusSchedule(),
         )
-        repository.importDraft(draft, createNewSchedule = false)
+        repository.importDraft(draft, createNewSchedule = false, expectedScheduleId = 1)
         val state = repository.snapshot()
         assertEquals((1..10).toList(), state.periods.map { it.periodIndex })
         assertEquals("08:30", state.periods.first().startTime)
@@ -146,8 +146,7 @@ class MajorityPeriodBaselineTest {
         val frozen = frozenCampusSchedule()
         val scheduleId = repository.importDraft(
             ImportDraft(defaultConfig(), listOf(PeriodEntity(1, "08:00", "08:45")), emptyList()),
-            createNewSchedule = false,
-        )
+            createNewSchedule = false, expectedScheduleId = 1)
         database.courseDao().insertCourses(frozen.map { it.copy(scheduleId = scheduleId) })
         // Seed default 12-period scheme explicitly so import normalization wasn't run on courses.
         val routinesBefore = repository.loadScheduleRoutines(scheduleId)

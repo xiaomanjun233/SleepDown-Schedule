@@ -267,7 +267,7 @@ internal fun InlineVersionWelcome(
             onSaveNotificationConfig = onSaveNotificationConfig,
             importState = state,
             onCommitImportDraft = { draft, createNew, onFailure, onSuccess ->
-                viewModel.importDraft(draft, createNew, onFailure = onFailure) { scheduleId ->
+                viewModel.importDraft(draft, createNew, state.config.id, onFailure = onFailure) { scheduleId ->
                     PendingImportSetupStore.put(activity, scheduleId)
                     onSuccess(scheduleId)
                 }

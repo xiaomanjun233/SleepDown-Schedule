@@ -15,10 +15,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class ImportAndOccurrenceRepositoryTest {
+    private val selects = java.util.concurrent.atomic.AtomicInteger()
     private lateinit var db: AppDatabase
     private lateinit var repository: ScheduleRepository
     @Before fun setup() = runBlocking {
         db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
+            .setQueryCallback({ sql, _ ->
+                if (sql.startsWith("SELECT", ignoreCase = true)) selects.incrementAndGet()
+            }, java.util.concurrent.Executor { it.run() })
             .allowMainThreadQueries().build()
         repository = ScheduleRepository(db)
         repository.ensureDefaults()
@@ -43,25 +47,62 @@ class ImportAndOccurrenceRepositoryTest {
 
     @Test fun calendarCanCreateAndOverwriteWithoutRejectingOverlappingClockRanges() = runBlocking {
         repository.addCourse(course())
-        val created = repository.importDraft(calendar(), true)
+        val created = repository.importDraft(calendar(), true, expectedScheduleId = 1)
         assertTrue(created != 1)
         assertEquals(1, db.courseDao().getCourses(1).size)
         assertEquals(2, db.courseDao().getCourses(created).size)
-        val overwritten = repository.importDraft(calendar(), false)
+        val overwritten = repository.importDraft(calendar(), false, expectedScheduleId = created)
         assertEquals(created, overwritten)
         assertEquals(2, db.courseDao().getCourses(created).size)
         assertEquals(3, db.configDao().getPeriods(created).size)
+    }
+
+    @Test fun fragmentMergeDoesNotRereadAllCoursesForEachRow() = runBlocking {
+        repository.addCourse(course())
+        suspend fun removeWeek(week: Int): Int {
+            val current = db.courseDao().getCourses(1).first { it.name == "数学" }
+            selects.set(0)
+            repository.deleteCourseSingleWeek(current, week)
+            return selects.get()
+        }
+        val baseline = removeWeek(3)
+        repository.addCourses((1..99).map { course().copy(name = "其他$it") })
+        val larger = removeWeek(4)
+        assertTrue("expected Room SELECT callbacks", baseline > 0)
+        assertEquals(baseline, larger)
+    }
+
+    @Test fun switchedScheduleRejectsQueuedOverwrite() = runBlocking {
+        repository.addCourse(course())
+        val originalId = repository.snapshot().config.id
+        repository.importDraft(calendar(), true, originalId)
+        val before = repository.snapshot()
+        assertTrue(runCatching { repository.importDraft(calendar(), false, originalId) }.isFailure)
+        assertEquals(before, repository.snapshot())
+    }
+
+    @Test fun staleEditorCannotReplaceOrDeleteNewerCourse() = runBlocking {
+        repository.addCourse(course())
+        val original = repository.snapshot().courses.single()
+        val edited = original.copy(name = "旧窗口")
+        repository.updateCourse(original, original.copy(note = "后续修改"))
+        val before = repository.snapshot()
+        assertTrue(runCatching { repository.updateCourse(original, edited) }.isFailure)
+        assertTrue(runCatching { repository.replaceCourseGroup(listOf(original), listOf(edited)) }.isFailure)
+        assertTrue(runCatching { repository.updateCourseSingleWeek(original, edited, 3) }.isFailure)
+        assertTrue(runCatching { repository.deleteCourses(listOf(original)) }.isFailure)
+        assertEquals(before, repository.snapshot())
     }
 
     @Test fun failedImportLeavesOriginalDataAndAllowsRetry() = runBlocking {
         repository.addCourse(course())
         val before = db.courseDao().getCourses(1)
         val invalid = calendar().copy(courses = listOf(course().copy(customStartTime = "10:00", customEndTime = "08:00")))
-        assertTrue(runCatching { repository.importDraft(invalid, false) }.isFailure)
+        assertTrue(runCatching { repository.importDraft(invalid, false, expectedScheduleId = 1) }.isFailure)
         assertEquals(before, db.courseDao().getCourses(1))
-        assertTrue(runCatching { repository.importDraft(invalid, true) }.isFailure)
+        assertTrue(runCatching { repository.importDraft(invalid, true, expectedScheduleId = 1) }.isFailure)
         assertEquals(1, db.scheduleProfileDao().getProfiles().size)
-        repository.importDraft(calendar(), false)
+        repository.importDraft(calendar(), false, expectedScheduleId = 1)
         assertEquals(2, db.courseDao().getCourses(1).size)
     }
 

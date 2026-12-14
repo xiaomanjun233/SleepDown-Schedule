@@ -318,7 +318,7 @@ internal fun AiEduImportConversationPane(
         }
         onImportRequested?.invoke(draft, createNewSchedule)
             ?: AiEduImportProgressSession.requestFinalImport(
-                draft, createNewSchedule, current.taskId.takeIf { ownsLiveTask && !historicalMode }
+                draft, createNewSchedule, config.id, current.taskId.takeIf { ownsLiveTask && !historicalMode }
             )
         onImportSubmitted()
     }

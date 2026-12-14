@@ -186,23 +186,50 @@ internal object AutoRefreshScheduleCoordinator {
             val profile = AutoRefreshScheduleStore.load(context)
             require(pending.belongsTo(profile)) { "教务绑定已改变，请重新检查" }
             val app = context.applicationContext as CourseScheduleApp
-            try {
-                if (useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged)) {
+            val changing = useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged)
+            val applied = try {
+                if (changing) {
                     app.repository.applyReviewedRefresh(pending.scheduleId, pending.before, pending.timingKey,
                         mergeReviewedRefresh(pending.before, pending.differences, useIncoming),
-                        pending.afterTerm.takeIf { useIncomingTerm && pending.termChanged })
-                }
+                        pending.afterTerm.takeIf { useIncomingTerm && pending.termChanged }, pending.id)
+                } else false
             } catch (stale: ScheduleRefreshStaleException) {
                 AutoRefreshReviewStore.save(context, pending.rebase(snapshot(app, pending.scheduleId)))
                 throw stale
             }
-            AutoRefreshReviewStore.acknowledge(context, pending)
-            val result = "已核对课表：采用 ${useIncoming.size + if (useIncomingTerm && pending.termChanged) 1 else 0} 处更新，其余保留原内容"
-            AutoRefreshScheduleStore.update(context) { it.copy(lastResult = result) }
-            val active = app.repository.activeSnapshot()
-            NotificationScheduler.refreshToday(app, active)
-            TodayCoursesWidgetProvider.refreshAll(app)
-            result
+            // Leaving the screen after Room commits must not interrupt acknowledgement.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    AutoRefreshReviewStore.acknowledge(context, pending)
+                } catch (error: Exception) {
+                    if (!changing) throw error
+                    throw IllegalStateException("课表已保存，核对记录写入失败。再次确认只会补记结果", error)
+                }
+                val count = useIncoming.size + if (useIncomingTerm && pending.termChanged) 1 else 0
+                val result = if (changing && !applied) "已补记上次核对结果，未重复修改课表"
+                    else "已核对课表：采用 ${count} 处更新，其余保留原内容"
+                val warnings = mutableListOf<String>()
+                suspend fun finish(label: String, action: suspend () -> Unit) {
+                    try { action() } catch (failure: Exception) {
+                        if (failure is CancellationException) throw failure
+                        warnings += label
+                    }
+                }
+                finish("通知") { NotificationScheduler.refreshToday(app, app.repository.activeSnapshot()) }
+                finish("桌面组件") { TodayCoursesWidgetProvider.refreshAll(app) }
+                finish("连接状态") {
+                    AutoRefreshScheduleStore.update(context) {
+                        it.copy(lastResult = if (warnings.isEmpty()) result else "$result，${warnings.joinToString("、")}未刷新")
+                    }
+                }
+                if (warnings.isNotEmpty()) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                        android.widget.Toast.makeText(app, "已核对课表，${warnings.joinToString("、")}未刷新",
+                            android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                result
+            }
         }
 
     /** Visible and scheduled imports both stage a review for the binding's target schedule. */

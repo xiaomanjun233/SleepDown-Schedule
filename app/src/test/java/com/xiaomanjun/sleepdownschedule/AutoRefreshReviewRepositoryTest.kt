@@ -58,7 +58,7 @@ class AutoRefreshReviewRepositoryTest {
         val pending = Json.decodeFromString<PendingScheduleRefresh>(Json.encodeToString(review()))
         assertEquals(before, db.courseDao().getCourses(1))
         repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
-            mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), null)
+            mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), null, pending.id)
         val current = db.courseDao().getCourses(1).single()
         assertEquals(before.single().id, current.id)
         assertEquals("202", current.location)
@@ -67,13 +67,24 @@ class AutoRefreshReviewRepositoryTest {
         assertEquals(pending.beforeTerm.totalWeeks, db.configDao().getConfig(1)!!.totalWeeks)
     }
 
+    @Test fun retryAfterCommitOnlyCompletesBookkeeping() = runBlocking {
+        val pending = review()
+        val selection = mergeReviewedRefresh(pending.before, pending.differences, setOf(0))
+        assertTrue(repository.applyReviewedRefresh(1, pending.before, pending.timingKey, selection, null, pending.id))
+        val stored = db.courseDao().getCourses(1).single()
+        repository.updateCourse(stored, stored.copy(note = "核对后的修改"))
+        assertFalse(repository.applyReviewedRefresh(1, pending.before, pending.timingKey, selection, null, pending.id))
+        assertEquals("核对后的修改", db.courseDao().getCourses(1).single().note)
+    }
+
     @Test fun staleReviewCannotOverwriteNewEditsOrPartiallyUpdateTerm() = runBlocking {
         val pending = review()
-        val edited = db.courseDao().getCourses(1).single().copy(note = "核对期间新笔记")
-        repository.updateCourse(edited)
+        val original = db.courseDao().getCourses(1).single()
+        val edited = original.copy(note = "核对期间新笔记")
+        repository.updateCourse(original, edited)
         val result = runCatching {
             repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
-                mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), pending.afterTerm)
+                mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), pending.afterTerm, pending.id)
         }
         assertTrue(result.exceptionOrNull() is ScheduleRefreshStaleException)
         assertEquals("核对期间新笔记", db.courseDao().getCourses(1).single().note)
@@ -86,7 +97,7 @@ class AutoRefreshReviewRepositoryTest {
         val before = db.courseDao().getCourses(1)
         val config = db.configDao().getConfig(1)!!
         db.configDao().upsertConfig(config.copy(cardAlpha = 0.55f))
-        repository.applyReviewedRefresh(1, pending.before, pending.timingKey, pending.before, pending.afterTerm)
+        repository.applyReviewedRefresh(1, pending.before, pending.timingKey, pending.before, pending.afterTerm, pending.id)
         assertEquals(before, db.courseDao().getCourses(1))
         assertEquals(18, db.configDao().getConfig(1)!!.totalWeeks)
         assertEquals(0.55f, db.configDao().getConfig(1)!!.cardAlpha)
@@ -105,7 +116,7 @@ class AutoRefreshReviewRepositoryTest {
 
     @Test fun rebaseKeepsIncomingDraftAndRechecksCurrentStoredContents() = runBlocking {
         val pending = review()
-        repository.updateCourse(db.courseDao().getCourses(1).single().copy(location = "303"))
+        db.courseDao().getCourses(1).single().let { repository.updateCourse(it, it.copy(location = "303")) }
         val rebased = pending.rebase(repository.scheduleSnapshot(1))
         assertNotEquals(pending.id, rebased.id)
         assertEquals(pending.after, rebased.after)
@@ -140,7 +151,7 @@ class AutoRefreshReviewRepositoryTest {
         assertEquals(state.courses.map { it.originalArrangement() }.sortedBy { it.id },
             db.courseDao().getCourses(1).sortedBy { it.id })
         repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
-            mergeReviewedRefresh(pending.before, pending.differences, selected), null)
+            mergeReviewedRefresh(pending.before, pending.differences, selected), null, pending.id)
         val result = db.courseDao().getCourses(1)
         assertEquals(setOf("数学", "英语"), result.map { it.name }.toSet())
         assertEquals(math.originalArrangement(), result.single { it.name == "数学" })

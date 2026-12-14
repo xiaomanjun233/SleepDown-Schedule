@@ -232,7 +232,7 @@ class SharedPeriodSchemeRepositoryTest {
         val destination = defaultConfig(1).copy(morningPeriodCount = 1, noonPeriodCount = 0,
             afternoonPeriodCount = 0, eveningPeriodCount = 0)
         repository.importDraft(ImportDraft(destination, listOf(PeriodEntity(1, "10:00", "10:45")),
-            listOf(course(1, listOf(1)).copy(name = "导入课程"))))
+            listOf(course(1, listOf(1)).copy(name = "导入课程"))), expectedScheduleId = 1)
 
         assertNotEquals(11L, database.configDao().getConfig(1)?.activePeriodSchemeId)
         assertEquals(11L, database.configDao().getConfig(2)?.activePeriodSchemeId)
@@ -248,7 +248,7 @@ class SharedPeriodSchemeRepositoryTest {
         val config = requireNotNull(database.configDao().getConfig(1))
         val incoming = course(1, listOf(1, 2)).copy(customStartTime = "08:12", customEndTime = "09:26",
             customPeriodTimes = "1,08:12-08:38;2,08:50-09:26")
-        repository.importDraft(ImportDraft(config, database.configDao().getPeriods(1), listOf(incoming)))
+        repository.importDraft(ImportDraft(config, database.configDao().getPeriods(1), listOf(incoming)), expectedScheduleId = 1)
         assertEquals(11L, database.configDao().getConfig(1)?.activePeriodSchemeId)
         assertEquals(11L, database.configDao().getConfig(2)?.activePeriodSchemeId)
         assertEquals(1, database.periodSchemeDao().getAllSchemes().size)
@@ -477,6 +477,20 @@ class SharedPeriodSchemeRepositoryTest {
         assertEquals(11L,state.courses.single().independentPeriodSchemeId)
     }
 
+    @Test fun deletingLastOwnerRetiresComboButKeepsPublicSchemes() = runBlocking {
+        val combo = database.timetableDao().putCombo(TimetableComboEntity(name = "共享组合", baseSchemeId = 11))
+        for (id in listOf(1, 2)) {
+            val config = requireNotNull(database.configDao().getConfig(id))
+            database.configDao().upsertConfig(config.copy(activeTimetableComboId = combo))
+        }
+        repository.deleteSchedule(2)
+        assertEquals(combo, database.timetableDao().getCombos().single().id)
+        val config = requireNotNull(database.configDao().getConfig(1))
+        repository.importDraft(ImportDraft(config, database.configDao().getPeriods(1), emptyList()), false, 1)
+        assertTrue(database.timetableDao().getCombos().isEmpty())
+        assertNotNull(database.periodSchemeDao().getScheme(11))
+    }
+
     @Test fun orderedDateRulesPersistAndOrdinaryAndCustomCoursesResolveDifferently() = runBlocking {
         val other=database.periodSchemeDao().getScheme(11)!!.copy(id=22,publicId="summer",name="夏季")
         database.periodSchemeDao().upsertScheme(other)
@@ -498,7 +512,7 @@ class SharedPeriodSchemeRepositoryTest {
         val alternate = base.map { if (it.periodIndex == 1) it.copy(startTime = "08:20", endTime = "09:05") else it }
         val source = course(1, listOf(1)).copy(independentPeriodSchemeId = -1)
         repository.importDraft(ImportDraft(config, base, listOf(source), timetablePlan = ImportedTimetablePlan(
-            independentTimetables = listOf(ImportedTimetable("B楼例外", alternate)))))
+            independentTimetables = listOf(ImportedTimetable("B楼例外", alternate)))), expectedScheduleId = 1)
         val saved = database.courseDao().getCourses(1).single()
         assertNull(saved.independentPeriodSchemeId)
         assertEquals("08:20", saved.customStartTime)
@@ -519,7 +533,7 @@ class SharedPeriodSchemeRepositoryTest {
         val expected = courseTimeSegments(preview.courses.first { it.customPeriodTimes != null }, preview.periods)
         assertEquals(listOf(1, 2), expected.map { it.index })
         assertEquals(listOf("08:20", "09:15"), expected.map { it.start.toString() })
-        repository.importDraft(draft)
+        repository.importDraft(draft, expectedScheduleId = 1)
         val saved = repository.activeSnapshot()
         val stored = saved.courses.first { it.customPeriodTimes != null }.arrangementForWrite()
         assertEquals(3, saved.periods.size)
@@ -545,7 +559,7 @@ class SharedPeriodSchemeRepositoryTest {
 
         val edited = courseEditorDraft(listOf(stored), saved.periods.map { it.periodIndex }, saved.config.totalWeeks)
             .copy(name = "跨楼实训·已编辑").toCourses(listOf(stored), saved.periods.map { it.periodIndex }, true).single()
-        repository.updateCourse(edited)
+        repository.updateCourse(stored, edited)
         val reopened = repository.activeSnapshot().courses.single { it.id == stored.id }.arrangementForWrite()
         assertEquals(expected, courseTimeSegments(reopened, saved.periods))
         assertEquals(stored.weeks, reopened.weeks)
@@ -553,7 +567,7 @@ class SharedPeriodSchemeRepositoryTest {
 
     @Test fun academicDateRuleChangesOnlyItsDateAndSurvivesBothExports() = runBlocking {
         val draft = academicDraft("""[{"name":"日期课程","teacher":"教师","position":"A101","day":4,"weeks":[1,2],"startSection":1,"endSection":2}]""", dateRule = true)
-        repository.importDraft(draft)
+        repository.importDraft(draft, expectedScheduleId = 1)
         val saved = repository.activeSnapshot()
         val date = LocalDate.of(2026, 10, 29)
         val clocks = coursesForDate(saved, date).single().let { courseTimeSegments(it, saved.periods) }

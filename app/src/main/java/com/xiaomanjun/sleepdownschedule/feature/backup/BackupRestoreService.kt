@@ -14,6 +14,7 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppIdentity
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -145,6 +146,13 @@ class BackupRestoreService(
             }
         }
 
+        if (marker.state == BackupRestoreState.STAGED && marker.dbCommitStarted) {
+            return recoverCommit(journal, marker, failureInjector).also {
+                if (it.state == BackupRestoreState.STAGED) {
+                    throw BackupRestoreRequiresConfirmationException(it.warnings.single())
+                }
+            }
+        }
         if (marker.state == BackupRestoreState.FINALIZED) {
             return BackupRestoreResult(
                 operationId = operationId,
@@ -182,9 +190,10 @@ class BackupRestoreService(
                 journal.writeMarker(marker)
                 failureInjector.check(BackupRestoreFaultPoint.AFTER_STAGED)
                 failureInjector.check(BackupRestoreFaultPoint.BEFORE_DATABASE_COMMIT)
-                marker = marker.copy(dbCommitStarted = true)
+                val commitToken = UUID.randomUUID().toString()
+                marker = marker.copy(dbCommitStarted = true, commitToken = commitToken)
                 journal.writeMarker(marker)
-                BackupRoomReplaceTransaction(database).replace(rows)
+                BackupRoomReplaceTransaction(database).replace(rows, commitToken)
                 dbMayBeCommitted = true
                 marker = marker.copy(
                     state = BackupRestoreState.DB_COMMITTED,
@@ -256,13 +265,7 @@ class BackupRestoreService(
                             )
                         }
                         marker.state.ordinal < BackupRestoreState.DB_COMMITTED.ordinal -> {
-                            val archive = restoreArchiveFromPayload(journal)
-                            restoreExclusive(
-                                archive = archive,
-                                operationId = operationId,
-                                replaceConfirmed = true,
-                                failureInjector = NoBackupRestoreFailureInjector
-                            )
+                            recoverCommit(journal, marker, NoBackupRestoreFailureInjector)
                         }
                         else -> finishCommitted(
                             journal = journal,
@@ -422,41 +425,26 @@ class BackupRestoreService(
         }
     }
 
-    private fun restoreArchiveFromPayload(journal: BackupRestoreJournal): DecodedBackupArchive {
-        val payload = journal.readPayload()
-        val descriptors = payload.manifest.assets.associateBy { it.assetId }
-        val assets = payload.assets.map { metadata ->
-            val descriptor = descriptors[metadata.assetId]
-                ?: error("restore payload asset 缺少 manifest descriptor")
-            val bytes = if (descriptor.present) {
-                val file = File(journal.directory, descriptor.relativePath).canonicalFile
-                val root = journal.directory.canonicalFile
-                require(file.path.startsWith(root.path + File.separator)) { "restore payload asset 路径越界" }
-                require(file.isFile && file.length() <= BackupCodecLimits.MAX_ASSET_BYTES) {
-                    "restore payload staged asset 缺失或过大"
-                }
-                file.readBytes()
-            } else {
-                null
+    // Never replay a replace from disk. A later course edit can already have committed.
+    private suspend fun recoverCommit(
+        journal: BackupRestoreJournal,
+        marker: BackupRestoreMarker,
+        failureInjector: BackupRestoreFailureInjector
+    ): BackupRestoreResult {
+        if (marker.commitToken == null || marker.commitToken != database.commitReceiptDao().lastCommit(LocalCommitReceipt.RESTORE)) {
+            // Older journals cannot prove whether the live assets are referenced.
+            // Retire staging only in that case, leaving live files for reference-aware cleanup.
+            if (marker.commitToken != null) {
+                BackupPrivateAssetRestorer.deleteNewlyCreatedFiles(marker.newlyCreatedAssetPaths, appContext)
             }
-            BackupAsset(
-                assetId = metadata.assetId,
-                category = metadata.category,
-                purpose = metadata.purpose,
-                mediaType = metadata.mediaType,
-                bytes = bytes,
-                optional = metadata.optional,
-                ownerId = metadata.ownerId,
-                missingReason = metadata.missingReason
-            )
+            journal.deleteOperation()
+            return BackupRestoreResult(marker.operationId, BackupRestoreState.STAGED,
+                warnings = listOf("上次恢复中断，未再次覆盖课表，请检查当前数据后重新确认恢复"), resumed = true)
         }
-        return DecodedBackupArchive(
-            manifest = payload.manifest,
-            data = payload.data,
-            preferences = payload.preferences,
-            checksums = payload.checksums,
-            assets = assets
-        )
+        val committed = marker.copy(state = BackupRestoreState.DB_COMMITTED,
+            dbCommitStarted = false, sharedSchemeGraphCommitted = true)
+        journal.writeMarker(committed)
+        return finishCommitted(journal, committed, failureInjector, resumed = true)
     }
 
     private fun planWarnings(plan: BackupImportPlan): List<String> = plan.warnings.map { it.message }

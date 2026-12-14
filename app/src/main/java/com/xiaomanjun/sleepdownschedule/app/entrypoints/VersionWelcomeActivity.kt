@@ -79,7 +79,7 @@ class VersionWelcomeActivity : ComponentActivity() {
                 onContinueAndImport = { source -> openHome(source, openImport = true) },
                 importState = schedulesState,
                 onCommitImportDraft = { draft, createNew, onFailure, onSuccess ->
-                    viewModel.importDraft(draft, createNew, onFailure = onFailure) { scheduleId ->
+                    viewModel.importDraft(draft, createNew, schedulesState.config.id, onFailure = onFailure) { scheduleId ->
                         PendingImportSetupStore.put(this@VersionWelcomeActivity, scheduleId)
                         onSuccess(scheduleId)
                     }

@@ -4,10 +4,11 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
-internal const val APP_DATABASE_VERSION = 50
+internal const val APP_DATABASE_VERSION = 51
 
 @Database(
     entities = [
+        com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt::class,
         com.xiaomanjun.sleepdownschedule.model.StoredCourseEntity::class,
         com.xiaomanjun.sleepdownschedule.model.CourseSectionEntity::class,
         com.xiaomanjun.sleepdownschedule.model.CourseWeekEntity::class,
@@ -29,6 +30,7 @@ internal const val APP_DATABASE_VERSION = 50
 )
 @TypeConverters(com.xiaomanjun.sleepdownschedule.data.local.ScheduleConverters::class)
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun commitReceiptDao(): com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceiptDao
     abstract fun timetableDao(): com.xiaomanjun.sleepdownschedule.data.local.TimetableDao
     abstract fun courseDao(): com.xiaomanjun.sleepdownschedule.data.local.CourseDao
     abstract fun configDao(): com.xiaomanjun.sleepdownschedule.data.local.ConfigDao

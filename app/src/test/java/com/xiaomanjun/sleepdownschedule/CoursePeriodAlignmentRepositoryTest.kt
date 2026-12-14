@@ -74,7 +74,8 @@ class CoursePeriodAlignmentRepositoryTest {
         assertEquals(raw, db.courseDao().getCourses(1))
         repository.switchPeriodScheme(1, 22, expected = preview)
         val displayed = repository.activeSnapshot().courses
-        assertEquals(listOf(11, 12), displayed.first().periods)
+        assertEquals(listOf(11, 12), displayed.first().displayPeriodIndices())
+        assertEquals((11..14).toList(), displayed.first().periods)
         assertTrue(displayed.last().isHiddenByPeriodAlignment())
         assertEquals(raw, db.courseDao().getCourses(1))
         repository.switchPeriodScheme(1, 11)
@@ -99,14 +100,14 @@ class CoursePeriodAlignmentRepositoryTest {
         }
     }
 
-    @Test fun reopenPreservesSourceAndMode() = runBlocking {
+    @Test fun reopenPreservesSourceAndUsesTheCurrentGridModel() = runBlocking {
         val raw = db.courseDao().getCourses(1)
         repository.switchPeriodScheme(1, 22, PeriodAlignmentMode.TIME)
         db.close()
         open()
         repository.ensureDefaults()
-        assertEquals(PeriodAlignmentMode.TIME, repository.activeSnapshot().config.periodAlignmentMode)
-        assertEquals(listOf(11, 12), repository.activeSnapshot().courses.first().periods)
+        assertEquals(PeriodAlignmentMode.INDEX, repository.activeSnapshot().config.periodAlignmentMode)
+        assertEquals(listOf(11, 12), repository.activeSnapshot().courses.first().displayPeriodIndices())
         assertEquals(raw, db.courseDao().getCourses(1))
         repository.switchPeriodScheme(1, 11)
         assertEquals(raw.map { it.periods }, repository.activeSnapshot().courses.map { it.periods })
@@ -128,7 +129,7 @@ class CoursePeriodAlignmentRepositoryTest {
     @Test fun metadataAndAiEditsKeepHiddenLessons() = runBlocking {
         repository.switchPeriodScheme(1, 22)
         val clipped = repository.activeSnapshot().courses.first()
-        repository.updateCourse(clipped.copy(name = "改名", teacher = "教师"))
+        repository.updateCourse(clipped, clipped.copy(name = "改名", teacher = "教师"))
         val stored = db.courseDao().getCourses(1).first()
         assertEquals((11..14).toList(), stored.periods)
         assertEquals(clipped.originalArrangement().originalPeriodTimes, stored.originalPeriodTimes)
@@ -208,8 +209,8 @@ class CoursePeriodAlignmentRepositoryTest {
         val before = db.courseDao().getCourses(1)
         db.openHelper.writableDatabase.execSQL("""CREATE TRIGGER corrupt_source_clock
             AFTER INSERT ON courses
-            WHEN NEW.id = ${original.id} AND NEW.originalPeriodTimes <> '2,14:50-15:30'
-            BEGIN UPDATE courses SET originalPeriodTimes = '2,14:50-15:30' WHERE id = NEW.id; END""")
+            WHEN NEW.id = ${original.id} AND NEW.sourcePeriodTimes <> '2,14:50-15:30'
+            BEGIN UPDATE courses SET sourcePeriodTimes = '2,14:50-15:30' WHERE id = NEW.id; END""")
         val action = AgentValidatedAction(type = AgentValidatedActionType.DELETE, original = original,
             scope = AgentActionScope.ALL_WEEKS, targetWeek = 1, sourcePeriods = listOf(1),
             summary = "删除部分节次", sourceScheduleId = 1)
@@ -273,7 +274,7 @@ class CoursePeriodAlignmentRepositoryTest {
         assertEquals(config, db.configDao().getConfig(1))
         repository.switchPeriodScheme(1, 11)
         assertEquals(config, db.configDao().getConfig(1))
-        repository.updateCourse(repository.activeSnapshot().courses.first().copy(note = "新备注"))
+        repository.activeSnapshot().courses.first().let { repository.updateCourse(it, it.copy(note = "新备注")) }
         val latest = db.courseDao().getCourses(1)
         try { repository.switchPeriodScheme(1, 22, expected = preview); fail("Stale preview must fail") }
         catch (expected: IllegalArgumentException) { assertTrue(expected.message!!.contains("重新确认")) }
@@ -283,12 +284,14 @@ class CoursePeriodAlignmentRepositoryTest {
         assertEquals(3, db.periodSchemeDao().getAllSchemes().size)
     }
 
-    @Test fun missingClockFailsPreviewWithoutWrites() = runBlocking {
+    @Test fun missingLegacyClockDoesNotEraseSourceOrWriteDuringPreview() = runBlocking {
         val raw = db.courseDao().getCourses(1).first()
         db.courseDao().updateCourse(raw.copy(originalPeriodTimes = ""))
         val before = repository.activeSnapshot()
-        try { repository.previewPeriodSchemeSwitch(1, 22, PeriodAlignmentMode.TIME); fail("Incomplete source") }
-        catch (expected: IllegalArgumentException) { assertTrue(expected.message!!.contains("不完整")) }
+        val preview = repository.previewPeriodSchemeSwitch(1, 22, PeriodAlignmentMode.TIME)
+        assertEquals(1, preview.impact.partialCount)
+        assertEquals(1, preview.impact.hiddenCount)
+        assertEquals("", db.courseDao().getCourses(1).first().originalPeriodTimes)
         assertEquals(before, repository.activeSnapshot())
         assertEquals(3, db.periodSchemeDao().getAllSchemes().size)
     }
@@ -325,19 +328,22 @@ class CoursePeriodAlignmentRepositoryTest {
     @Test fun importNeverRetimesAnotherSharedTable() = runBlocking {
         val imported = listOf(PeriodEntity(1, "13:00", "13:40"))
         repository.importDraft(ImportDraft(defaultConfig().copy(morningPeriodCount = 1, noonPeriodCount = 0,
-            afternoonPeriodCount = 0, eveningPeriodCount = 0), imported, listOf(course(listOf(1)))))
+            afternoonPeriodCount = 0, eveningPeriodCount = 0), imported, listOf(course(listOf(1)))), expectedScheduleId = 1)
         assertEquals("1,13:00-13:40", db.courseDao().getCourses(1).single().originalPeriodTimes)
         assertEquals("08:00", db.configDao().getPeriods(2).first().startTime)
         assertEquals(11L, db.configDao().getConfig(2)!!.activePeriodSchemeId)
         repository.switchPeriodScheme(1, 11, PeriodAlignmentMode.TIME)
-        assertEquals(listOf(7), repository.activeSnapshot().courses.single().periods)
+        val state = repository.activeSnapshot()
+        assertEquals(listOf(1), state.courses.single().periods)
+        assertEquals("08:00 - 08:40", courseTimeLabel(state.courses.single(), state.periods))
+        assertEquals("1,13:00-13:40", state.courses.single().originalPeriodTimes)
     }
 
     @Test fun copyChecksEffectiveTimeAfterTimeAlignment() = runBlocking {
-        repository.addCourse(course(listOf(2), 3))
+        repository.addCourse(course(listOf(2), 3).copy(customStartTime = "08:50", customEndTime = "09:30"))
         repository.switchPeriodScheme(1, 33, PeriodAlignmentMode.TIME)
         val before = db.courseDao().getCourses(1)
-        assertEquals(listOf(1, 2), repository.activeSnapshot().courses.last().periods)
+        assertEquals(listOf(1, 2), repository.activeSnapshot().courses.last().displayPeriodIndices())
         try { repository.copyCourses(listOf(course(listOf(1), 3))); fail("Mapped course occupies this target time") }
         catch (expected: IllegalArgumentException) { assertTrue(expected.message!!.contains("已有课程")) }
         assertEquals(before, db.courseDao().getCourses(1))
@@ -349,7 +355,7 @@ class CoursePeriodAlignmentRepositoryTest {
         try {
             repository.importDraft(ImportDraft(defaultConfig().copy(periodAlignmentMode = PeriodAlignmentMode.TIME),
                 listOf(PeriodEntity(1, "08:00", "08:40")),
-                listOf(course(listOf(13)).copy(originalPeriodTimes = ""))), createNewSchedule = true)
+                listOf(course(listOf(13)).copy(originalPeriodTimes = ""))), createNewSchedule = true, expectedScheduleId = 1)
             fail("Unknown ordinary source cannot be time aligned")
         } catch (expected: IllegalArgumentException) { assertTrue(expected.message!!.contains("不完整")) }
         assertEquals(before, repository.snapshot())
