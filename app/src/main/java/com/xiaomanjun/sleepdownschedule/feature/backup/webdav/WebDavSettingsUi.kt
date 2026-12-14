@@ -122,10 +122,10 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
             val temporary = withContext(Dispatchers.IO) { File.createTempFile("webdav-upload-", ".sleepdown", context.cacheDir) }
             try {
                 val archive = BackupExportService(app, app.database).export()
-                withContext(Dispatchers.IO) { temporary.outputStream().use { BackupCodec.write(it, archive) } }
+                withContext(Dispatchers.IO) { temporary.writeVerifiedBackup(archive) }
                 currentCoroutineContext().ensureActive()
-                client.upload(temporary, name, overwrite = existing != null, etag = existing?.etag)
-                WebDavAutomation.update(context) { it.copy(lastUploadAt = System.currentTimeMillis(), lastUploadedName = name) }
+                val uploadedEtag = client.upload(temporary, name, overwrite = existing != null, etag = existing?.etag)
+                WebDavAutomation.update(context) { it.copy(lastUploadAt = System.currentTimeMillis(), lastUploadedName = name, lastUploadedEtag = uploadedEtag) }
                 message = "上传完成：$name"
                 // A list failure must not misreport a completed commit as a failed upload.
                 files = try { client.list().also { listed = true } } catch (error: Exception) {
@@ -151,12 +151,7 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
         var handedOff = false
         try {
             client.download(entry, temporary)
-            try { withContext(Dispatchers.IO) { temporary.inputStream().use { BackupCodec.decode(it) } } }
-            catch (error: Exception) {
-                if (error is CancellationException) throw error
-                message = "备份损坏、格式不支持或校验失败，本机数据没有变化。"
-                return@runTask
-            }
+            // The shared preview verifies this private file on IO before allowing restore.
             currentCoroutineContext().ensureActive()
             onOpenPreview(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", temporary))
             WebDavAutomation.acknowledge(context, entry)

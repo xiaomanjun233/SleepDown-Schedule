@@ -301,25 +301,28 @@ fun BackupRestorePreviewScreen(
         statusMessage = null
         statusIsError = false
         runCatching {
-            val input = context.contentResolver.openInputStream(source)
-                ?: error("系统未能打开备份文件")
-            val archive = input.use { BackupCodec.decode(it) }
-            AppIdentity.requireTrustedBackupSource(
-                archive.manifest.sourcePackageName,
-                app.packageName
-            )
-            val operationId = newBackupRestoreOperationId()
-            val restoreService = BackupRestoreService(app, app.database)
-            val existing = restoreService.readTargetSnapshot()
-            val plan = BackupImportPlanBuilder.build(archive, operationId, existing)
-            BackupRestorePreviewState(
-                archive = archive,
-                operationId = operationId,
-                report = BackupPreviewReportBuilder.build(archive, plan)
-            )
+            withContext(Dispatchers.IO) {
+                val input = context.contentResolver.openInputStream(source)
+                    ?: error("系统未能打开备份文件")
+                val archive = input.use { BackupCodec.decode(it) }
+                AppIdentity.requireTrustedBackupSource(
+                    archive.manifest.sourcePackageName,
+                    app.packageName
+                )
+                val operationId = newBackupRestoreOperationId()
+                val restoreService = BackupRestoreService(app, app.database)
+                val existing = restoreService.readTargetSnapshot()
+                val plan = BackupImportPlanBuilder.build(archive, operationId, existing)
+                BackupRestorePreviewState(
+                    archive = archive,
+                    operationId = operationId,
+                    report = BackupPreviewReportBuilder.build(archive, plan)
+                )
+            }
         }.onSuccess { nextPreview ->
             preview = nextPreview
         }.onFailure { error ->
+            if (error is CancellationException) throw error
             showFailure(
                 title = "无法读取这份备份",
                 guidance = "它可能不是 SleepDown 备份、文件不完整，或来自暂不支持的版本；你现有的数据没有变化",

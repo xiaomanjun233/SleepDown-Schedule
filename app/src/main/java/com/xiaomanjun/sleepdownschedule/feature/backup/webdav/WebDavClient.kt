@@ -65,7 +65,7 @@ internal class WebDavClient(connection: WebDavConnection, client: OkHttpClient =
         parseListing(base, bytes)
     }
 
-    suspend fun upload(file: File, name: String, overwrite: Boolean = false, etag: String? = null) {
+    suspend fun upload(file: File, name: String, overwrite: Boolean = false, etag: String? = null): String? {
         val target = fileUrl(name)
         if (file.length() !in 1..ArchiveLimit) throw WebDavFailure(WebDavFailure.Reason.FILE)
         // The validator must identify the version the user confirmed, before any remote write.
@@ -81,9 +81,10 @@ internal class WebDavClient(connection: WebDavConnection, client: OkHttpClient =
             val move = request(temporary).method("MOVE", null).header("Destination", target.toString())
                 .header("Overwrite", if (overwrite) "T" else "F")
             if (overwrite) move.header("If", "<$target> ([$etag])")
-            exchange(move.build()) { response ->
+            return exchange(move.build()) { response ->
                 if (response.code == 412) throw WebDavFailure(if (overwrite) WebDavFailure.Reason.CHANGED else WebDavFailure.Reason.COLLISION)
                 expect(response, setOf(201, 204))
+                response.header("ETag")
             }
         } finally {
             // Only our unpredictable staging name is eligible for cleanup, including cancellation.

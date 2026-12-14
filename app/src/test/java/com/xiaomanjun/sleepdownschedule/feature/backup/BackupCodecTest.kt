@@ -281,6 +281,16 @@ class BackupCodecTest {
     }
 
     @Test
+    fun repetitiveAssetsWrittenByTheAppPassTheSameReader() {
+        val archive = fixtureArchive()
+        val bytes = ByteArray(1_000_000)
+        val encoded = BackupCodec.encode(archive.copy(assets = archive.assets.map {
+            if (it.bytes == null) it else it.copy(bytes = bytes)
+        }))
+        assertArrayEquals(bytes, BackupCodec.decode(encoded).assets.single { it.bytes != null }.bytes)
+    }
+
+    @Test
     fun compressionRatioLimitRejectsHighlyCompressedEntry() {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->

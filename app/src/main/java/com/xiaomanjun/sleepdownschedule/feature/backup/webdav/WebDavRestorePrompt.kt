@@ -11,9 +11,10 @@ internal fun WebDavRestorePrompt(config: ScheduleConfigEntity, backdrop: Backdro
     val context = LocalContext.current
     val state by WebDavAutomation.state.collectAsState()
     val entry = state.pending ?: return
-    if (!state.restoreCheck || !canShow || entry.changeKey() == state.acknowledged) return
+    var deferred by remember(entry.changeKey(), state.lastCheckAt) { mutableStateOf(false) }
+    if (deferred || !state.restoreCheck || !canShow || entry.changeKey() == state.acknowledged) return
     LiquidAlertDialog(title = "发现更新的远端备份", message = "${entry.name}\n可前往 WebDAV 页面下载预览，确认后再恢复。本机数据尚未改变。",
         actions = listOf(
-            LiquidAlertAction("稍后", LiquidAlertActionStyle.Cancel) { WebDavAutomation.acknowledge(context, entry) },
-            LiquidAlertAction("查看备份", LiquidAlertActionStyle.Primary) { WebDavAutomation.acknowledge(context, entry); onOpen() }), config = config, onDismissRequest = { WebDavAutomation.acknowledge(context, entry) })
+            LiquidAlertAction("稍后", LiquidAlertActionStyle.Cancel) { deferred = true },
+            LiquidAlertAction("查看备份", LiquidAlertActionStyle.Primary) { WebDavAutomation.acknowledge(context, entry); onOpen() }), config = config, onDismissRequest = { deferred = true })
 }

@@ -18,6 +18,8 @@ import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.LinkedHashMap
+import java.util.zip.CRC32
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -320,9 +322,35 @@ object BackupCodec {
 
     private fun writeEntry(zip: ZipOutputStream, name: String, bytes: ByteArray) {
         validateZipEntryName(name)
-        zip.putNextEntry(ZipEntry(name))
+        val entry = ZipEntry(name)
+        if (wouldExceedRatio(bytes)) {
+            entry.method = ZipEntry.STORED
+            entry.size = bytes.size.toLong()
+            entry.compressedSize = entry.size
+            entry.crc = CRC32().apply { update(bytes) }.value
+        }
+        zip.putNextEntry(entry)
         zip.write(bytes)
         zip.closeEntry()
+    }
+
+    // Probe raw DEFLATE with the same settings as ZipOutputStream. Stop as soon
+    // as the compressed output is large enough to satisfy the reader.
+    private fun wouldExceedRatio(bytes: ByteArray): Boolean {
+        if (bytes.size <= BackupCodecLimits.MAX_COMPRESSION_RATIO) return false
+        val compressor = Deflater(Deflater.DEFAULT_COMPRESSION, true)
+        try {
+            compressor.setInput(bytes)
+            compressor.finish()
+            val buffer = ByteArray(8192)
+            while (!compressor.finished()) {
+                compressor.deflate(buffer)
+                if (compressor.bytesWritten * BackupCodecLimits.MAX_COMPRESSION_RATIO >= bytes.size) return false
+            }
+            return true
+        } finally {
+            compressor.end()
+        }
     }
 
     private inline fun <reified T> encodeJson(name: String, value: T): ByteArray {

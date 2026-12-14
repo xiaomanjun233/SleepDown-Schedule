@@ -7,16 +7,18 @@ import java.io.OutputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
 
+internal fun File.writeVerifiedBackup(archive: BackupArchive) {
+    outputStream().buffered().use { BackupCodec.write(it, archive) }
+    inputStream().buffered().use { BackupCodec.decode(it) }
+}
+
 /** Private staging for SAF: validate a complete archive before asking the provider to create a file. */
 internal class BackupDocumentExport(private val directory: File) {
     fun prepare(archive: BackupArchive): String {
         check(directory.isDirectory || directory.mkdirs()) { "无法创建备份临时目录" }
         val file = File.createTempFile("backup-", ".sleepdown", directory)
         try {
-            file.outputStream().buffered().use { BackupCodec.write(it, archive) }
-            // The exact file offered for saving must also pass the existing restore reader.
-            file.inputStream().buffered().use { BackupCodec.decode(it) }
-            check(file.length() > 0) { "生成的备份为空" }
+            file.writeVerifiedBackup(archive)
             return file.name
         } catch (error: Throwable) {
             file.delete()

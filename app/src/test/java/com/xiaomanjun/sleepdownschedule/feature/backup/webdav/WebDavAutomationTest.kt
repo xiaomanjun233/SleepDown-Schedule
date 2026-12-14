@@ -9,11 +9,14 @@ class WebDavAutomationTest {
     private val newest = WebDavEntry("new.sleepdown", 10, "Thu, 08 Oct 2026 10:00:00 GMT", "\"2\"")
     @Test fun onlyNewerForeignBackupsWithValidServerTimesAreSuggested() {
         val state = WebDavAutomationState(lastUploadAt = Instant.parse("2026-10-07T12:00:00Z").toEpochMilli(),
-            lastUploadedName = "own.sleepdown")
+            lastUploadedName = "own.sleepdown", lastUploadedEtag = newest.etag)
         val own = newest.copy(name = "own.sleepdown")
         val unknown = newest.copy(name = "unknown.sleepdown", modified = "not a date")
         assertEquals(newest, newestRestoreCandidate(listOf(old, newest, own, unknown), state))
         assertNull(newestRestoreCandidate(listOf(old, own, unknown), state))
+        val changed = own.copy(etag = "\"replacement\"")
+        assertEquals(changed, newestRestoreCandidate(listOf(changed), state))
+        assertEquals(changed, newestRestoreCandidate(listOf(changed), state.copy(lastUploadedEtag = null)))
     }
     @Test fun acknowledgedBackupDoesNotPromptAgainButANewerReplacementDoes() {
         val state = WebDavAutomationState(acknowledged = newest.changeKey(), lastReviewedAt = newest.modifiedMillis()!!)
