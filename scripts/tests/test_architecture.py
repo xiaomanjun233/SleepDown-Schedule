@@ -122,6 +122,25 @@ class ArchitectureTest(unittest.TestCase):
         refs = self.scan_alias_fixture("import com.xiaomanjun.sleepdownschedule.ui.settings.*")
         self.assertIn("core -> ui", architecture.assess(refs)[0])
 
+    def test_only_glass_owns_raw_backdrop_creation_and_drawing(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
+            for area in ("feature/home", "ui", "glass"):
+                folder = base / area
+                folder.mkdir(parents=True)
+                for index, code in enumerate([
+                    "val layer = LayerBackdrop(layer)",
+                    "val layer = rememberLayerBackdrop { drawContent() }",
+                    "Modifier.drawBackdrop(source)",
+                    "import com.kyant.backdrop.drawBackdrop as raw\nModifier.raw(source)",
+                    "fun display(layer: LayerBackdrop) = rememberGlassLayerBackdrop() // drawBackdrop()",
+                ]):
+                    (folder / f"Sample{index}.kt").write_text(code, encoding="utf-8")
+            violations = architecture.forbidden_dependencies(architecture.scan(root)[0])
+            self.assertEqual({((base / area / f"Sample{i}.kt").relative_to(root).as_posix(), "kyant.backdrop")
+                              for area in ("feature/home", "ui") for i in range(4)}, violations)
+
     def test_all_core_paths_exclude_glass(self):
         for area in ("ui", "performance", "wallpaper"):
             with self.subTest(area=area):

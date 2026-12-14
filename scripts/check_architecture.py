@@ -26,6 +26,12 @@ ROOT_TYPES = {"CourseScheduleApp": "app", "AppDatabase": "data"}
 REFERENCE = re.compile(r"\b" + re.escape(PACKAGE) + r"\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 ROOT_ALIAS = re.compile(r"\btypealias\s+(\w+)\s*=\s*" + re.escape(PACKAGE) + r"\.([\w.]+)")
 ROOT_WILDCARD = re.compile(r"^import\s+" + re.escape(PACKAGE) + r"\.\*\s*;?\s*$", re.MULTILINE)
+RAW_BACKDROP = r"(?:LayerBackdrop|rememberLayerBackdrop|drawBackdrop)"
+BACKDROP_CALL = re.compile(r"\b" + RAW_BACKDROP + r"\s*[({]")
+BACKDROP_ALIAS = re.compile(
+    r"^\s*import\s+com\.kyant\.backdrop\.(?:backdrops\.)?" + RAW_BACKDROP + r"\s+as\s+(\w+)",
+    re.MULTILINE,
+)
 
 
 @dataclass(frozen=True)
@@ -125,6 +131,17 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
             for target in targets(value, visited | {alias})}
 
     for path, owner, source in units:
+        # Hosts may pass a LayerBackdrop as a value. Only glass owns creation and drawing.
+        if owner != "glass":
+            raw = BACKDROP_CALL.search(source)
+            if not raw:
+                for alias in BACKDROP_ALIAS.finditer(source):
+                    raw = re.search(r"\b" + re.escape(alias[1]) + r"\s*[({]", source)
+                    if raw:
+                        break
+            if raw:
+                dependencies.append(Dependency(path, source.count("\n", 0, raw.start()) + 1,
+                                               owner, "kyant.backdrop"))
         references = [(match[1], match.start()) for match in REFERENCE.finditer(source)]
         if ROOT_WILDCARD.search(source):
             references.extend((match[0], match.start()) for match in re.finditer(r"\b\w+\b", source)
@@ -138,7 +155,8 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
 
 def forbidden_dependencies(dependencies: list[Dependency]) -> set[tuple[str, str]]:
     return {(item.path, item.target) for item in dependencies
-        if item.target.split(".")[0] in FORBIDDEN.get(item.source.split(".")[0], set())}
+        if item.target == "kyant.backdrop" or
+        item.target.split(".")[0] in FORBIDDEN.get(item.source.split(".")[0], set())}
 
 
 def cyclic_edges(dependencies: list[Dependency]) -> set[tuple[str, str]]:
