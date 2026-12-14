@@ -17,8 +17,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.DetailActivityFloatingOverlayHost
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalDetailActivityFloatingOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
 import com.xiaomanjun.sleepdownschedule.transition.legacy.*
 /**
  * Destination-side arbitration between a native leash and the validated SleepDown Morph. During
@@ -84,7 +84,7 @@ fun CrossActivityTransitionHost(
             if (legacyProfile == LegacyTransitionProfile.PlatformDefault ||
                 legacyProfile is LegacyTransitionProfile.Depth ||
                 (route?.oneWay != true && legacyProfile != LegacyTransitionProfile.Page &&
-                    com.xiaomanjun.sleepdownschedule.core.ui.designsystem.isLandscapeMenuWindow()) ||
+                    com.xiaomanjun.sleepdownschedule.ui.designsystem.isLandscapeMenuWindow()) ||
                 routeId == TransitionRouteId.TabletHomeToCourseManagement ||
                 routeId == TransitionRouteId.TabletHomeToEduImport
             ) {

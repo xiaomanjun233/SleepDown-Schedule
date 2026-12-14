@@ -34,10 +34,10 @@ import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.DialogButtonRole
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.DialogCapsuleField
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.DialogLiquidButton
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogCapsuleField
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
@@ -87,7 +87,7 @@ internal fun CourseEditorFormPage(
     val materialForeground = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground.current
     val editorContentColor = if (materialForeground != ComposeColor.Unspecified) {
         materialForeground
-    } else if (com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface.current) {
+    } else if (com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface.current) {
         appPanelForegroundColor(config)
     } else if (backdrop != null) {
         LocalAdaptiveGlass.current.contentColor

@@ -20,11 +20,11 @@ import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCardMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCorners
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceCategory
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceCategory
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import java.time.LocalDate

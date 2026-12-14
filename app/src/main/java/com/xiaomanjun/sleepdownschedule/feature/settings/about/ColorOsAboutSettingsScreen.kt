@@ -44,12 +44,12 @@ import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
 import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
 import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
@@ -62,6 +62,12 @@ import com.xiaomanjun.sleepdownschedule.glass.couiTransparentButtonMaterial
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsBasicComponent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsForwardIndicator
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 
 /** 关于页保留版本入口，更新和历史日志交给独立的全屏页面。 */
 @Composable

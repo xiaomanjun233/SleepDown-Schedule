@@ -54,11 +54,11 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlp
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeFollowLightRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlSegments
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlSegments
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeFollowLightRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SegmentControlRequest
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SegmentControlRequest
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.flatControlColor

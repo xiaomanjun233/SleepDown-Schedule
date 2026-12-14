@@ -1,8 +1,7 @@
-"""Check declared Kotlin/Java dependencies; keep existing architectural debt from growing."""
+"""Enforce one-way dependencies between production layers and features."""
 
 from collections import defaultdict
 from dataclasses import dataclass
-import json
 from pathlib import Path
 import re
 import sys
@@ -11,20 +10,17 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "com.xiaomanjun.sleepdownschedule"
 FORBIDDEN = {
-    "core": {"app", "feature", "platform"},
-    "data": {"app", "feature", "platform", "glass", "transition"},
-    "domain": {"app", "feature", "platform", "data", "core", "glass", "transition"},
-    "model": {"app", "feature", "platform", "data", "core", "glass", "transition", "domain"},
+    "core": {"app", "feature", "platform", "ui", "glass", "transition", "data"},
+    "data": {"app", "feature", "platform", "ui", "glass", "transition"},
+    "domain": {"app", "feature", "platform", "data", "core", "ui", "glass", "transition"},
+    "model": {"app", "feature", "platform", "data", "core", "ui", "glass", "transition", "domain"},
     "platform": {"app", "feature"},
     "feature": {"app", "platform"},
-    "glass": {"app", "feature"},
-    "transition": {"app", "feature"},
+    "ui": {"app", "feature", "platform", "data", "transition"},
+    "glass": {"app", "feature", "platform", "data", "ui", "transition"},
+    "transition": {"app", "feature", "platform", "data"},
 }
 LAYERS = set(FORBIDDEN) | {"app"}
-AREA_FORBIDDEN = {
-    "core/performance": {"glass"},
-    "core/wallpaper": {"glass"},
-}
 REFERENCE = re.compile(r"\b" + re.escape(PACKAGE) + r"\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 ROOT_ALIAS = re.compile(r"\btypealias\s+(\w+)\s*=\s*" + re.escape(PACKAGE) + r"\.([\w.]+)")
 ROOT_WILDCARD = re.compile(r"^import\s+" + re.escape(PACKAGE) + r"\.\*\s*;?\s*$", re.MULTILINE)
@@ -138,9 +134,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
 
 def forbidden_dependencies(dependencies: list[Dependency]) -> set[tuple[str, str]]:
     return {(item.path, item.target) for item in dependencies
-        if item.target.split(".")[0] in FORBIDDEN.get(item.source.split(".")[0], set())
-        or any(f"/{area}/" in item.path and item.target.split(".")[0] in targets
-            for area, targets in AREA_FORBIDDEN.items())}
+        if item.target.split(".")[0] in FORBIDDEN.get(item.source.split(".")[0], set())}
 
 
 def cyclic_edges(dependencies: list[Dependency]) -> set[tuple[str, str]]:
@@ -163,36 +157,25 @@ def cyclic_edges(dependencies: list[Dependency]) -> set[tuple[str, str]]:
     return {(source, target) for source in graph for target in graph[source] if reaches(target, source)}
 
 
-def assess(dependencies: list[Dependency], baseline: dict) -> list[str]:
-    legacy_dependencies = {(path, target) for path, targets in baseline.get("legacy_dependencies", {}).items()
-        for target in targets}
-    legacy_cycles = {tuple(edge.split(" -> ")) for edge in baseline.get("legacy_cycle_edges", [])}
-    forbidden = forbidden_dependencies(dependencies)
-    cycles = cyclic_edges(dependencies)
+def assess(dependencies: list[Dependency]) -> list[str]:
     errors = []
-    for path, target in sorted(forbidden - legacy_dependencies):
+    for path, target in sorted(forbidden_dependencies(dependencies)):
         item = next(item for item in dependencies if item.path == path and item.target == target)
         errors.append(f"Forbidden dependency: {item.location}")
-    for source, target in sorted(cycles - legacy_cycles):
+    for source, target in sorted(cyclic_edges(dependencies)):
         item = next(item for item in dependencies if item.source == source and item.target == target)
-        errors.append(f"New cycle edge: {item.location}")
-    for path, target in sorted(legacy_dependencies - forbidden):
-        errors.append(f"Remove resolved dependency from baseline: {path} -> {target}")
-    for source, target in sorted(legacy_cycles - cycles):
-        errors.append(f"Remove resolved cycle edge from baseline: {source} -> {target}")
+        errors.append(f"Dependency cycle: {item.location}")
     return errors
 
 
 def main() -> int:
-    baseline = json.loads((ROOT / "scripts/architecture_baseline.json").read_text(encoding="utf-8"))
     dependencies, checked = scan(ROOT)
-    errors = assess(dependencies, baseline)
+    errors = assess(dependencies)
     if errors:
         print("Architecture check failed:\n" + "\n".join(errors), file=sys.stderr)
         return 1
-    print(f"Architecture boundaries passed ({checked} production Kotlin/Java files; "
-        f"{len(forbidden_dependencies(dependencies))} legacy file dependencies, "
-        f"{len(cyclic_edges(dependencies))} legacy cycle edges tracked).")
+    print(f"Architecture boundaries passed ({checked} production Kotlin/Java files, "
+          "0 forbidden dependencies, 0 cycle edges).")
     return 0
 
 

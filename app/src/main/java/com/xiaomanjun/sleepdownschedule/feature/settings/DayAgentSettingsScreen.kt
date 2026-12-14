@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.settingsPreferencePadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.settingsPreferencePadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,20 +23,20 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.DialogCapsuleField
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceSection
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalSettingsPopupBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsActionRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogCapsuleField
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
 import kotlin.math.max
@@ -186,7 +186,7 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
     SleepDownPickerDialog(
         show = showMemoryEditor,
         title = "助手记忆",
-        contentPadding = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+        contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         onDismissRequest = { showMemoryEditor = false },
         config = state.config,
         adjustForIme = true,

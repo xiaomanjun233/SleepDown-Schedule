@@ -63,8 +63,8 @@ import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsRootScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsSearch
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsRootScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsSearch
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.home.CouiHomeDock

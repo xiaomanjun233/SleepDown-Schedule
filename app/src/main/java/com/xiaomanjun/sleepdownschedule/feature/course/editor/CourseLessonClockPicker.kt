@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownDesignTokens
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsMinutePickerContent
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsPickerValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTimePickerContent
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsMinutePickerContent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsPickerValueRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import java.time.LocalTime
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker as NumberPicker
 import top.yukonga.miuix.kmp.basic.NumberPickerDefaults

@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.historyConversationProgress
 import kotlinx.coroutines.Dispatchers

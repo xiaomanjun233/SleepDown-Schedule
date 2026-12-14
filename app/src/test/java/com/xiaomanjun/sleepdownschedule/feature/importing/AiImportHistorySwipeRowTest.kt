@@ -36,7 +36,7 @@ class AiImportHistorySwipeRowTest {
             MaterialTheme {
                 var revealed by remember { mutableStateOf(false) }
                 AiImportHistorySwipeRow(entry, Color.Black,
-                    selection = remember { com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CardDeletionSelection() },
+                    selection = remember { com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeletionSelection() },
                     onStartSelection = {}, revealed = revealed, onRevealChange = { revealed = it },
                     onDelete = { deleted++ }, onDeleteFailed = { error(it) }, onOpen = {}, onBoundsChanged = {})
             }

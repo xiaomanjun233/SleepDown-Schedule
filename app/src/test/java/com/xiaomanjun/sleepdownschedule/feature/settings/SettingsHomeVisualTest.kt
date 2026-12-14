@@ -86,7 +86,7 @@ class SettingsHomeVisualTest {
             MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme()) {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
                     effectiveMode = VisualEffectMode.ColorOsGlow)) {
-                    com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold(
+                    com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold(
                         title = "通用设置", config = config, showBack = true) { _, source ->
                         GeneralSettingsScreen(AppState(config = config), source, onUpdateConfig = { updated = it })
                     }

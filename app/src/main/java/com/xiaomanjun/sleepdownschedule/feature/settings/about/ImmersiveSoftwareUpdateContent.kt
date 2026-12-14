@@ -58,8 +58,8 @@ import com.itos.coui.theme.CouiTheme
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeReleaseInfo
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain

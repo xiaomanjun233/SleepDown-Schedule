@@ -11,7 +11,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -93,7 +93,7 @@ import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleScreenViewModel
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 import com.xiaomanjun.sleepdownschedule.feature.home.day.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
@@ -112,6 +112,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlNameDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.QuickSheetLiquidAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 
 private val SnapshotSchoolWeekdays = (1..5).toList()
 private val SnapshotFullWeekdays = (1..7).toList()
@@ -556,7 +563,7 @@ fun ScheduleManagerScreen(
         title = "分享课表",
         onDismissRequest = { showShareOptions = false },
         config = shareConfig,
-        contentPadding = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+        contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         scrollableContent = true,
         contentSpacing = 12.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1196,7 +1203,7 @@ fun ScheduleRenameDialog(
     onCancel: () -> Unit,
     onSave: (String) -> Unit
 ) {
-    com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlNameDialog(
+    com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlNameDialog(
         "重命名课表", profile.name, appUsesDarkTheme(config), 24, onCancel,
         { onSave(it.ifBlank { "未命名课表" }) }, {}
     )

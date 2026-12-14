@@ -100,8 +100,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterial
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorFormData

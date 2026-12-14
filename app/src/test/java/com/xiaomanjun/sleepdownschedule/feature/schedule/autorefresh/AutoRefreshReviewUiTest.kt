@@ -11,7 +11,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.model.*
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 import kotlinx.coroutines.flow.MutableStateFlow

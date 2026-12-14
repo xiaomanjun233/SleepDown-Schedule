@@ -15,7 +15,7 @@ import com.xiaomanjun.sleepdownschedule.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconMode
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewMode
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
 import kotlinx.coroutines.flow.map

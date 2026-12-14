@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import org.junit.Assert.*
 import org.junit.Rule

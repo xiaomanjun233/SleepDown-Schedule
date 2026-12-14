@@ -101,10 +101,10 @@ import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsPickerValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTextFieldRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsPickerValueRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTextFieldRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsValueRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -115,6 +115,16 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogWindow
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.QuickSheetLiquidAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownFloatingSheet
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 
 /** One state machine owns every gesture lock and transition in the picker chain. */
 sealed interface CustomizeUiState {
@@ -389,7 +399,7 @@ private fun QuickScheduleSettingsSheetSession(
                 }
                 drawContent()
             } else Modifier)) {
-        val sourceWindow = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogWindow.current
+        val sourceWindow = com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogWindow.current
         val contentView = androidx.compose.ui.platform.LocalView.current
         retainedDraft.let { value ->
             Column(
@@ -589,7 +599,7 @@ private fun QuickScheduleSettingsSheetSession(
             if (dateDay > maxDay) dateDay = maxDay
         }
         if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDatePickerContent(
+            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDatePickerContent(
                 dateYear, dateMonth, dateDay, { dateYear = it }, { dateMonth = it }, { dateDay = it })
         } else Row(
             Modifier.fillMaxWidth(),
@@ -633,9 +643,9 @@ private fun QuickScheduleSettingsGroup(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-        com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsTheme(config) {
+        com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTheme(config) {
             androidx.compose.runtime.CompositionLocalProvider(
-                com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsRowShape provides com.itos.coui.shape.CouiCapsuleShape) {
+                com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsRowShape provides com.itos.coui.shape.CouiCapsuleShape) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), content = content)
             }
         }
@@ -1214,7 +1224,7 @@ fun SchedulePickerOverlay(
         title = "分享课表",
         onDismissRequest = { showShareOptions = false },
         config = shareConfig,
-        contentPadding = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+        contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         scrollableContent = true,
         contentSpacing = 12.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {

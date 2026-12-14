@@ -43,14 +43,14 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiLiquidMaterial
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalSettingsPopupBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsEditorSheetToolbar
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsMinutePickerContent
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsPickerValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTextFieldRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTimePickerContent
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsMinutePickerContent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsPickerValueRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTextFieldRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekResizeCornerShape
@@ -62,6 +62,17 @@ import com.xiaomanjun.sleepdownschedule.model.*
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
 
 private val TimelineCourseColor = Color(0xFF0A84FF)
 private val TimelineBreakColor = Color(0xFFB078D8)

@@ -34,7 +34,7 @@ class ArchitectureTest(unittest.TestCase):
         for reference in ['import com.xiaomanjun.sleepdownschedule.Screen as Renamed',
                           'val screen: com.xiaomanjun.sleepdownschedule.Chained? = null']:
             with self.subTest(reference=reference):
-                errors = architecture.assess(self.scan_alias_fixture(reference), {})
+                errors = architecture.assess(self.scan_alias_fixture(reference))
                 self.assertTrue(any('core -> feature.home' in error for error in errors))
 
     def test_root_wildcard_resolves_used_aliases_and_alias_chains(self):
@@ -45,7 +45,7 @@ class ArchitectureTest(unittest.TestCase):
         deps = self.scan_alias_fixture('import com.xiaomanjun.sleepdownschedule.*\n'
             '// Screen Chained\nval name = "Screen"\nval data: Model? = null')
         self.assertEqual({"model"}, {item.target for item in deps if item.source == "core"})
-        self.assertEqual([], architecture.assess(deps, {}))
+        self.assertEqual([], architecture.assess(deps))
 
     def test_cyclic_aliases_terminate_without_inventing_a_target(self):
         deps = self.scan_alias_fixture('import com.xiaomanjun.sleepdownschedule.Loop\nval value: Loop? = null')
@@ -58,47 +58,47 @@ class ArchitectureTest(unittest.TestCase):
         for source, target in [("core", "feature.home"), ("data", "feature.agent"),
                                ("domain", "data"), ("model", "domain"), ("platform", "app")]:
             with self.subTest(source=source, target=target):
-                self.assertTrue(architecture.assess([self.dependency(source, target)], {}))
+                self.assertTrue(architecture.assess([self.dependency(source, target)]))
 
     def test_feature_to_app_is_rejected(self):
-        self.assertIn("Forbidden dependency", architecture.assess([self.dependency("feature.home", "app")], {})[0])
+        self.assertIn("Forbidden dependency", architecture.assess([self.dependency("feature.home", "app")])[0])
 
-    def test_wallpaper_and_performance_cannot_depend_on_glass_rendering(self):
-        for area in ("performance", "wallpaper"):
-            with self.subTest(area=area):
-                path = f"app/src/github/java/{architecture.PACKAGE.replace('.', '/')}/core/{area}/Sample.kt"
-                self.assertIn("Forbidden dependency", architecture.assess(
-                    [self.dependency("core", "glass", path)], {})[0])
-        # Shared glass controls still participate in the explicitly tracked core/glass debt.
-        path = f"app/src/main/java/{architecture.PACKAGE.replace('.', '/')}/core/ui/Sample.kt"
-        self.assertEqual([], architecture.assess([self.dependency("core", "glass", path)], {}))
+    def test_components_consume_glass_and_foundation_in_one_direction(self):
+        chain = [self.dependency("feature.home", "ui"), self.dependency("ui", "glass"),
+                 self.dependency("glass", "core"), self.dependency("ui", "core")]
+        self.assertEqual([], architecture.assess(chain))
+        for entry in chain:
+            with self.subTest(entry=entry):
+                self.assertTrue(architecture.assess([self.dependency(entry.target, entry.source)]))
+
+    def test_renderer_cannot_reference_a_control_even_without_a_cycle(self):
+        self.assertTrue(architecture.assess([self.dependency("glass", "ui")]))
 
     def test_three_feature_cycle_is_rejected(self):
         dependencies = [self.dependency("feature.one", "feature.two"),
                         self.dependency("feature.two", "feature.three"),
                         self.dependency("feature.three", "feature.one")]
         self.assertEqual(3, len(architecture.cyclic_edges(dependencies)))
-        self.assertEqual(3, len(architecture.assess(dependencies, {})))
+        self.assertEqual(3, len(architecture.assess(dependencies)))
 
     def test_acyclic_feature_dependency_is_allowed(self):
-        self.assertEqual([], architecture.assess([self.dependency("feature.one", "feature.two")], {}))
+        self.assertEqual([], architecture.assess([self.dependency("feature.one", "feature.two")]))
 
-    def test_existing_cycle_does_not_allow_a_new_cycle_edge(self):
-        old = [self.dependency("feature.one", "feature.two"), self.dependency("feature.two", "feature.one")]
-        baseline = {"legacy_cycle_edges": ["feature.one -> feature.two", "feature.two -> feature.one"]}
-        self.assertEqual([], architecture.assess(old, baseline))
-        new = old + [self.dependency("feature.two", "feature.three"), self.dependency("feature.three", "feature.one")]
-        self.assertEqual(2, len(architecture.assess(new, baseline)))
+    def test_only_edges_inside_cycle_are_reported(self):
+        deps = [self.dependency("app", "feature.one"), self.dependency("feature.one", "feature.two"),
+                self.dependency("feature.two", "feature.one"), self.dependency("feature.two", "ui")]
+        self.assertEqual({("feature.one", "feature.two"), ("feature.two", "feature.one")},
+                         architecture.cyclic_edges(deps))
 
-    def test_legacy_reverse_dependency_is_limited_to_the_original_file(self):
-        baseline = {"legacy_dependencies": {"old.kt": ["app"]}}
-        old = self.dependency("feature.home", "app", "old.kt")
-        self.assertEqual([], architecture.assess([old], baseline))
-        self.assertIn("new.kt", architecture.assess([old, self.dependency("feature.home", "app", "new.kt")], baseline)[0])
+    def test_wildcard_component_import_in_core_is_rejected(self):
+        refs = self.scan_alias_fixture("import com.xiaomanjun.sleepdownschedule.ui.settings.*")
+        self.assertIn("core -> ui", architecture.assess(refs)[0])
 
-    def test_resolved_debt_must_be_removed_from_baseline(self):
-        baseline = {"legacy_dependencies": {"old.kt": ["app"]}, "legacy_cycle_edges": ["core -> glass"]}
-        self.assertEqual(2, len(architecture.assess([], baseline)))
+    def test_all_core_paths_exclude_glass(self):
+        for area in ("ui", "performance", "wallpaper"):
+            with self.subTest(area=area):
+                path = f"app/src/github/java/{architecture.PACKAGE.replace('.', '/')}/core/{area}/Sample.kt"
+                self.assertTrue(architecture.assess([self.dependency("core", "glass", path)]))
 
     def test_literals_and_nested_comments_are_masked_without_changing_line_numbers(self):
         sample = '\n'.join(['// com.xiaomanjun.sleepdownschedule.app.Fake',

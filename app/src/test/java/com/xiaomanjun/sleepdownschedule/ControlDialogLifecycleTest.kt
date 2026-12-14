@@ -24,12 +24,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CenteredDialogContentTransition
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertOverlay
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenteredDialogContentTransition
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertOverlay
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
@@ -122,10 +122,10 @@ class ControlDialogLifecycleTest {
         compose.setContent {
             MaterialTheme {
                 com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials(false) {
-                    com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog(
+                    com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog(
                         title = "兼容窗口", message = "内容",
-                        actions = listOf(com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction(
-                            "完成", com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle.Primary
+                        actions = listOf(com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction(
+                            "完成", com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle.Primary
                         ) { actions++ }),
                         config = defaultConfig(), onDismissRequest = {})
                 }

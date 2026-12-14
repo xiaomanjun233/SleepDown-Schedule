@@ -24,7 +24,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemeDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.SavedPeriodScheme

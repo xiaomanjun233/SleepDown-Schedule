@@ -27,7 +27,7 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeIconButtonVisual
+import com.xiaomanjun.sleepdownschedule.ui.chrome.HomeIconButtonVisual
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import org.junit.Assert.*
 import org.junit.Rule

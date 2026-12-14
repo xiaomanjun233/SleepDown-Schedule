@@ -25,8 +25,8 @@ import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.ImportDraftSource
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.MissingCourseScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.ConfirmScheduleScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen

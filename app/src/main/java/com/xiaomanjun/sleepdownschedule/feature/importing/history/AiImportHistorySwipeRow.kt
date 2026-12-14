@@ -7,9 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CardDeletionSelection
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeletionSelection
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.cardSelectionInteraction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryEntry
 
 @Composable

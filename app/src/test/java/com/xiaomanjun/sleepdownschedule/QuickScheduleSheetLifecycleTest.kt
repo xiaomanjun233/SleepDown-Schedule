@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performClick
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode

@@ -1,9 +1,0 @@
-{
-  "baseline_commit": "9b6acbb23512e48d0af24afec0813ecadf27573e",
-  "scope": "Declared imports, fully qualified references and root type aliases (including wildcard uses); legacy debt must shrink, never grow.",
-  "legacy_dependencies": {},
-  "legacy_cycle_edges": [
-    "core -> glass",
-    "glass -> core"
-  ]
-}

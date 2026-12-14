@@ -68,11 +68,11 @@ import com.xiaomanjun.sleepdownschedule.WeekCardContentLayout
 import com.xiaomanjun.sleepdownschedule.WeekCardTextAlignment
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlToggle
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidMenuButton
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode
 import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.wallpaperBlurDp
 import com.xiaomanjun.sleepdownschedule.courseCardBlurMaximum
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper

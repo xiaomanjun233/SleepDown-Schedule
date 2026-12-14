@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.app.ui.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeHeaderGlassTokens
+import com.xiaomanjun.sleepdownschedule.ui.chrome.homeHeaderGlassTokens
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withChangesFrom
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.mergePersonalizationCandidate
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.resolveActivePersonalizationSlider

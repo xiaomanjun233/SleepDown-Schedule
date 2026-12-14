@@ -149,22 +149,22 @@ import com.xiaomanjun.sleepdownschedule.core.performance.TopBarEntranceContainer
 import com.xiaomanjun.sleepdownschedule.core.performance.animatedGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.homeWallpaperRenderKey
 import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeIconButtonVisual
+import com.xiaomanjun.sleepdownschedule.ui.chrome.HomeIconButtonVisual
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalSharedTransitionScope
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CenterLiquidDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertOverlay
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalCenteredDialogSceneBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenterLiquidDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertOverlay
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalToolbarBackdropBlurred
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.MaterialFormDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.centeredDialogSceneProducer
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.isLandscapeMenuWindow
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.rememberCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.MaterialFormDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.isLandscapeMenuWindow
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.popEnterTransition
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.popExitTransition
@@ -176,13 +176,13 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.DetailActivityFloatingOverlayHost
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassMiuixSettingsTheme
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalDetailActivityFloatingOverlayHost
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.settingsCouiPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.settings.settingsCouiPageBackground
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
@@ -4332,7 +4332,7 @@ fun CourseScheduleAppUi(
                 }
             )
         } else {
-        com.xiaomanjun.sleepdownschedule.core.ui.designsystem.MaterialFormDialog(
+        com.xiaomanjun.sleepdownschedule.ui.designsystem.MaterialFormDialog(
             config = state.config,
             visible = homeDialogVisible,
             onDismissRequest = {
@@ -4342,7 +4342,7 @@ fun CourseScheduleAppUi(
         ) {
             val animatedDialogContent: @Composable () -> Unit = {
                 AnimatedVisibility(
-                    visible = homeDialogVisible || com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface.current,
+                    visible = homeDialogVisible || com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface.current,
                     enter = popEnterTransition(),
                     exit = popExitTransition()
                 ) {

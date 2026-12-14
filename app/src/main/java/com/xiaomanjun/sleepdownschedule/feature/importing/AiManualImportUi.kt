@@ -80,7 +80,7 @@ import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LiquidOptionTabs
+import com.xiaomanjun.sleepdownschedule.ui.settings.LiquidOptionTabs
 import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.*
@@ -106,6 +106,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogCapsuleField
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogBody
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogFooter
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogHeader
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogHeading
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
 
 private fun formatAiImportFileSize(bytes: Int): String {
     return when {
@@ -996,7 +1008,7 @@ private fun AiManualImportDialogContent(
 ) {
     val nativeHeading = LocalControlDialogHeading.current
     val nativeChrome = nativeHeading != null
-    val nativeSurface = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface.current
+    val nativeSurface = com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface.current
     val materialForeground = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground.current
         .takeUnless { it == ComposeColor.Unspecified }
     // A home morph owns wallpaper contrast; standalone native dialogs follow the app theme.

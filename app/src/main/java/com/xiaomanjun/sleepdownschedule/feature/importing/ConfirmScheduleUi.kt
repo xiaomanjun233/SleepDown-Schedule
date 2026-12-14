@@ -50,13 +50,20 @@ import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCompatiblePeriodGrid
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlNameDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 
 private fun importDraftConfigurationSummary(draft: ImportDraft): String = buildList {
     add("${draft.config.totalWeeks} 周")

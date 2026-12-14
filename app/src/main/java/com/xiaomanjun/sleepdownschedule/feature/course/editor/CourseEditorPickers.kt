@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeCoursePeriodTimes
 
@@ -60,10 +60,10 @@ import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CenteredDialogContentTransition
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownDesignTokens
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiForwardIndicator
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenteredDialogContentTransition
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiForwardIndicator
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import java.time.LocalTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTime
@@ -493,7 +493,7 @@ internal fun CourseEditorPickerOverlay(
         onDismissFinished = onDismissFinished,
         config = config,
         contentPadding = if (request is CourseEditorPickerRequest.Wheel) PaddingValues(0.dp)
-            else com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+            else com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         actions = listOf(
             LiquidAlertAction("取消",
                 LiquidAlertActionStyle.Cancel, enabled = true,
@@ -558,7 +558,7 @@ internal fun CourseEditorPickerOverlay(
         ) {
             if (periodRequest != null) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    com.xiaomanjun.sleepdownschedule.core.ui.settings.LiquidOptionTabs(
+                    com.xiaomanjun.sleepdownschedule.ui.settings.LiquidOptionTabs(
                         selectedIndex = timeMode.ordinal,
                         labels = listOf("按节次", "自定义时间", "按课时"),
                         backdrop = backdrop, config = config, width = maxWidth,
@@ -639,12 +639,12 @@ internal fun CourseEditorPickerOverlay(
                             Column {
                                 Text("开始", color = pickerContentColor)
                                 val minimum = periodRequest.minimumStartTime?.let { it.hour * 60 + it.minute } ?: 0
-                                com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTimePickerContent(
+                                com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
                                     startHour * 60 + startMinute, minimum..1439) {
                                     startHour = it / 60; startMinute = it % 60; timeError = null
                                 }
                                 Text("结束", color = pickerContentColor)
-                                com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTimePickerContent(
+                                com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
                                     endHour * 60 + endMinute, 0..1439) {
                                     endHour = it / 60; endMinute = it % 60; timeError = null
                                 }

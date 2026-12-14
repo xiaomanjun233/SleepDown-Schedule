@@ -39,11 +39,11 @@ import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiLiquidMaterial
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsEditorSheetToolbar
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse
@@ -58,6 +58,11 @@ import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeleteBottomSpace
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardSelectionFloatingAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.sleepDownPanelForegroundColor
 
 private data class ReviewPresentation(val review: PendingScheduleRefresh, val scheduleName: String)
 

@@ -41,7 +41,7 @@ import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogHostSize
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogHostSize
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.FocusCroppedWallpaper
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPreviewOrientation

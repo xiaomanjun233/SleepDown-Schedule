@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemeDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineSession
 import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDraft

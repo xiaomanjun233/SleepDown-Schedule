@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.itos.coui.layout.CouiPageDefaults
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsBasicComponent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsBasicComponent
 
 private val changelogReleaseDates = mapOf(
     "2.0.5.2" to "2026-12-07",

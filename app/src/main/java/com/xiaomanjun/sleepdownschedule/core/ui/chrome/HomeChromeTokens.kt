@@ -7,11 +7,8 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.shadow.Shadow
-import com.xiaomanjun.sleepdownschedule.DefaultHomeChromeBlurScale
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import com.xiaomanjun.sleepdownschedule.normalizedHomeChromeBlurScale
 
 internal val DayDockScrollPadding = 104.dp
@@ -42,12 +39,6 @@ internal const val HomeHeaderGlassOuterShadowAlpha = 0.018f
 internal const val HomeHeaderGlassInnerShadowAlpha = 0.08f
 internal fun homeChromeBlur(base: Dp, config: ScheduleConfigEntity): Dp =
     base * normalizedHomeChromeBlurScale(config.homeChromeBlurScale)
-internal fun homeHeaderGlassTokens(lightGlass: Boolean, blurScale: Float = DefaultHomeChromeBlurScale): GlassTokens {
-    val base = GlassTokens.pill(intensity = 0.95f).copy(
-        surfaceAlpha = homeChromeGlassSurfaceAlpha(lightGlass)
-    )
-    return base.copy(blur = base.blur * normalizedHomeChromeBlurScale(blurScale))
-}
 
 internal val HomeTopOverlayHeight = 178.dp
 internal val LightTopBarButtonShadow = Shadow(

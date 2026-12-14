@@ -44,10 +44,10 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsRootScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsRootScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
 import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
@@ -62,10 +62,10 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.icons.CouiIcons
 import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsSearch
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsListLayout
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsContentPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsArrowPreference
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsSearch
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsListLayout
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsArrowPreference
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 @Composable
