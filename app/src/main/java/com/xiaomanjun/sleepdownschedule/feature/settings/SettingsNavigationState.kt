@@ -6,11 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.map
-
-internal const val SettingsDetailPageExtra = "settings_page"
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 enum class SettingsSection { Schedule, Notifications }
-enum class SettingsPage { Root, General, LiquidGlass, GlowMaterials, Widgets, AiImport, DayAgent, Schedule, PeriodSchemes, SpecialCourses, AutoRefreshSchedule, Notifications, ScheduleManager, BackupRestore, WebDav, BackupPreview, About, Changelog, Donate, PrivacyPolicy, SoftwareUpdate, AutoUpdate, ScheduleAdjustments, Feedback }
 
 internal fun SettingsPage.title(): String = when (this) {
     SettingsPage.Root -> "设置"

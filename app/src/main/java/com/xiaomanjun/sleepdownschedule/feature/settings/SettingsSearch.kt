@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
+
 internal data class SettingsSearchEntry(val page: SettingsPage, val title: String, val keywords: String)
 
 private val settingsSearchEntries = listOf(

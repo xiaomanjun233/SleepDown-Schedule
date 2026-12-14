@@ -42,12 +42,6 @@ data class AgentCourseSlot(
     val teachingWeek: Int? = null
 )
 
-data class AgentImageAttachment(
-    val mimeType: String,
-    val base64: String,
-    val sourceName: String
-)
-
 data class AgentPersistedMessageContent(
     val text: String,
     val attachmentFileName: String? = null,

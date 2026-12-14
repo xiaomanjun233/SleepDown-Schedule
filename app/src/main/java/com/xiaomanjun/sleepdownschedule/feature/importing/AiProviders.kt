@@ -24,6 +24,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
 import java.net.URL
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.core.ai.normalizeAiImportMimeType
 
 
 internal object AiEndpointDiagnostics {

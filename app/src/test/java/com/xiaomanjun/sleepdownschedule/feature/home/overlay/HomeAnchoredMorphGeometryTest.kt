@@ -17,7 +17,6 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMenuDestinationTra
 
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.HomeAddMenuSelectionCornerDp
 import com.xiaomanjun.sleepdownschedule.feature.home.*
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.*
 import com.xiaomanjun.sleepdownschedule.transition.legacy.anchoredStableContentOffsetPx
 
 import androidx.compose.ui.geometry.Rect
@@ -26,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.calculateHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
 
 class HomeAnchoredMorphGeometryTest {
     private val source = Rect(880f, 48f, 922f, 90f)

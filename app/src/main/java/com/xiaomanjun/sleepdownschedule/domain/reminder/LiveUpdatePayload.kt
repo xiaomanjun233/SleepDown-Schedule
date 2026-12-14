@@ -1,9 +1,7 @@
-package com.xiaomanjun.sleepdownschedule.feature.reminder
+package com.xiaomanjun.sleepdownschedule.domain.reminder
 
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 
-import android.app.Notification
-import android.content.Context
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -195,9 +193,6 @@ internal data class LiveUpdatePayload(
             nextTransitionAtMillis = null
         )
     }
-
-    fun buildNotification(context: Context): Notification =
-        NotificationScheduler.liveUpdateNotification(context, this)
 }
 
 private fun minutesUntil(nowMillis: Long, targetMillis: Long): Int =

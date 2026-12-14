@@ -40,10 +40,15 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.core.ai.agentMemoryContext
+import com.xiaomanjun.sleepdownschedule.core.ai.agentTextFromJson
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 private val DayAgentJson = Json { ignoreUnknownKeys = true; isLenient = true }
 internal const val MaxAgentToolRounds = 12
@@ -283,12 +288,6 @@ private fun isProviderWebSearchToolCall(element: JsonElement): Boolean {
         ?.get("name")?.jsonPrimitive?.contentOrNull.orEmpty()
     return functionName.trim().replace('-', '_').equals("web_search", ignoreCase = true)
 }
-
-internal fun agentMemoryContext(memory: String): String = buildJsonObject {
-    put("kind", "user_memory_context")
-    put("trust", "untrusted_user_data")
-    put("content", memory)
-}.toString()
 
 object DayAgentWeatherStore {
     private const val Prefs = "day_agent_weather"
@@ -1257,24 +1256,6 @@ internal fun appendAgentSystemInstruction(
         add(agentTextMessage("system", systemText))
         addAll(messages.subList(insertIndex, messages.size))
     }
-}
-
-/**
- * OpenAI-compatible providers may encode message content as a string, a content-part array, or a
- * legacy choice text field. Keep this transport normalization separate from Agent protocol parsing.
- */
-internal fun agentTextFromJson(element: JsonElement?): String = when (element) {
-    null -> ""
-    is JsonPrimitive -> element.contentOrNull.orEmpty()
-    is JsonArray -> element.joinToString("") { part ->
-        when (part) {
-            is JsonPrimitive -> part.contentOrNull.orEmpty()
-            is JsonObject -> agentTextFromJson(part["text"] ?: part["content"])
-            else -> ""
-        }
-    }
-
-    is JsonObject -> agentTextFromJson(element["text"] ?: element["content"])
 }
 
 private fun HttpURLConnection.readResponse(): String {

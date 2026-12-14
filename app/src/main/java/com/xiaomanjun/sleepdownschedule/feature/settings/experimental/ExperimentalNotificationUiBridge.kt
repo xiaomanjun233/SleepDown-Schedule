@@ -1,5 +1,8 @@
-package com.xiaomanjun.sleepdownschedule.feature.experimental
+package com.xiaomanjun.sleepdownschedule.feature.settings.experimental
 
+import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationModes
+import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationMode
+import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,7 +23,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsChoiceRow
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseDiagnostics
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseExperiment
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
-import com.xiaomanjun.sleepdownschedule.feature.settings.ColorOSCourseSettingsSection
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode

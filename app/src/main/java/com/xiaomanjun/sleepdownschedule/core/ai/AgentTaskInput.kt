@@ -1,6 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.agent
-
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportFile
+package com.xiaomanjun.sleepdownschedule.core.ai
 
 internal data class AgentTaskInput(val text: String, val image: AgentImageAttachment? = null,
     val images: List<AgentImageAttachment> = emptyList(),

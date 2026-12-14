@@ -15,10 +15,6 @@ import java.time.LocalDate
 import java.util.Date
 import kotlinx.coroutines.flow.map
 
-internal fun courseWeeksChanged(original: CourseEntity, edited: CourseEntity): Boolean {
-    return original.weeks.sorted() != edited.weeks.sorted() || original.weekParity != edited.weekParity
-}
-
 internal fun coursesVisibleInWeek(courses: List<CourseEntity>, week: Int): List<CourseEntity> {
     val visible = courses.filter { course ->
         course.timingReviewReason == null && !course.isHiddenByPeriodAlignment() && week in course.weeks && parityMatches(course.weekParity, week)

@@ -50,7 +50,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsToolbarButton
 import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
 import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.update.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.GlowOverflowMenuButton
 import kotlinx.coroutines.flow.distinctUntilChanged

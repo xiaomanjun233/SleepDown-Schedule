@@ -37,7 +37,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.feature.home.WeekCourseAdditionCorner
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.WeekCourseAdditionCorner
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseCreationGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.weekdayLabel

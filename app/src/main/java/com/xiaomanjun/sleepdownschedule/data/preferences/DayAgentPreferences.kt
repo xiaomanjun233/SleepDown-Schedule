@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.agent
+package com.xiaomanjun.sleepdownschedule.data.preferences
 
 import com.xiaomanjun.sleepdownschedule.*
 

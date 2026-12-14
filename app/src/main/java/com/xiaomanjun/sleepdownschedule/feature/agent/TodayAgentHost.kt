@@ -19,6 +19,7 @@ import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
 import java.time.LocalDate
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 @Composable
 fun TodayAgentHost(

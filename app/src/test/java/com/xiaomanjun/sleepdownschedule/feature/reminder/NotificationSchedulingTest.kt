@@ -11,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 class NotificationSchedulingTest {
     @Test fun alignmentModeAndEffectiveSegmentsInvalidateOldAlarmsEvenWithTheSameAnchors() {

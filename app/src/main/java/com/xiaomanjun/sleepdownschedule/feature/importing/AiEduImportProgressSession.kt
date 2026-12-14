@@ -2,12 +2,13 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.xiaomanjun.sleepdownschedule.*
 
-import com.xiaomanjun.sleepdownschedule.feature.agent.*
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 
 data class AiEduImportProgress(
     val taskId: String = "",

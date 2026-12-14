@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 import java.net.HttpURLConnection
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 /** One attempt's cancellation and user instructions. Original attachments stay in the task owner. */
 class AiImportInteraction(val instruction: String) {

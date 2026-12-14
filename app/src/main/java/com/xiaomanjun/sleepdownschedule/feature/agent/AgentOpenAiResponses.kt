@@ -15,6 +15,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 
 private val AgentResponsesJson = Json { ignoreUnknownKeys = true; isLenient = true }
 

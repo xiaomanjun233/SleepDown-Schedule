@@ -126,12 +126,10 @@ import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.text.*
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
-import com.xiaomanjun.sleepdownschedule.feature.agent.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsDetailPageExtra
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.captureGlassWindowRegion
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -155,6 +153,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewCourseCard
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputLiquidCapsule
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
 
 open class AiEduImportProgressActivityHost : ComponentActivity() {
     private var displayedTaskId by mutableStateOf<String?>(null)

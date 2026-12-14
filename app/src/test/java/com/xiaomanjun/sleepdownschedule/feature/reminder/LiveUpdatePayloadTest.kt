@@ -9,6 +9,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 class LiveUpdatePayloadTest {
     private val zone = ZoneId.of("Asia/Shanghai")

@@ -47,6 +47,10 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 object NotificationScheduler {
     private const val TAG = "SleepDownLiveUpdate"

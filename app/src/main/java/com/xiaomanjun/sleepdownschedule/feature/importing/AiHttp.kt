@@ -519,7 +519,7 @@ internal class ChatCompletionSseAccumulator {
         sawChunk = true
         val delta = choice["delta"].takeUnless { it == JsonNull }?.jsonObject
         if (delta != null) {
-            runCatching { com.xiaomanjun.sleepdownschedule.feature.agent.agentTextFromJson(delta["content"]) }
+            runCatching { com.xiaomanjun.sleepdownschedule.core.ai.agentTextFromJson(delta["content"]) }
                 .getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                     content.append(it)
                     activity = AiImportActivity("正在接收模型输出（${content.length} 字符）", AiImportActivitySource.STATUS)

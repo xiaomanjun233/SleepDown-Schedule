@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.agent
+package com.xiaomanjun.sleepdownschedule.feature.conversation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
@@ -30,6 +30,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 
 /** Sent candidates own three direct icon actions; attachments stay centered above the input. */
 @Composable

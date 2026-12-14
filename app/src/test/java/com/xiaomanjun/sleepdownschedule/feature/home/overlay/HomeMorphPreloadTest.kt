@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCourseCardMode
-import com.xiaomanjun.sleepdownschedule.feature.home.calculateHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.calculateHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import kotlinx.coroutines.CompletableDeferred

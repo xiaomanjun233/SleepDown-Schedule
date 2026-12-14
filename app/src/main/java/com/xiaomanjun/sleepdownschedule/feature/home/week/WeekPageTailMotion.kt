@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen
 
 import androidx.compose.foundation.pager.PagerState

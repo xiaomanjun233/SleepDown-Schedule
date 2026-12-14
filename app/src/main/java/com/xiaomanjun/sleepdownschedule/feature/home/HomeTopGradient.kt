@@ -28,6 +28,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 import kotlinx.coroutines.flow.first
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 
 // Follow the actual header bottom with only a short fade into the course viewport.
 internal fun boundlessHomeTopGradientHeight(metrics: HomeAdaptiveMetrics): Dp =

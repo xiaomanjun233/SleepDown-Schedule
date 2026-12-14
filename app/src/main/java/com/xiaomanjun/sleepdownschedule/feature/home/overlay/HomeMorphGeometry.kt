@@ -23,10 +23,10 @@ import com.kyant.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeInitialTopInset
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.HomeAddMenuSelectionCornerDp
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.curvedCourseEditorRect
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDropletCloseDurationMillis
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDropletOpenDurationMillis
-import com.xiaomanjun.sleepdownschedule.feature.home.contentRectPx
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min

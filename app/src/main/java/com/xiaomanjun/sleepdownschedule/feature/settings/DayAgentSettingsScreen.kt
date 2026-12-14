@@ -37,7 +37,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
 import kotlin.math.max
 import kotlin.math.min

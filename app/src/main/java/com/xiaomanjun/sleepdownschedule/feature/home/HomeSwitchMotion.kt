@@ -48,6 +48,7 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 
 private const val SwitchGroupCount = HomeMotionSpec.FollowGroups
 

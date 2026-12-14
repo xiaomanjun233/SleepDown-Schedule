@@ -6,6 +6,7 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.*
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 
 class AiEduImportProgressSessionTest {
     @Test

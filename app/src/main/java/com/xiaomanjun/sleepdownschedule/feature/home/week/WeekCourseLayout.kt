@@ -80,9 +80,9 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekGrid
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
-import com.xiaomanjun.sleepdownschedule.feature.home.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.feature.home.currentWindowSizeDp
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeForegroundColor
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyPhase

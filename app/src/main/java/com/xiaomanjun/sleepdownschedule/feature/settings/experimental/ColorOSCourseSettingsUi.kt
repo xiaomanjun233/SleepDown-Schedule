@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.settings
+package com.xiaomanjun.sleepdownschedule.feature.settings.experimental
 
 import android.content.Context
 import android.content.Intent
@@ -38,7 +38,6 @@ import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseContract
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseDiagnostics
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseExperiment
 import com.xiaomanjun.sleepdownschedule.feature.coloros.CourseComponentDownloadCheck
-import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationHelpSheet
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
 import com.xiaomanjun.sleepdownschedule.feature.update.UpdateDownloadState
 import com.xiaomanjun.sleepdownschedule.model.AppState

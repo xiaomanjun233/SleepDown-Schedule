@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.feature.home.WeekCourseAdditionCorner
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseCardTextContent
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.WeekCourseAdditionCorner
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseCardTextContent
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -82,8 +82,6 @@ import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.home.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.*
 import com.xiaomanjun.sleepdownschedule.glass.DeferredGlassCornerSize
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassMorphAllocation
@@ -114,6 +112,17 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.morphDismissSwipe
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphCurveContinuity
 import com.xiaomanjun.sleepdownschedule.glass.curveValues
 import com.xiaomanjun.sleepdownschedule.glass.withCurveContinuity
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
+import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge
+import com.xiaomanjun.sleepdownschedule.feature.course.card.DayCourseCardContent
+import com.xiaomanjun.sleepdownschedule.feature.course.card.DayCourseCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.feature.course.card.courseAdjustmentBadgeHeight
+import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeContentInset
+import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnchor
+import com.xiaomanjun.sleepdownschedule.transition.legacy.homeOverlayDepthProgress
 enum class CourseEditorOverlayPhase {
     Idle,
     Preparing,
@@ -985,7 +994,7 @@ internal fun CourseEditorContainerOverlayHost(
                         scaleY = scaleX
                     }
                 Box(badgeSourceModifier) {
-                    com.xiaomanjun.sleepdownschedule.feature.home.CourseAdjustmentBadge(
+                    com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge(
                         sourceBadge, sourceMaterialBackdrop, config,
                         Modifier.align(Alignment.BottomEnd)
                             .courseBadgeCornerAnchor(with(density) { sourceCornerPx.toDp() })
@@ -1251,7 +1260,7 @@ private fun CourseEditorSourceContent(
     modifier: Modifier = Modifier
 ) {
     Box(modifier) {
-        val badgeInset = if (adjustmentLabel != null) com.xiaomanjun.sleepdownschedule.feature.home.courseBadgeContentInset(
+        val badgeInset = if (adjustmentLabel != null) com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeContentInset(
             with(LocalDensity.current) { courseAdjustmentBadgeHeight() }, sourceCorner
         ) else 0.dp
         if (sourceIsWide) {

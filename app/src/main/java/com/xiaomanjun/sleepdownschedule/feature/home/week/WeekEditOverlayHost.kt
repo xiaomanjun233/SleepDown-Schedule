@@ -46,10 +46,11 @@ import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
-import com.xiaomanjun.sleepdownschedule.feature.home.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.feature.home.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import kotlin.math.roundToInt
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseCardTextContent
 
 @Composable
 internal fun WeekEditOverlayHost(

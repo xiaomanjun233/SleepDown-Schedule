@@ -102,6 +102,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 
 internal enum class HomeSidebarDestination { Day, Week, Settings, Courses, Schedules, EduImport }
 

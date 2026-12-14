@@ -4,6 +4,8 @@ import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 class IslandRecoveryCheckpointTest {
     private val start = 1_800_000_000_000L

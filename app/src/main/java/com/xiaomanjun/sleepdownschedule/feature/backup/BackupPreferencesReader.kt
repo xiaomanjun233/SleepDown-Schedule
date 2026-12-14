@@ -9,6 +9,7 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 
 import android.content.Context
 import java.io.File
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 data class BackupPreferencesExport(
     val preferences: BackupPreferences,

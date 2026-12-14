@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
+import com.xiaomanjun.sleepdownschedule.core.ai.agentTextFromJson
 
 private val AgentChatJson = Json { ignoreUnknownKeys = true; isLenient = true }
 

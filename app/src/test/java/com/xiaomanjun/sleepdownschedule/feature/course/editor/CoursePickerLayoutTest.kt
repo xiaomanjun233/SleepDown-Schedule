@@ -28,7 +28,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.CourseColorDialogStage
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.CourseColorEditorDialog
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
 import org.junit.Assert.*

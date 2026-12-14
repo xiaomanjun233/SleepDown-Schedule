@@ -69,7 +69,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.home.CouiHomeDock
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchClip
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
@@ -80,7 +80,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewMode
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeDateTitle
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.dockUnderlaySource

@@ -4,6 +4,15 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.MinimumWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekTimelineNumberOnlyRowHeightDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekTimelineRowHeightDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightScaleFromSlider
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightSliderFromScale
 
 class HomePersonalizationGeometryTest {
     @Test

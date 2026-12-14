@@ -11,8 +11,8 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.home.weekCardHeightScaleFromSlider
-import com.xiaomanjun.sleepdownschedule.feature.home.weekCardHeightSliderFromScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightScaleFromSlider
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightSliderFromScale
 
 import android.content.Context
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
@@ -20,6 +20,7 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppIconMode
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconStyle
 import java.time.LocalDate
 import java.time.LocalTime
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 data class AgentSettingDefinition(
     val key: String,

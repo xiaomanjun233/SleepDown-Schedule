@@ -18,6 +18,7 @@ import java.io.Closeable
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.max
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 internal const val ReadImportMaterialTool = "READ_IMPORT_MATERIAL"
 internal const val ViewImportDetailTool = "VIEW_IMPORT_DETAIL"

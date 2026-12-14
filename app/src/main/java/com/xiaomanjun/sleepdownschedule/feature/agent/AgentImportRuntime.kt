@@ -10,6 +10,7 @@ import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import java.time.LocalDate
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 
 /** Import is a draft workspace for the same Agent tools, scopes and local plan validator. */
 internal object AgentImportRuntime {

@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.experimental
+package com.xiaomanjun.sleepdownschedule.feature.settings.experimental
 
 import android.os.Build
 import androidx.compose.foundation.layout.Box

@@ -6,7 +6,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeInitialTopInset
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeTopOverlayHeight
 import com.xiaomanjun.sleepdownschedule.feature.agent.tabletDayAgentConversationSourceRect
 import com.xiaomanjun.sleepdownschedule.feature.agent.tabletDayAgentConversationTargetRect
-import com.xiaomanjun.sleepdownschedule.feature.home.*
 import com.xiaomanjun.sleepdownschedule.feature.home.day.*
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.*
 import com.xiaomanjun.sleepdownschedule.feature.home.week.*
@@ -14,6 +13,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveProfile
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.calculateHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
 
 class HomeAdaptiveMetricsTest {
     @Test fun sharedMorphArcRetainsPhoneAndTabletWindowBoundaries() {

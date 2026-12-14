@@ -14,7 +14,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Base64
 import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
@@ -23,6 +23,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStream
 import java.util.zip.InflaterInputStream
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 
 interface ScheduleFilePreprocessor {

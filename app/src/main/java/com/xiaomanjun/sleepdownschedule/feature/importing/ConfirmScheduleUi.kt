@@ -52,12 +52,11 @@ import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import com.xiaomanjun.sleepdownschedule.feature.agent.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
 
 private fun importDraftConfigurationSummary(draft: ImportDraft): String = buildList {
     add("${draft.config.totalWeeks} 周")

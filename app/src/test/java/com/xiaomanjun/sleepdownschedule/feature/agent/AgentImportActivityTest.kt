@@ -4,6 +4,8 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import java.util.concurrent.CancellationException
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 
 class AgentImportActivityTest {
     @Test fun rapidSemanticEventsAreRetainedWhileTheirIndependentTickerCoalesces() {

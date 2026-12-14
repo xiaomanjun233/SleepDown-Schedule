@@ -66,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -98,7 +97,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 import com.xiaomanjun.sleepdownschedule.feature.home.day.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -111,6 +111,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 
 private val SnapshotSchoolWeekdays = (1..5).toList()
 private val SnapshotFullWeekdays = (1..7).toList()
@@ -137,7 +138,7 @@ open class ScheduleManagerActivityHost : ComponentActivity() {
                     onCustomize = { id ->
                         Log.d("ScheduleManager", "customize schedule id=$id")
                         val intent = Intent(this, SettingsDetailActivity::class.java)
-                            .putExtra("settings_page", SettingsPage.Schedule.name)
+                            .putExtra(SettingsDetailPageExtra, SettingsPage.Schedule.name)
                             .putScheduleCustomizeId(id)
                             .putExtra(ScheduleEntrySnapshotExtra, true)
                         ActivityTransitionCoordinator.openImmediate(

@@ -66,6 +66,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsSearch
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsListLayout
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsContentPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsArrowPreference
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 @Composable
 fun SettingsRootScreen(

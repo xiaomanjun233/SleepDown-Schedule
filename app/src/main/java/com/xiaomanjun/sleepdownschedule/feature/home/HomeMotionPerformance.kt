@@ -1,13 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
-import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeMenuDestinationEduBackgroundScale
-
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Keep one one-third-resolution blur surface throughout the frozen transition. The clear
@@ -16,18 +12,6 @@ import kotlin.math.roundToInt
 internal const val HomeFrozenBlurSampleScale = 1f / 3f
 internal const val HomeSceneBlurSteps = 32
 internal const val HomeSceneMinimumBlurStep = 3
-
-/**
- * The personalization shell and its large-screen aura use the same bounded blur progression as
- * the home scene. This keeps their visual timing continuous while preventing a new backdrop
- * effect chain from being configured for every animation frame.
- */
-internal const val HomeProgressiveBackdropBlurStepCount = 12
-
-internal fun quantizeHomeProgressiveBackdropBlurProgress(progress: Float): Float =
-    (progress.coerceIn(0f, 1f) * HomeProgressiveBackdropBlurStepCount)
-        .roundToInt()
-        .toFloat() / HomeProgressiveBackdropBlurStepCount
 
 /** The overlay's geometry is the clock; entering and leaving use the same material curve. */
 internal fun stagedHomeOverlayBlurProgress(
@@ -88,12 +72,3 @@ internal fun shouldUseStagedHomeOverlayBlur(
     previewActive: Boolean,
     substantialOverlayActive: Boolean
 ): Boolean = !previewActive && substantialOverlayActive
-
-/** The host supplies editor depth; Home does not read another feature's motion parameters. */
-internal fun homeOverlayDepthProgress(zoom: Float, editorBackgroundScale: Float): Float {
-    val depthRange = maxOf(
-        abs(editorBackgroundScale - 1f),
-        abs(HomeMenuDestinationEduBackgroundScale - 1f)
-    ).coerceAtLeast(0.001f)
-    return (abs(zoom - 1f) / depthRange).coerceIn(0f, 1f)
-}

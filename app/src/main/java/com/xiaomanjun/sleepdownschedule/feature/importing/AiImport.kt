@@ -9,7 +9,6 @@ import android.os.Process
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -19,12 +18,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 
 class AiScheduleImportService(
@@ -327,7 +326,8 @@ class AiScheduleImportService(
         }
     }
 
-    suspend fun reviseSchedule(
+    internal suspend fun reviseSchedule(
+        reviser: AiDraftReviser,
         draft: ImportDraft,
         instruction: String,
         history: AiEduImportProgress,
@@ -342,7 +342,7 @@ class AiScheduleImportService(
             require(settings.profile.baseUrl.isNotBlank()) { "请先配置接口地址" }
             require(settings.profile.defaultModel.isNotBlank()) { "请先配置模型名称" }
             interaction?.onHttpPhase = onHttpPhase
-            com.xiaomanjun.sleepdownschedule.feature.agent.AgentImportRuntime.revise(
+            reviser.revise(
                 context, draft, instruction, history, settings, interaction, onReasoningUpdate, onCheckpoint, quotaActionId)
         }
     }
@@ -365,8 +365,8 @@ private fun AiScheduleInput.networkContext(
     screenshotCount = screenshotCount,
     onPhase = onHttpPhase,
     onReasoningUpdate = onReasoningUpdate,
-    assistantMemory = if (inputType != "REPAIR" && com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences.isMemoryEnabled(context))
-        com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences.memory(context) else "",
+    assistantMemory = if (inputType != "REPAIR" && com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences.isMemoryEnabled(context))
+        com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences.memory(context) else "",
     processImportanceProvider = { currentAiProcessImportance(context) }
 )
 

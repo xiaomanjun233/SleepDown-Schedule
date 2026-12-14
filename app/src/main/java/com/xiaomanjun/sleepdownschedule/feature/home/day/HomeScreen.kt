@@ -39,7 +39,7 @@ import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
@@ -52,6 +52,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.week.SinglePillWeekSchedule
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import java.time.LocalDate
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 
 @OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 @Composable

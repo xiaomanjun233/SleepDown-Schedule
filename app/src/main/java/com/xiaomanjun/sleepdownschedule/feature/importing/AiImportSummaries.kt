@@ -4,6 +4,7 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentContextPolicy
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentHarness
 
 import kotlinx.serialization.json.*
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 internal val AiImportProgressPrompt = """
 导入期间请持续提供简短中文进度摘要：识别版面、提取课程、核对周次和节次时各汇报一次；长材料每处理一页或约五门课程再补充一句，不要等最终结果完成后才集中汇报。
@@ -162,7 +163,7 @@ internal fun requestScheduleImport(
             })
             add(buildJsonObject {
                 put("role", "user")
-                put("content", com.xiaomanjun.sleepdownschedule.feature.agent.agentMemoryContext(memory))
+                put("content", com.xiaomanjun.sleepdownschedule.core.ai.agentMemoryContext(memory))
             })
         }
         body[conversationKey]!!.jsonArray.forEach(::add)

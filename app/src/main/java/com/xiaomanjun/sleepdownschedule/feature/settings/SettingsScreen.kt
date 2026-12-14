@@ -52,8 +52,7 @@ import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestorePreviewScree
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreSettingsScreen
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.blockPaneInputWhile
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.landscapePageBlur
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.importing.DonateSettingsScreen
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.ScheduleManagerScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.AutoUpdateSettingsScreen
@@ -65,6 +64,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.WideSoftwareUpdat
 import com.itos.coui.icons.CouiIcons
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCustomizationScreen
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 @Composable
 fun SettingsScreen(

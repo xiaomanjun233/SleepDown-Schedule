@@ -66,6 +66,7 @@ import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.toChineseWeekday
 import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import java.time.LocalDate
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 
 private data class HomeTitleFrame(
     val mode: HomeMode,

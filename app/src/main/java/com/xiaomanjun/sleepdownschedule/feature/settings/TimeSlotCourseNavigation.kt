@@ -14,6 +14,8 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.ScheduleCustomizeIdExt
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 internal const val TimeSlotCourseOriginalExtra = "special_course_original"
 internal const val TimeSlotCourseStateTokenExtra = "special_course_state_token"

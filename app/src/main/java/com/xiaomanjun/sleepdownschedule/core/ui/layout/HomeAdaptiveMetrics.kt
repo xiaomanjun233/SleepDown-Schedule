@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.home
+package com.xiaomanjun.sleepdownschedule.core.ui.layout
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets

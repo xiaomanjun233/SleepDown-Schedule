@@ -9,7 +9,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
-import com.xiaomanjun.sleepdownschedule.feature.home.day.courseWeeksChanged
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeeksChanged
 import com.xiaomanjun.sleepdownschedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
 import com.xiaomanjun.sleepdownschedule.weekdayLabel

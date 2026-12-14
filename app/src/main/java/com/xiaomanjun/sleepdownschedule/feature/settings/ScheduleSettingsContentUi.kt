@@ -45,10 +45,10 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTextFieldRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTimePickerRow
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationChoiceRow
-import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationDetails
-import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationPreview
-import com.xiaomanjun.sleepdownschedule.feature.experimental.rememberExperimentalNotificationUiState
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.ExperimentalNotificationChoiceRow
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.ExperimentalNotificationDetails
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.ExperimentalNotificationPreview
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.rememberExperimentalNotificationUiState
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferences
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain

@@ -44,8 +44,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailTopOverlayHeight
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.home.boundlessHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeDateTitle
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.model.HomeMode

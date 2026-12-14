@@ -4,6 +4,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 /** Stable alarm/service wire keys and restart storage; scheduling and Service lifetime stay outside. */
 internal object LiveUpdatePayloadCodec {

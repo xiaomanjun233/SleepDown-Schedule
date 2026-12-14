@@ -5,6 +5,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportInteraction
 import com.xiaomanjun.sleepdownschedule.feature.importing.importPublicProgressText
 import com.xiaomanjun.sleepdownschedule.feature.importing.completedImportProgressSummaries
 import com.xiaomanjun.sleepdownschedule.feature.importing.completedImportAssistantReports
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 
 /** Provider assistant prose is public progress, never a substitute for native reasoning. */
 internal fun importAgentProgressDetails(text: String?): List<String> {

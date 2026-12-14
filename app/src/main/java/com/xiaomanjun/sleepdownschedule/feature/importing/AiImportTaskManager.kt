@@ -11,7 +11,6 @@ import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaGate
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -20,6 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 private typealias RestartableAiImportRequest = suspend (
     AiImportInteraction, (AiImportHttpPhase) -> Unit, (String) -> Unit
@@ -40,23 +40,23 @@ object AiImportTaskManager {
     )
     @Volatile private var restartableImport: RestartableImport? = null
     @Volatile private var lastInitialImport: RestartableImport? = null
-    private val inboxes = ConcurrentHashMap<String, com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox<com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput>>()
-    private val emptyInputs = kotlinx.coroutines.flow.MutableStateFlow<List<com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Input<com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput>>>(emptyList())
+    private val inboxes = ConcurrentHashMap<String, com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox<com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput>>()
+    private val emptyInputs = kotlinx.coroutines.flow.MutableStateFlow<List<com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Input<com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput>>>(emptyList())
     internal fun observeInputs(taskId: String) = inboxes[taskId]?.inputs ?: emptyInputs
-    internal fun submitInput(taskId: String, input: com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput,
+    internal fun submitInput(taskId: String, input: com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput,
                              mode: com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode): Boolean {
         val task = restartableImport?.takeIf { it.taskId == taskId } ?: return false
         if (AiEduImportProgressSession.progress.value?.let { it.taskId == taskId && !it.finished } != true) return false
         if (input.text.isBlank() || input.text.length > 6_000) return false
         return task.interaction.mailbox.trySubmit(input, mode) != null
     }
-    internal fun replaceInput(taskId: String, id: String, input: com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput) = inboxes[taskId]?.replace(id, input) == true
+    internal fun replaceInput(taskId: String, id: String, input: com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput) = inboxes[taskId]?.replace(id, input) == true
     internal fun removeInput(taskId: String, id: String) { inboxes[taskId]?.remove(id) }
     internal fun steerInput(taskId: String, id: String) = inboxes[taskId]?.steer(id) == true
     internal fun canSupplementFiles(taskId: String): Boolean =
         restartableImport?.let { it.taskId == taskId && it.acceptsFiles } == true
 
-    internal fun submitSupplementalFiles(taskId: String, input: com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput): Boolean {
+    internal fun submitSupplementalFiles(taskId: String, input: com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput): Boolean {
         val task = restartableImport?.takeIf { it.taskId == taskId && it.acceptsFiles } ?: return false
         if (AiEduImportProgressSession.progress.value?.let { it.taskId == taskId && !it.finished } != true) return false
         return task.interaction.submitFiles(input)
@@ -225,7 +225,7 @@ object AiImportTaskManager {
         }
         task.resumeRevision?.let { return it(context, current, instruction.trim()) }
         if (files.isNotEmpty() && task.interaction.mailbox.trySubmit(
-                com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput(instruction.trim(), files = files),
+                com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput(instruction.trim(), files = files),
                 com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.STEER
             ) == null) return null
         return startTask(context, current.copy(userPrompt = instruction.trim(), requestInstructions = prompt,
@@ -722,7 +722,9 @@ object AiImportTaskManager {
             }
         }
         val result = AiScheduleImportService(context, interaction)
-            .reviseSchedule(baseDraft, instruction, baseProgress, settings, onHttpPhase,
+            .reviseSchedule(
+                (context.applicationContext as CourseScheduleApp).draftReviser,
+                baseDraft, instruction, baseProgress, settings, onHttpPhase,
                 AiEduImportProgressSession.beginReasoning(taskId),
                 onCheckpoint = { draft, label ->
                     interaction.checkActive()
@@ -834,7 +836,7 @@ object AiImportTaskManager {
             progress.activityReports, AiImportReport(report, AiImportReportKind.MODEL))) }
     }
 
-    private fun recordUserInput(taskId: String, input: com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput) {
+    private fun recordUserInput(taskId: String, input: com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput) {
         val message = if (input.files.isEmpty()) input.text
             else "${input.text}\n已补充附件：${input.files.joinToString("、") { it.displayName }}".trim()
         update(taskId) { progress -> progress.copy(

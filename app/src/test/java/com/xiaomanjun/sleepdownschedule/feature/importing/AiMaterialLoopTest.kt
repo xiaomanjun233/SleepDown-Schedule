@@ -17,7 +17,7 @@ class AiMaterialLoopTest {
                 }, AiImportNetworkContext("FILE", interaction = interaction)) { request, _ ->
                     requests++
                     if (requests == 1) {
-                        interaction.mailbox.submit(com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput("地点改成实验楼"),
+                        interaction.mailbox.submit(com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput("地点改成实验楼"),
                             com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.STEER)
                     } else {
                         assertTrue(request.toString().contains("地点改成实验楼"))

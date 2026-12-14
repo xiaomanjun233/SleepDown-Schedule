@@ -140,8 +140,8 @@ import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
 import com.xiaomanjun.sleepdownschedule.feature.agent.background.DayAgentRunCoordinator
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.home.quantizeHomeProgressiveBackdropBlurProgress
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiRuntimePicker
@@ -188,6 +188,23 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentCapsuleSendButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentComposerTextField
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputLiquidCapsule
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentOperationLiquidButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentReasoningTrace
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunStatusRow
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentSendLiquidButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentWindowIconButton
 
 private data class HomeAssistantReturnFrame(
     val contentBounds: Rect,

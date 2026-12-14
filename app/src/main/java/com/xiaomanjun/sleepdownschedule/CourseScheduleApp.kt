@@ -40,6 +40,8 @@ import com.itos.coui.effect.CouiShaderWarmup
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreService
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentRepository
+import com.xiaomanjun.sleepdownschedule.feature.agent.AgentImportRuntime
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiDraftReviser
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceRepository
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseBridge
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
@@ -52,6 +54,8 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
  * controls process-scoped instances and Android lifecycle integration.
  */
 class CourseScheduleApp : Application() {
+    internal val draftReviser = AiDraftReviser(AgentImportRuntime::revise)
+
     private val processExceptionHandler = CoroutineExceptionHandler { _, error ->
         Log.e("CourseScheduleApp", "Uncaught process background task failure", error)
     }

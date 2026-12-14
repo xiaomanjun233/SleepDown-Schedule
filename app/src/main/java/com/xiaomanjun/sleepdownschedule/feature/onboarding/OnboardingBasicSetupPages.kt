@@ -83,7 +83,7 @@ import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconStyle
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationMode
 import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationModes
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettings

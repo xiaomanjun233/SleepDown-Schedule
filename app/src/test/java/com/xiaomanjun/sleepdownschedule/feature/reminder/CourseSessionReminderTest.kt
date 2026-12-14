@@ -7,6 +7,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
 
 class CourseSessionReminderTest {
     private val date = LocalDate.of(2026, 9, 10)

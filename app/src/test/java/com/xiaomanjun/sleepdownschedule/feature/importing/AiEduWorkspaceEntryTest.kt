@@ -4,7 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.webkit.WebView
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)

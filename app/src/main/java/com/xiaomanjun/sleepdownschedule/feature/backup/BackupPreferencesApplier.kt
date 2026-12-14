@@ -9,6 +9,7 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 
 import android.content.Context
 import java.io.File
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 /** Applies only the protocol's non-secret preference whitelist after the Room commit. */
 object BackupPreferencesApplier {

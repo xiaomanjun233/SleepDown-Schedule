@@ -2,18 +2,18 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.xiaomanjun.sleepdownschedule.*
 
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.URI
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 
 /**
  * Provider-independent read-tool protocol.
@@ -59,23 +59,6 @@ data class AgentToolResult(
     val proposedAnswer: String? = null,
     val images: List<AgentImageAttachment> = emptyList()
 )
-
-@Serializable
-data class AgentRunStatus(
-    val icon: AgentRunStatusIcon,
-    val text: String,
-    val detail: String? = null
-)
-
-@Serializable
-enum class AgentRunStatusIcon {
-    OVERVIEW,
-    SEARCH,
-    SCHEDULE,
-    PERIOD,
-    SETTINGS,
-    THINKING
-}
 
 internal fun AgentToolName.runStatus(): AgentRunStatus = when (this) {
     AgentToolName.TASK_WORKSPACE -> AgentRunStatus(AgentRunStatusIcon.SEARCH, "处理本次任务文件")

@@ -2,6 +2,8 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 
 class AgentMultipleAttachmentsTest {
     @Test fun markersRoundTripEveryImageAndLegacyContentRemainsCompatible() {

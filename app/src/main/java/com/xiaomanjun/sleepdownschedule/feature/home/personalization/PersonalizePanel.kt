@@ -76,9 +76,9 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdown
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.wallpaperBlurDp
 import com.xiaomanjun.sleepdownschedule.courseCardBlurMaximum
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.home.weekCardHeightScaleFromSlider
-import com.xiaomanjun.sleepdownschedule.feature.home.weekCardHeightSliderFromScale
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightScaleFromSlider
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightSliderFromScale
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.FlatCourseCardMinimumAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassDialogSurface

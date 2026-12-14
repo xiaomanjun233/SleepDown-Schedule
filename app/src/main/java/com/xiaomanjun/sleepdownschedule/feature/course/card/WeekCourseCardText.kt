@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.home.week
+package com.xiaomanjun.sleepdownschedule.feature.course.card
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,12 +27,9 @@ import com.xiaomanjun.sleepdownschedule.WeekCardContentLayout
 import com.xiaomanjun.sleepdownschedule.WeekCardTextAlignment
 import com.xiaomanjun.sleepdownschedule.core.ui.text.CourseCardText
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
-import com.xiaomanjun.sleepdownschedule.feature.home.currentWindowSizeDp
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeCourseTextColor
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.home.usesCompactWeekCards
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.usesCompactWeekCards
 import com.xiaomanjun.sleepdownschedule.model.effectiveWeekCardTextAlignment
-import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import kotlin.math.ceil
 
 @Composable

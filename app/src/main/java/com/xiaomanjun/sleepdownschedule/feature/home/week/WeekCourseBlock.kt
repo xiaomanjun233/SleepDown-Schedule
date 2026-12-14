@@ -85,17 +85,17 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalSharedTransitionScop
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.courseAllowsWeekPeriodDrag
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
-import com.xiaomanjun.sleepdownschedule.feature.home.CourseAdjustmentBadge
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalAdjustedCourseEditor
+import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge
+import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
-import com.xiaomanjun.sleepdownschedule.feature.home.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.feature.home.courseAdjustmentBadgeHeight
-import com.xiaomanjun.sleepdownschedule.feature.home.courseBadgeContentInset
-import com.xiaomanjun.sleepdownschedule.feature.home.courseBadgeCornerAnchor
-import com.xiaomanjun.sleepdownschedule.feature.home.currentWindowSizeDp
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeCourseTextColor
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeForegroundColor
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.feature.course.card.courseAdjustmentBadgeHeight
+import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeContentInset
+import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnchor
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeCourseTextColor
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseBoundsSource
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapBadge
@@ -122,6 +122,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseCardTextContent
+import com.xiaomanjun.sleepdownschedule.feature.course.card.weekCardTextAlign
 
 @Composable
 internal fun WeekResizeCornerHandle(

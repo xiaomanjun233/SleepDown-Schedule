@@ -8,6 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)

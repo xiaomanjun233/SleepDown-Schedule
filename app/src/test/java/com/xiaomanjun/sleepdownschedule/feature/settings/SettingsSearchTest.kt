@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 class SettingsSearchTest {
     @Test fun searchesLabelsAndFeatureKeywordsWithoutCaseSensitivity() {

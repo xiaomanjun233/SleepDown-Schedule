@@ -7,7 +7,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeHeaderGlassTokens
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withChangesFrom
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.mergePersonalizationCandidate
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.resolveActivePersonalizationSlider
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
 import com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsNavigationState
 import com.xiaomanjun.sleepdownschedule.feature.settings.shouldInterceptSettingsBack

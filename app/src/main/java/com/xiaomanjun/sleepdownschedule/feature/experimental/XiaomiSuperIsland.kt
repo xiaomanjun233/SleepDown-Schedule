@@ -12,10 +12,10 @@ import androidx.core.os.BundleCompat
 import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.core.identity.currentLiveUpdateIconResId
 import com.xiaomanjun.sleepdownschedule.core.identity.matchesAppNotificationIcon
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateKind
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayload
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePhase
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateStatus
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateStatus
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 

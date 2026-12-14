@@ -12,7 +12,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.text.readableAccentColor
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentRunTraceAppearance
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTraceAppearance
 
 /** Mobile dialogue hierarchy inspired by Codex, using the user's system typeface and font scale. */
 internal object AiImportTextStyles {

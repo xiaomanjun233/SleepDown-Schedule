@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.home
+package com.xiaomanjun.sleepdownschedule.feature.course.card
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

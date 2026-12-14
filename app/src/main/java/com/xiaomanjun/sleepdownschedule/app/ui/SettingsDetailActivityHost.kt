@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsDetailPageExtra
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -68,7 +68,7 @@ import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestorePreviewScreen
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreSettingsScreen
-import com.xiaomanjun.sleepdownschedule.feature.importing.DonateSettingsScreen
+import com.xiaomanjun.sleepdownschedule.feature.settings.DonateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleSnapshotStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.ScheduleManagerScreen
@@ -88,7 +88,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.NativeSpecialCourseEdit
 import com.xiaomanjun.sleepdownschedule.feature.settings.stableTimeSlotEditorState
 import com.xiaomanjun.sleepdownschedule.feature.settings.PrivacyPolicySettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.ScheduleConfigScreen
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsRootScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
 import com.xiaomanjun.sleepdownschedule.feature.settings.VisualEffectsSettingsScreen

@@ -4,7 +4,6 @@ import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.sampleVisibleWallpaperColors
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -14,11 +13,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,25 +37,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.get
 import com.kyant.backdrop.shadow.Shadow
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPreviewOrientation
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.calculateFocusCropRect
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.wallpaperCropState
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
-import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import kotlin.math.ceil
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 
@@ -225,12 +214,6 @@ fun HomeReadableText(
             onTextLayout = onLayout
         )
     }
-}
-
-@Composable
-fun homeForegroundColor(config: ScheduleConfigEntity): ComposeColor {
-    if (!config.hasAnyWallpaper()) return MaterialTheme.colorScheme.onBackground
-    return LocalAdaptiveGlass.current.contentColor
 }
 
 fun readableOn(background: ComposeColor): ComposeColor {

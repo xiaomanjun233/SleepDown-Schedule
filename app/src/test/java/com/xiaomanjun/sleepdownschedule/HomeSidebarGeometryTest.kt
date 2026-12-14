@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule
 
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeAdaptiveProfile
-import com.xiaomanjun.sleepdownschedule.feature.home.calculateHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.home.withSidebarInsets
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveProfile
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.calculateHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

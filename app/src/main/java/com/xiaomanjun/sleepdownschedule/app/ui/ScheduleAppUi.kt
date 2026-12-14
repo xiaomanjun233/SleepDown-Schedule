@@ -6,7 +6,7 @@ import com.itos.coui.effect.CouiIdleWindowShaderWarmup
 import com.xiaomanjun.sleepdownschedule.feature.settings.ScheduleConfigScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
 
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsDetailPageExtra
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -197,7 +197,7 @@ import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundZoomRestScale
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentHomeBackdropBlur
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantHost
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantStage
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantState
@@ -243,8 +243,8 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeTopGradientBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeFullBlurHeight
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalAdjustedCourseEditor
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
@@ -252,7 +252,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
 import com.xiaomanjun.sleepdownschedule.feature.home.ScheduleManagerEntryPill
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
-import com.xiaomanjun.sleepdownschedule.feature.home.adaptiveWeekRowHeightDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
 import com.xiaomanjun.sleepdownschedule.feature.home.boundlessHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseDeleteDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseEditDialog
@@ -267,7 +267,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.day.WallpaperToneOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.day.wallpaperGlassSamplingDim
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeForegroundColor
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 import com.xiaomanjun.sleepdownschedule.feature.home.day.homeStatusBarWallpaperLuminance
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeWallpaperTextAreas
 import com.xiaomanjun.sleepdownschedule.feature.home.day.LocalHomeWallpaperTextAreas
@@ -277,12 +277,12 @@ import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekPresentationWeekdays
 import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.feature.home.homeOverlayDepthProgress
+import com.xiaomanjun.sleepdownschedule.transition.legacy.homeOverlayDepthProgress
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarContentInset
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchLayer
-import com.xiaomanjun.sleepdownschedule.feature.home.minimumWeekCardHeightScale
-import com.xiaomanjun.sleepdownschedule.feature.home.normalizedWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapOverlay
@@ -311,7 +311,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWallpaperBlu
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWallpaperBrightnessSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSlider
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
@@ -326,7 +326,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekdayHeader
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
 import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
-import com.xiaomanjun.sleepdownschedule.feature.home.withSidebarInsets
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
@@ -351,7 +351,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedulePickerState
 import com.xiaomanjun.sleepdownschedule.feature.settings.HolidayReminder
 import com.xiaomanjun.sleepdownschedule.feature.settings.ScheduleAdjustmentsActivity
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.UpcomingHoliday
 import com.xiaomanjun.sleepdownschedule.feature.settings.title

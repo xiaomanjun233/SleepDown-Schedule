@@ -7,6 +7,9 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportDocumentKind
+import com.xiaomanjun.sleepdownschedule.core.ai.classifyAiImportDocument
+import com.xiaomanjun.sleepdownschedule.core.ai.normalizeAiImportMimeType
 
 class AiImportDocumentTextTest {
     @Test

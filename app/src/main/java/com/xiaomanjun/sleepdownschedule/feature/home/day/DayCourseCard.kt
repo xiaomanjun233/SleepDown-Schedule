@@ -1,10 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.day
 
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,10 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -45,25 +38,15 @@ import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalSharedTransitionScope
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.sleepDownPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.core.ui.text.CourseCardText
-import com.xiaomanjun.sleepdownschedule.core.ui.text.courseTextColorForPage
-import com.xiaomanjun.sleepdownschedule.core.ui.text.readableAccentColor
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes
-import com.xiaomanjun.sleepdownschedule.domain.schedule.isHiddenByPeriodAlignment
-import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangement
-import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveArrangementOrNull
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorDayAppearance
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
-import com.xiaomanjun.sleepdownschedule.feature.home.CourseAdjustmentBadge
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalAdjustedCourseEditor
-import com.xiaomanjun.sleepdownschedule.feature.home.courseAdjustmentBadgeHeight
-import com.xiaomanjun.sleepdownschedule.feature.home.courseBadgeContentInset
-import com.xiaomanjun.sleepdownschedule.feature.home.courseBadgeCornerAnchor
+import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge
+import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
+import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnchor
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseBoundsSource
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseRemovalMotion
@@ -71,29 +54,11 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.MutedCourseLightColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardUsesAssignments
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.parityLabel
-import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import java.time.LocalDate
-
-@Composable
-internal fun homeCourseTextColor(
-    config: ScheduleConfigEntity,
-    course: CourseEntity,
-    pageForeground: ComposeColor,
-    muted: Boolean
-): ComposeColor {
-    if (muted || !config.courseCardColoredTextEnabled) return pageForeground
-    val seed = courseCardBaseColor(config, course)
-    val hasWallpaper = config.hasAnyWallpaper()
-    return remember(seed, hasWallpaper, pageForeground) {
-        courseTextColorForPage(
-            seed = seed,
-            hasWallpaper = hasWallpaper,
-            lightText = pageForeground.luminance() >= 0.5f
-        )
-    }
-}
+import com.xiaomanjun.sleepdownschedule.feature.course.card.DayCourseCardContent
+import com.xiaomanjun.sleepdownschedule.feature.course.card.DayCourseCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeCourseTextColor
+import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 
 @Composable
 internal fun DayTimelineCourse(
@@ -146,87 +111,6 @@ internal fun DayTimelineCourse(
                 else onCourseClick(course, currentWeek, sourceBounds)
             }, tabletFontScale = tabletFontScale, displayedWeek = currentWeek, muted = subdued,
             adjustmentLabel = if (readOnly) { if (muted) "停" else "补" } else null)
-    }
-}
-
-internal val DayCourseCardCornerRadius = 24.dp
-
-@Composable
-internal fun DayCourseCardTextContent(
-    course: CourseEntity,
-    periods: List<PeriodEntity>,
-    showTime: Boolean,
-    showWeeks: Boolean,
-    textColor: ComposeColor,
-    tabletFontScale: Float,
-    config: ScheduleConfigEntity,
-    muted: Boolean = false
-) {
-    val coloredText = !muted && config.courseCardColoredTextEnabled
-    val renderedTextColor = homeCourseTextColor(config, course, textColor, muted)
-    val coloredWeight = if (coloredText) FontWeight.Bold else null
-    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val safeTabletScale = tabletFontScale.coerceAtLeast(1f)
-        val titleStyle = MaterialTheme.typography.titleMedium.copy(
-            fontSize = MaterialTheme.typography.titleMedium.fontSize * safeTabletScale,
-            lineHeight = MaterialTheme.typography.titleMedium.lineHeight * safeTabletScale
-        )
-        val bodyStyle = MaterialTheme.typography.bodyMedium.copy(
-            fontSize = MaterialTheme.typography.bodyMedium.fontSize * safeTabletScale,
-            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * safeTabletScale
-        )
-        CourseCardText(course.name, style = titleStyle, color = renderedTextColor, coloredText = coloredText, fontWeight = coloredWeight)
-        if (showTime) {
-            CourseCardText(
-                courseHomeTimeDetail(course, periods),
-                coloredText = coloredText,
-                style = bodyStyle,
-                color = renderedTextColor.copy(alpha = 0.86f),
-                fontWeight = coloredWeight
-            )
-        }
-        if (!course.location.isNullOrBlank()) {
-            CourseCardText("地点：" + course.location, style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
-        }
-        if (!course.teacher.isNullOrBlank()) {
-            CourseCardText("教师：" + course.teacher, style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
-        }
-        if (showWeeks) {
-            CourseCardText(
-                "周次：" + course.weeks.joinToString(",") + " · " + parityLabel(course.weekParity),
-                coloredText = coloredText,
-                style = bodyStyle,
-                color = renderedTextColor.copy(alpha = 0.86f),
-                fontWeight = coloredWeight
-            )
-        }
-        if (!course.note.isNullOrBlank()) {
-            CourseCardText("备注：" + course.note, style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = coloredWeight)
-        }
-    }
-}
-
-@Composable
-internal fun DayCourseCardContent(
-    course: CourseEntity,
-    periods: List<PeriodEntity>,
-    showTime: Boolean,
-    showWeeks: Boolean,
-    tabletFontScale: Float,
-    config: ScheduleConfigEntity,
-    muted: Boolean,
-    adjustmentLabel: String?
-) {
-    val badgeInset = if (adjustmentLabel != null) {
-        (courseBadgeContentInset(with(LocalDensity.current) { courseAdjustmentBadgeHeight() }, DayCourseCardCornerRadius) - 16.dp)
-            .coerceAtLeast(0.dp)
-    } else 0.dp
-    Box(Modifier.padding(bottom = badgeInset)) {
-        DayCourseCardTextContent(
-            course = course, periods = periods, showTime = showTime, showWeeks = showWeeks,
-            textColor = homeForegroundColor(config), tabletFontScale = tabletFontScale,
-            config = config, muted = muted
-        )
     }
 }
 
@@ -308,48 +192,3 @@ fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Bool
     }
     }
 }
-
-@Composable
-fun ImportPreviewCourseCard(
-    course: CourseEntity,
-    periods: List<PeriodEntity>,
-    config: ScheduleConfigEntity = defaultConfig()
-) {
-    val effective = remember(course, periods, config.periodAlignmentMode) {
-        if (course.effectiveArrangementOrNull() != null) course else projectCourseArrangement(captureOriginalPeriodTimes(course, periods), config, periods)
-    }
-    // A preview is an artifact on a known page surface, independent of live wallpaper materials.
-    val visualConfig = settingsVisualConfig(config)
-    val seed = courseCardBaseColor(visualConfig, course)
-    val surface = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surface, seed, 0.04f).copy(alpha = 1f)
-    val textColor = readableAccentColor(sleepDownPanelForegroundColor(visualConfig), surface)
-    val titleColor = if (visualConfig.courseCardColoredTextEnabled) readableAccentColor(seed, surface) else textColor
-    Box(Modifier.fillMaxWidth().background(surface, RoundedRectangle(16.dp))
-        .border(1.dp, textColor.copy(alpha = 0.10f), RoundedRectangle(16.dp))) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(7.dp).background(titleColor, androidx.compose.foundation.shape.CircleShape))
-                Text(course.name, style = MaterialTheme.typography.titleMedium, color = titleColor, fontWeight = FontWeight.SemiBold)
-            }
-            Text(
-                text = "周${weekdayLabel(course.weekday)} · " +
-                    if (effective.isHiddenByPeriodAlignment()) "暂不显示 · 原始${com.xiaomanjun.sleepdownschedule.domain.schedule.compactPeriodsLabel(course.periods)}"
-                    else if (effective.hasCustomTime()) courseTimeLabel(effective, periods)
-                    else courseTimeLabel(effective, periods) + " · " + com.xiaomanjun.sleepdownschedule.domain.schedule.compactPeriodsLabel(course.periods),
-                color = textColor, style = MaterialTheme.typography.bodyMedium
-            )
-            if (!course.location.isNullOrBlank()) Text("地点：" + course.location, color = textColor, style = MaterialTheme.typography.bodyMedium)
-            if (!course.teacher.isNullOrBlank()) Text("教师：" + course.teacher, color = textColor, style = MaterialTheme.typography.bodyMedium)
-            Text("周次：" + com.xiaomanjun.sleepdownschedule.domain.schedule.compactWeeksLabel(course.weeks, "未指定周次") +
-                " · " + parityLabel(course.weekParity), color = textColor, style = MaterialTheme.typography.bodyMedium)
-            if (!course.note.isNullOrBlank()) Text("备注：" + course.note, color = textColor, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
-private fun courseHomeTimeDetail(course: CourseEntity, periods: List<PeriodEntity>): String =
-    if (course.hasCustomTime()) {
-        courseTimeLabel(course, periods)
-    } else {
-        courseTimeLabel(course, periods) + " · 第 " + course.periods.joinToString(",") + " 节"
-    }

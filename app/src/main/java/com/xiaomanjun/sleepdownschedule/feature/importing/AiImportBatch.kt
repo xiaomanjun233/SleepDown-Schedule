@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 
 internal const val MaxAiImportFiles = 20
 internal const val MaxAiImportBatchBytes = 40 * 1024 * 1024
