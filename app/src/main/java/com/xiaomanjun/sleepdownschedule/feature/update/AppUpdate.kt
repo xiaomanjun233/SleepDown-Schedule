@@ -269,16 +269,29 @@ object GiteeAppUpdater {
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val updateDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            updateDir.listFiles()?.forEach { it.delete() }
+            cleanupDownloads(context)
             val safeName = apkName
                 ?.takeIf { it.endsWith(".apk", ignoreCase = true) }
                 ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 ?: "SleepDown-${tag.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk"
-            val target = File(updateDir, safeName)
-            downloadToFile(url, target, onProgress)
-            require(target.length() > 0L) { "下载到的安装包为空" }
-            target
+            val target = File.createTempFile(safeName.dropLast(4).take(100).padEnd(3, '_') + "-", ".apk", updateDir)
+            try {
+                downloadToFile(url, target, onProgress)
+                require(target.length() > 0L) { "下载到的安装包为空" }
+                target
+            } catch (error: Throwable) {
+                target.delete()
+                throw error
+            }
         }
+    }
+
+    // Completed notifications reference a specific file across process restarts.
+    internal fun cleanupDownloads(context: Context) {
+        val cutoff = System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(7)
+        File(context.cacheDir, "updates").listFiles().orEmpty()
+            .filter { it.isFile && it.extension.equals("apk", ignoreCase = true) && it.lastModified() < cutoff }
+            .forEach { it.delete() }
     }
 
     fun canRequestPackageInstalls(context: Context): Boolean =
@@ -413,6 +426,7 @@ object GiteeAppUpdater {
                         lastReportedAt = now
                     }
                 }
+                require(totalBytes < 0 || downloaded == totalBytes) { "安装包下载不完整" }
                 onProgress(downloaded, totalBytes)
             }
         }

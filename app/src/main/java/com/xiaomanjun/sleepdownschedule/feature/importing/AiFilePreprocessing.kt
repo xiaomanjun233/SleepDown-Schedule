@@ -323,7 +323,11 @@ private fun renderPdfPageImages(context: Context, file: AiImportFile, maxPages: 
     }
 }
 
+// Bound decompression across the whole document, including streams with no text.
+private const val PdfInflateBudget = 20 * 1024 * 1024
+
 internal fun extractPdfTextBestEffort(bytes: ByteArray): String {
+    var remaining = PdfInflateBudget
     val chunks = mutableListOf<String>()
     val raw = bytes.toString(Charsets.ISO_8859_1)
     chunks += extractPdfTextFromStreamText(raw)
@@ -332,11 +336,22 @@ internal fun extractPdfTextBestEffort(bytes: ByteArray): String {
         .forEach { match ->
             val streamText = match.groupValues[1]
             chunks += extractPdfTextFromStreamText(streamText)
-            val streamBytes = streamText.toByteArray(Charsets.ISO_8859_1)
-            runCatching {
-                InflaterInputStream(ByteArrayInputStream(streamBytes)).bufferedReader(Charsets.ISO_8859_1).use { it.readText() }
-            }.getOrNull()?.let { inflated ->
-                chunks += extractPdfTextFromStreamText(inflated)
+            if (remaining == 0) return@forEach
+            val range = match.groups[1]!!.range
+            try {
+                InflaterInputStream(ByteArrayInputStream(bytes, range.first, range.last - range.first + 1)).use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    val inflated = StringBuilder()
+                    while (remaining > 0) {
+                        val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                        if (count < 0) break
+                        remaining -= count
+                        inflated.append(String(buffer, 0, count, Charsets.ISO_8859_1))
+                    }
+                    chunks += extractPdfTextFromStreamText(inflated.toString())
+                }
+            } catch (_: java.io.IOException) {
+                // An uncompressed or unsupported stream was already considered as plain text.
             }
         }
     return chunks.joinToString("\n")
@@ -352,11 +367,11 @@ internal fun extractPdfTextBestEffort(bytes: ByteArray): String {
 
 private fun extractPdfTextFromStreamText(text: String): String {
     val values = mutableListOf<String>()
-    Regex("\\((?:\\\\.|[^\\\\)])*\\)\\s*Tj").findAll(text).forEach {
+    Regex("\\((?:\\\\.|[^\\\\)])*+\\)\\s*Tj").findAll(text).forEach {
         values += decodePdfLiteralString(it.value.substringBeforeLast(")").removePrefix("("))
     }
     Regex("\\[(.*?)]\\s*TJ", RegexOption.DOT_MATCHES_ALL).findAll(text).forEach { array ->
-        Regex("\\((?:\\\\.|[^\\\\)])*\\)").findAll(array.groupValues[1]).forEach {
+        Regex("\\((?:\\\\.|[^\\\\)])*+\\)").findAll(array.groupValues[1]).forEach {
             values += decodePdfLiteralString(it.value.removePrefix("(").removeSuffix(")"))
         }
     }

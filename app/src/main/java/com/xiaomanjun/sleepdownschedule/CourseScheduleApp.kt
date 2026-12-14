@@ -227,7 +227,7 @@ class CourseScheduleApp : Application() {
 
     private fun cleanupTransientCacheData(now: Long = System.currentTimeMillis()) {
         runCatching {
-            File(cacheDir, "updates").listFiles().orEmpty().forEach { it.delete() }
+            com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater.cleanupDownloads(this)
             File(cacheDir, "shared_schedules").listFiles().orEmpty()
                 .filter { now - it.lastModified() >= TRANSIENT_CACHE_MAX_AGE_MILLIS }
                 .forEach { it.delete() }

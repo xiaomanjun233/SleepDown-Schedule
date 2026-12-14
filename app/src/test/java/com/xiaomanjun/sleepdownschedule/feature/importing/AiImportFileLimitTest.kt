@@ -10,6 +10,16 @@ import org.junit.Test
 
 class AiImportFileLimitTest {
     @Test
+    fun legacyPdfReaderKeepsTextAcrossCompressedStreams() {
+        fun stream(text: String): ByteArray {
+            val output = java.io.ByteArrayOutputStream()
+            java.util.zip.DeflaterOutputStream(output).use { it.write("($text) Tj".toByteArray()) }
+            return "stream\n".toByteArray() + output.toByteArray() + "\nendstream\n".toByteArray()
+        }
+        assertEquals("Monday\nFriday", extractPdfTextBestEffort(stream("Monday") + stream("Friday")))
+    }
+
+    @Test
     fun streamAtLimitIsReadWithoutTruncation() {
         val expected = ByteArray(32 * 1024) { (it % 251).toByte() }
 
