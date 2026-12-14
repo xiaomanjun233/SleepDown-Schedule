@@ -5,6 +5,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.*
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
@@ -30,7 +31,9 @@ class DayAgentRepository(
     private val database: AppDatabase = context.scheduleData.database
 ) {
     companion object {
-        private val attachmentMutex = Mutex()
+        private val messageMutex = Mutex()
+        // Repositories for the screen and the foreground service share the same process and Room DB.
+        private val activeInputs = mutableSetOf<Long>()
     }
 
     private val dao = database.agentDao()
@@ -44,7 +47,7 @@ class DayAgentRepository(
         date: LocalDate,
         messageId: Long
     ): RecalledDayAgentMessage? = withContext(Dispatchers.IO) {
-        attachmentMutex.withLock {
+        messageMutex.withLock {
             val sessionMessages = dao.getSessionMessages(scheduleId, date.toString())
             val targetIndex = sessionMessages.indexOfFirst { it.id == messageId && it.role == "user" }
             if (targetIndex < 0) return@withLock null
@@ -91,10 +94,10 @@ class DayAgentRepository(
     }
 
     suspend fun cleanup(today: LocalDate) {
-        attachmentMutex.withLock {
+        messageMutex.withLock {
             // A process death can leave the just-inserted user turn in PENDING forever. Retain it
             // for the UI, but mark old attempts failed so they can never masquerade as live work.
-            dao.failPendingMessagesBefore(System.currentTimeMillis() - 10 * 60 * 1_000L)
+            dao.failPendingMessagesBefore(System.currentTimeMillis() - 10 * 60 * 1_000L, activeInputs.toList())
             val oldest = today.minusDays(2).toString()
             dao.deleteMessagesBefore(oldest)
             dao.deleteSessionsBefore(oldest)
@@ -119,7 +122,7 @@ class DayAgentRepository(
         date: LocalDate,
         text: String,
         images: List<AgentImageAttachment>
-    ): Long = attachmentMutex.withLock {
+    ): Long = messageMutex.withLock {
         val created = mutableListOf<File>()
         try {
             val names = images.map { attachment ->
@@ -137,16 +140,19 @@ class DayAgentRepository(
                 )
                 fileName
             }
-            dao.insertMessage(
-                AgentMessageEntity(
-                    scheduleId = scheduleId,
-                    sessionDate = date.toString(),
-                    role = "user",
-                    content = agentMessageContent(text, names),
-                    createdAt = System.currentTimeMillis(),
-                    status = "PENDING"
-                )
-            )
+            // Finish recording the row and its attachment ownership together even on cancellation.
+            withContext(NonCancellable) {
+                dao.insertMessage(
+                    AgentMessageEntity(
+                        scheduleId = scheduleId,
+                        sessionDate = date.toString(),
+                        role = "user",
+                        content = agentMessageContent(text, names),
+                        createdAt = System.currentTimeMillis(),
+                        status = "PENDING"
+                    )
+                ).also { activeInputs.add(it) }
+            }
         } catch (error: Throwable) {
             created.forEach { it.delete() }
             throw error
@@ -253,25 +259,37 @@ class DayAgentRepository(
             val cleanAnswer = sanitizeAgentToolOutput(answer)
                 .takeIf(String::isNotBlank)
                 ?: throw IllegalStateException("AI 没有返回可显示的最终答复，请重试")
-            dao.completeTurn(
-                listOf(userMessageId) + acceptedUserIds,
-                AgentMessageEntity(
-                    scheduleId = scheduleId,
-                    sessionDate = facts.date.toString(),
-                    role = "assistant",
-                    content = agentMessageWithRunTrace(cleanAnswer, executionStatuses),
-                    createdAt = System.currentTimeMillis(),
-                    status = "READY"
+            // Recall reads and removes a suffix of the session under the same lock.
+            messageMutex.withLock {
+                dao.completeTurn(
+                    listOf(userMessageId) + acceptedUserIds,
+                    AgentMessageEntity(
+                        scheduleId = scheduleId,
+                        sessionDate = facts.date.toString(),
+                        role = "assistant",
+                        content = agentMessageWithRunTrace(cleanAnswer, executionStatuses),
+                        createdAt = System.currentTimeMillis(),
+                        status = "READY"
+                    )
                 )
-            )
+            }
             cleanAnswer
         } catch (error: Throwable) {
-            (listOf(userMessageId) + acceptedUserIds).forEach { id ->
-                runCatching { dao.failPendingInput(id, scheduleId, facts.date.toString()) }
+            withContext(NonCancellable) {
+                (listOf(userMessageId) + acceptedUserIds).forEach { id ->
+                    runCatching { dao.failPendingInput(id, scheduleId, facts.date.toString()) }
+                        .onFailure { error.addSuppressed(it) }
+                }
             }
             throw error
         } finally {
             interaction?.onAcceptedInput = previousAccepted
+            withContext(NonCancellable) {
+                messageMutex.withLock {
+                    activeInputs.remove(userMessageId)
+                    activeInputs.removeAll(acceptedUserIds.toSet())
+                }
+            }
         }
     }
 }

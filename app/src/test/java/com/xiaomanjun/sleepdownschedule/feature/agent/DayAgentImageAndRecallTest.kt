@@ -30,6 +30,27 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 @Config(sdk = [35], application = Application::class)
 class DayAgentImageAndRecallTest {
     @Test
+    fun cleanupFailsOnlyAbandonedInputsEvenWhenALiveRequestIsOld() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.agentDao()
+            val user = AgentMessageEntity(scheduleId = 1, sessionDate = "2026-12-15", role = "user",
+                content = "提问", createdAt = 100, status = "PENDING")
+            val live = dao.insertMessage(user)
+            val stale = dao.insertMessage(user.copy(createdAt = 110))
+            val recent = dao.insertMessage(user.copy(createdAt = 210))
+            dao.failPendingMessagesBefore(200, listOf(live))
+            val statuses = dao.getAllMessages().associate { it.id to it.status }
+            assertEquals(mapOf(live to "PENDING", stale to "FAILED", recent to "PENDING"), statuses)
+            dao.failPendingMessagesBefore(200, emptyList())
+            assertEquals("FAILED", dao.getAllMessages().single { it.id == live }.status)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun aTurnCannotPublishAnAnswerAfterASupplementWasRecalled() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
             .allowMainThreadQueries().build()

@@ -226,8 +226,11 @@ interface AgentDao {
         insertMessage(answer)
     }
 
-    @Query("UPDATE agent_messages SET status = 'FAILED' WHERE status = 'PENDING' AND createdAt < :cutoff")
-    suspend fun failPendingMessagesBefore(cutoff: Long)
+    @Query("""
+        UPDATE agent_messages SET status = 'FAILED'
+        WHERE status = 'PENDING' AND createdAt < :cutoff AND id NOT IN (:activeIds)
+    """)
+    suspend fun failPendingMessagesBefore(cutoff: Long, activeIds: List<Long>)
 
     @Query("SELECT content FROM agent_messages")
     suspend fun getAllMessageContents(): List<String>
