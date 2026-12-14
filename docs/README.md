@@ -41,6 +41,7 @@
 | 金标官方能力调查及旧 Oplus 动画退役 | [接入调查](reports/2026-10-21-sharedviewkit-integration-audit.md)、[首批实现与验证](reports/2026-10-21-sharedviewkit-pilot.md) |
 | 页面、弹窗、选择器与公共控件 | [SLEEPDOWN_DESIGN_SYSTEM.md](architecture/SLEEPDOWN_DESIGN_SYSTEM.md) |
 | 2026-11-11 首页采样、公共材质与动效重构 | [架构梳理与验证](reports/2026-11-11-home-render-architecture.md) |
+| 2.0.5.2 基线稳定性与双外观 | [实施与验收范围](reports/2026-12-15-stability.md)、[工程排查](reports/2026-12-14-sleepdown-audit.md)、[COUI 首次渲染调查](reports/2026-12-14-architecture-and-coui-rendering.md) |
 | 玻璃采样、渲染和生命周期 | [LIQUID_GLASS_FRAMEWORK.md](performance/LIQUID_GLASS_FRAMEWORK.md) |
 | 可选凝光材质、公共控件协议与运行时门控 | [SLEEPDOWN_COLOROS_FRAMEWORK.md](architecture/SLEEPDOWN_COLOROS_FRAMEWORK.md) |
 | 跨 Activity 转场 | [TRANSITION_FRAMEWORK.md](TRANSITION_FRAMEWORK.md) |

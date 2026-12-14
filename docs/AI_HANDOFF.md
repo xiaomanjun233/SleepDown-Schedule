@@ -1,5 +1,12 @@
 # 当前工作交接
 
+## 2026-12-15 正式基线稳定性修复、双外观维护与仓库清理
+
+- 用户指定从 `v2.0.5.2`（`78438e5d`）单独开分支，保留两套外观，尽量在应用侧优化并清理本地及云端冗余项。当前为本地 `codex/sleepdown-stability`，未推送实现、开 PR、安装或发布。详见[实施记录](reports/2026-12-15-stability.md)。
+- Room 50 → 51 仅新增本地事务凭据表。导入、编辑、恢复、教务核对、助理、文件处理与组件已调整。COUI-Kit 与玻璃实现保持正式版。GitHub Release Kotlin 编译成功，30 组 313 项定向测试和 15 项架构脚本测试通过。仍有 39 条存量循环边，双外观逐帧对比、GPU 冷缓存和真实设备升级尚未验收，保留引导预热。
+- 本地保留 main 和当前分支。26 个原分支可从 `refs/sleepdown-recovery/local/<原名>` 找回，远端清理前的相关引用保存在 `refs/sleepdown-recovery/{origin,gitee}/<原名>`。GitHub 已删除 `codex/coui-settings-migration` 和 `codex/morph-render-budget-design`，Gitee 已删除后者。保留两端的 main、develop 和三个 archive 分支，保留发布标签及开放 PR。
+- 工作树登记从 7 减到 2。旧引导页未提交的 20 个文件已校验保存在 `refs/sleepdown-recovery/first-launch-uncommitted`（`0256e53c`）。旧引导页目录仅剩空目录。相邻 shortcode 工作树为稀疏检出，停在 `3478522e`，保留私有配置及登记。自动审批拒绝了涉及配置移动、移除该工作树指针和批量删除空目录的操作。未改动其他仓库的工作树。
+
 ## 2026-12-07 v2.0.5.2 低版本 Android 兼容修复与双平台正式发布
 
 - **用户已授权动作**：确认发布修复版本（`2.0.5.2` / `versionCode 43`，正式版 `prerelease = false`），授权完成新分支提交、PR 审查与合入 `main`、构建签名 Release APK 及 GitHub / Gitee 双平台发布 `v2.0.5.2`。
