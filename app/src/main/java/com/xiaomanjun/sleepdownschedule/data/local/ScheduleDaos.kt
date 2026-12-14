@@ -201,8 +201,30 @@ interface AgentDao {
     @Query("DELETE FROM agent_messages WHERE id IN (:ids)")
     suspend fun deleteMessagesByIds(ids: List<Long>)
 
-    @Query("UPDATE agent_messages SET status = :status WHERE id = :messageId")
-    suspend fun updateMessageStatus(messageId: Long, status: String)
+    @Query("""
+        UPDATE agent_messages SET status = 'READY'
+        WHERE id = :messageId AND scheduleId = :scheduleId AND sessionDate = :date
+          AND role = 'user' AND status = 'PENDING'
+    """)
+    suspend fun acceptPendingInput(messageId: Long, scheduleId: Int, date: String): Int
+
+    @Query("""
+        UPDATE agent_messages SET status = 'FAILED'
+        WHERE id = :messageId AND scheduleId = :scheduleId AND sessionDate = :date
+          AND role = 'user' AND status = 'PENDING'
+    """)
+    suspend fun failPendingInput(messageId: Long, scheduleId: Int, date: String)
+
+    @Transaction
+    suspend fun completeTurn(inputs: List<Long>, answer: AgentMessageEntity) {
+        require(inputs.isNotEmpty() && answer.role == "assistant" && answer.status == "READY")
+        inputs.forEach { id ->
+            check(acceptPendingInput(id, answer.scheduleId, answer.sessionDate) == 1) {
+                "对话已变化，请重新发送这条消息"
+            }
+        }
+        insertMessage(answer)
+    }
 
     @Query("UPDATE agent_messages SET status = 'FAILED' WHERE status = 'PENDING' AND createdAt < :cutoff")
     suspend fun failPendingMessagesBefore(cutoff: Long)

@@ -37,6 +37,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentWeatherRepository
 
 internal enum class TodayWidgetVariant { LARGE, SQUARE }
 

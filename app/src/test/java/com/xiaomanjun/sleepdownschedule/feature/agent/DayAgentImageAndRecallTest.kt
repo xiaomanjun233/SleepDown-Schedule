@@ -30,6 +30,29 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 @Config(sdk = [35], application = Application::class)
 class DayAgentImageAndRecallTest {
     @Test
+    fun aTurnCannotPublishAnAnswerAfterASupplementWasRecalled() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.agentDao()
+            val user = AgentMessageEntity(scheduleId = 1, sessionDate = "2026-12-15", role = "user",
+                content = "提问", createdAt = 100, status = "PENDING")
+            val first = dao.insertMessage(user)
+            val extra = dao.insertMessage(user.copy(content = "补充", createdAt = 200))
+            val answer = user.copy(role = "assistant", content = "回答", createdAt = 300, status = "READY")
+            dao.deleteMessagesByIds(listOf(extra))
+            val failed = runCatching { dao.completeTurn(listOf(first, extra), answer) }
+            assertTrue(failed.isFailure)
+            assertEquals("PENDING", dao.getAllMessages().single().status)
+            dao.completeTurn(listOf(first), answer)
+            dao.failPendingInput(first, 1, user.sessionDate)
+            assertEquals(listOf("READY", "READY"), dao.getAllMessages().map { it.status })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun encodeAgentImageAttachmentNormalizesLargePngToJpegWithinLimit() {
         val bitmap = Bitmap.createBitmap(2400, 1400, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.TRANSPARENT)
