@@ -1,5 +1,6 @@
 """Regression checks for dependency enforcement, rather than the current application layout."""
 from pathlib import Path
+import runpy
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -9,6 +10,12 @@ import check_architecture as architecture
 
 
 class ArchitectureTest(unittest.TestCase):
+    def test_android_scope_includes_vendored_renderers(self):
+        scope = runpy.run_path(str(Path(__file__).resolve().parents[2] / ".github/scripts/pr_scope.py"))
+        for path in ("third_party/coui-kit/src/main/Kit.kt", "third-party/kyant-backdrop/build.gradle.kts"):
+            self.assertTrue(scope["android_change"](path))
+        self.assertFalse(scope["android_change"]("docs/README.md"))
+
     def scan_alias_fixture(self, references):
         with TemporaryDirectory(dir=architecture.ROOT) as temporary:
             root = Path(temporary)
