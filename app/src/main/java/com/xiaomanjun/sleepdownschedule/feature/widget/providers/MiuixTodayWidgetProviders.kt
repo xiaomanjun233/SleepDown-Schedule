@@ -22,7 +22,6 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams
 import android.widget.RemoteViews
 import android.widget.TextView
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -448,15 +447,27 @@ private fun RemoteViews.applyCoursesWidgetLayout(
     }
 }
 
+/** One serialized broadcast or refresh, including its boundary alarm. Never cached across jobs. */
+internal class WidgetRefresh(private val app: CourseScheduleApp) {
+    private var loaded: AppState? = null
+
+    suspend fun snapshot(): AppState {
+        loaded?.let { return it }
+        app.repository.ensureDefaults()
+        return app.repository.activeSnapshot().also { loaded = it }
+    }
+}
+
 internal fun launchWidgetWork(
     context: Context,
-    block: suspend CoroutineScope.() -> Unit
+    block: suspend WidgetRefresh.() -> Unit
 ): Job {
     val app = context.applicationContext as CourseScheduleApp
     return app.applicationScope.launch(Dispatchers.IO) {
         widgetWorkMutex.withLock {
-            try { block() } finally {
-                MiuixTodayWidgetRenderer.scheduleNextBoundaryRefresh(context, app.repository.activeSnapshot())
+            val refresh = WidgetRefresh(app)
+            try { refresh.block() } finally {
+                MiuixTodayWidgetRenderer.scheduleNextBoundaryRefresh(context, refresh)
             }
         }
     }
@@ -556,21 +567,21 @@ internal object MiuixTodayWidgetRenderer {
 
     internal fun refreshAllAsync(context: Context): Job = launchWidgetWork(context) {
         val manager = AppWidgetManager.getInstance(context)
-        refreshComponentNow(context, manager, TodayCoursesWidgetProvider::class.java, TodayWidgetVariant.LARGE)
-        refreshComponentNow(context, manager, TodayCoursesSquareWidgetProvider::class.java, TodayWidgetVariant.SQUARE)
+        refreshComponentNow(this, context, manager, TodayCoursesWidgetProvider::class.java, TodayWidgetVariant.LARGE)
+        refreshComponentNow(this, context, manager, TodayCoursesSquareWidgetProvider::class.java, TodayWidgetVariant.SQUARE)
         val todayTomorrowIds = manager.getAppWidgetIds(
             ComponentName(context, TodayTomorrowWidgetProvider::class.java)
         )
         if (todayTomorrowIds.isNotEmpty()) {
-            TodayTomorrowWidgetRenderer.refreshNow(context, manager, todayTomorrowIds)
+            TodayTomorrowWidgetRenderer.refreshNow(this, context, manager, todayTomorrowIds)
         }
         val weekIds = manager.getAppWidgetIds(ComponentName(context, WeekScheduleWidgetProvider::class.java))
         if (weekIds.isNotEmpty()) {
-            WeekScheduleWidgetRenderer.refreshNow(context, manager, weekIds)
+            WeekScheduleWidgetRenderer.refreshNow(this, context, manager, weekIds)
         }
         val assistantIds = manager.getAppWidgetIds(ComponentName(context, TodayAssistantWidgetProvider::class.java))
         if (assistantIds.isNotEmpty()) {
-            TodayAssistantWidgetRenderer.refreshNow(context, manager, assistantIds)
+            TodayAssistantWidgetRenderer.refreshNow(this, context, manager, assistantIds)
         }
         // Generated previews can reflect preferences; XML previews cannot. A rejected
         // (rate-limited) update is retried only on the next ordinary widget refresh.
@@ -608,13 +619,14 @@ internal object MiuixTodayWidgetRenderer {
     }
 
     private suspend fun refreshComponentNow(
+        refresh: WidgetRefresh,
         context: Context,
         manager: AppWidgetManager,
         provider: Class<*>,
         variant: TodayWidgetVariant
     ) {
         val ids = manager.getAppWidgetIds(ComponentName(context, provider))
-        if (ids.isNotEmpty()) refreshNow(context, manager, ids, variant)
+        if (ids.isNotEmpty()) refreshNow(refresh, context, manager, ids, variant)
     }
 
     fun refresh(
@@ -632,10 +644,11 @@ internal object MiuixTodayWidgetRenderer {
         ids: IntArray,
         variant: TodayWidgetVariant
     ): Job = launchWidgetWork(context) {
-        refreshNow(context, manager, ids, variant)
+        refreshNow(this, context, manager, ids, variant)
     }
 
     internal suspend fun refreshNow(
+        refresh: WidgetRefresh,
         context: Context,
         manager: AppWidgetManager,
         ids: IntArray,
@@ -643,8 +656,7 @@ internal object MiuixTodayWidgetRenderer {
     ) {
         if (ids.isEmpty()) return
         val app = context.applicationContext as CourseScheduleApp
-        app.repository.ensureDefaults()
-        val state = app.repository.activeSnapshot()
+        val state = refresh.snapshot()
         ids.forEach { id ->
             val appearanceVariant = variant.appearanceVariant()
             val appearance = app.widgetAppearanceRepository.get(
@@ -1041,7 +1053,7 @@ internal object MiuixTodayWidgetRenderer {
         return PendingIntent.getBroadcast(context, 2402, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    internal fun scheduleNextBoundaryRefresh(context: Context, state: AppState) {
+    internal suspend fun scheduleNextBoundaryRefresh(context: Context, refresh: WidgetRefresh) {
         val manager = AppWidgetManager.getInstance(context)
         val providers = listOf(TodayCoursesWidgetProvider::class.java, TodayCoursesSquareWidgetProvider::class.java,
             TodayTomorrowWidgetProvider::class.java, WeekScheduleWidgetProvider::class.java, TodayAssistantWidgetProvider::class.java)
@@ -1055,6 +1067,7 @@ internal object MiuixTodayWidgetRenderer {
         val now = LocalTime.now(zone)
         val targetDate = if (now >= LocalTime.of(22, 0)) today.plusDays(1) else today
         val targetNow = if (targetDate == today) now else LocalTime.MIN
+        val state = refresh.snapshot()
         val nextBoundary = coursesForDate(state, targetDate)
             .flatMap { listOfNotNull(courseStartTime(it, state.periods), courseEndTime(it, state.periods)) }
             .filter { it.isAfter(targetNow) }
@@ -1096,18 +1109,18 @@ internal object TodayAssistantWidgetRenderer {
         manager: AppWidgetManager,
         ids: IntArray
     ): Job = launchWidgetWork(context) {
-        refreshNow(context, manager, ids)
+        refreshNow(this, context, manager, ids)
     }
 
     internal suspend fun refreshNow(
+        refresh: WidgetRefresh,
         context: Context,
         manager: AppWidgetManager,
         ids: IntArray
     ) {
         if (ids.isEmpty()) return
         val app = context.applicationContext as CourseScheduleApp
-        app.repository.ensureDefaults()
-        val state = app.repository.activeSnapshot()
+        val state = refresh.snapshot()
         val weather = if (DayAgentPreferences.isWeatherEnabled(context)) {
             DayAgentWeatherRepository(context.applicationContext).getWeather()
         } else null
@@ -1136,6 +1149,7 @@ internal object TodayAssistantWidgetRenderer {
         val now = LocalDateTime.now(zone)
         val facts = buildDayAgentFacts(
             courses = state.courses,
+            timetableCatalog = state.timetableCatalog,
             periods = state.periods,
             config = state.config,
             date = now.toLocalDate(),

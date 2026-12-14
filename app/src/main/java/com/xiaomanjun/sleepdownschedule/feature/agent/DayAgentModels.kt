@@ -7,6 +7,8 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeCourseClock
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
+import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveTimetable
+import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentActionScope
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentPeriodSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
@@ -255,7 +257,8 @@ fun buildDayAgentFacts(
     scheduleName: String? = null,
     now: LocalDateTime = LocalDateTime.now(),
     settingContext: android.content.Context? = null,
-    schedules: List<AgentScheduleSummary> = emptyList()
+    schedules: List<AgentScheduleSummary> = emptyList(),
+    timetableCatalog: TimetableCatalog = TimetableCatalog()
 ): DayAgentFacts {
     val scheduleCourses = courses.filter { it.scheduleId == config.id }
     val schedulePeriods = periods.filter { it.scheduleId == config.id }
@@ -266,29 +269,32 @@ fun buildDayAgentFacts(
     val currentTeachingWeek = if (currentTeachingDate != null && currentTeachingDate != date)
         com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate(config, currentTeachingDate)
             ?: effectiveCurrentWeek(config, date) else effectiveCurrentWeek(config, date)
+    val schedule = AppState(config = config, courses = scheduleCourses, periods = schedulePeriods,
+        timetableCatalog = timetableCatalog)
     fun slotsFor(targetDate: LocalDate): List<AgentCourseSlot> {
         if (scheduleWeekForDateOrNull(config, targetDate) == null) return emptyList()
         val teachingDate = com.xiaomanjun.sleepdownschedule.domain.schedule.teachingDateForSchedule(config, targetDate) ?: return emptyList()
         val week = (if (teachingDate != targetDate)
             com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate(config, teachingDate)
             else scheduleWeekForDateOrNull(config, targetDate)) ?: return emptyList()
-        val weekday = teachingDate.dayOfWeek.value
-        return scheduleCourses.asSequence()
-            .filter { it.weekday == weekday && week in it.weeks && parityMatches(it.weekParity, week) }
+        val dayPeriods = resolveTimetable(config, schedulePeriods, timetableCatalog, targetDate)
+            .periods.ifEmpty { schedulePeriods }
+        return coursesForDate(schedule, targetDate)
             .mapNotNull { course ->
-                val start = courseStartTime(course, schedulePeriods)
-                val end = courseEndTime(course, schedulePeriods)
+                val start = courseStartTime(course, dayPeriods)
+                val end = courseEndTime(course, dayPeriods)
                 if (start == null || end == null) null else AgentCourseSlot(course, targetDate, start, end,
                     teachingDate.takeIf { it != targetDate }, week)
             }
-            .sortedBy { it.start }
-            .toList()
     }
-
-    val today = slotsFor(date)
-    val tomorrow = slotsFor(date.plusDays(1))
     val weekStart = com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleCalendarWeekStart(config, date)
-    val week = (0L..6L).flatMap { offset -> slotsFor(weekStart.plusDays(offset)) }
+    val days = (0L..6L).associate { offset ->
+        val day = weekStart.plusDays(offset)
+        day to slotsFor(day)
+    }
+    val week = days.values.flatten()
+    val today = days.getValue(date)
+    val tomorrow = days[date.plusDays(1)] ?: slotsFor(date.plusDays(1))
     val settingsSnapshot = AgentSettingRegistry.snapshot(config, scheduleName, settingContext, date)
     val source = buildString {
         append(config).append('|').append(settingsSnapshot.toSortedMap()).append('|')
@@ -296,7 +302,7 @@ fun buildDayAgentFacts(
         append('|').append(schedules.sortedBy { it.id }).append('|').append(weather).append('|')
         append(config.id).append('|').append(date).append('|').append(termState).append(':')
             .append(currentWeek).append('|').append(config.scheduleAdjustmentsJson).append('|')
-        week.forEach { slot ->
+        (week + tomorrow).forEach { slot ->
             append(slot.date).append(':').append(slot.course.id).append(':').append(slot.course.name).append(':')
             append(slot.start).append('-').append(slot.end).append(':')
             append(slot.course.location.orEmpty()).append('|')

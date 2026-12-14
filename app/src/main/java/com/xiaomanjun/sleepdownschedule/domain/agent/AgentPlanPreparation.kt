@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.domain.agent
 import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentActionScope
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
+import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
@@ -52,7 +53,7 @@ internal fun prepareAgentCoursePlan(
     val periodIndexes = periodDefinitions.map { it.periodIndex }.toSet()
     require(plan.actions.mapNotNull { it.scopedEditedCourse() }.all { course ->
         val previous = before.firstOrNull { it.id == course.id }
-        course.weekday in 1..7 && course.periods.isNotEmpty() &&
+        course.weekday in 1..7 && (course.periods.isNotEmpty() || course.customTimeRangeOrNull() != null) &&
             (course.periods.all { it in periodIndexes } || course.periods == previous?.periods || course.hasCustomTime()) &&
             course.weeks.isNotEmpty() && course.weeks.all { it in 1..config.totalWeeks } &&
             course.weeks.any { parityMatches(course.weekParity, it) }

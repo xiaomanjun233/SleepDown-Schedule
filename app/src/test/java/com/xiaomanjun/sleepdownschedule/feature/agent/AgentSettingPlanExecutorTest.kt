@@ -81,6 +81,7 @@ class AgentSettingPlanExecutorTest {
 
     @Test
     fun preferenceWriteFailureRollsBackTheDatabaseAndEarlierPreferences() = runBlocking {
+        DayAgentPreferences.setEnabled(app, false, markDecided = false)
         val before = repository.snapshot()
         val result = execute(setting("TOTAL_WEEKS", "24"), setting("DAY_AGENT_ENABLED", "true"),
             setting("DAY_AGENT_MEMORY_ENABLED", "invalid"))
@@ -104,6 +105,7 @@ class AgentSettingPlanExecutorTest {
 
     @Test
     fun preferenceConsentAndOptionsAreRestoredOnUndo() = runBlocking {
+        DayAgentPreferences.setEnabled(app, false, markDecided = false)
         val result = execute(setting("DAY_AGENT_ENABLED", "true"), setting("DAY_AGENT_WEATHER", "false"),
             setting("DAY_AGENT_MEMORY_ENABLED", "true"))
 
@@ -141,7 +143,7 @@ class AgentSettingPlanExecutorTest {
 
     @Test
     fun newerWeekPreferenceRejectsUndoBeforeTheDatabaseCanBeRestored() = runBlocking {
-        val result = execute(setting("TOTAL_WEEKS", "24"))
+        val result = execute(setting("TOTAL_WEEKS", "24"), setting("DAY_AGENT_WEEK_ENABLED", "true"))
         DayAgentPreferences.setWeekAssistantEnabled(app, false)
 
         val undone = undo(result)
@@ -150,6 +152,47 @@ class AgentSettingPlanExecutorTest {
         assertTrue(undone.message.contains("已有后续修改"))
         assertEquals(24, repository.snapshot().config.totalWeeks)
         assertFalse(DayAgentPreferences.isWeekAssistantEnabled(app))
+    }
+
+    @Test
+    fun settingsAcceptACourseWithOnlyACustomClock() = runBlocking {
+        repository.addCourse(com.xiaomanjun.sleepdownschedule.model.CourseEntity(
+            name = "实训", teacher = null, location = null, weekday = 1, periods = emptyList(),
+            weeks = listOf(1), weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL,
+            note = null, customStartTime = "10:00", customEndTime = "11:00"))
+        val result = execute(setting("TOTAL_WEEKS", "24"))
+        assertTrue(result.message, result.success)
+        assertEquals("10:00", database.courseDao().getCourses(1).single().customStartTime)
+    }
+
+    @Test
+    fun undoLeavesUnrelatedNameAndPreferenceEditsIntact() = runBlocking {
+        val result = execute(setting("TOTAL_WEEKS", "24"))
+        repository.renameSchedule(1, "手动改名")
+        DayAgentPreferences.setWeatherEnabled(app, false)
+        assertTrue(undo(result).success)
+        assertEquals("手动改名", repository.snapshot().schedules.single().name)
+        assertFalse(DayAgentPreferences.isWeatherEnabled(app))
+    }
+
+    @Test
+    fun undoRenameRejectsLaterRename() = runBlocking {
+        val result = execute(setting("SCHEDULE_NAME", "助理改名"))
+        repository.renameSchedule(1, "手动改名")
+        assertFalse(undo(result).success)
+        assertEquals("手动改名", repository.snapshot().schedules.single().name)
+    }
+
+    @Test
+    fun backupPreservesUndecidedDefaultAndExplicitChoices() {
+        listOf(null, false, true).forEach { choice ->
+            if (choice != null) DayAgentPreferences.setEnabled(app, choice)
+            val backup = DayAgentPreferences.backupPreferences(app, emptyMap())
+            DayAgentPreferences.setEnabled(app, choice == false)
+            DayAgentPreferences.applyBackupPreferences(app, backup, emptyMap())
+            assertEquals(choice ?: true, DayAgentPreferences.isEnabled(app))
+            assertEquals(choice != null, DayAgentPreferences.hasDecision(app))
+        }
     }
 
     @Test

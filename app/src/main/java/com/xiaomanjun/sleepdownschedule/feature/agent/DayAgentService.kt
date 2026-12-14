@@ -1102,6 +1102,7 @@ class DayAgentRepository(
             date = requestDate, weather = facts.weather,
             scheduleName = stored.schedules.firstOrNull { it.id == scheduleId }?.name,
             now = requestClock.toLocalDateTime(), settingContext = context,
+            timetableCatalog = stored.timetableCatalog,
             schedules = stored.schedules.map { AgentScheduleSummary(it.id, it.name, it.isActive) }
         ).copy(
             timeZoneId = requestClock.zone.id,

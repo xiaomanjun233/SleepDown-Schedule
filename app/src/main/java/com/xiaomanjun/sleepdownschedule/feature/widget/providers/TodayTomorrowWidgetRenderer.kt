@@ -62,18 +62,18 @@ internal object TodayTomorrowWidgetRenderer {
         manager: AppWidgetManager,
         ids: IntArray
     ): Job = launchWidgetWork(context) {
-        refreshNow(context, manager, ids)
+        refreshNow(this, context, manager, ids)
     }
 
     internal suspend fun refreshNow(
+        refresh: WidgetRefresh,
         context: Context,
         manager: AppWidgetManager,
         ids: IntArray
     ) {
         if (ids.isEmpty()) return
         val app = context.applicationContext as CourseScheduleApp
-        app.repository.ensureDefaults()
-        val state = app.repository.activeSnapshot()
+        val state = refresh.snapshot()
         ids.forEach { id ->
             val type = WidgetAppearanceVariant.TODAY_TOMORROW
             val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)

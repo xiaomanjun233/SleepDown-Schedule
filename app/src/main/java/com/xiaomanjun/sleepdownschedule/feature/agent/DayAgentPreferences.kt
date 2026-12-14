@@ -47,12 +47,12 @@ object DayAgentPreferences {
             if (actions.isNotEmpty()) appliedActions[stableId] = actions
         }
         return BackupDayAgentPreferences(
-            hasDecision = storage.getBoolean("has_decision", false),
-            enabled = storage.getBoolean("enabled", false),
-            weekAssistantEnabled = storage.getBoolean("week_assistant_enabled", true),
-            weatherEnabled = storage.getBoolean("weather_enabled", true),
-            memoryEnabled = storage.getBoolean("memory_enabled", false),
-            memory = storage.getString("memory", null).orEmpty(),
+            hasDecision = hasDecision(context),
+            enabled = isEnabled(context),
+            weekAssistantEnabled = isWeekAssistantEnabled(context),
+            weatherEnabled = isWeatherEnabled(context),
+            memoryEnabled = isMemoryEnabled(context),
+            memory = memory(context),
             memoryTurnDay = storage.getString("memory_turn_day", null),
             memoryTurnCount = storage.getInt("memory_turn_count", 0),
             memoryLastAgentUpdateDay = storage.getString("memory_last_agent_update_day", null),
