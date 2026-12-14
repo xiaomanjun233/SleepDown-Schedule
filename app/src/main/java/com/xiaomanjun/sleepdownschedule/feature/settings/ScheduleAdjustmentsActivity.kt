@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -16,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleScreenViewModel
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -34,9 +35,9 @@ class ScheduleAdjustmentsActivity : ComponentActivity() {
         val scheduleId = intent.getIntExtra(ScheduleIdExtra, -1)
         if (scheduleId <= 0) { finish(); return }
         setContent {
-            val app = application as CourseScheduleApp
+            val app = application
             val viewModel: ScheduleScreenViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = ScheduleScreenViewModel.Factory(app, app.repository, app.applicationScope)
+                factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository, (app as ApplicationScopeOwner).applicationScope)
             )
             val state by viewModel.allSchedulesState.collectAsStateWithLifecycle()
             val commit by viewModel.adjustmentCommit.collectAsStateWithLifecycle()

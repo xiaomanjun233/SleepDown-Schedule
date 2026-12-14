@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
+import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
 
 import android.app.PendingIntent
@@ -21,7 +22,6 @@ import androidx.annotation.RequiresApi
 import androidx.core.graphics.withClip
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
@@ -225,7 +225,7 @@ internal object WeekScheduleWidgetRenderer {
         ids: IntArray
     ) {
         if (ids.isEmpty()) return
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as WidgetAppearanceOwner
         val state = refresh.snapshot()
         ids.forEach { id ->
             val type = WidgetAppearanceVariant.WEEK_SCHEDULE

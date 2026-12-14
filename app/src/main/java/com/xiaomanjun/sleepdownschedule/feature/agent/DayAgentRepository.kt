@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.*
 import android.content.Context
@@ -26,7 +27,7 @@ data class RecalledDayAgentMessage(
 
 class DayAgentRepository(
     private val context: Context,
-    private val database: AppDatabase = (context.applicationContext as CourseScheduleApp).database
+    private val database: AppDatabase = context.scheduleData.database
 ) {
     companion object {
         private val attachmentMutex = Mutex()

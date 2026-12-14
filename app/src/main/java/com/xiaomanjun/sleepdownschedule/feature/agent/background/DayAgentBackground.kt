@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent.background
 
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.core.identity.applyAppNotificationIcon
 import com.xiaomanjun.sleepdownschedule.data.ai.isFreeAiQuotaExceeded
 import com.xiaomanjun.sleepdownschedule.*
@@ -109,7 +110,7 @@ internal object DayAgentRunCoordinator {
         imageAttachments: List<AgentImageAttachment> = emptyList()
     ): Boolean {
         val appContext = context.applicationContext
-        val app = appContext as CourseScheduleApp
+        val app = appContext as ApplicationScopeOwner
         val entry = entry(scheduleId, facts.date)
         synchronized(entry) {
             if (entry.job?.isActive == true || entry.state.value.running) return false
@@ -265,7 +266,7 @@ internal object DayAgentRunCoordinator {
             entry.mailbox.pause()
             entry.interaction?.markCancelled()
             val connection = entry.interaction
-            (context.applicationContext as CourseScheduleApp).applicationScope.launch(Dispatchers.IO) { connection?.disconnect() }
+            (context.applicationContext as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) { connection?.disconnect() }
             entry.job?.cancel()
             entry.job = null
             entry.state.value = DayAgentBackgroundRunState()

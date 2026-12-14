@@ -1,5 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
+import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.widget.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
@@ -450,13 +454,13 @@ private fun RemoteViews.applyCoursesWidgetLayout(
 }
 
 /** One serialized broadcast or refresh, including its boundary alarm. Never cached across jobs. */
-internal class WidgetRefresh(private val app: CourseScheduleApp) {
+internal class WidgetRefresh(private val repository: ScheduleRepository) {
     private var loaded: AppState? = null
 
     suspend fun snapshot(): AppState {
         loaded?.let { return it }
-        app.repository.ensureDefaults()
-        return app.repository.activeSnapshot().also { loaded = it }
+        repository.ensureDefaults()
+        return repository.activeSnapshot().also { loaded = it }
     }
 }
 
@@ -464,10 +468,10 @@ internal fun launchWidgetWork(
     context: Context,
     block: suspend WidgetRefresh.() -> Unit
 ): Job {
-    val app = context.applicationContext as CourseScheduleApp
+    val app = context.applicationContext as ApplicationScopeOwner
     return app.applicationScope.launch(Dispatchers.IO) {
         widgetWorkMutex.withLock {
-            val refresh = WidgetRefresh(app)
+            val refresh = WidgetRefresh(context.scheduleData.repository)
             try { refresh.block() } finally {
                 MiuixTodayWidgetRenderer.scheduleNextBoundaryRefresh(context, refresh)
             }
@@ -507,7 +511,7 @@ open class TodayCoursesSquareWidgetProviderHost : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as WidgetAppearanceOwner
         keepBroadcastAliveUntil(
             launchWidgetWork(context) {
                 appWidgetIds.forEach {
@@ -536,7 +540,7 @@ open class TodayAssistantWidgetProviderHost : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as WidgetAppearanceOwner
         keepBroadcastAliveUntil(
             launchWidgetWork(context) {
                 appWidgetIds.forEach {
@@ -657,7 +661,7 @@ internal object MiuixTodayWidgetRenderer {
         variant: TodayWidgetVariant
     ) {
         if (ids.isEmpty()) return
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as WidgetAppearanceOwner
         val state = refresh.snapshot()
         ids.forEach { id ->
             val appearanceVariant = variant.appearanceVariant()
@@ -1121,7 +1125,7 @@ internal object TodayAssistantWidgetRenderer {
         ids: IntArray
     ) {
         if (ids.isEmpty()) return
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as WidgetAppearanceOwner
         val state = refresh.snapshot()
         val weather = if (DayAgentPreferences.isWeatherEnabled(context)) {
             DayAgentWeatherRepository(context.applicationContext).getWeather()

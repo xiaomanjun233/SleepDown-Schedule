@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.AiImportForegroundService
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
@@ -7,7 +8,6 @@ import com.xiaomanjun.sleepdownschedule.model.ImportDraftSource
 
 import android.content.Context
 import android.os.PowerManager
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaGate
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import kotlinx.coroutines.CancellationException
@@ -79,7 +79,7 @@ object AiImportTaskManager {
         inboxes[taskId]?.pause()
         activeJob?.cancel()
         if (task != null) {
-            (context.applicationContext as CourseScheduleApp).applicationScope.launch(Dispatchers.IO) {
+            (context.applicationContext as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) {
                 task.interaction.disconnect()
             }
         }
@@ -120,7 +120,7 @@ object AiImportTaskManager {
         }
         val restored = result.restoredDraft
         if (restored != null) {
-            (appContext as? CourseScheduleApp)?.applicationScope?.launch(Dispatchers.IO) {
+            (appContext as? ApplicationScopeOwner)?.applicationScope?.launch(Dispatchers.IO) {
                 if (historicalEntryId != null) {
                     AiImportHistoryStore.update(appContext, historicalEntryId, restored, result.progress)
                 } else {
@@ -177,12 +177,12 @@ object AiImportTaskManager {
             liveSummary = "已停止当前解析。补充要求后可继续，已选材料会保留。"
         ) } ?: return false
         paused.selectedDraft()?.let { draft ->
-            (context.applicationContext as CourseScheduleApp).applicationScope.launch(Dispatchers.IO) {
+            (context.applicationContext as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) {
                 AiImportHistoryStore.updateMatching(context, draft, draft, paused)
             }
         }
         activeJob?.cancel()
-        (context.applicationContext as CourseScheduleApp).applicationScope.launch(Dispatchers.IO) {
+        (context.applicationContext as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) {
             task.interaction.disconnect()
         }
         AiImportForegroundService.finishRouting(context, taskId)
@@ -195,7 +195,7 @@ object AiImportTaskManager {
         activeJob?.cancel()
         restartableImport = null
         if (previous != null) {
-            (context.applicationContext as CourseScheduleApp).applicationScope.launch(Dispatchers.IO) {
+            (context.applicationContext as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) {
                 previous.interaction.disconnect()
             }
         }
@@ -546,7 +546,7 @@ object AiImportTaskManager {
         val task = pendingTasks.remove(taskId) ?: return null
         activeJob?.cancel()
         val appContext = context.applicationContext
-        val scope = (appContext as CourseScheduleApp).applicationScope
+        val scope = (appContext as ApplicationScopeOwner).applicationScope
         return scope.launch(Dispatchers.IO) {
             // Each attempt owns its lock; cancelling an old attempt cannot release the new one.
             val wakeLock = acquireWakeLock(appContext)
@@ -723,7 +723,7 @@ object AiImportTaskManager {
         }
         val result = AiScheduleImportService(context, interaction)
             .reviseSchedule(
-                (context.applicationContext as CourseScheduleApp).draftReviser,
+                context.applicationContext as AiDraftReviser,
                 baseDraft, instruction, baseProgress, settings, onHttpPhase,
                 AiEduImportProgressSession.beginReasoning(taskId),
                 onCheckpoint = { draft, label ->

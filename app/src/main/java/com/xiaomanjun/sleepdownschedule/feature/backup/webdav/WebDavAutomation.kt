@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup.webdav
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.content.Context
 import androidx.core.content.edit
 import androidx.work.*
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.feature.backup.writeVerifiedBackup
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupExportService
 import kotlinx.coroutines.*
@@ -130,7 +130,7 @@ internal object WebDavAutomation {
 /** WorkManager schedules opportunistically; no exact alarms, wake locks or new sync protocol. */
 class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = mutex.withLock {
-        val app = applicationContext as CourseScheduleApp
+        val app = applicationContext
         val initial = WebDavAutomation.load(app)
         if (!initial.backup && !initial.restoreCheck) return@withLock Result.success()
         try {
@@ -147,7 +147,7 @@ class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : Corou
                 System.currentTimeMillis() - settings.lastUploadAt >= TimeUnit.HOURS.toMillis(settings.intervalHours.toLong())) {
                 val file = withContext(Dispatchers.IO) { File.createTempFile("webdav-auto-", ".sleepdown", app.cacheDir) }
                 try {
-                    val archive = BackupExportService(app, app.database).export()
+                    val archive = BackupExportService(app, app.scheduleData.database).export()
                     withContext(Dispatchers.IO) { file.writeVerifiedBackup(archive) }
                     currentCoroutineContext().ensureActive()
                     val name = "SleepDown-auto-${System.currentTimeMillis()}-${UUID.randomUUID()}.sleepdown"

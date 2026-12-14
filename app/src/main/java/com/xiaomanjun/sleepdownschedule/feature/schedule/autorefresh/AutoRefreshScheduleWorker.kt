@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -10,7 +11,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.BackoffPolicy
 import androidx.work.workDataOf
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
 import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
@@ -47,8 +47,8 @@ internal object AutoRefreshScheduleCoordinator {
             val current = requireNotNull(AutoRefreshScheduleStore.load(context)) { "请先连接教务系统" }
             require(current.bindingId == saved.bindingId &&
                 current.matches(saved.schoolId, saved.adapterId, saved.scheduleId)) { "教务连接已改变，请重新选择" }
-            val app = context.applicationContext as CourseScheduleApp
-            require(targetId in app.repository.referencedScheduleIds()) { "该课表已不在列表中，请重新选择" }
+            val app = context.applicationContext
+            require(targetId in app.scheduleData.repository.referencedScheduleIds()) { "该课表已不在列表中，请重新选择" }
 
             val updated = checkNotNull(AutoRefreshScheduleStore.update(app) { it.withTargetSchedule(targetId) })
             AutoRefreshReviewStore.clear(app)
@@ -101,7 +101,7 @@ internal object AutoRefreshScheduleCoordinator {
             avatarPath = sameSchedule?.avatarPath,
             lastRefreshAt = sameSchedule?.lastRefreshAt ?: 0
         )
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext
         try {
             require(AutoRefreshLoginRoutes.isSessionPage(authenticatedUrl)) { "请先进入登录后的教务页面" }
             val target = snapshot(app, scheduleId)
@@ -144,7 +144,7 @@ internal object AutoRefreshScheduleCoordinator {
             if (!profile.canCheckInBackground) {
                 return@withLock AutoRefreshOutcome(false, profile.connection.label, profile)
             }
-            val app = context.applicationContext as CourseScheduleApp
+            val app = context.applicationContext
             try {
                 val target = snapshot(app, profile.scheduleId)
                 try {
@@ -185,11 +185,11 @@ internal object AutoRefreshScheduleCoordinator {
             require(pending.id == id) { "待核对内容已更新，请重新选择" }
             val profile = AutoRefreshScheduleStore.load(context)
             require(pending.belongsTo(profile)) { "教务绑定已改变，请重新检查" }
-            val app = context.applicationContext as CourseScheduleApp
+            val app = context.applicationContext
             val changing = useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged)
             val applied = try {
                 if (changing) {
-                    app.repository.applyReviewedRefresh(pending.scheduleId, pending.before, pending.timingKey,
+                    app.scheduleData.repository.applyReviewedRefresh(pending.scheduleId, pending.before, pending.timingKey,
                         mergeReviewedRefresh(pending.before, pending.differences, useIncoming),
                         pending.afterTerm.takeIf { useIncomingTerm && pending.termChanged }, pending.id)
                 } else false
@@ -215,7 +215,7 @@ internal object AutoRefreshScheduleCoordinator {
                         warnings += label
                     }
                 }
-                finish("通知") { NotificationScheduler.refreshToday(app, app.repository.activeSnapshot()) }
+                finish("通知") { NotificationScheduler.refreshToday(app, app.scheduleData.repository.activeSnapshot()) }
                 finish("桌面组件") { TodayCoursesWidgetProvider.refreshAll(app) }
                 finish("连接状态") {
                     AutoRefreshScheduleStore.update(context) {
@@ -238,7 +238,7 @@ internal object AutoRefreshScheduleCoordinator {
         val current = requireNotNull(AutoRefreshScheduleStore.load(context)) { "教务登录已退出，请重新打开" }
         require(current.bindingId != null && current.bindingId == saved.bindingId) { "教务绑定已改变，请重新打开" }
         require(current.scheduleId == saved.scheduleId) { "目标课表已切换，请重新打开教务页面" }
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext
         val message = stageReview(app, current, snapshot(app, current.scheduleId), draft, manual = true)
         AutoRefreshScheduleStore.update(app) { it.copy(lastRefreshAt = System.currentTimeMillis(), lastResult = message) }
         message
@@ -265,9 +265,9 @@ internal object AutoRefreshScheduleCoordinator {
         }
     }
 
-    private suspend fun snapshot(app: CourseScheduleApp, scheduleId: Int) =
+    private suspend fun snapshot(app: Context, scheduleId: Int) =
         try {
-            app.repository.scheduleSnapshot(scheduleId)
+            app.scheduleData.repository.scheduleSnapshot(scheduleId)
         } catch (_: IllegalArgumentException) {
             throw RefreshFailure("原目标课表已不在列表中，请重新选择", RefreshConnection.ScheduleMissing)
         }

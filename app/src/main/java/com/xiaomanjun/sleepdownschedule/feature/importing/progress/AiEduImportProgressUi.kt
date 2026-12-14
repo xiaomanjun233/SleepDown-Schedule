@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.progress
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedCoursesForPreview
 
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -173,7 +174,7 @@ open class AiEduImportProgressActivityHost : ComponentActivity() {
         enableEdgeToEdge()
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-        val app = application as CourseScheduleApp
+        val app = application.scheduleData
         displayedTaskId = intent.getStringExtra(AiImportTaskManager.EXTRA_TASK_ID)
         AiImportForegroundService.clearCompletion(this, displayedTaskId)
         setContent {

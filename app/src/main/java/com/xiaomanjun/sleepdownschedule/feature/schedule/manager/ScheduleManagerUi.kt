@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.manager
 
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
@@ -130,9 +132,9 @@ open class ScheduleManagerActivityHost : ComponentActivity() {
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
-            val app = application as CourseScheduleApp
+            val app = application
             val viewModel: ScheduleScreenViewModel = viewModel(
-                factory = ScheduleScreenViewModel.Factory(app, app.repository, app.applicationScope)
+                factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository, (app as ApplicationScopeOwner).applicationScope)
             )
             val state by viewModel.allSchedulesState.collectAsStateWithLifecycle()
             CourseScheduleTheme(config = state.config) {

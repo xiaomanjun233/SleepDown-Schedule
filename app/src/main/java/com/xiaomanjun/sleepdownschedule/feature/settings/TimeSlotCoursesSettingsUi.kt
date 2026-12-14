@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.os.Build
 import android.view.View
 import androidx.compose.foundation.background
@@ -48,7 +49,6 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
@@ -116,7 +116,7 @@ fun TimeSlotCourseManagementScreen(
     onExitInterceptionChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { (context.applicationContext as CourseScheduleApp).repository }
+    val repository = remember(context) { context.scheduleData.repository }
     val scope = rememberCoroutineScope()
     val config = settingsVisualConfig(state.config)
     val activity = context.timeSlotTransitionActivity()
@@ -286,7 +286,7 @@ fun TimeSlotCourseEditorScreen(
     onExitInterceptionChange: (Boolean) -> Unit, onSaveEnabledChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { (context.applicationContext as CourseScheduleApp).repository }
+    val repository = remember(context) { context.scheduleData.repository }
     val scope = rememberCoroutineScope()
     val original = remember(originalJson) { originalJson.takeIf(String::isNotEmpty)?.let { decodeTimeSlotCourses(it).single() } }
     val config = settingsVisualConfig(state.config)

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +43,6 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
@@ -92,7 +92,7 @@ fun PeriodSchemeManagementScreen(
     onExitInterceptionChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { (context.applicationContext as CourseScheduleApp).repository }
+    val repository = remember(context) { context.scheduleData.repository }
     val scope = rememberCoroutineScope()
     val scheduleId = state.config.id
     val config = settingsVisualConfig(state.config)

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
@@ -66,7 +67,7 @@ internal fun ScheduleConfigScreen(
     onOpenAdjustments: ((ScheduleConfigEntity) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { (context.applicationContext as CourseScheduleApp).repository }
+    val repository = remember(context) { context.scheduleData.repository }
     val scope = rememberCoroutineScope()
     val id = state.config.id
     val visualConfig = settingsVisualConfig(state.config)

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.coloros
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -7,7 +8,6 @@ import android.os.Bundle
 import android.util.Log
 import androidx.room.InvalidationTracker
 import com.xiaomanjun.sleepdownschedule.AppDatabase
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapper
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.MiuixTodayWidgetRenderer
@@ -109,7 +109,7 @@ object ColorOSCourseBridge {
         val context = applicationContext ?: return
         runCatching {
             val resolver = context.contentResolver
-            val snapshot = (context as CourseScheduleApp).repository.snapshot()
+            val snapshot = context.scheduleData.repository.snapshot()
             check(snapshot.loaded) { "Course snapshot is not ready" }
             val courseColor = courseColorResolver(context, snapshot)
             val zone = ZoneId.systemDefault()

@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
+import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.feature.importing.ManagedAiRemoteConfig
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.app.ui.*
@@ -53,14 +56,14 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
  * Database schema and repair details stay in the data layer; the Application only
  * controls process-scoped instances and Android lifecycle integration.
  */
-class CourseScheduleApp : Application() {
-    internal val draftReviser = AiDraftReviser(AgentImportRuntime::revise)
+class CourseScheduleApp : Application(), ScheduleDataOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
+    AiDraftReviser by AiDraftReviser(AgentImportRuntime::revise) {
 
     private val processExceptionHandler = CoroutineExceptionHandler { _, error ->
         Log.e("CourseScheduleApp", "Uncaught process background task failure", error)
     }
 
-    internal val applicationScope = CoroutineScope(
+    override val applicationScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + processExceptionHandler
     )
     private val globalSettingsSaveSignal = Channel<Unit>(Channel.CONFLATED)
@@ -247,9 +250,9 @@ class CourseScheduleApp : Application() {
         }
     }
 
-    val database: AppDatabase by lazy { createAppDatabase(this) }
-    val repository: ScheduleRepository by lazy { ScheduleRepository(database) }
-    val widgetAppearanceRepository: WidgetAppearanceRepository by lazy {
+    override val database: AppDatabase by lazy { createAppDatabase(this) }
+    override val repository: ScheduleRepository by lazy { ScheduleRepository(database) }
+    override val widgetAppearanceRepository: WidgetAppearanceRepository by lazy {
         WidgetAppearanceRepository(this, database)
     }
 

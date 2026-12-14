@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
@@ -119,7 +119,7 @@ fun AutoRefreshScheduleSettingsScreen(
     val authLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val saved = profile
     if (saved != null) {
-        val repository = (context.applicationContext as CourseScheduleApp).repository
+        val repository = context.scheduleData.repository
         val schedules by repository.scheduleProfiles.collectAsStateWithLifecycle(initialValue = null)
         val savedAdapter = ShiguangApiAdapterCatalog.find(
             adapters.orEmpty(), saved.schoolId, saved.adapterId, saved.adapterSource

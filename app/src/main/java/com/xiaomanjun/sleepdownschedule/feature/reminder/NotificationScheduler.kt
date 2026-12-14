@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.reminder
 
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
 import com.xiaomanjun.sleepdownschedule.core.identity.applyAppNotificationIcon
 import com.xiaomanjun.sleepdownschedule.core.identity.currentLiveUpdateIconResId
 import com.xiaomanjun.sleepdownschedule.core.identity.usesAppNotificationIcon
@@ -965,8 +967,8 @@ object NotificationScheduler {
 
     @SuppressLint("MissingPermission")
     fun refreshLiveUpdateIcon(context: Context) {
-        val app = context.applicationContext as CourseScheduleApp
-        app.applicationScope.launch(Dispatchers.IO) {
+        val app = context.applicationContext
+        (app as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) {
             synchronized(liveUpdatePostLock) {
                 val manager = app.getSystemService(NotificationManager::class.java)
                 if (manager == null || !manager.areNotificationsEnabled()) return@synchronized
@@ -1194,7 +1196,8 @@ object NotificationScheduler {
     }
 
     fun requestRefresh(context: Context, forceReschedule: Boolean = false, onComplete: () -> Unit = {}) {
-        val app = context.applicationContext as? CourseScheduleApp ?: run {
+        val app = context.applicationContext
+        if (app !is ApplicationScopeOwner || app !is ScheduleDataOwner) {
             onComplete()
             return
         }

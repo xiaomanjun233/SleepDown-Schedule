@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
+import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceVariant
 
 open class TodayTomorrowWidgetProviderHost : AppWidgetProvider() {
@@ -32,7 +32,7 @@ open class TodayTomorrowWidgetProviderHost : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as WidgetAppearanceOwner
         keepBroadcastAliveUntil(
             launchWidgetWork(context) {
                 appWidgetIds.forEach {

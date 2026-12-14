@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.history
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -70,7 +71,7 @@ open class AiImportHistoryDetailActivityHost : ComponentActivity() {
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         val entryId = intent.getStringExtra(EntryIdExtra).orEmpty()
-        val app = application as CourseScheduleApp
+        val app = application.scheduleData
         setContent {
             val state by app.repository.state.collectAsStateWithLifecycle(AppState())
             CourseScheduleTheme(config = state.config) {

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.text.format.Formatter
@@ -89,7 +90,7 @@ fun BackupRestoreSettingsScreen(
     onOpenWebDav: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val app = remember(context) { context.applicationContext as CourseScheduleApp }
+    val app = remember(context) { context.applicationContext }
     val scope = rememberCoroutineScope()
     val topPadding = detailContentTopPadding()
     val documentExport = remember(app) { BackupDocumentExport(File(app.cacheDir, "backup_exports")) }
@@ -216,7 +217,7 @@ fun BackupRestoreSettingsScreen(
                                     var pickerOpened = false
                                     try {
                                         withContext(Dispatchers.IO) {
-                                            val archive = BackupExportService(app, app.database).export()
+                                            val archive = BackupExportService(app, app.scheduleData.database).export()
                                             prepared = documentExport.prepare(archive)
                                         }
                                         Log.i("SleepDownBackup", "Local export prepared and validated")
@@ -282,7 +283,7 @@ fun BackupRestorePreviewScreen(
     source: Uri
 ) {
     val context = LocalContext.current
-    val app = remember(context) { context.applicationContext as CourseScheduleApp }
+    val app = remember(context) { context.applicationContext }
     val scope = rememberCoroutineScope()
     val topPadding = detailContentTopPadding()
     var busyLabel by remember(source) { mutableStateOf<String?>("正在检查备份文件…") }
@@ -313,7 +314,7 @@ fun BackupRestorePreviewScreen(
                     app.packageName
                 )
                 val operationId = newBackupRestoreOperationId()
-                val restoreService = BackupRestoreService(app, app.database)
+                val restoreService = BackupRestoreService(app, app.scheduleData.database)
                 val existing = restoreService.readTargetSnapshot()
                 val plan = BackupImportPlanBuilder.build(archive, operationId, existing)
                 BackupRestorePreviewState(
@@ -347,7 +348,7 @@ fun BackupRestorePreviewScreen(
             try {
                 // Read the latest target again immediately before Replace, because data may have
                 // changed after this preview was created.
-                val result = BackupRestoreService(app, app.database).restore(
+                val result = BackupRestoreService(app, app.scheduleData.database).restore(
                     archive = previewState.archive,
                     operationId = previewState.operationId,
                     replaceConfirmed = true

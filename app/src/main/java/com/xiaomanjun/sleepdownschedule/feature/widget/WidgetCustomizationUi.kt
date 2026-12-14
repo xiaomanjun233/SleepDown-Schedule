@@ -157,7 +157,7 @@ fun WidgetCustomizationScreen(
         )
     }
     val scope = rememberCoroutineScope()
-    val app = context.applicationContext as CourseScheduleApp
+    val app = context.applicationContext as WidgetAppearanceOwner
     val repository = app.widgetAppearanceRepository
     val manager = remember(context) { AppWidgetManager.getInstance(context) }
     val latestEditorVisibilityChange = rememberUpdatedState(onEditorVisibilityChange)

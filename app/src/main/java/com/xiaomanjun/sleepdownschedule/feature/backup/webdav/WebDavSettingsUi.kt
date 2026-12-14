@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup.webdav
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
@@ -27,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
@@ -53,7 +53,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 @Composable
 internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPreview: (Uri) -> Unit) {
     val context = LocalContext.current
-    val app = context.applicationContext as CourseScheduleApp
+    val app = context.applicationContext
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -125,7 +125,7 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
         runTask("正在生成并上传备份…") { client ->
             val temporary = withContext(Dispatchers.IO) { File.createTempFile("webdav-upload-", ".sleepdown", context.cacheDir) }
             try {
-                val archive = BackupExportService(app, app.database).export()
+                val archive = BackupExportService(app, app.scheduleData.database).export()
                 withContext(Dispatchers.IO) { temporary.writeVerifiedBackup(archive) }
                 currentCoroutineContext().ensureActive()
                 val uploadedEtag = client.upload(temporary, name, overwrite = existing != null, etag = existing?.etag)

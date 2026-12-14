@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
+import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceOwner
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -16,7 +17,6 @@ import android.view.View
 import android.widget.RemoteViews
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
@@ -72,7 +72,7 @@ internal object TodayTomorrowWidgetRenderer {
         ids: IntArray
     ) {
         if (ids.isEmpty()) return
-        val app = context.applicationContext as CourseScheduleApp
+        val app = context.applicationContext as WidgetAppearanceOwner
         val state = refresh.snapshot()
         ids.forEach { id ->
             val type = WidgetAppearanceVariant.TODAY_TOMORROW
