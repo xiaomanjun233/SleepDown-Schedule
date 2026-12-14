@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -14,7 +13,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.LocalCouiMaterialEnabled
-import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
@@ -29,10 +27,9 @@ internal fun ProvideVisualEffects(content: @Composable () -> Unit) {
     val preferences = remember(context) { VisualEffectsPreferences.get(context) }
     val selected by preferences.mode.collectAsStateWithLifecycle()
     val personalizedAccentEnabled by preferences.personalizedAccentEnabled.collectAsStateWithLifecycle()
-    val couiKitAvailable = Build.VERSION.SDK_INT >= 34
+    val couiKitAvailable = VisualEffectMode.supportsGlow(Build.VERSION.SDK_INT)
     // Old systems render the Compose edition without changing the saved selection.
-    val effective = if (couiKitAvailable) selected else VisualEffectMode.LiquidGlass
-    SideEffect { AppMaterialPreferences.syncVisualEffectMode(effective) }
+    val effective = selected.effectiveOn(Build.VERSION.SDK_INT)
     val state = remember(selected, effective, couiKitAvailable, preferences) {
         VisualEffectsState(
             selectedMode = selected,

@@ -68,6 +68,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsSearch
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.home.CouiHomeDock
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
+import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchClip
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
@@ -114,12 +116,6 @@ private val FirstLaunchHomeRevealSamples = listOf(0.02f, 0.14f, 0.36f, 0.68f, 0.
 // EduSearch + SettingsSearch each run 1 full open/close cycle -> 2 total cycles of Coui SearchBar.
 internal const val FirstLaunchSearchCycleCount = 1
 
-private enum class RehearsalTab(val dockIndex: Int) {
-    Day(0),
-    Week(1),
-    Settings(2),
-}
-
 // Representative guided steps covering every distinct shader/control family (features, cards/switches, tabs/search).
 private val FirstLaunchGuidedSteps = listOf(
     OnboardingStep.Features,
@@ -129,18 +125,18 @@ private val FirstLaunchGuidedSteps = listOf(
 
 // Covers every unique screen & transition with 2 hits per pair (1 settled + 1 fast mid-spring bounce)
 // to warm both GPU shaders and Launch-1 ART Baseline JIT without timing out before SettingsSearch.
-private val FirstLaunchTabSteps: List<Pair<RehearsalTab, Boolean>> = listOf(
-    RehearsalTab.Day to true,
-    RehearsalTab.Settings to true,
-    RehearsalTab.Day to true,
-    RehearsalTab.Settings to false,
-    RehearsalTab.Day to false,
-    RehearsalTab.Week to true,
-    RehearsalTab.Day to false,
-    RehearsalTab.Week to false,
-    RehearsalTab.Settings to true,
-    RehearsalTab.Week to false,
-    RehearsalTab.Settings to true,
+private val FirstLaunchTabSteps: List<Pair<HomeDockTab, Boolean>> = listOf(
+    HomeDockTab.Day to true,
+    HomeDockTab.Settings to true,
+    HomeDockTab.Day to true,
+    HomeDockTab.Settings to false,
+    HomeDockTab.Day to false,
+    HomeDockTab.Week to true,
+    HomeDockTab.Day to false,
+    HomeDockTab.Week to false,
+    HomeDockTab.Settings to true,
+    HomeDockTab.Week to false,
+    HomeDockTab.Settings to true,
 )
 
 internal class FirstLaunchGuideRehearsal(val pagerState: PagerState) {
@@ -175,17 +171,18 @@ internal fun FirstLaunchPreparation(
     var showReady by remember { mutableStateOf(false) }
     val readyTransition = updateTransition(showReady, label = "first-launch-guide-shell")
     var readyFinished by remember { mutableStateOf(false) }
-    var dockSelection by remember { mutableStateOf<RehearsalTab?>(null) }
-    var renderedTab by remember { mutableStateOf<RehearsalTab?>(null) }
+    var dockSelection by remember { mutableStateOf<HomeDockTab?>(null) }
+    var renderedTab by remember { mutableStateOf<HomeDockTab?>(null) }
     var homeMode by remember { mutableStateOf(HomeMode.Day) }
     var displayWeek by remember { mutableIntStateOf(1) }
     var settledWeek by remember { mutableIntStateOf(1) }
     val rootMotion = rememberHomeSwitchMotion(
-        dockSelection == RehearsalTab.Settings, "first-launch-home-settings",
+        dockSelection == HomeDockTab.Settings, "first-launch-home-settings",
     )
     val modeMotion = rememberHomeSwitchMotion(homeMode == HomeMode.Week, "first-launch-day-week")
     var attachmentSettled by remember { mutableStateOf<Boolean?>(null) }
-    var dockAvailable by remember { mutableStateOf(true) }
+    val phoneDock = !rememberHomeAdaptiveMetrics().isLargeScreen && LocalVisualEffects.current.usesCouiDock
+    var dockAvailable by remember(phoneDock) { mutableStateOf(phoneDock) }
     var settingsSearchExpanded by remember { mutableStateOf(false) }
     val settingsSearchState = rememberCouiSearchBarState(settingsSearchExpanded)
     val rehearsalRevealLayer = rememberGraphicsLayer()
@@ -194,7 +191,7 @@ internal fun FirstLaunchPreparation(
     var homeRevealPreviewProgress by remember { mutableStateOf<Float?>(null) }
     val screenCornerPx = deviceScreenCornerRadiusPx()
 
-    LaunchedEffect(view, stamp) {
+    LaunchedEffect(view, stamp, phoneDock) {
         if (!view.isHardwareAccelerated) {
             reportFinished(false)
             return@LaunchedEffect
@@ -272,12 +269,12 @@ internal fun FirstLaunchPreparation(
             reportFinalPhase()
 
             if (Build.VERSION.SDK_INT >= 34) {
-                suspend fun drawTab(selection: RehearsalTab, settle: Boolean = true): Boolean {
-                    val settingsSelected = selection == RehearsalTab.Settings
-                    if ((dockSelection == RehearsalTab.Settings) != settingsSelected || dockSelection == null) {
+                suspend fun drawTab(selection: HomeDockTab, settle: Boolean = true): Boolean {
+                    val settingsSelected = selection == HomeDockTab.Settings
+                    if ((dockSelection == HomeDockTab.Settings) != settingsSelected || dockSelection == null) {
                         attachmentSettled = null
                     }
-                    if (!settingsSelected) homeMode = if (selection == RehearsalTab.Day) HomeMode.Day else HomeMode.Week
+                    if (!settingsSelected) homeMode = if (selection == HomeDockTab.Day) HomeMode.Day else HomeMode.Week
                     dockSelection = selection
                     if (!settle) return awaitMotionSample { renderedTab == selection }
                     return awaitDraw {
@@ -295,7 +292,7 @@ internal fun FirstLaunchPreparation(
                         val (tab, settle) = step
                         val previous = dockSelection
                         val changesAttachment =
-                            previous != null && (previous == RehearsalTab.Settings) != (tab == RehearsalTab.Settings)
+                            previous != null && (previous == HomeDockTab.Settings) != (tab == HomeDockTab.Settings)
                         if (!drawTab(tab, settle = settle)) return false
                         if (index > 0) {
                             Trace.setCounter("SleepDown.Onboarding.PreviewHomeSwitch", ++tabSwitches)
@@ -303,7 +300,7 @@ internal fun FirstLaunchPreparation(
                                 Trace.setCounter("SleepDown.Onboarding.PreviewDockSwitch", ++dockSwitches)
                             }
                         }
-                        if (!weeksRehearsed && tab == RehearsalTab.Week && settle) {
+                        if (!weeksRehearsed && tab == HomeDockTab.Week && settle) {
                             displayWeek = 2
                             complete = awaitDraw { settledWeek == 2 } && complete
                             weeksRehearsed = true
@@ -314,8 +311,8 @@ internal fun FirstLaunchPreparation(
                 val tabsPrepared = rehearseTabs()
                 if (tabsPrepared && dockAvailable) CouiShaderWarmup.recordDockPreparation(context)
                 complete = tabsPrepared && complete
-                if (dockSelection != RehearsalTab.Settings) {
-                    complete = drawTab(RehearsalTab.Settings) && complete
+                if (dockSelection != HomeDockTab.Settings) {
+                    complete = drawTab(HomeDockTab.Settings) && complete
                 }
                 complete = rehearseSearch(
                     state = { settingsSearchState },
@@ -325,7 +322,7 @@ internal fun FirstLaunchPreparation(
 
                 // Rehearse the exact inline capsule-to-Home card morph and 1:1 handoff behind the
                 // opaque welcome backdrop so Launch 1's final entry has warm Vulkan & JIT pipelines.
-                if (drawTab(RehearsalTab.Day, settle = true)) {
+                if (drawTab(HomeDockTab.Day, settle = true)) {
                     recordHomeRevealLayer = true
                     val layerCaptured = awaitDraw { rehearsalRevealLayerReady }
                     if (layerCaptured) {
@@ -444,8 +441,8 @@ internal fun FirstLaunchPreparation(
                             RehearseSettingsSearch(config, settingsSearchExpanded, settingsSearchState)
                         }
                     }
-                    if (!CouiHomeDock(
-                            selectedIndex = selection.dockIndex,
+                    if (phoneDock && !CouiHomeDock(
+                            selectedIndex = selection.ordinal,
                             dark = dark,
                             dockDark = dark,
                             dockForeground = null,

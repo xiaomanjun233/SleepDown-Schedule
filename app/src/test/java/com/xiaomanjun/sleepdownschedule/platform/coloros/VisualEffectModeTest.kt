@@ -8,6 +8,14 @@ import org.junit.Test
 
 class VisualEffectModeTest {
     @Test
+    fun effectiveStylePreservesSelectionAndUsesTheSamePlatformBoundary() {
+        val glow = VisualEffectMode.ColorOsGlow
+        assertEquals(VisualEffectMode.LiquidGlass, glow.effectiveOn(33))
+        assertEquals(glow, glow.effectiveOn(34))
+        assertEquals(VisualEffectMode.LiquidGlass, VisualEffectMode.LiquidGlass.effectiveOn(35))
+    }
+
+    @Test
     fun missingPreferenceDefaultsToGlowWhileSavedValuesStay() {
         assertEquals(VisualEffectMode.ColorOsGlow, VisualEffectMode.fromId(null))
         assertEquals(VisualEffectMode.ColorOsGlow, VisualEffectMode.fromId("unknown"))

@@ -77,7 +77,7 @@ internal fun ParallelHomeDock(
     modifier: Modifier = Modifier,
     onPlusPositioned: (Rect) -> Unit = {}
 ) {
-    val homeSelected = selectedIndex < 2
+    val homeSelected = HomeDockTab.entries[selectedIndex].showsImport
     val adaptiveGlass = LocalAdaptiveGlass.current
     val light = if (homeSelected) adaptiveGlass.lightGlass else !appUsesDarkTheme(config)
     val ink by animateColorAsState(

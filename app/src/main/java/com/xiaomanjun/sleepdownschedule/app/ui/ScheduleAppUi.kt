@@ -233,6 +233,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeBackgroundBlurLayer
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeBackgroundZoomLayer
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeJumpWeekDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebar
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
@@ -2200,11 +2201,12 @@ fun CourseScheduleAppUi(
     // Keep callback identity independent of overlay state. The latest guards and navigation
     // inputs are read only when the user acts, not while a shortcut animates its background.
     val currentDockSelect = rememberUpdatedState<(Int) -> Unit> { index ->
-        if (index == 2) {
+        val tab = HomeDockTab.entries[index]
+        if (tab == HomeDockTab.Settings) {
             sidebarPage = HomeSidebarDestination.Settings
             screen = Screen.Config
         } else requestSettingsExit {
-            homeMode = if (index == 0) HomeMode.Day else HomeMode.Week
+            homeMode = if (tab == HomeDockTab.Day) HomeMode.Day else HomeMode.Week
             screen = Screen.Home
         }
     }
@@ -2788,7 +2790,11 @@ fun CourseScheduleAppUi(
         val couiDockEnabled =
             com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiDock && dockVisible
         val dockUnderlay = if (couiDockEnabled) rememberDockUnderlay() else null
-        val dockSelectedIndex = if (screen is Screen.Config) 2 else if (homeMode == HomeMode.Day) 0 else 1
+        val dockSelectedIndex = when {
+            screen is Screen.Config -> HomeDockTab.Settings
+            homeMode == HomeMode.Day -> HomeDockTab.Day
+            else -> HomeDockTab.Week
+        }.ordinal
         val dockConfig = if (screen is Screen.Home) visualState.config else state.config
         val dockDark = if (screen is Screen.Home) homeChromeDark else appUsesDarkTheme(state.config)
         val dockForeground = if (screen is Screen.Home) homeChromeForeground else null

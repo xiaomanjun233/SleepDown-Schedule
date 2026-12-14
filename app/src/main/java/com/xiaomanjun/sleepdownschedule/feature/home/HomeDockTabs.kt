@@ -21,6 +21,13 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 
+/** Both materials and the onboarding rehearsal use this navigation order. */
+internal enum class HomeDockTab(val icon: Int, val label: String, val showsImport: Boolean) {
+    Day(R.drawable.ic_day_view, "今日", true),
+    Week(R.drawable.ic_week_view, "课程表", true),
+    Settings(R.drawable.ic_settings, "设置", false)
+}
+
 /** Shared 3-tab phone Dock cells and liquid glass material. */
 @Composable
 internal fun HomeDockTabs(
@@ -32,16 +39,12 @@ internal fun HomeDockTabs(
     containerSurfaceEnabled: Boolean = true,
     onSelect: (Int) -> Unit
 ) {
-    val tabs = listOf(
-        R.drawable.ic_day_view to "今日",
-        R.drawable.ic_week_view to "课程表",
-        R.drawable.ic_settings to "设置"
-    )
+    val tabs = HomeDockTab.entries
     if (backdrop == null) {
         GlassPill(backdrop = null, config = config, modifier = modifier) {
             Row(Modifier.height(54.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                tabs.forEachIndexed { index, (icon, label) ->
-                    DockItem(selectedIndex == index, null, config, icon, label) { onSelect(index) }
+                tabs.forEachIndexed { index, tab ->
+                    DockItem(selectedIndex == index, null, config, tab.icon, tab.label) { onSelect(index) }
                 }
             }
         }
@@ -61,9 +64,9 @@ internal fun HomeDockTabs(
         lightContainerColor = HomeLightGlassSurfaceColor, lightAccentColor = HomeLightGlassSelectedAccentColor,
         useOfficialGlassParameters = true, containerSurfaceEnabled = containerSurfaceEnabled
     ) {
-        tabs.forEachIndexed { index, (icon, label) ->
+        tabs.forEachIndexed { index, tab ->
             LiquidBottomTab(onClick = { onSelect(index) }) {
-                DockTabContent(icon, label, if (icon == R.drawable.ic_settings) 24.dp else 23.dp,
+                DockTabContent(tab.icon, tab.label, if (tab == HomeDockTab.Settings) 24.dp else 23.dp,
                     selected = selectedIndex == index)
             }
         }

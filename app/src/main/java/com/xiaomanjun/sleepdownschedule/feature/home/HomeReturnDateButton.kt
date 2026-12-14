@@ -115,7 +115,9 @@ internal fun HomeReturnDateButton(
     val neutral = if (dark) Color(0xFF1E1E1E) else Color(0xFFFAFAFA)
     var root by remember { mutableStateOf(Rect.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { root = it.boundsInRoot() }) {
-        val source = plusBounds().takeUnless { !hasPhoneDock || it.isEmpty }?.translate(-root.topLeft)
+        val source = if (hasPhoneDock && (visible || mounted)) {
+            plusBounds().takeUnless { it.isEmpty }?.translate(-root.topLeft)
+        } else null
         val ready = !root.isEmpty && (!hasPhoneDock || source != null)
         val animation = if (glowDock && source != null) dockSpring else HomeDockSplitSpec
         LaunchedEffect(visible, ready, animation) {

@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -59,6 +56,13 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionSourceView
 import com.xiaomanjun.sleepdownschedule.transition.captureTransitionPress
 import com.xiaomanjun.sleepdownschedule.core.ui.material.rememberGlowDockAccent
+
+private class DockSourceCrop {
+    var width = 0
+    fun left(direction: LayoutDirection, initialWidth: Int, buttonWidth: Int): Float =
+        if (direction == LayoutDirection.Rtl) 0f
+        else ((width.takeIf { it > 0 } ?: initialWidth) - buttonWidth).coerceAtLeast(0).toFloat()
+}
 
 /**
  * 独立的 COUI 导航胶囊 + FAB。两个主体共享采样、材质、阴影和融球链路；
@@ -140,19 +144,25 @@ internal fun CouiHomeDock(
         ).let { base -> base.copy(material = com.itos.coui.floatingactionbutton.CouiFabDefaults.translucentMaterial(
             selectedColor, effectiveDark, base.material.extension)) }
     }
-    val dayIcon = requireNotNull(homeActionIcon(R.drawable.ic_day_view))
-    val weekIcon = requireNotNull(homeActionIcon(R.drawable.ic_week_view, selected = false))
-    val selectedWeekIcon = requireNotNull(homeActionIcon(R.drawable.ic_week_view, selected = true))
-    val settingsIcon = requireNotNull(homeActionIcon(R.drawable.ic_settings, selected = false))
-    val selectedSettingsIcon = requireNotNull(homeActionIcon(R.drawable.ic_settings, selected = true))
+    val day = HomeDockTab.Day
+    val week = HomeDockTab.Week
+    val settings = HomeDockTab.Settings
+    val dayIcon = requireNotNull(homeActionIcon(day.icon))
+    val weekIcon = requireNotNull(homeActionIcon(week.icon, selected = false))
+    val selectedWeekIcon = requireNotNull(homeActionIcon(week.icon, selected = true))
+    val settingsIcon = requireNotNull(homeActionIcon(settings.icon, selected = false))
+    val selectedSettingsIcon = requireNotNull(homeActionIcon(settings.icon, selected = true))
     val items = remember(dayIcon, weekIcon, selectedWeekIcon, settingsIcon, selectedSettingsIcon) {
-        listOf(
-            CouiDockItem("今日", dayIcon),
-            CouiDockItem("课程表", weekIcon, selectedIcon = selectedWeekIcon),
-            CouiDockItem("设置", settingsIcon, selectedIcon = selectedSettingsIcon),
-        )
+        HomeDockTab.entries.map { tab ->
+            when (tab) {
+                HomeDockTab.Day -> CouiDockItem(tab.label, dayIcon)
+                HomeDockTab.Week -> CouiDockItem(tab.label, weekIcon, selectedIcon = selectedWeekIcon)
+                HomeDockTab.Settings -> CouiDockItem(tab.label, settingsIcon, selectedIcon = selectedSettingsIcon)
+            }
+        }
     }
-    val plusVisible = selectedIndex < 2
+    val selection = selectedIndex.coerceIn(items.indices)
+    val plusVisible = HomeDockTab.entries[selection].showsImport
     val plusEnabled = plusVisible && !buttonHidden
     val systemBottom = WindowInsets.navigationBarsIgnoringVisibility.getBottom(density)
     val bottomInset = with(density) { systemBottom.toDp() }
@@ -172,13 +182,11 @@ internal fun CouiHomeDock(
             CouiDockDefaults.menuWidth,
             (available - CouiDockDefaults.plusSlot).coerceAtLeast(120.dp),
         )
-        var dockBarWidthPx by remember { mutableIntStateOf(0) }
+        // Width belongs to layout. Feeding each spring sample back into composition also
+        // makes AndroidView.update overwrite the crop already measured for that frame.
+        val crop = remember(plusView) { DockSourceCrop() }
         val plusWidthPx = with(density) { CouiDockDefaults.plusSize.roundToPx() }
-        val expectedCropLeft = if (layoutDirection == LayoutDirection.Ltr) {
-            val totalWidth = if (dockBarWidthPx > 0) dockBarWidthPx
-                else with(density) { (dockWidth + CouiDockDefaults.plusSlot).roundToPx() }
-            (totalWidth - plusWidthPx).coerceAtLeast(0).toFloat()
-        } else 0f
+        val initialWidthPx = with(density) { (dockWidth + CouiDockDefaults.plusSlot).roundToPx() }
         Box(Modifier.align(Alignment.BottomCenter)
             .padding(bottom = bottomInset + 8.dp)
             .graphicsLayer { translationY = imeCompensation.toFloat() }) {
@@ -190,21 +198,17 @@ internal fun CouiHomeDock(
                     modifier = Modifier.align(Alignment.CenterEnd).size(CouiDockDefaults.plusSize),
                     update = {
                         it.updatePresentation(density, layoutDirection, render = plusVisible && !buttonHidden)
-                        it.updateCrop(expectedCropLeft)
+                        it.updateCrop(crop.left(layoutDirection, initialWidthPx, plusWidthPx))
                     },
                 )
             }
             CouiDockBar(
                 modifier = Modifier
                     .onSizeChanged { barSize ->
-                        dockBarWidthPx = barSize.width
-                        val button = plusView?.takeIf { plusVisible }
-                        if (button != null) {
-                            val buttonWidth = button.width.takeIf { it > 0 } ?: plusWidthPx
-                            val left = if (layoutDirection == LayoutDirection.Ltr) {
-                                (barSize.width - buttonWidth).coerceAtLeast(0).toFloat()
-                            } else 0f
-                            button.updateCrop(left)
+                        crop.width = barSize.width
+                        if (plusVisible && plusView != null) {
+                            plusView.updateCrop(crop.left(layoutDirection, initialWidthPx,
+                                plusView.width.takeIf { it > 0 } ?: plusWidthPx))
                         }
                     }
                     .drawWithContent {
@@ -234,7 +238,7 @@ internal fun CouiHomeDock(
                 backdrop = backdrop,
                 renderer = renderer,
                 items = items,
-                selectedIndex = selectedIndex.coerceIn(0, 2),
+                selectedIndex = selection,
                 style = dockStyle,
                 plusStyle = plusStyle,
                 plusVisible = plusVisible,
