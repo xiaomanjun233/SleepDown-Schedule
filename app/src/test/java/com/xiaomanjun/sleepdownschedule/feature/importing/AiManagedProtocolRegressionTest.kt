@@ -65,10 +65,10 @@ class AiManagedProtocolRegressionTest {
         assertEquals("https://gateway.example/endpoint", c.resolveRequestEndpoint())
     }
 
-    @Test fun thinkingImportAndPatchUseAutoForBothProtocols() {
+    @Test fun thinkingImportAndScriptUseAutoForBothProtocols() {
         for (endpoint in listOf(AiEndpointStyle.CHAT_COMPLETIONS, AiEndpointStyle.RESPONSES)) {
             val c = config(AiProviderPresets.deepSeek.id).copy(endpointStyle = endpoint)
-            for (tool in listOf(ScheduleImportToolName, SchedulePatchToolName)) {
+            for (tool in listOf(ScheduleImportToolName, "RUN_SCRIPT")) {
                 assertEquals(if (endpoint == AiEndpointStyle.CHAT_COMPLETIONS) null else JsonPrimitive("auto"), scheduleToolChoice(c, tool))
                 val forced = scheduleToolChoice(c.copy(reasoningEffort = AiReasoningEffort.NONE), tool)!!.jsonObject
                 assertEquals(JsonPrimitive("function"), forced["type"])

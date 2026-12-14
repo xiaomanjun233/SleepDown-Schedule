@@ -8,22 +8,15 @@ import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.File
-import java.net.URL
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 import com.xiaomanjun.sleepdownschedule.core.ai.normalizeAiImportMimeType
 
@@ -194,93 +187,6 @@ internal class OpenAiCompatibleChatProvider : AiScheduleImportProvider {
             result
         }
     }
-
-    fun reviseSchedule(
-        config: AiProviderConfig,
-        request: String,
-        history: AiEduImportProgress,
-        networkContext: AiImportNetworkContext
-    ): AiProviderTextResult {
-        val initialMessages = buildJsonArray {
-            scheduleParserSystemMessage()
-            add(buildJsonObject {
-                put("role", JsonPrimitive("user"))
-                put("content", JsonPrimitive(request))
-            })
-        }
-        val firstBody = buildJsonObject {
-            put("model", JsonPrimitive(config.model))
-            put("messages", initialMessages)
-            put("tools", JsonArray(listOf(readOriginalSourceChatTool(), schedulePatchChatTool())))
-            if (config.providerId != AiProviderPresets.deepSeek.id || config.reasoningEffort == AiReasoningEffort.NONE) {
-                put("tool_choice", JsonPrimitive("auto"))
-            }
-            putChatSamplingAndReasoning(config)
-            putChatOutputBudget(config)
-        }
-        val firstResponse = postJson(
-            config.resolveRequestEndpoint(),
-            config.apiKey,
-            firstBody.toString(),
-            config.authType,
-            config.providerId,
-            networkContext
-        )
-        parseSchedulePatchToolResult(firstResponse)?.let { return it }
-        val root = Json.parseToJsonElement(firstResponse).jsonObject
-        val assistantMessage = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject
-            ?.get("message")?.jsonObject
-            ?: throw AiServiceResponseException("模型未返回可识别的工具调用", firstResponse)
-        val readCall = assistantMessage["tool_calls"]?.jsonArray
-            ?.mapNotNull { it as? JsonObject }
-            ?.firstOrNull {
-                it["function"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull == ReadOriginalSourceToolName
-            }
-            ?: throw AiServiceResponseException("模型未提交课表，也未请求读取原始材料", firstResponse)
-        val callId = readCall["id"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val sourceContent = revisionSourceChatContent(history)
-        val secondMessages = buildJsonArray {
-            initialMessages.forEach(::add)
-            add(assistantMessage)
-            add(buildJsonObject {
-                put("role", JsonPrimitive("tool"))
-                put("tool_call_id", JsonPrimitive(callId))
-                put("content", JsonPrimitive("原始导入材料已加载，请结合随后提供的内容复核。"))
-            })
-            add(buildJsonObject {
-                put("role", JsonPrimitive("user"))
-                put("content", sourceContent)
-            })
-        }
-        val secondBody = buildJsonObject {
-            put("model", JsonPrimitive(config.model))
-            put("messages", secondMessages)
-            put("tools", JsonArray(listOf(schedulePatchChatTool())))
-            scheduleToolChoice(config, SchedulePatchToolName)?.let { put("tool_choice", it) }
-            putChatSamplingAndReasoning(config)
-            putChatOutputBudget(config)
-        }
-        val secondResponse = postJson(
-            config.resolveRequestEndpoint(),
-            config.apiKey,
-            secondBody.toString(),
-            config.authType,
-            config.providerId,
-            networkContext
-        )
-        return parseSchedulePatchToolResult(secondResponse)
-            ?: throw AiServiceResponseException("模型读取原始材料后未提交课表", secondResponse)
-    }
-
-    private fun revisionSourceChatContent(history: AiEduImportProgress): JsonElement =
-        if (history.screenshotPreviews.isEmpty()) {
-            JsonPrimitive(buildAiOriginalSourceContext(history))
-        } else {
-            buildJsonArray {
-                addTextPart(buildAiOriginalSourceContext(history))
-                history.screenshotPreviews.forEach { addImagePart(it.dataUrl) }
-            }
-        }
 
     private fun JsonArrayBuilder.addTextPart(text: String) {
         add(buildJsonObject {
@@ -455,94 +361,6 @@ internal class OpenAiResponsesProvider : AiScheduleImportProvider {
         }
         return requestScheduleImport(config, body, networkContext)
     }
-
-    fun reviseSchedule(
-        config: AiProviderConfig,
-        request: String,
-        history: AiEduImportProgress,
-        networkContext: AiImportNetworkContext
-    ): AiProviderTextResult {
-        val initialInput = buildJsonObject {
-            put("role", JsonPrimitive("user"))
-            put("content", buildJsonArray {
-                add(buildJsonObject {
-                    put("type", JsonPrimitive("input_text"))
-                    put("text", JsonPrimitive(request))
-                })
-            })
-        }
-        val firstBody = buildJsonObject {
-            put("model", JsonPrimitive(config.model))
-            put("store", JsonPrimitive(false))
-            put("input", JsonArray(listOf(initialInput)))
-            putResponsesReasoning(config)
-            putResponsesOutputBudget(config)
-            put("tools", JsonArray(listOf(readOriginalSourceResponsesTool(), schedulePatchResponsesTool())))
-            put("tool_choice", JsonPrimitive("auto"))
-        }
-        val firstResponse = postJson(
-            config.resolveRequestEndpoint(),
-            config.apiKey,
-            firstBody.toString(),
-            config.authType,
-            config.providerId,
-            networkContext
-        )
-        parseSchedulePatchToolResult(firstResponse)?.let { return it }
-        val root = Json.parseToJsonElement(firstResponse).jsonObject
-        val outputItems = root["output"]?.jsonArray?.mapNotNull { it as? JsonObject }.orEmpty()
-        val readCall = outputItems.firstOrNull {
-            it["type"]?.jsonPrimitive?.contentOrNull == "function_call" &&
-                it["name"]?.jsonPrimitive?.contentOrNull == ReadOriginalSourceToolName
-        } ?: throw AiServiceResponseException("模型未提交课表，也未请求读取原始材料", firstResponse)
-        val callId = readCall["call_id"]?.jsonPrimitive?.contentOrNull
-            ?: readCall["id"]?.jsonPrimitive?.contentOrNull
-            ?: throw AiServiceResponseException("读取原始材料的工具调用缺少 call_id", firstResponse)
-        val sourceInput = buildJsonObject {
-            put("role", JsonPrimitive("user"))
-            put("content", buildJsonArray {
-                add(buildJsonObject {
-                    put("type", JsonPrimitive("input_text"))
-                    put("text", JsonPrimitive(buildAiOriginalSourceContext(history)))
-                })
-                history.screenshotPreviews.forEach { image ->
-                    add(buildJsonObject {
-                        put("type", JsonPrimitive("input_image"))
-                        put("image_url", JsonPrimitive(image.dataUrl))
-                    })
-                }
-            })
-        }
-        val secondInput = buildJsonArray {
-            add(initialInput)
-            outputItems.forEach(::add)
-            add(buildJsonObject {
-                put("type", JsonPrimitive("function_call_output"))
-                put("call_id", JsonPrimitive(callId))
-                put("output", JsonPrimitive("原始导入材料已加载，请结合随后提供的内容复核。"))
-            })
-            add(sourceInput)
-        }
-        val secondBody = buildJsonObject {
-            put("model", JsonPrimitive(config.model))
-            put("store", JsonPrimitive(false))
-            put("input", secondInput)
-            putResponsesReasoning(config)
-            putResponsesOutputBudget(config)
-            put("tools", JsonArray(listOf(schedulePatchResponsesTool())))
-            scheduleToolChoice(config, SchedulePatchToolName)?.let { put("tool_choice", it) }
-        }
-        val secondResponse = postJson(
-            config.resolveRequestEndpoint(),
-            config.apiKey,
-            secondBody.toString(),
-            config.authType,
-            config.providerId,
-            networkContext
-        )
-        return parseSchedulePatchToolResult(secondResponse)
-            ?: throw AiServiceResponseException("模型读取原始材料后未提交课表", secondResponse)
-    }
 }
 
 internal fun JsonObjectBuilder.putResponsesReasoning(config: AiProviderConfig) {
@@ -640,4 +458,3 @@ suspend fun loadAiImportFile(context: Context, uri: Uri): Result<AiImportFile> =
 private fun AiImportFile.toDataUrl(): String {
     return "data:$mimeType;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
 }
-

@@ -8,16 +8,9 @@ import android.content.Context
 import android.os.Process
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -506,108 +499,3 @@ internal fun AiImportSettings.toProviderConfig(): AiProviderConfig {
             profile.managedReasoningOptions != null
     )
 }
-
-/**
- * Debug-only Chat/Responses A/B override for the background-disconnect investigation.
- * Forces the effective endpoint style for the same provider/model/key/input so the two
- * transports can be compared on device. MUST be removed (and reset to null) after the
- * verification round; it is intentionally not surfaced in any user-facing setting.
- */
-
-private fun applyAiSchedulePatch(base: ImportDraft, patchText: String): ImportDraft {
-    val root = Json.parseToJsonElement(patchText).jsonObject
-    val operations = root["operations"]?.jsonArray ?: error("PATCH_SCHEDULE 缺少 operations")
-    var courses = base.courses.toMutableList()
-    var periods = base.periods.toMutableList()
-    var totalWeeks = base.config.totalWeeks
-    fun courseAt(index: Int): CourseEntity = courses.getOrNull(index - 1)
-        ?: error("PATCH_SCHEDULE 引用了不存在的课程索引 #$index")
-    operations.forEach { raw ->
-        val operation = raw.jsonObject
-        val type = operation["type"]?.jsonPrimitive?.contentOrNull ?: error("PATCH_SCHEDULE 缺少操作类型")
-        val index = operation["index"]?.jsonPrimitive?.intOrNull ?: 0
-        when (type) {
-            "replace_course" -> {
-                val previous = courseAt(index)
-                courses[index - 1] = revisionCourseFromJson(
-                    operation["course"]?.jsonObject ?: error("replace_course 缺少 course"),
-                    previous
-                )
-            }
-            "add_course" -> courses += revisionCourseFromJson(
-                operation["course"]?.jsonObject ?: error("add_course 缺少 course"),
-                CourseEntity(scheduleId = base.config.id, name = "", teacher = null, location = null, weekday = 1, periods = listOf(1), weeks = listOf(1), weekParity = WeekParity.ALL, note = null)
-            ).copy(id = 0)
-            "remove_course" -> {
-                courseAt(index)
-                courses.removeAt(index - 1)
-            }
-            "replace_periods" -> {
-                val values = operation["periods"]?.jsonArray ?: error("replace_periods 缺少 periods")
-                periods = values.map { value ->
-                    val item = value.jsonObject
-                    PeriodEntity(
-                        periodIndex = item["index"]?.jsonPrimitive?.intOrNull ?: error("节次缺少 index"),
-                        startTime = item["startTime"]?.jsonPrimitive?.contentOrNull ?: error("节次缺少 startTime"),
-                        endTime = item["endTime"]?.jsonPrimitive?.contentOrNull ?: error("节次缺少 endTime"),
-                        scheduleId = base.config.id
-                    )
-                }.sortedBy { it.periodIndex }.toMutableList()
-            }
-            "set_total_weeks" -> totalWeeks = (operation["totalWeeks"]?.jsonPrimitive?.intOrNull ?: 0).also {
-                require(it in 1..60) { "总周数必须在 1 到 60 之间" }
-            }
-            else -> error("不支持的 PATCH_SCHEDULE 操作：$type")
-        }
-    }
-    val candidate = base.copy(
-        config = base.config.copy(totalWeeks = totalWeeks),
-        periods = periods,
-        courses = courses
-    )
-    val validated = ScheduleImportParser.validateEditedDraft(candidate)
-    return validated.copy(
-        courses = validated.courses.zip(candidate.courses).map { (course, source) ->
-            course.copy(customPeriodTimes = source.customPeriodTimes?.takeIf {
-                course.periods == source.periods && course.customStartTime == source.customStartTime &&
-                    course.customEndTime == source.customEndTime
-            }, originalPeriodTimes = source.originalPeriodTimes)
-        },
-        source = ImportDraftSource.AI_EDU
-    )
-}
-
-private fun revisionCourseFromJson(value: JsonObject, previous: CourseEntity): CourseEntity {
-    val start = value["customStartTime"]?.jsonPrimitive?.contentOrNull?.trim()
-    val end = value["customEndTime"]?.jsonPrimitive?.contentOrNull?.trim()
-    val customRange = when {
-        start == null && end == null -> previous.customStartTime to previous.customEndTime
-        start == "" && end == "" -> null to null
-        !start.isNullOrBlank() && !end.isNullOrBlank() -> start to end
-        else -> error("课程真实开始和结束时间必须同时提供")
-    }
-    val revisedPeriods = value["periods"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }?.distinct()?.sorted()
-        ?.takeIf { it.isNotEmpty() } ?: error("课程 periods 不能为空")
-    val periodTimes = previous.customPeriodTimes?.takeIf {
-        revisedPeriods == previous.periods && customRange == (previous.customStartTime to previous.customEndTime)
-    }
-    return previous.copy(
-        name = value["name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty().ifBlank { error("课程名称不能为空") },
-        teacher = value["teacher"]?.jsonPrimitive?.contentOrNull?.trim()?.ifBlank { null },
-        location = value["location"]?.jsonPrimitive?.contentOrNull?.trim()?.ifBlank { null },
-        weekday = value["weekday"]?.jsonPrimitive?.intOrNull?.also { require(it in 1..7) } ?: error("课程缺少 weekday"),
-        periods = revisedPeriods,
-        weeks = value["weeks"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }?.distinct()?.sorted()
-            ?.takeIf { it.isNotEmpty() } ?: error("课程 weeks 不能为空"),
-        weekParity = value["weekParity"]?.jsonPrimitive?.contentOrNull?.let { WeekParity.valueOf(it) }
-            ?: error("课程缺少 weekParity"),
-        note = value["note"]?.jsonPrimitive?.contentOrNull?.trim()?.ifBlank { null },
-        customStartTime = customRange.first,
-        customEndTime = customRange.second,
-        originalPeriodTimes = previous.originalPeriodTimes?.takeIf {
-            revisedPeriods == previous.periods && customRange == (previous.customStartTime to previous.customEndTime)
-        },
-        customPeriodTimes = periodTimes
-    )
-}
-
