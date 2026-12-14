@@ -13,7 +13,7 @@ import androidx.work.workDataOf
 import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
-import com.xiaomanjun.sleepdownschedule.data.repository.preserveTimingForAutoRefresh
+import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
 import com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter

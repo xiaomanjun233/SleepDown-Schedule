@@ -3,6 +3,8 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.withCompatiblePeriodGrid
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCustomCourseTimetables
 
 import androidx.room.withTransaction
+import com.xiaomanjun.sleepdownschedule.domain.course.hasSameOccurrenceSlot
+import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
 import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
@@ -31,21 +33,15 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.previewPeriodCourseMappi
 import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
 import com.xiaomanjun.sleepdownschedule.domain.schedule.schemeConfig
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withEffectiveCourseArrangements
-import com.xiaomanjun.sleepdownschedule.domain.schedule.timingPreviewState
 import com.xiaomanjun.sleepdownschedule.domain.schedule.TimeSlotCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeTimeSlotCourses
 import com.xiaomanjun.sleepdownschedule.domain.schedule.editTimeSlotCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeTimeSlotCourses
-import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveCourseOccurrence
-import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
-import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset
 import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode
 import com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity
 import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
 import com.xiaomanjun.sleepdownschedule.model.courseNameGroupKey
-import com.xiaomanjun.sleepdownschedule.model.agent.AgentActionScope
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
-import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import com.xiaomanjun.sleepdownschedule.model.withImportedCourseCardDefaults
 import java.time.LocalDate
 import kotlinx.coroutines.flow.combine
@@ -53,6 +49,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 
 private data class MultiScheduleSnapshot(
     val courses: List<CourseEntity>,
@@ -1606,114 +1603,11 @@ class ScheduleRepository(private val database: AppDatabase) {
     private suspend fun mergeCompatibleCourseFragments(scheduleId: Int) {
         val stored = courseDao.getCourses(scheduleId)
         val courses = normalizeCoursesForSchedule(stored, scheduleId, existing = stored)
-        courses
-            .groupBy { it.mergeKey() }
-            .values
-            .filter { it.size > 1 }
-            .forEach { fragments ->
-                val ordered = fragments.sortedBy { it.id }
-                val keep = ordered.first()
-                val mergedWeeks = ordered
-                    .flatMap { it.weeks }
-                    .filter { it > 0 }
-                    .distinct()
-                    .sorted()
-                if (mergedWeeks.isNotEmpty() && keep.weeks != mergedWeeks) {
-                    courseDao.updateCourse(keep.copy(weeks = mergedWeeks, scheduleId = scheduleId))
-                }
-                ordered.drop(1).forEach { courseDao.deleteCourse(it.id) }
-            }
-    }
-}
-
-private fun CourseEntity.hasSameOccurrenceSlot(other: CourseEntity): Boolean {
-    return weekday == other.weekday &&
-        periods.distinct().sorted() == other.periods.distinct().sorted() &&
-        name.trim() == other.name.trim() &&
-        teacher.orEmpty().trim() == other.teacher.orEmpty().trim() &&
-        location.orEmpty().trim() == other.location.orEmpty().trim() &&
-        note.orEmpty().trim() == other.note.orEmpty().trim() &&
-        customStartTime == other.customStartTime &&
-        customEndTime == other.customEndTime &&
-        customPeriodTimes == other.customPeriodTimes &&
-        originalPeriodTimes == other.originalPeriodTimes &&
-        independentPeriodSchemeId == other.independentPeriodSchemeId && credit == other.credit &&
-        customColorArgb == other.customColorArgb &&
-        weekParity == other.weekParity &&
-        scheduleId == other.scheduleId
-}
-
-private data class CourseMergeKey(
-    val scheduleId: Int,
-    val name: String,
-    val teacher: String,
-    val location: String,
-    val note: String,
-    val weekday: Int,
-    val periods: List<Int>,
-    val customStartTime: String?,
-    val customEndTime: String?,
-    val customPeriodTimes: String?,
-    val originalPeriodTimes: String?,
-    val customColorArgb: Long?,
-    val weekParity: WeekParity,
-    val independentPeriodSchemeId: Long?,
-    val credit: Float?,
-    val reviewReason: String?,
-    val legacySource: String?,
-    val sourcePaletteIndex: Int?
-)
-
-private fun CourseEntity.mergeKey(): CourseMergeKey {
-    return CourseMergeKey(
-        scheduleId = scheduleId,
-        name = name.trim(),
-        teacher = teacher.orEmpty().trim(),
-        location = location.orEmpty().trim(),
-        note = note.orEmpty().trim(),
-        weekday = weekday,
-        periods = periods.distinct().sorted(),
-        customStartTime = customStartTime,
-        customEndTime = customEndTime,
-        customPeriodTimes = customPeriodTimes,
-        originalPeriodTimes = originalPeriodTimes,
-        customColorArgb = customColorArgb,
-        weekParity = weekParity,
-        independentPeriodSchemeId = independentPeriodSchemeId, credit = credit,
-        reviewReason = timingReviewReason, legacySource = legacyTimingSourceJson, sourcePaletteIndex = sourcePaletteIndex
-    )
-}
-
-internal fun preserveTimingForAutoRefresh(
-    currentConfig: ScheduleConfigEntity,
-    currentPeriods: List<PeriodEntity>,
-    fetched: ImportDraft
-): ImportDraft {
-    require(currentPeriods.isNotEmpty()) { "当前课表没有作息节次，请手动导入并核对作息" }
-    val preview = fetched.timingPreviewState()
-    val courses = fetched.courses.flatMap { value ->
-        val source = captureOriginalPeriodTimes(value, fetched.periods)
-        val byClock = source.weeks.filter { parityMatches(source.weekParity,it) }.groupBy { week ->
-            val date = scheduleWeekStartDate(fetched.config,week).plusDays(scheduleWeekdayOffset(fetched.config,source.weekday))
-            val actual = resolveCourseOccurrence(source,preview.config,preview.periods,preview.timetableCatalog,date)
-            require(actual.reviewReason == null) { actual.reviewReason.orEmpty() }
-            actual.segments
-        }
-        byClock.map { (times,weeks) ->
-            val old = courseTimeSegments(source.copy(independentPeriodSchemeId=null),currentPeriods)
-            if (source.independentPeriodSchemeId == null && times == old && fetched.timetablePlan.dateTimetables.isEmpty())
-                source.copy(weeks=weeks,weekParity=WeekParity.ALL)
-            else source.copy(weeks=weeks,weekParity=WeekParity.ALL,independentPeriodSchemeId=null,
-                customStartTime=times.minOf { it.start }.toString(),customEndTime=times.maxOf { it.end }.toString(),
-                customPeriodTimes=encodeCoursePeriodTimes(times).takeIf { source.periods.isNotEmpty() &&
-                    !(source.customPeriodTimes.isNullOrBlank() && source.customStartTime != null) })
+        planCourseFragmentMerges(courses).forEach { merge ->
+            merge.replacement?.let { courseDao.updateCourse(it.copy(scheduleId = scheduleId)) }
+            merge.redundantIds.forEach { courseDao.deleteCourse(it) }
         }
     }
-    return fetched.copy(courses=courses,
-        config=currentConfig.copy(totalWeeks=fetched.config.totalWeeks,
-            currentWeek=currentConfig.currentWeek.coerceIn(1,fetched.config.totalWeeks),
-            termStartDate=fetched.config.termStartDate ?: currentConfig.termStartDate),
-        periods=currentPeriods,timetablePlan=com.xiaomanjun.sleepdownschedule.model.ImportedTimetablePlan())
 }
 
 private fun ScheduleConfigEntity.withGlobalSettingsFrom(global: ScheduleConfigEntity): ScheduleConfigEntity {
