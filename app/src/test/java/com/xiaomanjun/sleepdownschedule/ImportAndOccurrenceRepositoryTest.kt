@@ -106,6 +106,34 @@ class ImportAndOccurrenceRepositoryTest {
         assertEquals(2, db.courseDao().getCourses(1).size)
     }
 
+    @Test fun singleWeekEditPreservesAnotherRowsSourcePaletteAndIdentity() = runBlocking {
+        repository.addCourse(course())
+        val original = db.courseDao().getCourses(1).single()
+        repository.addCourse(original.copy(id = 0, weekday = 2, weeks = listOf(3), sourcePaletteIndex = 4))
+        val imported = db.courseDao().getCourses(1).single { it.sourcePaletteIndex == 4 }
+
+        repository.updateCourseSingleWeek(original, original.copy(weekday = 2, weeks = listOf(3)), 3)
+
+        val result = db.courseDao().getCourses(1)
+        assertEquals(imported, result.single { it.id == imported.id })
+        assertEquals(listOf(4, 5), result.single { it.weekday == 1 }.weeks)
+        assertEquals(listOf(3), result.single { it.weekday == 2 && it.sourcePaletteIndex == null }.weeks)
+    }
+
+    @Test fun singleWeekEditMergesIdenticalFragmentWithoutReplacingItsId() = runBlocking {
+        repository.addCourse(course())
+        val original = db.courseDao().getCourses(1).single()
+        val destination = original.copy(id = 0, weekday = 2, weeks = listOf(3))
+        repository.addCourse(destination)
+        val existing = db.courseDao().getCourses(1).single { it.weekday == 2 }
+
+        repository.updateCourseSingleWeek(original, destination, 3)
+
+        val result = db.courseDao().getCourses(1)
+        assertEquals(existing, result.single { it.weekday == 2 })
+        assertEquals(listOf(4, 5), result.single { it.weekday == 1 }.weeks)
+    }
+
     @Test fun moveOneOccurrenceAcrossWeeksPreservesAllOtherOccurrences() = runBlocking {
         repository.addCourse(course())
         val original = db.courseDao().getCourses(1).single()

@@ -27,7 +27,6 @@ class CourseFragmentMergeTest {
             first.copy(id = 3, sourcePaletteIndex = 0),
             first.copy(id = 4, legacyTimingSourceJson = "{}")
         )
-        assertTrue(variants.all { it.hasSameOccurrenceSlot(first) })
         assertTrue(planCourseFragmentMerges(variants + first).isEmpty())
     }
 }

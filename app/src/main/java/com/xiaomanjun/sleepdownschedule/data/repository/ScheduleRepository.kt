@@ -3,7 +3,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.withCompatiblePeriodGrid
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCustomCourseTimetables
 
 import androidx.room.withTransaction
-import com.xiaomanjun.sleepdownschedule.domain.course.hasSameOccurrenceSlot
 import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
 import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.*
@@ -754,9 +753,6 @@ class ScheduleRepository(private val database: AppDatabase) {
             val singleWeekCourse = normalizeCoursesForSchedule(
                 listOf(edited.copy(id = 0, weeks = listOf(destinationWeek), weekParity = WeekParity.ALL)), scheduleId
             ).single()
-            courseDao.getCourses(scheduleId)
-                .filter { destinationWeek == targetWeek && it.id != current.id && it.weeks.distinct() == listOf(targetWeek) && it.hasSameOccurrenceSlot(singleWeekCourse) }
-                .forEach { courseDao.deleteCourse(it.id) }
             courseDao.insertCourse(singleWeekCourse)
             mergeCompatibleCourseFragments(scheduleId)
         }

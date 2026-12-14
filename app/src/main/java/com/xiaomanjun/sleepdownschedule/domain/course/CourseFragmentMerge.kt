@@ -3,23 +3,6 @@ package com.xiaomanjun.sleepdownschedule.domain.course
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
-internal fun CourseEntity.hasSameOccurrenceSlot(other: CourseEntity): Boolean {
-    return weekday == other.weekday &&
-        periods.distinct().sorted() == other.periods.distinct().sorted() &&
-        name.trim() == other.name.trim() &&
-        teacher.orEmpty().trim() == other.teacher.orEmpty().trim() &&
-        location.orEmpty().trim() == other.location.orEmpty().trim() &&
-        note.orEmpty().trim() == other.note.orEmpty().trim() &&
-        customStartTime == other.customStartTime &&
-        customEndTime == other.customEndTime &&
-        customPeriodTimes == other.customPeriodTimes &&
-        originalPeriodTimes == other.originalPeriodTimes &&
-        independentPeriodSchemeId == other.independentPeriodSchemeId && credit == other.credit &&
-        customColorArgb == other.customColorArgb &&
-        weekParity == other.weekParity &&
-        scheduleId == other.scheduleId
-}
-
 private data class CourseMergeKey(
     val scheduleId: Int,
     val name: String,
