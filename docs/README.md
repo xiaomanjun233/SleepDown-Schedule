@@ -30,6 +30,7 @@
 | 1.2.7-r1 修复版发布 | [发布与核验记录](2026-10-19-stable-1.2.7-r1-release.md) |
 | 1.2.7.1 兼容补发与 r1 下架 | [更新识别修复、发布与核验记录](reports/2026-10-20-update-revision-compatibility.md) |
 | 按用户任务查功能与实现入口 | [FEATURE_MAP.md](FEATURE_MAP.md) |
+| 2.0.5.2 基线架构整理与依赖检查 | [分层、双外观与回归验证](reports/2026-12-15-architecture.md) |
 | 目录、依赖与结构调整 | [PROJECT_STRUCTURE.md](architecture/PROJECT_STRUCTURE.md)、[CODE_ORGANIZATION.md](architecture/CODE_ORGANIZATION.md) |
 | 课程时间、独立与日期作息、Room 50、拾光 JSON 和备份兼容 | [COURSE_TIME_MODEL.md](architecture/COURSE_TIME_MODEL.md) |
 | 全项目架构审查、首批重构与后续顺序 | [2026-10-20 架构审查](reports/2026-10-20-architecture-review.md) |

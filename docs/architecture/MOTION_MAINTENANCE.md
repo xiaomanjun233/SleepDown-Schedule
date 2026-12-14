@@ -21,10 +21,10 @@
 | 首页菜单到同窗口表单 | `transition/legacy/LegacyMenuDestinationGeometry.kt` | `HomeMenuDestinationOverlay.kt` |
 | AI 助理卡片展开为会话 | `feature/agent/DayAgentMorphGeometry.kt` | `DayAgentConversationDialog.kt` |
 | 跨 Activity 锚点降级，包含教务、课程管理、特殊课程和新增反馈 | `transition/legacy/SharedViewFallbackMotion.kt` | `ActivityTransitionCoordinator.kt`、`CrossActivityTransitionHost.kt` 与 `AnchoredDetailActivityMorph.kt` |
-| 普通 Dialog、Alert、Picker | `core/ui/designsystem/ControlDialogs.kt` 与 Kit Dialog | 共用窗口、退出和 IME；两种材质通过绘制接口注入 |
-| 常规 Popup | `core/ui/settings/GlassMiuixPopup.kt` | 保留真实锚点和退出交接，源排除消费者 |
-| 横屏表单飞入 | `core/ui/designsystem/LandscapeMenu.kt` | 同文件 `LandscapeMenuOverlay`，由表单明确接入 |
-| QuickSheet 内容切换与尺寸变化 | `core/ui/designsystem/SleepDownQuickSheet.kt` | 同文件公共 host |
+| 普通 Dialog、Alert、Picker | `ui/designsystem/ControlDialogs.kt` 与 Kit Dialog | 共用窗口、退出和 IME；两种材质通过绘制接口注入 |
+| 常规 Popup | `ui/settings/GlassMiuixPopup.kt` | 保留真实锚点和退出交接，源排除消费者 |
+| 横屏表单飞入 | `ui/designsystem/LandscapeMenu.kt` | 同文件 `LandscapeMenuOverlay`，由表单明确接入 |
+| QuickSheet 内容切换与尺寸变化 | `ui/designsystem/SleepDownQuickSheet.kt` | 同文件公共 host |
 | 通用弹出缩放/淡入 | `core/ui/interaction/OverlayTransitions.kt` 的 `popEnterTransition` / `popExitTransition` | 各调用者的 AnimatedVisibility |
 | 周视图页尾与课程移除 | `feature/home/week/WeekPageTailMotion.kt`、`overlay/CourseRemovalMotion.kt` | 对应周视图/首页 host |
 | 公共按钮材质按压 | Kit `rememberCouiCapsuleMaterial` / `LiquidButton` | `CapsuleButtonLayout` 持有共同布局和点击；材质负责反馈 |

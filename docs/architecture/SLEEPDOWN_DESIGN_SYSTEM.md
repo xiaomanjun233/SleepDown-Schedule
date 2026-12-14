@@ -28,7 +28,7 @@ SleepDown 的界面由五个共同特征形成，而不是由单个圆角或某�
 ## 代码入口
 
 ```text
-core/ui/designsystem/
+ui/designsystem/
 ├── SleepDownDesignTokens.kt    # 稳定尺寸、间距、圆角与前景色来源
 ├── SleepDownSecondaryPage.kt   # 设置/内容/沉浸三种可覆盖的内容节奏
 ├── SleepDownDialog.kt          # Dialog/Alert/Overlay、标题栏、按钮、输入字段
@@ -52,6 +52,13 @@ core/ui/designsystem/
 | 改造版 Miuix 居中弹窗表面 | `centeredDialogBackdropModifier`（业务优先调用上层组件） |
 | 底部或内层 QuickSheet 表面 | `quickSheetBackdropModifier` |
 | QuickSheet 操作 | `QuickSheetLiquidAction` |
+
+## 两套外观的修改顺序
+
+1. 行为变更先在功能层确定事件、顺序、可用性、文案和无障碍描述。两种材质共享这些值，例如 `HomeDockTab`。保存的外观选项与设备支持的有效模式分开处理。
+2. 跨页面的间距、圆角、前景色和弹层生命周期在 `ui/designsystem` 或 `ui/settings` 的既有组件维护。基础主题、窗口度量和材质协议归 `core/ui`。保留两套外观各自已有的几何与交互差异。
+3. 凝光通过 Kit 公开组件及 `platform/coloros` 适配。液态玻璃通过 `glass` 采样与绘制，页面可以传入已有的 Backdrop。架构检查会报告在玻璃层之外直接调用 `rememberLayerBackdrop`、`LayerBackdrop` 构造器或 `drawBackdrop` 的常见写法。
+4. 升级上游时单独核对适配层、直接调用的公开 API 和渠道构建。用相同课表、壁纸、主题与窗口尺寸对照两套外观，覆盖展开、取消、返回和动画中断。对照入口见[架构整理记录](../reports/2026-12-15-architecture.md)。
 
 ## 横屏与宽窗口
 
