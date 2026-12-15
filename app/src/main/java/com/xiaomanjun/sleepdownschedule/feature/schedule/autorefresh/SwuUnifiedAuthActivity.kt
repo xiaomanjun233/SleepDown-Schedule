@@ -23,12 +23,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleScreenViewModel
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduBrowserActionFailure
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.commitSystemCredentialAutofill
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionDialog
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduBrowserActionFailure
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBrowserPrimaryAction
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen
-import com.xiaomanjun.sleepdownschedule.feature.importing.commitSystemCredentialAutofill
 import com.xiaomanjun.sleepdownschedule.feature.importing.eduAdapterFromIntentKey
 import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain

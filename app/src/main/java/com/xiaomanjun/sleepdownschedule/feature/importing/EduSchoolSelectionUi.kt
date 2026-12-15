@@ -106,6 +106,8 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroupPosition
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduPromptCredentialType
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduPromptCredentialType
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer

@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.importing
+package com.xiaomanjun.sleepdownschedule.feature.importing.web
 
 import android.webkit.JavascriptInterface
 import kotlinx.coroutines.flow.MutableStateFlow

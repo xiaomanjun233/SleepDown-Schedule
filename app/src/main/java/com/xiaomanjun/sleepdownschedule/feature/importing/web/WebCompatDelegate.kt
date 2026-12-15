@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.importing
+package com.xiaomanjun.sleepdownschedule.feature.importing.web
 
 import android.annotation.SuppressLint
 import android.view.View
@@ -84,7 +84,7 @@ internal fun shouldReloadEntryOnDesktopToggle(
     val entryOrigin = eduWebOrigin(entry) ?: return false
     // 绝不从入口回退去重放带一次性凭证的地址；当前处于认证/不可重放页面时退回干净入口。
     if (eduWebHasOneTimeToken(entry)) return false
-    if (!EduLoginHistoryStore.shouldRememberUrl(current)) return true
+    if (!shouldRememberEduUrl(current)) return true
     if (currentOrigin == entryOrigin) return false
     if (!enablingDesktop) return false
     val host = runCatching { java.net.URI(current).host.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")

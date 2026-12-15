@@ -6,6 +6,11 @@ import androidx.annotation.MainThread
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskFiles
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaGate
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetLogStore
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduProbeRunnerScript
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduOrigin
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduViewportScrollScript
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebIsTransientAuthUrl
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity

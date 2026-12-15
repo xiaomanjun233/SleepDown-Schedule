@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.importing
+package com.xiaomanjun.sleepdownschedule.feature.importing.web
 
 /** Only explicitly authored UI messages may escape the credential-operation boundary. */
 internal class EduBrowserActionFailure(message: String, cause: Throwable? = null) : Exception(message, cause)

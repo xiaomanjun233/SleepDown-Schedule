@@ -5,9 +5,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduImportCookieManager
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
-import com.xiaomanjun.sleepdownschedule.feature.importing.eduImportCookieManager
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket

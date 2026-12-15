@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.app.Application
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.ShiguangApiAdapterCatalog
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetLogStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.AiDockWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 import kotlinx.coroutines.runBlocking

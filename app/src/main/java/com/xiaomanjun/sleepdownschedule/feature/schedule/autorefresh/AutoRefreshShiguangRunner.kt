@@ -15,10 +15,10 @@ import android.webkit.WebViewClient
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.configureEduImportSecurity
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.desktopWebUserAgent
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduImportCookieManager
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionRequest
-import com.xiaomanjun.sleepdownschedule.feature.importing.configureEduImportSecurity
-import com.xiaomanjun.sleepdownschedule.feature.importing.desktopWebUserAgent
-import com.xiaomanjun.sleepdownschedule.feature.importing.eduImportCookieManager
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.injectShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime

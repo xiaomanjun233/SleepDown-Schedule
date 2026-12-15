@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.importing
+package com.xiaomanjun.sleepdownschedule.feature.importing.web
 
 import android.annotation.SuppressLint
 import android.os.Build
@@ -10,25 +10,6 @@ import android.webkit.WebView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-
-internal fun normalizeEduUrl(input: String): String {
-    val trimmed = input.trim()
-    return when {
-        trimmed.isBlank() ||
-            trimmed.equals("http://", ignoreCase = true) ||
-            trimmed.equals("https://", ignoreCase = true) -> ""
-        trimmed.startsWith("http://", ignoreCase = true) ||
-            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
-        !HostPortPrefix.containsMatchIn(trimmed) && ExplicitUriScheme.containsMatchIn(trimmed) -> ""
-        else -> "https://$trimmed"
-    }
-}
-
-private val HostPortPrefix = Regex(
-    "^(?:\\[[^\\]]+]|localhost|[^/:?#]+\\.[^/:?#]+):\\d+(?:[/?#]|$)",
-    RegexOption.IGNORE_CASE
-)
-private val ExplicitUriScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 
 /** Call before navigation or configuring the view, including its popups. */
 @SuppressLint("RequiresFeature")

@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.importing
+package com.xiaomanjun.sleepdownschedule.feature.importing.web
 
 /**
  * Injected at WebView document-start to record page-initiated fetch / XHR / form requests.

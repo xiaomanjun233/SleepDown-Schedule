@@ -1,6 +1,7 @@
-package com.xiaomanjun.sleepdownschedule.feature.importing
+package com.xiaomanjun.sleepdownschedule.feature.importing.web
 
 import android.webkit.ConsoleMessage
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduLoginHistoryStore
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.Locale
@@ -115,21 +116,21 @@ class WebCompatDelegateTest {
     }
 
     @Test fun transientSsoAndOAuthUrlsAreExcludedFromLoginHistory() {
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://cas.example.edu/cas/login"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://cas.example.edu/cas/?service=https%3A%2F%2Fportal.example.edu"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://idm.example.edu/am/UI/Login?service=initService"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://idm.example.edu/am/oauth2/authorize?client_id=1"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://webvpn.example.edu/https/777264/lyuapServer/login?service=x"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://sso.example.edu/tpass/login?service=x"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://iam.example.edu/esc-sso/login/page"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://portal.example.edu/PersonalApplications/viewPageV3?ticket=ST-1"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://jw.example.edu/sso/login"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://portal.example.edu/login?code=oauth-code"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("https://portal.example.edu/callback?code=oauth-code&state=s1"))
-        assertFalse(EduLoginHistoryStore.shouldRememberUrl("http://203.0.113.10:9527/#/authserver/login?redirect_uri=abc"))
-        assertTrue(EduLoginHistoryStore.shouldRememberUrl("https://portal.example.edu/PersonalApplications/viewPageV3"))
-        assertTrue(EduLoginHistoryStore.shouldRememberUrl("https://jw.example.edu/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151"))
-        assertTrue(EduLoginHistoryStore.shouldRememberUrl("https://webvpn.example.edu/https/777264/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html"))
+        assertFalse(shouldRememberEduUrl("https://cas.example.edu/cas/login"))
+        assertFalse(shouldRememberEduUrl("https://cas.example.edu/cas/?service=https%3A%2F%2Fportal.example.edu"))
+        assertFalse(shouldRememberEduUrl("https://idm.example.edu/am/UI/Login?service=initService"))
+        assertFalse(shouldRememberEduUrl("https://idm.example.edu/am/oauth2/authorize?client_id=1"))
+        assertFalse(shouldRememberEduUrl("https://webvpn.example.edu/https/777264/lyuapServer/login?service=x"))
+        assertFalse(shouldRememberEduUrl("https://sso.example.edu/tpass/login?service=x"))
+        assertFalse(shouldRememberEduUrl("https://iam.example.edu/esc-sso/login/page"))
+        assertFalse(shouldRememberEduUrl("https://portal.example.edu/PersonalApplications/viewPageV3?ticket=ST-1"))
+        assertFalse(shouldRememberEduUrl("https://jw.example.edu/sso/login"))
+        assertFalse(shouldRememberEduUrl("https://portal.example.edu/login?code=oauth-code"))
+        assertFalse(shouldRememberEduUrl("https://portal.example.edu/callback?code=oauth-code&state=s1"))
+        assertFalse(shouldRememberEduUrl("http://203.0.113.10:9527/#/authserver/login?redirect_uri=abc"))
+        assertTrue(shouldRememberEduUrl("https://portal.example.edu/PersonalApplications/viewPageV3"))
+        assertTrue(shouldRememberEduUrl("https://jw.example.edu/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151"))
+        assertTrue(shouldRememberEduUrl("https://webvpn.example.edu/https/777264/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html"))
         assertFalse(EduLoginHistoryStore.shouldRememberPage("https://portal.example.edu/app", "未经授权的服务"))
         assertFalse(EduLoginHistoryStore.shouldRememberPage("https://portal.example.edu/app", "未认证授权的服务"))
         assertFalse(EduLoginHistoryStore.shouldRememberPage("https://portal.example.edu/app", "Unauthorized"))
