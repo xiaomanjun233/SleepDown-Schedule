@@ -19,6 +19,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.toCourses
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekDayTimeline
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -63,6 +64,30 @@ class SharedPeriodSchemeRepositoryTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun flowAndSnapshotReadTheSameActiveScheduleWithoutMixingNamedQueries() = runBlocking {
+        repository.addCourse(course(1, listOf(1)))
+        repository.activateSchedule(2)
+        repository.addCourse(course(2, listOf(2)))
+        val active = repository.activeSnapshot()
+        val selected = repository.scheduleSnapshot(1)
+        val live = repository.state.first { it.loaded }
+        val all = repository.allSchedulesState.first { it.loaded }
+        assertEquals(2, active.config.id)
+        assertEquals(1, selected.config.id)
+        assertEquals("课程1", selected.courses.single().name)
+        assertEquals("课程2", active.courses.single().name)
+        assertEquals(active.courses, live.courses)
+        assertEquals(active.courses, all.courses)
+        assertEquals(active.periods, live.periods)
+        assertEquals(active.timetableCatalog, all.timetableCatalog)
+        assertEquals(setOf(1, 2), all.allCourses.map { it.scheduleId }.toSet())
+        assertEquals(repository.snapshot().allCourses.toSet(), all.allCourses.toSet())
+        repository.deleteSchedule(1)
+        rejected { repository.scheduleSnapshot(1) }
+        assertEquals(active.courses, repository.activeSnapshot().courses)
     }
 
     @Test
