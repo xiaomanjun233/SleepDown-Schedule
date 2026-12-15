@@ -14,7 +14,6 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.provider.Settings
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -68,7 +67,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -169,7 +167,6 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.settingsCouiPageBackground
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
@@ -210,7 +207,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEditorScreen
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekLandingBounds
-import com.xiaomanjun.sleepdownschedule.feature.course.management.LandscapeCourseManagementPane
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeBackgroundBlurLayer
@@ -226,7 +222,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeTopGradientBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeFullBlurHeight
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
@@ -320,8 +315,6 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerOv
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedulePickerState
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsScreen
-import com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitState
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
@@ -370,20 +363,15 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.DetailMorphRequest
 import com.xiaomanjun.sleepdownschedule.transition.legacy.DetailMorphState
 import com.xiaomanjun.sleepdownschedule.transition.legacy.DetailScheduleMorphOverlay
 import com.xiaomanjun.sleepdownschedule.transition.legacy.ScheduleCustomizeIdExtra
-import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 
 /** Follow-through state for the three-dot button after a morph surface hands off on close. */
@@ -472,11 +460,8 @@ fun CourseScheduleAppUi(
     val lastRecordedHomeFrameKey = remember { AtomicReference<String?>(null) }
     val homeSceneReplaying = remember { AtomicBoolean(false) }
 
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
-    var sidebarPage by rememberSaveable { mutableStateOf(HomeSidebarDestination.Settings) }
-    var sidebarPageMoving by remember { mutableStateOf(false) }
-    var coursePaneExitHandler by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
-    var settingsExit by remember { mutableStateOf<TabletSettingsExitState?>(null) }
+    val panes = rememberHomePaneNavigation()
+    val screen by panes::screen
     var homeMode by remember(state.loaded, state.config.defaultHomeMode) {
         mutableStateOf(state.config.defaultHomeMode.toHomeMode())
     }
@@ -486,7 +471,7 @@ fun CourseScheduleAppUi(
         screen is Screen.Config, "home-settings", animate = !versionWelcomeVisible,
     )
     LaunchedEffect(versionWelcomeVisible) {
-        if (versionWelcomeVisible) screen = Screen.Home
+        if (versionWelcomeVisible) panes.showHome()
     }
     val homeModeMotion = key(state.loaded) {
         rememberHomeSwitchMotion(homeMode == HomeMode.Week, "day-week",
@@ -795,7 +780,6 @@ fun CourseScheduleAppUi(
             homeAnchoredOverlayRequest = null
             personalizationSession.close()
         }
-        if (screen !is Screen.Config) settingsExit?.cancel()
     }
     LaunchedEffect(homeAnchoredOverlayRequest) {
         if (homeAnchoredOverlayRequest?.kind != HomeAnchoredOverlayKind.Personalize) {
@@ -839,7 +823,6 @@ fun CourseScheduleAppUi(
     }
     val weekCardHeight = adaptiveWeekCardHeight * weekCardHeightScale
     val context = LocalContext.current
-    val importForm: UnifiedImportFormState = androidx.lifecycle.viewmodel.compose.viewModel(key = "home-unified-import")
     val dayViewMode = remember(screen, state.config.defaultHomeMode, context) {
         DayViewPreferences.mode(
             context = context,
@@ -849,22 +832,12 @@ fun CourseScheduleAppUi(
     var weekViewStyle by remember(screen, context) {
         mutableStateOf(WeekViewPreferences.style(context))
     }
-    fun requestSettingsExit(action: () -> Unit) {
-        if (screen !is Screen.Config) return action()
-        when (sidebarPage) {
-            HomeSidebarDestination.EduImport -> if (!importForm.submitting) action()
-            HomeSidebarDestination.Courses -> coursePaneExitHandler?.invoke(action) ?: action()
-            HomeSidebarDestination.Settings -> settingsExit?.request(onApproved = action) ?: action()
-            else -> action()
-        }
-    }
     fun openUnifiedImportPage(text: String? = null, files: List<Uri> = emptyList()): Boolean {
         if (homeAdaptiveMetrics.isLargeScreen) {
-            if (importForm.submitting) return false
-            requestSettingsExit {
-                if (text != null || files.isNotEmpty()) importForm.openWith(text, files)
-                sidebarPage = HomeSidebarDestination.EduImport
-                screen = Screen.Config
+            if (panes.importForm.submitting) return false
+            panes.requestExit {
+                if (text != null || files.isNotEmpty()) panes.importForm.openWith(text, files)
+                panes.showPane(HomeSidebarDestination.EduImport)
             }
             return true
         }
@@ -873,14 +846,8 @@ fun CourseScheduleAppUi(
             activity, TransitionRouteId.HomeToUnifiedImport, unifiedImportIntent(context, text, files)
         ) !is TransitionLaunchResult.Failed
     }
-    BackHandler(enabled = screen is Screen.Config &&
-        (sidebarPage == HomeSidebarDestination.Settings && settingsExit?.interceptsBack == true ||
-            sidebarPage == HomeSidebarDestination.EduImport)) {
-        if (sidebarPage == HomeSidebarDestination.EduImport) {
-            requestSettingsExit { screen = Screen.Home }
-        } else {
-            requestSettingsExit { context.findActivity()?.finish() }
-        }
+    BackHandler(enabled = panes.interceptsBack) {
+        panes.onBack { context.findActivity()?.finish() }
     }
     val imports = remember(context, viewModel, importHandoff) {
         HomeImportSubmission(context, viewModel, importHandoff) { homeDialog = it }
@@ -897,7 +864,7 @@ fun CourseScheduleAppUi(
         val uri = externalIcsUri ?: return@LaunchedEffect
         if (!state.loaded || versionWelcomeVisible) return@LaunchedEffect
         onExternalIcsConsumed(uri)
-        screen = Screen.Home
+        panes.showHome()
         pendingHomeAnchoredOverlay = null
         homeAnchoredOverlayRequest = null
         openSharedCalendar(context, uri, state.config, { homeDialog = it }) {
@@ -1488,7 +1455,7 @@ fun CourseScheduleAppUi(
         pendingPickerEditorScheduleId = null
         picker.reset()
         homeMode = HomeMode.Week
-        screen = Screen.Home
+        panes.showHome()
         viewModel.refreshNotificationsAfterSave()
         onRequestedScheduleWeekShown(id)
     }
@@ -1506,7 +1473,7 @@ fun CourseScheduleAppUi(
         }.first { it }
         homeAssistant.reset()
         picker.reset()
-        screen = Screen.Home
+        panes.showHome()
         homeMode = HomeMode.Week
         importHomeReveal.snapTo(0f)
         importHandoff.releaseSource()
@@ -1677,15 +1644,7 @@ fun CourseScheduleAppUi(
                 } else if (action.settingsPage == "PERSONALIZATION") {
                     openHomeAnchoredOverlay(HomeAnchoredOverlayKind.Personalize)
                 } else agentSettingsPage(action.settingsPage)?.let { page ->
-                    val intent = Intent(context, SettingsDetailActivity::class.java)
-                        .putExtra(SettingsDetailPageExtra, page.name)
-                    if (page == SettingsPage.Schedule) {
-                        intent.putExtra(ScheduleCustomizeIdExtra, current.config.id)
-                    }
-                    context.openRegisteredActivity(
-                        TransitionRouteId.HomeToSettingsDetail,
-                        intent
-                    )
+                    context.openHomeSettingsDetail(page, current.config.id)
                 }
             }
             AgentValidatedActionType.OPEN_IMPORT -> {
@@ -1741,11 +1700,12 @@ fun CourseScheduleAppUi(
     val currentDockSelect = rememberUpdatedState<(Int) -> Unit> { index ->
         val tab = HomeDockTab.entries[index]
         if (tab == HomeDockTab.Settings) {
-            sidebarPage = HomeSidebarDestination.Settings
-            screen = Screen.Config
-        } else requestSettingsExit {
+            if (panes.activeDestination != HomeSidebarDestination.Settings) {
+                panes.requestExit { panes.showPane(HomeSidebarDestination.Settings) }
+            }
+        } else panes.requestExit {
             homeMode = if (tab == HomeDockTab.Day) HomeMode.Day else HomeMode.Week
-            screen = Screen.Home
+            panes.showHome()
         }
     }
     val dockSelect = remember { { index: Int -> currentDockSelect.value(index) } }
@@ -2521,7 +2481,7 @@ fun CourseScheduleAppUi(
                                 onTogglePersonalize = { sourceScale ->
                                     toggleHomeAnchoredOverlay(HomeAnchoredOverlayKind.Personalize, sourceScale)
                                 },
-                                onBackHome = { screen = Screen.Home }
+                                onBackHome = { panes.showHome() }
                             )
                             }
                         }
@@ -2750,66 +2710,21 @@ fun CourseScheduleAppUi(
                         HomeSwitchPane(rootPageMotion, secondary = true,
                             modifier = Modifier.fillMaxSize(),
                             pageClip = HomeSwitchClip.Page, retainContent = true) {
-                            LandscapePageTransition(
-                                sidebarPage,
-                                modifier = Modifier.fillMaxSize(), onMovingChange = { sidebarPageMoving = it }
-                            ) { destination ->
-                            when (destination) {
-                                HomeSidebarDestination.Courses -> LandscapeCourseManagementPane(
-                                    state = state, onSave = viewModel::saveManagedCourseGroup,
-                                    onDelete = { viewModel.deleteManagedCourses(state.config.id, it) },
-                                    onExitHandlerChange = { coursePaneExitHandler = it }
-                                )
-                                HomeSidebarDestination.EduImport -> CompositionLocalProvider(
-                                    LocalDetailActivityFloatingOverlayHost provides importFloatingOverlayHost
-                                ) {
-                                    rootPageStateHolder.SaveableStateProvider("unified-import") {
-                                        UnifiedImportPage(
-                                            state = state,
-                                            viewModel = viewModel,
-                                            form = importForm,
-                                            embedded = true,
-                                            onBack = { requestSettingsExit { screen = Screen.Home } },
-                                            onImported = { imports.pendingSetupId = it }
-                                        )
-                                    }
-                                }
-                                else -> {
-                            rootPageStateHolder.SaveableStateProvider("settings") {
-                                SettingsScreen(
-                                        active = screen is Screen.Config && sidebarPage == destination,
-                                        onExitStateChange = { settingsExit = it },
-                                        state = state,
-                                        backdrop = backgroundBackdrop,
-                                        onPageChange = {
-                                            val intent = Intent(context, SettingsDetailActivity::class.java)
-                                                .putExtra(SettingsDetailPageExtra, it.name)
-                                            if (it == SettingsPage.Schedule) {
-                                                intent.putExtra(ScheduleCustomizeIdExtra, state.config.id)
-                                            }
-                                            context.openRegisteredActivity(
-                                                if (it == SettingsPage.Feedback) TransitionRouteId.SettingsToFeedback
-                                                else TransitionRouteId.HomeToSettingsDetail,
-                                                intent
-                                            )
-                                        },
-                                        onSave = { _, _ -> viewModel.refreshNotificationsAfterSave() },
-                                        onSaveAdjustments = viewModel::commitScheduleAdjustments,
-                                        onUpdateConfig = viewModel::saveNotificationSettings,
-                                        onUpdateGeneralConfig = viewModel::saveGeneralSettings,
-                                        onUpdateHomeChromeBlurScale = viewModel::saveHomeChromeBlurScale,
-                                        onPreviewLiveUpdate = viewModel::previewLiveUpdate
-                                    )
-                            }
-                                }
-                            }
-                            }
+                            HomeSecondaryPane(
+                                navigation = panes,
+                                state = state,
+                                viewModel = viewModel,
+                                rootPageStateHolder = rootPageStateHolder,
+                                backgroundBackdrop = backgroundBackdrop,
+                                importFloatingOverlayHost = importFloatingOverlayHost,
+                                onImported = { imports.pendingSetupId = it }
+                            )
                         }
                     }
                 }
                 // The full-window decoration is recorded below the global sidebar. Interactive
                 // controls retain their right-pane coordinates through the inherited host.
-                if (screen is Screen.Config && sidebarPage == HomeSidebarDestination.EduImport) {
+                if (panes.activeDestination == HomeSidebarDestination.EduImport) {
                     importFloatingOverlayHost.content?.invoke()
                 }
                 }
@@ -3070,13 +2985,13 @@ fun CourseScheduleAppUi(
         }
     val latestOpenCourseManagement = rememberUpdatedState<() -> Unit> {
         if (homeAdaptiveMetrics.isTabletLandscape) {
-            requestSettingsExit { sidebarPage = HomeSidebarDestination.Courses; screen = Screen.Config }
+            panes.requestExit { panes.showPane(HomeSidebarDestination.Courses) }
         } else {
-        latestOpenHomeActivityDestination.value(
-            TransitionRouteId.HomeToCourseManagement,
-            Intent(context, CourseManagementActivity::class.java)
-                .putCourseManagementInitialState(state)
-        )
+            latestOpenHomeActivityDestination.value(
+                TransitionRouteId.HomeToCourseManagement,
+                Intent(context, CourseManagementActivity::class.java)
+                    .putCourseManagementInitialState(state)
+            )
         }
     }
     val latestOpenJumpWeekDialog = rememberUpdatedState<() -> Unit> {
@@ -3140,9 +3055,9 @@ fun CourseScheduleAppUi(
 
     fun runSidebarAction(action: () -> Unit) {
         if (pickerState.phase is CustomizeUiState.Picker) {
-            picker.exitPicker(apply = false, onFinished = { requestSettingsExit(action) })
+            picker.exitPicker(apply = false, onFinished = { panes.requestExit(action) })
         } else if (!pickerState.overlayVisible) {
-            requestSettingsExit(action)
+            panes.requestExit(action)
         }
     }
 
@@ -3151,7 +3066,7 @@ fun CourseScheduleAppUi(
         onTabBarBoundsChanged = { homeTabBarBounds.value = it },
         selected = when {
             pickerState.overlayVisible -> HomeSidebarDestination.Schedules
-            screen is Screen.Config -> sidebarPage
+            screen is Screen.Config -> panes.destination
             homeMode == HomeMode.Day -> HomeSidebarDestination.Day
             else -> HomeSidebarDestination.Week
         },
@@ -3160,8 +3075,8 @@ fun CourseScheduleAppUi(
         followHomeGlass = screen is Screen.Home,
         tabSelection = if (screen is Screen.Config) HomeSidebarDestination.Settings
             else if (homeMode == HomeMode.Day) HomeSidebarDestination.Day else HomeSidebarDestination.Week,
-        navigationEnabled = !rootPageMotion.moving && !homeModeMotion.moving && !sidebarPageMoving &&
-            settingsExit?.awaitingDecision != true && !importForm.submitting && !homeBackgroundOverlayActive && !homeAssistant.visible &&
+        navigationEnabled = !rootPageMotion.moving && !homeModeMotion.moving && !panes.busy &&
+            !homeBackgroundOverlayActive && !homeAssistant.visible &&
             courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !homeDialogVisible && quickScheduleDraft == null &&
             courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
             (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
@@ -3170,7 +3085,7 @@ fun CourseScheduleAppUi(
             pickerState.phase is CustomizeUiState.ShowingEntryButton,
         onJumpWeek = {
             runSidebarAction {
-                screen = Screen.Home
+                panes.showHome()
                 appScope.launch {
                     withFrameNanos { }
                     snapshotFlow { rootPageMotion.moving }.first { !it }
@@ -3181,15 +3096,15 @@ fun CourseScheduleAppUi(
         onNavigate = { destination ->
             if (destination != HomeSidebarDestination.Schedules || !pickerState.overlayVisible) runSidebarAction {
                 when (destination) {
-                    HomeSidebarDestination.Day -> { homeMode = HomeMode.Day; screen = Screen.Home }
-                    HomeSidebarDestination.Week -> { homeMode = HomeMode.Week; screen = Screen.Home }
-                    HomeSidebarDestination.Settings -> { sidebarPage = destination; screen = Screen.Config }
+                    HomeSidebarDestination.Day -> { homeMode = HomeMode.Day; panes.showHome() }
+                    HomeSidebarDestination.Week -> { homeMode = HomeMode.Week; panes.showHome() }
+                    HomeSidebarDestination.Settings, HomeSidebarDestination.EduImport -> panes.showPane(destination)
                     HomeSidebarDestination.Courses -> {
-                        if (homeAdaptiveMetrics.isTabletLandscape) { sidebarPage = destination; screen = Screen.Config }
+                        if (homeAdaptiveMetrics.isTabletLandscape) panes.showPane(destination)
                         else latestOpenCourseManagement.value()
                     }
                     HomeSidebarDestination.Schedules -> {
-                        screen = Screen.Home
+                        panes.showHome()
                         appScope.launch {
                             withFrameNanos { }
                             snapshotFlow { rootPageMotion.moving }.first { !it }
@@ -3197,7 +3112,6 @@ fun CourseScheduleAppUi(
                             if (screen is Screen.Home) picker.enterCustomizePage()
                         }
                     }
-                    HomeSidebarDestination.EduImport -> { sidebarPage = destination; screen = Screen.Config }
                 }
             }
         }
