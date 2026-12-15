@@ -24,8 +24,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -33,7 +31,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -43,14 +40,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,15 +61,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -96,7 +88,6 @@ import androidx.core.net.toUri
 import androidx.core.os.trace
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.effects.blur
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.CourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
@@ -104,14 +95,11 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
-import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.performance.ContentEntranceContainer
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
-import com.xiaomanjun.sleepdownschedule.core.performance.TopBarEntranceContainer
 import com.xiaomanjun.sleepdownschedule.core.performance.animatedGlassQuality
-import com.xiaomanjun.sleepdownschedule.core.performance.homeWallpaperRenderKey
 import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.ui.chrome.HomeIconButtonVisual
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
@@ -120,26 +108,21 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenterLiquidDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalToolbarBackdropBlurred
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.MaterialFormDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.isLandscapeMenuWindow
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.popEnterTransition
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.popExitTransition
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.setStatusBarDarkIcons
-import com.xiaomanjun.sleepdownschedule.core.ui.material.HomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeButtonAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
-import com.xiaomanjun.sleepdownschedule.ui.settings.settingsCouiPageBackground
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
@@ -157,7 +140,6 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOver
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalDayAgentCountdownCinematic
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
 import com.xiaomanjun.sleepdownschedule.feature.agent.assistantPullGesture
-import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
 import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorContainerOverlayHost
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.observeCoursePointers
@@ -176,48 +158,28 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekLa
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
-import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeJumpWeekDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebar
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchClip
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeTopGradientBlur
-import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopGradientHeight
-import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeFullBlurHeight
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
-import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
-import com.xiaomanjun.sleepdownschedule.feature.home.boundlessHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseDeleteDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeBackdropFallback
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeWallpaper
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
-import com.xiaomanjun.sleepdownschedule.feature.home.day.WallpaperGlassSamplingToneOverlay
-import com.xiaomanjun.sleepdownschedule.feature.home.day.WallpaperToneOverlay
-import com.xiaomanjun.sleepdownschedule.feature.home.day.wallpaperGlassSamplingDim
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeStatusBarWallpaperLuminance
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeWallpaperTextAreas
 import com.xiaomanjun.sleepdownschedule.feature.home.day.LocalHomeWallpaperTextAreas
-import com.xiaomanjun.sleepdownschedule.feature.home.day.rememberHomeWallpaperLightStyle
-import com.xiaomanjun.sleepdownschedule.feature.home.day.luminance
 import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekPresentationWeekdays
 import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarContentInset
-import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
-import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchLayer
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
@@ -240,7 +202,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapCont
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.homeAddMenuTargetRect
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.rememberHomeAnchoredMorphState
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizePanel
-import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWallpaperBlurSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSlider
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
@@ -248,12 +209,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlur
-import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekGridEndPadding
-import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekHeaderRowHeight
-import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekRowHeaderWidth
-import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekdayHeaderRow
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
 import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
@@ -267,7 +223,6 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleases
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
-import com.xiaomanjun.sleepdownschedule.glass.rememberCourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSceneState
 import com.xiaomanjun.sleepdownschedule.glass.dockUnderlaySource
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -275,12 +230,7 @@ import com.xiaomanjun.sleepdownschedule.glass.rememberDockUnderlay
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardPalette
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import com.xiaomanjun.sleepdownschedule.glass.ui.buildCourseCardColorAssignments
-import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardColorKey
-import com.xiaomanjun.sleepdownschedule.glass.ui.rememberFallbackAdaptiveGlassState
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalHomeWallpaperLightStyle
-import com.xiaomanjun.sleepdownschedule.glass.ui.resolvedCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
 import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
@@ -316,6 +266,12 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeGlassCoordinates
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeFrameKey
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeDock
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeTopBarLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWallpaperLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeAppearance
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeCourseColors
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWallpaperSampling
 
 /** Follow-through state for the three-dot button after a morph surface hands off on close. */
 private data class SourceButtonFollowThrough(
@@ -807,82 +763,14 @@ fun CourseScheduleAppUi(
     val wallpaperImages by rememberHomeWallpaperImages(visualState.config)
     val colorOsOverflowActions = remember { mutableStateOf<List<AddMenuAction>>(emptyList()) }
     val homeWallpaperRecordKey = remember { mutableStateOf<WallpaperPixels?>(null) }
-    val updateHomeWallpaperRecordKey: (WallpaperPixels?) -> Unit = remember {
-        { homeWallpaperRecordKey.value = it }
+    val pageMotion = remember(rootPageMotion, homeModeMotion, homeSidebarState) {
+        HomePageMotion(rootPageMotion, homeModeMotion, homeSidebarState)
     }
-    val homeReadabilityContext = remember(
-        wallpaperImages.readabilityBitmap,
-        visualState.config,
-        homeWindow.size,
-        homeWindow.inWindow
-    ) {
-        HomeReadabilityContext(
-            bitmap = wallpaperImages.readabilityBitmap,
-            config = visualState.config,
-            rootSize = homeWindow.size,
-            rootOffsetInWindow = homeWindow.inWindow
-        )
-    }
-    val appDarkTheme = appUsesDarkTheme(visualState.config)
-    val expectedWallpaperRenderKey = homeWallpaperRenderKey(visualState.config, appDarkTheme)
-    val homeWallpaperTextAreas = remember(visualState.config.id) { HomeWallpaperTextAreas() }
-    val homeWallpaperLightStyle = rememberHomeWallpaperLightStyle(
-        homeReadabilityContext,
-        homeWallpaperTextAreas,
-        savedConfig = state.config,
-        darkDefaultWallpaper = appDarkTheme,
-        frozen = !state.loaded || screen !is Screen.Home || rootPageMotion.moving || homeModeMotion.moving ||
-            homeSidebarState.moving || homeBackgroundFreezeActive ||
-            wallpaperImages.renderKey != expectedWallpaperRenderKey
+    val appearance = rememberHomeAppearance(
+        state, visualState, wallpaperImages, homeWindow, screen, pageMotion, homeBackgroundFreezeActive,
+        personalizationPreviewState, homeAssistant.visible, versionWelcomeVisible
     )
-    val glowVisuals = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
-    val adaptiveGlassState = rememberFallbackAdaptiveGlassState(visualState.config, homeWallpaperLightStyle)
-    val homeChromeHasWallpaper = visualState.config.hasAnyWallpaper()
-    val homeChromeForeground = adaptiveGlassState.contentColor.toArgb().takeIf { homeChromeHasWallpaper }
-    val homeChromeDark = if (homeChromeHasWallpaper) !adaptiveGlassState.lightGlass else appDarkTheme
-    val colorOsHomeAccents = com.xiaomanjun.sleepdownschedule.core.ui.material
-        .rememberGlowHomeAccents(visualState.config, wallpaperDark = appDarkTheme, dockDark = homeChromeDark)
-    val colorOsActiveDockAccent = if (screen is Screen.Home) colorOsHomeAccents?.dock
-        else colorOsHomeAccents?.button?.let {
-            com.xiaomanjun.sleepdownschedule.core.ui.material.contrastingAccent(
-                it, MaterialTheme.colorScheme.background.toArgb())
-        }
-    val homeChromeStyle = remember(glowVisuals, homeChromeDark, homeChromeHasWallpaper, homeChromeForeground) {
-        if (!glowVisuals) null else com.xiaomanjun.sleepdownschedule.core.ui.material.HomeMaterialStyle(
-            homeChromeDark, weatherMaterial = false, foreground = homeChromeForeground,
-            sampleBrightness = if (homeChromeHasWallpaper && !homeChromeDark) 0.94f else 1f)
-    }
-    val statusBarWallpaperLuminance = remember(homeReadabilityContext) {
-        homeStatusBarWallpaperLuminance(homeReadabilityContext)
-    }
-    var homeStatusBarDarkIcons by remember { mutableStateOf(!appDarkTheme) }
-    LaunchedEffect(statusBarWallpaperLuminance, appDarkTheme) {
-        homeStatusBarDarkIcons = statusBarWallpaperLuminance?.let { luminance ->
-            // A small dead band prevents icon polarity from flickering while brightness is dragged.
-            if (homeStatusBarDarkIcons) luminance >= 0.46f else luminance >= 0.56f
-        } ?: !appDarkTheme
-    }
-    LaunchedEffect(screen, homeStatusBarDarkIcons, appDarkTheme, context, homeAssistant.visible, versionWelcomeVisible) {
-        if (versionWelcomeVisible) return@LaunchedEffect
-        val window = context.findActivity()?.window ?: return@LaunchedEffect
-        window.setStatusBarDarkIcons(
-            darkIcons = if (screen is Screen.Home && homeAssistant.visible) false
-                else if (screen is Screen.Home) homeStatusBarDarkIcons else !appDarkTheme
-        )
-    }
-    val wallpaperLoadFinished = !visualState.config.hasAnyWallpaper() ||
-        wallpaperImages.renderKey == expectedWallpaperRenderKey
-    val noWallpaperResolved =
-        visualState.config.wallpaperUri.isNullOrBlank() &&
-            wallpaperImages.renderKey == expectedWallpaperRenderKey &&
-            wallpaperImages.source == null
-    LaunchedEffect(wallpaperImages.renderKey, expectedWallpaperRenderKey) {
-        if (wallpaperImages.renderKey == expectedWallpaperRenderKey) {
-            // Keep the cheap GPU blur preview visible until the one final CPU-cached bitmap is
-            // ready, then hand over without exposing the previously committed blur for a frame.
-            personalizationPreviewState.clear(PersonalizeWallpaperBlurSlider)
-        }
-    }
+    val wallpaperLoadFinished = appearance.wallpaperReady
     val latestOnStartupContentReady = rememberUpdatedState(onStartupContentReady)
     var startupContentReported by remember { mutableStateOf(false) }
     val latestVisualState = rememberUpdatedState(visualState)
@@ -974,42 +862,10 @@ fun CourseScheduleAppUi(
     LaunchedEffect(canSelectWeekAddSlot, addingWeekCourse) {
         if (!canSelectWeekAddSlot && !addingWeekCourse) weekCourseAddition.clear()
     }
-    val homeCourseColorSignature = remember(visualState.config.id, visualState.courses) {
-        visualState.courses
-            .map(::courseCardColorKey)
-            .distinct()
-            .sorted()
-    }
-    val homeCoursePalette = remember(
-        visualState.config.courseCardColorMode,
-        visualState.config.cardColorArgb,
-        visualState.config.courseCardPalette,
-        wallpaperImages.representativeColors
-    ) {
-        resolvedCourseCardPalette(visualState.config, wallpaperImages.representativeColors)
-    }
-    val homeCourseColorAssignments = remember(
-        visualState.config.id,
-        visualState.config.courseCardColorMode,
-        visualState.config.cardColorArgb,
-        visualState.config.courseCardPalette,
-        homeCourseColorSignature,
-        homeCoursePalette
-    ) {
-        // Card movement and resizing must not recolor the whole grid.
-        // The semantic color-key set changes only when the actual course identities do.
-        buildCourseCardColorAssignments(
-            visualState.courses,
-            homeCoursePalette,
-            tonalFamily = visualState.config.courseCardColorMode == CourseCardColorMode.GRADIENT
-        )
-    }
-    val pageMotion = remember(rootPageMotion, homeModeMotion, homeSidebarState) {
-        HomePageMotion(rootPageMotion, homeModeMotion, homeSidebarState)
-    }
+    val courseColors = rememberHomeCourseColors(visualState, wallpaperImages)
     val homeCaptureFrameKey = rememberHomeFrameKey(
         homeBackgroundFreezeActive, homeWindow, sidebarContentMetrics.contentWidth, parallelPhoneNavigation,
-        pickerFrames, visualState, wallpaperImages, homeWallpaperRecordKey, homeCourseColorSignature,
+        pickerFrames, visualState, wallpaperImages, homeWallpaperRecordKey, courseColors.signature,
         homeMode, homeDisplayWeek, homeDisplayDate, editingCourseId, editingCourseIds,
         activeHomeAnchoredOverlay, addButtonHidden, pageMotion, courseOverlapPreview
     )
@@ -1181,7 +1037,7 @@ fun CourseScheduleAppUi(
     ) {
     // Keep the warmup out of the captured backdrop and let the opaque page cover it.
     CouiIdleWindowShaderWarmup(
-        ready = !inlineWelcomeUsed && glowVisuals && !versionWelcomeVisible &&
+        ready = !inlineWelcomeUsed && glowSystemMenus && !versionWelcomeVisible &&
             state.loaded && wallpaperLoadFinished && startupAnimation == "Idle" &&
             (screen is Screen.Home || screen is Screen.Config) &&
             !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving &&
@@ -1189,30 +1045,14 @@ fun CourseScheduleAppUi(
             renderedHomeDialog == null && !jumpWeekDialogMounted &&
             automaticUpdates.dialog == null && !prompts.showAiOffer,
         occludedByHost = true,
-        darkTheme = homeChromeDark,
+        darkTheme = appearance.chromeDark,
     )
     val sharedTransitionScope = this
     val activeSharedTransitionScope = if (startupPhase == StartupPhase.FullQuality) sharedTransitionScope else null
     val courseBackdropViewport = remember { com.kyant.backdrop.BackdropViewport() }
-    val courseMaterialsEnabled = AppMaterialPreferences.effectivePolicy.courseSamples(
-        visualState.config.courseCardGlassEnabled, visualState.config.courseCardGaussianBlurEnabled,
-        visualState.config.hasAnyWallpaper())
-    val kitCourseMaterials = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls &&
-        AppMaterialPreferences.effectivePolicy.denseMaterials
-    val wallpaperBrightness = rememberUpdatedState(visualState.config.wallpaperBrightness)
-    val courseWallpaperSampling = rememberCourseMaterialSampling(
-        source = scene.courseWallpaper, config = visualState.config, quality = glassQuality,
-        pixels = homeWallpaperRecordKey, dark = appDarkTheme, preview = personalizationPreviewState,
-    ) {
-        wallpaperGlassSamplingDim(personalizationPreviewState.wallpaperBrightness ?: wallpaperBrightness.value)
-    }
-    val courseWallpaperRecordKey = remember(personalizationPreviewState) {
-        {
-            homeWallpaperRecordKey.value?.let { pixels ->
-                pixels to (personalizationPreviewState.wallpaperBrightness ?: wallpaperBrightness.value)
-            }
-        }
-    }
+    val wallpaperSampling = rememberHomeWallpaperSampling(
+        scene, visualState, glassQuality, homeWallpaperRecordKey, appearance.darkTheme, personalizationPreviewState
+    )
     lateinit var handleHomeAgentAction: AgentActionHandler
     handleHomeAgentAction = {
         plan: AgentPlan,
@@ -1398,21 +1238,21 @@ fun CourseScheduleAppUi(
         LocalCourseEditorFlightRegistry provides courseEditorFlightRegistry,
         LocalStartupPhase provides startupPhase,
         LocalGlassQuality provides glassQuality,
-        LocalAdaptiveGlass provides adaptiveGlassState,
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent provides colorOsActiveDockAccent,
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeButtonAccent provides colorOsHomeAccents?.button,
+        LocalAdaptiveGlass provides appearance.adaptiveGlass,
+        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent provides appearance.dockAccent,
+        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeButtonAccent provides appearance.buttonAccent,
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle provides
-            homeChromeStyle.takeIf { screen is Screen.Home },
+            appearance.style.takeIf { screen is Screen.Home },
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu provides
             colorOsOverflowActions.takeIf { parallelPhoneNavigation || glowSystemMenus },
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenuBounds provides { windowBounds ->
             homeAddMenuBoundsInRoot = windowBounds.translate(-homeWindow.inWindow)
         },
-        LocalHomeReadability provides homeReadabilityContext,
-        LocalHomeWallpaperTextAreas provides homeWallpaperTextAreas.takeIf { homeChromeHasWallpaper },
-        LocalHomeWallpaperLightStyle provides homeWallpaperLightStyle,
-        LocalCourseCardPalette provides homeCoursePalette,
-        LocalCourseCardColorAssignments provides homeCourseColorAssignments,
+        LocalHomeReadability provides appearance.readability,
+        LocalHomeWallpaperTextAreas provides appearance.textAreas,
+        LocalHomeWallpaperLightStyle provides appearance.lightStyle,
+        LocalCourseCardPalette provides courseColors.palette,
+        LocalCourseCardColorAssignments provides courseColors.assignments,
         LocalGlassSceneState provides scene.state,
         LocalCenteredDialogSceneBackdrop provides scene.centeredDialog
     ) {
@@ -1621,16 +1461,6 @@ fun CourseScheduleAppUi(
         val couiDockEnabled =
             com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiDock && dockVisible
         val dockUnderlay = if (couiDockEnabled) rememberDockUnderlay() else null
-        val dockSelectedIndex = when {
-            screen is Screen.Config -> HomeDockTab.Settings
-            homeMode == HomeMode.Day -> HomeDockTab.Day
-            else -> HomeDockTab.Week
-        }.ordinal
-        val dockConfig = if (screen is Screen.Home) visualState.config else state.config
-        val dockDark = if (screen is Screen.Home) homeChromeDark else appUsesDarkTheme(state.config)
-        val dockForeground = if (screen is Screen.Home) homeChromeForeground else null
-        val dockSampleBrightness =
-            if (screen is Screen.Home && homeChromeHasWallpaper && !homeChromeDark) 0.94f else 1f
         HomeSceneLayers(
             depth, homeAssistant, dayAgentBackgroundMotionState, assistantPullOffset, homeDeviceCornerPx,
             courseShortcuts, courseOverlapPreview, pickerState, recorder, pageMotion,
@@ -1656,234 +1486,52 @@ fun CourseScheduleAppUi(
             containerColor = ComposeColor.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                HomeSwitchPane(rootPageMotion, secondary = false,
-                    modifier = Modifier.fillMaxWidth().homeSidebarContentInset(homeSidebarState),
-                    pageClip = HomeSwitchClip.TopBar, retainContent = true) {
-                TopBarEntranceContainer(
-                    phase = startupPhase,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(
-                            rootTopBarLayoutHeight(
-                                Screen.Home,
-                                homeMode == HomeMode.Week && weekViewStyle == WeekViewStyle.BOUNDLESS
-                            )
-                        )
-                ) {
-                    // The pane suppresses hidden drawing and input. Keep the chrome's text
-                    // layouts and glass nodes alive, just like the retained course pages.
-                    val showTopGradient = homeContentUnderTopBar ||
-                        (homeMode == HomeMode.Day && !visualState.config.hasAnyWallpaper())
-                    run {
-                        val gradientHeight = if (
-                            homeMode == HomeMode.Week && weekViewStyle == WeekViewStyle.BOUNDLESS
-                        ) {
-                            boundlessHomeTopGradientHeight(homeAdaptiveMetrics)
-                        } else if (homeMode == HomeMode.Week) {
-                            (homeAdaptiveMetrics.topOverlayHeight - BoundlessWeekHeaderRowHeight)
-                                .coerceAtLeast(110.dp)
-                        } else dayHomeTopGradientHeight(homeAdaptiveMetrics)
-                        val gradientContent: @Composable () -> Unit = {
-                            AnimatedVisibility(
-                                visible = showTopGradient,
-                                enter = fadeIn(animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f)),
-                                exit = fadeOut(animationSpec = spring(dampingRatio = 0.95f, stiffness = 560f))
-                            ) {
-                                HomeTopGradientBlur(
-                                    config = visualState.config,
-                                    backdrop = scene.chrome,
-                                    height = gradientHeight,
-                                    fullBlurHeight = when {
-                                        homeMode == HomeMode.Day -> dayHomeFullBlurHeight(homeAdaptiveMetrics)
-                                        weekViewStyle == WeekViewStyle.BOUNDLESS ->
-                                            homeAdaptiveMetrics.safeTop + 66.dp + BoundlessWeekHeaderRowHeight - 8.dp
-                                        else -> 0.dp
-                                    },
-                                    modifier = Modifier
-                                )
-                            }
-                        }
-                        val backgroundModifier = Modifier.align(Alignment.TopCenter).zIndex(10f)
-                        if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-                            com.xiaomanjun.sleepdownschedule.glass.HomeToolbarBackdrop(
-                                source = scene.toolbar,
-                                background = scene.background,
-                                foreground = scene.content,
-                                modifier = backgroundModifier.fillMaxWidth().height(gradientHeight),
-                                wallpaperOverlay = {
-                                    if (rootPageMotion.retains(false) && visualState.loaded &&
-                                        visualState.config.hasAnyWallpaper() && wallpaperImages.source != null) {
-                                        Box(Modifier.matchParentSize().homeSwitchLayer(rootPageMotion,
-                                            secondary = false, pageClip = HomeSwitchClip.Page)) {
-                                            WallpaperToneOverlay(visualState.config, personalizationPreviewState)
-                                        }
-                                    }
-                                },
-                            ) { gradientContent() }
-                        } else {
-                            Box(backgroundModifier) { gradientContent() }
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .zIndex(11f)
-                            .homeCountdownShockwave(0.75f)
-                    ) {
-                        val topBarContent: @Composable () -> Unit = {
-                            CompositionLocalProvider(LocalToolbarBackdropBlurred provides showTopGradient) {
-                            AppTopBar(
-                                screen = Screen.Home,
-                                state = visualState,
-                                settingsPage = SettingsPage.Root,
-                                backdrop = scene.chrome,
-                                homeMode = homeMode,
-                                onHomeModeChange = { homeMode = it },
-                                homeDisplayDate = homeDisplayDate,
-                                homeDisplayWeek = homeWeekHeaderPreview.value ?: homeDisplayWeek,
-                                beforeScheduleTerm = beforeScheduleTerm,
-                                afterScheduleTerm = afterScheduleTerm,
-                                homeReturnTargetWeek = homeReturnTargetWeek,
-                                onReturnToday = returnHomeToToday,
-                                personalizeButtonHidden =
-                                    homeAnchoredMorphState.renderedKind == HomeAnchoredOverlayKind.Personalize,
-                                homeOverlayReturning = homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Closing,
-                                addButtonHidden = addButtonHidden,
-                                onAddButtonPositioned = { addButtonBounds = it },
-                                addButtonReturnLayer = homeMoreButtonReturnLayer,
-                                onPersonalizeButtonPositioned = { personalizeButtonBounds = it },
-                                onToggleAddMenu = { sourceScale ->
-                                    toggleHomeAnchoredOverlay(HomeAnchoredOverlayKind.Add, sourceScale)
-                                },
-                                onTogglePersonalize = { sourceScale ->
-                                    toggleHomeAnchoredOverlay(HomeAnchoredOverlayKind.Personalize, sourceScale)
-                                },
-                                onBackHome = { panes.showHome() }
-                            )
-                            }
-                        }
-                        if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-                            CompositionLocalProvider(
-                                com.xiaomanjun.sleepdownschedule.platform.coloros.LocalCouiHomeTopBarActive provides true,
-                                com.xiaomanjun.sleepdownschedule.glass.LocalHomeToolbarBackdrop provides scene.toolbar
-                            ) { topBarContent() }
-                        } else {
-                            topBarContent()
-                        }
-                    }
-                    if (weekViewStyle == WeekViewStyle.BOUNDLESS) {
-                        // Boundless week header lives on the top bar layer (above the gradient
-                        // blur) so weekday labels are never covered; geometry mirrors the course
-                        // grid (rowHeaderWidth slot + equal columns + weekGridEndPadding).
-                        HomeSwitchPane(
-                            motion = homeModeMotion,
-                            secondary = true,
-                            retainContent = true,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .zIndex(12f)
-                                .fillMaxWidth()
-                                .padding(top = homeAdaptiveMetrics.safeTop + 66.dp)
-                                .padding(
-                                    start = if (homeAdaptiveMetrics.isLargeScreen) homeAdaptiveMetrics.tabletContentMargin else 0.dp,
-                                    end = if (homeAdaptiveMetrics.isLargeScreen) homeAdaptiveMetrics.tabletContentMargin else 0.dp
-                                )
-                                .homeCountdownShockwave(0.70f)
-                        ) {
-                        BoundlessWeekdayHeaderRow(
-                            displayWeek = homeWeekHeaderPreview.value ?: homeDisplayWeek,
-                            courses = visualState.courses,
-                            config = visualState.config,
-                            today = todayDate,
-                            textColor = homeForegroundColor(visualState.config),
-                            backdrop = scene.chrome,
-                            rowHeaderWidth = BoundlessWeekRowHeaderWidth,
-                            weekGridEndPadding = if (homeAdaptiveMetrics.isLargeScreen) {
-                                0.dp
-                            } else {
-                                BoundlessWeekGridEndPadding
-                            },
-                            modifier = Modifier.fillMaxWidth().homeSwitchGroup(0f)
-                        )
-                        }
-                    }
-                }
-                }
+            HomeTopBarLayers(
+                pageMotion, scene, startupPhase, visualState, homeMode, weekViewStyle, homeAdaptiveMetrics,
+                wallpaperImages, personalizationPreviewState, todayDate,
+                displayWeek = { homeWeekHeaderPreview.value ?: homeDisplayWeek },
+                contentUnderBar = { homeContentUnderTopBar }
+            ) {
+                AppTopBar(
+                    screen = Screen.Home,
+                    state = visualState,
+                    settingsPage = SettingsPage.Root,
+                    backdrop = scene.chrome,
+                    homeMode = homeMode,
+                    onHomeModeChange = { homeMode = it },
+                    homeDisplayDate = homeDisplayDate,
+                    homeDisplayWeek = homeWeekHeaderPreview.value ?: homeDisplayWeek,
+                    beforeScheduleTerm = beforeScheduleTerm,
+                    afterScheduleTerm = afterScheduleTerm,
+                    homeReturnTargetWeek = homeReturnTargetWeek,
+                    onReturnToday = returnHomeToToday,
+                    personalizeButtonHidden =
+                        homeAnchoredMorphState.renderedKind == HomeAnchoredOverlayKind.Personalize,
+                    homeOverlayReturning = homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Closing,
+                    addButtonHidden = addButtonHidden,
+                    onAddButtonPositioned = { addButtonBounds = it },
+                    addButtonReturnLayer = homeMoreButtonReturnLayer,
+                    onPersonalizeButtonPositioned = { personalizeButtonBounds = it },
+                    onToggleAddMenu = { sourceScale ->
+                        toggleHomeAnchoredOverlay(HomeAnchoredOverlayKind.Add, sourceScale)
+                    },
+                    onTogglePersonalize = { sourceScale ->
+                        toggleHomeAnchoredOverlay(HomeAnchoredOverlayKind.Personalize, sourceScale)
+                    },
+                    onBackHome = { panes.showHome() }
+                )
+            }
             }
         ) { padding ->
-            val transitionBackground = settingsPageBackground(settingsVisualConfig(state.config))
             Box(
                 modifier = Modifier.fillMaxSize().then(
                     if (dockUnderlay != null) Modifier.dockUnderlaySource(dockUnderlay) else Modifier
                 )
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .glassBackdropProducer(scene.background, recordKey = {
-                            if (rootPageMotion.retains(false) && visualState.loaded && wallpaperImages.source != null) {
-                                homeWallpaperRecordKey.value?.let { imageKey ->
-                                    listOf(imageKey, personalizationPreviewState.wallpaperBrightness
-                                        ?: visualState.config.wallpaperBrightness, rootPageMotion.pageSampleKey,
-                                        transitionBackground)
-                                }
-                            } else null
-                        })
-                        .background(transitionBackground)
-                ) {
-                    run {
-                        Box(Modifier.fillMaxSize()
-                            .drawWithContent { if (rootPageMotion.retains(false)) drawContent() }
-                            .homeSwitchLayer(rootPageMotion, secondary = false, pageClip = HomeSwitchClip.Page)
-                            .then(if (courseMaterialsEnabled || kitCourseMaterials)
-                                courseWallpaperSampling.filtered.sourceModifier(courseWallpaperRecordKey) else Modifier)) {
-                        if (!visualState.loaded) {
-                            HomeBackdropFallback(
-                                noWallpaper = !visualState.config.hasAnyWallpaper()
-                            )
-                        } else {
-                            if (wallpaperImages.source != null) {
-                                HomeWallpaper(
-                                    visualState.config,
-                                    wallpaperImages,
-                                    startupPhase,
-                                    previewState = personalizationPreviewState,
-                                    onRecordKeyChanged = updateHomeWallpaperRecordKey
-                                )
-                                WallpaperGlassSamplingToneOverlay(
-                                    visualState.config,
-                                    personalizationPreviewState
-                                )
-                            } else {
-                                HomeBackdropFallback(noWallpaper = noWallpaperResolved)
-                            }
-                        }
-                        }
-                    }
-                    if (rootPageMotion.retains(true)) {
-                        val pageBackground = settingsCouiPageBackground(appUsesDarkTheme(state.config))
-                        Box(Modifier.fillMaxSize()
-                            .homeSwitchLayer(rootPageMotion, secondary = true, pageClip = HomeSwitchClip.Page)
-                            .background(pageBackground))
-                    }
-                }
-                /*
-                 * Wallpaper brightness is a visual treatment for the wallpaper only. Keep it
-                 * outside scene.background's provider node: liquid course cards should sample
-                 * the original wallpaper, otherwise lowering wallpaper brightness also darkens
-                 * every glass surface that consumes this backdrop.
-                 */
-                if (
-                    rootPageMotion.retains(false) &&
-                    visualState.loaded &&
-                    visualState.config.hasAnyWallpaper() &&
-                    wallpaperImages.source != null
-                ) {
-                    Box(Modifier.fillMaxSize().homeSwitchLayer(rootPageMotion, secondary = false,
-                        pageClip = HomeSwitchClip.Page)) {
-                        WallpaperToneOverlay(visualState.config, personalizationPreviewState)
-                    }
-                }
+                HomeWallpaperLayers(
+                    scene, rootPageMotion, visualState, state.config, wallpaperImages, homeWallpaperRecordKey,
+                    wallpaperSampling, appearance.noWallpaper, personalizationPreviewState, startupPhase
+                )
                 Box(Modifier.fillMaxSize()
                     .onGloballyPositioned { courseBackdropViewport.update(it.boundsInWindow()) }
                     .glassBackdropProducer(scene.content)) {
@@ -1918,11 +1566,11 @@ fun CourseScheduleAppUi(
                                     displayWeek = homeDisplayWeek,
                                     returnToCurrentWeekRequest = returnHomeWeekRequest,
                                     displayDate = homeDisplayDate,
-                                    backdrop = courseWallpaperSampling,
+                                    backdrop = wallpaperSampling.material,
                                     dayAgentBackdrop = overlays.dayAgent,
                                     // Dragged week cards must not sample scene.content/scene.chrome:
                                     // they live inside scene.content, so sampling it can recursively include themselves.
-                                    floatingCourseBackdrop = courseWallpaperSampling,
+                                    floatingCourseBackdrop = wallpaperSampling.material,
                                      weekHeaderBackdrop = scene.background,
                                     onSwipeWeek = { delta -> homeDisplayWeek = (homeDisplayWeek + delta).coerceIn(1, visualState.config.totalWeeks.coerceAtLeast(1)) },
                                     onWeekHeaderPreview = { homeWeekHeaderPreview.value = it },
@@ -2014,33 +1662,10 @@ fun CourseScheduleAppUi(
         } // end HomeGlassCoordinates
         } // end page layout locals
 
-    // Capture the complete page, including its native Dock, at full size before the outer
-    // shortcut blur downsamples it. Native material corners must not first render into the
-    // reduced blur pass. Keep inputs outside course-only locals to avoid native recomposition.
-    // The Compose fallback captures backdrop/config state that the native Dock never uses.
-    // Keep that changing closure behind State, so it cannot invalidate the native host.
-    val nativeDockFallback = rememberUpdatedState<@Composable () -> Unit> {
-        // The route host already applies DockEntranceContainer; keep only the shared liquid dock.
-        ParallelHomeDock(dockSelectedIndex, dockConfig, scene.chrome, dockSelect, dockOpenImport,
-            onPlusPositioned = reportDockPlusBounds)
-    }
-    com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome(
-        visible = dockVisible,
-        selectedIndex = dockSelectedIndex,
-        dark = if (screen is Screen.Home) appDarkTheme else appUsesDarkTheme(state.config),
-        dockDark = dockDark,
-        dockForeground = dockForeground,
-        dockSampleBrightness = dockSampleBrightness,
-        buttonHidden = false,
-        config = dockConfig,
-        couiBackdrop = dockUnderlay,
-        onSelect = dockSelect,
-        onOpenMenu = dockOpenImport,
-        onPlusPositioned = reportDockPlusBounds,
-        phase = startupPhase,
-        fallback = nativeDockFallback,
-        modifier = Modifier.align(Alignment.BottomStart).zIndex(100f)
-    )
+        HomeDock(
+            screen, homeMode, visualState, state, appearance, scene.chrome,
+            dockVisible, dockUnderlay, dockSelect, dockOpenImport, reportDockPlusBounds, startupPhase
+        )
         } // end recorded page including native Dock
 
     fun releaseHomeMenuActivitySource() {
