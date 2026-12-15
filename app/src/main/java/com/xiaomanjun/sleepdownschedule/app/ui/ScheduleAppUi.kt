@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -86,7 +85,9 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSidebarHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeTabNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.SharedCalendarEffect
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.openSharedCalendar
+import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberDockImportAction
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeDockSelection
+import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeImportRoute
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomePaneNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.Dialogs
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeDialogState
@@ -97,6 +98,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeSceneLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.rememberHomeCalendar
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.rememberHomeFrameKey
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.rememberHomeLaunchPrompts
+import com.xiaomanjun.sleepdownschedule.app.ui.home.page.rememberImportHomeReveal
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.rememberOpenScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeGlassCoordinates
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
@@ -132,7 +134,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.observeCoursePointer
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeButtonAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
@@ -167,7 +168,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeJumpWeekDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
@@ -216,13 +216,6 @@ import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.model.toHomeMode
-import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
-import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorFrame
-import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
-import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
-import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
-import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
-import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.isLandscapeMenuWindow
@@ -258,7 +251,6 @@ fun CourseScheduleAppUi(
     val pickerFrames = remember { HomePickerFrames() }
     val quickSettings = remember { HomeQuickSettings() }
     val importHandoff = remember { HomeImportHandoffState() }
-    val importHomeReveal = remember { Animatable(1f) }
     val dayAgentBackgroundMotionState = rememberDayAgentBackgroundMotionState()
     val dayAgentCountdownCinematic = remember { DayAgentCountdownCinematicState() }
     var dayAgentPagerSettled by remember { mutableStateOf(false) }
@@ -363,7 +355,6 @@ fun CourseScheduleAppUi(
             save = { candidate, result -> viewModel.copyCourses(listOf(candidate), result); Unit }
         )
     }
-    var dockImportOpening by remember { mutableStateOf(false) }
     val menuRequests = remember(menu) { HomeMenuRequests(menu) }
     var showScheduleEntryPill by remember { mutableStateOf(false) }
     val landingCourse = courseEditorMotionState.closingCourseOverride
@@ -459,20 +450,7 @@ fun CourseScheduleAppUi(
     var weekViewStyle by remember(screen, context) {
         mutableStateOf(WeekViewPreferences.style(context))
     }
-    fun openUnifiedImportPage(text: String? = null, files: List<Uri> = emptyList()): Boolean {
-        if (homeAdaptiveMetrics.isLargeScreen) {
-            if (panes.importForm.submitting) return false
-            panes.requestExit {
-                if (text != null || files.isNotEmpty()) panes.importForm.openWith(text, files)
-                panes.showPane(HomeSidebarDestination.EduImport)
-            }
-            return true
-        }
-        val activity = context.findActivity()?.takeUnless { it.isFinishing } ?: return false
-        return ActivityTransitionCoordinator.openImmediate(
-            activity, TransitionRouteId.HomeToUnifiedImport, unifiedImportIntent(context, text, files)
-        ) !is TransitionLaunchResult.Failed
-    }
+    val importRoute = rememberHomeImportRoute(panes, homeAdaptiveMetrics.isLargeScreen, appScope)
     BackHandler(enabled = panes.interceptsBack) {
         panes.onBack { context.findActivity()?.finish() }
     }
@@ -485,7 +463,7 @@ fun CourseScheduleAppUi(
     LaunchedEffect(openOnboardingImport, state.loaded, versionWelcomeVisible) {
         if (!openOnboardingImport || !state.loaded || versionWelcomeVisible) return@LaunchedEffect
         onOnboardingImportConsumed()
-        openUnifiedImportPage()
+        importRoute.open()
     }
     SharedCalendarEffect(
         incoming = externalIcsUri,
@@ -496,7 +474,7 @@ fun CourseScheduleAppUi(
         menu.pending = null
         menu.request = null
         openSharedCalendar(context, uri, state.config, { dialogs.request = it }) {
-            openUnifiedImportPage(files = listOf(uri))
+            importRoute.open(files = listOf(uri))
         }
     }
     val automaticUpdates = rememberAppUpdateSession()
@@ -641,41 +619,25 @@ fun CourseScheduleAppUi(
         quickSettings.show(null)
         detailCapture.stopPopupCapture()
         picker.reset()
-        homeMode = HomeMode.Week
-        panes.showHome()
+        tabs.showMode(HomeMode.Week)
         viewModel.refreshNotificationsAfterSave()
         onRequestedScheduleWeekShown(id)
     }
 
-    LaunchedEffect(imports.pendingSetupId) {
-        val scheduleId = imports.pendingSetupId ?: return@LaunchedEffect
-        // All successful imports (new/overwrite/education Activity) leave the old entry first.
-        // The assistant can otherwise keep an overwrite's home data frozen indefinitely.
-        dialogs.dismiss()
-        menu.request = null
-        // Keep the source timetable unchanged until both the entry and preview really unmount.
-        snapshotFlow {
-            !importHandoff.previewMounted && dialogs.rendered == null &&
-                 menu.motion.phase == HomeAnchoredOverlayPhase.Idle
-        }.first { it }
-        homeAssistant.reset()
-        picker.reset()
-        panes.showHome()
-        homeMode = HomeMode.Week
-        importHomeReveal.snapTo(0f)
-        importHandoff.releaseSource()
-        snapshotFlow {
-            dialogs.rendered == null && importHandoff.isTargetReady(
-                scheduleId, latestAllSchedulesState.value, latestVisualState.value
-            )
-        }.first { it }
-        withFrameNanos { }
-        importHomeReveal.animateTo(1f, tween(300, easing = CubicBezierEasing(0.22f, 0.72f, 0.20f, 1f)))
-        // Open setup only after the root preview has really gone and live data is ready.
-        importHandoff.complete()
-        quickSettings.show(picker.quickDraftFor(scheduleId))
-        imports.pendingSetupId = null
-    }
+    val importHomeReveal = rememberImportHomeReveal(
+        imports.pendingSetupId, importHandoff, dialogs, menu, latestAllSchedulesState, latestVisualState,
+        returnToWeek = {
+            // The assistant can keep an overwritten timetable frozen until reset.
+            homeAssistant.reset()
+            picker.reset()
+            panes.showHome()
+            homeMode = HomeMode.Week
+        },
+        onRevealed = { scheduleId ->
+            quickSettings.show(picker.quickDraftFor(scheduleId))
+            imports.pendingSetupId = null
+        }
+    )
 
     val latestPickerBackAction by rememberUpdatedState(newValue = {
         if (pickerState.phase is CustomizeUiState.Picker) {
@@ -797,7 +759,7 @@ fun CourseScheduleAppUi(
                 }
             }
             AgentValidatedActionType.OPEN_IMPORT -> {
-                val opened = openUnifiedImportPage(action.importText,
+                val opened = importRoute.open(action.importText,
                     listOfNotNull(action.importAttachmentUri?.let(Uri::parse)))
                 onResult(
                     AgentPlanExecutionResult(
@@ -847,58 +809,9 @@ fun CourseScheduleAppUi(
     val dockSelect = rememberHomeDockSelection(tabs)
     val dockPlusBounds = remember { mutableStateOf(Rect.Zero) }
     val reportDockPlusBounds = remember { { bounds: Rect -> dockPlusBounds.value = bounds } }
-    val currentDockOpenImport = rememberUpdatedState<(DockImportSource) -> Unit> openImport@{ source ->
-        val activity = context.findActivity()
-        if (activity == null || activity.isFinishing || dockImportOpening || homeBackgroundOverlayActive ||
-            dialogs.visible || screen !is Screen.Home || rootPageMotion.moving || homeModeMotion.moving) {
-            source.release()
-            return@openImport
-        }
-        if (homeAdaptiveMetrics.isLargeScreen) {
-            source.release()
-            openUnifiedImportPage()
-            return@openImport
-        }
-        dockImportOpening = true
-        appScope.launch {
-            var sessionOwnsSource = false
-            var released = false
-            fun releaseSource() {
-                if (released) return
-                released = true
-                source.release()
-                dockImportOpening = false
-            }
-            try {
-                val viewBounds = source.view?.liveTransitionBoundsInActivity(activity)
-                val originalView = source.view?.takeIf { viewBounds != null }
-                val anchor = viewBounds?.let {
-                    TransitionAnchorFrame(it, minOf(it.width, it.height) / 2f, bitmap = null)
-                }
-                val returnAnchor = TransitionAnchorProvider {
-                    originalView?.liveTransitionBoundsInActivity(activity, coveredWindow = true)?.let {
-                        anchor?.copy(boundsInWindow = it, cornerRadiusPx = minOf(it.width, it.height) / 2f)
-                    }
-                }
-                val result = ActivityTransitionCoordinator.open(
-                    activity, TransitionRouteId.HomeDockToImport,
-                    unifiedImportIntent(context),
-                    TransitionPayload(
-                        openingAnchor = anchor,
-                        returnAnchorProvider = returnAnchor,
-                        onSourceReleased = ::releaseSource,
-                        openingSourceView = originalView,
-                        floatingAddSource = true,
-                    ),
-                )
-                sessionOwnsSource = result !is TransitionLaunchResult.Failed
-            } finally {
-                if (!sessionOwnsSource) releaseSource()
-            }
-        }
-    }
-    val dockOpenImport = remember {
-        { source: DockImportSource -> currentDockOpenImport.value(source) }
+    val dockOpenImport = rememberDockImportAction(importRoute) {
+        homeBackgroundOverlayActive || dialogs.visible || screen !is Screen.Home ||
+            rootPageMotion.moving || homeModeMotion.moving
     }
     CompositionLocalProvider(
         LocalHomeAssistant provides homeAssistant,
@@ -972,7 +885,7 @@ fun CourseScheduleAppUi(
         popupHost = {
             Box(Modifier.fillMaxSize()) {
                 HomeReturnDateButton(
-                    visible = homeShowingAnotherDate && canUseHomeNavigation && !dockImportOpening,
+                    visible = homeShowingAnotherDate && canUseHomeNavigation && !importRoute.dockOpening,
                     contentLabel = if (homeMode == HomeMode.Day) "回到今天" else "回到本周",
                     plusBounds = { dockPlusBounds.value },
                     hasPhoneDock = !homeAdaptiveMetrics.isLargeScreen,
@@ -1018,7 +931,7 @@ fun CourseScheduleAppUi(
                     backdrop = if (weekAssistantConversation) overlays.weekAssistant else scene.centeredDialog,
                     backgroundMotion = dayAgentBackgroundMotionState,
                     onAgentAction = handleHomeAgentAction,
-                    onImportFile = { uris -> openUnifiedImportPage(files = uris) }
+                    onImportFile = { uris -> importRoute.open(files = uris) }
                 )
                 HomeCoursePopups(
                     currentSchedule, visualState, scene, overlays, homeAdaptiveMetrics, homeSidebarState,
@@ -1201,7 +1114,7 @@ fun CourseScheduleAppUi(
                                 onAddCourse = viewModel::addCourse,
                                 onAgentAction = handleHomeAgentAction,
                                 onAgentImportFile = { uris ->
-                                    openUnifiedImportPage(files = uris)
+                                    importRoute.open(files = uris)
                                 },
                                 onUpdateCourseSingleWeek = viewModel::updateCourseSingleWeek,
                                 onDeleteCourseSingleWeek = { course, week ->
@@ -1247,7 +1160,7 @@ fun CourseScheduleAppUi(
     val menuActions = rememberHomeMenuActions(
         currentSchedule, homeAdaptiveMetrics, panes, menuRequests, latestOpenHomeActivityDestination,
         parallelPhoneNavigation, glowSystemMenus, overflowActions,
-        openUnifiedImportPage = { openUnifiedImportPage() }
+        openUnifiedImportPage = { importRoute.open() }
     )
 
     HomeSidebarHost(
@@ -1376,7 +1289,7 @@ fun CourseScheduleAppUi(
                 onBack = {
                     imports.dismissPreview()
                     dialogs.dismiss()
-                    if (dialog.returnToImport) openUnifiedImportPage()
+                    if (dialog.returnToImport) importRoute.open()
                 },
                 onDraftChanged = { dialogs.request = dialog.copy(draft = it, errorMessage = null) },
                 onConfirm = { createNew -> imports.confirm(dialog, createNew, visualState, state) })
