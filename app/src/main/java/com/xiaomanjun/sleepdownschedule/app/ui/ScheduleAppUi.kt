@@ -1,13 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalFloatingChromeBounds
-import com.itos.coui.effect.CouiIdleWindowShaderWarmup
-import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,19 +20,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -59,10 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -74,12 +58,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.core.os.trace
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.effects.blur
+import com.itos.coui.effect.CouiIdleWindowShaderWarmup
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.CourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
@@ -87,33 +70,65 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
-import com.xiaomanjun.sleepdownschedule.core.performance.ContentEntranceContainer
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCourseEditors
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCoursePopups
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeDock
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeGlassCoordinates
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePageMotion
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePageScaffold
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettings
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettingsHost
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneRecorder
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeScheduleManager
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeTopBarLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWallpaperLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWindowGeometry
+import com.xiaomanjun.sleepdownschedule.app.ui.home.homeOverlayDepth
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeAppearance
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeCourseColors
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeDetailCapture
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeFrameKey
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuDestination
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuState
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeOverlayBackdrops
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeSceneSources
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWallpaperSampling
+import com.xiaomanjun.sleepdownschedule.app.ui.home.trackHomeScene
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.animatedGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalSharedTransitionScope
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenterLiquidDialog
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.MaterialFormDialog
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.isLandscapeMenuWindow
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalFloatingChromeBounds
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalPullGestureExclusions
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.observeCoursePointers
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.popEnterTransition
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.popExitTransition
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
+import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeButtonAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent
-import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
-import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenuBounds
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
+import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSlider
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
@@ -123,7 +138,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.previewCourseEdits
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
-import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantHost
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantStage
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantState
@@ -132,42 +146,33 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.LocalDayAgentCountdownCine
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
 import com.xiaomanjun.sleepdownschedule.feature.agent.assistantPullGesture
 import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.observeCoursePointers
+import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt
+import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayRequest
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSessions
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
-import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddition
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEditorScreen
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
+import com.xiaomanjun.sleepdownschedule.feature.experimental.colorosui.ColorOsCourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeJumpWeekDialog
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebar
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchClip
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
-import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
 import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseDeleteDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
 import com.xiaomanjun.sleepdownschedule.feature.home.day.LocalHomeWallpaperTextAreas
-import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarContentInset
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalDurationMillis
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalMotion
@@ -179,30 +184,30 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapP
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseRemoval
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseShortcuts
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapController
-import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizePanel
-import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSlider
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
+import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizePanel
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlur
+import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
+import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
+import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
+import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
 import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
+import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewHost
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedulePickerState
-import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
+import com.xiaomanjun.sleepdownschedule.glass.LocalCourseBackdropViewport
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSceneState
-import com.xiaomanjun.sleepdownschedule.glass.dockUnderlaySource
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberDockUnderlay
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
@@ -213,6 +218,8 @@ import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
 import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.model.toHomeMode
 import com.xiaomanjun.sleepdownschedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.periodCount
@@ -223,36 +230,20 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
 import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
+import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenterLiquidDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.MaterialFormDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.isLandscapeMenuWindow
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWindowGeometry
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeDetailCapture
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettings
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettingsHost
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeScheduleManager
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeSceneSources
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeOverlayBackdrops
-import com.xiaomanjun.sleepdownschedule.app.ui.home.homeOverlayDepth
-import com.xiaomanjun.sleepdownschedule.app.ui.home.trackHomeScene
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneRecorder
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeGlassCoordinates
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneLayers
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePageMotion
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeFrameKey
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeDock
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeTopBarLayers
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWallpaperLayers
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeAppearance
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeCourseColors
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWallpaperSampling
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuState
-import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuDestination
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuLayers
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCoursePopups
-import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCourseEditors
 
 private data class PendingCourseGroupEdit(
     val originals: List<CourseEntity>,
@@ -345,7 +336,7 @@ fun CourseScheduleAppUi(
     val assistantHaptic = LocalHapticFeedback.current
     var assistantHapticSent by remember { mutableStateOf(false) }
 
-    val courseEditorSessionRegistry = remember { com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSessions() }
+    val courseEditorSessionRegistry = remember { CourseEditorSessions() }
     val courseEditorSessions = courseEditorSessionRegistry.sessions
     val activeCourseEditorSession = courseEditorSessionRegistry.active
     var courseEditorRequest by activeCourseEditorSession::request
@@ -565,7 +556,7 @@ fun CourseScheduleAppUi(
     }
     // Non-large-screen devices always use the 3+1 bottom dock; large screens use the sidebar/menu layout.
     val parallelPhoneNavigation = !homeAdaptiveMetrics.isLargeScreen
-    val glowSystemMenus = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
+    val glowSystemMenus = LocalVisualEffects.current.usesCouiControls
     val sidebarContentMetrics = remember(
         homeAdaptiveMetrics, homeSidebarState.targetContentInset, homeSidebarState.endInset,
         homeSidebarState.expanded
@@ -575,7 +566,7 @@ fun CourseScheduleAppUi(
             expanded = homeSidebarState.expanded && !homeSidebarState.overlaysContent
         )
     }
-    val homeDeviceCornerPx = com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx()
+    val homeDeviceCornerPx = deviceScreenCornerRadiusPx()
 
     menu.ObserveAnchors(screen, personalizationSession)
     var homeContentUnderTopBar by remember { mutableStateOf(false) }
@@ -871,7 +862,6 @@ fun CourseScheduleAppUi(
         imports.pendingSetupId = null
     }
 
-
     val latestPickerBackAction by rememberUpdatedState(newValue = {
         if (pickerState.phase is CustomizeUiState.Picker) {
             if (pickerState.deletingScheduleId != null) {
@@ -914,7 +904,6 @@ fun CourseScheduleAppUi(
             }
         }
     )
-
 
     LaunchedEffect(message) {
         if (message != null) {
@@ -1129,7 +1118,7 @@ fun CourseScheduleAppUi(
     }
     CompositionLocalProvider(
         LocalHomeAssistant provides homeAssistant,
-        com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalPullGestureExclusions provides homeAssistant.pullExclusions,
+        LocalPullGestureExclusions provides homeAssistant.pullExclusions,
         LocalDayAgentCountdownCinematic provides dayAgentCountdownCinematic,
         LocalAdjustedCourseEditor provides adjustedCourseEditor,
         LocalCourseShortcuts provides courseShortcuts,
@@ -1137,21 +1126,21 @@ fun CourseScheduleAppUi(
         LocalCourseCopy provides courseCopy,
         LocalWeekCourseAddition provides weekCourseAddition.takeIf { canSelectWeekAddSlot },
         LocalCourseRemoval provides courseRemoval,
-        com.xiaomanjun.sleepdownschedule.glass.LocalCourseBackdropViewport provides courseBackdropViewport,
+        LocalCourseBackdropViewport provides courseBackdropViewport,
         LocalSharedTransitionScope provides activeSharedTransitionScope,
         LocalEditingCourseId provides editingCourseId,
-        com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds provides editingCourseIds,
+        LocalEditingCourseIds provides editingCourseIds,
         LocalCourseEditorFlightRegistry provides courseEditorFlightRegistry,
         LocalStartupPhase provides startupPhase,
         LocalGlassQuality provides glassQuality,
         LocalAdaptiveGlass provides appearance.adaptiveGlass,
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent provides appearance.dockAccent,
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeButtonAccent provides appearance.buttonAccent,
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle provides
+        LocalHomeDockAccent provides appearance.dockAccent,
+        LocalHomeButtonAccent provides appearance.buttonAccent,
+        LocalHomeMaterialStyle provides
             appearance.style.takeIf { screen is Screen.Home },
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu provides
+        LocalHomeOverflowMenu provides
             colorOsOverflowActions.takeIf { parallelPhoneNavigation || glowSystemMenus },
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenuBounds provides { windowBounds ->
+        LocalHomeOverflowMenuBounds provides { windowBounds ->
             menu.menuBoundsInRoot = windowBounds.translate(-homeWindow.inWindow)
         },
         LocalHomeReadability provides appearance.readability,
@@ -1300,7 +1289,7 @@ fun CourseScheduleAppUi(
     ) {
         val dockVisible = !homeAdaptiveMetrics.isLargeScreen && (screen is Screen.Home || screen is Screen.Config)
         val couiDockEnabled =
-            com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiDock && dockVisible
+            LocalVisualEffects.current.usesCouiDock && dockVisible
         val dockUnderlay = if (couiDockEnabled) rememberDockUnderlay() else null
         HomeSceneLayers(
             depth, homeAssistant, dayAgentBackgroundMotionState, assistantPullOffset, homeDeviceCornerPx,
@@ -1317,165 +1306,60 @@ fun CourseScheduleAppUi(
                 )
             }
         ) {
-        CompositionLocalProvider(
-            LocalHomeAdaptiveMetrics provides sidebarContentMetrics,
-            LocalHomePagerStartOverflow provides homeSidebarState.targetContentInset,
-            LocalFloatingChromeBounds provides homeTabBarBounds,
-        ) {
-        HomeGlassCoordinates(recorder, pageMotion, homeBackgroundFreezeActive, homeCaptureFrameKey) {
-        Scaffold(
-            containerColor = ComposeColor.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-            HomeTopBarLayers(
-                pageMotion, scene, startupPhase, visualState, homeMode, weekViewStyle, homeAdaptiveMetrics,
-                wallpaperImages, personalizationPreviewState, todayDate,
-                displayWeek = { homeWeekHeaderPreview.value ?: homeDisplayWeek },
-                contentUnderBar = { homeContentUnderTopBar }
+            CompositionLocalProvider(
+                LocalHomeAdaptiveMetrics provides sidebarContentMetrics,
+                LocalHomePagerStartOverflow provides homeSidebarState.targetContentInset,
+                LocalFloatingChromeBounds provides homeTabBarBounds,
             ) {
-                AppTopBar(
-                    screen = Screen.Home,
-                    state = visualState,
-                    settingsPage = SettingsPage.Root,
-                    backdrop = scene.chrome,
-                    homeMode = homeMode,
-                    onHomeModeChange = { homeMode = it },
-                    homeDisplayDate = homeDisplayDate,
-                    homeDisplayWeek = homeWeekHeaderPreview.value ?: homeDisplayWeek,
-                    beforeScheduleTerm = beforeScheduleTerm,
-                    afterScheduleTerm = afterScheduleTerm,
-                    homeReturnTargetWeek = homeReturnTargetWeek,
-                    onReturnToday = returnHomeToToday,
-                    personalizeButtonHidden =
-                        menu.motion.renderedKind == HomeAnchoredOverlayKind.Personalize,
-                    homeOverlayReturning = menu.motion.phase == HomeAnchoredOverlayPhase.Closing,
-                    addButtonHidden = addButtonHidden,
-                    onAddButtonPositioned = { menu.addButtonBounds = it },
-                    addButtonReturnLayer = homeMoreButtonReturnLayer,
-                    onPersonalizeButtonPositioned = { menu.personalizeButtonBounds = it },
-                    onToggleAddMenu = { sourceScale ->
-                        menu.toggle(HomeAnchoredOverlayKind.Add, sourceScale)
-                    },
-                    onTogglePersonalize = { sourceScale ->
-                        menu.toggle(HomeAnchoredOverlayKind.Personalize, sourceScale)
-                    },
-                    onBackHome = { panes.showHome() }
-                )
-            }
-            }
-        ) { padding ->
-            Box(
-                modifier = Modifier.fillMaxSize().then(
-                    if (dockUnderlay != null) Modifier.dockUnderlaySource(dockUnderlay) else Modifier
-                )
-            ) {
-                HomeWallpaperLayers(
-                    scene, rootPageMotion, visualState, state.config, wallpaperImages, homeWallpaperRecordKey,
-                    wallpaperSampling, appearance.noWallpaper, personalizationPreviewState, startupPhase
-                )
-                Box(Modifier.fillMaxSize()
-                    .onGloballyPositioned { courseBackdropViewport.update(it.boundsInWindow()) }
-                    .glassBackdropProducer(scene.content)) {
-                val contentModifier = Modifier.fillMaxSize().homeSidebarContentInset(homeSidebarState)
-                Column(modifier = contentModifier) {
-                    if (screen !is Screen.Home) {
-                        message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-                    }
-                    ContentEntranceContainer(phase = startupPhase, modifier = Modifier.weight(1f)) {
-                        HomeSwitchPane(rootPageMotion, secondary = false, modifier = Modifier.fillMaxSize()
-                            .graphicsLayer {
-                                alpha = importHomeReveal.value
-                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                            },
-                            pageClip = HomeSwitchClip.Page, retainContent = true) {
-                            rootPageStateHolder.SaveableStateProvider("home") {
-                                 if (visualState.loaded) HomeScreen(
-                                     state = visualState,
-                                     agentState = agentVisualState,
-                                     personalizationPreviewState = personalizationPreviewState,
-                                     mode = homeMode,
-                                     modeMotion = homeModeMotion,
-                                     versionWelcomeVisible = versionWelcomeVisible,
-                                     onRenderedCardCountChanged = { mode, count ->
-                                         if (mode == HomeMode.Week) weekRenderedCardCount = count
-                                         else dayRenderedCardCount = count
-                                     },
-                                     dayViewMode = dayViewMode,
-                                     weekViewStyle = weekViewStyle,
-                                     adaptiveMetrics = sidebarContentMetrics,
-                                    weekCardHeight = weekCardHeight.dp,
-                                    displayWeek = homeDisplayWeek,
-                                    returnToCurrentWeekRequest = returnHomeWeekRequest,
-                                    displayDate = homeDisplayDate,
-                                    backdrop = wallpaperSampling.material,
-                                    dayAgentBackdrop = overlays.dayAgent,
-                                    // Dragged week cards must not sample scene.content/scene.chrome:
-                                    // they live inside scene.content, so sampling it can recursively include themselves.
-                                    floatingCourseBackdrop = wallpaperSampling.material,
-                                     weekHeaderBackdrop = scene.background,
-                                    onSwipeWeek = { delta -> homeDisplayWeek = (homeDisplayWeek + delta).coerceIn(1, visualState.config.totalWeeks.coerceAtLeast(1)) },
-                                    onWeekHeaderPreview = { homeWeekHeaderPreview.value = it },
-                                    onWeekJumpSettled = { settledWeek ->
-                                        if (settledWeek == homeDisplayWeek) pickerFrames.captureRenderToken++
+                HomeGlassCoordinates(recorder, pageMotion, homeBackgroundFreezeActive, homeCaptureFrameKey) {
+                    HomePageScaffold(
+                        panes, pageMotion, scene, courseBackdropViewport,
+                        importFloatingOverlayHost, dockUnderlay, { importHomeReveal.value }, startupPhase,
+                        picker, message = { message },
+                        topBar = {
+                            HomeTopBarLayers(
+                                pageMotion, scene, startupPhase, visualState, homeMode, weekViewStyle, homeAdaptiveMetrics,
+                                wallpaperImages, personalizationPreviewState, todayDate,
+                                displayWeek = { homeWeekHeaderPreview.value ?: homeDisplayWeek },
+                                contentUnderBar = { homeContentUnderTopBar }
+                            ) {
+                                AppTopBar(
+                                    screen = Screen.Home,
+                                    state = visualState,
+                                    settingsPage = SettingsPage.Root,
+                                    backdrop = scene.chrome,
+                                    homeMode = homeMode,
+                                    onHomeModeChange = { homeMode = it },
+                                    homeDisplayDate = homeDisplayDate,
+                                    homeDisplayWeek = homeWeekHeaderPreview.value ?: homeDisplayWeek,
+                                    beforeScheduleTerm = beforeScheduleTerm,
+                                    afterScheduleTerm = afterScheduleTerm,
+                                    homeReturnTargetWeek = homeReturnTargetWeek,
+                                    onReturnToday = returnHomeToToday,
+                                    personalizeButtonHidden =
+                                        menu.motion.renderedKind == HomeAnchoredOverlayKind.Personalize,
+                                    homeOverlayReturning = menu.motion.phase == HomeAnchoredOverlayPhase.Closing,
+                                    addButtonHidden = addButtonHidden,
+                                    onAddButtonPositioned = { menu.addButtonBounds = it },
+                                    addButtonReturnLayer = homeMoreButtonReturnLayer,
+                                    onPersonalizeButtonPositioned = { menu.personalizeButtonBounds = it },
+                                    onToggleAddMenu = { sourceScale ->
+                                        menu.toggle(HomeAnchoredOverlayKind.Add, sourceScale)
                                     },
-                                    onSwipeDay = { delta ->
-                                        val requested = homeDisplayDate.plusDays(delta.toLong())
-                                        val range = scheduleDayNavigationRange(visualState.config, todayDate)
-                                        homeDisplayDate = if (range == null) requested
-                                        else requested.coerceIn(range.start, range.endInclusive)
+                                    onTogglePersonalize = { sourceScale ->
+                                        menu.toggle(HomeAnchoredOverlayKind.Personalize, sourceScale)
                                     },
-                                    onContentUnderTopBarChange = { if (screen is Screen.Home) homeContentUnderTopBar = it },
-                                    dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
-                                    onAgentPagerSettledChange = { settled ->
-                                        dayAgentPagerSettled = settled
-                                    },
-                                    onAgentPrepareOpen = {
-                                        // Never open over a partially swiped day page. The background is now
-                                        // transformed live (blur + zoom), so no frozen snapshot capture is
-                                        // needed — only the pager-settled gate remains.
-                                        if (!dayAgentPagerSettled) {
-                                            snapshotFlow { dayAgentPagerSettled }.first { it }
-                                        }
-                                    },
-                                    onAgentDismissed = {},
-                                    onCourseClick = homeCourseClick,
-                                    onAddCourse = viewModel::addCourse,
-                                    onAgentAction = handleHomeAgentAction,
-                                    onAgentImportFile = { uris ->
-                                        openUnifiedImportPage(files = uris)
-                                    },
-                                    onUpdateCourseSingleWeek = viewModel::updateCourseSingleWeek,
-                                    onDeleteCourseSingleWeek = { course, week ->
-                                         pendingCourseGroupDelete = emptyList()
-                                         homeDialog = HomeDialog.ApplyCourseDelete(course, week)
-                                     },
-                                      weekEditInteractionEnabled = pickerState.phase is CustomizeUiState.Home,
-                                      onScheduleLongPress = {
-                                        if (pickerState.phase is CustomizeUiState.Home) {
-                                            menu.pending = null
-                                            menu.request = null
-                                            if (homeAdaptiveMetrics.isLargeScreen) {
-                                                homeSidebarState.collapseOverlay()
-                                                picker.enterCustomizePage()
-                                            } else {
-                                                pickerState.phase = CustomizeUiState.ShowingEntryButton
-                                                showScheduleEntryPill = true
-                                                picker.prewarmCurrentScheduleSnapshot()
-                                            }
-                                        }
-                                    }
+                                    onBackHome = { panes.showHome() }
                                 )
                             }
-                            if (!homeAdaptiveMetrics.isLargeScreen) {
-                                DockBackdropContinuityPatch(
-                                    config = visualState.config,
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                )
-                            }
-                        }
-                        HomeSwitchPane(rootPageMotion, secondary = true,
-                            modifier = Modifier.fillMaxSize(),
-                            pageClip = HomeSwitchClip.Page, retainContent = true) {
+                        },
+                        wallpaper = {
+                            HomeWallpaperLayers(
+                                scene, rootPageMotion, visualState, state.config, wallpaperImages, homeWallpaperRecordKey,
+                                wallpaperSampling, appearance.noWallpaper, personalizationPreviewState, startupPhase
+                            )
+                        },
+                        secondary = {
                             HomeSecondaryPane(
                                 navigation = panes,
                                 state = state,
@@ -1486,27 +1370,99 @@ fun CourseScheduleAppUi(
                                 onImported = { imports.pendingSetupId = it }
                             )
                         }
+                    ) {
+                        rootPageStateHolder.SaveableStateProvider("home") {
+                            if (visualState.loaded) HomeScreen(
+                                state = visualState,
+                                agentState = agentVisualState,
+                                personalizationPreviewState = personalizationPreviewState,
+                                mode = homeMode,
+                                modeMotion = homeModeMotion,
+                                versionWelcomeVisible = versionWelcomeVisible,
+                                onRenderedCardCountChanged = { mode, count ->
+                                    if (mode == HomeMode.Week) weekRenderedCardCount = count
+                                    else dayRenderedCardCount = count
+                                },
+                                dayViewMode = dayViewMode,
+                                weekViewStyle = weekViewStyle,
+                                adaptiveMetrics = sidebarContentMetrics,
+                                weekCardHeight = weekCardHeight.dp,
+                                displayWeek = homeDisplayWeek,
+                                returnToCurrentWeekRequest = returnHomeWeekRequest,
+                                displayDate = homeDisplayDate,
+                                backdrop = wallpaperSampling.material,
+                                dayAgentBackdrop = overlays.dayAgent,
+                                // Dragged week cards must not sample scene.content/scene.chrome:
+                                // they live inside scene.content, so sampling it can recursively include themselves.
+                                floatingCourseBackdrop = wallpaperSampling.material,
+                                weekHeaderBackdrop = scene.background,
+                                onSwipeWeek = { delta -> homeDisplayWeek = (homeDisplayWeek + delta).coerceIn(1, visualState.config.totalWeeks.coerceAtLeast(1)) },
+                                onWeekHeaderPreview = { homeWeekHeaderPreview.value = it },
+                                onWeekJumpSettled = { settledWeek ->
+                                    if (settledWeek == homeDisplayWeek) pickerFrames.captureRenderToken++
+                                },
+                                onSwipeDay = { delta ->
+                                    val requested = homeDisplayDate.plusDays(delta.toLong())
+                                    val range = scheduleDayNavigationRange(visualState.config, todayDate)
+                                    homeDisplayDate = if (range == null) requested
+                                    else requested.coerceIn(range.start, range.endInclusive)
+                                },
+                                onContentUnderTopBarChange = { if (screen is Screen.Home) homeContentUnderTopBar = it },
+                                dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
+                                onAgentPagerSettledChange = { settled ->
+                                    dayAgentPagerSettled = settled
+                                },
+                                onAgentPrepareOpen = {
+                                    // Never open over a partially swiped day page. The background is now
+                                    // transformed live (blur + zoom), so no frozen snapshot capture is
+                                    // needed — only the pager-settled gate remains.
+                                    if (!dayAgentPagerSettled) {
+                                        snapshotFlow { dayAgentPagerSettled }.first { it }
+                                    }
+                                },
+                                onAgentDismissed = {},
+                                onCourseClick = homeCourseClick,
+                                onAddCourse = viewModel::addCourse,
+                                onAgentAction = handleHomeAgentAction,
+                                onAgentImportFile = { uris ->
+                                    openUnifiedImportPage(files = uris)
+                                },
+                                onUpdateCourseSingleWeek = viewModel::updateCourseSingleWeek,
+                                onDeleteCourseSingleWeek = { course, week ->
+                                    pendingCourseGroupDelete = emptyList()
+                                    homeDialog = HomeDialog.ApplyCourseDelete(course, week)
+                                },
+                                weekEditInteractionEnabled = pickerState.phase is CustomizeUiState.Home,
+                                onScheduleLongPress = {
+                                    if (pickerState.phase is CustomizeUiState.Home) {
+                                        menu.pending = null
+                                        menu.request = null
+                                        if (homeAdaptiveMetrics.isLargeScreen) {
+                                            homeSidebarState.collapseOverlay()
+                                            picker.enterCustomizePage()
+                                        } else {
+                                            pickerState.phase = CustomizeUiState.ShowingEntryButton
+                                            showScheduleEntryPill = true
+                                            picker.prewarmCurrentScheduleSnapshot()
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        if (!homeAdaptiveMetrics.isLargeScreen) {
+                            DockBackdropContinuityPatch(
+                                config = visualState.config,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                        }
                     }
                 }
-                // The full-window decoration is recorded below the global sidebar. Interactive
-                // controls retain their right-pane coordinates through the inherited host.
-                if (panes.activeDestination == HomeSidebarDestination.EduImport) {
-                    importFloatingOverlayHost.content?.invoke()
-                }
-                }
-            if (screen !is Screen.Home) {
-                picker.dismissEntry()
             }
-        }
-        }
 
-        } // end HomeGlassCoordinates
-        } // end page layout locals
-
-        HomeDock(
-            screen, homeMode, visualState, state, appearance, scene.chrome,
-            dockVisible, dockUnderlay, dockSelect, dockOpenImport, reportDockPlusBounds, startupPhase
-        )
+            HomeDock(
+                screen, homeMode, visualState, state, appearance, scene.chrome,
+                dockVisible, dockUnderlay, dockSelect, dockOpenImport, reportDockPlusBounds, startupPhase
+            )
         } // end recorded page including native Dock
 
     val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
@@ -1568,7 +1524,7 @@ fun CourseScheduleAppUi(
         if (activity != null && !activity.isFinishing) {
             // NativeOverflowMenu invokes this only after COUI has finished retracting its window.
             ActivityTransitionCoordinator.openImmediate(activity, TransitionRouteId.HomeMenuToCourseManagement,
-                Intent(context, com.xiaomanjun.sleepdownschedule.feature.experimental.colorosui.ColorOsCourseManagementActivity::class.java)
+                Intent(context, ColorOsCourseManagementActivity::class.java)
                     .putCourseManagementInitialState(state))
         }
     }
@@ -1784,7 +1740,7 @@ fun CourseScheduleAppUi(
         onDelete = ::requestCourseDeleteScope
     )
 
-    com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt(
+    WebDavRestorePrompt(
         state.config, scene.chrome,
         canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && homeDialog == null &&
             imports.scriptPrompt == null && courseEditorRequest == null && menu.request == null
@@ -1818,7 +1774,7 @@ fun CourseScheduleAppUi(
     }
 
     GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
-        com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewHost(
+        AutoRefreshReviewHost(
             config = state.config,
             schedules = allSchedulesState.schedules,
             enabled = canUseHomeNavigation && !versionWelcomeVisible && !prompts.showAiOffer &&
@@ -1826,7 +1782,6 @@ fun CourseScheduleAppUi(
                 prompts.holiday == null && automaticUpdates.dialog == null
         )
     }
-
 
     // Dialog-based dialogs for all other types (including EditCourse without a source card)
     renderedHomeDialog?.let { dialog ->
@@ -1868,7 +1823,7 @@ fun CourseScheduleAppUi(
                 }
             )
         } else {
-        com.xiaomanjun.sleepdownschedule.ui.designsystem.MaterialFormDialog(
+        MaterialFormDialog(
             config = state.config,
             visible = homeDialogVisible,
             onDismissRequest = {
@@ -1878,7 +1833,7 @@ fun CourseScheduleAppUi(
         ) {
             val animatedDialogContent: @Composable () -> Unit = {
                 AnimatedVisibility(
-                    visible = homeDialogVisible || com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface.current,
+                    visible = homeDialogVisible || LocalControlDialogSurface.current,
                     enter = popEnterTransition(),
                     exit = popExitTransition()
                 ) {
