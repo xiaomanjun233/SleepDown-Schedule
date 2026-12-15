@@ -6,7 +6,6 @@ import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.provider.Settings
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -85,8 +83,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -104,7 +100,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.core.os.trace
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.effects.blur
 import com.kyant.shapes.RoundedRectangle
@@ -113,7 +108,6 @@ import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.CourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
-import com.xiaomanjun.sleepdownschedule.QuickSheetSettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.WeekParity
@@ -159,8 +153,6 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import com.xiaomanjun.sleepdownschedule.ui.settings.settingsCouiPageBackground
-import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
@@ -220,7 +212,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
 import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
-import com.xiaomanjun.sleepdownschedule.feature.home.ScheduleManagerEntryPill
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
 import com.xiaomanjun.sleepdownschedule.feature.home.boundlessHomeTopGradientHeight
@@ -298,16 +289,11 @@ import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
-import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleShareSource
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerOverlay
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedulePickerState
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
-import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
@@ -350,17 +336,19 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
 import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
-import com.xiaomanjun.sleepdownschedule.transition.legacy.ScheduleCustomizeIdExtra
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWindowGeometry
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeDetailCapture
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettings
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettingsHost
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeScheduleManager
 
 /** Follow-through state for the three-dot button after a morph surface hands off on close. */
 private data class SourceButtonFollowThrough(
@@ -389,13 +377,13 @@ fun CourseScheduleAppUi(
     onOnboardingImportConsumed: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val allSchedulesState by viewModel.allSchedulesState.collectAsStateWithLifecycle()
+    val schedules = viewModel.allSchedulesState.collectAsStateWithLifecycle()
+    val allSchedulesState by schedules
     val message by viewModel.snackbar.collectAsStateWithLifecycle()
     val pickerState = rememberSchedulePickerState()
     val pickerFrames = remember { HomePickerFrames() }
     var pendingPickerEditorScheduleId by remember { mutableStateOf<Int?>(null) }
-    var quickScheduleDraft by remember { mutableStateOf<QuickScheduleDraft?>(null) }
-    var quickScheduleReturnToManager by remember { mutableStateOf(false) }
+    val quickSettings = remember { HomeQuickSettings() }
     val importHandoff = remember { HomeImportHandoffState() }
     val importHomeReveal = remember { Animatable(1f) }
     val dayAgentBackgroundMotionState = rememberDayAgentBackgroundMotionState()
@@ -433,11 +421,8 @@ fun CourseScheduleAppUi(
         sceneState = glassSceneState,
         graphicsLayer = screenGraphicsLayer
     )
-    val detailScreenGraphicsLayer = rememberGraphicsLayer()
-    val detailPopupGraphicsLayer = rememberGraphicsLayer()
-    var detailPopupCaptureActive by remember { mutableStateOf(false) }
-    var detailPopupCaptureToken by remember { mutableIntStateOf(0) }
-    val detailPopupCapturedToken = remember { AtomicInteger(-1) }
+    val homeWindow = remember { HomeWindowGeometry() }
+    val detailCapture = rememberHomeDetailCapture(homeWindow)
     val recordedScheduleId = pickerFrames.recordedScheduleId
     val recordedHomeGeneration = pickerFrames.recordedHomeGeneration
     val lastRecordedHomeFrameKey = remember { AtomicReference<String?>(null) }
@@ -481,7 +466,6 @@ fun CourseScheduleAppUi(
     val courseEditorSessions = courseEditorSessionRegistry.sessions
     val activeCourseEditorSession = courseEditorSessionRegistry.active
     var courseEditorRequest by activeCourseEditorSession::request
-    var homeRootPositionInWindow by remember { mutableStateOf(Offset.Zero) }
     var pendingCourseGroupEdit by remember { mutableStateOf<PendingCourseGroupEdit?>(null) }
     var pendingCourseGroupDelete by remember { mutableStateOf<List<CourseEntity>>(emptyList()) }
     var homeCourseDismissHandler by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -906,14 +890,12 @@ fun CourseScheduleAppUi(
             )
         )
     }
-    var homeReadabilityRootSize by remember { mutableStateOf(IntSize.Zero) }
-    var homeRootPositionOnScreen by remember { mutableStateOf(Offset.Zero) }
     fun homeMenuActivityAnchors(): Pair<Rect, Rect>? {
         val sourceButton = addButtonBounds ?: return null
-        if (homeReadabilityRootSize.width <= 0 || homeReadabilityRootSize.height <= 0) return null
+        if (homeWindow.size.width <= 0 || homeWindow.size.height <= 0) return null
         val menuBounds = homeAddMenuBoundsInRoot ?: homeAddMenuTargetRect(
             source = sourceButton,
-            rootSize = homeReadabilityRootSize,
+            rootSize = homeWindow.size,
             density = density.density,
             actionCount = if (parallelPhoneNavigation) 4 else 5,
             adaptiveMetrics = homeAdaptiveMetrics,
@@ -932,14 +914,14 @@ fun CourseScheduleAppUi(
     val homeReadabilityContext = remember(
         wallpaperImages.readabilityBitmap,
         visualState.config,
-        homeReadabilityRootSize,
-        homeRootPositionInWindow
+        homeWindow.size,
+        homeWindow.inWindow
     ) {
         HomeReadabilityContext(
             bitmap = wallpaperImages.readabilityBitmap,
             config = visualState.config,
-            rootSize = homeReadabilityRootSize,
-            rootOffsetInWindow = homeRootPositionInWindow
+            rootSize = homeWindow.size,
+            rootOffsetInWindow = homeWindow.inWindow
         )
     }
     val appDarkTheme = appUsesDarkTheme(visualState.config)
@@ -1092,26 +1074,26 @@ fun CourseScheduleAppUi(
     val courseEditorBackdrop = rememberScreenScaledBackdrop(
         backdrop = cachedWeekHomeBackdrop,
         scale = { courseEditorSessions.filter { it.visible }.maxOfOrNull { it.motion.backgroundZoom.value } ?: 1f },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize }
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size }
     )
     val courseEditorSourceBackdrop = rememberScreenScaledBackdrop(
         backdrop = courseWallpaperBackdrop,
         scale = { courseEditorSessions.filter { it.visible }.maxOfOrNull { it.motion.backgroundZoom.value } ?: 1f },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize }
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size }
     )
     val courseOverlapBackdrop = rememberScreenScaledBackdrop(
         backdrop = cachedWeekHomeBackdrop,
         scale = { 1f + (CourseEditorMotion.BackgroundZoomOpenScale - 1f) * courseOverlapPreview.backgroundZoomProgress },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize }
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size }
     ) ?: centeredDialogSceneBackdrop
     val courseOverlapCardBackdrop = rememberScreenScaledBackdrop(
         backdrop = courseWallpaperBackdrop,
         scale = { 1f + (CourseEditorMotion.BackgroundZoomOpenScale - 1f) * courseOverlapPreview.backgroundZoomProgress },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize }
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size }
     ) ?: backgroundBackdrop
     // The week grid is recorded into screenGraphicsLayer at the window origin (the whole
     // readable root including the top bar). Sampling that same recorded scene keeps the
@@ -1124,8 +1106,8 @@ fun CourseScheduleAppUi(
             val zoom = homeAnchoredMorphState.backgroundZoom.value
             1f + (zoom - 1f) * (1f - personalizationPreviewProgress)
         },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize }
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size }
     )
     // Android Dialog content owns a separate Compose root/window. Wrap each recorded layer in
     // screen coordinates before combining them, otherwise LayerBackdrop mixes the dialog and
@@ -1133,8 +1115,8 @@ fun CourseScheduleAppUi(
     val homeDialogBackdrop = rememberScreenScaledBackdrop(
         backdrop = cachedWeekHomeBackdrop,
         scale = { 1f },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize }
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size }
     ) ?: cachedWeekHomeBackdrop
     val assistantPullOffset = remember(homeAssistant) {
         { if (homeAssistant.pullingHome) homeAssistant.pullPixels else 0f }
@@ -1143,8 +1125,8 @@ fun CourseScheduleAppUi(
     val weekAssistantBackdrop = rememberScreenScaledBackdrop(
         backdrop = cachedWeekHomeBackdrop,
         scale = { dayAgentBackgroundMotionState.backgroundZoom.value },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize },
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size },
         translation = { Offset(0f, assistantPullOffset()) }
     )
     val homeOverlayBackgroundZoom: () -> Float = {
@@ -1164,8 +1146,8 @@ fun CourseScheduleAppUi(
         // make its RenderNode graph recursive. The wallpaper producer excludes the agent.
         backdrop = backgroundBackdrop,
         scale = { dayAgentBackgroundMotionState.backgroundZoom.value },
-        rootPositionOnScreen = { homeRootPositionOnScreen },
-        rootSize = { homeReadabilityRootSize }
+        rootPositionOnScreen = { homeWindow.onScreen },
+        rootSize = { homeWindow.size }
     )
     val systemDark = isSystemInDarkTheme()
     val wallpaperLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -1213,7 +1195,7 @@ fun CourseScheduleAppUi(
     val canUseHomeNavigation = screen is Screen.Home && state.loaded &&
         !rootPageMotion.moving && !homeModeMotion.moving && !homeBackgroundOverlayActive &&
         !homeAssistant.visible && !courseCopy.active && homeDialog == null && renderedHomeDialog == null &&
-        !jumpWeekDialogMounted && quickScheduleDraft == null && pickerState.phase is CustomizeUiState.Home
+        !jumpWeekDialogMounted && quickSettings.draft == null && pickerState.phase is CustomizeUiState.Home
     val canSelectWeekAddSlot = canUseHomeNavigation && homeMode == HomeMode.Week
     LaunchedEffect(homeDisplayWeek, state.config.id, state.periods, state.courses,
         homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
@@ -1255,7 +1237,7 @@ fun CourseScheduleAppUi(
     }
     val homeCaptureFrameKey = remember(
         homeBackgroundSession,
-        homeReadabilityRootSize,
+        homeWindow.size,
         density.density,
         density.fontScale,
         pickerFrames.captureRenderToken,
@@ -1281,7 +1263,7 @@ fun CourseScheduleAppUi(
     ) {
         buildString {
             append(System.identityHashCode(homeBackgroundSession)).append('|')
-            append(homeReadabilityRootSize).append('|').append(density.density).append('|')
+            append(homeWindow.size).append('|').append(density.density).append('|')
                 .append(density.fontScale).append('|')
             append(sidebarContentMetrics.contentWidth).append('|')
             append(parallelPhoneNavigation).append('|')
@@ -1429,9 +1411,8 @@ fun CourseScheduleAppUi(
         if (!state.loaded || state.config.id != id || versionWelcomeVisible) return@LaunchedEffect
         dismissHomeDialog()
         homeAnchoredOverlayRequest = null
-        quickScheduleReturnToManager = false
-        quickScheduleDraft = null
-        detailPopupCaptureActive = false
+        quickSettings.show(null)
+        detailCapture.stopPopupCapture()
         pendingPickerEditorScheduleId = null
         picker.reset()
         homeMode = HomeMode.Week
@@ -1466,8 +1447,7 @@ fun CourseScheduleAppUi(
         importHomeReveal.animateTo(1f, tween(300, easing = CubicBezierEasing(0.22f, 0.72f, 0.20f, 1f)))
         // Open setup only after the root preview has really gone and live data is ready.
         importHandoff.complete()
-        quickScheduleReturnToManager = false
-        quickScheduleDraft = picker.quickDraftFor(scheduleId)
+        quickSettings.show(picker.quickDraftFor(scheduleId))
         imports.pendingSetupId = null
     }
 
@@ -1768,7 +1748,7 @@ fun CourseScheduleAppUi(
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu provides
             colorOsOverflowActions.takeIf { parallelPhoneNavigation || glowSystemMenus },
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenuBounds provides { windowBounds ->
-            homeAddMenuBoundsInRoot = windowBounds.translate(-homeRootPositionInWindow)
+            homeAddMenuBoundsInRoot = windowBounds.translate(-homeWindow.inWindow)
         },
         LocalHomeReadability provides homeReadabilityContext,
         LocalHomeWallpaperTextAreas provides homeWallpaperTextAreas.takeIf { homeChromeHasWallpaper },
@@ -1936,199 +1916,12 @@ fun CourseScheduleAppUi(
                         )
                     }
                 )
-                // Overlay content is subcomposed by the host, not at its call site. Preserve the
-                // same Miuix/Glass CompositionLocals that wrapped the 1.1.5 host; otherwise sheet
-                // rows fall back to the taller non-Miuix implementation and their dividers become
-                // visible. The host remains a sibling of the backdrop producer, so this does not
-                // reintroduce the former producer/consumer recursion.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .drawWithContent {
-                            if (detailPopupCaptureActive) {
-                                val requestedToken = detailPopupCaptureToken
-                                if (detailPopupCapturedToken.get() != requestedToken) {
-                                    detailPopupGraphicsLayer.record {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                    detailPopupCapturedToken.set(requestedToken)
-                                }
-                                drawLayer(detailPopupGraphicsLayer)
-                            } else {
-                                drawContent()
-                            }
-                        }
-                ) {
-                    GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
-                        MiuixPopupHost()
-                        // A fresh, local sheet host is a sibling of every page producer.
-                        QuickScheduleSettingsSheets(
-                            draft = quickScheduleDraft,
-                            savedDraft = quickScheduleDraft?.let { picker.quickDraftFor(it.scheduleId) },
-                            config = state.config,
-                            // The home/chrome producers are siblings below the sheet, so this remains a real
-                            // liquid backdrop without ever recording the dialog that consumes it. In particular,
-                            // do not restore the former root-level quickSheetBackdrop: it caused the native
-                            // RenderThread recursion when the new-schedule sheet opened after Picker exit.
-                            backdrop = if (pickerState.overlayVisible) pickerSceneBackdrop else chromeBackdrop,
-                            managerScene = pickerSceneBackdrop.takeIf { pickerState.overlayVisible },
-                            onDraftChange = { quickScheduleDraft = it },
-                            onDismiss = { quickScheduleDraft = null },
-                            onDismissFinished = {
-                                // Direct customization leaves the manager below the sheet. New-schedule setup
-                                // still returns through the existing home-to-picker Morph after its sheet closes.
-                                if (quickScheduleReturnToManager && !pickerState.overlayVisible) {
-                                    quickScheduleReturnToManager = false
-                                    pickerState.phase = CustomizeUiState.Home
-                                    picker.enterCustomizePage()
-                                }
-                            },
-                            onSave = { draft, onSaved ->
-                                val latest = latestAllSchedulesState.value
-                                val baseConfig = latest.allConfigs.firstOrNull { it.id == draft.scheduleId }
-                                    ?: return@QuickScheduleSettingsSheets
-                                val totalWeeks = draft.totalWeeks.coerceIn(1, 60)
-                                val manualWeek = draft.currentWeek.coerceIn(1, totalWeeks)
-                                val datedConfig = baseConfig.copy(
-                                    totalWeeks = totalWeeks,
-                                    currentWeek = manualWeek,
-                                    termStartDate = draft.termStartDate.ifBlank { null },
-                                    autoCurrentWeek = draft.autoCurrentWeek,
-                                    hideEmptyWeekends = draft.hideEmptyWeekends,
-                                    showNonCurrentWeekCourses = draft.showNonCurrentWeekCourses,
-                                    weekStartsOnSunday = draft.weekStartsOnSunday
-                                )
-                                val periods = latest.allPeriods.filter { it.scheduleId == draft.scheduleId }
-                                    .ifEmpty { defaultPeriods(draft.scheduleId) }
-                                viewModel.saveConfigForSchedule(
-                                    draft.scheduleId,
-                                    // The automatic display week is derived at runtime. Persist the
-                                    // selected fallback instead of writing a clamped pre-term week 1.
-                                    datedConfig.copy(currentWeek = manualWeek),
-                                    periods,
-                                    onSaved
-                                )
-                            },
-                            onDetailedSettings = { scheduleId, resolveSourceBounds, sourceWindow, sourceView, saveBeforeOpening ->
-                                // The detailed page is the real cross-activity SettingsDetailActivity opened
-                                // through the shared transition framework (QuickSheetToSettingsDetail route).
-                                val activity = context.findActivity() ?: return@QuickScheduleSettingsSheets
-                                val detailInputNanos = System.nanoTime()
-                                appScope.launch {
-                                    suspend fun capturePopupFrame(): Bitmap? {
-                                        detailPopupCaptureActive = true
-                                        val requestedToken = detailPopupCaptureToken + 1
-                                        detailPopupCaptureToken = requestedToken
-                                        var waitedFrames = 0
-                                        while (
-                                            detailPopupCapturedToken.get() != requestedToken &&
-                                            waitedFrames < 4
-                                        ) {
-                                            withFrameNanos { }
-                                            waitedFrames += 1
-                                        }
-                                        if (detailPopupCapturedToken.get() != requestedToken) return null
-                                        return runCatching {
-                                            detailPopupGraphicsLayer.toImageBitmap().asAndroidBitmap()
-                                        }.getOrNull()
-                                    }
-
-                                    // Capture after the dialog has finished its IME resize. A layout-time
-                                    // rectangle is stale when WindowManager repositions the floating window.
-                                    val inputWindow = sourceWindow ?: activity.window
-                                    inputWindow.currentFocus?.clearFocus()
-                                    androidx.core.view.WindowCompat.getInsetsController(inputWindow, inputWindow.decorView)
-                                        .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
-                                    kotlinx.coroutines.withTimeoutOrNull(750L) {
-                                        while (androidx.core.view.ViewCompat.getRootWindowInsets(inputWindow.decorView)
-                                                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true) withFrameNanos { }
-                                    }
-                                    fun returnAnchor(frame: TransitionAnchorFrame?) = TransitionAnchorProvider {
-                                        val current = sourceView?.liveTransitionBoundsInActivity(activity, coveredWindow = true)
-                                            ?: resolveSourceBounds()
-                                        if (current == null || frame == null) null else frame.copy(boundsInWindow = current)
-                                    }
-                                    suspend fun prepareFallback(pending: TransitionPayload): TransitionPayload {
-                                        val anchor = pending.openingAnchor ?: return pending
-                                        withFrameNanos { }
-                                        val sourceBoundsInWindow = anchor.boundsInWindow
-                                        val windowSnapshot = captureDetailMorphWindowSnapshot(
-                                            activity = activity,
-                                            rootPositionInWindow = homeRootPositionInWindow,
-                                            rootSize = homeReadabilityRootSize,
-                                            overlayWindow = sourceWindow
-                                        )
-                                        val layeredSnapshot = if (windowSnapshot == null && sourceWindow == null) {
-                                            val sourceUnderlaySnapshot = runCatching {
-                                                detailScreenGraphicsLayer.toImageBitmap().asAndroidBitmap()
-                                            }.getOrNull()
-                                            val sourcePopupSnapshot = try {
-                                                capturePopupFrame()
-                                            } finally {
-                                                detailPopupCaptureActive = false
-                                            }
-                                            if (sourceUnderlaySnapshot != null && sourcePopupSnapshot != null) {
-                                                composeDetailMorphSnapshot(sourceUnderlaySnapshot, sourcePopupSnapshot)
-                                            } else {
-                                                null
-                                            }
-                                        } else {
-                                            null
-                                        }
-                                        val fullSnapshot = windowSnapshot?.bitmap ?: layeredSnapshot
-                                        // This source is not a normal page: the home underlay and QuickSheet are two
-                                        // sibling draw layers in the root Miuix Scaffold. Preserve their already
-                                        // composed frame for the destination-side depth/blur renderer; cross-window
-                                        // blur cannot reconstruct that Compose backdrop topology on ColorOS.
-                                        val snapshotOriginInWindow = windowSnapshot?.originInWindow
-                                            ?: homeRootPositionInWindow
-                                        val sourceBoundsInSnapshot = sourceBoundsInWindow.translate(-snapshotOriginInWindow)
-                                        val buttonSnapshot = fullSnapshot?.cropToAnchoredBounds(sourceBoundsInSnapshot)
-                                        com.xiaomanjun.sleepdownschedule.glass.GlassBackendTrace.durationSince(
-                                            "Detail.InputThroughCapture", detailInputNanos
-                                        )
-                                        val captured = anchor.copy(bitmap = buttonSnapshot)
-                                        return pending.copy(openingAnchor = captured, returnAnchorProvider = returnAnchor(captured),
-                                            backgroundBitmap = fullSnapshot)
-                                    }
-                                    // The destination must not race the draft write. Keeping the real button in
-                                    // place while saving gives the translucent destination an unchanged live
-                                    // underlay and ensures the first detailed-settings composition sees the
-                                    // committed values.
-                                    val detailSaveNanos = System.nanoTime()
-                                    saveBeforeOpening {
-                                        com.xiaomanjun.sleepdownschedule.glass.GlassBackendTrace.durationSince(
-                                            "Detail.Save", detailSaveNanos
-                                        )
-                                        appScope.launch {
-                                            com.xiaomanjun.sleepdownschedule.glass.GlassBackendTrace.durationSince(
-                                                "Detail.InputToOpenDispatch", detailInputNanos
-                                            )
-                                            val openingAnchor = (sourceView?.liveTransitionBoundsInActivity(activity)
-                                                ?: resolveSourceBounds())?.let { bounds ->
-                                                TransitionAnchorFrame(bounds, with(density) { 25.dp.toPx() }, bitmap = null)
-                                            }
-                                            ActivityTransitionCoordinator.open(
-                                                activity = activity,
-                                                routeId = TransitionRouteId.QuickSheetToSettingsDetail,
-                                                intent = Intent(activity, QuickSheetSettingsDetailActivity::class.java)
-                                                    .putExtra(SettingsDetailPageExtra, SettingsPage.Schedule.name)
-                                                    .putExtra(ScheduleCustomizeIdExtra, scheduleId),
-                                                payload = TransitionPayload(
-                                                    openingAnchor = openingAnchor,
-                                                    returnAnchorProvider = returnAnchor(openingAnchor),
-                                                    openingSourceView = sourceView,
-                                                    openingSourceWindow = sourceWindow,
-                                                ),
-                                                prepareLegacy = ::prepareFallback
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
+                HomeQuickSettingsHost(
+                    settings = quickSettings, config = state.config, picker = picker, pickerState = pickerState,
+                    pickerSceneBackdrop = pickerSceneBackdrop, chromeBackdrop = chromeBackdrop,
+                    capture = detailCapture, latestAllSchedulesState = latestAllSchedulesState,
+                    viewModel = viewModel, appScope = appScope
+                )
 
                 HomeCountdownCinematicOverlay(
                     effect = dayAgentCountdownCinematic,
@@ -2152,11 +1945,7 @@ fun CourseScheduleAppUi(
             .fillMaxSize()
             .semantics { testTagsAsResourceId = true }
             .background(MaterialTheme.colorScheme.background)
-            .onGloballyPositioned {
-                homeReadabilityRootSize = it.size
-                homeRootPositionOnScreen = it.positionOnScreen()
-                homeRootPositionInWindow = it.positionInWindow()
-            }
+            .onGloballyPositioned(homeWindow::update)
             .drawWithContent {
                 val courseEditorOwnsFrame =
                     courseEditorSessions.any { it.visible }
@@ -2177,11 +1966,11 @@ fun CourseScheduleAppUi(
                                     homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle)
                             )
                 if (shouldRecordStableDetailFrame) {
-                    detailScreenGraphicsLayer.record {
+                    detailCapture.underlay.record {
                         this@drawWithContent.drawContent()
                     }
                     // Present the recorded frame without drawing all backdrop consumers again.
-                    drawLayer(detailScreenGraphicsLayer)
+                    drawLayer(detailCapture.underlay)
                 } else {
                     drawContent()
                 }
@@ -2669,64 +2458,13 @@ fun CourseScheduleAppUi(
     } // end cached page content, including native Dock
     } // end HomeBackgroundBlurLayer
 
-        // This control intentionally lives outside the recorded home layer. It can be visible
-        // while the real home is pre-captured without becoming part of its own preview bitmap.
-        if (screen is Screen.Home && !homeAdaptiveMetrics.isLargeScreen) {
-            ScheduleManagerEntryPill(
-                visible = showScheduleEntryPill,
-                backdrop = chromeBackdrop,
-                config = visualState.config,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .zIndex(89f)
-                    .homeCountdownShockwave(0.85f),
-                onClick = picker::enterCustomizePage,
-                onDismiss = picker::dismissEntry
-            )
-        }
-
-        SchedulePickerOverlay(
-            pickerState = pickerState,
-            allState = allSchedulesState,
-            backdrop = chromeBackdrop,
-            dialogBackdrop = pickerSceneBackdrop,
-            contentStartInset = homeSidebarState.targetContentInset,
-            contentEndInset = homeSidebarState.endInset,
-            contentTopInset = homeSidebarState.targetContentTopInset,
-            onPageSelected = picker::switchPickerSchedule,
-            onApply = { picker.exitPicker(apply = true) },
-            onClose = { picker.exitPicker(apply = false) },
-            onBack = { centeredId ->
-                picker.exitPicker(apply = false)
-            },
-            onCreate = {
-                picker.create { newId ->
-                    quickScheduleReturnToManager = true
-                    quickScheduleDraft = picker.quickDraftFor(newId)
-                }
-            },
-            onShare = { scheduleId, shareType ->
-                val snapshot = allSchedulesState
-                val source = ScheduleShareSource(
-                    snapshot.schedules.firstOrNull { it.id == scheduleId }?.name ?: "课表",
-                    snapshot.allConfigs.firstOrNull { it.id == scheduleId } ?: defaultConfig(scheduleId),
-                    snapshot.allPeriods.filter { it.scheduleId == scheduleId }.ifEmpty { defaultPeriods(scheduleId) },
-                    snapshot.allCourses.filter { it.scheduleId == scheduleId },
-                    snapshot.timetableCatalog
-                )
-                appScope.launch { source.share(context, shareType) }
-            },
-            onCustomize = { scheduleId ->
-                if (pickerState.phase is CustomizeUiState.Picker) {
-                    quickScheduleReturnToManager = false
-                    quickScheduleDraft = picker.quickDraftFor(scheduleId)
-                }
-            },
-            onRename = viewModel::renameSchedule,
-            onDeleteRequest = picker::delete,
-            // Capture the complete manager (cards, title, indicators and actions) in a producer
-            // that does not contain the later quick-settings sheet consumer.
-            modifier = Modifier.glassBackdropProducer(pickerSceneBackdrop)
+        HomeScheduleManager(
+            showEntry = screen is Screen.Home && !homeAdaptiveMetrics.isLargeScreen,
+            showScheduleEntryPill = showScheduleEntryPill,
+            config = visualState.config, picker = picker, pickerState = pickerState,
+            settings = quickSettings, homeSidebarState = homeSidebarState,
+            pickerSceneBackdrop = pickerSceneBackdrop, chromeBackdrop = chromeBackdrop,
+            schedules = schedules, viewModel = viewModel, appScope = appScope
         )
     } // end HomeBackgroundZoomLayer
     } // end assistant background depth
@@ -2776,7 +2514,7 @@ fun CourseScheduleAppUi(
             val openingSourceOverlay = activity.window.decorView.overlay
             try {
                 val fullFrame = runCatching {
-                    detailScreenGraphicsLayer.toImageBitmap().asAndroidBitmap()
+                    detailCapture.underlay.toImageBitmap().asAndroidBitmap()
                 }.getOrNull()
                 val sourceSnapshot = fullFrame?.cropToAnchoredBounds(sourceBoundsInRoot)
                 val collapseSnapshot = runCatching {
@@ -2790,16 +2528,16 @@ fun CourseScheduleAppUi(
                     return@launch
                 }
                 val sourceBoundsInWindow = Rect(
-                    left = sourceBoundsInRoot.left + homeRootPositionInWindow.x,
-                    top = sourceBoundsInRoot.top + homeRootPositionInWindow.y,
-                    right = sourceBoundsInRoot.right + homeRootPositionInWindow.x,
-                    bottom = sourceBoundsInRoot.bottom + homeRootPositionInWindow.y
+                    left = sourceBoundsInRoot.left + homeWindow.inWindow.x,
+                    top = sourceBoundsInRoot.top + homeWindow.inWindow.y,
+                    right = sourceBoundsInRoot.right + homeWindow.inWindow.x,
+                    bottom = sourceBoundsInRoot.bottom + homeWindow.inWindow.y
                 )
                 val collapseBoundsInWindow = Rect(
-                    left = collapseBoundsInRoot.left + homeRootPositionInWindow.x,
-                    top = collapseBoundsInRoot.top + homeRootPositionInWindow.y,
-                    right = collapseBoundsInRoot.right + homeRootPositionInWindow.x,
-                    bottom = collapseBoundsInRoot.bottom + homeRootPositionInWindow.y
+                    left = collapseBoundsInRoot.left + homeWindow.inWindow.x,
+                    top = collapseBoundsInRoot.top + homeWindow.inWindow.y,
+                    right = collapseBoundsInRoot.right + homeWindow.inWindow.x,
+                    bottom = collapseBoundsInRoot.bottom + homeWindow.inWindow.y
                 )
                 openingSourcePlaceholder = BitmapDrawable(context.resources, sourceSnapshot).apply {
                     setBounds(
@@ -2824,7 +2562,7 @@ fun CourseScheduleAppUi(
                 withFrameNanos { }
                 withFrameNanos { }
                 val cleanBackground = runCatching {
-                    detailScreenGraphicsLayer.toImageBitmap().asAndroidBitmap()
+                    detailCapture.underlay.toImageBitmap().asAndroidBitmap()
                 }.getOrNull()
                 if (cleanBackground == null) {
                     releaseHomeMenuActivitySource()
@@ -2980,7 +2718,7 @@ fun CourseScheduleAppUi(
             else if (homeMode == HomeMode.Day) HomeSidebarDestination.Day else HomeSidebarDestination.Week,
         navigationEnabled = !rootPageMotion.moving && !homeModeMotion.moving && !panes.busy &&
             !homeBackgroundOverlayActive && !homeAssistant.visible &&
-            courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !homeDialogVisible && quickScheduleDraft == null &&
+            courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !homeDialogVisible && quickSettings.draft == null &&
             courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
             (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
             dayAgentBackgroundMotionState.progress.value < 0.001f,
@@ -3024,8 +2762,7 @@ fun CourseScheduleAppUi(
         if (pendingQuickScheduleSettings && screen is Screen.Home &&
             homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle) {
             pendingQuickScheduleSettings = false
-            quickScheduleReturnToManager = false
-            quickScheduleDraft = picker.quickDraftFor(state.config.id)
+            quickSettings.show(picker.quickDraftFor(state.config.id))
         }
     }
     LaunchedEffect(
@@ -3378,7 +3115,7 @@ fun CourseScheduleAppUi(
 
     prompts.Dialogs(state.config) {
         if (!versionWelcomeVisible && !prompts.showAiOffer && homeDialog == null &&
-            imports.pendingSetupId == null && quickScheduleDraft == null && !prompts.remotePending) {
+            imports.pendingSetupId == null && quickSettings.draft == null && !prompts.remotePending) {
             imports.ScriptPrompt(state.config)
         }
     }
