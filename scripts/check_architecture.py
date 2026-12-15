@@ -97,6 +97,12 @@ def node(parts: list[str]) -> str | None:
     return ".".join(parts[:2]) if parts[0] == "feature" and len(parts) > 1 else parts[0]
 
 
+def home_group(parts: list[str]) -> str | None:
+    if parts[:3] == ["app", "ui", "home"] and len(parts) > 3:
+        return ".".join(parts[:4])
+    return None
+
+
 def scan(root: Path) -> tuple[list[Dependency], int]:
     dependencies = []
     units = []
@@ -111,9 +117,10 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
                     continue
                 parts = path.relative_to(package_root).parts
                 # Stable root Android entrypoints participate as application assembly.
-                owner = node(list(parts[:-1])) or ROOT_TYPES.get(path.stem, "app")
+                folders = list(parts[:-1])
+                owner = node(folders) or ROOT_TYPES.get(path.stem, "app")
                 source = code_only(path.read_text(encoding="utf-8"))
-                units.append((path.relative_to(root).as_posix(), owner, source))
+                units.append((path.relative_to(root).as_posix(), owner, home_group(folders), source))
                 if len(parts) == 1:
                     for match in ROOT_ALIAS.finditer(source):
                         aliases[match[1]].add(match[2])
@@ -130,7 +137,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
         return {target for value in aliases.get(alias, ())
             for target in targets(value, visited | {alias})}
 
-    for path, owner, source in units:
+    for path, owner, group, source in units:
         # Hosts may pass a LayerBackdrop as a value. Only glass owns creation and drawing.
         if owner != "glass":
             raw = BACKDROP_CALL.search(source)
@@ -147,6 +154,12 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
             references.extend((match[0], match.start()) for match in re.finditer(r"\b\w+\b", source)
                 if match[0] in aliases or match[0] in ROOT_TYPES)
         for reference, offset in references:
+            # Keep sibling cycles separate from the application graph. The host assembles
+            # home groups and also supplies shared types (Screen, navigation helpers).
+            if group:
+                sibling = home_group(reference.split("."))
+                if sibling and sibling != group:
+                    dependencies.append(Dependency(path, source.count("\n", 0, offset) + 1, group, sibling))
             for target in targets(reference):
                 if target != owner:
                     dependencies.append(Dependency(path, source.count("\n", 0, offset) + 1, owner, target))

@@ -32,7 +32,7 @@
 4. 检查依赖方向并编译；涉及状态机、数据规则时执行相应测试。
 5. 注释只解释不明显的约束、生命周期与兼容原因；删除阶段汇报、口号、重复翻译代码和已经失效的实验说明。
 
-本地运行 `python scripts/check_architecture.py` 检查生产 Kotlin/Java 的源码引用，包含渠道 source set。PR 同步运行检查器及其回归测试。按顶层目录和 `feature/<功能>` 建图，禁止反向依赖和跨节点循环，无历史豁免。详见[架构整理记录](../reports/2026-12-15-architecture.md)。
+本地运行 `python scripts/check_architecture.py` 检查生产 Kotlin/Java 的源码引用，包含渠道 source set。PR 同步运行检查器及其回归测试。检查器按顶层目录和 `feature/<功能>` 建图，检查反向依赖和跨节点循环。它还单独检查 `app/ui/home/` 各子目录间的循环引用，允许首页各部分共用上层提供的 `Screen` 等类型。详见[架构整理记录](../reports/2026-12-15-architecture.md)。
 
 检查覆盖显式 import、全限定引用及根包 typealias 链。根包 `CourseScheduleApp` 归应用装配，`AppDatabase` 归数据层，通配导入只对实际出现的这些名字和别名建边。功能包通配 import 按声明建边。检查不解析根转发函数、字符串模板表达式、反射、一般未限定调用或外部模块内部引用，也不检测节点内部的类循环。根包兼容门面只承接已发布入口。
 

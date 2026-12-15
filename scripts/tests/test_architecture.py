@@ -112,6 +112,25 @@ class ArchitectureTest(unittest.TestCase):
     def test_acyclic_feature_dependency_is_allowed(self):
         self.assertEqual([], architecture.assess([self.dependency("feature.one", "feature.two")]))
 
+    def test_home_groups_allow_shared_host_types_but_detect_sibling_cycles(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace(".", "/") / "app/ui"
+            ui = f"{architecture.PACKAGE}.app.ui"
+            for group in ("page", "schedule", "scene"):
+                (base / "home" / group).mkdir(parents=True)
+            (base / "Host.kt").write_text(f"import {ui}.home.page.Page", encoding="utf-8")
+            (base / "home/page/Page.kt").write_text(
+                f"import {ui}.Screen\nimport {ui}.home.schedule.Picker", encoding="utf-8")
+            (base / "home/schedule/Picker.kt").write_text(
+                f"import {ui}.home.scene.*", encoding="utf-8")
+            self.assertEqual([], architecture.assess(architecture.scan(root)[0]))
+            (base / "home/scene/Frames.kt").write_text(
+                f"val picker: {ui}.home.schedule.Picker? = null", encoding="utf-8")
+            schedule, scene = "app.ui.home.schedule", "app.ui.home.scene"
+            self.assertEqual({(schedule, scene), (scene, schedule)},
+                             architecture.cyclic_edges(architecture.scan(root)[0]))
+
     def test_only_edges_inside_cycle_are_reported(self):
         deps = [self.dependency("app", "feature.one"), self.dependency("feature.one", "feature.two"),
                 self.dependency("feature.two", "feature.one"), self.dependency("feature.two", "ui")]
