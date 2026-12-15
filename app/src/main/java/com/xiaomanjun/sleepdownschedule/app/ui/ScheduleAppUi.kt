@@ -26,7 +26,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -133,20 +132,17 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.LocalDayAgentCountdownCine
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
 import com.xiaomanjun.sleepdownschedule.feature.agent.assistantPullGesture
 import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorContainerOverlayHost
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.observeCoursePointers
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayRequest
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.OverlapEditorTarget
 import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEditorScreen
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekLandingBounds
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
@@ -169,18 +165,13 @@ import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
 import com.xiaomanjun.sleepdownschedule.feature.home.day.LocalHomeWallpaperTextAreas
 import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
-import com.xiaomanjun.sleepdownschedule.feature.home.week.weekPresentationWeekdays
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarContentInset
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyOverlay
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalDurationMillis
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutController
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayKind
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
@@ -260,6 +251,8 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWallpaperSamplin
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuDestination
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCoursePopups
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCourseEditors
 
 private data class PendingCourseGroupEdit(
     val originals: List<CourseEntity>,
@@ -281,7 +274,8 @@ fun CourseScheduleAppUi(
     openOnboardingImport: Boolean = false,
     onOnboardingImportConsumed: () -> Unit = {},
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val currentSchedule = viewModel.state.collectAsStateWithLifecycle()
+    val state by currentSchedule
     val schedules = viewModel.allSchedulesState.collectAsStateWithLifecycle()
     val allSchedulesState by schedules
     val message by viewModel.snackbar.collectAsStateWithLifecycle()
@@ -431,6 +425,26 @@ fun CourseScheduleAppUi(
             courseEditorSessionRegistry.active.retainedRequest = null
         courseOverlapPreview.closeEditor()
     }
+    // Both the overlap preview and the full editor must keep their form mounted
+    // while the user chooses between a single week and the entire course.
+    fun requestCourseEditScope(originals: List<CourseEntity>, editedCourses: List<CourseEntity>, targetWeek: Int?) {
+        homeDialog = HomeDialog.ApplyCourseEdit(
+            original = originals.first(),
+            edited = editedCourses.first(),
+            targetWeek = targetWeek ?: effectiveCurrentWeek(state.config),
+            originals = originals,
+            editedCourses = editedCourses
+        )
+    }
+
+    fun requestCourseDeleteScope(courses: List<CourseEntity>, targetWeek: Int?) {
+        pendingCourseGroupDelete = courses.takeIf { it.size > 1 }.orEmpty()
+        homeDialog = HomeDialog.ApplyCourseDelete(
+            courses.first(),
+            targetWeek ?: effectiveCurrentWeek(state.config)
+        )
+    }
+
     fun dismissHomeDialog() {
         homeDialogVisible = false
         homeDialog = null
@@ -1232,79 +1246,14 @@ fun CourseScheduleAppUi(
                     onAgentAction = handleHomeAgentAction,
                     onImportFile = { uris -> openUnifiedImportPage(files = uris) }
                 )
-                CourseCopyOverlay(courseCopy, visualState.config, scene.centeredDialog, scene.background)
-                CourseShortcutOverlay(
-                    controller = courseShortcuts,
-                    config = visualState.config,
-                    backdrop = scene.centeredDialog,
-                    cardBackdrop = scene.background,
+                HomeCoursePopups(
+                    currentSchedule, visualState, scene, overlays, homeAdaptiveMetrics, homeSidebarState,
+                    courseCopy, courseShortcuts, courseOverlapPreview,
                     onEdit = { source, handoff ->
                         openCourseEditor(source.course, source.week, source.bounds, sourceHandoff = handoff)
                     },
-                    onCopy = { source, draft ->
-                        courseCopy.begin(source, draft)
-                    },
-                    onRemove = { course, week ->
-                        pendingCourseGroupDelete = emptyList()
-                        homeDialog = HomeDialog.ApplyCourseDelete(course, week)
-                    }
-                )
-                CourseOverlapOverlay(
-                    controller = courseOverlapPreview,
-                    state = state,
-                    periods = visualState.periods,
-                    config = visualState.config,
-                    adaptiveMetrics = homeAdaptiveMetrics,
-                    contentInsets = PaddingValues(
-                        start = homeSidebarState.targetContentInset,
-                        top = homeSidebarState.targetContentTopInset,
-                        end = homeSidebarState.endInset
-                    ),
-                    backdrop = overlays.overlap,
-                    cardBackdrop = overlays.overlapCard,
-                    resolveEditorTarget = { entry ->
-                        if (entry.editingAllowed) {
-                            OverlapEditorTarget(
-                                course = entry.course,
-                                targetWeek = entry.week,
-                                contextMessage = null
-                            )
-                        } else {
-                            val date = entry.adjustedOccurrenceDate
-                            val original = state.courses.firstOrNull { it.id == entry.course.id }
-                            if (date != null && original != null) {
-                                val adjustment = scheduleAdjustmentForDate(state.config, date)
-                                val originalDate = adjustment?.sourceDate?.let(LocalDate::parse) ?: date
-                                val originalWeek = adjustedTeachingWeekForDate(state.config, originalDate)
-                                val message = if (adjustment?.sourceDate != null) {
-                                    "$date 补 $originalDate（第 ${originalWeek ?: entry.week} 周）的课。这里编辑原课程，修改也会同步到对应补课安排。"
-                                } else if (adjustment != null) {
-                                    "$date 已停课。这里编辑保留的原课程；当天是否上课由调休安排决定。"
-                                } else null
-                                OverlapEditorTarget(
-                                    course = original,
-                                    targetWeek = originalWeek ?: entry.week,
-                                    contextMessage = message
-                                )
-                            } else null
-                        }
-                    },
-                    onSaveCourse = { originals, editedCourses, targetWeek ->
-                        homeDialog = HomeDialog.ApplyCourseEdit(
-                            original = originals.first(),
-                            edited = editedCourses.first(),
-                            targetWeek = targetWeek ?: effectiveCurrentWeek(state.config),
-                            originals = originals,
-                            editedCourses = editedCourses
-                        )
-                    },
-                    onDeleteCourse = { courses, targetWeek ->
-                        pendingCourseGroupDelete = courses.takeIf { it.size > 1 }.orEmpty()
-                        homeDialog = HomeDialog.ApplyCourseDelete(
-                            courses.first(),
-                            targetWeek ?: effectiveCurrentWeek(state.config)
-                        )
-                    }
+                    onSave = ::requestCourseEditScope,
+                    onDelete = ::requestCourseDeleteScope
                 )
                 HomeQuickSettingsHost(
                     settings = quickSettings, config = state.config, picker = picker, pickerState = pickerState,
@@ -1826,125 +1775,14 @@ fun CourseScheduleAppUi(
             }
         }
     )
-    GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
-
-        // Keep the course editor inside the same root stack as the stock MIUIX popup
-        // host. The host stays in its 1.0.6 position and therefore preserves the manager
-        // quick sheet's original backdrop, colors and animation, while its later draw
-        // order still places picker dialogs above the editor shell.
-        courseEditorSessions.toList().forEach { editorSession ->
-        key(editorSession) {
-        // The Kit shell draws in Compose, so it can use the same live layer and movement hit
-        // routing as the liquid shell. Re-recording the whole editor delayed each reversal.
-        CourseEditorContainerOverlayHost(
-            request = editorSession.request,
-            state = state,
-            backdrop = overlays.editor,
-            sourceCardBackdrop = overlays.editorSource,
-            config = state.config,
-            adaptiveMetrics = homeAdaptiveMetrics,
-            modifier = Modifier.zIndex(if (editorSession === courseEditorSessionRegistry.active) 100f else 99f),
-            contentInsets = PaddingValues(
-                start = homeSidebarState.targetContentInset,
-                top = homeSidebarState.targetContentTopInset,
-                end = homeSidebarState.endInset
-            ),
-            restoreCreationSource = weekCourseAddition.editorOwnsPreview,
-            awaitOpeningGate = { awaitHomeBackgroundFrame() },
-            onDismissRequest = { editorSession.request = null },
-            onCreate = { courses, onResult ->
-                val source = editorSession.request
-                val first = courses.firstOrNull()
-                if (source?.creating != true || first == null) {
-                    onResult(false)
-                } else {
-                    viewModel.addCourses(courses, source.course.scheduleId) { success ->
-                        onResult(success)
-                        if (success && editorSession.request === source) {
-                            weekCourseAddition.clear()
-                            editorSession.request = null
-                        }
-                    }
-                }
-            },
-            onCopy = { courses, onResult ->
-                val sourceRequest = editorSession.request
-                viewModel.copyCourses(courses) { success ->
-                    onResult(success)
-                    if (success && editorSession.request === sourceRequest) {
-                        val destination = courses.first()
-                        appScope.launch {
-                            val visibleWeeks = destination.weeks.filter {
-                                weekCourseBuckets(listOf(destination), it).visibleCourses.isNotEmpty()
-                            }
-                            val destinationWeek = sourceRequest?.targetWeek?.takeIf { it in visibleWeeks }
-                                ?: visibleWeeks.firstOrNull() ?: homeDisplayWeek
-                            val targetBuckets = weekCourseBuckets(state.courses + courses, destinationWeek, state.config)
-                            val weekdays = weekPresentationWeekdays(targetBuckets, state.courses + courses, state.config, destinationWeek)
-                            val destinationBounds = sourceRequest?.sourceGrid?.reveal(destination, weekdays)
-                                ?: sourceRequest?.sourceBoundsInRoot?.let { source ->
-                                    courseEditorWeekLandingBounds(
-                                        source, sourceRequest.course, destination,
-                                        state.periods.map { it.periodIndex },
-                                        with(density) { weekCardHeight.dp.toPx() },
-                                        with(density) { 4.dp.toPx() }
-                                    )
-                                }
-                            if (editorSession.request === sourceRequest) {
-                                homeDisplayWeek = destinationWeek
-                                editorSession.motion.retractTo(destinationBounds, destination)
-                                editorSession.request = null
-                            }
-                        }
-                    }
-                }
-            },
-            onSave = { originals, editedCourses, targetWeek ->
-                // Keep the form mounted while both single-record and grouped saves choose a scope.
-                homeDialog = HomeDialog.ApplyCourseEdit(
-                    original = originals.first(),
-                    edited = editedCourses.first(),
-                    targetWeek = targetWeek ?: effectiveCurrentWeek(state.config),
-                    originals = originals,
-                    editedCourses = editedCourses
-                )
-            },
-            onDelete = { courses, targetWeek ->
-                pendingCourseGroupDelete = courses.takeIf { it.size > 1 }.orEmpty()
-                homeDialog = HomeDialog.ApplyCourseDelete(
-                    courses.first(),
-                    targetWeek ?: effectiveCurrentWeek(state.config)
-                )
-            },
-            motionState = editorSession.motion,
-            onMovingCourseTap = { position ->
-                val original = courseEditorSessionRegistry.atOriginalAnchor(position)
-                if (!courseEditorFlightRegistry.tapGate.allowed) true
-                else if (original != null) {
-                    val id = (original.request ?: original.retainedRequest)?.course?.id
-                    if (id != null && courseEditorSessionRegistry.canSelect(id)) {
-                        if (original.request != null) original.request = null
-                        else courseEditorSessionRegistry.reopen(original)
-                    }
-                    true
-                } else courseEditorFlightRegistry.openTargetAt(position, homeDisplayWeek, day = homeMode != HomeMode.Week)
-            },
-            onRenderedCourseIdChange = {
-                editorSession.renderedCourseId = it
-                courseEditorFlightRegistry.frozen = courseEditorSessions.any { it.visible }
-            },
-            onPhaseChange = { phase ->
-                if (phase == CourseEditorOverlayPhase.Idle) {
-                    if (editorSession.retainedRequest?.creating == true) weekCourseAddition.returnFromEditor()
-                    courseEditorSessionRegistry.finish(editorSession)
-                    courseEditorFlightRegistry.frozen = courseEditorSessions.any { it.visible }
-                }
-            }
-        )
-        }
-        }
-
-    }
+    HomeCourseEditors(
+        currentSchedule, courseEditorSessionRegistry, courseEditorFlightRegistry, overlays,
+        homeAdaptiveMetrics, homeSidebarState, weekCourseAddition, weekCardHeight, viewModel, appScope,
+        displayWeek = { homeDisplayWeek }, onDisplayWeekChange = { homeDisplayWeek = it },
+        dayMode = { homeMode != HomeMode.Week }, awaitHomeBackgroundFrame = { awaitHomeBackgroundFrame() },
+        onSave = ::requestCourseEditScope,
+        onDelete = ::requestCourseDeleteScope
+    )
 
     com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt(
         state.config, scene.chrome,
