@@ -376,23 +376,6 @@ internal class HomeSchedulePicker(
         }
     }
 
-    fun refreshAfterEdit(scheduleId: Int) {
-        val generation = invalidateSnapshots()
-        snapshotJob = appScope.launch {
-            pickerState.phase = CustomizeUiState.ExitingEditor
-            val snap = captureRenderedSchedule(scheduleId)
-            if (generation == snapshotGeneration && pickerState.selectedScheduleId == scheduleId) {
-                if (snap != null) {
-                    pickerState.snapshots[scheduleId] = snap
-                    pickerState.currentSnapshot = snap
-                    pickerState.currentSnapshotScheduleId = scheduleId
-                }
-                pickerState.phase = CustomizeUiState.Picker
-                hydratePersistedSnapshots(generation)
-            }
-        }
-    }
-
     fun create(onReady: (Int) -> Unit) {
         if (pickerState.phase is CustomizeUiState.Picker) {
             val generation = invalidateSnapshots()

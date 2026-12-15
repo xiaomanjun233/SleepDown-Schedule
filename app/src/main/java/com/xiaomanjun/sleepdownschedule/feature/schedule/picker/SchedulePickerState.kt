@@ -23,7 +23,6 @@ sealed interface CustomizeUiState {
     data object Picker : CustomizeUiState
     data object CreatingCombination : CustomizeUiState
     data object DeletingCombination : CustomizeUiState
-    data object ExitingEditor : CustomizeUiState
     data object Applying : CustomizeUiState
     data object ExitingPicker : CustomizeUiState
 }
