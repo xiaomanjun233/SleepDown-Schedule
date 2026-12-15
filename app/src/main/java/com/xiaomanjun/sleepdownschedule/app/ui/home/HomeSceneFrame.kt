@@ -12,7 +12,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapController
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
-import java.time.LocalDate
 
 /** Changes that invalidate the captured page. An overlay's own animation is deliberately absent. */
 @Composable
@@ -27,8 +26,7 @@ internal fun rememberHomeFrameKey(
     homeWallpaperRecordKey: State<WallpaperPixels?>,
     homeCourseColorSignature: List<String>,
     homeMode: HomeMode,
-    homeDisplayWeek: Int,
-    homeDisplayDate: LocalDate,
+    calendar: HomeCalendar,
     editingCourseId: Long?,
     editingCourseIds: Set<Long>,
     activeHomeAnchoredOverlay: HomeAnchoredOverlayKind?,
@@ -36,6 +34,8 @@ internal fun rememberHomeFrameKey(
     motion: HomePageMotion,
     courseOverlapPreview: ScheduleOverlapController
 ): String {
+    val homeDisplayWeek = calendar.week
+    val homeDisplayDate = calendar.date
     val density = LocalDensity.current
     val homeBackgroundSession = remember(frozen) { Any() }
     return remember(

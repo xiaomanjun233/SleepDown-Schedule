@@ -29,8 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,7 +52,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -77,6 +74,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeGlassCoordinates
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePageScaffold
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePersonalization
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettings
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeQuickSettingsHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneLayers
@@ -87,6 +85,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWallpaperLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWindowGeometry
 import com.xiaomanjun.sleepdownschedule.app.ui.home.homeOverlayDepth
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeAppearance
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeCalendar
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeCourseColors
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeDetailCapture
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeFrameKey
@@ -95,6 +94,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeOverlayBackdrops
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeSceneSources
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWallpaperSampling
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWeekRowHeight
 import com.xiaomanjun.sleepdownschedule.app.ui.home.trackHomeScene
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
@@ -111,9 +111,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRa
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.observeCoursePointers
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
@@ -123,7 +120,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenuBounds
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
-import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSlider
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
@@ -175,7 +171,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapP
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseRemoval
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseShortcuts
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
-import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizePanel
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlur
@@ -203,16 +198,11 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalHomeWallpaperLightStyle
-import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
-import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.model.toHomeMode
-import com.xiaomanjun.sleepdownschedule.parseScheduleDate
-import com.xiaomanjun.sleepdownschedule.periodCount
-import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorFrame
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
@@ -447,41 +437,8 @@ fun CourseScheduleAppUi(
 
     menu.ObserveAnchors(screen, personalizationSession)
     var homeContentUnderTopBar by remember { mutableStateOf(false) }
-    val adaptiveWeekCardHeight = remember(
-        windowContainerSize.height,
-        density.density,
-        density.fontScale,
-        homeAdaptiveMetrics.weekTopSpacerHeight,
-        homeAdaptiveMetrics.safeBottom,
-        visualState.periods.size
-    ) {
-        adaptiveWeekRowHeightDp(
-            viewportHeightDp = windowContainerSize.height / density.density.coerceAtLeast(0.001f),
-            topSpacerDp = homeAdaptiveMetrics.weekTopSpacerHeight.value,
-            periodCount = visualState.periods.size,
-            bottomInsetDp = homeAdaptiveMetrics.safeBottom.value + 8f,
-            fontScale = density.fontScale
-        )
-    }
-    val weekCardHeightScaleFloor = remember(adaptiveWeekCardHeight, density.fontScale) {
-        minimumWeekCardHeightScale(
-            adaptiveRowHeightDp = adaptiveWeekCardHeight,
-            fontScale = density.fontScale
-        )
-    }
-    var weekCardHeightScale by remember(
-        visualState.config.id,
-        visualState.config.weekCardHeightScale,
-        weekCardHeightScaleFloor
-    ) {
-        mutableFloatStateOf(
-            normalizedWeekCardHeightScale(
-                visualState.config.weekCardHeightScale,
-                weekCardHeightScaleFloor
-            )
-        )
-    }
-    val weekCardHeight = adaptiveWeekCardHeight * weekCardHeightScale
+    val rowHeight = rememberHomeWeekRowHeight(visualState, homeAdaptiveMetrics, windowContainerSize)
+    val weekCardHeight = rowHeight.height
     val context = LocalContext.current
     val dayViewMode = remember(screen, state.config.defaultHomeMode, context) {
         DayViewPreferences.mode(
@@ -593,32 +550,14 @@ fun CourseScheduleAppUi(
             }
         }
     }
-    val todayDate = LocalDate.now()
-    val homeCurrentWeek = effectiveCurrentWeek(visualState.config)
-    val beforeScheduleTerm = isBeforeScheduleTerm(visualState.config, todayDate)
-    val afterScheduleTerm = isAfterScheduleTerm(visualState.config, todayDate)
-    val homeWeekHeaderPreview = remember(visualState.config.id) { mutableStateOf<Int?>(null) }
-    var homeDisplayWeek by remember(visualState.config.id, visualState.loaded) {
-        mutableIntStateOf(if (beforeScheduleTerm) 1 else homeCurrentWeek)
-    }
-    var homeDisplayDate by remember(visualState.config.id) { mutableStateOf(todayDate) }
-    LaunchedEffect(visualState.loaded, visualState.config.id, visualState.config.totalWeeks, homeCurrentWeek, visualState.config.autoCurrentWeek, beforeScheduleTerm) {
-        if (!visualState.loaded) return@LaunchedEffect
-        val currentTargetWeek = if (beforeScheduleTerm) 1 else homeCurrentWeek
-        homeDisplayWeek = homeDisplayWeek.coerceIn(1, visualState.config.totalWeeks.coerceAtLeast(1))
-        if (visualState.config.autoCurrentWeek) homeDisplayWeek = currentTargetWeek
-    }
-    val homeReturnTargetWeek = if (beforeScheduleTerm) 1 else homeCurrentWeek
-    val homeShowingAnotherDate = when (homeMode) {
-        HomeMode.Day -> homeDisplayDate != todayDate
-        HomeMode.Week -> (homeWeekHeaderPreview.value ?: homeDisplayWeek) != homeReturnTargetWeek
-    }
+    val calendar = rememberHomeCalendar(visualState)
+    val homeShowingAnotherDate = calendar.showingAnotherDate(homeMode)
     val canUseHomeNavigation = screen is Screen.Home && state.loaded &&
         !rootPageMotion.moving && !homeModeMotion.moving && !homeBackgroundOverlayActive &&
         !homeAssistant.visible && !courseCopy.active && dialogs.request == null && dialogs.rendered == null &&
         !jumpWeekDialogMounted && quickSettings.draft == null && pickerState.phase is CustomizeUiState.Home
     val canSelectWeekAddSlot = canUseHomeNavigation && homeMode == HomeMode.Week
-    LaunchedEffect(homeDisplayWeek, state.config.id, state.periods, state.courses,
+    LaunchedEffect(calendar.week, state.config.id, state.periods, state.courses,
         homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
         weekCourseAddition.clear()
     }
@@ -630,7 +569,7 @@ fun CourseScheduleAppUi(
     val homeCaptureFrameKey = rememberHomeFrameKey(
         homeBackgroundFreezeActive, homeWindow, sidebarContentMetrics.contentWidth, parallelPhoneNavigation,
         pickerFrames, visualState, wallpaperImages, homeWallpaperRecordKey, courseColors.signature,
-        homeMode, homeDisplayWeek, homeDisplayDate, editingCourseId, editingCourseIds,
+        homeMode, calendar, editingCourseId, editingCourseIds,
         activeHomeAnchoredOverlay, addButtonHidden, pageMotion, courseOverlapPreview
     )
     val depth = homeOverlayDepth(
@@ -655,7 +594,7 @@ fun CourseScheduleAppUi(
         )
         courseOverlapPreview.syncWithLiveEntries(updatedEntries)
     }
-    LaunchedEffect(screen, homeMode, visualState.config.id, homeDisplayWeek,
+    LaunchedEffect(screen, homeMode, visualState.config.id, calendar.week,
         homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight,
         menu.request, pickerState.overlayVisible) {
         courseShortcuts.reset()
@@ -664,7 +603,7 @@ fun CourseScheduleAppUi(
     LaunchedEffect(screen, homeMode, visualState.config.id, menu.request, pickerState.overlayVisible) {
         courseCopy.reset()
     }
-    LaunchedEffect(homeDisplayWeek, homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
+    LaunchedEffect(calendar.week, homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
         if (courseCopy.busy) courseCopy.reset() else courseCopy.clearSelection()
     }
     suspend fun awaitHomeBackgroundFrame() = recorder.awaitFrame(
@@ -742,20 +681,6 @@ fun CourseScheduleAppUi(
     BackHandler(enabled = pickerState.overlayVisible) {
         latestPickerBackAction()
     }
-    var returnHomeWeekRequest by remember { mutableIntStateOf(0) }
-    val returnHomeToToday = { homeDisplayDate = LocalDate.now() }
-    val returnHomeToCurrentDateAndWeek = {
-        homeWeekHeaderPreview.value = null
-        returnHomeWeekRequest++
-        if (beforeScheduleTerm) {
-            homeDisplayDate = parseScheduleDate(visualState.config.termStartDate) ?: LocalDate.now()
-            homeDisplayWeek = 1
-        } else {
-            homeDisplayDate = LocalDate.now()
-            homeDisplayWeek = homeCurrentWeek
-        }
-    }
-
     LaunchedEffect(state.config.hideFromRecents) {
         hideFromRecentsEnabled = state.config.hideFromRecents
     }
@@ -1056,7 +981,7 @@ fun CourseScheduleAppUi(
                     hasPhoneDock = !homeAdaptiveMetrics.isLargeScreen,
                     safeBottom = homeAdaptiveMetrics.safeBottom,
                     backdrop = scene.chrome,
-                    onReturn = if (homeMode == HomeMode.Day) returnHomeToToday else returnHomeToCurrentDateAndWeek
+                    onReturn = if (homeMode == HomeMode.Day) calendar::returnToToday else calendar::returnToCurrentWeek
                 )
                 WeekCourseAddPreview(
                     selection = weekCourseAddition,
@@ -1065,7 +990,7 @@ fun CourseScheduleAppUi(
                     backdrop = scene.courseWallpaper,
                     onConfirm = { target ->
                         if (canSelectWeekAddSlot && target === weekCourseAddition.target &&
-                            target.scheduleId == state.config.id && target.week == homeDisplayWeek &&
+                            target.scheduleId == state.config.id && target.week == calendar.week &&
                             state.periods.any { it.periodIndex == target.period }) {
                             editing.open(
                                 homeMode = homeMode,
@@ -1123,7 +1048,7 @@ fun CourseScheduleAppUi(
                         !jumpWeekDialogMounted &&
                         pickerState.phase is CustomizeUiState.Home,
                     fromDayCard = homeMode == HomeMode.Day &&
-                        homeDisplayDate == todayDate && dayAgentPagerSettled,
+                        calendar.date == calendar.today && dayAgentPagerSettled,
                     modifier = Modifier.fillMaxSize().zIndex(300f)
                 )
             }
@@ -1182,8 +1107,8 @@ fun CourseScheduleAppUi(
                         topBar = {
                             HomeTopBarLayers(
                                 pageMotion, scene, startupPhase, visualState, homeMode, weekViewStyle, homeAdaptiveMetrics,
-                                wallpaperImages, personalizationPreviewState, todayDate,
-                                displayWeek = { homeWeekHeaderPreview.value ?: homeDisplayWeek },
+                                wallpaperImages, personalizationPreviewState, calendar.today,
+                                displayWeek = { calendar.headerWeek },
                                 contentUnderBar = { homeContentUnderTopBar }
                             ) {
                                 AppTopBar(
@@ -1193,12 +1118,12 @@ fun CourseScheduleAppUi(
                                     backdrop = scene.chrome,
                                     homeMode = homeMode,
                                     onHomeModeChange = { homeMode = it },
-                                    homeDisplayDate = homeDisplayDate,
-                                    homeDisplayWeek = homeWeekHeaderPreview.value ?: homeDisplayWeek,
-                                    beforeScheduleTerm = beforeScheduleTerm,
-                                    afterScheduleTerm = afterScheduleTerm,
-                                    homeReturnTargetWeek = homeReturnTargetWeek,
-                                    onReturnToday = returnHomeToToday,
+                                    homeDisplayDate = calendar.date,
+                                    homeDisplayWeek = calendar.headerWeek,
+                                    beforeScheduleTerm = calendar.beforeTerm,
+                                    afterScheduleTerm = calendar.afterTerm,
+                                    homeReturnTargetWeek = calendar.returnWeek,
+                                    onReturnToday = calendar::returnToToday,
                                     personalizeButtonHidden =
                                         menu.motion.renderedKind == HomeAnchoredOverlayKind.Personalize,
                                     homeOverlayReturning = menu.motion.phase == HomeAnchoredOverlayPhase.Closing,
@@ -1246,26 +1171,21 @@ fun CourseScheduleAppUi(
                                 weekViewStyle = weekViewStyle,
                                 adaptiveMetrics = sidebarContentMetrics,
                                 weekCardHeight = weekCardHeight.dp,
-                                displayWeek = homeDisplayWeek,
-                                returnToCurrentWeekRequest = returnHomeWeekRequest,
-                                displayDate = homeDisplayDate,
+                                displayWeek = calendar.week,
+                                returnToCurrentWeekRequest = calendar.returnRequest,
+                                displayDate = calendar.date,
                                 backdrop = wallpaperSampling.material,
                                 dayAgentBackdrop = overlays.dayAgent,
                                 // Dragged week cards must not sample scene.content/scene.chrome:
                                 // they live inside scene.content, so sampling it can recursively include themselves.
                                 floatingCourseBackdrop = wallpaperSampling.material,
                                 weekHeaderBackdrop = scene.background,
-                                onSwipeWeek = { delta -> homeDisplayWeek = (homeDisplayWeek + delta).coerceIn(1, visualState.config.totalWeeks.coerceAtLeast(1)) },
-                                onWeekHeaderPreview = { homeWeekHeaderPreview.value = it },
+                                onSwipeWeek = calendar::swipeWeek,
+                                onWeekHeaderPreview = { calendar.previewWeek = it },
                                 onWeekJumpSettled = { settledWeek ->
-                                    if (settledWeek == homeDisplayWeek) pickerFrames.captureRenderToken++
+                                    if (settledWeek == calendar.week) pickerFrames.captureRenderToken++
                                 },
-                                onSwipeDay = { delta ->
-                                    val requested = homeDisplayDate.plusDays(delta.toLong())
-                                    val range = scheduleDayNavigationRange(visualState.config, todayDate)
-                                    homeDisplayDate = if (range == null) requested
-                                    else requested.coerceIn(range.start, range.endInclusive)
-                                },
+                                onSwipeDay = calendar::swipeDay,
                                 onContentUnderTopBarChange = { if (screen is Screen.Home) homeContentUnderTopBar = it },
                                 dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
                                 onAgentPagerSettledChange = { settled ->
@@ -1507,59 +1427,20 @@ fun CourseScheduleAppUi(
         homeMode, { homeMode = it }, homeAdaptiveMetrics, { awaitHomeBackgroundFrame() },
         personalizationPreviewProgress,
         personalizeContent = { panelModifier ->
-            PersonalizePanel(
-                modifier = panelModifier.semantics { testTag = "benchmark_personalize_panel" },
-                drawSurface = false,
-                rowEntranceActive = menu.motion.phase == HomeAnchoredOverlayPhase.Opening ||
-                    menu.motion.phase == HomeAnchoredOverlayPhase.Open,
-                state = pendingVisualState,
-                backdrop = overlays.anchored,
-                mode = homeMode,
-                weekCardHeightScale = weekCardHeightScale,
-                weekCardHeightScaleFloor = weekCardHeightScaleFloor,
-                onWeekCardHeightScale = {
-                    val safeScale = normalizedWeekCardHeightScale(it, weekCardHeightScaleFloor)
-                    val committedConfig = personalizationSession.commit(
-                        current = visualState.config,
-                        candidate = visualState.config.copy(
-                            weekCardHeightDp = null,
-                            weekCardHeightScale = safeScale
-                        ),
-                        changeKey = PersonalizeWeekHeightSlider,
-                        clearPreview = false
-                    )
-                    weekCardHeightScale = safeScale
-                    viewModel.savePersonalization(committedConfig)
-                },
-                onWeekCardHeightScalePreview = {
-                    weekCardHeightScale = normalizedWeekCardHeightScale(it, weekCardHeightScaleFloor)
-                },
+            HomePersonalization(
+                panelModifier, menu.motion.phase, pendingVisualState, visualState.config, overlays.anchored,
+                homeMode, rowHeight, personalizationSession, personalizationPreviewProgress,
                 onPickWallpaper = {
                     wallpaperLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
-                onUpdateConfig = { changeKey, candidate ->
-                    val merged = personalizationSession.commit(
-                        current = visualState.config,
-                        candidate = candidate,
-                        changeKey = changeKey
-                    )
-                    viewModel.savePersonalization(merged)
-                },
-                onPreviewConfig = { sliderKey, candidate ->
-                    personalizationPreviewState.update(sliderKey, candidate)
-                },
-                previewSliderKey = personalizationSession.sliderKey,
-                previewProgress = personalizationPreviewProgress,
-                onSliderPreviewActiveChange = { key, active ->
-                    personalizationSession.setSliderActive(key, active)
-                }
+                onSave = { viewModel.savePersonalization(it) }
             )
         },
         jumpWeek = {
             if (jumpWeekDialogMounted) {
                 HomeJumpWeekDialog(
                     show = jumpWeekDialogVisible,
-                    initialWeek = homeDisplayWeek,
+                    initialWeek = calendar.week,
                     totalWeeks = visualState.config.totalWeeks,
                     backdrop = overlays.dialog,
                     config = visualState.config,
@@ -1581,7 +1462,7 @@ fun CourseScheduleAppUi(
                                 } else {
                                     withFrameNanos { }
                                 }
-                                homeDisplayWeek = boundedWeek
+                                calendar.week = boundedWeek
                             }
                         }
                     }
@@ -1592,7 +1473,7 @@ fun CourseScheduleAppUi(
     HomeCourseEditors(
         currentSchedule, editing, overlays,
         homeAdaptiveMetrics, homeSidebarState, weekCardHeight, viewModel, appScope,
-        displayWeek = { homeDisplayWeek }, onDisplayWeekChange = { homeDisplayWeek = it },
+        displayWeek = { calendar.week }, onDisplayWeekChange = { calendar.week = it },
         dayMode = { homeMode != HomeMode.Week }, awaitHomeBackgroundFrame = { awaitHomeBackgroundFrame() },
         onSave = ::requestCourseEditScope,
         onDelete = ::requestCourseDeleteScope
@@ -1660,7 +1541,7 @@ fun CourseScheduleAppUi(
                 if (dialogs.request === dialog) {
                     dialogs.dismiss()
                     editing.close()
-                    if (destination != null) homeDisplayWeek = destination
+                    if (destination != null) calendar.week = destination
                 }
             }
         }
