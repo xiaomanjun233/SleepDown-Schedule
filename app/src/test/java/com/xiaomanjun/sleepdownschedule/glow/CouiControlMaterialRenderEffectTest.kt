@@ -5,7 +5,7 @@ import android.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.couiControlMaterialEffect
 import com.itos.coui.effect.couiControlMaterialEffectOrNull
@@ -90,6 +90,6 @@ class CouiControlMaterialRenderEffectTest {
             )
         }
         compose.mainClock.advanceTimeBy(4_000)
-        compose.onNodeWithText("继续").assertIsDisplayed()
+        compose.onNodeWithContentDescription("继续").assertIsDisplayed()
     }
 }

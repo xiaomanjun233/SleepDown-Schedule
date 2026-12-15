@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -69,33 +70,45 @@ class VersionWelcomeUiTest {
     @Test fun inlineNoticeWaitsForUninterruptedHomeIdleAndResetsForTheNextNotice() {
         val notice = mutableStateOf<Long?>(1L)
         val idle = mutableStateOf(true)
+        // Deliver changes before advancing the paused Compose clock past the notice deadline.
+        fun updateHome(change: () -> Unit) {
+            compose.runOnIdle { Snapshot.withMutableSnapshot(change) }
+            compose.mainClock.advanceTimeByFrame()
+        }
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val ready = rememberInlineNoticeReady(notice.value, idle.value)
-            BasicText(if (ready) "公告可显示" else "首页等待")
+            BasicText(when {
+                ready -> "公告可显示"
+                idle.value -> "首页等待"
+                else -> "首页忙碌"
+            })
         }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("首页等待").assertExists()
-        compose.runOnIdle { idle.value = false }
-        compose.mainClock.advanceTimeByFrame()
+        updateHome { idle.value = false }
+        compose.onNodeWithText("首页忙碌").assertExists()
         compose.mainClock.advanceTimeBy(750)
+        compose.onNodeWithText("首页忙碌").assertExists()
+        updateHome { idle.value = true }
         compose.onNodeWithText("首页等待").assertExists()
-        compose.runOnIdle { idle.value = true }
-        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("首页等待").assertExists()
         compose.mainClock.advanceTimeBy(800)
         compose.onNodeWithText("公告可显示").assertExists()
-        compose.runOnIdle { idle.value = false }
-        compose.mainClock.advanceTimeByFrame()
+        updateHome { idle.value = false }
         compose.onNodeWithText("公告可显示").assertExists()
-        compose.runOnIdle { notice.value = 2L }
-        compose.mainClock.advanceTimeByFrame()
+        updateHome { notice.value = 2L }
+        compose.onNodeWithText("首页忙碌").assertExists()
+        updateHome { idle.value = true }
         compose.onNodeWithText("首页等待").assertExists()
     }
 
-    @Test fun inlineReadyUsesTheCapsuleBoundsAndRespectsReducedMotion() {
-        val reducedMotion = mutableStateOf(false)
+    @Test fun inlineReadyRevealsOnceFromTheCapsuleBounds() = verifyInlineReveal(reducedMotion = false)
+
+    @Test fun inlineReadySkipsTheCapsuleBoundsWithReducedMotion() = verifyInlineReveal(reducedMotion = true)
+
+    private fun verifyInlineReveal(reducedMotion: Boolean) {
         val reveals = mutableListOf<Rect?>()
         var sharedViewRequests = 0
         compose.mainClock.autoAdvance = false
@@ -103,7 +116,7 @@ class VersionWelcomeUiTest {
             com.itos.coui.theme.CouiTheme(darkTheme = false) {
                 OnboardingReadyStage(
                     opening = false,
-                    reducedMotion = reducedMotion.value,
+                    reducedMotion = reducedMotion,
                     sharedBackdrop = null,
                     onReveal = { reveals.add(it) },
                     onContinue = { sharedViewRequests++ },
@@ -113,17 +126,17 @@ class VersionWelcomeUiTest {
         compose.mainClock.advanceTimeBy(900)
         compose.onNodeWithContentDescription("进入课表").performClick()
         compose.runOnIdle {
-            val capsule = checkNotNull(reveals.single())
-            assertTrue(capsule.width > capsule.height && capsule.height > 0f)
-            reducedMotion.value = true
-        }
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithContentDescription("进入课表").performClick()
-        compose.runOnIdle {
-            assertEquals(2, reveals.size)
-            assertEquals(null, reveals.last())
+            val bounds = reveals.single()
+            if (reducedMotion) {
+                assertEquals(null, bounds)
+            } else {
+                val capsule = checkNotNull(bounds)
+                assertTrue(capsule.width > capsule.height && capsule.height > 0f)
+            }
             assertEquals(0, sharedViewRequests)
         }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription("进入课表").assertDoesNotExist()
     }
 
     @Test fun welcomePlaysColorOs17FlowThroughCompletion() {

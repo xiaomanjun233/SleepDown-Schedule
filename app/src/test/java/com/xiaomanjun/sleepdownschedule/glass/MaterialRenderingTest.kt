@@ -35,7 +35,14 @@ class MaterialRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = RuntimeEnvironment.getApplication()
 
+    private val previousMode = AppMaterialPreferences.activeVisualEffectMode
+
+    @Before fun useLiquidGlass() {
+        AppMaterialPreferences.syncVisualEffectMode(VisualEffectMode.LiquidGlass)
+    }
+
     @After fun cleanup() {
+        AppMaterialPreferences.syncVisualEffectMode(previousMode)
         MaterialSamplingDiagnostics.enabled = false
         AppMaterialPreferences.setLevel(context, AppMaterialLevel.QUALITY)
     }
