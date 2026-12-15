@@ -103,6 +103,44 @@ class AutoRefreshReviewRepositoryTest {
         assertEquals(0.55f, db.configDao().getConfig(1)!!.cardAlpha)
     }
 
+    @Test fun invalidIncomingTimeCannotReplaceCoursesOrConsumeTheReview() = runBlocking {
+        val pending = review()
+        val original = db.courseDao().getCourses(1)
+        val invalid = pending.after.single().copy(periods = listOf(99), originalTimes = null)
+        val failure = runCatching {
+            repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
+                listOf(invalid), pending.afterTerm, pending.id)
+        }
+        assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(original, db.courseDao().getCourses(1))
+        assertEquals(pending.beforeTerm.totalWeeks, db.configDao().getConfig(1)!!.totalWeeks)
+
+        val valid = invalid.copy(periods = emptyList(), start = "10:30", end = "11:20")
+        assertTrue(repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
+            listOf(valid), pending.afterTerm, pending.id))
+        assertEquals("11:20", db.courseDao().getCourses(1).single().customEndTime)
+    }
+
+    @Test fun reviewingATermDoesNotRevalidateUnchangedLegacyCourses() = runBlocking {
+        val legacy = db.courseDao().getCourses(1).single().copy(periods = listOf(99), originalPeriodTimes = null)
+        db.courseDao().updateCourse(legacy)
+        val pending = review()
+        assertTrue(repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
+            pending.before, pending.afterTerm, pending.id))
+        assertEquals(legacy, db.courseDao().getCourses(1).single())
+    }
+
+    @Test fun conflictingChangesToOneStoredRowCannotSilentlyReplaceEachOther() = runBlocking {
+        val pending = review()
+        val row = pending.before.single()
+        val duplicate = listOf(row.copy(location = "201"), row.copy(location = "202"))
+        val failure = runCatching {
+            repository.applyReviewedRefresh(1, pending.before, pending.timingKey, duplicate, null, pending.id)
+        }
+        assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("101", db.courseDao().getCourses(1).single().location)
+    }
+
     @Test fun legacyMissingClockDoesNotProduceAFalseDifference() = runBlocking {
         val legacy = db.courseDao().getCourses(1).single().copy(originalPeriodTimes = null)
         db.courseDao().updateCourse(legacy)

@@ -10,6 +10,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.inferPeriodCounts
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeImportMajorityBaseline
 import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
 import com.xiaomanjun.sleepdownschedule.domain.schedule.refreshTimingKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.validateRefreshedCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCompatiblePeriodGrid
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCustomCourseTimetables
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
@@ -18,6 +19,7 @@ import com.xiaomanjun.sleepdownschedule.model.ImportedTimetable
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
 import com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity
 import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
@@ -115,16 +117,22 @@ internal class ScheduleImportTransactions(
             refreshTimingKey(config, periods) != timingKey) {
             throw ScheduleRefreshStaleException()
         }
-        val knownIds = current.map { it.id }.toSet()
-        require(selected.all { it.id == 0L || it.id in knownIds }) { "课表差异选择已失效" }
+        val previous = current.associateBy { it.id }
+        val retainedIds = mutableSetOf<Long>()
+        for (row in selected) {
+            if (row.id == 0L) continue
+            require(row.id in previous && retainedIds.add(row.id)) { "课表差异选择已失效" }
+        }
         val updatedConfig = if (term == null) config else config.copy(totalWeeks = term.totalWeeks,
             currentWeek = config.currentWeek.coerceIn(1, term.totalWeeks), termStartDate = term.startDate)
-        val rows = selected.map { it.entity(scheduleId) }
-        projectCourseArrangements(rows, updatedConfig, periods)
-        val retainedIds = rows.map { it.id }.toSet()
+        val changed = selected.map { it.entity(scheduleId) }.filter { it.id == 0L || it != previous[it.id] }
+        if (changed.isNotEmpty()) {
+            val needsCatalog = updatedConfig.activeTimetableComboId != null || changed.any { it.independentPeriodSchemeId != null }
+            val catalog = if (needsCatalog) queries.readTimetableCatalog() else TimetableCatalog()
+            changed.forEach { validateRefreshedCourse(it, updatedConfig, periods, catalog) }
+        }
         current.filterNot { it.id in retainedIds }.forEach { courseDao.deleteCourse(it.id) }
-        val previous = current.associateBy { it.id }
-        courseDao.insertCourses(rows.filter { it.id == 0L || it != previous[it.id] })
+        courseDao.insertCourses(changed)
         if (updatedConfig != config) configDao.upsertConfig(updatedConfig)
         receipts.record(LocalCommitReceipt(LocalCommitReceipt.REFRESH_REVIEW, reviewId))
         true

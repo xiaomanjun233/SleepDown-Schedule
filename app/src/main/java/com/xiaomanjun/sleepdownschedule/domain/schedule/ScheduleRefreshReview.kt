@@ -59,6 +59,25 @@ internal data class RefreshTerm(val totalWeeks: Int, val startDate: String?) {
 
 internal data class RefreshDifference(val before: RefreshCourse?, val after: RefreshCourse?)
 
+/** A reviewed row can outlive the bells it was fetched against. Validate only incoming changes. */
+internal fun validateRefreshedCourse(
+    course: CourseEntity,
+    config: ScheduleConfigEntity,
+    periods: List<PeriodEntity>,
+    catalog: TimetableCatalog,
+) {
+    normalizeCourseClock(course.customStartTime, course.customEndTime, course.customPeriodTimes, course.periods)
+    val weeks = course.weeks.filter { parityMatches(course.weekParity, it) }
+    require(course.weekday in 1..7 && weeks.isNotEmpty() && weeks.all { it > 0 }) { "课程星期或周次无效" }
+    // Only date rules can change the selected bells between occurrences.
+    val weeksToCheck = if (config.activeTimetableComboId == null) weeks.take(1) else weeks
+    for (week in weeksToCheck) {
+        val date = scheduleWeekStartDate(config, week).plusDays(scheduleWeekdayOffset(config, course.weekday))
+        val occurrence = resolveCourseOccurrence(course, config, periods, catalog, date)
+        require(occurrence.reviewReason == null) { occurrence.reviewReason.orEmpty() }
+    }
+}
+
 /** Match exact contents first, then only unambiguous pairs. Repeated lessons never pair arbitrarily. */
 internal fun refreshDifferences(before: List<RefreshCourse>, after: List<RefreshCourse>): List<RefreshDifference> {
     val old = before.toMutableList()

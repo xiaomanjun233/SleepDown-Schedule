@@ -55,6 +55,20 @@ class ScheduleRefreshReviewTest {
         assertNull(changes.single().after)
     }
 
+    @Test fun refreshChecksDateRulesOnEachTeachingWeekOnly() {
+        val config = defaultConfig().copy(termStartDate = "2026-09-07", activeTimetableComboId = 10)
+        val catalog = TimetableCatalog(
+            times = listOf(PeriodSchemeTimeEntity(1, 1, "08:00", "08:45")),
+            combos = listOf(TimetableComboEntity(10, "秋季", 1)),
+            rules = listOf(TimetableDateRuleEntity(10, 0, 2, "2026-09-14", "2026-09-14")),
+        )
+        val incoming = course(0).entity(1).copy(periods = listOf(1))
+        validateRefreshedCourse(incoming.copy(weekParity = WeekParity.ODD), config, emptyList(), catalog)
+        assertThrows(IllegalArgumentException::class.java) {
+            validateRefreshedCourse(incoming, config, emptyList(), catalog)
+        }
+    }
+
     @Test fun timingGuardIgnoresAppearanceButDetectsPeriodAndTermChanges() {
         val config = defaultConfig()
         val periods = listOf(PeriodEntity(1, "08:00", "08:45"))
