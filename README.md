@@ -88,7 +88,7 @@
 
 ### 凝光 × 液态玻璃双视效与动效
 
-* **双视效引擎**：Android 14+ 跨品牌支持 **ColorOS 凝光视效**（基于 `COUI-Kit`），覆盖悬浮 3-Tab Dock、按钮、开关、滑条、分段控件、弹窗与课程卡片；旧系统自动回退或按需切换至 **液态玻璃** 模式。
+* **双视效引擎**支持基于 COUI-Kit 的**凝光**和**液态玻璃**。Android 14 及以上设备可跨品牌切换，两种外观覆盖悬浮 Dock、按钮、开关、滑条、分段控件和课程卡片。旧系统使用液态玻璃，保留已选偏好。
 * **莫奈个性化取色**：基于 Google Monet HCT + Score 算法从壁纸提取深浅统一、克制鲜亮的控件强调色；无壁纸时保持纯净系统蓝，可在「通用设置」一键开关。
 * **流畅连续动效**：支持首页甩尾切页、渐变模糊顶栏、软件圆角展开入场、轻量化离线预热以及兼容设备上的金标联盟 `SharedViewKit` 无缝转场。
 * **手机与大屏自适应**：平板与横屏模式采用可收展侧栏、顶部标签与双栏设置/导入布局，而非简单拉伸手机界面；应用图标支持浅色、深色或跟随系统切换。
@@ -173,7 +173,8 @@ $miuixSourceRoot = (Resolve-Path ../miuix-reference).Path
 | 首页、今天、本周 | [首页总入口](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt) · [页面与日期](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/page/) · [日视图](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/day/) · [周视图](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/week/) |
 | 三点菜单、跳周、横屏分栏 | [菜单动作与返回](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/menu/) · [分栏导航与导入交接](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/) · [弹层动效](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/overlay/) |
 | 壁纸、配色、顶栏和底栏 | [首页外观](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/) · [个性化面板](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/personalization/) · [壁纸处理](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/wallpaper/) |
-| 玻璃、模糊和动画 | [首页绘制与缓存](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/scene/) · [液态玻璃](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/) · [凝光](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/) · [跨页面转场](app/src/main/java/com/xiaomanjun/sleepdownschedule/transition/) |
+| 凝光和液态玻璃 | [切换外观](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects.kt) · [凝光](app/src/main/java/com/xiaomanjun/sleepdownschedule/glow/) · [液态玻璃](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/) · [共享背景采样](app/src/main/java/com/xiaomanjun/sleepdownschedule/backdrop/) |
+| 绘制、动画和系统交互 | [首页绘制与缓存](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/scene/) · [跨页面转场](app/src/main/java/com/xiaomanjun/sleepdownschedule/transition/) · [ColorOS 状态栏回顶](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/) |
 | 课程卡片、编辑和删除 | [卡片](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/card/) · [首页点击与弹窗](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/course/) · [编辑器](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/editor/) · [课程管理](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/management/) |
 | 多课表预览、切换和管理 | [首页切换与快速设置](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/schedule/) · [课表选择器](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/picker/) · [管理页](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/manager/) |
 | 导入、教务刷新和助手 | [导入课表](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/) · [教务刷新](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/autorefresh/) · [今日助手](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/) |
@@ -199,10 +200,12 @@ CourseSchedule/
 │   │   ├── domain/                    # 课程、作息、排课和提醒等规则
 │   │   ├── core/                      # 身份、偏好、性能、壁纸、莫奈取色与通用 UI
 │   │   ├── feature/                   # 首页、引导、导入、AI 助理、提醒、小组件与设置
-│   │   ├── glass/                     # 液态玻璃与渐进模糊渲染框架
 │   │   │   └── experimental/          # 厂商实验能力（流体云、超级岛、YOYO）
+│   │   ├── glow/                      # 凝光，使用 COUI-Kit 绘制
+│   │   ├── glass/                     # 液态玻璃、折射和渐进模糊
+│   │   ├── backdrop/                  # 两套外观共用的背景采样和课程纹理
 │   │   ├── ui/                        # 公共控件、弹层和页面布局
-│   │   ├── platform/coloros/          # 凝光材质与 COUI 适配
+│   │   ├── platform/coloros/          # ColorOS 状态栏点击回顶
 │   │   ├── transition/                # 统一转场、金标 SharedViewKit 与无缝动画回退
 │   │   └── *.kt                       # 稳定 Android 组件入口与兼容门面
 │   ├── schemas/                       # 各版本 Room 数据库结构
@@ -235,7 +238,7 @@ CourseSchedule/
 
 ## 第三方项目与致谢
 
-* [ItosEO/COUI-Kit](https://github.com/ItosEO/COUI-Kit)：ColorOS 凝光视觉效果与组件库基础，MPL-2.0（详见 [SLEEPDOWN_INTEGRATION.md](third_party/coui-kit/SLEEPDOWN_INTEGRATION.md)）。
+* [ItosEO/COUI-Kit](https://github.com/ItosEO/COUI-Kit)：凝光视效与公共组件的基础，MPL-2.0（详见 [SLEEPDOWN_INTEGRATION.md](third_party/coui-kit/SLEEPDOWN_INTEGRATION.md)）。
 * [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)：液态玻璃组件与采样基础，Apache-2.0。
 * [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：设置与弹窗组件基础，Apache-2.0。
 * [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule)：渐进顶栏模糊着色器适配参考与共享 AI 教务脚本生态，AGPL-3.0。

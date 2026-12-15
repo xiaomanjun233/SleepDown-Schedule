@@ -10,7 +10,7 @@
 | 调整包依赖或拆分实现 | [代码组织与架构检查](architecture/CODE_ORGANIZATION.md) |
 | 修改课表、课程时间和日期作息 | [节次与作息方案](PERIOD_SCHEMES_GUIDE.md) · [课程时间与 Room 迁移](architecture/COURSE_TIME_MODEL.md) |
 | 调整课程勿扰 | [课程勿扰](COURSE_QUIET_HOURS.md) |
-| 维护两套外观 | [设计系统](architecture/SLEEPDOWN_DESIGN_SYSTEM.md) · [COUI 与凝光](architecture/SLEEPDOWN_COLOROS_FRAMEWORK.md) · [液态玻璃](performance/LIQUID_GLASS_FRAMEWORK.md) |
+| 维护两套外观 | [设计系统](architecture/SLEEPDOWN_DESIGN_SYSTEM.md) · [凝光与 COUI-Kit](architecture/GLOW_FRAMEWORK.md) · [液态玻璃](performance/LIQUID_GLASS_FRAMEWORK.md) |
 | 修改动画或分析掉帧 | [动效维护](architecture/MOTION_MAINTENANCE.md) · [跨页转场](TRANSITION_FRAMEWORK.md) · [视觉基线](PERFORMANCE_VISUAL_BASELINE.md) · [基准测试源码](../benchmark/src/main/java/com/xiaomanjun/sleepdownschedule/benchmark/) |
 | 调整助手、工具循环和工作记录 | [运行框架](ai/AGENT_HARNESS.md) · [今日助手](architecture/DAY_AGENT_RUNTIME.md) · [ChatGPT 登录](ai/CHATGPT_SIGN_IN.md) |
 | 维护 AI 导入与教务脚本 | [文件导入与预览确认](ai/AI_FILE_IMPORT.md) · [脚本冒烟测试](ai/AI_SCRIPT_SMOKE_TEST.md) |

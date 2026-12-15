@@ -1,11 +1,15 @@
-# SleepDown 公共组件与凝光材质
+# SleepDown 凝光与公共材质
 
-当前入口为 `app/ui/ProvideVisualEffects`：读取视效偏好，安装公共窗口背景源，并由
-`ProvideCouiMaterials` 选择材质。Android 14 以上可选凝光与液态；旧系统使用液态的可用效果，
-不改写用户保存的选择。私有系统 APK 反射材质后端已退役，当前凝光使用本地 COUI Kit 与公开 API。
+[凝光](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/glow/)和[液态玻璃](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/)是两种平级的应用外观。凝光使用 COUI-Kit 和公开 Android API。Android 14 及以上设备均可选择，系统品牌不参与判断。旧系统临时显示液态玻璃，保留已选模式。
 
-课程管理 Activity、系统状态栏回顶及厂商课程/通知功能有独立职责，不随材质后端清理删除。
-实验渠道、Manifest 类名与 Intent 兼容仍按开发指南维护。
+## 按职责找代码
+
+| 要改的内容 | 入口 |
+| --- | --- |
+| 选择和切换视效 | [ProvideVisualEffects.kt](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects.kt) 读取偏好并计算有效模式，`ProvideVisualMaterials` 装配控件材质。 |
+| 凝光的控件、课程表面和投光 | [GlowRenderers.kt](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/glow/GlowRenderers.kt) 提供渲染实现，公共控件协议在 `core/ui/designsystem`。 |
+| 课程卡片的模糊和折射 | [HomeCourseSampling.kt](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/HomeCourseSampling.kt) 选择过滤参数，[backdrop](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/backdrop/) 负责共享纹理与采样。 |
+| 状态栏点击回顶 | [platform/coloros](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/) 处理厂商系统交互。课程读取和厂商实验功能由各自的功能包维护。 |
 
 ## 布局与材质
 
@@ -31,9 +35,9 @@
 
 ## 采样和生命周期
 
-背景源按场景拥有，不是每个控件自行录制，也不是全应用只保留一个含所有浮层的源：
+`backdrop/BackdropDemand.kt` 跟踪采样需求。背景源按实际场景划分。
 
-- 课程只采样壁纸。一次源录制、一次预过滤，普通卡片和浮动副本共用；
+- 静态课程卡共用壁纸预模糊纹理。编辑中的浮动副本采样实际下层场景。
   `CourseMaterialPreferences` 保留原凝光着色、模糊偏好键。
 - 凝光底栏采样可见壁纸和正文，固定顶栏有独立采样源。工具栏和页内按钮按实际下层内容选择源，整页转场仍记录全部可见内容。
   `rememberCouiGlassBackdrop` 是已有源的适配，不额外截屏。
@@ -50,20 +54,8 @@
 
 ## 业务与兼容
 
-视效切换不进入数据库事务。原 `coloros_course_material` 偏好与液态设置独立保留；
-超级性能档继续按统一策略抑制采样。课程、备份、导入、通知协议与签名不因材质重构改变。
+视效切换不进入数据库事务。`VisualEffectMode.Glow` 沿用存储值 `coloros_glow`，课程材质沿用 `coloros_course_material`。这些键用于兼容已保存的选择。液态玻璃的性能档和凝光独立。切换到凝光时，液态玻璃的超级性能档不会关闭凝光材质。课程、备份、导入、通知协议与签名不因材质重构改变。
 
 操作按 `LiquidAlertActionStyle` 表达 Primary / Secondary / Destructive / Cancel，
 不按文案推断。主操作使用主题色，破坏性操作保留红色语义，取消在原取消位置。
 动作回调在所属窗口/业务既定边界执行一次；重新打开或中途反向不能提交旧会话。
-
-## 证据与历史
-
-本轮结构、失效规则和验证见[首页渲染与公共材质重构](../reports/2026-11-11-home-render-architecture.md)。
-测试计数说明资源与调用边界，不等同于实机帧率。清系统缓存后的 GPU 编译问题仍需同设备测量。
-
-原厂调查保留在历史报告中，不再作为当前源码装配说明：
-[凝光迁移审查](../reports/2026-11-08-coui-glow-migration-review.md)、
-[材质入口盘点](../reports/2026-11-08-glow-material-entry-audit.md)、
-[卡片投光调查](../reports/2026-11-04-schedule-manager-card-glow.md)、
-[页点与照亮进度](../reports/2026-11-05-native-page-indicators-and-card-light.md)。

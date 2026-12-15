@@ -57,7 +57,7 @@ ui/designsystem/
 
 1. 行为变更先在功能层确定事件、顺序、可用性、文案和无障碍描述。两种材质共享这些值，例如 `HomeDockTab`。保存的外观选项与设备支持的有效模式分开处理。
 2. 跨页面的间距、圆角、前景色和弹层生命周期在 `ui/designsystem` 或 `ui/settings` 的既有组件维护。基础主题、窗口度量和材质协议归 `core/ui`。保留两套外观各自已有的几何与交互差异。
-3. 凝光通过 Kit 公开组件及 `platform/coloros` 适配。液态玻璃通过 `glass` 采样与绘制，页面可以传入已有的 Backdrop。架构检查会报告在玻璃层之外直接调用 `rememberLayerBackdrop`、`LayerBackdrop` 构造器或 `drawBackdrop` 的常见写法。
+3. `glow` 通过 COUI-Kit 实现凝光，`glass` 实现液态玻璃。两者共用 `backdrop` 里的背景源与课程纹理，页面可以传入已有的 Backdrop。架构检查会报告在 `glass` 和 `backdrop` 之外直接调用 `rememberLayerBackdrop`、`LayerBackdrop` 构造器或 `drawBackdrop` 的常见写法。
 4. 升级上游时单独核对适配层、直接调用的公开 API 和渠道构建。用相同课表、壁纸、主题与窗口尺寸对照两套外观，覆盖展开、取消、返回和动画中断。对照入口见[架构整理记录](../reports/2026-12-15-architecture.md)。
 
 ## 横屏与宽窗口
@@ -80,7 +80,7 @@ COUI Dialog 在窗口长边至少 840dp、短边至少 480dp 时居中。COUI �
 
 凝光全局模式统一使用凝光课程卡片，不再提供课程卡片的独立凝光开关，也不进入液态或高斯卡片分支；原有液态偏好保留供切回时使用。原生材质暂不可用时保留普通课程染色。表单按钮和输入框从所在面板的前景决定明暗，背景、正文和占位文字使用同一判断。课程编辑顶栏渐变模糊覆盖 82dp，最大模糊 22dp，仅采样滚动表单；标题与按钮保持原有 70dp 布局，渐变不额外提亮背景。
 
-课程卡片的实际分发见 `platform/coloros/CouiMaterialProvider.kt`。Android 14 及以上且已启用 COUI 控件时，由 `CouiCourseCard` 处理课程表面。其他情况走液态模式的可用效果。修改时分别核对[材质适配](SLEEPDOWN_COLOROS_FRAMEWORK.md)与[玻璃采样](../performance/LIQUID_GLASS_FRAMEWORK.md)。
+`app/ui/ProvideVisualEffects.kt` 负责装配课程卡片材质。Android 14 及以上启用凝光时，`glow/GlowRenderers.kt` 将课程表面交给 `CouiCourseCard`。其他情况走液态模式的可用效果。修改时分别核对[凝光材质](GLOW_FRAMEWORK.md)与[玻璃采样](../performance/LIQUID_GLASS_FRAMEWORK.md)。
 
 液态课程编辑的预载表单在外壳展开量 24%～62% 叠化，课程透明外壳在形状进度 8%～48% 接入；凝光继续沿用原始时钟 35%～70% 的表单窗口。应用内反向保留时钟速度，同一进度使用同一几何、投影和透明度。个性化面板沿用课程卡片的位置曲线和弧线，从顶部按钮下移并逐步展开。尺寸使用 Material 标准贝塞尔曲线 `(0.4, 0, 0.2, 1)`。运动中的材质绘制为普通圆角矩形，模糊按屏幕坐标取样。前景表单预先按最终尺寸测量，独立等比缩放并在展开量 24%～62% 显现。课程会话按卡片独立持有，允许同卡快速反向和 A/B/A/C 连续输入；已关闭会话到 Idle 才释放，背景模糊取各会话最大需求。退出表单复用 GPU 录制，并将命中树移到首页下层，让真实卡片触摸能立即响应。原生并列加号的应用内返回复用已采集的真实按钮层，不再创建第二个原生 FAB 作为副本；右上角按钮也在隐藏前保留真实录制，避免从空白区域裁切。跨 Activity 金标返回在设备声明支持时通过 `sharedView.bitmap` 更新真实返回画面，位图资源保留到 BACK 完成。
 

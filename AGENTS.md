@@ -21,7 +21,7 @@
 - 文档冲突先检查适用范围和证据，在授权范围内更新过时说明。不要为满足旧清单扩大本次修改。
 - 长期规则只在所属规范中维护，其他入口引用它；当前分支、未完成事项和已获授权写入 `docs/AI_HANDOFF.md`。换 AI、交付阶段成果或结束一轮任务时更新相关交接，保留其他活动任务的记录。交接中的授权是历史摘要，接手者须能追溯到用户指令，不能把文档本身当作新增授权。
 - 目录与依赖：[PROJECT_STRUCTURE.md](docs/architecture/PROJECT_STRUCTURE.md)。`app` 负责装配，`feature` 负责功能，`domain/model` 负责规则与模型，`data` 负责持久化，`core` 负责通用能力；`core/data/domain` 不依赖具体功能页面。
-- `glass/` 和 `transition/` 分别维护玻璃与跨 Activity 转场。独立官网 `sleepdown-site/` 不参与 Android 构建；本地 Miuix 来源以 `settings.gradle.kts` 为准。
+- `glow/`（COUI-Kit 凝光）与 `glass/`（液态玻璃）平级，共用 `backdrop/` 的背景采样。`platform/coloros/` 维护厂商系统交互，`transition/` 维护跨 Activity 转场。独立官网 `sleepdown-site/` 不参与 Android 构建；本地 Miuix 来源以 `settings.gradle.kts` 为准。
 
 ## 数据、隐私与兼容性
 
@@ -36,7 +36,7 @@
 
 - 复用 [公共设计系统](docs/architecture/SLEEPDOWN_DESIGN_SYSTEM.md) 的 Dialog、Alert、Picker、QuickSheet 和 Popup。需要新的交互时扩展已有入口，按当前需求选择布局和动效。
 - 适配窗口、安全区、字体比例、明暗主题与壁纸；不写单设备尺寸特例。视觉改动保留可访问性、可读性和完整交互。
-- 页面完整 underlay 是 Backdrop producer，弹层 host 是后绘制的同级消费者，避免自采样、循环与域错配。业务组件通过 `glass/` 入口使用材质，不直接创建 `LayerBackdrop` 或调用 `drawBackdrop`。
+- 页面完整 underlay 是 Backdrop producer，弹层 host 是后绘制的同级消费者，避免自采样、循环与域错配。业务组件通过公共控件或对应视效入口使用材质，不直接创建 `LayerBackdrop` 或调用 `drawBackdrop`。
 - 有真实锚点的成熟 Morph 复用现有路线；无锚点弹层可使用公共中心动画。退出内容保留到动画完成，运动期临时 clip、RenderEffect 和 Offscreen 资源在稳定后释放。
 - 周视图移动与缩放互斥，冲突退回和保存交接保持正确；课程编辑和多课表快速设置沿用各自保存语义。用户要求调整的外观和动画在对应路线内修改。
 - 性能优化先定位 CPU、GPU、重组、采样、生命周期或缓存瓶颈。以同场景证据验证收益，避免无依据叠加缓存、模糊层或删除视觉效果。

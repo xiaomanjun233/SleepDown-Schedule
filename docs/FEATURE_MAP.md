@@ -13,7 +13,7 @@
 | 今日助手 | 利用课表与时间上下文回答和规划；修改前展示计划并确认；日视图与首页助理共用文件上传和导入确认入口 | `feature/agent/`、`feature/conversation/`、[回合和工作记录](ai/AGENT_HARNESS.md)、[运行链路](architecture/DAY_AGENT_RUNTIME.md)、[文件导入](ai/AI_FILE_IMPORT.md) |
 | 提醒与厂商能力 | 普通通知、课程实时活动及按设备出现的流体云、YOYO 建议、小米超级岛实验能力 | `feature/reminder/`、`feature/experimental/`、`feature/coloros/`、[版本与渠道](RELEASE_MODEL.md) |
 | 桌面组件 | 今日课程与今日助手组件；背景、取景、缩放、模糊和亮度可调 | `feature/widget/`、`feature/widget/providers/` |
-| 外观与交互 | 壁纸取景、课程配色、玻璃材质、日周转场、Dialog/Picker/QuickSheet | `ui/designsystem/`、`core/ui/`、`platform/coloros/`、`glass/`、`transition/`、[设计系统](architecture/SLEEPDOWN_DESIGN_SYSTEM.md) |
+| 外观与交互 | 壁纸取景、课程配色、凝光与液态玻璃、日周转场、Dialog/Picker/QuickSheet | `ui/designsystem/`、`core/ui/`、`glow/`、`glass/`、`backdrop/`、`transition/`、[设计系统](architecture/SLEEPDOWN_DESIGN_SYSTEM.md) |
 | 数据与升级 | `.sleepdown` 备份恢复、旧包身份迁移、应用内版本检查 | `feature/backup/`、`feature/update/`、[备份格式](migration/BACKUP_FORMAT_V1.md) |
 
 ## 设计系统如何落到功能里

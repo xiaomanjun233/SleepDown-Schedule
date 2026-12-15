@@ -1,8 +1,10 @@
 # 液态玻璃 2.0 统一框架与同 Activity 动画
 
-更新时间：2026-11-11
+更新于 2026-12-15
 
 ## 当前结论
+
+- `glass/` 维护液态玻璃，和 [凝光](../architecture/GLOW_FRAMEWORK.md) 共用 `backdrop/` 的背景采样。首页根据当前外观在 `app/ui/home/appearance/HomeCourseSampling.kt` 选择课程滤镜，`backdrop/CourseTextureRenderer.kt` 按传入参数绘制纹理。
 
 - 2026-11-11：静态课程卡改为页面持有的预模糊纹理，凝光和液态共用采样 shader 与坐标；冷启动只暂用源级共享 GPU 过滤。编辑浮动副本仍消费真实下层。首页单时钟保留六组错峰甩尾，背景恢复真实半径变化及凝光冻结离屏缓存。普通弹窗全部凝光，Sheet 顶栏恢复正文模糊采样；其他小组件、滑条和开关保持现行路径。旧私有 ColorOS renderer、GlassGroup/GlassOcclusion/GlassViewport 退役。当前规则及分轮证据见[本轮报告](../reports/2026-11-11-home-render-architecture.md)。
 
@@ -18,7 +20,7 @@
 
 - Backdrop 已在独立提交 `eab3059` 从 `2.0.0-alpha03` 升级到正式版 `2.0.0`，`shapes` 保持 `1.2.0`。Kotlin、Compose 和 Serialization 插件无需联动升级。
 - 源码渲染后端仍可按单个不合格场景回退到 `KyantReference`。现有 blur、lens、色散、tint、highlight、shadow、inner shadow、Shape、内容绘制顺序和交互参数未删减；大面积玻璃优化已进入正式配置并保持常开。
-- 全项目不再由业务代码直接创建、组合或挂载 `LayerBackdrop`，也不再散落调用 `drawBackdrop` / `drawPlainBackdrop`；这些调用集中在 `glass/SleepDownGlassSurface.kt`。`ScaledBackdrop` 仍是 Backdrop 坐标转换接口实现，不是额外消费者。
+- 业务代码通过公共入口使用已有背景源。`glass/SleepDownGlassSurface.kt` 负责液态玻璃的图层创建与绘制。窗口源适配、顶栏合成与共享过滤在 `backdrop/` 处理。`ScaledBackdrop` 负责坐标转换。
 - 首页仍保留 `Background`、`Content`、`PickerScene` 三个真实采样域；`ChromeCombined` 只组合前两个，Android Dialog 通过 `DialogBridge` 和既有屏幕坐标补偿采样，未合成错误的全局 Backdrop。
 - 大玻璃 allowlist 已包含三个首页菜单目的页、大屏个性化渐进模糊/Backdrop aura，以及稳定周视图课程卡。原 Gradle 总门控已移除，正式构建固定启用。阶段三液态动效实验及其构建开关已从生产代码删除。
 - 本轮没有修改 Oplus callback、Bundle、系统 leash、返回时序、能力开关或逐路线 allowlist。
