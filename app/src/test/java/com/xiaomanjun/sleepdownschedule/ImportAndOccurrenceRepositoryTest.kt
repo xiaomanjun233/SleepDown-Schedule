@@ -15,13 +15,15 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class ImportAndOccurrenceRepositoryTest {
-    private val selects = java.util.concurrent.atomic.AtomicInteger()
+    private val courseSelects = java.util.concurrent.atomic.AtomicInteger()
     private lateinit var db: AppDatabase
     private lateinit var repository: ScheduleRepository
     @Before fun setup() = runBlocking {
         db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
             .setQueryCallback({ sql, _ ->
-                if (sql.startsWith("SELECT", ignoreCase = true)) selects.incrementAndGet()
+                // Room may also check its invalidation log asynchronously. Count course reads only.
+                if (sql.startsWith("SELECT", ignoreCase = true) &&
+                    sql.contains(" FROM courses", ignoreCase = true)) courseSelects.incrementAndGet()
             }, java.util.concurrent.Executor { it.run() })
             .allowMainThreadQueries().build()
         repository = ScheduleRepository(db)
@@ -61,15 +63,18 @@ class ImportAndOccurrenceRepositoryTest {
         repository.addCourse(course())
         suspend fun removeWeek(week: Int): Int {
             val current = db.courseDao().getCourses(1).first { it.name == "数学" }
-            selects.set(0)
+            courseSelects.set(0)
             repository.deleteCourseSingleWeek(current, week)
-            return selects.get()
+            return courseSelects.get()
         }
         val baseline = removeWeek(3)
         repository.addCourses((1..99).map { course().copy(name = "其他$it") })
         val larger = removeWeek(4)
         assertTrue("expected Room SELECT callbacks", baseline > 0)
         assertEquals(baseline, larger)
+        val after = db.courseDao().getCourses(1)
+        assertEquals(listOf(5), after.single { it.name == "数学" }.weeks)
+        assertEquals(99, after.count { it.name.startsWith("其他") && it.weeks == listOf(3, 4, 5) })
     }
 
     @Test fun switchedScheduleRejectsQueuedOverwrite() = runBlocking {
