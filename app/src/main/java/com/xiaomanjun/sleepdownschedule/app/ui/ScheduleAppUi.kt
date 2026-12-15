@@ -59,9 +59,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.effect.CouiIdleWindowShaderWarmup
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
-import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
@@ -78,6 +76,8 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditing
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditors
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCoursePopups
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuRequests
+import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuActions
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuDestination
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeImportSubmission
@@ -157,8 +157,6 @@ import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseE
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
-import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
-import com.xiaomanjun.sleepdownschedule.feature.experimental.colorosui.ColorOsCourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
@@ -364,11 +362,7 @@ fun CourseScheduleAppUi(
         )
     }
     var dockImportOpening by remember { mutableStateOf(false) }
-    var jumpWeekDialogMounted by remember { mutableStateOf(false) }
-    var jumpWeekDialogVisible by remember { mutableStateOf(false) }
-    var pendingJumpWeekDialog by remember { mutableStateOf(false) }
-    var pendingOpenScheduleSettings by remember { mutableStateOf(false) }
-    var pendingQuickScheduleSettings by remember { mutableStateOf(false) }
+    val menuRequests = remember(menu) { HomeMenuRequests(menu) }
     var showScheduleEntryPill by remember { mutableStateOf(false) }
     val landingCourse = courseEditorMotionState.closingCourseOverride
     val editingCourseIds = courseEditorSessions.mapNotNull { it.renderedCourseId }.toSet()
@@ -569,7 +563,7 @@ fun CourseScheduleAppUi(
     val canUseHomeNavigation = screen is Screen.Home && state.loaded &&
         !rootPageMotion.moving && !homeModeMotion.moving && !homeBackgroundOverlayActive &&
         !homeAssistant.visible && !courseCopy.active && dialogs.request == null && dialogs.rendered == null &&
-        !jumpWeekDialogMounted && quickSettings.draft == null && pickerState.phase is CustomizeUiState.Home
+        !menuRequests.jumpWeekMounted && quickSettings.draft == null && pickerState.phase is CustomizeUiState.Home
     val canSelectWeekAddSlot = canUseHomeNavigation && homeMode == HomeMode.Week
     LaunchedEffect(calendar.week, state.config.id, state.periods, state.courses,
         homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
@@ -738,7 +732,7 @@ fun CourseScheduleAppUi(
             (screen is Screen.Home || screen is Screen.Config) &&
             !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving &&
             !homeBackgroundOverlayActive && !homeAssistant.visible &&
-            dialogs.rendered == null && !jumpWeekDialogMounted &&
+            dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
             automaticUpdates.dialog == null && !prompts.showAiOffer,
         occludedByHost = true,
         darkTheme = appearance.chromeDark,
@@ -966,7 +960,7 @@ fun CourseScheduleAppUi(
                 position.y > with(density) { homeAdaptiveMetrics.safeTop.toPx() } &&
                     homeAssistant.canPullAt(position) &&
                     !homeContentUnderTopBar && !homeAssistant.editing && !homeBackgroundOverlayActive && !courseCopy.active &&
-                    dialogs.rendered == null && !jumpWeekDialogMounted &&
+                    dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
                     pickerState.phase is CustomizeUiState.Home &&
                     dayAgentBackgroundMotionState.progress.value < 0.001f &&
                     DayAgentPreferences.isWeekAssistantEnabled(context) &&
@@ -1030,7 +1024,7 @@ fun CourseScheduleAppUi(
                     available = screen is Screen.Home && homeMode == HomeMode.Week && state.loaded,
                     remindersAllowed = !versionWelcomeVisible && homeMode == HomeMode.Week && !homeAssistant.editing &&
                         !homeBackgroundOverlayActive && !courseCopy.active && dialogs.rendered == null &&
-                        !jumpWeekDialogMounted && pickerState.phase is CustomizeUiState.Home &&
+                        !menuRequests.jumpWeekMounted && pickerState.phase is CustomizeUiState.Home &&
                         dayAgentBackgroundMotionState.progress.value < 0.001f,
                     backdrop = if (weekAssistantConversation) overlays.weekAssistant else scene.centeredDialog,
                     backgroundMotion = dayAgentBackgroundMotionState,
@@ -1059,7 +1053,7 @@ fun CourseScheduleAppUi(
                     available = screen is Screen.Home && visualState.loaded &&
                         !homeAssistant.visible && !homeBackgroundOverlayActive &&
                         !courseCopy.active && dialogs.rendered == null &&
-                        !jumpWeekDialogMounted &&
+                        !menuRequests.jumpWeekMounted &&
                         pickerState.phase is CustomizeUiState.Home,
                     fromDayCard = homeMode == HomeMode.Day &&
                         calendar.date == calendar.today && dayAgentPagerSettled,
@@ -1261,75 +1255,11 @@ fun CourseScheduleAppUi(
         menu, homeWindow, detailCapture, homeMoreButtonReturnLayer,
         homeAdaptiveMetrics, parallelPhoneNavigation, appScope
     )
-    val latestOpenCourseManagement = rememberUpdatedState<() -> Unit> {
-        if (homeAdaptiveMetrics.isTabletLandscape) {
-            panes.requestExit { panes.showPane(HomeSidebarDestination.Courses) }
-        } else {
-            latestOpenHomeActivityDestination.value(
-                TransitionRouteId.HomeToCourseManagement,
-                Intent(context, CourseManagementActivity::class.java)
-                    .putCourseManagementInitialState(state)
-            )
-        }
-    }
-    val latestOpenJumpWeekDialog = rememberUpdatedState<() -> Unit> {
-        pendingJumpWeekDialog = true
-        menu.request = null
-    }
-    val latestOpenScheduleSettings = rememberUpdatedState<() -> Unit> {
-        pendingQuickScheduleSettings = true
-        menu.request = null
-    }
-    val latestOpenScheduleManager = rememberUpdatedState<() -> Unit> {
-        pendingOpenScheduleSettings = true
-        menu.request = null
-    }
-    val latestOpenImport = rememberUpdatedState<() -> Unit> {
-        if (homeAdaptiveMetrics.isLargeScreen) {
-            openUnifiedImportPage()
-        } else {
-            latestOpenHomeActivityDestination.value(TransitionRouteId.HomeToEduImport, unifiedImportIntent(context))
-        }
-    }
-    val homeAddActions = remember {
-        listOf(
-            AddMenuAction(R.drawable.ic_ai_import, "导入课表") {
-                latestOpenImport.value()
-            },
-            AddMenuAction(R.drawable.ic_courses, "课程管理") {
-                latestOpenCourseManagement.value()
-            },
-            AddMenuAction(R.drawable.ic_material_event, "跳转周数") {
-                latestOpenJumpWeekDialog.value()
-            },
-            AddMenuAction(R.drawable.ic_settings, "课表设置") {
-                latestOpenScheduleSettings.value()
-            },
-            AddMenuAction(R.drawable.ic_schedule_layers, "多课表管理") {
-                latestOpenScheduleManager.value()
-            }
-        )
-    }
-
-    val latestNativeCourseManagement = rememberUpdatedState<() -> Unit> {
-        val activity = context.findActivity()
-        if (activity != null && !activity.isFinishing) {
-            // NativeOverflowMenu invokes this only after COUI has finished retracting its window.
-            ActivityTransitionCoordinator.openImmediate(activity, TransitionRouteId.HomeMenuToCourseManagement,
-                Intent(context, ColorOsCourseManagementActivity::class.java)
-                    .putCourseManagementInitialState(state))
-        }
-    }
-    val nativeOverflowActions = remember(homeAddActions) {
-        listOf(AddMenuAction(R.drawable.ic_courses, "课程管理") { latestNativeCourseManagement.value() }) +
-            homeAddActions.takeLast(3)
-    }
-    val legacyOverflowActions = remember(homeAddActions, parallelPhoneNavigation) {
-        if (parallelPhoneNavigation) homeAddActions.drop(1) else homeAddActions
-    }
-    androidx.compose.runtime.SideEffect {
-        colorOsOverflowActions.value = if (glowSystemMenus && !parallelPhoneNavigation) homeAddActions else nativeOverflowActions
-    }
+    val menuActions = rememberHomeMenuActions(
+        currentSchedule, homeAdaptiveMetrics, panes, menuRequests, latestOpenHomeActivityDestination,
+        parallelPhoneNavigation, glowSystemMenus, colorOsOverflowActions,
+        openUnifiedImportPage = { openUnifiedImportPage() }
+    )
 
     fun runSidebarAction(action: () -> Unit) {
         if (pickerState.phase is CustomizeUiState.Picker) {
@@ -1367,7 +1297,7 @@ fun CourseScheduleAppUi(
                 appScope.launch {
                     withFrameNanos { }
                     snapshotFlow { rootPageMotion.moving }.first { !it }
-                    latestOpenJumpWeekDialog.value()
+                    menuRequests.jumpWeek()
                 }
             }
         },
@@ -1379,7 +1309,7 @@ fun CourseScheduleAppUi(
                     HomeSidebarDestination.Settings, HomeSidebarDestination.EduImport -> panes.showPane(destination)
                     HomeSidebarDestination.Courses -> {
                         if (homeAdaptiveMetrics.isTabletLandscape) panes.showPane(destination)
-                        else latestOpenCourseManagement.value()
+                        else menuActions.openCourses()
                     }
                     HomeSidebarDestination.Schedules -> {
                         panes.showHome()
@@ -1395,49 +1325,22 @@ fun CourseScheduleAppUi(
         }
     )
 
-    LaunchedEffect(pendingQuickScheduleSettings, menu.motion.phase, screen) {
-        if (pendingQuickScheduleSettings && screen is Screen.Home &&
-            menu.motion.phase == HomeAnchoredOverlayPhase.Idle) {
-            pendingQuickScheduleSettings = false
-            quickSettings.show(picker.quickDraftFor(state.config.id))
+    menuRequests.Deliver(
+        screen = { screen },
+        scheduleId = state.config.id,
+        onQuickSettings = { quickSettings.show(picker.quickDraftFor(state.config.id)) },
+        onScheduleManager = {
+            if (pickerState.phase is CustomizeUiState.Home) {
+                pickerState.phase = CustomizeUiState.ShowingEntryButton
+                showScheduleEntryPill = true
+                picker.prewarmCurrentScheduleSnapshot()
+                picker.enterCustomizePage()
+            }
         }
-    }
-    LaunchedEffect(
-        pendingOpenScheduleSettings,
-        menu.motion.phase,
-        screen,
-        state.config.id
-    ) {
-        if (!pendingOpenScheduleSettings || screen !is Screen.Home) return@LaunchedEffect
-        if (menu.motion.phase != HomeAnchoredOverlayPhase.Idle) return@LaunchedEffect
-        pendingOpenScheduleSettings = false
-        if (pickerState.phase is CustomizeUiState.Home) {
-            // Equivalent to long-pressing the schedule homepage and tapping the 课表设置
-            // entry pill: open the in-app multi-schedule customization page directly.
-            pickerState.phase = CustomizeUiState.ShowingEntryButton
-            showScheduleEntryPill = true
-            picker.prewarmCurrentScheduleSnapshot()
-            picker.enterCustomizePage()
-        }
-    }
-
-    LaunchedEffect(
-        pendingJumpWeekDialog,
-        menu.motion.phase,
-        screen,
-        state.config.id
-    ) {
-        if (!pendingJumpWeekDialog || screen !is Screen.Home) return@LaunchedEffect
-        if (menu.motion.phase != HomeAnchoredOverlayPhase.Idle) return@LaunchedEffect
-        pendingJumpWeekDialog = false
-        // Open the jump-week dialog only after the three-dot menu has fully retracted, so the
-        // dialog never overlaps the closing menu.
-        jumpWeekDialogMounted = true
-        jumpWeekDialogVisible = true
-    }
+    )
 
     HomeMenuLayers(
-        menu, screen, state.config, overlays.anchored, legacyOverflowActions, parallelPhoneNavigation,
+        menu, screen, state.config, overlays.anchored, menuActions.overflow, parallelPhoneNavigation,
         homeMode, { homeMode = it }, homeAdaptiveMetrics, { awaitHomeBackgroundFrame() },
         personalizationPreviewProgress,
         personalizeContent = { panelModifier ->
@@ -1451,17 +1354,16 @@ fun CourseScheduleAppUi(
             )
         },
         jumpWeek = {
-            if (jumpWeekDialogMounted) {
+            if (menuRequests.jumpWeekMounted) {
                 HomeJumpWeekDialog(
-                    show = jumpWeekDialogVisible,
+                    show = menuRequests.jumpWeekVisible,
                     initialWeek = calendar.week,
                     totalWeeks = visualState.config.totalWeeks,
                     backdrop = overlays.dialog,
                     config = visualState.config,
-                    onDismissRequest = { jumpWeekDialogVisible = false },
+                    onDismissRequest = menuRequests::dismissJumpWeek,
                     onDismissFinished = { targetWeek ->
-                        jumpWeekDialogVisible = false
-                        jumpWeekDialogMounted = false
+                        menuRequests.finishJumpWeek()
                         targetWeek?.let { requestedWeek ->
                             val boundedWeek = requestedWeek.coerceIn(
                                 1,
