@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.data.repository
 
 import androidx.room.withTransaction
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanRejectedException
@@ -11,6 +10,8 @@ import com.xiaomanjun.sleepdownschedule.domain.agent.verifyAgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.course.conflictsWith
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CourseAlignmentImpact
 import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineSession
+import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse
+import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshTerm
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRoutines
 import com.xiaomanjun.sleepdownschedule.domain.schedule.TimeSlotCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
@@ -18,15 +19,9 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeTimeSlotCourses
 import com.xiaomanjun.sleepdownschedule.domain.schedule.editTimeSlotCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeTimeSlotCourses
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
-import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
-import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
-import com.xiaomanjun.sleepdownschedule.domain.schedule.withCompatiblePeriodGrid
-import com.xiaomanjun.sleepdownschedule.domain.schedule.withCustomCourseTimetables
 import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode
-import com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity
 import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
-import com.xiaomanjun.sleepdownschedule.model.withImportedCourseCardDefaults
 import java.time.LocalDate
 
 data class PeriodSchemeSwitchPreview(
@@ -42,11 +37,11 @@ class ScheduleRepository(private val database: AppDatabase) {
     private val queries = ScheduleQueries(database)
     private val schemeEdits = PeriodSchemeTransactions(database, queries)
     private val courseEdits = CourseTransactions(database, queries::activeScheduleId)
+    private val imports = ScheduleImportTransactions(database, queries, schemeEdits, courseEdits)
     private val courseDao = database.courseDao()
     private val configDao = database.configDao()
     private val profileDao = database.scheduleProfileDao()
     private val periodSchemeDao = database.periodSchemeDao()
-    private val timetableDao = database.timetableDao()
 
     internal val scheduleProfiles = queries.scheduleProfiles
     val allSchedulesState = queries.allSchedulesState
@@ -291,118 +286,17 @@ class ScheduleRepository(private val database: AppDatabase) {
         }
     }
 
-    suspend fun importDraft(draft: ImportDraft, createNewSchedule: Boolean = false, expectedScheduleId: Int): Int {
-        val compatible = com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeImportMajorityBaseline(
-            draft.withCompatiblePeriodGrid(),
-            requireZeroBaselineFollowers = true,
-        )
-        return database.withTransaction {
-            val oldActiveId = queries.activeScheduleId()
-            require(createNewSchedule || oldActiveId == expectedScheduleId) { "当前课表已切换，请重新确认导入目标" }
-            val globalConfig = configDao.getConfig(oldActiveId) ?: defaultConfig(oldActiveId)
-            val scheduleId = if (createNewSchedule) {
-                profileDao.upsertProfile(ScheduleProfileEntity(name = "\u5BFC\u5165\u8BFE\u8868", isActive = false)).toInt().also {
-                    profileDao.activateProfile(it)
-                }
-            } else {
-                oldActiveId
-            }
-            val importedPeriods = normalizePeriodsForSchedule(compatible.periods, scheduleId)
-            val importedConfig = configWithCountsFromPeriods(
-                compatible.config.withImportedCourseCardDefaults().withGlobalSettingsFrom(globalConfig), importedPeriods)
-            configDao.upsertConfig(normalizeConfigForSchedule(importedConfig, scheduleId))
-            schemeEdits.replaceSchemesWithPeriods(scheduleId, importedConfig, importedPeriods, "导入作息", reuseIdentical = true)
-            courseDao.deleteBySchedule(scheduleId)
-            val importedCourses = courseEdits.normalizeImportedCoursesForSchedule(installImportedTimetables(scheduleId, compatible), scheduleId)
-            val projected = projectCourseArrangements(importedCourses, importedConfig, importedPeriods)
-            require(projected.none { it.timingReviewReason == null && it.arrangementProjection?.reviewReason != null }) {
-                "导入课程时间不完整，请核对节次和作息"
-            }
-            courseDao.insertCourses(importedCourses)
-            if (!createNewSchedule) schemeEdits.retireUnusedCombo(globalConfig.activeTimetableComboId)
-            scheduleId
-        }
-    }
+    suspend fun importDraft(draft: ImportDraft, createNewSchedule: Boolean = false, expectedScheduleId: Int): Int =
+        imports.importDraft(draft, createNewSchedule, expectedScheduleId)
 
-    private suspend fun installImportedTimetables(scheduleId: Int, draft: ImportDraft): List<CourseEntity> {
-        suspend fun save(table: com.xiaomanjun.sleepdownschedule.model.ImportedTimetable): Long {
-            val counts = com.xiaomanjun.sleepdownschedule.domain.schedule.inferPeriodCounts(table.periods)
-            val id = periodSchemeDao.upsertScheme(PeriodSchemeEntity(scheduleId = 0, name = table.name,
-                publicId = java.util.UUID.randomUUID().toString(), classDurationMinutes = table.classDuration,
-                breakDurationMinutes = table.breakDuration, morningPeriodCount = counts.morning,
-                noonPeriodCount = counts.noon, afternoonPeriodCount = counts.afternoon, eveningPeriodCount = counts.evening))
-            periodSchemeDao.upsertTimes(table.periods.map { PeriodSchemeTimeEntity(id,it.periodIndex,it.startTime,it.endTime,it.alias) })
-            return id
-        }
-        val config = requireNotNull(configDao.getConfig(scheduleId))
-        val customCourses = draft.withCustomCourseTimetables(queries.readTimetableCatalog()).courses
-        val dateTables = draft.timetablePlan.dateTimetables
-        val comboId = if (dateTables.isEmpty()) null else {
-            val id = timetableDao.putCombo(com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity(
-                name = draft.timetablePlan.comboName ?: "导入的组合作息", baseSchemeId = requireNotNull(config.activePeriodSchemeId)))
-            timetableDao.putRules(dateTables.mapIndexed { index, table ->
-                com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity(id,index,save(table),requireNotNull(table.startDate),requireNotNull(table.endDate))
-            })
-            id
-        }
-        configDao.upsertConfig(config.copy(activeTimetableComboId = comboId))
-        return customCourses
-    }
-
-    /** Replaces one explicitly bound schedule without changing which schedule is active. */
-    suspend fun importDraftForSchedule(scheduleId: Int, draft: ImportDraft) {
-        database.withTransaction {
-            require(profileDao.getProfiles().any { it.id == scheduleId }) { "自动刷新绑定的课表已不存在" }
-            val currentConfig = configDao.getConfig(scheduleId) ?: error("自动刷新绑定的课表配置已不存在")
-            val currentPeriods = configDao.getPeriods(scheduleId)
-            val refreshed = preserveTimingForAutoRefresh(currentConfig, currentPeriods, draft)
-            val activeId = queries.activeScheduleId()
-            val globalConfig = configDao.getConfig(activeId)
-                ?: currentConfig
-            configDao.upsertConfig(normalizeConfigForSchedule(
-                refreshed.config.withGlobalSettingsFrom(globalConfig), scheduleId
-            ))
-            courseDao.deleteBySchedule(scheduleId)
-            val importedCourses = courseEdits.normalizeImportedCoursesForSchedule(installImportedTimetables(scheduleId, refreshed), scheduleId)
-            projectCourseArrangements(importedCourses, refreshed.config, currentPeriods)
-            courseDao.insertCourses(importedCourses)
-        }
-    }
-
-    /** Review is guarded in the same transaction as the write; unchanged rows keep their IDs. */
     internal suspend fun applyReviewedRefresh(
         scheduleId: Int,
-        before: List<com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse>,
+        before: List<RefreshCourse>,
         timingKey: String,
-        selected: List<com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse>,
-        term: com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshTerm?,
-        reviewId: String
-    ): Boolean = database.withTransaction {
-        val receipts = database.commitReceiptDao()
-        if (receipts.lastCommit(LocalCommitReceipt.REFRESH_REVIEW) == reviewId) return@withTransaction false
-        require(profileDao.getProfiles().any { it.id == scheduleId }) { "自动刷新绑定的课表已不存在" }
-        val config = requireNotNull(configDao.getConfig(scheduleId)) { "课表配置已不存在" }
-        val periods = configDao.getPeriods(scheduleId)
-        val current = courseDao.getCourses(scheduleId)
-        if (current.map(com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse::from).sortedBy { it.id } !=
-            before.sortedBy { it.id } ||
-            com.xiaomanjun.sleepdownschedule.domain.schedule.refreshTimingKey(config, periods) != timingKey) {
-            throw com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException()
-        }
-        val knownIds = current.map { it.id }.toSet()
-        require(selected.all { it.id == 0L || it.id in knownIds }) { "课表差异选择已失效" }
-        val updatedConfig = if (term == null) config else config.copy(totalWeeks = term.totalWeeks,
-            currentWeek = config.currentWeek.coerceIn(1, term.totalWeeks), termStartDate = term.startDate)
-        val rows = selected.map { it.entity(scheduleId) }
-        projectCourseArrangements(rows, updatedConfig, periods)
-        val retainedIds = rows.map { it.id }.toSet()
-        current.filterNot { it.id in retainedIds }.forEach { courseDao.deleteCourse(it.id) }
-        val previous = current.associateBy { it.id }
-        courseDao.insertCourses(rows.filter { it.id == 0L || it != previous[it.id] })
-        if (updatedConfig != config) configDao.upsertConfig(updatedConfig)
-        receipts.record(LocalCommitReceipt(LocalCommitReceipt.REFRESH_REVIEW, reviewId))
-        true
-    }
+        selected: List<RefreshCourse>,
+        term: RefreshTerm?,
+        reviewId: String,
+    ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId)
 
     suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) {
         val scheduleId = queries.activeScheduleId()
