@@ -19,6 +19,8 @@ HSPLcom/xiaomanjun/sleepdownschedule/backdrop/**;->**(**)**
 Lcom/xiaomanjun/sleepdownschedule/backdrop/**;
 HSPLcom/xiaomanjun/sleepdownschedule/glass/**;->**(**)**
 Lcom/xiaomanjun/sleepdownschedule/glass/**;
+HSPLcom/xiaomanjun/sleepdownschedule/glow/CouiCapsuleMaterial**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/glow/CouiCapsuleMaterial**;
 HSPLcom/kyant/backdrop/**;->**(**)**
 Lcom/kyant/backdrop/**;
 HPLcom/xiaomanjun/sleepdownschedule/core/ui/settings/**;->**(**)**
