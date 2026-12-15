@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -57,7 +59,7 @@ class ScheduleDetailPageUiTest {
         var changes = 0
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                effectiveMode = VisualEffectMode.ColorOsGlow)) {
+                effectiveMode = VisualEffectMode.ColorOsGlow, couiKitAvailable = true)) {
                 CouiSettingsPageScaffold(title = "通知设置", config = config, showBack = true) { _, source ->
                     ScheduleNotificationSettingsContent(
                         state = AppState(config = config), backdrop = source,
@@ -71,7 +73,7 @@ class ScheduleDetailPageUiTest {
             }
         }
         val density = org.robolectric.RuntimeEnvironment.getApplication().resources.displayMetrics.density
-        val quiet = compose.onNode(hasText("自动勿扰") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val quiet = compose.onNode(hasText("上课自动勿扰") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         val remindersRow = compose.onNodeWithText("课程提醒")
         org.junit.Assert.assertEquals(48f * density, quiet.height, 1f)
         org.junit.Assert.assertEquals(48f * density, remindersRow.fetchSemanticsNode().boundsInRoot.height, 1f)
@@ -94,7 +96,8 @@ class ScheduleDetailPageUiTest {
         var dateCommits = 0
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                effectiveMode = if (native) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass)) {
+                effectiveMode = if (native) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass,
+                couiKitAvailable = native)) {
             CouiSettingsPageScaffold(title = "当前课表详细设置", config = config, showBack = true) { _, pageBackdrop ->
                 ScheduleSettingsContent(
                     state = state, backdrop = pageBackdrop.takeIf { Build.VERSION.SDK_INT >= 31 },
@@ -109,13 +112,16 @@ class ScheduleDetailPageUiTest {
         }
         compose.onNodeWithText("总周数").assertIsDisplayed()
         val weeksLabel = compose.onNodeWithText("总周数", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val autoLabel = compose.onNodeWithText("当前周（自动）", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val autoLabel = compose.onNodeWithText("当前周次", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertEquals(weeksLabel.height, autoLabel.height, 1f)
         if (native) writeSettingsVisualArtifact("schedule-detail-native.png", compose.onRoot().captureToImage().asAndroidBitmap())
-        compose.onNodeWithText("作息").performScrollTo().performClick()
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasText("作息管理"))
+        compose.onNodeWithText("作息管理").performClick()
         compose.runOnIdle { org.junit.Assert.assertEquals(1, selections) }
         compose.onNodeWithText("学期开始日期").performScrollTo().performClick()
-        compose.onNodeWithText("选择日期").assertIsDisplayed()
+        if (native) compose.onNodeWithText("选择日期").assertDoesNotExist()
+        else compose.onNodeWithText("选择日期").assertIsDisplayed()
         val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         org.junit.Assert.assertEquals(android.view.Gravity.BOTTOM,
             dialog.window!!.attributes.gravity and android.view.Gravity.VERTICAL_GRAVITY_MASK)

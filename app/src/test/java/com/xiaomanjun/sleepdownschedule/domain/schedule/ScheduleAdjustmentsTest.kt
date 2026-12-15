@@ -100,7 +100,8 @@ class ScheduleAdjustmentsTest {
 
     @Test fun agentUsesSameMakeupCourseOnActualDate() {
         val facts = buildDayAgentFacts(state.courses, state.periods, config, target, null)
-        assertEquals(listOf(regular), facts.today.map { it.course })
+        assertEquals(coursesForDate(state, target), facts.today.map { it.course })
+        assertEquals(regular, facts.today.single().course.arrangementForWrite())
         assertEquals(target, facts.today.single().date)
         assertEquals(3, facts.currentWeek)
         assertEquals(2, facts.currentTeachingWeek)
