@@ -68,12 +68,7 @@ jobs:
           bash ./gradlew :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
           --tests 'com.xiaomanjun.sleepdownschedule.core.web.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.core.identity.AppIdentityTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.HomeResumeEffectTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.HomePaneNavigationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.SharedCalendarEffectTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.HomeAppearanceTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneRecorderTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuStateTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.course.management.RetainedCoursePaneTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitStateTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsNavigationTest'
