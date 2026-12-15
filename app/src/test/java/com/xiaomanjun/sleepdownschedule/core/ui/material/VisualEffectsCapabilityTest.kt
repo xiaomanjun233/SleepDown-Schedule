@@ -1,6 +1,5 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.core.ui.material
 
-import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,7 +9,7 @@ class VisualEffectsCapabilityTest {
     @Test
     fun glowCanUseCouiDockWithoutPrivateColorOsControls() {
         val state = VisualEffectsState(
-            effectiveMode = VisualEffectMode.ColorOsGlow,
+            effectiveMode = VisualEffectMode.Glow,
             couiKitAvailable = true,
         )
         assertTrue(state.glowEnabled)
@@ -21,7 +20,7 @@ class VisualEffectsCapabilityTest {
     @Test
     fun unavailableKitDoesNotEnableGlowMaterials() {
         val state = VisualEffectsState(
-            effectiveMode = VisualEffectMode.ColorOsGlow,
+            effectiveMode = VisualEffectMode.Glow,
 
             couiKitAvailable = false,
         )

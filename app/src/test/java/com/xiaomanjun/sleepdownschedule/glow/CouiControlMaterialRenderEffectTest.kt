@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.app.Application
 import android.graphics.BlendMode

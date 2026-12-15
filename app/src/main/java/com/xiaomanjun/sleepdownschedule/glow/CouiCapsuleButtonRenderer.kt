@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -10,13 +10,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.button.rememberCouiCapsuleMaterial
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ButtonMaterialRequest
-import com.xiaomanjun.sleepdownschedule.glass.couiIlluminatedCapsuleMaterial
 
 /**
  * COUI-Kit 按钮兼容入口。普通胶囊按钮走 Kit 的填色、轮廓、按压和跟手光；
@@ -48,7 +47,7 @@ internal fun rememberGlowButtonMaterial(
         shape = shape,
         backgroundModifier = if (sampled && (request.enabled || request.preserveMaterialWhenDisabled))
             if (request.lightBackdrop) couiIlluminatedCapsuleMaterial(checkNotNull(request.backdrop), shape)
-            else com.xiaomanjun.sleepdownschedule.glass.couiCapsuleMaterial(
+            else couiCapsuleMaterial(
                 request.backdrop, shape, request.dark, accent)
             else Modifier,
         preserveMaterialWhenDisabled = request.preserveMaterialWhenDisabled,

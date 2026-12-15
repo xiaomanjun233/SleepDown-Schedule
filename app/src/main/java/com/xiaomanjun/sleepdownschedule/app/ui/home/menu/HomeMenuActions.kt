@@ -38,7 +38,7 @@ internal fun rememberHomeMenuActions(
     latestOpenHomeActivityDestination: State<(TransitionRouteId, Intent) -> Unit>,
     parallelPhoneNavigation: Boolean,
     glowSystemMenus: Boolean,
-    colorOsOverflowActions: MutableState<List<AddMenuAction>>,
+    overflowActions: MutableState<List<AddMenuAction>>,
     openUnifiedImportPage: () -> Unit
 ): HomeMenuActions {
     val context = LocalContext.current
@@ -98,7 +98,7 @@ internal fun rememberHomeMenuActions(
         if (parallelPhoneNavigation) homeAddActions.drop(1) else homeAddActions
     }
     SideEffect {
-        colorOsOverflowActions.value = if (glowSystemMenus && !parallelPhoneNavigation) homeAddActions else nativeOverflowActions
+        overflowActions.value = if (glowSystemMenus && !parallelPhoneNavigation) homeAddActions else nativeOverflowActions
     }
     return remember(legacyOverflowActions) {
         HomeMenuActions(legacyOverflowActions) { latestOpenCourseManagement.value() }

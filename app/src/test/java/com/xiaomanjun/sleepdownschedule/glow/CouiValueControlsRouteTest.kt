@@ -1,8 +1,9 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.app.Application
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalButtonMaterial
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeSliderRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeSwitchRenderer
@@ -24,7 +25,7 @@ class CouiValueControlsRouteTest {
         var slider = false
         var switch = false
         compose.setContent {
-            ProvideCouiMaterials(couiControlsEnabled = true) {
+            ProvideVisualMaterials(glowEnabled = true) {
                 val buttonRenderer = LocalButtonMaterial.current
                 val sliderRenderer = LocalNativeSliderRenderer.current
                 val switchRenderer = LocalNativeSwitchRenderer.current

@@ -27,7 +27,7 @@ import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,8 +50,8 @@ class PeriodSchemeEditorLiquidGlassUiTest {
 
     @Test
     @Config(sdk = [35])
-    fun periodSchemeEditorOpensAndAddsPeriodInColorOsGlowMode() {
-        verifyEditorOpensAndAddsPeriod(VisualEffectMode.ColorOsGlow)
+    fun periodSchemeEditorOpensAndAddsPeriodInGlowMode() {
+        verifyEditorOpensAndAddsPeriod(VisualEffectMode.Glow)
     }
 
     private fun verifyEditorOpensAndAddsPeriod(mode: VisualEffectMode) {
@@ -97,7 +97,7 @@ class PeriodSchemeEditorLiquidGlassUiTest {
         )
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides effects) {
-                ProvideCouiMaterials(couiControlsEnabled = effects.usesCouiControls) {
+                ProvideVisualMaterials(glowEnabled = effects.usesCouiControls) {
                     ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false, enabled = true) { source ->
                         Box(Modifier.fillMaxSize().then(source)) {
                             CouiSettingsPageScaffold(title = "作息管理", config = config, showBack = true) { _, _ ->

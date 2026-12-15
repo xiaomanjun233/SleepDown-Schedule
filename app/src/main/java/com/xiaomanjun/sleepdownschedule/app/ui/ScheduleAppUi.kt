@@ -500,7 +500,7 @@ fun CourseScheduleAppUi(
     val automaticUpdates = rememberAppUpdateSession()
     AutomaticAppUpdateCheck(automaticUpdates, state.loaded, !versionWelcomeVisible && state.config.autoCheckUpdates)
     val wallpaperImages by rememberHomeWallpaperImages(visualState.config)
-    val colorOsOverflowActions = remember { mutableStateOf<List<AddMenuAction>>(emptyList()) }
+    val overflowActions = remember { mutableStateOf<List<AddMenuAction>>(emptyList()) }
     val homeWallpaperRecordKey = remember { mutableStateOf<WallpaperPixels?>(null) }
     val pageMotion = remember(rootPageMotion, homeModeMotion, homeSidebarState) {
         HomePageMotion(rootPageMotion, homeModeMotion, homeSidebarState)
@@ -934,7 +934,7 @@ fun CourseScheduleAppUi(
         LocalHomeMaterialStyle provides
             appearance.style.takeIf { screen is Screen.Home },
         LocalHomeOverflowMenu provides
-            colorOsOverflowActions.takeIf { parallelPhoneNavigation || glowSystemMenus },
+            overflowActions.takeIf { parallelPhoneNavigation || glowSystemMenus },
         LocalHomeOverflowMenuBounds provides { windowBounds ->
             menu.menuBoundsInRoot = windowBounds.translate(-homeWindow.inWindow)
         },
@@ -1257,7 +1257,7 @@ fun CourseScheduleAppUi(
     )
     val menuActions = rememberHomeMenuActions(
         currentSchedule, homeAdaptiveMetrics, panes, menuRequests, latestOpenHomeActivityDestination,
-        parallelPhoneNavigation, glowSystemMenus, colorOsOverflowActions,
+        parallelPhoneNavigation, glowSystemMenus, overflowActions,
         openUnifiedImportPage = { openUnifiedImportPage() }
     )
 

@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.app.Application
 import androidx.compose.foundation.background
@@ -22,6 +22,7 @@ import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.CouiMenuDefaults
 import com.itos.coui.effect.SpotlightDiagnostic
 import com.itos.coui.diagnostic.CouiRenderDiagnostics
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import com.xiaomanjun.sleepdownschedule.backdrop.HomeToolbarBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.LocalHomeToolbarBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberHomeToolbarBackdrop
@@ -98,7 +99,7 @@ class GlowSystemMenusTest {
         compose.setContent {
             pixelsPerDp = LocalDensity.current.density
             MaterialTheme {
-                ProvideCouiMaterials(couiControlsEnabled = true) {
+                ProvideVisualMaterials(glowEnabled = true) {
                     ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                         Box(Modifier.fillMaxSize().then(source).background(Color(0xFF85B6D0)), contentAlignment = Alignment.TopEnd) {
                             val actions = remember {
@@ -133,7 +134,7 @@ class GlowSystemMenusTest {
         var commits = 0
         compose.setContent {
             MaterialTheme {
-                ProvideCouiMaterials(couiControlsEnabled = true) {
+                ProvideVisualMaterials(glowEnabled = true) {
                     ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                         Box(Modifier.fillMaxSize().then(source).background(Color(0xFF85B6D0)),
                             contentAlignment = Alignment.TopEnd) {
@@ -171,7 +172,7 @@ class GlowSystemMenusTest {
         try {
         compose.setContent {
             MaterialTheme {
-                ProvideCouiMaterials(couiControlsEnabled = true) {
+                ProvideVisualMaterials(glowEnabled = true) {
                     val background = rememberGlassLayerBackdrop(GlassBackdropDomain.Background, "toolbar-test-background")
                     val foreground = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "toolbar-test-content")
                     val toolbar = rememberHomeToolbarBackdrop()
@@ -221,7 +222,7 @@ class GlowSystemMenusTest {
         var handled = true
         var contentInvoked = false
         compose.setContent {
-            ProvideCouiMaterials(couiControlsEnabled = false) {
+            ProvideVisualMaterials(glowEnabled = false) {
                 handled = LocalHomeMaterialControls.current.OverflowMenuButton(false, true,
                     listOf(AddMenuAction(R.drawable.ic_courses, "课程管理") {}), Modifier) { contentInvoked = true }
             }
@@ -235,7 +236,7 @@ class GlowSystemMenusTest {
         var dismiss: (((() -> Unit) -> Unit))? = null
         compose.setContent {
             MaterialTheme {
-                ProvideCouiMaterials(couiControlsEnabled = true) {
+                ProvideVisualMaterials(glowEnabled = true) {
                     ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                         Box(Modifier.fillMaxSize().then(source).background(Color(0xFF85B6D0))) {
                             LocalHomeMaterialControls.current.ShortcutMenu("course", Rect(50f, 200f, 150f, 350f), false,

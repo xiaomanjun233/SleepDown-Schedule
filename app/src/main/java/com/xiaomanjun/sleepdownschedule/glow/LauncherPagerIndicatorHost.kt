@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.content.Context
 import android.graphics.Canvas

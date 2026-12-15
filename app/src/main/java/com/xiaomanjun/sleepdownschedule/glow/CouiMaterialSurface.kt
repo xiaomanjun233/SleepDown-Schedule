@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.graphics.BlendMode
 import android.graphics.LinearGradient
@@ -202,7 +202,7 @@ internal fun CouiMaterialSurface(
             val bottom = with(density) { 7.5.dp.toPx() }
             fabShadow.copy(layout = Rect(-side, fabShadow.layout.top, side, bottom))
         }
-        val cornerRadius: (Size) -> Float? = { size -> colorOsMaterialCorners(shape(), size, density, direction)?.radius }
+        val cornerRadius: (Size) -> Float? = { size -> glowMaterialCorners(shape(), size, density, direction)?.radius }
         val causticPrograms = wallpaperSampling?.takeIf { flatBacking == null && it.hasStaticBitmap }?.causticPrograms
         if (flatBacking != null) {
             Modifier.drawCouiCaustic(flatBacking, cornerRadius, projection)
@@ -292,7 +292,7 @@ internal fun CouiMaterialSurface(
     val paint = if (drawContour) remember { Paint(Paint.ANTI_ALIAS_FLAG) } else null
     val draw = rememberUpdatedState(drawLight)
     val decoration = Modifier.drawWithCache {
-        val corners = if (drawContour) colorOsMaterialCorners(shape(), size, this, layoutDirection) else null
+        val corners = if (drawContour) glowMaterialCorners(shape(), size, this, layoutDirection) else null
         val painter = if (sharedContour && corners != null)
             contourSource?.contourPrograms?.forGeometry(size, this.density, corners.radius, corners.weight) else contour
         if (corners != null && paint != null && painter != null) {

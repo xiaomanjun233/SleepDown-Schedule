@@ -62,14 +62,14 @@ class GlowMaterialsSettingsTest {
         AppMaterialPreferences.syncVisualEffectMode(VisualEffectMode.LiquidGlass)
         context.getSharedPreferences("glow_material_preferences", Context.MODE_PRIVATE).edit().clear().commit()
         GlowMaterialPreferences.load(context)
-        VisualEffectsPreferences.get(context).select(VisualEffectMode.ColorOsGlow)
+        VisualEffectsPreferences.get(context).select(VisualEffectMode.Glow)
     }
 
     @Test
-    fun liquidGlassMaterialTierDoesNotAffectColorOsGlow() {
+    fun liquidGlassMaterialTierDoesNotAffectGlow() {
         val context = RuntimeEnvironment.getApplication()
         AppMaterialPreferences.setLevel(context, AppMaterialLevel.SUPER_PERFORMANCE)
-        VisualEffectsPreferences.get(context).select(VisualEffectMode.ColorOsGlow)
+        VisualEffectsPreferences.get(context).select(VisualEffectMode.Glow)
 
         assertTrue(AppMaterialPreferences.glowModeActive)
         assertTrue(AppMaterialPreferences.isSuperPerformance)
@@ -103,8 +103,8 @@ class GlowMaterialsSettingsTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalVisualEffects provides VisualEffectsState(
-                    selectedMode = VisualEffectMode.ColorOsGlow,
-                    effectiveMode = VisualEffectMode.ColorOsGlow,
+                    selectedMode = VisualEffectMode.Glow,
+                    effectiveMode = VisualEffectMode.Glow,
                     couiKitAvailable = true
                 )
             ) {
@@ -146,8 +146,8 @@ class GlowMaterialsSettingsTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalVisualEffects provides VisualEffectsState(
-                    selectedMode = VisualEffectMode.ColorOsGlow,
-                    effectiveMode = VisualEffectMode.ColorOsGlow,
+                    selectedMode = VisualEffectMode.Glow,
+                    effectiveMode = VisualEffectMode.Glow,
                     couiKitAvailable = true
                 )
             ) {
@@ -199,8 +199,8 @@ class GlowMaterialsSettingsTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalVisualEffects provides VisualEffectsState(
-                    selectedMode = VisualEffectMode.ColorOsGlow,
-                    effectiveMode = VisualEffectMode.ColorOsGlow,
+                    selectedMode = VisualEffectMode.Glow,
+                    effectiveMode = VisualEffectMode.Glow,
                     couiKitAvailable = true
                 ),
                 LocalCouiMaterialEnabled provides false,

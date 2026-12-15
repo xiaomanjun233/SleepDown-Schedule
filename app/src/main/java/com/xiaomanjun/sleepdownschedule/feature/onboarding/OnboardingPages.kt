@@ -1738,7 +1738,7 @@ internal fun OnboardingStyleSetupPage(
     val visualPrefs = remember(context) { VisualEffectsPreferences.get(context) }
     var selectedMode by remember { mutableStateOf(visualPrefs.mode.value) }
     var contourEnabled by remember { mutableStateOf(GlowMaterialPreferences.contourGlowEnabled) }
-    val contourInteractive = selectedMode == VisualEffectMode.ColorOsGlow
+    val contourInteractive = selectedMode == VisualEffectMode.Glow
     val pageColors = onboardingCouiPageColors()
 
     val selectMode: (VisualEffectMode) -> Unit = { mode ->
@@ -1768,13 +1768,13 @@ internal fun OnboardingStyleSetupPage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 VisualModePhoneChoice(
-                    title = VisualEffectMode.ColorOsGlow.label,
+                    title = VisualEffectMode.Glow.label,
                     subtitle = "柔雾通透 · 边缘流光",
                     isGlow = true,
                     contourActive = contourEnabled,
-                    selected = selectedMode == VisualEffectMode.ColorOsGlow,
+                    selected = selectedMode == VisualEffectMode.Glow,
                     reducedMotion = reducedMotion,
-                    onClick = { selectMode(VisualEffectMode.ColorOsGlow) },
+                    onClick = { selectMode(VisualEffectMode.Glow) },
                     modifier = Modifier.weight(1f),
                 )
                 VisualModePhoneChoice(

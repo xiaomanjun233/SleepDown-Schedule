@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 
@@ -45,7 +45,7 @@ import org.robolectric.shadows.ShadowLog
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ColorOsDockCompositionTest {
+class GlowDockCompositionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun nativeTintAndBlurPreviewOnlyInvalidateMaterialConsumers() {
@@ -100,7 +100,7 @@ class ColorOsDockCompositionTest {
                 SideEffect { fallbackRendered++ }
             }
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                effectiveMode = VisualEffectMode.ColorOsGlow,
+                effectiveMode = VisualEffectMode.Glow,
                 couiKitAvailable = true,
             )) {
                 NativeHomeDockChrome(

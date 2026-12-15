@@ -1,9 +1,9 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ColorOsPopupGeometryTest {
+class GlowPopupGeometryTest {
     @Test fun shortcutsAlignToSourceEdgeAndFlipBeforeClamping() {
         assertEquals(80, shortcutMenuLeft(80, 140, 220, 8, 392, false))
         assertEquals(130, shortcutMenuLeft(290, 350, 220, 8, 392, false))

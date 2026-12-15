@@ -56,7 +56,7 @@ class TabletSettingsNavigationTest {
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalVisualEffects provides
-                    VisualEffectsState(effectiveMode = VisualEffectMode.ColorOsGlow)) {
+                    VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
                     SettingsScreen(
                         active = true, onExitStateChange = { exit = it },
                         state = initial, backdrop = null, onPageChange = {},

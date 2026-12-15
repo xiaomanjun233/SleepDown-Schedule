@@ -10,15 +10,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "com.xiaomanjun.sleepdownschedule"
 FORBIDDEN = {
-    "core": {"app", "feature", "platform", "ui", "glass", "backdrop", "transition", "data"},
-    "data": {"app", "feature", "platform", "ui", "glass", "backdrop", "transition"},
-    "domain": {"app", "feature", "platform", "data", "core", "ui", "glass", "backdrop", "transition"},
-    "model": {"app", "feature", "platform", "data", "core", "ui", "glass", "backdrop", "transition", "domain"},
-    "platform": {"app", "feature"},
+    "core": {"app", "feature", "platform", "ui", "glass", "glow", "backdrop", "transition", "data"},
+    "data": {"app", "feature", "platform", "ui", "glass", "glow", "backdrop", "transition"},
+    "domain": {"app", "feature", "platform", "data", "core", "ui", "glass", "glow", "backdrop", "transition"},
+    "model": {"app", "feature", "platform", "data", "core", "ui", "glass", "glow", "backdrop", "transition", "domain"},
+    "platform": {"app", "feature", "glow", "glass", "backdrop"},
     "feature": {"app", "platform"},
     "ui": {"app", "feature", "platform", "data", "transition"},
-    "backdrop": {"app", "feature", "platform", "data", "ui", "glass", "transition"},
-    "glass": {"app", "feature", "platform", "data", "ui", "transition"},
+    "backdrop": {"app", "feature", "platform", "data", "ui", "glass", "glow", "transition"},
+    "glass": {"app", "feature", "platform", "data", "ui", "transition", "glow"},
+    "glow": {"app", "feature", "platform", "data", "ui", "transition", "glass"},
     "transition": {"app", "feature", "platform", "data"},
 }
 LAYERS = set(FORBIDDEN) | {"app"}

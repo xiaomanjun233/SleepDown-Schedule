@@ -44,7 +44,7 @@ class ControlSegmentsTest {
         val selected = mutableIntStateOf(0)
         var selections = 0
         compose.setContent {
-            val mode = if (glow.value) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass
+            val mode = if (glow.value) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(mode, mode, true)) {
                 MaterialTheme {
                     val source = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "segments-test")

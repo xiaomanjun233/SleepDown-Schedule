@@ -29,7 +29,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
-/** ColorOS「质感视效」设置页：独立控制视觉模糊与流光轮廓，使用原生视觉效果预览图演示。 */
+/** 凝光视效设置页，独立控制视觉模糊与流光轮廓。 */
 @Composable
 fun GlowMaterialsSettingsScreen(
     state: AppState,

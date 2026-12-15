@@ -20,7 +20,7 @@ class VisualEffectsPreferencesTest {
         raw.edit().clear().commit()
 
         val preferences = VisualEffectsPreferences.get(context)
-        assertEquals(VisualEffectMode.ColorOsGlow, preferences.mode.value)
+        assertEquals(VisualEffectMode.Glow, preferences.mode.value)
         assertEquals(true, preferences.personalizedAccentEnabled.value)
 
         preferences.select(VisualEffectMode.LiquidGlass)
@@ -33,8 +33,12 @@ class VisualEffectsPreferencesTest {
         assertEquals(VisualEffectMode.LiquidGlass, preferences.mode.value)
 
         raw.edit().putString("mode", "coloros_glow").commit()
-        assertEquals(VisualEffectMode.ColorOsGlow, preferences.mode.value)
+        assertEquals(VisualEffectMode.Glow, preferences.mode.value)
         assertEquals(false, preferences.personalizedAccentEnabled.value)
+
+        preferences.select(VisualEffectMode.LiquidGlass)
+        preferences.select(VisualEffectMode.Glow)
+        assertEquals("coloros_glow", raw.getString("mode", null))
 
         preferences.setPersonalizedAccentEnabled(true)
         assertEquals(true, preferences.personalizedAccentEnabled.value)

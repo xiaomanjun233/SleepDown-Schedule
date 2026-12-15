@@ -58,7 +58,7 @@ import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.couiTransparentButtonMaterial
+import com.xiaomanjun.sleepdownschedule.glow.couiTransparentButtonMaterial
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
@@ -140,7 +140,7 @@ internal fun ColorOsAboutSettingsScreen(
                             leadingIcon = githubIcon, leadingIconTint = Color(0xFFFF9500), minHeight = 52.dp,
                             onClick = { open(MiuixUrl) })
                         SettingsDivider(startIndent = 56.dp)
-                        SettingsNavigationRow(VisualEffectMode.ColorOsGlow.label, "COUI-Kit · ItosEO · MPL 2.0",
+                        SettingsNavigationRow(VisualEffectMode.Glow.label, "COUI-Kit · ItosEO · MPL 2.0",
                             leadingIcon = githubIcon, leadingIconTint = Color(0xFF5856D6), minHeight = 52.dp,
                             onClick = { open(CouiKitUrl) })
                         SettingsDivider(startIndent = 56.dp)

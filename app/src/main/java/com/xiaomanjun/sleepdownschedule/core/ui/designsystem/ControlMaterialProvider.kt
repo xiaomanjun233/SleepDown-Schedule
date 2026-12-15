@@ -3,8 +3,12 @@ package com.xiaomanjun.sleepdownschedule.core.ui.designsystem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import com.xiaomanjun.sleepdownschedule.core.ui.material.HomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
+
+/** Capsule materials must not sample through their own dialog window. */
+internal val LocalControlDialogSurface = compositionLocalOf { false }
 
 /** An absent capability leaves the existing Compose control in charge of rendering and input. */
 @Immutable

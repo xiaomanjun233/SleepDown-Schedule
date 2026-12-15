@@ -52,7 +52,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogWindow
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.QuickSheetLiquidAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownFloatingSheet

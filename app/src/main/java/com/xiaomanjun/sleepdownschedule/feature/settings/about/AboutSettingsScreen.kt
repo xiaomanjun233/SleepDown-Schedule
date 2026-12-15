@@ -234,7 +234,7 @@ fun AboutSettingsScreen(state: AppState, backdrop: Backdrop?) {
                         SettingsValueRow("设置与界面组件", "MIUIX · compose-miuix-ui")
                         if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) {
                             SettingsDivider()
-                            SettingsNavigationRow(VisualEffectMode.ColorOsGlow.label, "COUI-Kit · ItosEO · MPL 2.0",
+                            SettingsNavigationRow(VisualEffectMode.Glow.label, "COUI-Kit · ItosEO · MPL 2.0",
                                 onClick = { openProjectPage(CouiKitUrl) })
                         }
                         SettingsDivider()

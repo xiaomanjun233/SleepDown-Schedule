@@ -111,7 +111,7 @@ import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderText
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.couiIlluminatedCapsuleMaterial
+import com.xiaomanjun.sleepdownschedule.glow.couiIlluminatedCapsuleMaterial
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources

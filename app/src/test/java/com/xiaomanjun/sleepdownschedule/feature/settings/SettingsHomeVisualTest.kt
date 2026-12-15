@@ -45,7 +45,7 @@ class SettingsHomeVisualTest {
         compose.setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = if (native) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass)) {
+                    effectiveMode = if (native) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass)) {
                     SettingsRootScreen(AppState(config = config), backdrop = null, onPageChange = {})
                 }
             }
@@ -85,7 +85,7 @@ class SettingsHomeVisualTest {
         compose.setContent {
             MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme()) {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = VisualEffectMode.ColorOsGlow)) {
+                    effectiveMode = VisualEffectMode.Glow)) {
                     com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold(
                         title = "通用设置", config = config, showBack = true) { _, source ->
                         GeneralSettingsScreen(AppState(config = config), source, onUpdateConfig = { updated = it })

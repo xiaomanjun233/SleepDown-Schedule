@@ -400,7 +400,7 @@ internal fun FirstLaunchPreparation(
             val dark = appUsesDarkTheme(config)
             val dockBackdrop = rememberDockUnderlay()
             val visuals = remember {
-                VisualEffectsState(VisualEffectMode.ColorOsGlow, VisualEffectMode.ColorOsGlow, couiKitAvailable = true)
+                VisualEffectsState(VisualEffectMode.Glow, VisualEffectMode.Glow, couiKitAvailable = true)
             }
             CouiTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalVisualEffects provides visuals) {

@@ -1,9 +1,9 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import com.xiaomanjun.sleepdownschedule.R
 
 /** Android drawable equivalents of the project's HomeActionIcons; IDs still identify actions. */
-internal fun colorOsHomeIconResource(iconRes: Int): Int = when (iconRes) {
+internal fun glowHomeIconResource(iconRes: Int): Int = when (iconRes) {
     R.drawable.ic_edit -> R.drawable.ic_coloros_home_edit
     R.drawable.ic_more_horizontal -> R.drawable.ic_coloros_home_more
     R.drawable.ic_courses -> R.drawable.ic_coloros_menu_courses

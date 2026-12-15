@@ -20,7 +20,6 @@ internal data class AlertDialogRequest(
     val useWindowBackdrop: Boolean = true,
 )
 
-internal val LocalControlDialogSurface = compositionLocalOf { false }
 /** 特殊选择器仍使用同一 Kit 操作区；业务只提供动作。 */
 internal val LocalControlDialogActionBar = compositionLocalOf<(@Composable (List<LiquidAlertAction>, androidx.compose.ui.Modifier) -> Unit)?> { null }
 internal val LocalControlDialogHeading = compositionLocalOf<(@Composable (String) -> Unit)?> { null }

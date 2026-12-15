@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi

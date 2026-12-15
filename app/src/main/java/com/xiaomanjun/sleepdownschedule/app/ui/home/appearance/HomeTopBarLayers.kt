@@ -148,7 +148,7 @@ internal fun HomeTopBarLayers(
                 }
                 if (LocalVisualEffects.current.usesCouiControls) {
                     CompositionLocalProvider(
-                        com.xiaomanjun.sleepdownschedule.platform.coloros.LocalCouiHomeTopBarActive provides true,
+                        com.xiaomanjun.sleepdownschedule.glow.LocalCouiHomeTopBarActive provides true,
                         com.xiaomanjun.sleepdownschedule.backdrop.LocalHomeToolbarBackdrop provides scene.toolbar
                     ) { topBarContent() }
                 } else {

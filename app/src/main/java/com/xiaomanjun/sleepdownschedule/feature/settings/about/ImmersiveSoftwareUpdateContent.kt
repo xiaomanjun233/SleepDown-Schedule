@@ -63,8 +63,8 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeReleaseInfo
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.couiUpdateCardMaterial
-import com.xiaomanjun.sleepdownschedule.glass.couiUpdateCardOutline
+import com.xiaomanjun.sleepdownschedule.glow.couiUpdateCardMaterial
+import com.xiaomanjun.sleepdownschedule.glow.couiUpdateCardOutline
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import kotlin.math.roundToInt

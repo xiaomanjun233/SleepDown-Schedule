@@ -21,7 +21,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,11 +46,11 @@ class QuickScheduleSheetLifecycleTest {
         var saves = 0
         var dismissals = 0
         compose.setContent {
-            val mode = if (glow) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass
+            val mode = if (glow) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(mode, mode, true)) {
                 MaterialTheme {
                     GlassMiuixSettingsTheme(defaultConfig()) {
-                        ProvideCouiMaterials(glow) {
+                        ProvideVisualMaterials(glow) {
                             ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                                 Box(Modifier.fillMaxSize().then(source))
                                 QuickScheduleSettingsSheets(draft.value, defaultConfig(), null,

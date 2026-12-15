@@ -135,12 +135,12 @@ fun GeneralSettingsScreen(
                     SleepDownLiquidDropdownPreference(
                         title = "视觉风格",
                         summary = if (effects.usesGlowMaterials) "凝光质感与轮廓光效" else "液态玻璃折射与模糊效果",
-                        items = listOf(VisualEffectMode.LiquidGlass.label, VisualEffectMode.ColorOsGlow.label),
-                        selectedIndex = if (effects.selectedMode == VisualEffectMode.ColorOsGlow) 1 else 0,
+                        items = listOf(VisualEffectMode.LiquidGlass.label, VisualEffectMode.Glow.label),
+                        selectedIndex = if (effects.selectedMode == VisualEffectMode.Glow) 1 else 0,
                         backdrop = backdrop,
                         config = visualConfig,
                         onSelectedIndexChange = { index ->
-                            val mode = if (index == 1) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass
+                            val mode = if (index == 1) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass
                             effects.selectMode(mode)
                         }
                     )

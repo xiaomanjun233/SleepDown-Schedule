@@ -119,7 +119,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogBody
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogFooter
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogHeader
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogHeading
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 
 private fun formatAiImportFileSize(bytes: Int): String {
     return when {
@@ -1010,7 +1010,7 @@ private fun AiManualImportDialogContent(
 ) {
     val nativeHeading = LocalControlDialogHeading.current
     val nativeChrome = nativeHeading != null
-    val nativeSurface = com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface.current
+    val nativeSurface = LocalControlDialogSurface.current
     val materialForeground = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground.current
         .takeUnless { it == ComposeColor.Unspecified }
     // A home morph owns wallpaper contrast; standalone native dialogs follow the app theme.

@@ -1,20 +1,15 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
-import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialRenderers
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.GlowCourseShortcutMenu
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.GlowOverflowMenuButton
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialRenderers
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalGlowMaterialSurfaceRenderer
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ProvideControlMaterials
 import com.xiaomanjun.sleepdownschedule.core.ui.material.HomeMaterialControls
 
 @RequiresApi(34)
@@ -53,7 +48,7 @@ private object CouiHomeControls : HomeMaterialControls {
 }
 
 @RequiresApi(34)
-private fun couiRenderers() = ControlMaterialRenderers(
+internal fun glowRenderers() = ControlMaterialRenderers(
     home = CouiHomeControls,
     button = { request, interaction -> rememberGlowButtonMaterial(request, interaction) },
     followLight = { CouiFollowLight(it) },
@@ -66,19 +61,3 @@ private fun couiRenderers() = ControlMaterialRenderers(
     switch = { CouiValueSwitch(it) },
     menuSurface = { request, content -> CouiHomeMenuSurface(request, content) },
 )
-
-@Composable
-internal fun ProvideCouiMaterials(
-    couiControlsEnabled: Boolean,
-    content: @Composable () -> Unit,
-) {
-    val kit = if (Build.VERSION.SDK_INT >= 34) remember { couiRenderers() } else null
-    val renderers = if (couiControlsEnabled && kit != null) kit else ControlMaterialRenderers.LiquidGlass
-    val courseMode = if (couiControlsEnabled && kit != null) {
-        rememberCourseCardMaterialPreferences(CouiCourseBlurRadiusPx)
-    } else null
-    val glowSurface = kit?.surface
-    CompositionLocalProvider(LocalGlowMaterialSurfaceRenderer provides glowSurface) {
-        ProvideControlMaterials(renderers, courseCardMode = courseMode, content = content)
-    }
-}

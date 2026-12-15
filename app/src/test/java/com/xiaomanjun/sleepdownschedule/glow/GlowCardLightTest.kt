@@ -1,10 +1,10 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.*
 import org.junit.Test
 
-class ColorOsCardLightTest {
+class GlowCardLightTest {
     @Test fun projectionCoversReceiverAndClipsOnlyToTheViewport() {
         val card = Rect(100f, 10f, 300f, 180f)
         val receiver = Rect(50f, 200f, 350f, 260f)

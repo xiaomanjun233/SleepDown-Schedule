@@ -60,7 +60,7 @@ class AiAutoUploadSettingUiTest {
         AiImportSettingsStore.save(context, AiImportSettings(AiProviderPresets.dailyFree))
 
         compose.setContent {
-            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.ColorOsGlow)) {
+            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
                 CompositionLocalProvider(LocalCouiMaterialEnabled provides true) {
                     CouiSettingsPageScaffold(title = "AI 设置", config = config, showBack = true) { _, backdrop ->
                         AiImportSettingsScreen(state = AppState(config = config), backdrop = backdrop)
@@ -107,7 +107,7 @@ class AiAutoUploadSettingUiTest {
         var action: String? = null
 
         compose.setContent {
-            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.ColorOsGlow)) {
+            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
                 if (open.value) {
                     key(generation.intValue) {
                         OwnApiEduScriptSaveDialog(

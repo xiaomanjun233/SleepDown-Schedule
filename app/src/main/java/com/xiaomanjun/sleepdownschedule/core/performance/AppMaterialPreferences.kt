@@ -43,7 +43,7 @@ object AppMaterialPreferences {
     val policy: EffectiveMaterialPolicy get() = EffectiveMaterialPolicy(level)
 
     val glowModeActive: Boolean
-        get() = activeVisualEffectMode.effectiveOn(Build.VERSION.SDK_INT) == VisualEffectMode.ColorOsGlow
+        get() = activeVisualEffectMode.effectiveOn(Build.VERSION.SDK_INT) == VisualEffectMode.Glow
 
     val effectivePerformance: Boolean get() = !glowModeActive && isPerformance
     val effectiveSuperPerformance: Boolean get() = !glowModeActive && isSuperPerformance

@@ -1,5 +1,6 @@
-package com.xiaomanjun.sleepdownschedule.glass
+package com.xiaomanjun.sleepdownschedule.glow
 
+import android.graphics.BlendMode
 import android.graphics.Paint
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -11,21 +12,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.nativeCanvas
-import android.graphics.BlendMode
-import com.itos.coui.floatingactionbutton.CouiFabDefaults
-import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
-import com.itos.coui.segmentbutton.CouiSegmentedControlDefaults
-import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.CouiContour
+import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.couiControlMaterialEffectOrNull
+import com.itos.coui.floatingactionbutton.CouiFabDefaults
+import com.itos.coui.segmentbutton.CouiSegmentedControlDefaults
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.LocalCouiMaterialEnabled
+import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.withTransformCompensation
-import com.kyant.backdrop.drawBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.filteredBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources
 
 /** 普通浮动按钮只消费调用方背景域；Dialog 内的操作沿用 Kit 原生填色，不追加采样。 */
@@ -119,11 +117,5 @@ private fun couiControlMaterial(backdrop: Backdrop, shape: Shape, material: Coui
     val effect = remember(effectiveMaterial) {
         couiControlMaterialEffectOrNull(effectiveMaterial)?.asComposeRenderEffect()
     } ?: return Modifier
-    val source = remember(backdrop) {
-        if (backdrop is LayerBackdrop) backdrop.withTransformCompensation() else backdrop
-    }
-    return Modifier.drawBackdrop(source, shape = { shape }, effects = {
-        padding = material.blurRadius
-        renderEffect = effect
-    }, highlight = null, shadow = null)
+    return filteredBackdrop(backdrop, shape, material.blurRadius, effect)
 }

@@ -160,8 +160,19 @@ class ArchitectureTest(unittest.TestCase):
             self.assertEqual({((base / area / f"Sample{i}.kt").relative_to(root).as_posix(), "kyant.backdrop")
                               for area in ("feature/home", "ui") for i in range(4)}, violations)
 
+    def test_visual_effects_are_peers_with_no_device_or_sibling_dependency(self):
+        for effect, sibling in (("glow", "glass"), ("glass", "glow")):
+            with self.subTest(effect=effect):
+                self.assertEqual([], architecture.assess([
+                    self.dependency("app", effect), self.dependency("ui", effect),
+                    self.dependency(effect, "backdrop"), self.dependency(effect, "core")]))
+                for target in (sibling, "platform", "ui", "app", "feature.home", "data"):
+                    self.assertTrue(architecture.assess([self.dependency(effect, target)]))
+                for source in ("core", "model", "domain", "data", "platform"):
+                    self.assertTrue(architecture.assess([self.dependency(source, effect)]))
+
     def test_sampling_has_no_dependency_on_effects_or_hosts(self):
-        for target in ("glass", "platform", "app", "feature.home", "ui", "data", "transition"):
+        for target in ("glass", "glow", "platform", "app", "feature.home", "ui", "data", "transition"):
             self.assertTrue(architecture.assess([self.dependency("backdrop", target)]))
         self.assertEqual([], architecture.assess([
             self.dependency("glass", "backdrop"), self.dependency("backdrop", "core")]))

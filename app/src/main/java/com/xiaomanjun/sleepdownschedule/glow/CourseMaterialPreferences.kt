@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -12,7 +12,8 @@ private const val CourseTintStrength = "tint_strength"
 private const val CourseBlurScale = "blur_radius_scale"
 
 @Composable
-internal fun rememberCourseCardMaterialPreferences(blurRadius: Float): NativeCourseCardMode {
+internal fun rememberGlowCourseCardMode(): NativeCourseCardMode {
+    val blurRadius = CouiCourseBlurRadiusPx
     val host = LocalContext.current.applicationContext
     val preferences = remember(host) { host.getSharedPreferences(CourseMaterialPreference, Context.MODE_PRIVATE) }
     // Keep the persisted tint and blur scale shared with the old renderer.

@@ -223,7 +223,7 @@ class VersionWelcomeUiTest {
         assertEquals(VisualEffectMode.LiquidGlass, VisualEffectsPreferences.get(app).mode.value)
         compose.onNodeWithContentDescription("凝光视效").performClick()
         compose.mainClock.advanceTimeBy(200)
-        assertEquals(VisualEffectMode.ColorOsGlow, VisualEffectsPreferences.get(app).mode.value)
+        assertEquals(VisualEffectMode.Glow, VisualEffectsPreferences.get(app).mode.value)
 
         // Back button uses COUI button and navigates back cleanly, then forward through Preferences & Service Setup
         compose.onNodeWithContentDescription("返回上一步").assertIsDisplayed().performClick()

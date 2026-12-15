@@ -28,7 +28,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenteredDialogContentTra
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertOverlay
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
@@ -121,7 +121,7 @@ class ControlDialogLifecycleTest {
         var actions = 0
         compose.setContent {
             MaterialTheme {
-                com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials(false) {
+                com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials(false) {
                     com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog(
                         title = "兼容窗口", message = "内容",
                         actions = listOf(com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction(
@@ -149,10 +149,10 @@ class ControlDialogLifecycleTest {
         var completions = 0
         var currentView: android.view.View? = null
         compose.setContent {
-            val mode = if (glow.value) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass
+            val mode = if (glow.value) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(mode, mode, true)) {
                 MaterialTheme {
-                    com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials(glow.value) {
+                    com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials(glow.value) {
                         val dialog: @androidx.compose.runtime.Composable () -> Unit = {
                             SleepDownPickerDialog(show.value, "选择日期", { show.value = false }, defaultConfig(),
                                 onDismissFinished = { completions++ },

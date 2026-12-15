@@ -89,10 +89,10 @@ internal fun rememberHomeAppearance(
     val homeChromeHasWallpaper = visualState.config.hasAnyWallpaper()
     val homeChromeForeground = adaptiveGlassState.contentColor.toArgb().takeIf { homeChromeHasWallpaper }
     val homeChromeDark = if (homeChromeHasWallpaper) !adaptiveGlassState.lightGlass else appDarkTheme
-    val colorOsHomeAccents = com.xiaomanjun.sleepdownschedule.core.ui.material
+    val glowHomeAccents = com.xiaomanjun.sleepdownschedule.core.ui.material
         .rememberGlowHomeAccents(visualState.config, wallpaperDark = appDarkTheme, dockDark = homeChromeDark)
-    val colorOsActiveDockAccent = if (screen is Screen.Home) colorOsHomeAccents?.dock
-        else colorOsHomeAccents?.button?.let {
+    val glowActiveDockAccent = if (screen is Screen.Home) glowHomeAccents?.dock
+        else glowHomeAccents?.button?.let {
             com.xiaomanjun.sleepdownschedule.core.ui.material.contrastingAccent(
                 it, MaterialTheme.colorScheme.background.toArgb())
         }
@@ -118,8 +118,8 @@ internal fun rememberHomeAppearance(
     return HomeAppearance(
         homeReadabilityContext, homeWallpaperTextAreas.takeIf { homeChromeHasWallpaper },
         homeWallpaperLightStyle, adaptiveGlassState, appDarkTheme, homeChromeHasWallpaper,
-        homeChromeDark, homeChromeForeground, homeChromeStyle, colorOsHomeAccents?.button,
-        colorOsActiveDockAccent, wallpaperLoadFinished, noWallpaperResolved
+        homeChromeDark, homeChromeForeground, homeChromeStyle, glowHomeAccents?.button,
+        glowActiveDockAccent, wallpaperLoadFinished, noWallpaperResolved
     )
 }
 

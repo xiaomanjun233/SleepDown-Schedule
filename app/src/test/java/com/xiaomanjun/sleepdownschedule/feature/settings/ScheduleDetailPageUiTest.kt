@@ -59,7 +59,7 @@ class ScheduleDetailPageUiTest {
         var changes = 0
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                effectiveMode = VisualEffectMode.ColorOsGlow, couiKitAvailable = true)) {
+                effectiveMode = VisualEffectMode.Glow, couiKitAvailable = true)) {
                 CouiSettingsPageScaffold(title = "通知设置", config = config, showBack = true) { _, source ->
                     ScheduleNotificationSettingsContent(
                         state = AppState(config = config), backdrop = source,
@@ -96,7 +96,7 @@ class ScheduleDetailPageUiTest {
         var dateCommits = 0
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                effectiveMode = if (native) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass,
+                effectiveMode = if (native) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass,
                 couiKitAvailable = native)) {
             CouiSettingsPageScaffold(title = "当前课表详细设置", config = config, showBack = true) { _, pageBackdrop ->
                 ScheduleSettingsContent(

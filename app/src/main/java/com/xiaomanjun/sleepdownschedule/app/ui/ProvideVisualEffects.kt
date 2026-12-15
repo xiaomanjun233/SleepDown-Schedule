@@ -14,12 +14,16 @@ import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialRenderers
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalGlowMaterialSurfaceRenderer
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ProvideControlMaterials
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
+import com.xiaomanjun.sleepdownschedule.glow.glowRenderers
+import com.xiaomanjun.sleepdownschedule.glow.rememberGlowCourseCardMode
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
 
 @Composable
 internal fun ProvideVisualEffects(content: @Composable () -> Unit) {
@@ -45,8 +49,8 @@ internal fun ProvideVisualEffects(content: @Composable () -> Unit) {
         LocalCouiMaterialEnabled provides (visualBlur && Build.VERSION.SDK_INT >= 31),
         LocalCouiContourGlowEnabled provides contourGlow,
     ) {
-        ProvideCouiMaterials(
-            couiControlsEnabled = state.usesCouiControls,
+        ProvideVisualMaterials(
+            glowEnabled = state.usesGlowMaterials,
             content = {
                 // Keep screen state mounted when switching the window source on or off.
                 ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false,
@@ -55,5 +59,20 @@ internal fun ProvideVisualEffects(content: @Composable () -> Unit) {
                 }
             },
         )
+    }
+}
+
+/** Both modes use the same window. Dialogs can consume a Glow surface in either mode. */
+@Composable
+internal fun ProvideVisualMaterials(
+    glowEnabled: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val glow = if (Build.VERSION.SDK_INT >= VisualEffectMode.MinGlowApi) remember { glowRenderers() } else null
+    val activeGlow = glow?.takeIf { glowEnabled }
+    val renderers = activeGlow ?: ControlMaterialRenderers.LiquidGlass
+    val courseMode = if (activeGlow != null) rememberGlowCourseCardMode() else null
+    CompositionLocalProvider(LocalGlowMaterialSurfaceRenderer provides glow?.surface) {
+        ProvideControlMaterials(renderers, courseCardMode = courseMode, content = content)
     }
 }

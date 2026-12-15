@@ -16,8 +16,9 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.segmentbutton.CouiSegmentedControl
 import com.itos.coui.shape.CouiCapsuleShape
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
-import com.xiaomanjun.sleepdownschedule.glass.couiSegmentMaterial
+import com.xiaomanjun.sleepdownschedule.glow.couiSegmentMaterial
 import com.xiaomanjun.sleepdownschedule.glass.liquidSegmentMaterial
 
 internal data class SegmentControlRequest(

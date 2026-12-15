@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 import android.app.Application
 import android.view.MotionEvent
@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
-class ColorOsPagerIndicatorTest {
+class GlowPagerIndicatorTest {
     private fun host() = LauncherPagerIndicatorHost(ApplicationProvider.getApplicationContext()).apply {
         setPages(5, 0f)
         measure(exactly(280), exactly(48))

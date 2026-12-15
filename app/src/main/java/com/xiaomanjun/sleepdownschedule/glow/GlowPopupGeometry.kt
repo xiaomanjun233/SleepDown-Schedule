@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.platform.coloros
+package com.xiaomanjun.sleepdownschedule.glow
 
 /** Align with the source edge; flip at the far edge, then respect the native safe window. */
 internal fun shortcutMenuLeft(

@@ -30,7 +30,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.personalization.CourseColor
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.CourseColorEditorDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -51,8 +51,8 @@ class CoursePickerLayoutTest {
             pixelsPerDp = LocalDensity.current.density
             MaterialTheme {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = VisualEffectMode.ColorOsGlow, couiKitAvailable = true)) {
-                    ProvideCouiMaterials(couiControlsEnabled = true) {
+                    effectiveMode = VisualEffectMode.Glow, couiKitAvailable = true)) {
+                    ProvideVisualMaterials(glowEnabled = true) {
                         ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                             Box(Modifier.fillMaxSize().then(source).background(Color(0xFF85B6D0))) { content() }
                         }
