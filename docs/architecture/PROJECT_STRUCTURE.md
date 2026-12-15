@@ -181,7 +181,8 @@ com/xiaomanjun/sleepdownschedule/
 
 | 文件组 | 保持聚合的原因 |
 | --- | --- |
-| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、首页导航及多个叠层之间的交接。启动提示和调休回调归 `HomeLaunchPrompts`。导入接收、重试与脚本提示归 `HomeImportSubmission`，课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
+| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、根页面动效及多个叠层之间的交接。启动提示和调休回调归 `HomeLaunchPrompts`。外部日历接收、导入提交、重试与脚本提示归 `HomeImportSubmission.kt`，课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
+| `app/ui/HomePaneNavigation.kt`、`HomeSecondaryPane.kt` | 前者根据当前前台页面分发退出请求，后者在原有转场内装配课程管理、统一导入与设置。大屏设置内部和首页共用 `feature/settings/TabletSettingsExitState`，保存与放弃由对应编辑器决定。横屏课程编辑器等根页面完全隐藏后再释放，列表位置和课程选择单独保留。 |
 | `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态，保持这些状态及私有辅助函数在一起。周视图页面、卡片文字、卡片绘制与布局计算已分开。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
 | `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框持有窗口、动效和导航。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
