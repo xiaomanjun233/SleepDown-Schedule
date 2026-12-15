@@ -105,9 +105,8 @@ class SettingsHomeVisualTest {
 }
 
 internal fun writeSettingsVisualArtifact(name: String, pixels: Bitmap) {
-    val module = File(System.getProperty("user.dir")).canonicalFile
-    val workspace = if (File(module, "settings.gradle.kts").isFile) module else module.parentFile
-    val folder = File(workspace, "tmp/coui-visual-review-20261106")
+    val directory = System.getenv("SLEEPDOWN_VISUAL_OUTPUT_DIR")?.takeIf { it.isNotBlank() } ?: return
+    val folder = File(directory)
     folder.mkdirs()
     File(folder, name).outputStream().use { pixels.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }
