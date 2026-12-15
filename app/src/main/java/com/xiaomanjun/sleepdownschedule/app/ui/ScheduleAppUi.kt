@@ -860,11 +860,12 @@ fun CourseScheduleAppUi(
         onOnboardingImportConsumed()
         openUnifiedImportPage()
     }
-    LaunchedEffect(externalIcsUri, state.loaded, versionWelcomeVisible) {
-        val uri = externalIcsUri ?: return@LaunchedEffect
-        if (!state.loaded || versionWelcomeVisible) return@LaunchedEffect
-        onExternalIcsConsumed(uri)
-        panes.showHome()
+    SharedCalendarEffect(
+        incoming = externalIcsUri,
+        ready = state.loaded && !versionWelcomeVisible && !panes.busy,
+        panes = panes,
+        onConsumed = onExternalIcsConsumed
+    ) { uri ->
         pendingHomeAnchoredOverlay = null
         homeAnchoredOverlayRequest = null
         openSharedCalendar(context, uri, state.config, { homeDialog = it }) {

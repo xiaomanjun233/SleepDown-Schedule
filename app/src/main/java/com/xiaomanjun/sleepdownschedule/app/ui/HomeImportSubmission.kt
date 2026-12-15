@@ -88,6 +88,33 @@ internal class HomeImportSubmission(
     }
 }
 
+/** Clearing the Activity intent must not cancel a suspended file read. */
+@Composable
+internal fun SharedCalendarEffect(
+    incoming: Uri?,
+    ready: Boolean,
+    panes: HomePaneNavigation,
+    onConsumed: (Uri) -> Unit,
+    open: suspend (Uri) -> Unit
+) {
+    var approved by remember { mutableStateOf<Uri?>(null) }
+    LaunchedEffect(incoming, ready) {
+        if (incoming == null || !ready) return@LaunchedEffect
+        onConsumed(incoming)
+        panes.requestExit {
+            panes.showHome()
+            approved = incoming
+        }
+    }
+    // A newer share replaces the read. Leaving home cancels it instead of opening a late preview.
+    val calendar = approved
+    LaunchedEffect(calendar, panes.screen) {
+        if (calendar == null) return@LaunchedEffect
+        if (panes.screen is Screen.Home) open(calendar)
+        approved = null
+    }
+}
+
 internal suspend fun openSharedCalendar(
     context: Context, uri: Uri, config: ScheduleConfigEntity,
     showPreview: (HomeDialog.ConfirmImport) -> Unit, openAsFile: () -> Unit
