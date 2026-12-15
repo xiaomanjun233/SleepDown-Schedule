@@ -69,6 +69,8 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.core.web.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.core.identity.AppIdentityTest'
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.HomeResumeEffectTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitStateTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsNavigationTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdaterTest'
           --tests 'com.xiaomanjun.sleepdownschedule.CourseCardColorAssignmentTest'
           --tests 'com.xiaomanjun.sleepdownschedule.core.performance.WallpaperCachePolicyTest'

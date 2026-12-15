@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
@@ -67,8 +64,9 @@ import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCustomizationScreen
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 @Composable
-fun SettingsScreen(
-    page: SettingsPage,
+internal fun SettingsScreen(
+    active: Boolean,
+    onExitStateChange: (TabletSettingsExitState?) -> Unit,
     state: AppState,
     backdrop: Backdrop?,
     onPageChange: (SettingsPage) -> Unit,
@@ -81,10 +79,7 @@ fun SettingsScreen(
     onCreateSchedule: (String) -> Unit = {},
     onActivateSchedule: (Int, (() -> Unit)?) -> Unit = { _, _ -> },
     onRenameSchedule: (Int, String) -> Unit = { _, _ -> },
-    onDeleteSchedule: (Int) -> Unit = {},
-    exitCommitRequest: Int = 0,
-    onExitCommitFinished: (Boolean) -> Unit = {},
-    onExitInterceptionChange: (Boolean) -> Unit = {}
+    onDeleteSchedule: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val pageConfig = settingsVisualConfig(state.config)
@@ -95,7 +90,7 @@ fun SettingsScreen(
     var autoRefreshWarehouseRequest by remember { mutableIntStateOf(0) }
     val autoRefreshProfile = AutoRefreshScheduleStore.observe(context).collectAsStateWithLifecycle().value
     GlassMiuixSettingsTheme(pageConfig) {
-        if (page == SettingsPage.Root && adaptiveMetrics.isLargeScreen) {
+        if (adaptiveMetrics.isLargeScreen) {
             var tabletNavigation by rememberSaveable(
                 stateSaver = TabletSettingsNavigationStateSaver
             ) {
@@ -103,15 +98,7 @@ fun SettingsScreen(
             }
             var periodSchemeReturnRequest by remember { mutableIntStateOf(0) }
             var tabletWidgetEditorVisible by remember { mutableStateOf(false) }
-            var scheduleExitRequest by remember { mutableIntStateOf(0) }
-            var exitRequestPage by remember { mutableStateOf<SettingsPage?>(null) }
-            var completeExitRequest by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
             var adjustmentCalendar by remember(state.config.id) { mutableStateOf<ScheduleConfigEntity?>(null) }
-            var adjustmentsSaving by remember(state.config.id) { mutableStateOf(false) }
-            var lastHandledExternalExitRequest by remember { mutableIntStateOf(exitCommitRequest) }
-            var exitInterceptionByPage by remember {
-                mutableStateOf<Map<SettingsPage, Boolean>>(emptyMap())
-            }
             val selectedPage = tabletNavigation.rootPage
             val displayedPage = tabletNavigation.displayedPage
             val scheduleDraft = remember(state.config.id, selectedPage) {
@@ -127,54 +114,38 @@ fun SettingsScreen(
             LaunchedEffect(displayedPage) {
                 if (displayedPage != SettingsPage.Widgets) tabletWidgetEditorVisible = false
             }
-            val interceptExit = adjustmentsSaving || exitInterceptionByPage[displayedPage] == true ||
-                scheduleDraft?.dirty == true
-            LaunchedEffect(interceptExit) {
-                onExitInterceptionChange(interceptExit)
-            }
-            DisposableEffect(onExitInterceptionChange) {
-                onDispose { onExitInterceptionChange(false) }
-            }
             fun applyTabletRootPage(nextPage: SettingsPage) {
                 tabletNavigation = tabletNavigation.selectRoot(nextPage)
                 showingUpdateNotes = false
                 backupPreviewUriString = null
             }
-            fun requestPaneExit(checkScheduleDraft: Boolean, onFinished: (Boolean) -> Unit) {
-                val currentPage = tabletNavigation.displayedPage
-                val editingRoutines = currentPage == SettingsPage.PeriodSchemes &&
-                    exitInterceptionByPage[currentPage] == true
-                if (adjustmentsSaving || editingRoutines || completeExitRequest != null) {
-                    onFinished(false)
-                    return
+            val exit = remember {
+                TabletSettingsExitState(
+                    currentPage = { tabletNavigation.displayedPage },
+                    scheduleDirty = { currentScheduleDraft?.dirty == true },
+                    showSchedule = { applyTabletRootPage(SettingsPage.Schedule) }
+                )
+            }
+            val latestExitStateChange by rememberUpdatedState(onExitStateChange)
+            DisposableEffect(exit, state.config.id) {
+                latestExitStateChange(exit)
+                onDispose {
+                    exit.cancel()
+                    latestExitStateChange(null)
                 }
-                val pageToCommit = when {
-                    exitInterceptionByPage[currentPage] == true -> currentPage
-                    checkScheduleDraft && currentScheduleDraft?.dirty == true -> SettingsPage.Schedule
-                    else -> null
-                }
-                if (pageToCommit == null) {
-                    onFinished(true)
-                    return
-                }
-                if (pageToCommit != currentPage) applyTabletRootPage(pageToCommit)
-                completeExitRequest = onFinished
-                exitRequestPage = pageToCommit
-                scheduleExitRequest++
             }
             fun requestTabletRootPage(nextPage: SettingsPage) {
                 val navigation = tabletNavigation
                 if (navigation.rootPage == nextPage && navigation.detailPages.isEmpty() &&
                     nextPage != SettingsPage.Feedback
                 ) return
-                requestPaneExit(checkScheduleDraft = nextPage != navigation.rootPage) { completed ->
-                    if (completed) {
-                        if (nextPage == SettingsPage.Feedback) onPageChange(nextPage)
-                        else applyTabletRootPage(nextPage)
-                    }
+                exit.request(checkScheduleDraft = nextPage != navigation.rootPage) {
+                    if (nextPage == SettingsPage.Feedback) onPageChange(nextPage)
+                    else applyTabletRootPage(nextPage)
                 }
             }
             fun pushTabletDetailPage(nextPage: SettingsPage) {
+                if (exit.awaitingDecision) return
                 val nextNavigation = tabletNavigation.pushDetail(nextPage)
                 if (nextNavigation == tabletNavigation) return
                 tabletNavigation = nextNavigation
@@ -185,20 +156,13 @@ fun SettingsScreen(
                     showingUpdateNotes = false
                     return
                 }
-                requestPaneExit(checkScheduleDraft = false) { completed ->
-                    if (completed) {
-                        if (leavingPage == SettingsPage.PeriodSchemes) periodSchemeReturnRequest++
-                        tabletNavigation = tabletNavigation.popDetail()
-                    }
+                exit.request(checkScheduleDraft = false) {
+                    if (leavingPage == SettingsPage.PeriodSchemes) periodSchemeReturnRequest++
+                    tabletNavigation = tabletNavigation.popDetail()
                 }
             }
-            LaunchedEffect(exitCommitRequest) {
-                if (exitCommitRequest == lastHandledExternalExitRequest) return@LaunchedEffect
-                lastHandledExternalExitRequest = exitCommitRequest
-                requestPaneExit(checkScheduleDraft = true, onFinished = onExitCommitFinished)
-            }
-            BackHandler(enabled = tabletNavigation.detailPages.isNotEmpty() ||
-                (displayedPage == SettingsPage.SoftwareUpdate && showingUpdateNotes)) {
+            BackHandler(enabled = active && (tabletNavigation.detailPages.isNotEmpty() ||
+                (displayedPage == SettingsPage.SoftwareUpdate && showingUpdateNotes))) {
                 popTabletDetailPage()
             }
             Row(Modifier.fillMaxSize().background(settingsPageBackground(pageConfig))) {
@@ -238,16 +202,16 @@ fun SettingsScreen(
                                     termStartDate = calendar.termStartDate
                                 )),
                                 entries = entries,
-                                saving = adjustmentsSaving,
+                                saving = exit.adjustmentsSaving,
                                 onDismiss = ::popTabletDetailPage,
                                 onSave = { previous, updated ->
-                                    check(!adjustmentsSaving) { "正在保存调休安排" }
-                                    adjustmentsSaving = true
+                                    check(!exit.adjustmentsSaving) { "正在保存调休安排" }
+                                    exit.adjustmentsSaving = true
                                     try {
                                         onSaveAdjustments(state.config.id, encodeScheduleAdjustments(previous),
                                             encodeScheduleAdjustments(updated))
                                     } finally {
-                                        adjustmentsSaving = false
+                                        exit.adjustmentsSaving = false
                                     }
                                 },
                                 embedded = true
@@ -283,6 +247,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.fillMaxSize().then(landscapePageBlur(switchingCategory))
                         ) { paneBackdrop ->
+                            val exitRequest = exit.requestFor(targetPage)
                             SettingsPageContent(
                                 page = targetPage,
                                 state = state,
@@ -312,20 +277,9 @@ fun SettingsScreen(
                                     adjustmentCalendar = config
                                     pushTabletDetailPage(SettingsPage.ScheduleAdjustments)
                                 },
-                                exitCommitRequest = if (targetPage == exitRequestPage) scheduleExitRequest else 0,
-                                onExitCommitFinished = { completed ->
-                                    if (targetPage == exitRequestPage) {
-                                        val action = completeExitRequest
-                                        completeExitRequest = null
-                                        exitRequestPage = null
-                                        action?.invoke(completed)
-                                    }
-                                },
-                                onExitInterceptionChange = { needsInterception ->
-                                    exitInterceptionByPage = exitInterceptionByPage.toMutableMap().apply {
-                                        if (needsInterception) put(targetPage, true) else remove(targetPage)
-                                    }
-                                },
+                                exitCommitRequest = exitRequest?.id ?: 0,
+                                onExitCommitFinished = { exitRequest?.finish(it) },
+                                onExitInterceptionChange = { exit.setInterception(targetPage, it) },
                                 autoRefreshWarehouseRequest = autoRefreshWarehouseRequest,
                                 periodSchemeReturnRequest = periodSchemeReturnRequest
                             )
@@ -334,33 +288,7 @@ fun SettingsScreen(
                 }
             }
         } else {
-            BackHandler(enabled = page == SettingsPage.SoftwareUpdate && showingUpdateNotes) { showingUpdateNotes = false }
-            SettingsPageContent(
-                page = page,
-                state = state,
-                pageState = pageState,
-                backdrop = backdrop,
-                onPageChange = onPageChange,
-                showUpdateNotes = showingUpdateNotes,
-                onOpenUpdateNotes = { showingUpdateNotes = true },
-                onSave = onSave,
-                onUpdateConfig = onUpdateConfig,
-                onUpdateGeneralConfig = onUpdateGeneralConfig,
-                onUpdateHomeChromeBlurScale = onUpdateHomeChromeBlurScale,
-                onPreviewLiveUpdate = onPreviewLiveUpdate,
-                onCreateSchedule = onCreateSchedule,
-                onActivateSchedule = onActivateSchedule,
-                onRenameSchedule = onRenameSchedule,
-                onDeleteSchedule = onDeleteSchedule,
-                backupPreviewUri = backupPreviewUriString?.toUri(),
-                onOpenBackupPreview = { source ->
-                    backupPreviewUriString = source.toString()
-                    onPageChange(SettingsPage.BackupPreview)
-                },
-                exitCommitRequest = exitCommitRequest,
-                onExitCommitFinished = onExitCommitFinished,
-                onExitInterceptionChange = onExitInterceptionChange
-            )
+            SettingsRootScreen(pageState, backdrop, onPageChange = onPageChange)
         }
     }
 }

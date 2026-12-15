@@ -320,6 +320,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedulePickerState
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsScreen
+import com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitState
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
@@ -473,9 +474,7 @@ fun CourseScheduleAppUi(
     var sidebarPage by rememberSaveable { mutableStateOf(HomeSidebarDestination.Settings) }
     var sidebarPageMoving by remember { mutableStateOf(false) }
     var coursePaneExitHandler by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
-    var settingsExitInterceptionRequired by remember { mutableStateOf(false) }
-    var settingsExitRequest by remember { mutableIntStateOf(0) }
-    var pendingSettingsExitAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var settingsExit by remember { mutableStateOf<TabletSettingsExitState?>(null) }
     var homeMode by remember(state.loaded, state.config.defaultHomeMode) {
         mutableStateOf(state.config.defaultHomeMode.toHomeMode())
     }
@@ -794,10 +793,7 @@ fun CourseScheduleAppUi(
             homeAnchoredOverlayRequest = null
             personalizationSession.close()
         }
-        if (screen !is Screen.Config) {
-            settingsExitInterceptionRequired = false
-            pendingSettingsExitAction = null
-        }
+        if (screen !is Screen.Config) settingsExit?.cancel()
     }
     LaunchedEffect(homeAnchoredOverlayRequest) {
         if (homeAnchoredOverlayRequest?.kind != HomeAnchoredOverlayKind.Personalize) {
@@ -852,14 +848,12 @@ fun CourseScheduleAppUi(
         mutableStateOf(WeekViewPreferences.style(context))
     }
     fun requestSettingsExit(action: () -> Unit) {
-        if (screen is Screen.Config && sidebarPage == HomeSidebarDestination.EduImport && importForm.submitting) return
-        if (screen is Screen.Config && sidebarPage == HomeSidebarDestination.Courses && coursePaneExitHandler != null) {
-            coursePaneExitHandler?.invoke(action)
-        } else if (screen is Screen.Config && (!homeAdaptiveMetrics.isTabletLandscape || sidebarPage == HomeSidebarDestination.Settings) && settingsExitInterceptionRequired) {
-            pendingSettingsExitAction = action
-            settingsExitRequest++
-        } else {
-            action()
+        if (screen !is Screen.Config) return action()
+        when (sidebarPage) {
+            HomeSidebarDestination.EduImport -> if (!importForm.submitting) action()
+            HomeSidebarDestination.Courses -> coursePaneExitHandler?.invoke(action) ?: action()
+            HomeSidebarDestination.Settings -> settingsExit?.request(onApproved = action) ?: action()
+            else -> action()
         }
     }
     fun openUnifiedImportPage(text: String? = null, files: List<Uri> = emptyList()): Boolean {
@@ -878,7 +872,8 @@ fun CourseScheduleAppUi(
         ) !is TransitionLaunchResult.Failed
     }
     BackHandler(enabled = screen is Screen.Config &&
-        (settingsExitInterceptionRequired || sidebarPage == HomeSidebarDestination.EduImport)) {
+        (sidebarPage == HomeSidebarDestination.Settings && settingsExit?.interceptsBack == true ||
+            sidebarPage == HomeSidebarDestination.EduImport)) {
         if (sidebarPage == HomeSidebarDestination.EduImport) {
             requestSettingsExit { screen = Screen.Home }
         } else {
@@ -2780,7 +2775,8 @@ fun CourseScheduleAppUi(
                                 else -> {
                             rootPageStateHolder.SaveableStateProvider("settings") {
                                 SettingsScreen(
-                                        page = SettingsPage.Root,
+                                        active = screen is Screen.Config && sidebarPage == destination,
+                                        onExitStateChange = { settingsExit = it },
                                         state = state,
                                         backdrop = backgroundBackdrop,
                                         onPageChange = {
@@ -2800,16 +2796,7 @@ fun CourseScheduleAppUi(
                                         onUpdateConfig = viewModel::saveNotificationSettings,
                                         onUpdateGeneralConfig = viewModel::saveGeneralSettings,
                                         onUpdateHomeChromeBlurScale = viewModel::saveHomeChromeBlurScale,
-                                        onPreviewLiveUpdate = viewModel::previewLiveUpdate,
-                                        exitCommitRequest = settingsExitRequest,
-                                        onExitCommitFinished = { completed ->
-                                            val action = pendingSettingsExitAction
-                                            pendingSettingsExitAction = null
-                                            if (completed) action?.invoke()
-                                        },
-                                        onExitInterceptionChange = {
-                                            settingsExitInterceptionRequired = it
-                                        }
+                                        onPreviewLiveUpdate = viewModel::previewLiveUpdate
                                     )
                             }
                                 }
@@ -3172,7 +3159,7 @@ fun CourseScheduleAppUi(
         tabSelection = if (screen is Screen.Config) HomeSidebarDestination.Settings
             else if (homeMode == HomeMode.Day) HomeSidebarDestination.Day else HomeSidebarDestination.Week,
         navigationEnabled = !rootPageMotion.moving && !homeModeMotion.moving && !sidebarPageMoving &&
-            pendingSettingsExitAction == null && !importForm.submitting && !homeBackgroundOverlayActive && !homeAssistant.visible &&
+            settingsExit?.awaitingDecision != true && !importForm.submitting && !homeBackgroundOverlayActive && !homeAssistant.visible &&
             courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !homeDialogVisible && quickScheduleDraft == null &&
             courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
             (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
