@@ -324,23 +324,33 @@ class BackupCodecTest {
 
     @Test
     fun secretPreferenceKeyIsRejected() {
+        assertCodecFailure { decodeWithPreferences("""{"preferencesVersion":1,"apiKey":"redacted"}""") }
+    }
+
+    @Test
+    fun secretKeysInsideNestedPreferenceArraysAreRejectedButUnknownSafeFieldsSurviveValidation() {
+        decodeWithPreferences("""{"preferencesVersion":1,"future":[[{"label":"secret"}]]}""")
+        assertCodecFailure {
+            decodeWithPreferences("""{"preferencesVersion":1,"future":[[{"accessToken":"redacted"}]]}""")
+        }
+    }
+
+    private fun decodeWithPreferences(json: String) {
         val entries = zipEntries(BackupCodec.encode(fixtureArchive()))
-        val unsafePreferences = """
-            {"preferencesVersion":1,"apiKey":"must-not-be-exported"}
-        """.trimIndent().toByteArray(StandardCharsets.UTF_8)
-        entries[BackupFormatV1.PREFERENCES_ENTRY] = unsafePreferences
+        val bytes = json.toByteArray(StandardCharsets.UTF_8)
+        entries[BackupFormatV1.PREFERENCES_ENTRY] = bytes
         val checksums = BackupJson.decodeFromString<BackupChecksums>(
             entries.getValue(BackupFormatV1.CHECKSUMS_ENTRY).toString(StandardCharsets.UTF_8)
         )
         val updatedChecksums = checksums.copy(
             entries = checksums.entries.toMutableMap().apply {
-                put(BackupFormatV1.PREFERENCES_ENTRY, sha256(unsafePreferences))
+                put(BackupFormatV1.PREFERENCES_ENTRY, sha256(bytes))
             }
         )
         entries[BackupFormatV1.CHECKSUMS_ENTRY] = BackupJson.encodeToString(updatedChecksums)
             .toByteArray(StandardCharsets.UTF_8)
 
-        assertCodecFailure { BackupCodec.decode(zipEntriesToBytes(entries)) }
+        BackupCodec.decode(zipEntriesToBytes(entries))
     }
 
     @Test

@@ -6,6 +6,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -843,6 +844,9 @@ object BackupCodec {
             is JsonObject -> element.forEach { (key, value) ->
                 if (forbiddenKeyPattern.containsMatchIn(key)) fail("preferences 包含禁止的 secret 字段: $path.$key")
                 assertNoSecretKeys(value, "$path.$key")
+            }
+            is JsonArray -> element.forEachIndexed { index, value ->
+                assertNoSecretKeys(value, "$path[$index]")
             }
             else -> Unit
         }
