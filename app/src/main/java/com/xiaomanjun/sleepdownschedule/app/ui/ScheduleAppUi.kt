@@ -208,8 +208,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEditorScreen
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorApplyAllScope
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekScope
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekLandingBounds
 import com.xiaomanjun.sleepdownschedule.feature.course.management.LandscapeCourseManagementPane
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
@@ -240,7 +238,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
 import com.xiaomanjun.sleepdownschedule.feature.home.boundlessHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseDeleteDialog
-import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseEditDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeBackdropFallback
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
@@ -312,16 +309,11 @@ import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
 import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
 import com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodec
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduScriptUploader
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript
-import com.xiaomanjun.sleepdownschedule.feature.importing.OwnApiEduScriptSaveDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.CloudShortCode
 import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleJsonShare
-import com.xiaomanjun.sleepdownschedule.feature.importing.loadAiImportFile
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleSnapshotStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.shareScheduleIcs
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.shareScheduleJson
@@ -908,37 +900,11 @@ fun CourseScheduleAppUi(
             requestSettingsExit { context.findActivity()?.finish() }
         }
     }
-    var pendingImportedSetupId by remember(context) {
-        mutableStateOf(PendingImportSetupStore.consume(context))
-    }
-    var retryEduScript by remember { mutableStateOf<EduVerifiedScript?>(null) }
-    var pendingOwnApiScriptDialog by remember { mutableStateOf<EduVerifiedScript?>(null) }
-    fun handleVerifiedEduScriptAfterImport(script: EduVerifiedScript) {
-        val currentState = script.submission.state.value
-        if (currentState.saving || currentState.uploaded) return
-        if (script.usedManagedFreeAi) {
-            if (AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)) {
-                AiEduScriptUploader.saveAndUploadInBackground(context, script, script.schoolNameForAutomaticSave())
-            }
-        } else {
-            pendingOwnApiScriptDialog = script
-        }
+    val imports = remember(context, viewModel, importHandoff) {
+        HomeImportSubmission(context, viewModel, importHandoff) { homeDialog = it }
     }
     LaunchedEffect(aiFinalImportRequest) {
-        aiFinalImportRequest?.let { request ->
-            if (!AiEduImportProgressSession.claimFinalImportRequest(request)) return@let
-            retryEduScript = null
-            importHandoff.retainSource(visualState, state.courses, request.draft.courses.size)
-            viewModel.importDraft(request.draft, request.createNewSchedule, request.expectedScheduleId, onFailure = {
-                importHandoff.submissionFailed()
-                retryEduScript = request.verifiedScript
-                homeDialog = HomeDialog.ConfirmImport(request.draft,
-                    errorMessage = it.message ?: "课表保存失败，请重试")
-            }) { scheduleId ->
-                request.verifiedScript?.let(::handleVerifiedEduScriptAfterImport)
-                pendingImportedSetupId = scheduleId
-            }
-        }
+        aiFinalImportRequest?.let { imports.accept(it, visualState, state) }
     }
     LaunchedEffect(openOnboardingImport, state.loaded, versionWelcomeVisible) {
         if (!openOnboardingImport || !state.loaded || versionWelcomeVisible) return@LaunchedEffect
@@ -952,27 +918,9 @@ fun CourseScheduleAppUi(
         screen = Screen.Home
         pendingHomeAnchoredOverlay = null
         homeAnchoredOverlayRequest = null
-        loadAiImportFile(context, uri)
-            .onSuccess { file ->
-                if (!file.isIcs) {
-                    Toast.makeText(context, "分享的文件不是有效的 ICS 日历", Toast.LENGTH_SHORT).show()
-                    return@onSuccess
-                }
-                IcsScheduleCodec.parse(file.bytes, state.config)
-                    .onSuccess { draft ->
-                        homeDialog = HomeDialog.ConfirmImport(draft)
-                    }
-                    .onFailure { error ->
-                        if (IcsScheduleCodec.isSleepDown(file.bytes)) {
-                            Toast.makeText(context, error.message ?: "ICS 解析失败", Toast.LENGTH_SHORT).show()
-                        } else {
-                            openUnifiedImportPage(files = listOf(uri))
-                        }
-                    }
-            }
-            .onFailure { error ->
-                Toast.makeText(context, error.message ?: "ICS 文件读取失败", Toast.LENGTH_SHORT).show()
-            }
+        openSharedCalendar(context, uri, state.config, { homeDialog = it }) {
+            openUnifiedImportPage(files = listOf(uri))
+        }
     }
     val backgroundBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.Background,
@@ -1768,8 +1716,8 @@ fun CourseScheduleAppUi(
         onRequestedScheduleWeekShown(id)
     }
 
-    LaunchedEffect(pendingImportedSetupId) {
-        val scheduleId = pendingImportedSetupId ?: return@LaunchedEffect
+    LaunchedEffect(imports.pendingSetupId) {
+        val scheduleId = imports.pendingSetupId ?: return@LaunchedEffect
         // All successful imports (new/overwrite/education Activity) leave the old entry first.
         // The assistant can otherwise keep an overwrite's home data frozen indefinitely.
         dismissHomeDialog()
@@ -1797,7 +1745,7 @@ fun CourseScheduleAppUi(
         importHandoff.complete()
         quickScheduleReturnToManager = false
         quickScheduleDraft = quickDraftFor(scheduleId)
-        pendingImportedSetupId = null
+        imports.pendingSetupId = null
     }
 
     fun exitPicker(
@@ -1909,7 +1857,7 @@ fun CourseScheduleAppUi(
     }
 
     HomeResumeEffect(
-        onStart = { PendingImportSetupStore.consume(context)?.let { pendingImportedSetupId = it } },
+        onStart = { PendingImportSetupStore.consume(context)?.let { imports.pendingSetupId = it } },
         onReturn = {
             viewModel.refreshNotifications()
             pendingPickerEditorScheduleId?.let { scheduleId ->
@@ -3134,7 +3082,7 @@ fun CourseScheduleAppUi(
                                             form = importForm,
                                             embedded = true,
                                             onBack = { requestSettingsExit { screen = Screen.Home } },
-                                            onImported = { pendingImportedSetupId = it }
+                                            onImported = { imports.pendingSetupId = it }
                                         )
                                     }
                                 }
@@ -4028,32 +3976,16 @@ fun CourseScheduleAppUi(
     com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt(
         state.config, chromeBackdrop,
         canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && homeDialog == null &&
-            pendingOwnApiScriptDialog == null && courseEditorRequest == null && homeAnchoredOverlayRequest == null
+            imports.scriptPrompt == null && courseEditorRequest == null && homeAnchoredOverlayRequest == null
     ) {
         context.startActivity(Intent(context, SettingsDetailActivity::class.java)
             .putExtra(SettingsDetailPageExtra, SettingsPage.WebDav.name))
     }
 
     prompts.Dialogs(state.config) {
-        val activeOwnApiScriptDialog = pendingOwnApiScriptDialog?.takeIf {
-            !versionWelcomeVisible && !prompts.showAiOffer && homeDialog == null &&
-                pendingImportedSetupId == null && quickScheduleDraft == null &&
-                !prompts.remotePending
-        }
-        activeOwnApiScriptDialog?.let { script ->
-            OwnApiEduScriptSaveDialog(
-                schoolName = script.schoolNameForAutomaticSave(),
-                config = state.config,
-                onSaveLocally = {
-                    pendingOwnApiScriptDialog = null
-                    AiEduScriptUploader.saveLocallyInBackground(context, script, script.schoolNameForAutomaticSave())
-                },
-                onSaveAndUpload = {
-                    pendingOwnApiScriptDialog = null
-                    AiEduScriptUploader.saveAndUploadInBackground(context, script, script.schoolNameForAutomaticSave())
-                },
-                onDismiss = { pendingOwnApiScriptDialog = null }
-            )
+        if (!versionWelcomeVisible && !prompts.showAiOffer && homeDialog == null &&
+            imports.pendingSetupId == null && quickScheduleDraft == null && !prompts.remotePending) {
+            imports.ScriptPrompt(state.config)
         }
     }
 
@@ -4093,52 +4025,20 @@ fun CourseScheduleAppUi(
                 submitting = importHandoff.submitting, errorMessage = dialog.errorMessage,
                 onContentMountedChanged = importHandoff::onPreviewMountedChanged,
                 onBack = {
-                    retryEduScript = null
-                    importHandoff.clearExpectedCourses()
+                    imports.dismissPreview()
                     dismissHomeDialog()
                     if (dialog.returnToImport) openUnifiedImportPage()
                 },
                 onDraftChanged = { homeDialog = dialog.copy(draft = it, errorMessage = null) },
-                onConfirm = { createNew ->
-                    if (importHandoff.beginSubmission(visualState, state.courses, dialog.draft.courses.size)) {
-                        val verified = retryEduScript?.takeIf { it.matchesDraft(dialog.draft) }
-                        homeDialog = dialog.copy(errorMessage = null)
-                        viewModel.importDraft(dialog.draft, createNew, state.config.id, onFailure = {
-                            importHandoff.submissionFailed()
-                            homeDialog = dialog.copy(errorMessage = it.message ?: "保存失败，请重试")
-                        }) { scheduleId ->
-                            retryEduScript = null
-                            verified?.let(::handleVerifiedEduScriptAfterImport)
-                            pendingImportedSetupId = scheduleId
-                        }
-                    }
-                })
+                onConfirm = { createNew -> imports.confirm(dialog, createNew, visualState, state) })
         } else if (dialog is HomeDialog.ApplyCourseEdit) {
-            val allScope = courseEditorApplyAllScope(dialog.originals, dialog.editedCourses, state.courses)
-            val weekScope = courseEditorWeekScope(dialog.originals, dialog.editedCourses, dialog.targetWeek)
-            var saving by remember(dialog) { mutableStateOf(false) }
-            fun save(originals: List<CourseEntity>, edited: List<CourseEntity>, destination: Int?) {
-                if (saving || !homeDialogVisible) return
-                saving = true
-                viewModel.applyCourseEdit(originals, edited, destination?.let { dialog.targetWeek }, destination) { success ->
-                    saving = false
-                    if (success && homeDialog === dialog) {
-                        dismissHomeDialog()
-                        closeCourseEditor()
-                        if (destination != null) homeDisplayWeek = destination
-                    }
+            HomeCourseEditConfirmation(dialog, state, homeDialogVisible, viewModel, ::dismissHomeDialog) { destination ->
+                if (homeDialog === dialog) {
+                    dismissHomeDialog()
+                    closeCourseEditor()
+                    if (destination != null) homeDisplayWeek = destination
                 }
             }
-            ApplyCourseEditDialog(
-                courseName = dialog.original.name,
-                weekdays = dialog.editedCourses.map(CourseEntity::weekday),
-                config = state.config,
-                targetWeek = dialog.targetWeek,
-                destinationWeek = weekScope?.destinationWeek,
-                onSingle = { weekScope?.let { save(it.originals, dialog.editedCourses, it.destinationWeek) } },
-                onAll = { save(allScope.originals, allScope.edited, null) },
-                onCancel = { if (!saving) dismissHomeDialog() }
-            )
         } else if (dialog is HomeDialog.ApplyCourseDelete) {
             ApplyCourseDeleteDialog(
                 course = dialog.course,
