@@ -19,28 +19,23 @@ internal class ScheduleActions(
     private val onMessage: (String) -> Unit = {}
 ) {
     fun createSchedule(name: String = "新课表", activate: Boolean = true, onCreated: ((Int) -> Unit)? = null) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.createSchedule name=$name")
         val scheduleId = repository.createSchedule(name)
-        Log.d("ScheduleManager", "repository.createSchedule created id=$scheduleId")
         if (activate) repository.activateSchedule(scheduleId)
         requestRefresh()
         onCreated?.invoke(scheduleId)
     }
 
     fun activateSchedule(scheduleId: Int, finish: (() -> Unit)? = null) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.activateSchedule id=$scheduleId")
         repository.activateSchedule(scheduleId)
         requestRefresh()
         finish?.invoke()
     }
 
     fun renameSchedule(scheduleId: Int, name: String) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.renameSchedule id=$scheduleId name=$name")
         repository.renameSchedule(scheduleId, name)
     }
 
     fun deleteSchedule(scheduleId: Int) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.deleteSchedule id=$scheduleId")
         repository.deleteSchedule(scheduleId)
         withContext(Dispatchers.IO) {
             cleanupUnreferencedScheduleWallpapers(context, repository.referencedWallpaperUris())

@@ -310,19 +310,12 @@ import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
-import com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodec
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.CloudShortCode
-import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleJsonShare
-import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleSnapshotStore
-import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.shareScheduleIcs
-import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.shareScheduleJson
-import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.shareScheduleShortCode
+import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleShareSource
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerOverlay
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.ScheduleShareType
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedulePickerState
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
@@ -362,7 +355,6 @@ import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import com.xiaomanjun.sleepdownschedule.model.toHomeMode
 import com.xiaomanjun.sleepdownschedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.periodCount
-import com.xiaomanjun.sleepdownschedule.resolveScheduleCurrentWeek
 import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.StaticTransitionAnchorProvider
@@ -379,19 +371,16 @@ import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 
 /** Follow-through state for the three-dot button after a morph surface hands off on close. */
@@ -424,7 +413,7 @@ fun CourseScheduleAppUi(
     val allSchedulesState by viewModel.allSchedulesState.collectAsStateWithLifecycle()
     val message by viewModel.snackbar.collectAsStateWithLifecycle()
     val pickerState = rememberSchedulePickerState()
-    var previewScheduleId by remember { mutableStateOf<Int?>(null) }
+    val pickerFrames = remember { HomePickerFrames() }
     var pendingPickerEditorScheduleId by remember { mutableStateOf<Int?>(null) }
     var quickScheduleDraft by remember { mutableStateOf<QuickScheduleDraft?>(null) }
     var quickScheduleReturnToManager by remember { mutableStateOf(false) }
@@ -439,7 +428,7 @@ fun CourseScheduleAppUi(
     var detailCaptureRecordCleanFrame by remember { mutableStateOf(false) }
     val detailCaptureMaskActive = remember { AtomicBoolean(false) }
     // Saving may activate a new schedule before the import window has finished retracting.
-    val baseVisualState = importHandoff.sourceState ?: (previewScheduleId?.let(allSchedulesState::forSchedule) ?: state)
+    val baseVisualState = importHandoff.sourceState ?: (pickerFrames.previewScheduleId?.let(allSchedulesState::forSchedule) ?: state)
     val personalizationSession = remember { PersonalizationSession() }
     val personalizationPreviewState = personalizationSession.preview
     val personalizationPreviewProgress by animateFloatAsState(
@@ -475,15 +464,11 @@ fun CourseScheduleAppUi(
     var detailPopupCaptureActive by remember { mutableStateOf(false) }
     var detailPopupCaptureToken by remember { mutableIntStateOf(0) }
     val detailPopupCapturedToken = remember { AtomicInteger(-1) }
-    val recordedScheduleId = remember { AtomicInteger(-1) }
-    val recordedHomeGeneration = remember { AtomicLong(0L) }
+    val recordedScheduleId = pickerFrames.recordedScheduleId
+    val recordedHomeGeneration = pickerFrames.recordedHomeGeneration
     val lastRecordedHomeFrameKey = remember { AtomicReference<String?>(null) }
     val homeSceneReplaying = remember { AtomicBoolean(false) }
-    var captureRenderToken by remember { mutableIntStateOf(0) }
-    var snapshotGeneration by remember { mutableIntStateOf(0) }
-    var snapshotJob by remember { mutableStateOf<Job?>(null) }
-    var cacheHydrationJob by remember { mutableStateOf<Job?>(null) }
-    var entryPrewarmJob by remember { mutableStateOf<Job?>(null) }
+
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var sidebarPage by rememberSaveable { mutableStateOf(HomeSidebarDestination.Settings) }
     var sidebarPageMoving by remember { mutableStateOf(false) }
@@ -1239,7 +1224,7 @@ fun CourseScheduleAppUi(
         if (uri != null) {
             appScope.launch {
                 val entrySnapshot = runCatching {
-                    captureRenderToken += 1
+                    pickerFrames.captureRenderToken += 1
                     withFrameNanos { }
                     screenGraphicsLayer.toImageBitmap().asAndroidBitmap()
                 }.getOrNull()
@@ -1325,7 +1310,7 @@ fun CourseScheduleAppUi(
         homeReadabilityRootSize,
         density.density,
         density.fontScale,
-        captureRenderToken,
+        pickerFrames.captureRenderToken,
         visualState.config,
         visualState.courses,
         visualState.periods,
@@ -1352,7 +1337,7 @@ fun CourseScheduleAppUi(
                 .append(density.fontScale).append('|')
             append(sidebarContentMetrics.contentWidth).append('|')
             append(parallelPhoneNavigation).append('|')
-            append(captureRenderToken).append('|')
+            append(pickerFrames.captureRenderToken).append('|')
             append(visualState.config.hashCode()).append('|')
             append(visualState.courses.hashCode()).append('|')
             append(visualState.periods.hashCode()).append('|')
@@ -1480,215 +1465,15 @@ fun CourseScheduleAppUi(
         }
     }
 
-    suspend fun awaitRenderedSchedule(scheduleId: Int): Boolean {
-        val generationBeforeSwitch = recordedHomeGeneration.get()
-        Log.d("SchedulePicker", "await start requested=$scheduleId recorded=${recordedScheduleId.get()} generation=$generationBeforeSwitch")
-        previewScheduleId = scheduleId
-        captureRenderToken += 1
-        snapshotFlow { latestVisualState.value.config.id }.first { it == scheduleId }
-        Log.d("SchedulePicker", "visual state ready requested=$scheduleId token=$captureRenderToken")
-        val target = latestAllSchedulesState.value.allConfigs.firstOrNull { it.id == scheduleId }
-            ?: defaultConfig(scheduleId)
-        if (target.hasAnyWallpaper()) {
-            // The wallpaper loader currently exposes no terminal error state. Bound this wait
-            // so an unreadable URI degrades to the same loading/fallback layer as the real home.
-            withTimeoutOrNull(2_500L) {
-                snapshotFlow {
-                    latestVisualState.value.config.id to (latestWallpaperImages.value.source != null)
-                }.first { (renderedId, wallpaperReady) -> renderedId == scheduleId && wallpaperReady }
-            }
-        }
-        val ready = withTimeoutOrNull(900L) {
-            while (
-                recordedScheduleId.get() != scheduleId ||
-                recordedHomeGeneration.get() == generationBeforeSwitch
-            ) {
-                withFrameNanos { }
-            }
-            // The marker is written after graphicsLayer.record completes. Cross one more
-            // frame boundary so capture never races the frame that produced the marker.
-            withFrameNanos { }
-            true
-        } ?: false
-        Log.d(
-            "SchedulePicker",
-            "await end requested=$scheduleId ready=$ready recorded=${recordedScheduleId.get()} generation=${recordedHomeGeneration.get()}"
-        )
-        return ready
-    }
-
-    suspend fun captureRenderedSchedule(scheduleId: Int): Bitmap? {
-        if (!awaitRenderedSchedule(scheduleId)) return null
-        val bitmap = runCatching { screenGraphicsLayer.toImageBitmap().asAndroidBitmap() }
-            .onFailure { Log.e("SchedulePicker", "capture failed for schedule=$scheduleId", it) }
-            .getOrNull()
-        Log.d("SchedulePicker", "capture result requested=$scheduleId bitmap=${bitmap?.width}x${bitmap?.height}")
-        if (bitmap != null) {
-            appScope.launch { ScheduleSnapshotStore.save(context, scheduleId, bitmap) }
-        }
-        return bitmap
-    }
-
-    fun hydratePersistedSnapshots(generation: Int) {
-        cacheHydrationJob?.cancel()
-        cacheHydrationJob = appScope.launch {
-            val selectedId = pickerState.selectedScheduleId ?: return@launch
-            val selectedIndex = pickerState.orderIds.indexOf(selectedId)
-            val neighborIds = listOf(selectedIndex - 1, selectedIndex + 1)
-                .mapNotNull(pickerState.orderIds::getOrNull)
-            val orderedTargets = (neighborIds + pickerState.orderIds)
-                .distinct()
-                .filter { it != selectedId && pickerState.snapshots[it] == null }
-            for (targetId in orderedTargets) {
-                if (generation != snapshotGeneration || !pickerState.overlayVisible) break
-                ScheduleSnapshotStore.load(context, targetId)?.let { persisted ->
-                    pickerState.snapshots[targetId] = persisted
-                }
-            }
-        }
-    }
-
-    fun prewarmCurrentScheduleSnapshot() {
-        if (homeAdaptiveMetrics.isTabletLandscape) return
-        entryPrewarmJob?.cancel()
-        val requestedId = state.config.id
-        entryPrewarmJob = appScope.launch {
-            val snapshot = captureRenderedSchedule(requestedId) ?: return@launch
-            if (
-                pickerState.phase is CustomizeUiState.ShowingEntryButton &&
-                state.config.id == requestedId
-            ) {
-                pickerState.currentSnapshot = snapshot
-                pickerState.currentSnapshotScheduleId = requestedId
-                pickerState.snapshots[requestedId] = snapshot
-            }
-        }
-    }
-
-    fun pickerPreviewBitmap(bitmap: Bitmap): Bitmap {
-        if (!homeAdaptiveMetrics.isTabletLandscape || bitmap.width != windowContainerSize.width ||
-            bitmap.height != windowContainerSize.height) return bitmap
-        val left = with(density) { homeSidebarState.targetContentInset.roundToPx() }
-            .coerceIn(0, bitmap.width - 1)
-        val top = with(density) { homeSidebarState.targetContentTopInset.roundToPx() }
-            .coerceIn(0, bitmap.height - 1)
-        val right = (bitmap.width - with(density) { homeSidebarState.endInset.roundToPx() })
-            .coerceIn(left + 1, bitmap.width)
-        return Bitmap.createBitmap(bitmap, left, top, right - left, bitmap.height - top)
-    }
-
-    fun enterCustomizePage() {
-        if (pickerState.phase !is CustomizeUiState.Home && pickerState.phase !is CustomizeUiState.ShowingEntryButton) return
-        snapshotJob?.cancel()
-        val generation = ++snapshotGeneration
-        appScope.launch {
-            showScheduleEntryPill = false
-            pickerState.phase = CustomizeUiState.CapturingSnapshots
-            val entryExitStartedAt = withFrameNanos { it }
-            var frameTime: Long
-            do {
-                frameTime = withFrameNanos { it }
-            } while (frameTime - entryExitStartedAt < 120_000_000L)
-            val currentId = state.config.id
-            pickerState.selectedScheduleId = currentId
-            pickerState.originalScheduleId = currentId
-            pickerState.orderIds.clear()
-            pickerState.orderIds += currentId
-            pickerState.orderIds += allSchedulesState.schedules.map { it.id }.filter { it != currentId }
-            val prewarmed = pickerState.currentSnapshot
-                ?.takeIf { pickerState.currentSnapshotScheduleId == currentId && !homeAdaptiveMetrics.isTabletLandscape }
-            val recordedNow = if (prewarmed == null && recordedScheduleId.get() == currentId) {
-                runCatching { screenGraphicsLayer.toImageBitmap().asAndroidBitmap() }.getOrNull()
-            } else null
-            val currentSnapshot = pickerPreviewBitmap(prewarmed
-                ?: recordedNow
-                ?: ScheduleSnapshotStore.load(context, currentId)
-                ?: ScheduleSnapshotStore.createEmptySchedulePlaceholder(
-                    context,
-                    windowContainerSize.width,
-                    windowContainerSize.height,
-                    if (state.config.followSystemDarkMode) systemDark else state.config.darkMode
-                ))
-            pickerState.currentSnapshot = currentSnapshot
-            pickerState.snapshots[currentId] = currentSnapshot
-            pickerState.currentSnapshotScheduleId = currentId
-            if (recordedNow != null) {
-                appScope.launch { ScheduleSnapshotStore.save(context, currentId, recordedNow) }
-            }
-            pickerState.enterProgress.snapTo(0f)
-            pickerState.chromeProgress.snapTo(0f)
-            pickerState.pageSpacingProgress.snapTo(0f)
-            pickerState.cornerProgress.snapTo(0f)
-            pickerState.realHomeRevealProgress.snapTo(0f)
-            pickerState.phase = CustomizeUiState.EnteringPicker
-            withFrameNanos { }
-            coroutineScope {
-                launch { pickerState.enterProgress.animateTo(1f, tween(450, easing = CubicBezierEasing(0.3f, 0.72f, 0.2f, 1f))) }
-                launch { pickerState.cornerProgress.animateTo(1f, tween(450, easing = CubicBezierEasing(0.3f, 0.72f, 0.2f, 1f))) }
-                launch {
-                    val titleDelayStart = withFrameNanos { it }
-                    var titleFrameTime: Long
-                    do {
-                        titleFrameTime = withFrameNanos { it }
-                    } while (titleFrameTime - titleDelayStart < 100_000_000L)
-                    pickerState.chromeProgress.animateTo(1f, tween(350))
-                }
-                launch { pickerState.pageSpacingProgress.animateTo(1f, tween(500)) }
-            }
-            if (generation != snapshotGeneration) return@launch
-            pickerState.phase = CustomizeUiState.Picker
-            hydratePersistedSnapshots(generation)
-        }
-    }
-
-    fun switchPickerSchedule(scheduleId: Int) {
-        if (pickerState.phase !is CustomizeUiState.Picker || scheduleId == pickerState.selectedScheduleId) return
-        snapshotJob?.cancel()
-        val generation = ++snapshotGeneration
-        pickerState.selectedScheduleId = scheduleId
-        pickerState.snapshots[scheduleId]?.let {
-            pickerState.currentSnapshot = it
-            pickerState.currentSnapshotScheduleId = scheduleId
-        }
-        snapshotJob = appScope.launch {
-            val requestedId = scheduleId
-            val cached = pickerState.snapshots[requestedId]
-                ?: ScheduleSnapshotStore.load(context, requestedId)
-            if (cached != null && generation == snapshotGeneration && pickerState.selectedScheduleId == requestedId) {
-                pickerState.snapshots[requestedId] = cached
-                pickerState.currentSnapshot = cached
-                pickerState.currentSnapshotScheduleId = requestedId
-            }
-            // Pager navigation is visual-only. Do not switch or recapture the hidden real
-            // homepage here; doing so rebuilt the entire schedule on every settled swipe and
-            // competed with the Pager animation for both main-thread and GPU time.
-            if (generation == snapshotGeneration && pickerState.selectedScheduleId == requestedId) {
-                hydratePersistedSnapshots(generation)
-            }
-        }
-    }
-
-    fun quickDraftFor(scheduleId: Int): QuickScheduleDraft {
-        val config = latestAllSchedulesState.value.allConfigs.firstOrNull { it.id == scheduleId }
-            ?: defaultConfig(scheduleId)
-        val totalWeeks = config.totalWeeks.coerceIn(1, 60)
-        val resolvedWeek = resolveScheduleCurrentWeek(
-            config,
-            totalWeeks,
-            config.currentWeek,
-            config.termStartDate,
-            config.autoCurrentWeek
-        )
-        return QuickScheduleDraft(
-            scheduleId = scheduleId,
-            totalWeeks = totalWeeks,
-            currentWeek = resolvedWeek,
-            autoCurrentWeek = config.autoCurrentWeek,
-            hideEmptyWeekends = config.hideEmptyWeekends,
-            termStartDate = config.termStartDate.orEmpty(),
-            showNonCurrentWeekCourses = config.showNonCurrentWeekCourses,
-            weekStartsOnSunday = config.weekStartsOnSunday
-        )
+    val latestActiveState = rememberUpdatedState(state)
+    val pickerViewport = rememberUpdatedState(HomePickerViewport(
+        homeAdaptiveMetrics.isTabletLandscape, windowContainerSize, density, homeSidebarState, systemDark
+    ))
+    val picker = remember(context, viewModel, pickerState, screenGraphicsLayer) {
+        HomeSchedulePicker(
+            context, appScope, viewModel, pickerState, pickerFrames, screenGraphicsLayer,
+            latestVisualState, latestWallpaperImages, latestAllSchedulesState, latestActiveState, pickerViewport
+        ) { showScheduleEntryPill = false }
     }
 
     LaunchedEffect(requestedScheduleWeekId, state.loaded, state.config.id, versionWelcomeVisible) {
@@ -1704,12 +1489,7 @@ fun CourseScheduleAppUi(
         detailCaptureRecordCleanFrame = false
         detailPopupCaptureActive = false
         pendingPickerEditorScheduleId = null
-        previewScheduleId = null
-        if (pickerState.overlayVisible) {
-            snapshotJob?.cancel()
-            ++snapshotGeneration
-            pickerState.reset()
-        }
+        picker.reset()
         homeMode = HomeMode.Week
         screen = Screen.Home
         viewModel.refreshNotificationsAfterSave()
@@ -1728,8 +1508,7 @@ fun CourseScheduleAppUi(
                  homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle
         }.first { it }
         homeAssistant.reset()
-        previewScheduleId = null
-        if (pickerState.overlayVisible) pickerState.reset()
+        picker.reset()
         screen = Screen.Home
         homeMode = HomeMode.Week
         importHomeReveal.snapTo(0f)
@@ -1744,85 +1523,10 @@ fun CourseScheduleAppUi(
         // Open setup only after the root preview has really gone and live data is ready.
         importHandoff.complete()
         quickScheduleReturnToManager = false
-        quickScheduleDraft = quickDraftFor(scheduleId)
+        quickScheduleDraft = picker.quickDraftFor(scheduleId)
         imports.pendingSetupId = null
     }
 
-    fun exitPicker(
-        apply: Boolean,
-        targetOverride: Int? = null,
-        commitTarget: Boolean = apply,
-        crossfadeToTarget: Boolean = !apply,
-        onFinished: (() -> Unit)? = null
-    ) {
-        if (pickerState.interactionsLocked) return
-        snapshotJob?.cancel()
-        ++snapshotGeneration
-        val targetId = targetOverride
-            ?: if (apply) pickerState.selectedScheduleId ?: state.config.id else state.config.id
-        appScope.launch {
-            // Always start from exactly what the centered card is currently showing, even when
-            // Cancel is returning to a different, previously-applied schedule.
-            val centeredId = pickerState.selectedScheduleId
-            val cachedCardSnapshot = centeredId?.let { id ->
-                pickerState.currentSnapshot
-                    ?.takeIf { pickerState.currentSnapshotScheduleId == id }
-                    ?: pickerState.snapshots[id]
-            }
-            pickerState.phase = if (commitTarget) CustomizeUiState.Applying else CustomizeUiState.ExitingPicker
-            pickerState.preparingExit = true
-            val cancelTargetSnapshot = if (crossfadeToTarget) {
-                pickerState.snapshots[targetId] ?: ScheduleSnapshotStore.load(context, targetId)
-            } else {
-                null
-            }
-            // Prepare the actual live destination, but do not turn it into the second visual
-            // layer. The cached centered card will later fade away to reveal this real home.
-            awaitRenderedSchedule(targetId)
-            pickerState.currentSnapshot = cachedCardSnapshot ?: pickerState.currentSnapshot
-            // Cancel visually dissolves the original/applied schedule's persisted card directly
-            // over the currently centered card while it grows. Apply continues to enlarge the
-            // selected card and hands it directly to the live destination.
-            pickerState.transitionFromSnapshot = cancelTargetSnapshot?.let(::pickerPreviewBitmap)
-            pickerState.snapshotCoverBitmap = null
-            if (commitTarget) {
-                val activationFinished = kotlinx.coroutines.CompletableDeferred<Unit>()
-                viewModel.activateSchedule(targetId) { activationFinished.complete(Unit) }
-                activationFinished.await()
-                withTimeoutOrNull(1_200L) {
-                    snapshotFlow { latestVisualState.value.config.id }.first { it == targetId }
-                }
-            }
-            // Force the fully loaded destination through two additional draw/vsync boundaries.
-            // The loading indicator remains visible throughout this preparation window.
-            captureRenderToken += 1
-            withFrameNanos { }
-            withFrameNanos { }
-            pickerState.preparingExit = false
-            coroutineScope {
-                launch { pickerState.enterProgress.animateTo(0f, tween(420, easing = CubicBezierEasing(0.3f, 0.72f, 0.2f, 1f))) }
-                launch { pickerState.chromeProgress.animateTo(0f, tween(220)) }
-                launch { pickerState.pageSpacingProgress.animateTo(0f, tween(320)) }
-            }
-            // Geometry is now fully screen-sized. Only now flatten the corner radius so no
-            // square card edge can be exposed while the card is still floating over the home.
-            pickerState.cornerProgress.animateTo(0f, tween(90))
-            // The cached card is now fully screen-sized and square. Reveal the already-rendered
-            // real home underneath instead of crossfading to another bitmap.
-            pickerState.realHomeRevealProgress.animateTo(1f, tween(250))
-            val handoffHoldStart = withFrameNanos { it }
-            var handoffFrame: Long
-            do {
-                handoffFrame = withFrameNanos { it }
-            } while (handoffFrame - handoffHoldStart < 64_000_000L)
-            val temporaryToDelete = pickerState.temporaryIds.filter { !commitTarget || it != targetId }
-            previewScheduleId = null
-            pickerState.reset()
-            temporaryToDelete.forEach(viewModel::deleteSchedule)
-            withFrameNanos { }
-            onFinished?.invoke()
-        }
-    }
 
     val latestPickerBackAction by rememberUpdatedState(newValue = {
         if (pickerState.phase is CustomizeUiState.Picker) {
@@ -1831,7 +1535,7 @@ fun CourseScheduleAppUi(
                 pickerState.deleteReveal = 0f
             } else {
                 // System Back is deliberately identical to the visible Cancel action.
-                exitPicker(apply = false)
+                picker.exitPicker(apply = false)
             }
         }
     })
@@ -1862,20 +1566,7 @@ fun CourseScheduleAppUi(
             viewModel.refreshNotifications()
             pendingPickerEditorScheduleId?.let { scheduleId ->
                 pendingPickerEditorScheduleId = null
-                val generation = ++snapshotGeneration
-                appScope.launch {
-                    pickerState.phase = CustomizeUiState.ExitingEditor
-                    val snap = captureRenderedSchedule(scheduleId)
-                    if (generation == snapshotGeneration && pickerState.selectedScheduleId == scheduleId) {
-                        if (snap != null) {
-                            pickerState.snapshots[scheduleId] = snap
-                            pickerState.currentSnapshot = snap
-                            pickerState.currentSnapshotScheduleId = scheduleId
-                        }
-                        pickerState.phase = CustomizeUiState.Picker
-                        hydratePersistedSnapshots(generation)
-                    }
-                }
+                picker.refreshAfterEdit(scheduleId)
             }
         }
     )
@@ -2337,7 +2028,7 @@ fun CourseScheduleAppUi(
                         // A fresh, local sheet host is a sibling of every page producer.
                         QuickScheduleSettingsSheets(
                             draft = quickScheduleDraft,
-                            savedDraft = quickScheduleDraft?.let { quickDraftFor(it.scheduleId) },
+                            savedDraft = quickScheduleDraft?.let { picker.quickDraftFor(it.scheduleId) },
                             config = state.config,
                             // The home/chrome producers are siblings below the sheet, so this remains a real
                             // liquid backdrop without ever recording the dialog that consumes it. In particular,
@@ -2353,7 +2044,7 @@ fun CourseScheduleAppUi(
                                 if (quickScheduleReturnToManager && !pickerState.overlayVisible) {
                                     quickScheduleReturnToManager = false
                                     pickerState.phase = CustomizeUiState.Home
-                                    enterCustomizePage()
+                                    picker.enterCustomizePage()
                                 }
                             },
                             onSave = { draft, onSaved ->
@@ -3002,7 +2693,7 @@ fun CourseScheduleAppUi(
                                     onSwipeWeek = { delta -> homeDisplayWeek = (homeDisplayWeek + delta).coerceIn(1, visualState.config.totalWeeks.coerceAtLeast(1)) },
                                     onWeekHeaderPreview = { homeWeekHeaderPreview.value = it },
                                     onWeekJumpSettled = { settledWeek ->
-                                        if (settledWeek == homeDisplayWeek) captureRenderToken++
+                                        if (settledWeek == homeDisplayWeek) pickerFrames.captureRenderToken++
                                     },
                                     onSwipeDay = { delta ->
                                         val requested = homeDisplayDate.plusDays(delta.toLong())
@@ -3042,11 +2733,11 @@ fun CourseScheduleAppUi(
                                             homeAnchoredOverlayRequest = null
                                             if (homeAdaptiveMetrics.isLargeScreen) {
                                                 homeSidebarState.collapseOverlay()
-                                                enterCustomizePage()
+                                                picker.enterCustomizePage()
                                             } else {
                                                 pickerState.phase = CustomizeUiState.ShowingEntryButton
                                                 showScheduleEntryPill = true
-                                                prewarmCurrentScheduleSnapshot()
+                                                picker.prewarmCurrentScheduleSnapshot()
                                             }
                                         }
                                     }
@@ -3134,8 +2825,7 @@ fun CourseScheduleAppUi(
                 }
                 }
             if (screen !is Screen.Home) {
-                showScheduleEntryPill = false
-                if (pickerState.phase is CustomizeUiState.ShowingEntryButton) pickerState.phase = CustomizeUiState.Home
+                picker.dismissEntry()
             }
         }
         }
@@ -3183,23 +2873,8 @@ fun CourseScheduleAppUi(
                     .align(Alignment.BottomStart)
                     .zIndex(89f)
                     .homeCountdownShockwave(0.85f),
-                onClick = ::enterCustomizePage,
-                onDismiss = {
-                    entryPrewarmJob?.cancel()
-                    showScheduleEntryPill = false
-                    if (pickerState.phase is CustomizeUiState.ShowingEntryButton) {
-                        pickerState.phase = CustomizeUiState.Home
-                    }
-                }
-            )
-        }
-
-        pickerState.snapshotCoverBitmap?.let { cover ->
-            Image(
-                bitmap = cover.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize().zIndex(90f)
+                onClick = picker::enterCustomizePage,
+                onDismiss = picker::dismissEntry
             )
         }
 
@@ -3211,124 +2886,37 @@ fun CourseScheduleAppUi(
             contentStartInset = homeSidebarState.targetContentInset,
             contentEndInset = homeSidebarState.endInset,
             contentTopInset = homeSidebarState.targetContentTopInset,
-            onPageSelected = ::switchPickerSchedule,
-            onApply = { exitPicker(apply = true) },
-            onClose = { exitPicker(apply = false) },
+            onPageSelected = picker::switchPickerSchedule,
+            onApply = { picker.exitPicker(apply = true) },
+            onClose = { picker.exitPicker(apply = false) },
             onBack = { centeredId ->
-                exitPicker(apply = false)
+                picker.exitPicker(apply = false)
             },
             onCreate = {
-                if (pickerState.phase is CustomizeUiState.Picker) {
-                    snapshotJob?.cancel()
-                    pickerState.phase = CustomizeUiState.CreatingCombination
-                    viewModel.createSchedule(activate = false) { newId ->
-                        appScope.launch {
-                            snapshotFlow {
-                                val latest = latestAllSchedulesState.value
-                                latest.schedules.any { it.id == newId } &&
-                                    latest.allConfigs.any { it.id == newId } &&
-                                    latest.allPeriods.any { it.scheduleId == newId }
-                            }.first { it }
-                            pickerState.temporaryIds += newId
-                            // Keep the currently centered card as the transition source. The new
-                            // schedule is rendered underneath and revealed by the same crossfade
-                            // hand-off used by Cancel, so no fake card or Pager insertion is needed.
-                            pickerState.phase = CustomizeUiState.Picker
-                            exitPicker(
-                                apply = true,
-                                targetOverride = newId,
-                                commitTarget = true,
-                                crossfadeToTarget = true,
-                                onFinished = {
-                                    quickScheduleReturnToManager = true
-                                    quickScheduleDraft = quickDraftFor(newId)
-                                }
-                            )
-                        }
-                    }
+                picker.create { newId ->
+                    quickScheduleReturnToManager = true
+                    quickScheduleDraft = picker.quickDraftFor(newId)
                 }
             },
             onShare = { scheduleId, shareType ->
-                val profile = allSchedulesState.schedules.firstOrNull { it.id == scheduleId }
-                val config = allSchedulesState.allConfigs.firstOrNull { it.id == scheduleId } ?: defaultConfig(scheduleId)
-                val periods = allSchedulesState.allPeriods.filter { it.scheduleId == scheduleId }.ifEmpty { defaultPeriods(scheduleId) }
-                val courses = allSchedulesState.allCourses.filter { it.scheduleId == scheduleId }
-                val scheduleName = profile?.name ?: "课表"
-                when (shareType) {
-                    ScheduleShareType.SHORT_CODE -> appScope.launch {
-                        Toast.makeText(context, "正在生成短口令…", Toast.LENGTH_SHORT).show()
-                        runCatching {
-                            withContext(Dispatchers.IO) {
-                                val payload = CloudShortCode.buildPayload(
-                                    config, periods, courses, allSchedulesState.timetableCatalog
-                                )
-                                CloudShortCode.create(payload)
-                            }
-                        }.onSuccess { created ->
-                            shareScheduleShortCode(context, scheduleName, created.code)
-                        }.onFailure {
-                            Toast.makeText(context, it.message ?: "短口令生成失败", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    ScheduleShareType.JSON -> appScope.launch {
-                        runCatching {
-                            withContext(Dispatchers.IO) {
-                                ScheduleJsonShare.writeShareFile(
-                                    context = context,
-                                    scheduleName = scheduleName,
-                                    config = config,
-                                    periods = periods,
-                                    courses = courses,
-                                    catalog = allSchedulesState.timetableCatalog
-                                )
-                            }
-                        }.onSuccess { shareScheduleJson(context, scheduleName, it) }
-                            .onFailure { Toast.makeText(context, it.message ?: "JSON 文件生成失败", Toast.LENGTH_SHORT).show() }
-                    }
-                    ScheduleShareType.ICS -> appScope.launch {
-                        runCatching {
-                            withContext(Dispatchers.IO) {
-                                IcsScheduleCodec.writeShareFile(context, scheduleName, config, periods, courses, allSchedulesState.timetableCatalog)
-                            }
-                        }.onSuccess { shareScheduleIcs(context, scheduleName, it) }
-                            .onFailure { Toast.makeText(context, it.message ?: "ICS 文件生成失败", Toast.LENGTH_SHORT).show() }
-                    }
-                }
+                val snapshot = allSchedulesState
+                val source = ScheduleShareSource(
+                    snapshot.schedules.firstOrNull { it.id == scheduleId }?.name ?: "课表",
+                    snapshot.allConfigs.firstOrNull { it.id == scheduleId } ?: defaultConfig(scheduleId),
+                    snapshot.allPeriods.filter { it.scheduleId == scheduleId }.ifEmpty { defaultPeriods(scheduleId) },
+                    snapshot.allCourses.filter { it.scheduleId == scheduleId },
+                    snapshot.timetableCatalog
+                )
+                appScope.launch { source.share(context, shareType) }
             },
             onCustomize = { scheduleId ->
                 if (pickerState.phase is CustomizeUiState.Picker) {
                     quickScheduleReturnToManager = false
-                    quickScheduleDraft = quickDraftFor(scheduleId)
+                    quickScheduleDraft = picker.quickDraftFor(scheduleId)
                 }
             },
             onRename = viewModel::renameSchedule,
-            onDeleteRequest = { scheduleId ->
-                if (pickerState.phase is CustomizeUiState.Picker && pickerState.orderIds.size > 1) {
-                    snapshotJob?.cancel()
-                    pickerState.phase = CustomizeUiState.DeletingCombination
-                    appScope.launch {
-                        val animation = Animatable(0f)
-                        animation.animateTo(1f, tween(280)) {
-                            pickerState.deleteScale = 1f - value * 0.4f
-                            pickerState.deleteAlpha = 1f - value
-                        }
-                        val deletedIndex = pickerState.orderIds.indexOf(scheduleId)
-                        pickerState.orderIds.remove(scheduleId)
-                        pickerState.temporaryIds.remove(scheduleId)
-                        pickerState.snapshots.remove(scheduleId)
-                        appScope.launch { ScheduleSnapshotStore.delete(context, scheduleId) }
-                        viewModel.deleteSchedule(scheduleId)
-                        val nextId = pickerState.orderIds.getOrNull(deletedIndex.coerceAtMost(pickerState.orderIds.lastIndex))
-                            ?: pickerState.orderIds.firstOrNull()
-                        pickerState.deletingScheduleId = null
-                        pickerState.deleteReveal = 0f
-                        pickerState.deleteScale = 1f
-                        pickerState.deleteAlpha = 1f
-                        pickerState.phase = CustomizeUiState.Picker
-                        nextId?.let(::switchPickerSchedule)
-                    }
-                }
-            },
+            onDeleteRequest = picker::delete,
             // Capture the complete manager (cards, title, indicators and actions) in a producer
             // that does not contain the later quick-settings sheet consumer.
             modifier = Modifier.glassBackdropProducer(pickerSceneBackdrop)
@@ -3563,7 +3151,7 @@ fun CourseScheduleAppUi(
 
     fun runSidebarAction(action: () -> Unit) {
         if (pickerState.phase is CustomizeUiState.Picker) {
-            exitPicker(apply = false, onFinished = { requestSettingsExit(action) })
+            picker.exitPicker(apply = false, onFinished = { requestSettingsExit(action) })
         } else if (!pickerState.overlayVisible) {
             requestSettingsExit(action)
         }
@@ -3617,7 +3205,7 @@ fun CourseScheduleAppUi(
                             withFrameNanos { }
                             snapshotFlow { rootPageMotion.moving }.first { !it }
                             withFrameNanos { }
-                            if (screen is Screen.Home) enterCustomizePage()
+                            if (screen is Screen.Home) picker.enterCustomizePage()
                         }
                     }
                     HomeSidebarDestination.EduImport -> { sidebarPage = destination; screen = Screen.Config }
@@ -3631,7 +3219,7 @@ fun CourseScheduleAppUi(
             homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle) {
             pendingQuickScheduleSettings = false
             quickScheduleReturnToManager = false
-            quickScheduleDraft = quickDraftFor(state.config.id)
+            quickScheduleDraft = picker.quickDraftFor(state.config.id)
         }
     }
     LaunchedEffect(
@@ -3648,8 +3236,8 @@ fun CourseScheduleAppUi(
             // entry pill: open the in-app multi-schedule customization page directly.
             pickerState.phase = CustomizeUiState.ShowingEntryButton
             showScheduleEntryPill = true
-            prewarmCurrentScheduleSnapshot()
-            enterCustomizePage()
+            picker.prewarmCurrentScheduleSnapshot()
+            picker.enterCustomizePage()
         }
     }
 
