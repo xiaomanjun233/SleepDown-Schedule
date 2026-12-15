@@ -8,6 +8,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
 
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
@@ -321,6 +322,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedule
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitState
+import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
@@ -3706,17 +3708,23 @@ fun CourseScheduleAppUi(
         }
         }
 
+        fun openReleasePage(url: String) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "未找到可打开此链接的浏览器", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         if (prompts.allowLocalPrompts) AppUpdateDialogHost(
             session = automaticUpdates,
             backdrop = chromeBackdrop,
             config = state.config,
             onRetry = { automaticUpdates.checkForUpdate(markDailyCheck = false) },
-            onOpenRelease = { release ->
-                context.startActivity(Intent(Intent.ACTION_VIEW, release.releaseUrl.toUri()))
-            },
+            onOpenRelease = { release -> openReleasePage(release.releaseUrl) },
             onOpenBackup = {
                 automaticUpdates.dismiss()
-                screen = Screen.Config
+                openReleasePage(SleepDownReleasesUrl)
             }
         )
 
