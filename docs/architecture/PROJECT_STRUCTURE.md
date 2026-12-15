@@ -202,8 +202,8 @@ com/xiaomanjun/sleepdownschedule/
 
 | 查找目标 | 主要入口 | 需要一起核对的关系 |
 | --- | --- | --- |
-| [页面与日期](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/page/) | `HomeSceneLayers`、`HomePageScaffold`、`HomeSceneFrame`、`HomeCalendar`、`HomeDialogState` | 原生 Dock 随页面以全尺寸录制。日期、周数和表头预览分别保留。页面帧键由这里组织，关闭中的弹窗保留本次内容。 |
-| [导航与导入](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/) | `HomePaneNavigation`、`HomeSecondaryPane`、`HomeImportSubmission` | 只有前台分栏能拦截退出。导入交接与课表切换各自管理状态。 |
+| [页面与日期](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/page/) | `HomeSceneLayers`、`HomePageScaffold`、`HomeSceneFrame`、`HomeCalendar`、`HomeDialogState`、`HomeImportReveal` | 原生 Dock 随页面以全尺寸录制。日期、周数和表头预览分别保留。页面帧键由这里组织，关闭中的弹窗保留本次内容。 |
+| [导航与导入](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/) | `HomeTabNavigation`、`HomeSidebarHost`、`HomePaneNavigation`、`HomeSecondaryPane`、`HomeImportRoute`、`HomeImportSubmission` | 底栏和侧栏共用日周切换规则。侧栏先取消课表预览，再由前台分栏处理退出请求。小屏打开导入 Activity，大屏复用分栏表单。 |
 | [外观与个性化](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/) | `HomeAppearance`、`HomeWallpaperLayers`、`HomeCourseSampling`、`HomeCourseColors`、`HomeTopBarLayers`、`HomeDock`、`HomePersonalization` | 文字取色使用可见裁切区域。壁纸显示亮度独立于玻璃采样。无界星期行绘于渐变和顶栏之上。滑杆预览期间实时绘制页面。 |
 | [菜单与跨窗口交接](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/menu/) | `HomeMenuState`、`HomeMenuActions`、`HomeMenuRequests`、`HomeMenuLayers`、`HomeMenuDestination` | 区分菜单自身回弹与目标 Activity 接管的返回。跳周、课表设置、多课表管理等到菜单完全收起再打开。 |
 | [课程弹层](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/course/) | `HomeCourseEditing`、`HomeCoursePopups`、`HomeCourseEditors`、`HomeCourseEditConfirmation` | 停补课编辑定位到原课程。Miuix 弹层与页面是同级节点。编辑表单在选择保存范围和退出动画期间保留。 |
@@ -212,13 +212,19 @@ com/xiaomanjun/sleepdownschedule/
 
 `schedule` 读取 `scene` 提供的帧状态，`scene` 无需引用课表选择器。架构检查会检测首页子目录之间的循环引用。历史拆分与恢复点见[视觉拆分记录](../reports/2026-12-15-home-visuals.md)和[首页状态与目录整理](../reports/2026-12-15-home-state.md)。
 
+沿用户操作查找跨目录的逻辑时，可以从这三条路径入手。
+
+- **从导入返回首页**时，界面要等新课表就绪。外部日历由 `SharedCalendarEffect` 接收。`HomeImportRoute` 负责入口与底栏转场锚点，`HomeImportSubmission` 负责提交、重试和脚本提示。`HomeImportReveal` 等预览和菜单退出后释放旧课表，确认新课表已渲染才开始动画，结束后打开快速设置。
+- **打开助手**时，周视图和提醒卡共用 [HomeAssistantState](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/HomeAssistantState.kt) 的下拉手势和触觉反馈。日视图的 [DayAssistantPager](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/day/DayScheduleScreen.kt) 在用户滑动日期时让助手等待页面停稳。
+- **助手连续操作**时，[AgentPlanSequence](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/agent/AgentPlanSequence.kt) 合并相邻的课程和设置写入。切换课表、打开页面各自单独执行，前一步成功且验证通过才继续。单批保留执行器返回的撤销操作，多批合并结果时清除撤销。[HomeAgentActions](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/HomeAgentActions.kt) 将每批操作交给对应的 ViewModel 或页面入口。
+
 ## 有意保留的聚合文件
 
 文件长度用于触发职责审查，不直接决定拆分。以下边界继续保持内聚：
 
 | 文件组 | 保持聚合的原因 |
 | --- | --- |
-| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、共享状态与跨功能回调。首页绘制与弹层见上表。启动提示和调休回调归 `HomeLaunchPrompts`。外部日历接收、导入提交、重试与脚本提示归 `HomeImportSubmission.kt`，课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
+| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、共享状态与跨功能回调。首页绘制与弹层见上表。启动提示和调休回调归 `HomeLaunchPrompts`。课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
 | `app/ui/home/navigation/HomePaneNavigation.kt`、`HomeSecondaryPane.kt` | 前者根据当前前台页面分发退出请求，后者在原有转场内装配课程管理、统一导入与设置。大屏设置内部和首页共用 `feature/settings/TabletSettingsExitState`，保存与放弃由对应编辑器决定。横屏课程编辑器等根页面完全隐藏后再释放，列表位置和课程选择单独保留。 |
 | `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态，保持这些状态及私有辅助函数在一起。周视图页面、卡片文字、卡片绘制与布局计算已分开。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
