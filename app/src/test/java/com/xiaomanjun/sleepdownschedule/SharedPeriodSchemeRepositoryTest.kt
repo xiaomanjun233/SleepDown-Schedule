@@ -67,6 +67,18 @@ class SharedPeriodSchemeRepositoryTest {
     }
 
     @Test
+    fun delayedSettingsCannotWriteToAnotherScheduleAfterSwitch() = runBlocking {
+        val first = repository.activeSnapshot()
+        repository.activateSchedule(2)
+        val second = repository.activeSnapshot()
+
+        rejected { repository.saveConfig(first.config.copy(totalWeeks = 24), first.periods) }
+        assertEquals(first.config, repository.scheduleSnapshot(1).config)
+        assertEquals(second.config, repository.activeSnapshot().config)
+        assertEquals(second.periods, repository.activeSnapshot().periods)
+    }
+
+    @Test
     fun flowAndSnapshotReadTheSameActiveScheduleWithoutMixingNamedQueries() = runBlocking {
         repository.addCourse(course(1, listOf(1)))
         repository.activateSchedule(2)

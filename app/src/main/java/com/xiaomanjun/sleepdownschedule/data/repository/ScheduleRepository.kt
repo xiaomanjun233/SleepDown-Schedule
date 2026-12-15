@@ -298,9 +298,9 @@ class ScheduleRepository(private val database: AppDatabase) {
         reviewId: String,
     ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId)
 
-    suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) {
-        val scheduleId = queries.activeScheduleId()
-        saveConfigForSchedule(scheduleId, config, periods)
+    suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) = database.withTransaction {
+        require(queries.activeScheduleId() == config.id) { "当前课表已切换，请重新打开设置" }
+        saveConfigForSchedule(config.id, config, periods)
     }
 
     suspend fun saveScheduleAdjustments(scheduleId: Int, original: String, updated: String) = database.withTransaction {
