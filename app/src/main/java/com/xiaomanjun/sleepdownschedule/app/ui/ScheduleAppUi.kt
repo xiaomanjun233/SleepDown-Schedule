@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
-import androidx.core.os.trace
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.effect.CouiIdleWindowShaderWarmup
 import com.xiaomanjun.sleepdownschedule.CourseEntity
@@ -69,8 +68,10 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCourseEditing
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCourseEditors
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeCoursePopups
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeDialogState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeDock
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeGlassCoordinates
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuLayers
@@ -130,9 +131,7 @@ import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.domain.course.conflictWeeksForAddedCourses
-import com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.previewCourseEdits
-import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantHost
@@ -145,10 +144,7 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.assistantPullGesture
 import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayRequest
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSessions
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
@@ -172,14 +168,12 @@ import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarContentInset
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalDurationMillis
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalMotion
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayKind
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseRemoval
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseShortcuts
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapController
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizePanel
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
@@ -187,7 +181,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
 import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
@@ -305,121 +298,35 @@ fun CourseScheduleAppUi(
             animate = !rootPageMotion.landscape || !rootPageMotion.moving)
     }
     val rootPageStateHolder = rememberSaveableStateHolder()
-    var homeDialog by remember { mutableStateOf<HomeDialog?>(null) }
+    val dialogs = remember { HomeDialogState() }
     val aiHistorySelection by AiEduImportProgressSession.historySelection.collectAsStateWithLifecycle()
     val aiFinalImportRequest by AiEduImportProgressSession.finalImportRequest.collectAsStateWithLifecycle()
     LaunchedEffect(aiHistorySelection) {
         aiHistorySelection?.let { restored ->
-            homeDialog = HomeDialog.ConfirmImport(restored, returnToImport = true)
+            dialogs.request = HomeDialog.ConfirmImport(restored, returnToImport = true)
             AiEduImportProgressSession.consumeHistoryDraft()
         }
     }
-    var renderedHomeDialog by remember { mutableStateOf<HomeDialog?>(null) }
-    var homeDialogVisible by remember { mutableStateOf(false) }
     val appScope = rememberCoroutineScope()
     val homeAssistant = remember(appScope) { HomeAssistantState(appScope) }
     val assistantHaptic = LocalHapticFeedback.current
     var assistantHapticSent by remember { mutableStateOf(false) }
 
-    val courseEditorSessionRegistry = remember { CourseEditorSessions() }
-    val courseEditorSessions = courseEditorSessionRegistry.sessions
-    val activeCourseEditorSession = courseEditorSessionRegistry.active
-    var courseEditorRequest by activeCourseEditorSession::request
-    var pendingCourseGroupDelete by remember { mutableStateOf<List<CourseEntity>>(emptyList()) }
+    val editing = remember(appScope) { HomeCourseEditing(appScope) }
+    val courseEditorSessions = editing.registry.sessions
+    val activeCourseEditorSession = editing.registry.active
+    val courseEditorRequest = activeCourseEditorSession.request
     val courseEditorRenderedCourseId = activeCourseEditorSession.renderedCourseId
     val courseEditorMotionState = activeCourseEditorSession.motion
-    val courseEditorFlightRegistry = remember { CourseEditorFlightRegistry() }
     val homeMoreButtonReturnLayer = rememberGraphicsLayer()
     val courseEditorOverlayPhase = courseEditorMotionState.phase
-    fun openCourseEditor(
-        course: CourseEntity,
-        targetWeek: Int?,
-        sourceBounds: Rect?,
-        copyDraft: CourseEntity? = null,
-        contextMessage: String? = null,
-        sourceAdjustmentLabel: String? = null,
-        sourceHandoff: CourseEditorSourceHandoff? = null,
-        creating: Boolean = false
-    ): Boolean {
-        if (!courseEditorFlightRegistry.tapGate.allowed) return false
-        if (courseEditorSessionRegistry.consumeActiveTap(course.id)) return false
-        val session = courseEditorSessionRegistry.select(course.id, copyDraft) ?: return false
-        if (session.request != null) return false
-        val clickedSource = courseEditorFlightRegistry.consumeSource(sourceBounds)
-        val sourceIsDayCard = clickedSource?.dayAppearance != null ||
-            (clickedSource == null && homeMode != HomeMode.Week && sourceBounds != null)
-        val sourceGrid = if (sourceIsDayCard) null else targetWeek?.let(courseEditorFlightRegistry::grid)
-        courseEditorFlightRegistry.frozen = true
-        val nextRequest = CourseEditorOverlayRequest(
-            course = course,
-            targetWeek = targetWeek,
-            sourceBoundsInRoot = clickedSource?.bounds ?: sourceBounds,
-            sourceClipBoundsInRoot = clickedSource?.visibleBounds,
-            sourceDayAppearance = clickedSource?.dayAppearance,
-            sourceWeekAppearance = clickedSource?.weekAppearance,
-            sourceIsDayCard = sourceIsDayCard,
-            copyDraft = copyDraft,
-            sourceGrid = sourceGrid,
-            contextMessage = contextMessage,
-            sourceAdjustmentLabel = sourceAdjustmentLabel,
-            sourceHandoff = sourceHandoff,
-            creating = creating
-        )
-        session.retainedRequest = nextRequest
-        // Real-time material and content own the flight; no asynchronous PixelCopy placeholder.
-        trace("SleepDown Editor.open") { session.request = nextRequest }
-        return true
-    }
-    fun openAdjustedCourseEditor(
-        courseId: Long,
-        date: LocalDate,
-        sourceBounds: Rect?,
-        sourceHandoff: CourseEditorSourceHandoff? = null
-    ): Boolean {
-        val original = state.courses.firstOrNull { it.id == courseId } ?: return false
-        val adjustment = scheduleAdjustmentForDate(state.config, date)
-        val originalDate = adjustment?.sourceDate?.let(LocalDate::parse) ?: date
-        val originalWeek = adjustedTeachingWeekForDate(state.config, originalDate) ?: return false
-        val message = if (adjustment?.sourceDate != null) {
-            "$date 补 $originalDate（第 $originalWeek 周）的课。这里编辑原课程，修改也会同步到对应补课安排。"
-        } else if (adjustment != null) {
-            "$date 已停课。这里编辑保留的原课程；当天是否上课由调休安排决定。"
-        } else null
-        return openCourseEditor(original, originalWeek, sourceBounds, contextMessage = message,
-            sourceAdjustmentLabel = adjustment?.let { if (it.sourceDate == null) "停" else "补" },
-            sourceHandoff = sourceHandoff)
-    }
-    val courseOverlapPreview = remember(appScope) { ScheduleOverlapController(appScope) }
-    fun closeCourseEditor() {
-        courseEditorSessionRegistry.active.request = null
-        if (courseEditorSessionRegistry.active.motion.phase == CourseEditorOverlayPhase.Idle)
-            courseEditorSessionRegistry.active.retainedRequest = null
-        courseOverlapPreview.closeEditor()
-    }
-    // Both the overlap preview and the full editor must keep their form mounted
-    // while the user chooses between a single week and the entire course.
+    val courseOverlapPreview = editing.overlap
     fun requestCourseEditScope(originals: List<CourseEntity>, editedCourses: List<CourseEntity>, targetWeek: Int?) {
-        homeDialog = HomeDialog.ApplyCourseEdit(
-            original = originals.first(),
-            edited = editedCourses.first(),
-            targetWeek = targetWeek ?: effectiveCurrentWeek(state.config),
-            originals = originals,
-            editedCourses = editedCourses
-        )
+        dialogs.edit(originals, editedCourses, targetWeek ?: effectiveCurrentWeek(state.config))
     }
 
     fun requestCourseDeleteScope(courses: List<CourseEntity>, targetWeek: Int?) {
-        pendingCourseGroupDelete = courses.takeIf { it.size > 1 }.orEmpty()
-        homeDialog = HomeDialog.ApplyCourseDelete(
-            courses.first(),
-            targetWeek ?: effectiveCurrentWeek(state.config)
-        )
-    }
-
-    fun dismissHomeDialog() {
-        homeDialogVisible = false
-        homeDialog = null
-        pendingCourseGroupDelete = emptyList()
+        dialogs.delete(courses, targetWeek ?: effectiveCurrentWeek(state.config))
     }
     var courseRemoval by remember { mutableStateOf<CourseRemovalMotion?>(null) }
     fun deleteHomeCourses(courses: List<CourseEntity>, week: Int?) {
@@ -428,23 +335,14 @@ fun CourseScheduleAppUi(
         val onFailure = { if (courseRemoval === removal) courseRemoval = null }
         if (week == null) viewModel.deleteCourses(courses, onFailure)
         else viewModel.deleteCoursesSingleWeek(courses, week, onFailure)
-        dismissHomeDialog()
-        closeCourseEditor()
+        dialogs.dismiss()
+        editing.close()
     }
     LaunchedEffect(screen, homeMode, state.config.id) { courseRemoval = null }
-    LaunchedEffect(homeDialog) {
-        if (homeDialog != null) {
-            renderedHomeDialog = homeDialog
-            homeDialogVisible = true
-        } else if (renderedHomeDialog != null) {
-            homeDialogVisible = false
-            delay(320)
-            renderedHomeDialog = null
-        }
-    }
+    dialogs.RetainDuringExit()
     val menu = rememberHomeMenuState()
-    val courseShortcuts = remember(appScope) { CourseShortcutController(appScope) }
-    val weekCourseAddition = remember { WeekCourseAddition() }
+    val courseShortcuts = editing.shortcuts
+    val weekCourseAddition = editing.addition
     val latestCopyState = rememberUpdatedState(state)
     val courseCopy = remember(appScope, viewModel) {
         CourseCopyController(
@@ -515,7 +413,7 @@ fun CourseScheduleAppUi(
         else retainedVisualState.copy(courses = removal.retainIn(retainedVisualState.courses))
     }
     val removalReady = removal != null && removal.appliedTo(state.courses) &&
-        !homeBackgroundFreezeActive && renderedHomeDialog == null && editingCourseId == null
+        !homeBackgroundFreezeActive && dialogs.rendered == null && editingCourseId == null
     LaunchedEffect(removal, removalReady) {
         if (removal != null && removalReady) {
             removal.progress.animateTo(1f, tween(CourseRemovalDurationMillis, easing = LinearEasing))
@@ -612,7 +510,7 @@ fun CourseScheduleAppUi(
         panes.onBack { context.findActivity()?.finish() }
     }
     val imports = remember(context, viewModel, importHandoff) {
-        HomeImportSubmission(context, viewModel, importHandoff) { homeDialog = it }
+        HomeImportSubmission(context, viewModel, importHandoff) { dialogs.request = it }
     }
     LaunchedEffect(aiFinalImportRequest) {
         aiFinalImportRequest?.let { imports.accept(it, visualState, state) }
@@ -630,7 +528,7 @@ fun CourseScheduleAppUi(
     ) { uri ->
         menu.pending = null
         menu.request = null
-        openSharedCalendar(context, uri, state.config, { homeDialog = it }) {
+        openSharedCalendar(context, uri, state.config, { dialogs.request = it }) {
             openUnifiedImportPage(files = listOf(uri))
         }
     }
@@ -666,13 +564,13 @@ fun CourseScheduleAppUi(
         viewModel.saveScheduleAdjustments(id, original, updated)
     }
     val prompts = rememberHomeLaunchPrompts(
-        state, versionWelcomeVisible, screen, homeDialogVisible, automaticUpdates.dialog,
+        state, versionWelcomeVisible, screen, dialogs.visible, automaticUpdates.dialog,
         courseEditorRequest, openScheduleAdjustments
     )
     val glassQuality = animatedGlassQuality(startupPhase)
     val startupAnimation = trackHomeScene(
         scene.state, startupPhase, screen, homeMode, activeHomeAnchoredOverlay,
-        menu.motion, personalizationSession.sliderKey, courseEditorOverlayPhase, homeDialogVisible
+        menu.motion, personalizationSession.sliderKey, courseEditorOverlayPhase, dialogs.visible
     )
     val assistantPullOffset = remember(homeAssistant) {
         { if (homeAssistant.pullingHome) homeAssistant.pullPixels else 0f }
@@ -691,7 +589,7 @@ fun CourseScheduleAppUi(
                     withFrameNanos { }
                     scene.layer.toImageBitmap().asAndroidBitmap()
                 }.getOrNull()
-                homeDialog = HomeDialog.EditWallpaper(uri, entrySnapshot)
+                dialogs.request = HomeDialog.EditWallpaper(uri, entrySnapshot)
             }
         }
     }
@@ -717,7 +615,7 @@ fun CourseScheduleAppUi(
     }
     val canUseHomeNavigation = screen is Screen.Home && state.loaded &&
         !rootPageMotion.moving && !homeModeMotion.moving && !homeBackgroundOverlayActive &&
-        !homeAssistant.visible && !courseCopy.active && homeDialog == null && renderedHomeDialog == null &&
+        !homeAssistant.visible && !courseCopy.active && dialogs.request == null && dialogs.rendered == null &&
         !jumpWeekDialogMounted && quickSettings.draft == null && pickerState.phase is CustomizeUiState.Home
     val canSelectWeekAddSlot = canUseHomeNavigation && homeMode == HomeMode.Week
     LaunchedEffect(homeDisplayWeek, state.config.id, state.periods, state.courses,
@@ -789,7 +687,7 @@ fun CourseScheduleAppUi(
     LaunchedEffect(requestedScheduleWeekId, state.loaded, state.config.id, versionWelcomeVisible) {
         val id = requestedScheduleWeekId ?: return@LaunchedEffect
         if (!state.loaded || state.config.id != id || versionWelcomeVisible) return@LaunchedEffect
-        dismissHomeDialog()
+        dialogs.dismiss()
         menu.request = null
         quickSettings.show(null)
         detailCapture.stopPopupCapture()
@@ -804,11 +702,11 @@ fun CourseScheduleAppUi(
         val scheduleId = imports.pendingSetupId ?: return@LaunchedEffect
         // All successful imports (new/overwrite/education Activity) leave the old entry first.
         // The assistant can otherwise keep an overwrite's home data frozen indefinitely.
-        dismissHomeDialog()
+        dialogs.dismiss()
         menu.request = null
         // Keep the source timetable unchanged until both the entry and preview really unmount.
         snapshotFlow {
-            !importHandoff.previewMounted && renderedHomeDialog == null &&
+            !importHandoff.previewMounted && dialogs.rendered == null &&
                  menu.motion.phase == HomeAnchoredOverlayPhase.Idle
         }.first { it }
         homeAssistant.reset()
@@ -818,7 +716,7 @@ fun CourseScheduleAppUi(
         importHomeReveal.snapTo(0f)
         importHandoff.releaseSource()
         snapshotFlow {
-            renderedHomeDialog == null && importHandoff.isTargetReady(
+            dialogs.rendered == null && importHandoff.isTargetReady(
                 scheduleId, latestAllSchedulesState.value, latestVisualState.value
             )
         }.first { it }
@@ -901,7 +799,7 @@ fun CourseScheduleAppUi(
             (screen is Screen.Home || screen is Screen.Config) &&
             !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving &&
             !homeBackgroundOverlayActive && !homeAssistant.visible &&
-            renderedHomeDialog == null && !jumpWeekDialogMounted &&
+            dialogs.rendered == null && !jumpWeekDialogMounted &&
             automaticUpdates.dialog == null && !prompts.showAiOffer,
         occludedByHost = true,
         darkTheme = appearance.chromeDark,
@@ -998,7 +896,7 @@ fun CourseScheduleAppUi(
     // itself stable: every course card consumes it, including ordinary cards, and a tab change
     // must not invalidate that whole subtree just to keep its eventual click up to date.
     val currentAdjustedCourseEditor = rememberUpdatedState<(Long, LocalDate, Rect?) -> Unit>({ courseId, date, bounds ->
-        openAdjustedCourseEditor(courseId, date, bounds)
+        editing.openAdjusted(state, homeMode, courseId, date, bounds)
     })
     val adjustedCourseEditor = remember {
         { courseId: Long, date: LocalDate, bounds: Rect? ->
@@ -1006,7 +904,7 @@ fun CourseScheduleAppUi(
         }
     }
     val currentHomeCourseClick = rememberUpdatedState<(CourseEntity, Int, Rect?) -> Unit>({ course, week, bounds ->
-        openCourseEditor(course, week, bounds)
+        editing.open(course, week, bounds, homeMode)
     })
     val homeCourseClick = remember {
         { course: CourseEntity, week: Int, bounds: Rect? -> currentHomeCourseClick.value(course, week, bounds) }
@@ -1030,7 +928,7 @@ fun CourseScheduleAppUi(
     val currentDockOpenImport = rememberUpdatedState<(DockImportSource) -> Unit> openImport@{ source ->
         val activity = context.findActivity()
         if (activity == null || activity.isFinishing || dockImportOpening || homeBackgroundOverlayActive ||
-            homeDialogVisible || screen !is Screen.Home || rootPageMotion.moving || homeModeMotion.moving) {
+            dialogs.visible || screen !is Screen.Home || rootPageMotion.moving || homeModeMotion.moving) {
             source.release()
             return@openImport
         }
@@ -1094,7 +992,7 @@ fun CourseScheduleAppUi(
         LocalSharedTransitionScope provides activeSharedTransitionScope,
         LocalEditingCourseId provides editingCourseId,
         LocalEditingCourseIds provides editingCourseIds,
-        LocalCourseEditorFlightRegistry provides courseEditorFlightRegistry,
+        LocalCourseEditorFlightRegistry provides editing.flights,
         LocalStartupPhase provides startupPhase,
         LocalGlassQuality provides glassQuality,
         LocalAdaptiveGlass provides appearance.adaptiveGlass,
@@ -1123,13 +1021,13 @@ fun CourseScheduleAppUi(
         modifier = Modifier.fillMaxSize(),
         // Page gestures must not be ancestors of the Miuix popup host: an Initial-pass
         // pull recognizer there can take a dialog slider's drag before it reaches the slider.
-        underlayModifier = Modifier.fillMaxSize().observeCoursePointers(courseEditorFlightRegistry.tapGate).assistantPullGesture(
+        underlayModifier = Modifier.fillMaxSize().observeCoursePointers(editing.flights.tapGate).assistantPullGesture(
             enabled = screen is Screen.Home && homeMode == HomeMode.Week && state.loaded && !homeAssistant.visible,
             canStart = { position ->
                 position.y > with(density) { homeAdaptiveMetrics.safeTop.toPx() } &&
                     homeAssistant.canPullAt(position) &&
                     !homeContentUnderTopBar && !homeAssistant.editing && !homeBackgroundOverlayActive && !courseCopy.active &&
-                    renderedHomeDialog == null && !jumpWeekDialogMounted &&
+                    dialogs.rendered == null && !jumpWeekDialogMounted &&
                     pickerState.phase is CustomizeUiState.Home &&
                     dayAgentBackgroundMotionState.progress.value < 0.001f &&
                     DayAgentPreferences.isWeekAssistantEnabled(context) &&
@@ -1169,7 +1067,8 @@ fun CourseScheduleAppUi(
                         if (canSelectWeekAddSlot && target === weekCourseAddition.target &&
                             target.scheduleId == state.config.id && target.week == homeDisplayWeek &&
                             state.periods.any { it.periodIndex == target.period }) {
-                            openCourseEditor(
+                            editing.open(
+                                homeMode = homeMode,
                                 course = CourseEntity(
                                     name = "", teacher = null, location = null, weekday = target.weekday,
                                     periods = listOf(target.period), weeks = listOf(target.week),
@@ -1191,7 +1090,7 @@ fun CourseScheduleAppUi(
                     state = state,
                     available = screen is Screen.Home && homeMode == HomeMode.Week && state.loaded,
                     remindersAllowed = !versionWelcomeVisible && homeMode == HomeMode.Week && !homeAssistant.editing &&
-                        !homeBackgroundOverlayActive && !courseCopy.active && renderedHomeDialog == null &&
+                        !homeBackgroundOverlayActive && !courseCopy.active && dialogs.rendered == null &&
                         !jumpWeekDialogMounted && pickerState.phase is CustomizeUiState.Home &&
                         dayAgentBackgroundMotionState.progress.value < 0.001f,
                     backdrop = if (weekAssistantConversation) overlays.weekAssistant else scene.centeredDialog,
@@ -1201,9 +1100,9 @@ fun CourseScheduleAppUi(
                 )
                 HomeCoursePopups(
                     currentSchedule, visualState, scene, overlays, homeAdaptiveMetrics, homeSidebarState,
-                    courseCopy, courseShortcuts, courseOverlapPreview,
+                    courseCopy, editing,
                     onEdit = { source, handoff ->
-                        openCourseEditor(source.course, source.week, source.bounds, sourceHandoff = handoff)
+                        editing.open(source.course, source.week, source.bounds, homeMode, sourceHandoff = handoff)
                     },
                     onSave = ::requestCourseEditScope,
                     onDelete = ::requestCourseDeleteScope
@@ -1220,7 +1119,7 @@ fun CourseScheduleAppUi(
                     state = agentVisualState,
                     available = screen is Screen.Home && visualState.loaded &&
                         !homeAssistant.visible && !homeBackgroundOverlayActive &&
-                        !courseCopy.active && renderedHomeDialog == null &&
+                        !courseCopy.active && dialogs.rendered == null &&
                         !jumpWeekDialogMounted &&
                         pickerState.phase is CustomizeUiState.Home,
                     fromDayCard = homeMode == HomeMode.Day &&
@@ -1389,8 +1288,7 @@ fun CourseScheduleAppUi(
                                 },
                                 onUpdateCourseSingleWeek = viewModel::updateCourseSingleWeek,
                                 onDeleteCourseSingleWeek = { course, week ->
-                                    pendingCourseGroupDelete = emptyList()
-                                    homeDialog = HomeDialog.ApplyCourseDelete(course, week)
+                                    dialogs.delete(listOf(course), week)
                                 },
                                 weekEditInteractionEnabled = pickerState.phase is CustomizeUiState.Home,
                                 onScheduleLongPress = {
@@ -1523,7 +1421,7 @@ fun CourseScheduleAppUi(
             else if (homeMode == HomeMode.Day) HomeSidebarDestination.Day else HomeSidebarDestination.Week,
         navigationEnabled = !rootPageMotion.moving && !homeModeMotion.moving && !panes.busy &&
             !homeBackgroundOverlayActive && !homeAssistant.visible &&
-            courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !homeDialogVisible && quickSettings.draft == null &&
+            courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !dialogs.visible && quickSettings.draft == null &&
             courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
             (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
             dayAgentBackgroundMotionState.progress.value < 0.001f,
@@ -1692,8 +1590,8 @@ fun CourseScheduleAppUi(
         }
     )
     HomeCourseEditors(
-        currentSchedule, courseEditorSessionRegistry, courseEditorFlightRegistry, overlays,
-        homeAdaptiveMetrics, homeSidebarState, weekCourseAddition, weekCardHeight, viewModel, appScope,
+        currentSchedule, editing, overlays,
+        homeAdaptiveMetrics, homeSidebarState, weekCardHeight, viewModel, appScope,
         displayWeek = { homeDisplayWeek }, onDisplayWeekChange = { homeDisplayWeek = it },
         dayMode = { homeMode != HomeMode.Week }, awaitHomeBackgroundFrame = { awaitHomeBackgroundFrame() },
         onSave = ::requestCourseEditScope,
@@ -1702,7 +1600,7 @@ fun CourseScheduleAppUi(
 
     WebDavRestorePrompt(
         state.config, scene.chrome,
-        canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && homeDialog == null &&
+        canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && dialogs.request == null &&
             imports.scriptPrompt == null && courseEditorRequest == null && menu.request == null
     ) {
         context.startActivity(Intent(context, SettingsDetailActivity::class.java)
@@ -1710,24 +1608,24 @@ fun CourseScheduleAppUi(
     }
 
     prompts.Dialogs(state.config) {
-        if (!versionWelcomeVisible && !prompts.showAiOffer && homeDialog == null &&
+        if (!versionWelcomeVisible && !prompts.showAiOffer && dialogs.request == null &&
             imports.pendingSetupId == null && quickSettings.draft == null && !prompts.remotePending) {
             imports.ScriptPrompt(state.config)
         }
     }
 
-    (renderedHomeDialog as? HomeDialog.EditWallpaper)?.let { dialog ->
+    (dialogs.rendered as? HomeDialog.EditWallpaper)?.let { dialog ->
         WallpaperEditorOverlay(
             uri = dialog.uri,
             entrySnapshot = dialog.entrySnapshot,
             config = visualState.config,
             backdrop = scene.chrome,
-            visible = homeDialogVisible,
+            visible = dialogs.visible,
             adaptiveMetrics = homeAdaptiveMetrics,
-            onCancel = { dismissHomeDialog() },
+            onCancel = { dialogs.dismiss() },
             onApply = { nextConfig ->
                 viewModel.savePersonalization(nextConfig)
-                dismissHomeDialog()
+                dialogs.dismiss()
             },
             modifier = Modifier.zIndex(280f)
         )
@@ -1743,25 +1641,25 @@ fun CourseScheduleAppUi(
         )
     }
 
-    when (val dialog = renderedHomeDialog) {
+    when (val dialog = dialogs.rendered) {
         null, is HomeDialog.EditWallpaper -> Unit
         is HomeDialog.ConfirmImport -> {
-            ImportPreviewPage(draft = dialog.draft, config = state.config, visible = homeDialogVisible,
+            ImportPreviewPage(draft = dialog.draft, config = state.config, visible = dialogs.visible,
                 submitting = importHandoff.submitting, errorMessage = dialog.errorMessage,
                 onContentMountedChanged = importHandoff::onPreviewMountedChanged,
                 onBack = {
                     imports.dismissPreview()
-                    dismissHomeDialog()
+                    dialogs.dismiss()
                     if (dialog.returnToImport) openUnifiedImportPage()
                 },
-                onDraftChanged = { homeDialog = dialog.copy(draft = it, errorMessage = null) },
+                onDraftChanged = { dialogs.request = dialog.copy(draft = it, errorMessage = null) },
                 onConfirm = { createNew -> imports.confirm(dialog, createNew, visualState, state) })
         }
         is HomeDialog.ApplyCourseEdit -> {
-            HomeCourseEditConfirmation(dialog, state, homeDialogVisible, viewModel, ::dismissHomeDialog) { destination ->
-                if (homeDialog === dialog) {
-                    dismissHomeDialog()
-                    closeCourseEditor()
+            HomeCourseEditConfirmation(dialog, state, dialogs.visible, viewModel, dialogs::dismiss) { destination ->
+                if (dialogs.request === dialog) {
+                    dialogs.dismiss()
+                    editing.close()
                     if (destination != null) homeDisplayWeek = destination
                 }
             }
@@ -1776,12 +1674,9 @@ fun CourseScheduleAppUi(
                     deleteHomeCourses(listOf(dialog.course), dialog.targetWeek)
                 },
                 onAll = {
-                    deleteHomeCourses(pendingCourseGroupDelete.ifEmpty { listOf(dialog.course) }, null)
+                    deleteHomeCourses(dialog.allOccurrences, null)
                 },
-                onCancel = {
-                    pendingCourseGroupDelete = emptyList()
-                    dismissHomeDialog()
-                }
+                onCancel = dialogs::dismiss
             )
         }
     }

@@ -13,13 +13,10 @@ import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorContainerOverlayHost
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSessions
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekLandingBounds
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekPresentationWeekdays
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
@@ -31,12 +28,10 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun HomeCourseEditors(
     currentSchedule: State<AppState>,
-    courseEditorSessionRegistry: CourseEditorSessions,
-    courseEditorFlightRegistry: CourseEditorFlightRegistry,
+    editing: HomeCourseEditing,
     overlays: HomeOverlayBackdrops,
     homeAdaptiveMetrics: HomeAdaptiveMetrics,
     homeSidebarState: HomeSidebarState,
-    weekCourseAddition: WeekCourseAddition,
     weekCardHeight: Float,
     viewModel: ScheduleViewModel,
     appScope: CoroutineScope,
@@ -49,7 +44,7 @@ internal fun HomeCourseEditors(
 ) {
     val density = LocalDensity.current
     val state by currentSchedule
-    val courseEditorSessions = courseEditorSessionRegistry.sessions
+    val courseEditorSessions = editing.registry.sessions
     GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
         courseEditorSessions.toList().forEach { editorSession ->
             key(editorSession) {
@@ -62,13 +57,13 @@ internal fun HomeCourseEditors(
                     sourceCardBackdrop = overlays.editorSource,
                     config = state.config,
                     adaptiveMetrics = homeAdaptiveMetrics,
-                    modifier = Modifier.zIndex(if (editorSession === courseEditorSessionRegistry.active) 100f else 99f),
+                    modifier = Modifier.zIndex(if (editorSession === editing.registry.active) 100f else 99f),
                     contentInsets = PaddingValues(
                         start = homeSidebarState.targetContentInset,
                         top = homeSidebarState.targetContentTopInset,
                         end = homeSidebarState.endInset
                     ),
-                    restoreCreationSource = weekCourseAddition.editorOwnsPreview,
+                    restoreCreationSource = editing.addition.editorOwnsPreview,
                     awaitOpeningGate = awaitHomeBackgroundFrame,
                     onDismissRequest = { editorSession.request = null },
                     onCreate = { courses, onResult ->
@@ -80,7 +75,7 @@ internal fun HomeCourseEditors(
                             viewModel.addCourses(courses, source.course.scheduleId) { success ->
                                 onResult(success)
                                 if (success && editorSession.request === source) {
-                                    weekCourseAddition.clear()
+                                    editing.addition.clear()
                                     editorSession.request = null
                                 }
                             }
@@ -121,27 +116,16 @@ internal fun HomeCourseEditors(
                     onSave = onSave,
                     onDelete = onDelete,
                     motionState = editorSession.motion,
-                    onMovingCourseTap = { position ->
-                        val original = courseEditorSessionRegistry.atOriginalAnchor(position)
-                        if (!courseEditorFlightRegistry.tapGate.allowed) true
-                        else if (original != null) {
-                            val id = (original.request ?: original.retainedRequest)?.course?.id
-                            if (id != null && courseEditorSessionRegistry.canSelect(id)) {
-                                if (original.request != null) original.request = null
-                                else courseEditorSessionRegistry.reopen(original)
-                            }
-                            true
-                        } else courseEditorFlightRegistry.openTargetAt(position, displayWeek(), day = dayMode())
-                    },
+                    onMovingCourseTap = { position -> editing.movingTap(position, displayWeek(), dayMode()) },
                     onRenderedCourseIdChange = {
                         editorSession.renderedCourseId = it
-                        courseEditorFlightRegistry.frozen = courseEditorSessions.any { it.visible }
+                        editing.flights.frozen = courseEditorSessions.any { it.visible }
                     },
                     onPhaseChange = { phase ->
                         if (phase == CourseEditorOverlayPhase.Idle) {
-                            if (editorSession.retainedRequest?.creating == true) weekCourseAddition.returnFromEditor()
-                            courseEditorSessionRegistry.finish(editorSession)
-                            courseEditorFlightRegistry.frozen = courseEditorSessions.any { it.visible }
+                            if (editorSession.retainedRequest?.creating == true) editing.addition.returnFromEditor()
+                            editing.registry.finish(editorSession)
+                            editing.flights.frozen = courseEditorSessions.any { it.visible }
                         }
                     }
                 )

@@ -16,5 +16,9 @@ sealed interface HomeDialog {
         val originals: List<CourseEntity> = listOf(original),
         val editedCourses: List<CourseEntity> = listOf(edited)
     ) : HomeDialog
-    data class ApplyCourseDelete(val course: CourseEntity, val targetWeek: Int) : HomeDialog
+    data class ApplyCourseDelete(
+        val course: CourseEntity,
+        val targetWeek: Int,
+        val allOccurrences: List<CourseEntity> = listOf(course)
+    ) : HomeDialog
 }
