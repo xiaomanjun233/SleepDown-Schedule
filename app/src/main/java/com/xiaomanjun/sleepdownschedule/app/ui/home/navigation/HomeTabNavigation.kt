@@ -14,7 +14,6 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerState
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 
 /** The phone Dock and the sidebar share a mode, but the sidebar may first have to cancel a preview. */
 internal class HomeTabNavigation(

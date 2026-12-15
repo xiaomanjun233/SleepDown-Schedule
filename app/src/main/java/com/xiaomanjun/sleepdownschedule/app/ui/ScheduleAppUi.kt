@@ -219,7 +219,6 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverla
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import java.time.LocalDate
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalAnimationApi::class)
