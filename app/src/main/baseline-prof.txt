@@ -7,6 +7,8 @@ HSPLcom/xiaomanjun/sleepdownschedule/app/ui/InlineVersionWelcome**;->**(**)**
 Lcom/xiaomanjun/sleepdownschedule/app/ui/InlineVersionWelcome**;
 HSPLcom/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi**;->**(**)**
 Lcom/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi**;
+HSPLcom/xiaomanjun/sleepdownschedule/app/ui/home/**;->**(**)**
+Lcom/xiaomanjun/sleepdownschedule/app/ui/home/**;
 HSPLcom/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects**;->**(**)**
 Lcom/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects**;
 HSPLcom/xiaomanjun/sleepdownschedule/feature/onboarding/**;->**(**)**
