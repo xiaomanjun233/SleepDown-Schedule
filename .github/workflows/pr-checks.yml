@@ -63,9 +63,9 @@ jobs:
         run: sdkmanager 'platforms;android-37.0'
       - name: Compile without release signing
         run: bash ./gradlew compileGithubReleaseKotlin -Psleepdown.miuixSourcePath="$GITHUB_WORKSPACE/.ci/miuix" -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
-      - name: Verify shared schemes, backups and reminder scheduling
+      - name: Compile instrumentation tests and run focused unit tests
         run: >-
-          bash ./gradlew testGithubDebugUnitTest
+          bash ./gradlew :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
           --tests 'com.xiaomanjun.sleepdownschedule.core.web.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.core.identity.AppIdentityTest'
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.HomeResumeEffectTest'
@@ -116,6 +116,9 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.ImportAndOccurrenceRepositoryTest'
           --tests 'com.xiaomanjun.sleepdownschedule.CoursePeriodAlignmentRepositoryTest'
           --tests 'com.xiaomanjun.sleepdownschedule.AutoRefreshReviewRepositoryTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshReviewTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.web.*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshLoginRoutesTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CourseTimeResolverTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.course.CourseFragmentMergeTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentImageAndRecallTest'

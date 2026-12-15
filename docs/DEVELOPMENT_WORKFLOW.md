@@ -85,7 +85,7 @@ Codex 的 GitHub 元数据操作使用自带 GitHub plugin，不使用 GitHub CL
 
 工作流源于 [pr-checks.yml](../.github/workflows/pr-checks.yml)：草稿跳过，`ready_for_review` 开始检查；可评审 PR 在打开、重开和推送时检查，同一 PR 的新运行取消旧运行。不要用保持草稿来掩盖待修复的失败；应记录原因和下一步。
 
-是否运行 Android job 依据**整个 PR 相对基线的 diff**，不是最后一笔提交的标题。纯文档 PR 跳过 Android；Android PR 的末尾追加文档仍属于 Android PR。Android job 包含 Release Kotlin 编译、现有定向测试集合和无正式签名的 Debug 打包；不能仅根据 job 名称“Android compile”认为只有编译。确切命令与筛选范围以工作流为准。
+是否运行 Android job 依据**整个 PR 相对基线的 diff**。纯文档 PR 跳过 Android，Android PR 的末尾追加文档仍属于 Android PR。Android job 包含 Release Kotlin 编译、Debug 设备测试源码编译、定向单元测试和无正式签名的 Debug 打包。设备测试仅编译，实机运行结果单独记录。确切命令与筛选范围以工作流为准。
 
 `skipped` 表示未执行，不能当作测试通过。首次 Fork 工作流可能需要维护者批准；批准运行检查不等于批准合并。GitHub 的通知偏好不由 PR 草稿规则代替。
 
