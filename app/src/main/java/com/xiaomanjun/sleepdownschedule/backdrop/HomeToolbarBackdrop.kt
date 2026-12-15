@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.glass
+package com.xiaomanjun.sleepdownschedule.backdrop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,8 +32,8 @@ internal fun HomeToolbarBackdrop(
     wallpaperOverlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    retainGlassSources(background)
-    retainGlassSources(foreground)
+    retainBackdropSources(background)
+    retainBackdropSources(foreground)
     Box(modifier.couiBackdrop(source)) {
         Spacer(Modifier.matchParentSize().drawBackdrop(background, shape = { RectangleShape },
             effects = {}, highlight = null, shadow = null))

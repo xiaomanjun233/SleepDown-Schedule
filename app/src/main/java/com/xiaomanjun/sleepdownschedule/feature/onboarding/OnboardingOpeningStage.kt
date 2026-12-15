@@ -114,7 +114,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.couiIlluminatedCapsuleMaterial
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.xiaomanjun.sleepdownschedule.glass.retainGlassSources
+import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
 import java.text.BreakIterator
 import kotlin.math.roundToInt
@@ -328,7 +328,7 @@ internal fun OnboardingOpeningStage(
                     contentAlignment = Alignment.Center,
                 ) {
                     val lightMaterial = if (sharedBackdrop != null && Build.VERSION.SDK_INT >= 31) {
-                        retainGlassSources(sharedBackdrop)
+                        retainBackdropSources(sharedBackdrop)
                         couiIlluminatedCapsuleMaterial(sharedBackdrop, CouiButtonDefaults.shape)
                     } else Modifier
                     WelcomeNextArrowButton(
@@ -436,7 +436,7 @@ internal fun ClassicVersionWelcomeStage(
             if (showContinue) {
                 val continueReveal = smoothSegment(elapsedMillis(), WelcomeContinueMillis, WelcomeContinueMillis + 360f)
                 val lightMaterial = if (Build.VERSION.SDK_INT >= 31) {
-                    retainGlassSources(lightBackdrop)
+                    retainBackdropSources(lightBackdrop)
                     couiIlluminatedCapsuleMaterial(lightBackdrop, CouiButtonDefaults.shape)
                 } else Modifier
                 val interactionSource = remember { MutableInteractionSource() }

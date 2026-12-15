@@ -50,7 +50,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidHomeDockHeight
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarTextButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsEditorProgress
-import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

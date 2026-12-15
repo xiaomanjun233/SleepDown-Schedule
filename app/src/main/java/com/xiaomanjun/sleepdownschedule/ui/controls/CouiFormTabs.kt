@@ -48,7 +48,7 @@ import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 
 private val LightFormSegmentTrack = Color(0xFFE2E3E4)
 

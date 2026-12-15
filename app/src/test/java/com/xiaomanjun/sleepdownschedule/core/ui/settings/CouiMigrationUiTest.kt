@@ -40,7 +40,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.GlassSourceDemand
+import com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import org.junit.Assert.*
@@ -135,10 +135,10 @@ class CouiMigrationUiTest {
         }
         compose.onNodeWithTag("glow-surface-content").assertExists()
         compose.runOnIdle {
-            assertTrue(GlassSourceDemand.required(source))
+            assertTrue(BackdropDemand.required(source))
             visible = false
         }
-        compose.runOnIdle { assertFalse(GlassSourceDemand.required(source)) }
+        compose.runOnIdle { assertFalse(BackdropDemand.required(source)) }
     }
 
     @Test fun cardProjectionConstructsItsPublicShadersWithACardSnapshot() {

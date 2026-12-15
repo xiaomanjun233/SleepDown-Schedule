@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.glass
+package com.xiaomanjun.sleepdownschedule.backdrop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -11,12 +11,12 @@ import com.kyant.backdrop.backdrops.withTransformCompensation
 /** 重用已经排除消费者的源；不改用所属页面的完整窗口祖先。 */
 @Composable
 internal fun rememberCouiGlassBackdrop(backdrop: Backdrop): CouiBackdrop {
-    val sources = remember(backdrop) { GlassSourceDemand.sources(backdrop) }
+    val sources = remember(backdrop) { BackdropDemand.sources(backdrop) }
     val layer = backdrop as? LayerBackdrop
     val drawable = remember(backdrop) { layer?.withTransformCompensation() ?: backdrop }
     return rememberCouiBackdropAdapter(backdrop,
-        retain = { GlassSourceDemand.acquire(sources) },
-        release = { GlassSourceDemand.release(sources) },
+        retain = { BackdropDemand.acquire(sources) },
+        release = { BackdropDemand.release(sources) },
         sceneCoordinates = layer?.let { source ->
             { source.sourceCoordinates?.takeIf { source.graphicsLayer.size == it.size } }
         },

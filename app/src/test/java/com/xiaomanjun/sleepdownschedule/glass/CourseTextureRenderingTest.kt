@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.BackdropDiagnostics
 import com.kyant.backdrop.backdrops.MaterialBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.backdrop.courseTexture
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 import kotlinx.coroutines.runBlocking
 import org.junit.*

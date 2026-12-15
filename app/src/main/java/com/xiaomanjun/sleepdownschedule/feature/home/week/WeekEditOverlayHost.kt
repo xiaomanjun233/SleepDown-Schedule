@@ -19,7 +19,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.layout
-import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSampleRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -135,7 +135,7 @@ internal fun WeekEditOverlayHost(
         label = "week-edit-preview-height"
     )
     val elevationPx = with(density) { 18.dp.toPx() }
-    val parentRedraw = rememberUpdatedState(LocalGlassSampleRecordKey.current)
+    val parentRedraw = rememberUpdatedState(LocalBackdropRecordKey.current)
     val tuckActive = motion.tuckUnderActive
     val dipMaxPx = (heightPx * 0.78f).coerceIn(
         with(density) { 80.dp.toPx() },
@@ -152,7 +152,7 @@ internal fun WeekEditOverlayHost(
         // Placement and transforms do not invalidate a retained drawing on their own.
         motion.offsetX; motion.offsetY; motion.height; motion.scale; motion.rotation; motion.liftProgress; motion.tuckUnderProgress
     } }
-    CompositionLocalProvider(LocalGlassSampleRecordKey provides redraw) {
+    CompositionLocalProvider(LocalBackdropRecordKey provides redraw) {
         Box(
             modifier = Modifier
                 .fillMaxSize()

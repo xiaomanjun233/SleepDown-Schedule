@@ -34,7 +34,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
 import com.xiaomanjun.sleepdownschedule.glass.sleepDownPlainGlassSurface
-import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.itos.coui.effect.CouiGradientDirection
 import com.itos.coui.effect.drawCouiGradientBackdrop

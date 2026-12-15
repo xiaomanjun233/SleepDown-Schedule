@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.glass
+package com.xiaomanjun.sleepdownschedule.backdrop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

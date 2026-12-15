@@ -27,7 +27,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.kyant.backdrop.backdrops.MaterialBackdrop
 import com.kyant.backdrop.backdrops.MaterialBackdropFilter

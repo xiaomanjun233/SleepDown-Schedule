@@ -202,10 +202,10 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleases
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
-import com.xiaomanjun.sleepdownschedule.glass.LocalCourseBackdropViewport
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalCourseBackdropViewport
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSceneState
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
-import com.xiaomanjun.sleepdownschedule.glass.rememberDockUnderlay
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberDockUnderlay
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardPalette

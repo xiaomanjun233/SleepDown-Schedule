@@ -66,7 +66,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorPicker
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorPickerRequest
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
-import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
 import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult

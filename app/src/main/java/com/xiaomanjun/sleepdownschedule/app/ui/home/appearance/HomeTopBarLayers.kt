@@ -116,7 +116,7 @@ internal fun HomeTopBarLayers(
                 }
                 val backgroundModifier = Modifier.align(Alignment.TopCenter).zIndex(10f)
                 if (LocalVisualEffects.current.usesCouiControls) {
-                    com.xiaomanjun.sleepdownschedule.glass.HomeToolbarBackdrop(
+                    com.xiaomanjun.sleepdownschedule.backdrop.HomeToolbarBackdrop(
                         source = scene.toolbar,
                         background = scene.background,
                         foreground = scene.content,
@@ -149,7 +149,7 @@ internal fun HomeTopBarLayers(
                 if (LocalVisualEffects.current.usesCouiControls) {
                     CompositionLocalProvider(
                         com.xiaomanjun.sleepdownschedule.platform.coloros.LocalCouiHomeTopBarActive provides true,
-                        com.xiaomanjun.sleepdownschedule.glass.LocalHomeToolbarBackdrop provides scene.toolbar
+                        com.xiaomanjun.sleepdownschedule.backdrop.LocalHomeToolbarBackdrop provides scene.toolbar
                     ) { topBarContent() }
                 } else {
                     topBarContent()

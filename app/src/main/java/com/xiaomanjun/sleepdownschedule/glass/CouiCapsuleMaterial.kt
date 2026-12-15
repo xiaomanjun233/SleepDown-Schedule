@@ -26,6 +26,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.withTransformCompensation
 import com.kyant.backdrop.drawBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources
 
 /** 普通浮动按钮只消费调用方背景域；Dialog 内的操作沿用 Kit 原生填色，不追加采样。 */
 @Composable
@@ -42,7 +43,7 @@ internal fun couiCapsuleMaterial(backdrop: Backdrop?, shape: Shape, dark: Boolea
 @RequiresApi(31)
 @Composable
 internal fun couiTransparentButtonMaterial(backdrop: Backdrop, shape: Shape): Modifier {
-    retainGlassSources(backdrop)
+    retainBackdropSources(backdrop)
     val material = remember {
         CouiFloatingMaterial(
             firstColor = Color(0x3F333333), firstBlendMode = BlendMode.OVERLAY,
@@ -57,7 +58,7 @@ internal fun couiTransparentButtonMaterial(backdrop: Backdrop, shape: Shape): Mo
 @RequiresApi(31)
 @Composable
 internal fun couiUpdateCardMaterial(backdrop: Backdrop, shape: Shape): Modifier {
-    retainGlassSources(backdrop)
+    retainBackdropSources(backdrop)
     val material = remember {
         CouiFloatingMaterial(
             firstColor = Color(0x802F2F2F), firstBlendMode = BlendMode.LUMINOSITY,

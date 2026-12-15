@@ -426,7 +426,7 @@ internal fun CouiSettingsToolbarButton(backdrop: Backdrop?, onClick: () -> Unit,
             )
         if (sampleExplicitBackdrop && backdrop != null) {
             TopAppBarButton(modifier = modifier, onClick = onClick, style = style,
-                backdrop = com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop(backdrop)) { content() }
+                backdrop = com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop(backdrop)) { content() }
         } else TopAppBarButton(modifier = modifier, onClick = onClick, style = style) { content() }
         return
     }

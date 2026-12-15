@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import com.xiaomanjun.sleepdownschedule.backdrop.MaterialSamplingDiagnostics
 import com.xiaomanjun.sleepdownschedule.model.*
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.effects.blur

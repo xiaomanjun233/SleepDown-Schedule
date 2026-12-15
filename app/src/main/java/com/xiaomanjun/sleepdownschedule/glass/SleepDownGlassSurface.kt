@@ -1,6 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.glass
 
 import android.os.Build
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.MaterialSamplingDiagnostics
+import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.core.performance.*
 import androidx.compose.material3.MaterialTheme
@@ -58,8 +63,6 @@ private val LiveGlassCoordinates: () -> Boolean = { false }
 
 /** Only a retained underlay supplies this predicate; foreground glass keeps sampling its motion. */
 internal val LocalGlassCoordinatesFrozen = compositionLocalOf { LiveGlassCoordinates }
-private val NoGlassSampleRecordKey: () -> Any? = { null }
-internal val LocalGlassSampleRecordKey = compositionLocalOf { NoGlassSampleRecordKey }
 private val DefaultLayerBackdropDraw: ContentDrawScope.() -> Unit = { drawContent() }
 private val NoGlassEffects: BackdropEffectScope.() -> Unit = {}
 private val DefaultGlassBackdropDraw: DrawScope.(DrawScope.() -> Unit) -> Unit = { drawBackdrop ->
@@ -177,11 +180,11 @@ fun rememberGlassLayerBackdrop(
 fun rememberGlassCombinedBackdrop(
     first: Backdrop,
     second: Backdrop
-): Backdrop = rememberCombinedBackdrop(first, second).also { GlassSourceDemand.link(it, first, second) }
+): Backdrop = rememberCombinedBackdrop(first, second).also { BackdropDemand.link(it, first, second) }
 
 fun Modifier.glassBackdropProducer(backdrop: LayerBackdrop, recordKey: (() -> Any?)? = null,
     enabled: Boolean = true): Modifier = composed {
-    val record = enabled && (AppMaterialPreferences.effectivePolicy.denseMaterials || GlassSourceDemand.required(backdrop))
+    val record = enabled && (AppMaterialPreferences.effectivePolicy.denseMaterials || BackdropDemand.required(backdrop))
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     androidx.compose.runtime.DisposableEffect(backdrop, record) {
@@ -240,7 +243,7 @@ fun Modifier.sleepDownGlassSurface(
         val opacity = flatMaterialOpacity(material.role, material.blur.value, fallbackOpacity)
         return flatMaterial(shape, color.copy(alpha = opacity), renderEnabled)
     }
-    if (sampleBackdrop) retainGlassSources(backdrop)
+    if (sampleBackdrop) retainBackdropSources(backdrop)
     if (sceneState?.diagnosticsEnabled == true) {
         check(descriptor.materialRole == material.role) {
             "Glass descriptor ${descriptor.id} uses ${descriptor.materialRole}, but material is ${material.role}."
@@ -278,7 +281,7 @@ fun Modifier.sleepDownGlassSurface(
     // Read the flag in the draw node, not composition. Freeze/resume must retain existing
     // materials, effects and node identities rather than rebuild every course surface.
     val currentCoordinatesFrozen = rememberUpdatedState(LocalGlassCoordinatesFrozen.current)
-    val currentSampleRecordKey = rememberUpdatedState(LocalGlassSampleRecordKey.current)
+    val currentSampleRecordKey = rememberUpdatedState(LocalBackdropRecordKey.current)
     val renderOptions = remember(
         samplesLayer, allocationPaddingPx, cacheDecorations,
         clipGenericOutlineInDraw, placementLayer, backdropSampleScale, backdropViewport
@@ -525,7 +528,7 @@ fun Modifier.sleepDownPlainGlassSurface(
             .copy(alpha = flatMaterialOpacity(material.role, material.blur.value))
         return flatMaterial(shape, color)
     }
-    retainGlassSources(backdrop)
+    retainBackdropSources(backdrop)
     if (sceneState?.diagnosticsEnabled == true) {
         check(descriptor.materialRole == material.role) {
             "Glass descriptor ${descriptor.id} uses ${descriptor.materialRole}, but material is ${material.role}."
@@ -534,7 +537,7 @@ fun Modifier.sleepDownPlainGlassSurface(
     val currentShape = rememberUpdatedState(shape)
     val currentEffects = rememberUpdatedState(effects)
     val currentCoordinatesFrozen = rememberUpdatedState(LocalGlassCoordinatesFrozen.current)
-    val currentSampleRecordKey = rememberUpdatedState(LocalGlassSampleRecordKey.current)
+    val currentSampleRecordKey = rememberUpdatedState(LocalBackdropRecordKey.current)
     val renderOptions = remember {
         com.kyant.backdrop.BackdropRenderOptions(
             coordinatesFrozen = { currentCoordinatesFrozen.value.invoke() },

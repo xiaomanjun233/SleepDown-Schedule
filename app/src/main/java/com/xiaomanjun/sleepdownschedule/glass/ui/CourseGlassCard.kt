@@ -60,8 +60,8 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassHighlightStyle
 import com.xiaomanjun.sleepdownschedule.glass.GlassInnerShadowFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
-import com.xiaomanjun.sleepdownschedule.glass.courseTexture
-import com.xiaomanjun.sleepdownschedule.glass.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.backdrop.courseTexture
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.glass.decorationOnly
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.materialEffectsOnly
@@ -470,7 +470,7 @@ fun CourseGlassCard(
         materialRole = GlassMaterialRole.SimpleBlur,
         sceneKey = "course-card-simple-blur"
     )
-    val backdropViewport = com.xiaomanjun.sleepdownschedule.glass.LocalCourseBackdropViewport.current
+    val backdropViewport = com.xiaomanjun.sleepdownschedule.backdrop.LocalCourseBackdropViewport.current
     // Ordinary cards consume the scene's prepared prefix from their first frame. Only an
     // explicit editor/overlay source owns local filtering; readiness never selects a backend.
     val sharedWallpaper = preparedWallpaper?.filtered

@@ -10,13 +10,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "com.xiaomanjun.sleepdownschedule"
 FORBIDDEN = {
-    "core": {"app", "feature", "platform", "ui", "glass", "transition", "data"},
-    "data": {"app", "feature", "platform", "ui", "glass", "transition"},
-    "domain": {"app", "feature", "platform", "data", "core", "ui", "glass", "transition"},
-    "model": {"app", "feature", "platform", "data", "core", "ui", "glass", "transition", "domain"},
+    "core": {"app", "feature", "platform", "ui", "glass", "backdrop", "transition", "data"},
+    "data": {"app", "feature", "platform", "ui", "glass", "backdrop", "transition"},
+    "domain": {"app", "feature", "platform", "data", "core", "ui", "glass", "backdrop", "transition"},
+    "model": {"app", "feature", "platform", "data", "core", "ui", "glass", "backdrop", "transition", "domain"},
     "platform": {"app", "feature"},
     "feature": {"app", "platform"},
     "ui": {"app", "feature", "platform", "data", "transition"},
+    "backdrop": {"app", "feature", "platform", "data", "ui", "glass", "transition"},
     "glass": {"app", "feature", "platform", "data", "ui", "transition"},
     "transition": {"app", "feature", "platform", "data"},
 }
@@ -138,8 +139,8 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
             for target in targets(value, visited | {alias})}
 
     for path, owner, group, source in units:
-        # Hosts may pass a LayerBackdrop as a value. Only glass owns creation and drawing.
-        if owner != "glass":
+        # Hosts may pass a LayerBackdrop as a value. Rendering and sampling layers own creation and drawing.
+        if owner not in {"glass", "backdrop"}:
             raw = BACKDROP_CALL.search(source)
             if not raw:
                 for alias in BACKDROP_ALIAS.finditer(source):

@@ -18,7 +18,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
-import com.xiaomanjun.sleepdownschedule.glass.courseTexture
+import com.xiaomanjun.sleepdownschedule.backdrop.courseTexture
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -53,10 +53,10 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfa
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent
-import com.xiaomanjun.sleepdownschedule.glass.CourseMaterialSampling
-import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSampleRecordKey
-import com.xiaomanjun.sleepdownschedule.glass.drawPreparedCourseBackdrop
-import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.drawPreparedCourseBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -191,7 +191,7 @@ internal fun CouiMaterialSurface(
     val backdrop = if (needsLiveSample && source != null && request.renderSurface && request.materialVisible) {
         rememberCouiGlassBackdrop(source)
     } else null
-    val samplingKey = LocalGlassSampleRecordKey.current
+    val samplingKey = LocalBackdropRecordKey.current
     val editorEffects = if (course && request.blurRadius != null) remember {
         linkedMapOf<com.itos.coui.effect.CouiFloatingMaterial, androidx.compose.ui.graphics.RenderEffect>()
     } else null

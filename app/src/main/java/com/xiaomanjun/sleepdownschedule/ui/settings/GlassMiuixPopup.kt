@@ -6,7 +6,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
-import com.xiaomanjun.sleepdownschedule.glass.GlassSourceDemand
+import com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -144,7 +144,7 @@ private class UpwardDropdownPositionProvider(
 private fun rememberTransformCompensatedBackdrop(backdrop: Backdrop): Backdrop =
     if (backdrop is LayerBackdrop) {
         remember(backdrop) { backdrop.withTransformCompensation() }
-            .also { GlassSourceDemand.link(it, backdrop) }
+            .also { BackdropDemand.link(it, backdrop) }
     } else backdrop
 
 @Composable

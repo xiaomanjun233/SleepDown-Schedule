@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.glass
+package com.xiaomanjun.sleepdownschedule.backdrop
 
 import android.graphics.BitmapShader
 import android.graphics.Paint
@@ -24,12 +24,22 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.itos.coui.backdrop.CouiSamplingCoordinates
 import com.kyant.backdrop.effects.textureLensShaderSource
 import com.kyant.shapes.RoundedRectangularShape
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperTexturePyramid
 import kotlin.math.sqrt
+
+/** A texture can be drawn as-is or with the lens properties supplied by the caller. */
+internal interface CourseTextureEffects {
+    val useVibrancy: Boolean
+    val lensHeight: Dp?
+    val lensAmount: Dp?
+    val chromaticAberration: Boolean
+    val depthEffect: Boolean
+}
 
 /**
  * Page-owned programs. Every card records an immutable shader draw, not a RenderEffect or
@@ -109,7 +119,7 @@ internal class CourseTextureRenderer {
         source: CourseMaterialSampling,
         coordinates: LayoutCoordinates,
         shape: Shape,
-        frame: GlassEffectFrame?,
+        frame: CourseTextureEffects?,
         shaderTransform: ((Shader) -> Shader)?,
         radiusPx: Float = source.textureRadiusPx.value,
         brightness: Float = 1f,
@@ -192,7 +202,7 @@ half4 main(float2 position) {
 internal fun Modifier.courseTexture(
     source: CourseMaterialSampling,
     shape: () -> Shape,
-    frame: GlassEffectFrame? = null,
+    frame: CourseTextureEffects? = null,
     shaderTransform: ((Shader) -> Shader)? = null,
     enabled: () -> Boolean = { true },
     onSurface: (DrawScope.() -> Unit)? = null,
@@ -200,7 +210,7 @@ internal fun Modifier.courseTexture(
     brightness: Float = 1f,
 ): Modifier {
     val coordinates = remember { CouiSamplingCoordinates() }
-    val redraw = rememberUpdatedState(LocalGlassSampleRecordKey.current)
+    val redraw = rememberUpdatedState(LocalBackdropRecordKey.current)
     val viewport = LocalCourseBackdropViewport.current
     val latestShape = rememberUpdatedState(shape)
     val latestFrame = rememberUpdatedState(frame)

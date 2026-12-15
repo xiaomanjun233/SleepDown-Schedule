@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.glass
 
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseTextureEffects
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 
 import androidx.compose.runtime.Immutable
@@ -236,18 +237,18 @@ data class GlassInnerShadowFrame(
 @Immutable
 data class GlassEffectFrame(
     val blur: Dp?,
-    val lensHeight: Dp? = null,
-    val lensAmount: Dp? = null,
-    val useVibrancy: Boolean = false,
+    override val lensHeight: Dp? = null,
+    override val lensAmount: Dp? = null,
+    override val useVibrancy: Boolean = false,
     // Matches Backdrop 2.0 lens() default. Token-backed surfaces opt in explicitly.
-    val depthEffect: Boolean = false,
-    val chromaticAberration: Boolean = false,
+    override val depthEffect: Boolean = false,
+    override val chromaticAberration: Boolean = false,
     val highlight: GlassHighlightFrame? = null,
     val shadowAlpha: Float? = null,
     val innerShadow: GlassInnerShadowFrame? = null,
     /** Null means no layerBlock at all; 1f keeps an existing identity transform node. */
     val layerScale: Float? = null
-)
+) : CourseTextureEffects
 
 @Immutable
 data class GlassSurfaceDescriptor(

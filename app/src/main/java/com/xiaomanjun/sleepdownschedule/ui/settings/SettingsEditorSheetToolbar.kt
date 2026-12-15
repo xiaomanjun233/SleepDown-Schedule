@@ -42,7 +42,7 @@ internal fun SettingsEditorSheetToolbar(
             { capsule -> CouiTopAppBarButtonDefaults.systemMaterial(dark, capsule).copy(blurRadius = 25f) }
         }
         val sampledContent = if (com.itos.coui.theme.LocalCouiMaterialEnabled.current && !AppMaterialPreferences.effectiveSuperPerformance)
-            com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop(backdrop) else null
+            com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop(backdrop) else null
         val buttonBackdrop = sampledContent ?: rememberCouiSheetSurfaceBackdrop()
         SheetToolbar(title = title, dark = dark, navigation = { style ->
             TopAppBarButton(onClick = onCancel, enabled = enabled, text = true, style = if (sampledContent != null) style.copy(material = sampledMaterial) else style,

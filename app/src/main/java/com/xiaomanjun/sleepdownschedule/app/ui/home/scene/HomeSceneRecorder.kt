@@ -16,7 +16,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.shouldReuseHomeSurface
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen
-import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSampleRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
@@ -135,7 +135,7 @@ internal fun HomeGlassCoordinates(
         LocalHomeBackgroundFrozen provides rememberUpdatedState(frozen),
         LocalHomeTextContrastFrozen provides rememberUpdatedState(motion.moving),
         LocalGlassCoordinatesFrozen provides freezeCoordinates,
-        LocalGlassSampleRecordKey provides sampleKey,
+        LocalBackdropRecordKey provides sampleKey,
         content = content
     )
 }

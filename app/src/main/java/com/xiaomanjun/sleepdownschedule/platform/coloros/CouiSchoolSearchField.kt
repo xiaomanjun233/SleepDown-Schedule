@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.search.SearchBar
 import com.itos.coui.search.rememberCouiSearchBarState
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.glass.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 
 /** Host owns the query and bottom/IME positioning. Kit owns the original two search capsules. */
 @RequiresApi(34)

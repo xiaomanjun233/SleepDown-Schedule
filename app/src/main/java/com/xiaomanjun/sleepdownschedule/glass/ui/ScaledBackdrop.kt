@@ -40,7 +40,7 @@ internal fun rememberScreenScaledBackdrop(
             rootPositionOnScreen = rootPositionOnScreen,
             rootSize = rootSize,
             translation = translation
-        ).also { com.xiaomanjun.sleepdownschedule.glass.GlassSourceDemand.link(it, backdrop) }
+        ).also { com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand.link(it, backdrop) }
     }
 }
 

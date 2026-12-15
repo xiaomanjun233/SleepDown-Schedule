@@ -141,11 +141,11 @@ class ArchitectureTest(unittest.TestCase):
         refs = self.scan_alias_fixture("import com.xiaomanjun.sleepdownschedule.ui.settings.*")
         self.assertIn("core -> ui", architecture.assess(refs)[0])
 
-    def test_only_glass_owns_raw_backdrop_creation_and_drawing(self):
+    def test_only_rendering_layers_own_raw_backdrop_creation_and_drawing(self):
         with TemporaryDirectory(dir=architecture.ROOT) as temporary:
             root = Path(temporary)
             base = root / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
-            for area in ("feature/home", "ui", "glass"):
+            for area in ("feature/home", "ui", "glass", "backdrop"):
                 folder = base / area
                 folder.mkdir(parents=True)
                 for index, code in enumerate([
@@ -159,6 +159,12 @@ class ArchitectureTest(unittest.TestCase):
             violations = architecture.forbidden_dependencies(architecture.scan(root)[0])
             self.assertEqual({((base / area / f"Sample{i}.kt").relative_to(root).as_posix(), "kyant.backdrop")
                               for area in ("feature/home", "ui") for i in range(4)}, violations)
+
+    def test_sampling_has_no_dependency_on_effects_or_hosts(self):
+        for target in ("glass", "platform", "app", "feature.home", "ui", "data", "transition"):
+            self.assertTrue(architecture.assess([self.dependency("backdrop", target)]))
+        self.assertEqual([], architecture.assess([
+            self.dependency("glass", "backdrop"), self.dependency("backdrop", "core")]))
 
     def test_all_core_paths_exclude_glass(self):
         for area in ("ui", "performance", "wallpaper"):

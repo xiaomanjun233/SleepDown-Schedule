@@ -27,9 +27,8 @@ import com.xiaomanjun.sleepdownschedule.feature.home.day.WallpaperGlassSamplingT
 import com.xiaomanjun.sleepdownschedule.feature.home.day.WallpaperToneOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.day.wallpaperGlassSamplingDim
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchLayer
-import com.xiaomanjun.sleepdownschedule.glass.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
-import com.xiaomanjun.sleepdownschedule.glass.rememberCourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground

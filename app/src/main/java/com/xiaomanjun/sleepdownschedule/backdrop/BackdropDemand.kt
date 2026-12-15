@@ -1,11 +1,15 @@
-package com.xiaomanjun.sleepdownschedule.glass
+package com.xiaomanjun.sleepdownschedule.backdrop
 
 import androidx.compose.runtime.*
 import com.kyant.backdrop.Backdrop
 import java.util.WeakHashMap
 
+/** The same page record key invalidates moving samples in both visual modes. */
+private val NoBackdropRecordKey: () -> Any? = { null }
+internal val LocalBackdropRecordKey = compositionLocalOf { NoBackdropRecordKey }
+
 /** Explicit dependencies allow an exception (scene blur) to retain only its own producers. */
-internal object GlassSourceDemand {
+internal object BackdropDemand {
     private val inputs = WeakHashMap<Backdrop, List<Backdrop>>()
     private val consumers = mutableStateMapOf<Backdrop, Int>()
 
@@ -27,11 +31,11 @@ internal object GlassSourceDemand {
 }
 
 @Composable
-internal fun retainGlassSources(backdrop: Backdrop) {
+internal fun retainBackdropSources(backdrop: Backdrop) {
     DisposableEffect(backdrop) {
-        val sources = GlassSourceDemand.sources(backdrop)
-        GlassSourceDemand.acquire(sources)
-        onDispose { GlassSourceDemand.release(sources) }
+        val sources = BackdropDemand.sources(backdrop)
+        BackdropDemand.acquire(sources)
+        onDispose { BackdropDemand.release(sources) }
     }
 }
 
