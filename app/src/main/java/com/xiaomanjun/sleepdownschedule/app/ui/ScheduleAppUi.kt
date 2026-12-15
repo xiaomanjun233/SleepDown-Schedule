@@ -2,10 +2,6 @@ package com.xiaomanjun.sleepdownschedule.app.ui
 
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalFloatingChromeBounds
 import com.itos.coui.effect.CouiIdleWindowShaderWarmup
-
-import com.xiaomanjun.sleepdownschedule.feature.settings.ScheduleConfigScreen
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
-
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -31,7 +27,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -82,15 +77,12 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -162,7 +154,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
@@ -359,9 +350,6 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
 import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
-import com.xiaomanjun.sleepdownschedule.transition.legacy.DetailMorphRequest
-import com.xiaomanjun.sleepdownschedule.transition.legacy.DetailMorphState
-import com.xiaomanjun.sleepdownschedule.transition.legacy.DetailScheduleMorphOverlay
 import com.xiaomanjun.sleepdownschedule.transition.legacy.ScheduleCustomizeIdExtra
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
@@ -413,11 +401,6 @@ fun CourseScheduleAppUi(
     val dayAgentBackgroundMotionState = rememberDayAgentBackgroundMotionState()
     val dayAgentCountdownCinematic = remember { DayAgentCountdownCinematicState() }
     var dayAgentPagerSettled by remember { mutableStateOf(false) }
-    var detailMorphState by remember { mutableStateOf<DetailMorphState>(DetailMorphState.Idle) }
-    var detailMorphRequest by remember { mutableStateOf<DetailMorphRequest?>(null) }
-    var detailCaptureCoverBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var detailCaptureRecordCleanFrame by remember { mutableStateOf(false) }
-    val detailCaptureMaskActive = remember { AtomicBoolean(false) }
     // Saving may activate a new schedule before the import window has finished retracting.
     val baseVisualState = importHandoff.sourceState ?: (pickerFrames.previewScheduleId?.let(allSchedulesState::forSchedule) ?: state)
     val personalizationSession = remember { PersonalizationSession() }
@@ -1448,10 +1431,6 @@ fun CourseScheduleAppUi(
         homeAnchoredOverlayRequest = null
         quickScheduleReturnToManager = false
         quickScheduleDraft = null
-        detailMorphRequest = null
-        detailMorphState = DetailMorphState.Idle
-        detailCaptureCoverBitmap = null
-        detailCaptureRecordCleanFrame = false
         detailPopupCaptureActive = false
         pendingPickerEditorScheduleId = null
         picker.reset()
@@ -1548,7 +1527,7 @@ fun CourseScheduleAppUi(
         rememberInlineNoticeReady(
             noticeId = pendingNotice?.id,
             homeIdle = canUseHomeNavigation && startupAnimation == "Idle" &&
-                !homeSidebarState.moving && !openOnboardingImport && detailMorphState is DetailMorphState.Idle &&
+                !homeSidebarState.moving && !openOnboardingImport &&
                 LocalWindowInfo.current.isWindowFocused,
         )
     } else true
@@ -1570,8 +1549,7 @@ fun CourseScheduleAppUi(
             !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving &&
             !homeBackgroundOverlayActive && !homeAssistant.visible &&
             renderedHomeDialog == null && !jumpWeekDialogMounted &&
-            automaticUpdates.dialog == null && !prompts.showAiOffer &&
-            detailMorphState is DetailMorphState.Idle,
+            automaticUpdates.dialog == null && !prompts.showAiOffer,
         occludedByHost = true,
         darkTheme = homeChromeDark,
     )
@@ -2031,13 +2009,9 @@ fun CourseScheduleAppUi(
                                     onSaved
                                 )
                             },
-                            suppressDetailedButton = detailMorphState !is DetailMorphState.Idle,
                             onDetailedSettings = { scheduleId, resolveSourceBounds, sourceWindow, sourceView, saveBeforeOpening ->
                                 // The detailed page is the real cross-activity SettingsDetailActivity opened
                                 // through the shared transition framework (QuickSheetToSettingsDetail route).
-                                if (detailMorphState !is DetailMorphState.Idle) {
-                                    return@QuickScheduleSettingsSheets
-                                }
                                 val activity = context.findActivity() ?: return@QuickScheduleSettingsSheets
                                 val detailInputNanos = System.nanoTime()
                                 appScope.launch {
@@ -2156,72 +2130,13 @@ fun CourseScheduleAppUi(
                     }
                 }
 
-                // Detailed settings deliberately overlays the still-mounted quick sheet, matching
-                // the 1.2.0 handoff. Keeping it after the Miuix host prevents the retained sheet
-                // from covering the destination without closing/reopening either surface.
-                detailCaptureCoverBitmap?.let { cover ->
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .zIndex(259f)
-                            .drawWithContent {
-                                if (!detailCaptureMaskActive.get()) drawContent()
-                            }
-                            .pointerInput(cover) {
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        awaitPointerEvent().changes.forEach { it.consume() }
-                                    }
-                                }
-                            }
-                    ) {
-                        Image(
-                            bitmap = cover.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-
-                detailMorphRequest?.let { request ->
-                    val detailState = allSchedulesState.forSchedule(request.scheduleId)
-                    DetailScheduleMorphOverlay(
-                        request = request,
-                        onMorphStateChange = { detailMorphState = it },
-                        onFinished = {
-                            detailMorphRequest = null
-                            detailCaptureCoverBitmap = null
-                            detailCaptureRecordCleanFrame = false
-                            detailPopupCaptureActive = false
-                            detailMorphState = DetailMorphState.Idle
-                        },
-                        modifier = Modifier.zIndex(260f)
-                    ) { exitCommitRequest, requestToolbarBack, onExitCommitFinished ->
-                        DetailActivityScaffold(
-                            title = "课表设置",
-                            config = detailState.config,
-                            onBack = requestToolbarBack
-                        ) { backdrop ->
-                            ScheduleConfigScreen(
-                                state = detailState,
-                                backdrop = backdrop,
-                                section = SettingsSection.Schedule,
-                                onSave = { _, _ -> viewModel.refreshNotificationsAfterSave() },
-                                onPreviewLiveUpdate = viewModel::previewLiveUpdate,
-                                exitCommitRequest = exitCommitRequest,
-                                onExitCommitFinished = onExitCommitFinished
-                            )
-                        }
-                    }
-                }
                 HomeCountdownCinematicOverlay(
                     effect = dayAgentCountdownCinematic,
                     state = agentVisualState,
                     available = screen is Screen.Home && visualState.loaded &&
                         !homeAssistant.visible && !homeBackgroundOverlayActive &&
                         !courseCopy.active && renderedHomeDialog == null &&
-                        !jumpWeekDialogMounted && detailMorphRequest == null &&
+                        !jumpWeekDialogMounted &&
                         pickerState.phase is CustomizeUiState.Home,
                     fromDayCard = homeMode == HomeMode.Day &&
                         homeDisplayDate == todayDate && dayAgentPagerSettled,
@@ -2243,8 +2158,6 @@ fun CourseScheduleAppUi(
                 homeRootPositionInWindow = it.positionInWindow()
             }
             .drawWithContent {
-                val recordCleanFrame =
-                    detailMorphState is DetailMorphState.Capturing && detailCaptureRecordCleanFrame
                 val courseEditorOwnsFrame =
                     courseEditorSessions.any { it.visible }
                 // Never record the course editor into the detail-page capture layer. It contains
@@ -2254,10 +2167,8 @@ fun CourseScheduleAppUi(
                 // pause this unrelated capture while they move. Their settled Open frame remains
                 // available to flows such as manual-import history detail background capture.
                 // Keep the detailed-settings source frame live while the quick sheet animates.
-                // The detailed-settings handoff needs consecutive fully composed source and
-                // clean-background frames, as in the 1.1.5 implementation.
                 val shouldRecordStableDetailFrame =
-                    prompts.ready && detailMorphState is DetailMorphState.Idle &&
+                    prompts.ready &&
                         !rootPageMotion.moving && !homeModeMotion.moving &&
                         !courseEditorOwnsFrame &&
                         (
@@ -2265,24 +2176,15 @@ fun CourseScheduleAppUi(
                                 (homeAnchoredOverlayRequest == null &&
                                     homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle)
                             )
-                if (shouldRecordStableDetailFrame || recordCleanFrame) {
-                    detailCaptureMaskActive.set(recordCleanFrame)
-                    try {
-                        detailScreenGraphicsLayer.record {
-                            this@drawWithContent.drawContent()
-                        }
-                    } finally {
-                        detailCaptureMaskActive.set(false)
+                if (shouldRecordStableDetailFrame) {
+                    detailScreenGraphicsLayer.record {
+                        this@drawWithContent.drawContent()
                     }
-                    if (!recordCleanFrame) {
-                        // Recording already traversed this same visible frame. Present that
-                        // display list instead of drawing every backdrop consumer a second time.
-                        // Masked transition captures still need their separate unmasked draw.
-                        drawLayer(detailScreenGraphicsLayer)
-                        return@drawWithContent
-                    }
+                    // Present the recorded frame without drawing all backdrop consumers again.
+                    drawLayer(detailScreenGraphicsLayer)
+                } else {
+                    drawContent()
                 }
-                drawContent()
             }
     ) {
         val dockVisible = !homeAdaptiveMetrics.isLargeScreen && (screen is Screen.Home || screen is Screen.Config)
