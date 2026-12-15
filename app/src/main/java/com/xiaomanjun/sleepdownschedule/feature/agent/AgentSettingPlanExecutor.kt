@@ -3,6 +3,8 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import android.app.Application
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
+import com.xiaomanjun.sleepdownschedule.domain.agent.isCourseWrite
+import com.xiaomanjun.sleepdownschedule.domain.agent.isSettingWrite
 import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
@@ -39,13 +41,8 @@ internal class AgentSettingPlanExecutor(
         actions: List<AgentValidatedAction>,
         onResult: (AgentPlanExecutionResult) -> Unit = {}
     ) = scope.launch {
-        val settingActions = actions.filter {
-            it.type == AgentValidatedActionType.SET_SETTING ||
-                it.type == AgentValidatedActionType.SET_PERIOD_SETTINGS ||
-                it.type == AgentValidatedActionType.SET_ADJUSTMENTS
-        }
-        val courseActions = actions.filter { it.type in setOf(AgentValidatedActionType.ADD,
-            AgentValidatedActionType.UPDATE, AgentValidatedActionType.REPLACE, AgentValidatedActionType.DELETE) }
+        val settingActions = actions.filter { it.type.isSettingWrite }
+        val courseActions = actions.filter { it.type.isCourseWrite }
         if (settingActions.size + courseActions.size != actions.size || settingActions.isEmpty()) {
             onResult(
                 AgentPlanExecutionResult(false, null, false, "这组操作不是完整的设置计划")

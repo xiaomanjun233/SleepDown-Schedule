@@ -78,6 +78,7 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.core.performance.AnimationFrameSummaryAggregatorTest'
           --tests 'com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialProviderTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.agent.AgentExecutionTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanSequenceTest'
           --tests 'com.xiaomanjun.sleepdownschedule.model.VisualEffectModeTest'
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.VisualMaterialsTest'
           --tests 'com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsCapabilityTest'

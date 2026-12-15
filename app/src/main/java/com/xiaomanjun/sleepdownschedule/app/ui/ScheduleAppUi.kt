@@ -81,6 +81,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSecondaryPane
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSidebarHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeTabNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.SharedCalendarEffect
+import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.homeAgentActions
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.openSharedCalendar
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberDockImportAction
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeDockSelection
@@ -140,9 +141,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.domain.course.conflictWeeksForAddedCourses
 import com.xiaomanjun.sleepdownschedule.domain.schedule.previewCourseEdits
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
@@ -210,7 +208,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalHomeWallpaperLightStyle
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
-import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.model.toHomeMode
@@ -706,87 +703,8 @@ fun CourseScheduleAppUi(
     val wallpaperSampling = rememberHomeWallpaperSampling(
         scene, visualState, glassQuality, homeWallpaperRecordKey, appearance.darkTheme, personalizationPreviewState
     )
-    lateinit var handleHomeAgentAction: AgentActionHandler
-    handleHomeAgentAction = {
-        plan: AgentPlan,
-        onResult: (AgentPlanExecutionResult) -> Unit ->
-        val actions = plan.actions
-        val action = actions.singleOrNull()
-        val courseActions = actions.filter {
-            it.type == AgentValidatedActionType.ADD ||
-                it.type == AgentValidatedActionType.UPDATE ||
-                it.type == AgentValidatedActionType.REPLACE ||
-                it.type == AgentValidatedActionType.DELETE
-        }
-         val settingActions = actions.filter {
-             it.type == AgentValidatedActionType.SET_SETTING ||
-                 it.type == AgentValidatedActionType.SET_PERIOD_SETTINGS ||
-                 it.type == AgentValidatedActionType.SET_ADJUSTMENTS
-        }
-        when {
-            courseActions.size == actions.size && actions.isNotEmpty() ->
-                viewModel.executeAgentPlan(actions, onResult)
-            settingActions.isNotEmpty() && settingActions.size + courseActions.size == actions.size ->
-                viewModel.executeAgentSettingPlan(actions, onResult)
-            actions.isEmpty() -> onResult(AgentPlanExecutionResult(false, null, false, "没有可执行操作"))
-            action == null -> {
-                // Keep dependent operations ordered. Adjacent course/settings steps share one
-                // transaction; navigation/context changes occur only after that batch succeeds.
-                val batch = actions.takeWhile { it in courseActions || it in settingActions }
-                    .ifEmpty { listOf(actions.first()) }
-                handleHomeAgentAction(AgentPlan(batch)) { firstResult ->
-                    if (!firstResult.success || !firstResult.verified) onResult(firstResult)
-                    else handleHomeAgentAction(AgentPlan(actions.drop(batch.size))) { remaining ->
-                        onResult(remaining.copy(verified = firstResult.verified && remaining.verified,
-                            message = firstResult.message + "\n" + remaining.message, undo = null))
-                    }
-                }
-            }
-            else -> when (action.type) {
-            AgentValidatedActionType.ADD,
-            AgentValidatedActionType.UPDATE,
-            AgentValidatedActionType.REPLACE,
-            AgentValidatedActionType.DELETE ->
-                viewModel.executeAgentPlan(actions, onResult)
-            AgentValidatedActionType.OPEN_SETTINGS -> viewModel.openAgentPage(onResult) { current ->
-                if (action.settingsPage == "SCHEDULE_ADJUSTMENTS") {
-                    openScheduleAdjustments(current.config)
-                } else if (action.settingsPage == "PERSONALIZATION") {
-                    menu.open(HomeAnchoredOverlayKind.Personalize)
-                } else agentSettingsPage(action.settingsPage)?.let { page ->
-                    context.openHomeSettingsDetail(page, current.config.id)
-                }
-            }
-            AgentValidatedActionType.OPEN_IMPORT -> {
-                val opened = importRoute.open(action.importText,
-                    listOfNotNull(action.importAttachmentUri?.let(Uri::parse)))
-                onResult(
-                    AgentPlanExecutionResult(
-                        success = opened,
-                        preview = null,
-                        verified = opened,
-                        message = if (opened) "已打开导入页" else "暂时无法打开导入页"
-                    )
-                )
-            }
-            AgentValidatedActionType.SET_SETTING,
-            AgentValidatedActionType.SET_PERIOD_SETTINGS,
-            AgentValidatedActionType.SET_ADJUSTMENTS ->
-                viewModel.executeAgentSettingPlan(actions, onResult)
-            AgentValidatedActionType.CREATE_SCHEDULE ->
-                viewModel.createScheduleFromAgent(action.scheduleName.orEmpty(), onResult)
-            AgentValidatedActionType.ACTIVATE_SCHEDULE ->
-                action.scheduleId?.let { viewModel.activateScheduleFromAgent(it, onResult) }
-                    ?: onResult(
-                        AgentPlanExecutionResult(false, null, false, "目标课表不存在，请重新读取课表列表")
-                    )
-            AgentValidatedActionType.DELETE_SCHEDULE ->
-                action.scheduleId?.let { viewModel.deleteScheduleFromAgent(it, onResult) }
-                    ?: onResult(
-                        AgentPlanExecutionResult(false, null, false, "目标课表不存在，请重新读取课表列表")
-                    )
-        }
-        }
+    val handleHomeAgentAction = homeAgentActions(context, viewModel, importRoute, openScheduleAdjustments) {
+        menu.open(HomeAnchoredOverlayKind.Personalize)
     }
     // Local function references capture the current host inputs. Keep the provided callback
     // itself stable: every course card consumes it, including ordinary cards, and a tab change
