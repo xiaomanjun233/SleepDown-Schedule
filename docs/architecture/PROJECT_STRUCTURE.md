@@ -170,12 +170,12 @@ com/xiaomanjun/sleepdownschedule/
 
 | 文件组 | 保持聚合的原因 |
 | --- | --- |
-| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、首页导航及多个叠层之间的交接。启动提示和调休回调归 `app/ui/HomeLaunchPrompts.kt`，后续调整需围绕具体会话所有权。 |
+| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、首页导航及多个叠层之间的交接。启动提示和调休回调归 `HomeLaunchPrompts`。导入接收、重试与脚本提示归 `HomeImportSubmission`，课程编辑确认归 `HomeCourseEditConfirmation`。 |
 | `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态，保持这些状态及私有辅助函数在一起。周视图页面、卡片文字、卡片绘制与布局计算已分开。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
-| `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 完整导入会话或对话窗口生命周期保持内聚；助手卡片、呈现状态、几何、输入栏、消息内容与共享执行规则分别归位。 |
+| `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框持有窗口、动效和导航。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
 | `feature/widget/providers/WeekScheduleWidgetRenderer.kt` | 同一 RemoteViews 输出的像素布局与位图渲染保持在一起；Provider 入口、日组件和周组件 renderer 已分开。 |
 | `transition/legacy`、`transition/SharedViewKitBackend.kt` | Legacy 保留既有 renderer；标准 Kit 只处理握手、返回和会话资源，SDK 调用按渠道隔离。原 Oplus 私有转场已退役，详见[转场框架](../TRANSITION_FRAMEWORK.md)。 |
-| `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本，后者维持单一数据入口；拆分前需先定义稳定接口。 |
+| `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本。后者保留对外入口，将普通课程写入委托给 `CourseTransactions`。AI 计划与批量导入在各自的事务中复用同一课程规范化逻辑。 |
 
 在包依赖稳定且不存在反向引用后，再评估拆分 `:core:*` 和 `:feature:*` Gradle 模块。目录整理本身不以增加模块数量为目标。
