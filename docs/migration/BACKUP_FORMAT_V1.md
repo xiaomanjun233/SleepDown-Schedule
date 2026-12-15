@@ -1,6 +1,6 @@
 # SleepDown Backup Format v1
 
-状态：Phase B 设计冻结；Phase C codec/assets 已按本协议实现，供未来 Phase D Repository importer 和未来 2.0 importer 共用。
+当前实现见 `feature/backup/BackupFormat.kt`、`BackupCodec.kt`、`BackupImportPlan.kt` 和 `BackupRestoreCoordinator.kt`。本文保留旧包的 V1 兼容约定。新包恢复还应核对[应用身份](1_2_0_PACKAGE_MIGRATION.md)和[本地提交凭据](../architecture/COURSE_TIME_MODEL.md)。
 扩展名：`.sleepdown`
 格式版本：`1`
 与 Room `databaseVersion` 完全独立。

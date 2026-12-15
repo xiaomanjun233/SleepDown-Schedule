@@ -14,13 +14,13 @@
 
 1. **用户选了什么。** [GeneralSettingsScreen.kt L135](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/GeneralSettingsScreen.kt#L135) 使用 `selectedMode` 显示选中项，使用实际生效的模式显示摘要、液态档位或凝光开关。切换不应覆盖另一套外观的独立配置。
 2. **哪些外观能力能用。** 让 [ProvideVisualEffects.kt L27](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects.kt#L27) 统一推导当前可用模式。沿用 [VisualEffectsState.kt L11](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/material/VisualEffectsState.kt#L11) 和已有渲染器注入。让进程级使用者也读同一套推导规则，避免偏好监听和 UI 反复同步两种含义。保留 API 26–33 的主外观回退，分别处理无采样源、系统省电、关闭模糊与局部渲染器创建失败。
-3. **这个组件需要哪种呈现。** [build.gradle.kts L74](../../app/build.gradle.kts#L74) 的设置布局开关固定为真。[CouiSettingsComponents.kt L60](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/settings/CouiSettingsComponents.kt#L60) 的设置主题也启用统一排版，并在 L105–106 单独分发液态材质。`LocalCouiSettingsEnabled` 不能用来判断“用户选了凝光”。共用 Kit 布局的地方，液态模式仍然可能依赖 Kit。
+3. **这个组件需要哪种呈现。** [build.gradle.kts L74](../../app/build.gradle.kts#L74) 的设置布局开关固定为真。[CouiSettingsComponents.kt L60](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/settings/CouiSettingsComponents.kt) 的设置主题也启用统一排版，并在 L105–106 单独分发液态材质。`LocalCouiSettingsEnabled` 不能用来判断“用户选了凝光”。共用 Kit 布局的地方，液态模式仍然可能依赖 Kit。
 
 | 场景 | 两套外观共用 | 有意保留的差别 |
 | --- | --- | --- |
 | 设置、Alert、Picker、命名 | 设置行结构、弹窗窗口、正文、草稿、确认与退场回调 | 各作用域的材质来源和低版本能力。无需恢复第二套弹窗 |
 | 普通按钮、分段控件 | 尺寸、标签、点击、选中及提交规则 | 液态的折射、指示器与凝光的材质反馈。[LiquidButton.kt L288](../../app/src/main/java/com/kyant/backdrop/catalog/components/LiquidButton.kt#L288) 已调用 Kit 内本地新增的公共胶囊布局，升级必须验液态 |
-| 滑条、开关 | [LiquidControlSlider.kt L111](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/controls/LiquidControlSlider.kt#L111) 的预览、松手提交和 [LiquidControlToggle.kt L26](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/controls/LiquidControlToggle.kt#L26) 的值与事件 | 两套手势反馈、滑块与按压效果独立保留。切换中不得重复提交 |
+| 滑条、开关 | [LiquidControlSlider.kt L111](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/controls/LiquidControlSlider.kt#L111) 的预览、松手提交和 [LiquidControlToggle.kt L26](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/controls/LiquidControlToggle.kt) 的值与事件 | 两套手势反馈、滑块与按压效果独立保留。切换中不得重复提交 |
 | 课程卡 | [CourseMaterialSampling.kt L103](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/CourseMaterialSampling.kt#L103) 提供壁纸与坐标，统一课程内容和可读性 | [CourseGlassCard.kt L359](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/ui/CourseGlassCard.kt#L359) 允许凝光失败时用原色平面呈现，液态按其专属档位处理，不互相改写偏好 |
 | 手机 Dock | 页签定义、选中状态、加号业务条件、IME 补偿、导入和返回锚点契约 | 凝光主胶囊默认 232 dp、加号 56 dp，液态上限 210 dp、加号 54 dp。间隙均为 12 dp。保留两套尺寸、弹簧与点击放行时机，见 [CouiDockBar.kt L75](../../third_party/coui-kit/src/main/java/com/itos/coui/navigation/CouiDockBar.kt#L75) 和 [ParallelHomeDock.kt L110](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/ParallelHomeDock.kt#L110) |
 | 回到今天或本周 | 可见条件、目标日期、点击语义、来源位置 | [HomeReturnDateButton.kt L92](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/HomeReturnDateButton.kt#L92) 只给凝光手机 Dock 启用竖向融合，但 L281 在 Android 14+ 也可为液态使用独立 Kit FAB。升级时两边都要验 |
@@ -42,7 +42,7 @@
 
 ### COUI-Kit 如何跟随上游
 
-以 [本地接入说明](../../third_party/coui-kit/SLEEPDOWN_INTEGRATION.md#L3) 的 [alpha25 · 4080363](https://github.com/ItosEO/COUI-Kit/tree/4080363a28f50f7c1bedec18ff05bf5922bc777a) 为共同基线。2026-12-14 只读核对时，[最新正式版 17.0.1](https://github.com/ItosEO/COUI-Kit/releases/tag/v17.0.1) 和当时的 main 指向 `1b5b6d8a`。下表按 Git 相对路径和 blob 哈希比对 `coui/src/main/java/com/itos/coui/**/*.kt` 与本地对应目录，含图标门面，不含独立的上游图标模块、资源、测试及构建文件。
+以 [本地接入说明](../../third_party/coui-kit/SLEEPDOWN_INTEGRATION.md#2026-12-02-同步至上游-v001-alpha25) 的 [alpha25 · 4080363](https://github.com/ItosEO/COUI-Kit/tree/4080363a28f50f7c1bedec18ff05bf5922bc777a) 为共同基线。2026-12-14 只读核对时，[最新正式版 17.0.1](https://github.com/ItosEO/COUI-Kit/releases/tag/v17.0.1) 和当时的 main 指向 `1b5b6d8a`。下表按 Git 相对路径和 blob 哈希比对 `coui/src/main/java/com/itos/coui/**/*.kt` 与本地对应目录，含图标门面，不含独立的上游图标模块、资源、测试及构建文件。
 
 | 相对 alpha25 的 150 个 Kotlin 文件 | 总计 | 同路径同内容 | 同路径有变化 | 新路径 | 缺失的旧路径 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -188,7 +188,7 @@ Kit 的第 3、4 组对应 Dock 融合及胶囊，第 15 组对应独立融球�
 - 本轮单看 `app/src/main/java` 下主包的 696 个 Kotlin 文件，用现有检查器去掉注释和字符串，按限定名扫描导入和正文。92 个文件引用 Kit，功能层 381 个文件里有 46 个。其中 12 个只涉及主题、图标、文字、形状或布局，8 个触及 `effect / backdrop / navigation`。直接使用官方图标、滚动和成熟组件可以保留，优先检查组装渲染效果、选择后端和管理采样生命周期的地方。
 - 功能层 19 个文件出现视效模式或分发标识，9 个文件直接使用 `SleepDownDesignTokens`。按 `Color / ComposeColor` 构造语法，默认蓝 `0xFF0A84FF` 在 12 个文件出现 29 次，红色 `0xFFFF453A` 在 5 个文件出现 8 次。数量只用于找入口。设置图标、课程数据色和危险操作可能恰好同色，不能全局替换。
 - [VisualEffectsPreferences.kt L12](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/data/preferences/VisualEffectsPreferences.kt#L12) 向进程偏好同步所选模式，[ProvideVisualEffects.kt L35](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects.kt#L35) 又同步当前生效模式，[AppMaterialPreferences.kt L45](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/performance/AppMaterialPreferences.kt#L45) 自身也判断能力。当前已有版本保护，未证明低版本显示错误。建议将“用户选择、实际生效、组件可用能力”作为一次推导的三个结果，设置写入只保留用户选择。
-- [设计系统现状段落](../architecture/SLEEPDOWN_DESIGN_SYSTEM.md#当前迁移状态)和[凝光框架](../architecture/SLEEPDOWN_COLOROS_FRAMEWORK.md#布局与材质)对弹窗分发描述有出入。核实 [SleepDownDialog.kt L552](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/SleepDownDialog.kt#L552) 和 [SleepDownQuickSheet.kt L160](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/SleepDownQuickSheet.kt#L160) 都直接委托 `ControlDialogs`，[ControlDialogs.kt L31](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/ControlDialogs.kt#L31) 再判断采样、版本和性能策略。维护这两条入口时应改共有实现。兼容名称中保留 `Liquid` 不代表还有独立液态弹窗。
+- [设计系统现状段落](../architecture/SLEEPDOWN_DESIGN_SYSTEM.md#当前迁移状态)和[凝光框架](../architecture/SLEEPDOWN_COLOROS_FRAMEWORK.md#布局与材质)对弹窗分发描述有出入。核实 [SleepDownDialog.kt L552](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/designsystem/SleepDownDialog.kt) 和 [SleepDownQuickSheet.kt L160](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/designsystem/SleepDownQuickSheet.kt) 都直接委托 `ControlDialogs`，[ControlDialogs.kt L31](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/designsystem/ControlDialogs.kt) 再判断采样、版本和性能策略。维护这两条入口时应改共有实现。兼容名称中保留 `Liquid` 不代表还有独立液态弹窗。
 
 ### 建议的依赖关系
 
@@ -209,21 +209,21 @@ app ── 装配窗口、导航和跨功能交接 ──→ feature
 | 应用根 → 导入会话 | [ScheduleAppUi.kt L988](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt#L988)、[ScheduleAppUi.kt L4276](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt#L4276) | 一份导入会话持有草稿、目标、新建或覆盖、提交状态和失败重试。根节点消费一次结果并导航。切课表后不能重定向写入，失败保留原预览 |
 | 应用根 → 首页宿主 | [ScheduleAppUi.kt L1619](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt#L1619) | 首页宿主持有采样、图层、预览课表与录制代次。业务只请求展示指定课表并接收成功、取消或失败。旧录制不能交给新会话 |
 | 首页 ↔ 课程编辑 | [ScheduleAppUi.kt L4285](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt#L4285) | 编辑会话收集原稿、适用范围和选择，纯规则计算范围，仓库事务校验目标和版本并提交。单次修改与应用全部继续区分，周视图拖放、快速设置保持各自保存时机 |
-| 助理 ↔ 导入 | [AgentTaskInput.kt L3](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentTaskInput.kt#L3)、[AiImportInteraction.kt L15](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportInteraction.kt#L15) | 将确实共用的附件引用、输入和取消契约放在已有共享层。发起方持有任务，解析器返回草稿，预览确认后才写入。两端不互相依赖页面或服务的内部状态 |
-| 公共控件 ↔ 玻璃 | [HomeChromeButtons.kt L43](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/chrome/HomeChromeButtons.kt#L43)、[CourseMaterialSampling.kt L38](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/CourseMaterialSampling.kt#L38) | 将公共请求和必要的采样接口放到不引用具体实现的包。实现依赖协议，控件通过注入取得实现。`glass` 对底层壁纸工具的依赖可以保留。按子包验证方向，避免单纯改名消除统计上的循环 |
+| 助理 ↔ 导入 | [AgentTaskInput.kt L3](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ai/AgentTaskInput.kt)、[AiImportInteraction.kt L15](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportInteraction.kt#L15) | 将确实共用的附件引用、输入和取消契约放在已有共享层。发起方持有任务，解析器返回草稿，预览确认后才写入。两端不互相依赖页面或服务的内部状态 |
+| 公共控件 ↔ 玻璃 | [HomeChromeButtons.kt L43](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/chrome/HomeChromeButtons.kt)、[CourseMaterialSampling.kt L38](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/CourseMaterialSampling.kt#L38) | 将公共请求和必要的采样接口放到不引用具体实现的包。实现依赖协议，控件通过注入取得实现。`glass` 对底层壁纸工具的依赖可以保留。按子包验证方向，避免单纯改名消除统计上的循环 |
 
 结构迁移和已复现的数据修复分开交付。前者用现状回归保护，后者用失败用例验证修复。先把一个流程做成单向依赖，等边界稳定后再决定是否值得拆 Gradle 模块。
 
 ### 让改一次视觉就能覆盖同类界面
 
-1. **角色和状态。** 扩展 [SleepDownDesignTokens.kt L17](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/SleepDownDesignTokens.kt#L17) 与现有 [ControlAccent.kt L8](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/material/ControlAccent.kt#L8)。区分主操作、次操作、危险操作、分组图标、课程数据色。再给出默认、按下、禁用、选中等状态。在同一个角色下按明暗、壁纸可读性、用户强调色和模式解析颜色、字阶、间距、圆角与动效。保留用户自定义课程色和明确的场景例外。
+1. **角色和状态。** 扩展 [SleepDownDesignTokens.kt L17](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/designsystem/SleepDownDesignTokens.kt) 与现有 [ControlAccent.kt L8](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/material/ControlAccent.kt#L8)。区分主操作、次操作、危险操作、分组图标、课程数据色。再给出默认、按下、禁用、选中等状态。在同一个角色下按明暗、壁纸可读性、用户强调色和模式解析颜色、字阶、间距、圆角与动效。保留用户自定义课程色和明确的场景例外。
 2. **组件入口。** 普通页面只传文案、角色、状态、内容槽和事件。保留现有 Alert、Picker、QuickSheet、Popup、设置行与胶囊按钮。公共组件持有布局、无障碍、点击、焦点和关闭完成时机。允许两种模式保留不同动效和材质。沿用 [ButtonMaterial.kt L13](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/ButtonMaterial.kt#L13) 的装饰请求方式，把明确不同的交互继续留在各自控件里。
 3. **材质实现。** [ControlMaterialProvider.kt L11](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/ControlMaterialProvider.kt#L11) 和 [CouiMaterialProvider.kt L71](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/CouiMaterialProvider.kt#L71) 已经能注入渲染能力。扩展现有接口，按圆角表面、按钮、双主体等能力分组。普通页面不传十几个滤镜参数。只有适配层把角色解析为具体曝光、模糊、染色、描边、焦散和投影顺序。共享控件可直接委托 Kit 的成熟组件，避免每个图标再包一层。
 4. **采样与资源。** 窗口持有采样源、坐标、图层和释放时机。课程卡片读壁纸，Dock 读完整页面，顶栏有独立范围，弹窗读父窗口。弹层和背景为同级，不能采样自己。程序和不可变配方可复用，像素和图层按窗口隔离。颜色变化不重置输入，动画进度不写入全局主题，结束后释放临时离屏与裁剪资源。
 
 **Dock 具体可以先改哪里。** [HomeDockTabs.kt L35](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/HomeDockTabs.kt#L35) 和 [CouiHomeDockChrome.kt L150](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/CouiHomeDockChrome.kt#L150) 各自列出今日、课程表、设置。[ParallelHomeDock.kt L80](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/ParallelHomeDock.kt#L80) 和 [CouiHomeDockChrome.kt L155](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/CouiHomeDockChrome.kt#L155) 又各自判断 `selectedIndex < 2`。先提取同一份条目、稳定标识、选中项、加号可见与可用条件、点击和转场来源约定。两端仍各自决定图标变体、材质和运动。以后新增页签只改一份导航定义，改融球只看 Kit，调主色只看角色解析。
 
-**第二个试点可用“完成”和“删除”。** [WallpaperEditorOverlay.kt L236](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/WallpaperEditorOverlay.kt#L236)、[WidgetCustomizationUi.kt L1113](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/widget/WidgetCustomizationUi.kt#L1113) 和 [DayAgentComposer.kt L99](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentComposer.kt#L99) 可以按角色核对。先把现有差异呈现在同一个组件样例页，标明哪些透明度是背景需要、哪些只是历史差异。统一主操作默认色时，危险操作、分组图标和课程颜色应保持原样。
+**第二个试点可用“完成”和“删除”。** [WallpaperEditorOverlay.kt L236](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/WallpaperEditorOverlay.kt#L236)、[WidgetCustomizationUi.kt L1113](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/widget/WidgetCustomizationUi.kt#L1113) 和 [DayAgentComposer.kt L99](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/conversation/DayAgentComposer.kt) 可以按角色核对。先把现有差异呈现在同一个组件样例页，标明哪些透明度是背景需要、哪些只是历史差异。统一主操作默认色时，危险操作、分组图标和课程颜色应保持原样。
 
 ## 6. 落地顺序与验收
 

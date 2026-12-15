@@ -77,7 +77,7 @@
 
 ### 07 · 助理默认值分散在运行时、备份和测试
 
-[DayAgentPreferences.kt L28](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentPreferences.kt#L28) 缺键时读取 `true`，L51 导出同一键按 `false`，L82 恢复时显式写入。用空的测试偏好执行 `isEnabled → backupPreferences → applyBackupPreferences → isEnabled`，得到 `true → false → false`，`hasDecision` 仍为 false。已显式写入该键的用户不满足此条件。首次引导也可能提前写入该键。
+[DayAgentPreferences.kt L28](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/data/preferences/DayAgentPreferences.kt) 缺键时读取 `true`，L51 导出同一键按 `false`，L82 恢复时显式写入。用空的测试偏好执行 `isEnabled → backupPreferences → applyBackupPreferences → isEnabled`，得到 `true → false → false`，`hasDecision` 仍为 false。已显式写入该键的用户不满足此条件。首次引导也可能提前写入该键。
 
 `efa9c786` 修改了运行时默认值。现有 [AgentSettingPlanExecutorTest L91](../../app/src/test/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentSettingPlanExecutorTest.kt#L91) 和 [L117](../../app/src/test/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentSettingPlanExecutorTest.kt#L117) 在清空偏好后仍预期撤销或回滚为关。两项失败直接证明默认值约定分歧，单凭它们不能认定数据库回滚失败。
 
@@ -145,7 +145,7 @@
 
 ### 架构门禁允许存量循环
 
-实际运行 [架构检查器](../../scripts/check_architecture.py) 通过，14 项检查器自测通过。按其声明引用规则，0 条历史文件违规、[39 条存量循环边](../../scripts/architecture_baseline.json)，涉及 128 个源文件。图中有两个强连通分量。一个由 11 个 feature 包组成，另一个为 core 和 glass。39 是边数，不是独立循环数量。通配导入按声明保守计入，运行时调用关系需要另外确认。
+实际运行 [架构检查器](../../scripts/check_architecture.py) 通过，14 项检查器自测通过。按其声明引用规则，0 条历史文件违规、39 条存量循环边（旧豁免表已移除，见[后续验证](2026-12-15-architecture.md)），涉及 128 个源文件。图中有两个强连通分量。一个由 11 个 feature 包组成，另一个为 core 和 glass。39 是边数，不是独立循环数量。通配导入按声明保守计入，运行时调用关系需要另外确认。
 
 - `agent → importing` 有 13 个文件，反向 11 个。[AiImportInteraction.kt L4](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportInteraction.kt#L4) 引用助理输入类型，[DayAgentService.kt L1073](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/DayAgentService.kt#L1073) 又依赖导入交互回调。在传递输入、进度和取消时优先明确谁拥有任务，避免为了缩短文件再引入双向回调。
 - `home → course` 有 11 个文件，反向 3 个。编辑作用范围、周视图手势、删除校验各有自己的判定。L259 的[应用全部](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/editor/CourseEditorDraft.kt#L259)、仓库 L1575 的单次匹配和 L1592 的片段合并用途各有区别。建议先列出各自应比较的字段，保留不同的周次和时钟语义。

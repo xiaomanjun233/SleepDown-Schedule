@@ -115,7 +115,10 @@ com/xiaomanjun/sleepdownschedule/
 │   │   │   ├── CourseLessonClockDraft.kt    # 按课时的输入状态、初始化与转换
 │   │   │   └── CourseLessonClockPicker.kt   # 按课时的输入界面
 │   │   └── management/              # 课程管理
-│   ├── schedule/{manager,picker}/
+│   ├── schedule/
+│   │   ├── ScheduleSharing.kt       # 首页和管理页共用的分享入口
+│   │   ├── manager/                 # 管理页面与静态周预览
+│   │   └── picker/                  # 选择器状态、覆盖层和快速设置
 │   ├── importing/{history,progress}/
 │   ├── conversation/                # 助理与 AI 导入共用的对话呈现
 │   ├── agent/                       # 助手呈现、卡片、对话、输入、消息
@@ -135,21 +138,22 @@ com/xiaomanjun/sleepdownschedule/
 
 材质调用关系：`app/ui/ProvideVisualEffects` 读取 `data/preferences` 和系统能力，选择有效模式，再装配公共 renderer。`feature` 通过 `ui` 公共组件、`core/ui` 基础协议和 `glass` 材质入口组合界面；凝光实现位于 `platform/coloros`。更换材质不进入数据库事务，也不改变页面保存流程。`feature/coloros` 的厂商课程读取协议与凝光材质属于不同功能，保留独立门控。
 
-原跨职责聚合文件已完成以下实质拆分：
+## 课表的读写与展示
 
-- `Data.kt` 拆为共享模型、Converters、DAO、Room migrations、Repository 和纯配置变换；`AppDatabase` 的稳定 FQCN 保留。
-- `ScheduleLogic.kt` 拆为日历计算、导入编解码、提醒与 Android 入口组件。
-- 课程管理、课表管理、首页日/周视图、Home overlay、设置通用组件、AI 历史/进度、Widget provider 和 Agent 后台服务均进入对应功能包。
-- 二级页内容节奏、Dialog、Alert、Picker、输入胶囊、操作按钮和 QuickSheet 的稳定壳已收口到 `ui/designsystem/`；规范按设置型、内容型和沉浸型保留可组合差异，详见 `SLEEPDOWN_DESIGN_SYSTEM.md`。
-- Day Agent 的稳定提示、工具决策和最终写入协议已分段，已读快照工具会在同一回合动态收窄；运行规则见 `DAY_AGENT_RUNTIME.md`。
-- 已确认 AI 设置计划由 `feature/agent/AgentSettingPlanExecutor.kt` 负责校验、事务调用、偏好写入、回读、回滚和撤销。`app/state/ScheduleViewModel` 只装配原作用域与刷新回调，并公开只读提示状态；Repository 继续拥有数据库事务。
-- Manifest 中已有 Activity、Service、Receiver 和 Widget Provider 的 FQCN 由根包薄入口保持不变；数据库、备份和 Intent 协议不需要迁移。
-- 首页导入交接状态由 `feature/home/HomeImportHandoffState.kt` 持有，根 Composable 继续装配入口关闭和动画。通知 Intent/重启存储的编解码由 `feature/reminder/LiveUpdatePayloadCodec.kt` 持有，NotificationScheduler 保留兼容门面，Service 保留启动/停止与恢复状态清理。详情见[续作报告](../reports/2026-10-20-architecture-followup-and-course-fixes.md)。
-- 个性化草稿/提交回读由 `feature/home/personalization/PersonalizationSession` 持有；共享预览、可读性采样和冻结上下文分别由 `core/ui/material`、`core/wallpaper`、`core/ui/text` 提供，glass 不再引用 home 功能包。详情 Morph 的设置内容由 app 装配，transition 只持有原运动和保存退出握手。
-- 课表管理、调休及教务登录的 Activity 状态由 `feature/schedule/ScheduleScreenViewModel` 持有，与首页复用 `ScheduleActions`，保留各 Activity 的 ViewModelStore 和提交后刷新。共享 Legacy 几何由 `transition/legacy` 提供，首页专属 adapter 留在 home；转场不再引用首页布局。详见[2026-10-21 续作](../reports/2026-10-21-schedule-state-and-transition-boundaries.md)。
-- `domain/agent/AgentPlanPreparation` 准备课程修改片段，Repository 在同一 Room 事务内读取、准备、写入和验证。`core/remoteconfig/SleepDownRemoteConfig` 负责公共 bootstrap，`feature/importing/ManagedAiRemoteConfig` 负责托管 AI；通知呈现位于 `LiveUpdateNotificationRenderer`，调度与 Service 保留原所有权。最新验证与剩余依赖见[架构收口报告](../reports/2026-10-20-architecture-completion-and-ai-fixes.md)。
-- 首页自动更新与设置手动更新的页面会话由 `feature/update/AppUpdateSession` 持有，共用检查、下载与安装授权流程，后台 transport/Service 不变；`app/ui/HomeResumeEffect` 负责 observer 订阅/释放，导航和导入仍由根节点装配。
-- 默认课程色板、ARGB 编解码和纯色差计算归 `model/CourseCardPalette.kt`，通用主题归 `core/ui/theme/AppTheme.kt`，玻璃诊断归 `glass/GlassPerformanceDiagnostics.kt`。`core` 不依赖 `glass`，`glass` 不反向引用 `ui`。检查器对层和一级功能包的循环依赖无豁免，详见[架构整理记录](../reports/2026-12-15-architecture.md)。
+| 场景 | 负责的入口 | 需要保持的约束 |
+| --- | --- | --- |
+| 读取课表 | `ScheduleRepository` 委托 `ScheduleQueries` | 首页订阅当前课表，多课表页按需订阅全部课表。通知和组件使用事务快照，指定 ID 的读取不能回退到其他课表。 |
+| 编辑课程与作息 | `CourseTransactions`、`PeriodSchemeTransactions`、`ScheduleConfigMapping` | 课程及节次映射随作息变更在事务内完成。配置映射与数据库操作分离，显示用的时间投影不能直接覆盖原始课程。 |
+| 切换课表 | `app/ui/HomeSchedulePicker`、`feature/schedule/picker/SchedulePickerState` | 首页记录预览帧，选择器维护当前会话，翻页只改变预览。应用时才切换实际课表，取消时回到已应用课表。 |
+| 预览和快速编辑 | `ScheduleCardPreview`、`SchedulePickerOverlay`、`QuickScheduleSettings` | 管理页绘制静态周视图。首页切换使用快照，快速设置只编辑本次草稿。 |
+| 分享 | `feature/schedule/ScheduleSharing.kt` | 首页和管理页先确定课表、课程、节次及作息目录，再由 `ScheduleShareSource` 生成短口令、JSON 或 ICS。 |
+
+## 其他跨功能流程
+
+- `HomeImportHandoffState` 持有导入交接数据。首页负责关闭入口与揭示动画。课表管理、调休及教务登录的 Activity 通过 `ScheduleScreenViewModel` 与首页复用 `ScheduleActions`，保留各自的生命周期。
+- `domain/agent/AgentPlanPreparation` 准备修改片段，Repository 在事务内校验和写入。`AgentSettingPlanExecutor` 处理确认后的偏好、回读和撤销。详见[助理运行链路](DAY_AGENT_RUNTIME.md)。
+- `LiveUpdatePayloadCodec` 统一通知 Intent 和服务恢复数据，`LiveUpdateNotificationRenderer` 负责呈现。系统调度与 Service 生命周期分开管理。
+- `PersonalizationSession` 持有个性化草稿和提交状态。材质协议、壁纸、可读性分别归 `core/ui/material`、`core/wallpaper`、`core/ui/text`。共享转场几何归 `transition/legacy`。
 
 ## 稳定入口与实现映射
 
@@ -170,12 +174,12 @@ com/xiaomanjun/sleepdownschedule/
 
 | 文件组 | 保持聚合的原因 |
 | --- | --- |
-| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、首页导航及多个叠层之间的交接。启动提示和调休回调归 `HomeLaunchPrompts`。导入接收、重试与脚本提示归 `HomeImportSubmission`，课程编辑确认归 `HomeCourseEditConfirmation`。 |
+| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、首页导航及多个叠层之间的交接。启动提示和调休回调归 `HomeLaunchPrompts`。导入接收、重试与脚本提示归 `HomeImportSubmission`，课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
 | `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态，保持这些状态及私有辅助函数在一起。周视图页面、卡片文字、卡片绘制与布局计算已分开。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
 | `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框持有窗口、动效和导航。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
 | `feature/widget/providers/WeekScheduleWidgetRenderer.kt` | 同一 RemoteViews 输出的像素布局与位图渲染保持在一起；Provider 入口、日组件和周组件 renderer 已分开。 |
 | `transition/legacy`、`transition/SharedViewKitBackend.kt` | Legacy 保留既有 renderer；标准 Kit 只处理握手、返回和会话资源，SDK 调用按渠道隔离。原 Oplus 私有转场已退役，详见[转场框架](../TRANSITION_FRAMEWORK.md)。 |
-| `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本。后者保留对外入口，将普通课程写入委托给 `CourseTransactions`。AI 计划与批量导入在各自的事务中复用同一课程规范化逻辑。 |
+| `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本。后者保留对外入口，将读模型、课程编辑和作息事务分别委托给上表的实现。AI 计划与批量导入在各自的事务中复用同一课程规范化逻辑。 |
 
 在包依赖稳定且不存在反向引用后，再评估拆分 `:core:*` 和 `:feature:*` Gradle 模块。目录整理本身不以增加模块数量为目标。

@@ -4,7 +4,7 @@
 
 从功能出发的入口见[功能地图](../FEATURE_MAP.md)。本文说明共享的页面语言和实现边界；设计参数与组件状态以当前代码为准，旧验收截图只记录对应阶段的视觉结果。
 
-SleepDown 设计系统是业务页面与 Miuix、Backdrop、Compose 实现之间的稳定 UI 语言。它的目标不是让每个界面长得一模一样，而是让不同页面在层级、留白、材质、前景色和交互反馈上属于同一个产品。
+公共组件为业务页面统一层级、留白、材质、前景色和交互反馈。页面通过应用侧接口组合 COUI-Kit、液态玻璃和 Compose 控件。
 
 规范分为两层：
 
@@ -32,6 +32,7 @@ ui/designsystem/
 ├── SleepDownDesignTokens.kt    # 稳定尺寸、间距、圆角与前景色来源
 ├── SleepDownSecondaryPage.kt   # 设置/内容/沉浸三种可覆盖的内容节奏
 ├── SleepDownDialog.kt          # Dialog/Alert/Overlay、标题栏、按钮、输入字段
+├── ControlDialogs.kt           # 标准弹窗窗口、材质与退出回调
 ├── SleepDownQuickSheet.kt      # 选择器外壳、QuickSheet 表面与操作按钮
 └── LandscapeMenu.kt            # 明确接入的横屏表单飞入动画与窗口宿主
 ```
@@ -49,8 +50,7 @@ ui/designsystem/
 | 日期、时间、数字或小型编辑器 | `SleepDownPickerDialog` |
 | 教务工具及作息对齐单选 | `LiquidAlertDialog` + `LiquidDialogChoiceCard` |
 | 胶囊按钮与输入框 | `DialogLiquidButton` / `DialogCapsuleField` |
-| 改造版 Miuix 居中弹窗表面 | `centeredDialogBackdropModifier`（业务优先调用上层组件） |
-| 底部或内层 QuickSheet 表面 | `quickSheetBackdropModifier` |
+| 浮层表单 | `SleepDownFloatingSheet` |
 | QuickSheet 操作 | `QuickSheetLiquidAction` |
 
 ## 两套外观的修改顺序
@@ -80,7 +80,7 @@ COUI Dialog 在窗口长边至少 840dp、短边至少 480dp 时居中。COUI �
 
 凝光全局模式统一使用凝光课程卡片，不再提供课程卡片的独立凝光开关，也不进入液态或高斯卡片分支；原有液态偏好保留供切回时使用。原生材质暂不可用时保留普通课程染色。表单按钮和输入框从所在面板的前景决定明暗，背景、正文和占位文字使用同一判断。课程编辑顶栏渐变模糊覆盖 82dp，最大模糊 22dp，仅采样滚动表单；标题与按钮保持原有 70dp 布局，渐变不额外提亮背景。
 
-上述课程卡片路线仍是旧 ColorOS 能力实现，尚未迁入 COUI-Kit；跨品牌未安装原生课程 renderer 时，代码仍会进入原液态／高斯分支。不能把 API34+ 的 Kit 控件门控当作课程卡片已完成跨品牌迁移的证据，当前入口盘点见[材质报告](../reports/2026-11-08-glow-material-entry-audit.md)。
+课程卡片的实际分发见 `platform/coloros/CouiMaterialProvider.kt`。Android 14 及以上且已启用 COUI 控件时，由 `CouiCourseCard` 处理课程表面。其他情况走液态模式的可用效果。修改时分别核对[材质适配](SLEEPDOWN_COLOROS_FRAMEWORK.md)与[玻璃采样](../performance/LIQUID_GLASS_FRAMEWORK.md)。
 
 液态课程编辑的预载表单在外壳展开量 24%～62% 叠化，课程透明外壳在形状进度 8%～48% 接入；凝光继续沿用原始时钟 35%～70% 的表单窗口。应用内反向保留时钟速度，同一进度使用同一几何、投影和透明度。个性化面板沿用课程卡片的位置曲线和弧线，从顶部按钮下移并逐步展开。尺寸使用 Material 标准贝塞尔曲线 `(0.4, 0, 0.2, 1)`。运动中的材质绘制为普通圆角矩形，模糊按屏幕坐标取样。前景表单预先按最终尺寸测量，独立等比缩放并在展开量 24%～62% 显现。课程会话按卡片独立持有，允许同卡快速反向和 A/B/A/C 连续输入；已关闭会话到 Idle 才释放，背景模糊取各会话最大需求。退出表单复用 GPU 录制，并将命中树移到首页下层，让真实卡片触摸能立即响应。原生并列加号的应用内返回复用已采集的真实按钮层，不再创建第二个原生 FAB 作为副本；右上角按钮也在隐藏前保留真实录制，避免从空白区域裁切。跨 Activity 金标返回在设备声明支持时通过 `sharedView.bitmap` 更新真实返回画面，位图资源保留到 BACK 完成。
 
@@ -192,7 +192,7 @@ Activity / Morph host
 
 先按任务选择弹窗家族，再决定内容；不要先复制一个长得接近的弹窗。
 
-Alert、Picker、输入弹窗共用 `ControlDialogs` 的凝光布局。窄窗口保持底部位置；宽至少 600dp 且高至少 480dp 时居中，卡片高度按 ColorOS 大屏参考限制在 470dp 和当前安全区以内。材质只能提供绘制和按压反馈，不替换窗口、内容或关闭会话。退出交接由实际完成回调驱动。
+Alert、Picker、输入弹窗共用 `ControlDialogs` 的凝光布局。窗口位置遵循上文的 COUI Dialog 宽屏规则，宽屏居中卡片高度受 470dp 和当前安全区限制。材质只能提供绘制和按压反馈，不替换窗口、内容或关闭会话。退出交接由实际完成回调驱动。
 
 凝光 Dialog 以 COUI Demo 的原尺寸、Kawase 200、混色及窗口运动为基准；表面采样下层完整窗口，内部标准操作沿用 Kit 填色和反馈，不叠加第二次采样。完整弹窗窗口源只供下一层嵌套窗口，整窗源无消费者时直接绘制；同窗口的 Scaffold 复用源。普通 Picker 直接使用上游 Dialog、WheelPicker／CalendarPicker；特殊内容的标题与固定操作区同样复用 Kit。正文不重复绘制标题或底部按钮。普通选择器不启用全屏 IME 策略，输入表单单独处理导航区与键盘交集。
 
@@ -219,7 +219,7 @@ Alert、Picker、输入弹窗共用 `ControlDialogs` 的凝光布局。窄窗口
 ### 公共弹窗材质
 
 标准 Alert、Picker 和命名输入在两种模式下统一使用凝光窗口、排版及材质。
-已移除液态弹窗皮肤分支；其他液态按钮保留原按压反馈。业务不传独立窗口背景、旧中心动画或模糊半径。
+`ControlDialogs.dialogMaterial` 在没有背景源、系统低于 API 33 或开启极致性能时跳过材质，关闭 COUI 材质时将模糊半径设为零。其他液态按钮保留原按压反馈。业务不传独立窗口背景、旧中心动画或模糊半径。
 自定义正文通过 `contentPadding` 提供内容留白，宿主负责 IME 和安全区。
 
 窗口背景只采样父窗口；嵌套窗口使用完整下层窗口，按消费者需求录制。
@@ -294,11 +294,7 @@ AI 导入输入框复用 `AgentInputLiquidCapsule` 的玻璃交互与凝光原�
 | 设置型分组间距 | COUI `CouiPageDefaults`；Miuix 回滚路线 14dp |
 | 内容型内容块间距 | 12dp |
 | 标准 Dialog 圆角 | 32dp |
-| 改造版 Miuix 居中弹窗尺寸 / 圆角 | 最大宽 300dp、内容驱动高度 / 34dp Kyant Continuous（G2） |
-| 居中弹窗标准动作胶囊 | 48dp 高、完整 `Capsule`；中性轻灰、无独立描边/高光/阴影，仅压暗反馈；双按钮横排、三按钮纵排，间距 10dp |
-| 居中弹窗正文 | 二版内容节奏；过长正文最大 240dp 内部滚动 |
-| 居中弹窗背景模糊 | 单条预构建 10dp plain blur、连续 alpha 与压暗、随弹窗生命周期挂载/卸载 |
-| 居中弹窗外壳模糊上限 | 16dp |
+| 标准 Alert 和 Picker | 由 `ControlDialogs` 装配，尺寸与操作区沿用 Kit 的 `CouiDialogDefaults` |
 | 普通 Popup / 级联 Popup 外壳圆角 | 25dp / 25dp |
 | 级联 Popup 最小宽度 | 168dp |
 | 内层 QuickSheet 圆角 | 24dp |
@@ -404,7 +400,6 @@ SleepDownPickerDialog(
 
 - 通用设置、AI 设置和今日助手设置已等价接入 `SleepDownSecondaryPageList(Settings)`；原 16dp 边距、14dp 分组间距和 Dock 底部空间不变。
 - 助手记忆、日期和时间选择器已接入 `SleepDownPickerDialog`；凝光使用 Kit 操作区、WheelPicker／CalendarPicker，特殊正文保留业务约束。
-- 现有确认 Alert、跳转周数、课程编辑选择器，以及详细设置内的节次/时段/时间/课间 Picker 按视效模式分发：凝光使用 Kit Dialog，液态继续 `centeredDialogBackdropModifier`。设置作用域不能强制改变用户选择。
 - 特殊表单复用 Kit 标题与操作区；课表快速设置按用户要求保留顶部取消／完成和既有保存交接。成熟 Morph 继续独立管理外壳、轨迹和返回锚点。
 - `SettingsGroup`、`SettingsToggleRow` 等设置组件只装配行与控件，业务会话和保存逻辑仍由调用方持有。
 - 课程编辑器、首页菜单、个性化面板和跨 Activity 转场外壳不因本规范存在而改写。

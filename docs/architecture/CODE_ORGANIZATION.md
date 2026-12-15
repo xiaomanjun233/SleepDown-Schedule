@@ -42,11 +42,7 @@ Android 组件按需取得 `ScheduleDataOwner`、`ApplicationScopeOwner`、`Widg
 
 功能内的完整执行流程通过普通构造参数接收数据入口、所属作用域与必要回调；应用层负责装配。不要在执行器中创建独立 CoroutineScope 来延长任务寿命。页面退出后仍须保存或继续传输的工作，沿用已有 Application/Service 作用域；ViewModel 对 UI 公开只读状态，写入通过它的操作入口完成。
 
-本轮具体所有权：`feature/home/HomeImportHandoffState` 保存 Composition 内的导入快照、提交标记与数据就绪条件，根 Composable 装配入口卸载和原有揭示动画。`feature/reminder/LiveUpdatePayloadCodec` 集中 Intent payload 与 Service 重启存储的编解码，调度门面及 Service 各自保留系统调度和生命周期。周视图显示分组与提醒分段使用不同入口，二者共用原始课程投影，不能用合并显示后的外包络覆盖逐课时数据。详见[续作报告](../reports/2026-10-20-architecture-followup-and-course-fixes.md)。
-
-个性化会话持有草稿与提交回读状态，公共材质只消费 core 内的预览/可读性协议；转场壳通过内容槽让 app 装配设置页。共享业务值与备份快照位于 model，移动可序列化类型显式保留旧名称。Agent 计划准备属于 domain，Repository 保留整段事务；公共 bootstrap 与具体 AI 激活在应用装配点接线。最新落地、兼容证据与剩余依赖见[收口报告](../reports/2026-10-20-architecture-completion-and-ai-fixes.md)。
-
-课表功能页使用 `feature/schedule/ScheduleScreenViewModel` 持有 Activity 状态，与首页总 ViewModel 复用 `ScheduleActions`，各自继续使用原所属作用域。首页与跨 Activity 的共同几何由 `transition/legacy` 提供，首页专属材质适配器留在 home；弧高读取公共窗口规则，不读取整个首页布局。最新证据见[状态与转场续作](../reports/2026-10-21-schedule-state-and-transition-boundaries.md)。
+共享业务值和备份快照位于 `model`。移动可序列化类型时显式保留已发布名称。周视图显示分组和提醒分段共享原始课程投影，提醒仍按逐课时时间生成。页面交接、数据库事务和跨功能流程的具体归属见[项目结构](PROJECT_STRUCTURE.md)。
 
 ## 官方参考
 
