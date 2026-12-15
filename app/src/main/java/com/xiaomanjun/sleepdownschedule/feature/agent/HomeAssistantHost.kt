@@ -29,7 +29,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -83,7 +82,6 @@ internal fun HomeAssistantHost(
     val context = LocalContext.current
     val density = LocalDensity.current
     val view = LocalView.current
-    val haptic = LocalHapticFeedback.current
     val screenCornerPx = deviceScreenCornerRadiusPx()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var foreground by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -301,11 +299,9 @@ internal fun HomeAssistantHost(
                     }
                     .clickable(enabled = controller.stage == HomeAssistantStage.Reminder && !controller.closing,
                         onClickLabel = "进入助手全屏") { controller.openConversation() }
-                    .assistantPullGesture(
-                        enabled = controller.stage == HomeAssistantStage.Reminder && !controller.closing,
-                        onStart = controller::beginPull,
-                        onDistance = { if (controller.pull(it, density.density)) haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                        onRelease = { controller.release(it && controller.armed) }
+                    .weekAssistantPull(
+                        controller,
+                        enabled = controller.stage == HomeAssistantStage.Reminder && !controller.closing
                     )
             ) {
                 Column(Modifier.fixedAssistantContentWidth(width, reminderMaxHeight)

@@ -127,6 +127,8 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CourseTimeResolverTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.course.CourseFragmentMergeTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentImageAndRecallTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantPullTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPagerTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCustomizationLogicTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomationTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.home.LiveDockImportSourceViewTest'

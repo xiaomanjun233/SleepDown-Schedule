@@ -113,7 +113,6 @@ fun TodayAgentCard(
     activateAvailableAi: () -> Boolean,
     backgroundMotionState: DayAgentBackgroundMotionState,
     onPrepareOpen: suspend () -> Unit,
-    onAgentDismissed: () -> Unit,
     onAgentAction: AgentActionHandler,
     onImportFile: ((List<android.net.Uri>) -> Unit)? = null
 ) {
@@ -344,7 +343,6 @@ fun TodayAgentCard(
                 sourceCardHidden = false
                 pendingQuestion = null
                 dialogSourceBounds = null
-                onAgentDismissed()
             }
         )
     }

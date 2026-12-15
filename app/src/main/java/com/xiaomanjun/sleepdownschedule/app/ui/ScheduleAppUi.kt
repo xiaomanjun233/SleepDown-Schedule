@@ -34,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,11 +41,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -156,8 +153,8 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantState
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOverlay
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalDayAgentCountdownCinematic
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
-import com.xiaomanjun.sleepdownschedule.feature.agent.assistantPullGesture
 import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
+import com.xiaomanjun.sleepdownschedule.feature.agent.weekAssistantPull
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
@@ -172,6 +169,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseDeleteDialog
+import com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPager
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
 import com.xiaomanjun.sleepdownschedule.feature.home.day.LocalHomeWallpaperTextAreas
@@ -253,7 +251,7 @@ fun CourseScheduleAppUi(
     val importHandoff = remember { HomeImportHandoffState() }
     val dayAgentBackgroundMotionState = rememberDayAgentBackgroundMotionState()
     val dayAgentCountdownCinematic = remember { DayAgentCountdownCinematicState() }
-    var dayAgentPagerSettled by remember { mutableStateOf(false) }
+    val dayAssistantPager = remember { DayAssistantPager() }
     // Saving may activate a new schedule before the import window has finished retracting.
     val baseVisualState = importHandoff.sourceState ?: (pickerFrames.previewScheduleId?.let(allSchedulesState::forSchedule) ?: state)
     val personalizationSession = remember { PersonalizationSession() }
@@ -305,8 +303,6 @@ fun CourseScheduleAppUi(
     }
     val appScope = rememberCoroutineScope()
     val homeAssistant = remember(appScope) { HomeAssistantState(appScope) }
-    val assistantHaptic = LocalHapticFeedback.current
-    var assistantHapticSent by remember { mutableStateOf(false) }
 
     val editing = remember(appScope) { HomeCourseEditing(appScope) }
     val courseEditorSessions = editing.registry.sessions
@@ -521,6 +517,9 @@ fun CourseScheduleAppUi(
         { if (homeAssistant.pullingHome) homeAssistant.pullPixels else 0f }
     }
     val weekAssistantConversation = homeAssistant.stage == HomeAssistantStage.Conversation
+    fun assistantSurfaceAvailable() = !homeAssistant.editing && !homeBackgroundOverlayActive &&
+        !courseCopy.active && dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
+        pickerState.phase is CustomizeUiState.Home && dayAgentBackgroundMotionState.progress.value < 0.001f
     val overlays = rememberHomeOverlayBackdrops(
         scene, homeWindow, courseEditorSessions, courseOverlapPreview, menu.motion,
         previewProgress, dayAgentBackgroundMotionState, assistantPullOffset
@@ -856,26 +855,15 @@ fun CourseScheduleAppUi(
         modifier = Modifier.fillMaxSize(),
         // Page gestures must not be ancestors of the Miuix popup host: an Initial-pass
         // pull recognizer there can take a dialog slider's drag before it reaches the slider.
-        underlayModifier = Modifier.fillMaxSize().observeCoursePointers(editing.flights.tapGate).assistantPullGesture(
+        underlayModifier = Modifier.fillMaxSize().observeCoursePointers(editing.flights.tapGate).weekAssistantPull(
+            controller = homeAssistant,
             enabled = screen is Screen.Home && homeMode == HomeMode.Week && state.loaded && !homeAssistant.visible,
             canStart = { position ->
                 position.y > with(density) { homeAdaptiveMetrics.safeTop.toPx() } &&
-                    homeAssistant.canPullAt(position) &&
-                    !homeContentUnderTopBar && !homeAssistant.editing && !homeBackgroundOverlayActive && !courseCopy.active &&
-                    dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
-                    pickerState.phase is CustomizeUiState.Home &&
-                    dayAgentBackgroundMotionState.progress.value < 0.001f &&
+                    homeAssistant.canPullAt(position) && !homeContentUnderTopBar && assistantSurfaceAvailable() &&
                     DayAgentPreferences.isWeekAssistantEnabled(context) &&
                     (!DayAgentPreferences.hasDecision(context) || DayAgentPreferences.isEnabled(context))
-            },
-            onStart = { assistantHapticSent = false; homeAssistant.beginPull() },
-            onDistance = {
-                if (homeAssistant.pull(it, density.density) && !assistantHapticSent) {
-                    assistantHapticSent = true
-                    assistantHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
-            },
-            onRelease = { homeAssistant.release(it && homeAssistant.armed) }
+            }
         ).then(if (courseShortcuts.backgroundActive || courseOverlapPreview.backgroundActive || courseCopy.active ||
             homeAssistant.stage == HomeAssistantStage.Reminder) {
                 Modifier.glassBackdropProducer(scene.centeredDialog)
@@ -924,10 +912,7 @@ fun CourseScheduleAppUi(
                     controller = homeAssistant,
                     state = state,
                     available = screen is Screen.Home && homeMode == HomeMode.Week && state.loaded,
-                    remindersAllowed = !versionWelcomeVisible && homeMode == HomeMode.Week && !homeAssistant.editing &&
-                        !homeBackgroundOverlayActive && !courseCopy.active && dialogs.rendered == null &&
-                        !menuRequests.jumpWeekMounted && pickerState.phase is CustomizeUiState.Home &&
-                        dayAgentBackgroundMotionState.progress.value < 0.001f,
+                    remindersAllowed = !versionWelcomeVisible && homeMode == HomeMode.Week && assistantSurfaceAvailable(),
                     backdrop = if (weekAssistantConversation) overlays.weekAssistant else scene.centeredDialog,
                     backgroundMotion = dayAgentBackgroundMotionState,
                     onAgentAction = handleHomeAgentAction,
@@ -958,7 +943,7 @@ fun CourseScheduleAppUi(
                         !menuRequests.jumpWeekMounted &&
                         pickerState.phase is CustomizeUiState.Home,
                     fromDayCard = homeMode == HomeMode.Day &&
-                        calendar.date == calendar.today && dayAgentPagerSettled,
+                        calendar.date == calendar.today && dayAssistantPager.settled,
                     modifier = Modifier.fillMaxSize().zIndex(300f)
                 )
             }
@@ -1098,18 +1083,7 @@ fun CourseScheduleAppUi(
                                 onSwipeDay = calendar::swipeDay,
                                 onContentUnderTopBarChange = { if (screen is Screen.Home) homeContentUnderTopBar = it },
                                 dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
-                                onAgentPagerSettledChange = { settled ->
-                                    dayAgentPagerSettled = settled
-                                },
-                                onAgentPrepareOpen = {
-                                    // Never open over a partially swiped day page. The background is now
-                                    // transformed live (blur + zoom), so no frozen snapshot capture is
-                                    // needed — only the pager-settled gate remains.
-                                    if (!dayAgentPagerSettled) {
-                                        snapshotFlow { dayAgentPagerSettled }.first { it }
-                                    }
-                                },
-                                onAgentDismissed = {},
+                                assistantPager = dayAssistantPager,
                                 onCourseClick = homeCourseClick,
                                 onAddCourse = viewModel::addCourse,
                                 onAgentAction = handleHomeAgentAction,

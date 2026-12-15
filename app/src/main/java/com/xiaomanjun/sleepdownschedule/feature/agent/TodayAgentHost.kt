@@ -31,7 +31,6 @@ fun TodayAgentHost(
     isActive: Boolean = true,
     backgroundMotionState: DayAgentBackgroundMotionState,
     onPrepareOpen: suspend () -> Unit = {},
-    onAgentDismissed: () -> Unit = {},
     onAgentAction: AgentActionHandler = { _, _ -> },
     onImportFile: ((List<android.net.Uri>) -> Unit)? = null,
     showEnablePrompt: Boolean = isActive,
@@ -89,7 +88,6 @@ fun TodayAgentHost(
             },
             backgroundMotionState = backgroundMotionState,
             onPrepareOpen = onPrepareOpen,
-            onAgentDismissed = onAgentDismissed,
             onAgentAction = onAgentAction,
             onImportFile = onImportFile
         )

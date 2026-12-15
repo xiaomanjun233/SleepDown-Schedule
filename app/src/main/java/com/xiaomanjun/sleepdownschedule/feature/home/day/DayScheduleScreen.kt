@@ -96,6 +96,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 
 internal fun shouldShowSecondaryDay(
     displayDayCount: Int,
@@ -117,6 +118,15 @@ internal fun shouldRenderSecondaryDay(
     secondaryCourses: List<CourseEntity>
 ): Boolean = displayDayCount >= 2 || secondaryCourses.isNotEmpty()
 
+/** Both the card and its countdown must wait for the visible day to finish scrolling. */
+internal class DayAssistantPager {
+    var settled by mutableStateOf(false)
+
+    suspend fun awaitSettled() {
+        if (!settled) snapshotFlow { settled }.first { it }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DayScheduleScreen(
@@ -134,9 +144,7 @@ internal fun DayScheduleScreen(
     onContentUnderTopBarChange: (Boolean) -> Unit,
     onRenderedCardCountChanged: (Int) -> Unit = {},
     dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
-    onAgentPagerSettledChange: (Boolean) -> Unit,
-    onAgentPrepareOpen: suspend () -> Unit,
-    onAgentDismissed: () -> Unit,
+    assistantPager: DayAssistantPager?,
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit,
     onAddCourse: (CourseEntity) -> Unit,
     onAgentAction: AgentActionHandler,
@@ -162,19 +170,19 @@ internal fun DayScheduleScreen(
     }
 
     val paneVisible = LocalHomePaneVisible.current
-    val currentPagerSettledChange by rememberUpdatedState(onAgentPagerSettledChange)
-    LaunchedEffect(pagerState, displayDate, paneVisible) {
+    LaunchedEffect(pagerState, displayDate, paneVisible, assistantPager) {
+        if (assistantPager == null) return@LaunchedEffect
         snapshotFlow {
             paneVisible.value && !pagerState.isScrollInProgress &&
                 pagerState.currentPage == pagerState.settledPage &&
                 kotlin.math.abs(pagerState.currentPageOffsetFraction) < 0.0005f &&
                 dateForPage(pagerState.settledPage) == displayDate
         }.distinctUntilChanged().collect {
-            currentPagerSettledChange(it)
+            assistantPager.settled = it
         }
     }
-    DisposableEffect(Unit) {
-        onDispose { onAgentPagerSettledChange(false) }
+    DisposableEffect(assistantPager) {
+        onDispose { assistantPager?.settled = false }
     }
 
     // Commit only settled pages. Publishing at 75% rebuilt the date's cards while flinging.
@@ -325,8 +333,7 @@ internal fun DayScheduleScreen(
                         collapsed = agentCollapsed,
                         isActive = active,
                         backgroundMotionState = dayAgentBackgroundMotionState,
-                        onPrepareOpen = onAgentPrepareOpen,
-                        onAgentDismissed = onAgentDismissed,
+                        onPrepareOpen = { assistantPager?.awaitSettled() },
                         onAgentAction = onAgentAction,
                         onImportFile = onAgentImportFile,
                         showEnablePrompt = active && !versionWelcomeVisible,

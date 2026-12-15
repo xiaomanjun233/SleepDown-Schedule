@@ -12,6 +12,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.xiaomanjun.sleepdownschedule.glass.ui.topAssistantBezierSpec
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -111,6 +114,26 @@ internal class HomeAssistantState(private val scope: CoroutineScope) {
 }
 
 internal val LocalHomeAssistant = staticCompositionLocalOf<HomeAssistantState?> { null }
+
+/** Home and the reminder use the same resistance, threshold and release behavior. */
+@Composable
+internal fun Modifier.weekAssistantPull(
+    controller: HomeAssistantState,
+    enabled: Boolean,
+    canStart: (Offset) -> Boolean = { true }
+): Modifier {
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    return assistantPullGesture(
+        enabled = enabled,
+        canStart = canStart,
+        onStart = controller::beginPull,
+        onDistance = {
+            if (controller.pull(it, density.density)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        },
+        onRelease = { controller.release(it && controller.armed) }
+    )
+}
 
 /** Direction locks before consuming; taps, upward scrolling, horizontal paging and multi-touch pass through. */
 internal fun Modifier.assistantPullGesture(
