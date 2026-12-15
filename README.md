@@ -179,11 +179,14 @@ CourseSchedule/
 │   │   ├── transition/                # 统一转场、金标 SharedViewKit 与无缝动画回退
 │   │   └── *.kt                       # 稳定 Android 组件入口与兼容门面
 │   ├── src/main/assets/               # 教务适配资源与内置更新日志
+│   ├── src/main/icon-artwork/         # 图标原稿，生成脚本在 scripts/
 │   ├── src/main/baseline-prof.txt     # 应用热路径 Baseline Profile
 │   └── src/test/ / src/androidTest/   # 单元测试、Room 迁移与 UI 测试
 ├── third_party/
 │   ├── coui-kit/                      # 接入的 COUI-Kit 凝光组件库（:sleepdown-coui）
-│   └── kyant-backdrop/                # 液态玻璃采样基础模块（:kyant-backdrop）
+│   ├── kyant-backdrop/                # 液态玻璃采样基础模块（:kyant-backdrop）
+│   └── notices/                       # 第三方许可文本
+├── scripts/                           # 本地构建、设备、架构检查与图标工具
 ├── benchmark/                         # Macrobenchmark 与 Baseline Profile 采集
 ├── patches/                           # Miuix 0.9.3 组合构建补丁
 ├── release-notes/                     # 各正式版与 Beta 面向用户的更新日志

@@ -8,7 +8,7 @@ adapted from `ProgressiveBlurTopBar.kt` provided by
 [NexioSchedule](https://github.com/HaoZai000/NexioSchedule).
 
 License: GNU Affero General Public License, Version 3 (AGPL-3.0), retained in
-[`third-party/notices/NexioSchedule-AGPL-3.0.txt`](third-party/notices/NexioSchedule-AGPL-3.0.txt).
+[`third_party/notices/NexioSchedule-AGPL-3.0.txt`](third_party/notices/NexioSchedule-AGPL-3.0.txt).
 The reference repository was reviewed at commit
 `618f29808f1d313ed8b4a437c66967cd38618cb5`. SleepDown's adaptation retains the
 radial sampling and denoise passes, and uses its Backdrop 2 per-node shader cache,

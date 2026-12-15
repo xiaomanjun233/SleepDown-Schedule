@@ -10,7 +10,8 @@
 - `benchmark/`：Macrobenchmark 与 Baseline Profile，不承载业务实现。
 - `coloros-wakeup-proxy/`：厂商课程读取兼容组件，独立包名和版本。
 - `third_party/coui-kit/` 为 COUI-Kit 源码，应用侧适配放在 `platform/coloros` 和公共组件中。
-- `third-party/kyant-backdrop/`：本地 Backdrop 源码模块。
+- `third_party/kyant-backdrop/` 为本地 Backdrop 源码模块，独立许可证文本放在 `third_party/notices/`。
+- `app/src/main/icon-artwork/` 保存图标原稿。`scripts/crop_launcher_icons.py` 裁切四款固定明暗图标，打包直接使用 `res/` 中已有的资源。
 - `sleepdown-site/`：独立静态官网，不参与 Android Gradle 构建。
 - `docs/`：架构、迁移、性能与交接记录。
 - `patches/`：第三方依赖补丁。

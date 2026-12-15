@@ -88,5 +88,5 @@ project(":sleepdown-coui").projectDir = file("third_party/coui-kit")
 include(":benchmark")
 include(":coloros-wakeup-proxy")
 include(":kyant-backdrop")
-project(":kyant-backdrop").projectDir = file("third-party/kyant-backdrop")
+project(":kyant-backdrop").projectDir = file("third_party/kyant-backdrop")
 

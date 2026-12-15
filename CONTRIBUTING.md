@@ -24,7 +24,7 @@ git switch -c fix/my-change upstream/main
 
 ## 本地构建与验证
 
-使用 JDK 17、仓库 Gradle Wrapper 与 Android SDK，SDK 版本读取 `app/build.gradle.kts`。Miuix 使用官方 `v0.9.3`，在干净源码上应用**唯一完整补丁** `patches/miuix-0.9.3-sleepdown.patch`；不要重复应用历史增量补丁，也不要把已纳入源码的 Kyant 补丁再次打到 `third-party/kyant-backdrop/`。
+使用 JDK 17、仓库 Gradle Wrapper 与 Android SDK，SDK 版本读取 `app/build.gradle.kts`。Miuix 使用官方 `v0.9.3`，在干净源码上应用**唯一完整补丁** `patches/miuix-0.9.3-sleepdown.patch`。不要重复应用历史增量补丁，也不要把已纳入源码的 Kyant 补丁再次打到 `third_party/kyant-backdrop/`。
 
 完整准备命令见 [README 的 Miuix 步骤](README.md#本地构建-miuix-补丁依赖)，补丁基线与验证见 [patches/README.md](patches/README.md)。使用 `-Psleepdown.miuixSourcePath=<绝对路径>` 覆盖维护者本机依赖路径，无需修改或提交个人路径。
 

@@ -14,7 +14,7 @@
 
 ## Kyant Backdrop
 
-`kyant-backdrop-2.0.0-sleepdown.patch` 记录已纳入 `third-party/kyant-backdrop` 的差异，不要重复应用到该目录。来源与变更说明见该目录的说明文件和 `THIRD_PARTY_NOTICES.md`。
+`kyant-backdrop-2.0.0-sleepdown.patch` 记录已纳入 `third_party/kyant-backdrop` 的差异，不要重复应用到该目录。来源与变更说明见该目录的说明文件和 `THIRD_PARTY_NOTICES.md`。
 
 2026-11-11 对照 `UPSTREAM.json` 校验 34 个原始文件的 Git blob 哈希，从相同上游重新导出
 MaterialBackdrop、公共坐标变换及 RefractionShape 在内的完整差异。独立临时副本通过
