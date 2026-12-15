@@ -19,6 +19,7 @@
 
 ## 排查记录
 
+- [首页视觉拆分记录](reports/2026-12-15-home-visuals.md)列出首页的八个拆分阶段、恢复引用、回退验证及双外观验收路径。
 - [正式基线审计](reports/2026-12-14-sleepdown-audit.md)和[架构、COUI 渲染调查](reports/2026-12-14-architecture-and-coui-rendering.md)记录了原始问题，修复进度以[交接页](AI_HANDOFF.md)为准。
 - [稳定性与清理](reports/2026-12-15-stability.md)、[分层与双外观](reports/2026-12-15-architecture.md)、[助理与导入回合](reports/2026-12-15-agent-loop.md)分别记录对应阶段的实现和验收范围。
 - [可维护性复查](reports/2026-12-15-maintainability.md)对照正式版和本轮前后代码，记录教务核对写入修复、目录归并、测试覆盖与下一轮优先级。

@@ -72,6 +72,7 @@ com/xiaomanjun/sleepdownschedule/
 ├── app/                              # 应用装配
 │   ├── {config,startup,state}/       # 应用配置、启动、顶层业务状态
 │   └── ui/                          # 导航、Activity Host、材质 provider 装配
+│       └── home/                    # 首页录制、采样源、页面与叠层装配
 ├── model/                            # 跨功能模型与持久化字段
 │   ├── VisualEffectMode.kt          # 保存的视效选项与有效模式规则
 │   ├── AppIconPreferencesSnapshot.kt
@@ -175,13 +176,26 @@ com/xiaomanjun/sleepdownschedule/
 
 根包中的 `ScheduleDataCompat.kt`、`ScheduleCalendarCompat.kt`、`PeriodSchemesCompat.kt` 和 `ScheduleLabelsCompat.kt` 是有意保留的源码兼容门面。它们让结构迁移保持机械、可回退，也避免一次性改写全部调用点。
 
+## 首页的绘制与采样边界
+
+从 `app/ui/ScheduleAppUi.kt` 进入，页面与弹层按下面的职责在 `app/ui/home/` 装配。日周视图、编辑器、玻璃和转场仍使用各自功能包的实现。各阶段恢复点见[首页视觉拆分记录](../reports/2026-12-15-home-visuals.md)。
+
+| 查找目标 | 主要入口 | 需要一起核对的关系 |
+| --- | --- | --- |
+| 完整页面与管理页 | `HomeSceneLayers`、`HomePageScaffold`、`HomeDock` | 原生 Dock 随页面以全尺寸录制。课表管理页与入口位于缩放层内、录制层外，入口不会出现在预览中。 |
+| 录制与回放 | `HomeSceneFrame`、`HomeSceneRecorder`、`HomeSceneDiagnostics` | 课表选择与玻璃共用同一图层。检查帧键、可录制状态、回放和运动采样键。拖动个性化滑杆时需要实时页面。 |
+| 玻璃与动效 | `HomeSceneSources`、`HomeOverlayBackdrops`、`HomeOverlayDepth` | 区分窗口原点的整页画面、课程壁纸和标题栏下方的正文。助理、编辑器、弹窗在绘制时读取实时坐标和缩放。 |
+| 文字与壁纸 | `HomeAppearance`、`HomeWallpaperLayers`、`HomeCourseColors`、`HomeTopBarLayers` | 文字取色使用可见裁切区域。壁纸显示亮度独立于玻璃采样。无界星期行绘于渐变和顶栏之上。 |
+| 菜单与跨窗口交接 | `HomeMenuState`、`HomeMenuLayers`、`HomeMenuDestination`、`HomeWindowGeometry` | 区分菜单自身回弹与目标 Activity 接管的返回。跨窗口坐标在实际捕获时读取。 |
+| 课表与课程弹层 | `HomeScheduleOverlays`、`HomeDetailCapture`、`HomeCoursePopups`、`HomeCourseEditors` | Miuix 弹层与页面是同级节点。快速设置保存后再打开详情。课程编辑表单在选择保存范围和退出动画期间保留。 |
+
 ## 有意保留的聚合文件
 
 文件长度用于触发职责审查，不直接决定拆分。以下边界继续保持内聚：
 
 | 文件组 | 保持聚合的原因 |
 | --- | --- |
-| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、根页面动效及多个叠层之间的交接。启动提示和调休回调归 `HomeLaunchPrompts`。外部日历接收、导入提交、重试与脚本提示归 `HomeImportSubmission.kt`，课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
+| `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、共享状态与跨功能回调。首页绘制与弹层见上表。启动提示和调休回调归 `HomeLaunchPrompts`。外部日历接收、导入提交、重试与脚本提示归 `HomeImportSubmission.kt`，课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
 | `app/ui/HomePaneNavigation.kt`、`HomeSecondaryPane.kt` | 前者根据当前前台页面分发退出请求，后者在原有转场内装配课程管理、统一导入与设置。大屏设置内部和首页共用 `feature/settings/TabletSettingsExitState`，保存与放弃由对应编辑器决定。横屏课程编辑器等根页面完全隐藏后再释放，列表位置和课程选择单独保留。 |
 | `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态，保持这些状态及私有辅助函数在一起。周视图页面、卡片文字、卡片绘制与布局计算已分开。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
