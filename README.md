@@ -51,7 +51,7 @@
   <a href="#核心特性">核心特性</a> ·
   <a href="#版本与下载">版本与下载</a> ·
   <a href="#获取与构建">获取与构建</a> ·
-  <a href="#项目结构">项目结构</a> ·
+  <a href="#按功能找代码">按功能找代码</a> ·
   <a href="#star-history">Star History</a> ·
   <a href="#许可证">许可证</a>
 </p>
@@ -164,20 +164,48 @@ $miuixSourceRoot = (Resolve-Path ../miuix-reference).Path
 
 ## 项目结构
 
+### 按功能找代码
+
+从下面的中文链接可以直接打开对应目录。只看某个页面时先找 `feature`，要看几个页面怎么一起显示、切换或退出时再找 `app/ui`。
+
+| 想找什么 | 从这里进入 |
+| --- | --- |
+| 首页、今天、本周 | [首页总入口](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt) · [页面与日期](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/page/) · [日视图](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/day/) · [周视图](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/week/) |
+| 三点菜单、跳周、横屏分栏 | [菜单动作与返回](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/menu/) · [分栏导航与导入交接](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/) · [弹层动效](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/overlay/) |
+| 壁纸、配色、顶栏和底栏 | [首页外观](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/) · [个性化面板](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/personalization/) · [壁纸处理](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/wallpaper/) |
+| 玻璃、模糊和动画 | [首页绘制与缓存](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/scene/) · [液态玻璃](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/) · [凝光](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/) · [跨页面转场](app/src/main/java/com/xiaomanjun/sleepdownschedule/transition/) |
+| 课程卡片、编辑和删除 | [卡片](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/card/) · [首页点击与弹窗](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/course/) · [编辑器](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/editor/) · [课程管理](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/management/) |
+| 多课表预览、切换和管理 | [首页切换与快速设置](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/schedule/) · [课表选择器](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/picker/) · [管理页](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/manager/) |
+| 导入、教务刷新和助手 | [导入课表](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/) · [教务刷新](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/autorefresh/) · [今日助手](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/) |
+| 设置、提醒和桌面组件 | [设置](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/) · [提醒](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/reminder/) · [小组件](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/widget/) · [厂商实验功能](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/experimental/) |
+| 公共控件和图标 | [弹窗、选择器等控件](app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/designsystem/) · [应用资源](app/src/main/res/) · [图标原稿](app/src/main/icon-artwork/) |
+| 排课规则、保存和备份 | [日期与节次](app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/schedule/) · [读写课表](app/src/main/java/com/xiaomanjun/sleepdownschedule/data/repository/) · [数据库与迁移](app/src/main/java/com/xiaomanjun/sleepdownschedule/data/local/) · [备份恢复](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/backup/) |
+
+### 怎样看文件路径
+
+[应用源码](app/src/main/java/com/xiaomanjun/sleepdownschedule/)、[本地测试](app/src/test/java/com/xiaomanjun/sleepdownschedule/) 和 [设备测试](app/src/androidTest/java/com/xiaomanjun/sleepdownschedule/) 分别在 `app/src/main`、`app/src/test`、`app/src/androidTest` 下。路径中重复的 `java/com/xiaomanjun/sleepdownschedule` 对应应用的包名，从它后面开始看就能找到功能。例如 `feature/schedule/autorefresh` 是教务刷新，同一路径出现在 `androidTest` 中就是它的设备测试。
+
+[数据库结构记录](app/schemas/) 中的 [51.json](app/schemas/com.xiaomanjun.sleepdownschedule.AppDatabase/51.json) 描述第 51 版数据库结构。[自动检查和构建](.github/workflows/) 由 GitHub 执行。想了解更多功能和依赖关系，可查[功能地图](docs/FEATURE_MAP.md)和[项目结构说明](docs/architecture/PROJECT_STRUCTURE.md)。
+
+### 仓库目录
+
 ```text
 CourseSchedule/
 ├── app/
 │   ├── src/main/java/com/xiaomanjun/sleepdownschedule/
-│   │   ├── app/                       # 应用装配、启动、顶层状态与主界面宿主
+│   │   ├── app/                       # entrypoints 系统入口、state 顶层状态、ui 页面装配
 │   │   ├── model/                     # 跨功能共享数据模型
-│   │   ├── data/{local,repository}/   # Room、连续迁移、DAO 与 Repository
-│   │   ├── domain/{course,schedule}/  # 无 UI 副作用的课程、作息与排课规则
+│   │   ├── data/                      # Room、连续迁移、数据读写与偏好
+│   │   ├── domain/                    # 课程、作息、排课和提醒等规则
 │   │   ├── core/                      # 身份、偏好、性能、壁纸、莫奈取色与通用 UI
 │   │   ├── feature/                   # 首页、引导、导入、AI 助理、提醒、小组件与设置
 │   │   ├── glass/                     # 液态玻璃与渐进模糊渲染框架
-│   │   ├── platform/                  # 厂商实验能力（流体云、超级岛、YOYO、COUI 适配）
+│   │   │   └── experimental/          # 厂商实验能力（流体云、超级岛、YOYO）
+│   │   ├── ui/                        # 公共控件、弹层和页面布局
+│   │   ├── platform/coloros/          # 凝光材质与 COUI 适配
 │   │   ├── transition/                # 统一转场、金标 SharedViewKit 与无缝动画回退
 │   │   └── *.kt                       # 稳定 Android 组件入口与兼容门面
+│   ├── schemas/                       # 各版本 Room 数据库结构
 │   ├── src/main/assets/               # 教务适配资源与内置更新日志
 │   ├── src/main/icon-artwork/         # 图标原稿，生成脚本在 scripts/
 │   ├── src/main/baseline-prof.txt     # 应用热路径 Baseline Profile

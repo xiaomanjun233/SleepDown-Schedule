@@ -1,11 +1,11 @@
 # 功能地图与设计入口
 
-本页用产品视角说明当前代码的主要功能，并给出实现入口。它是导航页，不是固定功能数量清单；行为以所在分支代码和设备验收为准，main 与发布版本关系见[版本基线](RELEASE_MODEL.md)。
+想直接打开源码目录，请看[按功能找代码](../README.md#按功能找代码)。本页列出各功能的实现入口和专题文档，行为以所在分支代码和设备验收为准。main 与发布版本关系见[版本基线](RELEASE_MODEL.md)。
 
 | 用户任务 | 当前能力 | 主要实现与深入文档 |
 | --- | --- | --- |
 | 看课表 | 日、周视图；教学周始终按开学日期推算，无日期时保留原周并提示补充；课程真实时间匹配作息时显示节次，有偏移时保留完整时间，旧导入同样适用；无界周视图、天气、桌面与平板布局 | `feature/home/day/`、`feature/home/week/`、`domain/schedule/`、[节次方案](PERIOD_SCHEMES_GUIDE.md) |
-| 切换与分享课表 | 首页预览、切换、快速设置和课表管理，分享短口令、JSON 或 ICS | `app/ui/HomeSchedulePicker.kt`、`feature/schedule/picker/`、`feature/schedule/ScheduleSharing.kt` |
+| 切换与分享课表 | 首页预览、切换、快速设置和课表管理，分享短口令、JSON 或 ICS | [首页课表选择器](../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/schedule/HomeSchedulePicker.kt)、`feature/schedule/picker/`、`feature/schedule/ScheduleSharing.kt` |
 | 维护作息 | 公共作息、独立作息、日期绑定和课程节次调整 | `data/repository/PeriodSchemeTransactions.kt`、[课程时间模型](architecture/COURSE_TIME_MODEL.md) |
 | 管课程与调休 | 新建、编辑、复制课程；逐周与批量调整；调休、停课、补课预览及确认 | `feature/course/`、`feature/schedule/`、`feature/settings/ScheduleAdjustments*` |
 | 导入课表 | 手动、教务、WakeUp/星链口令、ICS、文件与 AI 导入；本地预览后确认写入，新导入使用彩色卡片与标记默认值 | `feature/importing/`、[AI 文件导入](ai/AI_FILE_IMPORT.md) |
