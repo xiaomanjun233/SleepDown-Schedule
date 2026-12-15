@@ -71,6 +71,7 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.HomeResumeEffectTest'
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.HomePaneNavigationTest'
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.SharedCalendarEffectTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.course.management.RetainedCoursePaneTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitStateTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsNavigationTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdaterTest'

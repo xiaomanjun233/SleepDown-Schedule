@@ -182,9 +182,10 @@ internal fun UnifiedImportPage(
     onImported: (Int) -> Unit,
     unifiedImport: Boolean = true,
     embedded: Boolean = false,
+    active: Boolean = true,
 ) {
     val context = LocalContext.current
-    BackHandler(enabled = form.submitting) { }
+    BackHandler(enabled = active && form.submitting) { }
     val schoolSelected = !unifiedImport || form.selectedTab == 1
     val dark by rememberUpdatedState(appUsesDarkTheme(state.config))
     val retainedTabs = rememberSaveableStateHolder()
@@ -205,7 +206,7 @@ internal fun UnifiedImportPage(
         if (historyEntryId != null) historyEntryId = null
         else showHistoryPane = false
     }
-    BackHandler(enabled = embedded && showHistoryPane, onBack = ::backFromHistory)
+    BackHandler(enabled = active && embedded && showHistoryPane, onBack = ::backFromHistory)
     var historyBounds by remember { mutableStateOf(Rect.Zero) }
     var historyOpening by remember { mutableStateOf(false) }
     var historyHidden by remember { mutableStateOf(false) }

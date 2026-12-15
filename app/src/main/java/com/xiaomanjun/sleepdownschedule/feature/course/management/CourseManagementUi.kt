@@ -792,7 +792,7 @@ internal fun CourseManagementDetailPage(
     }
 
     val latestExitHandler = rememberUpdatedState<(()->Unit)->Unit> { action ->
-        if (!saving) {
+        if (!saving && !showSaveChangesDialog && pendingDelete == null) {
             pendingExitAction = action
             requestBack()
         }

@@ -11,6 +11,7 @@ import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
 import com.xiaomanjun.sleepdownschedule.feature.course.management.LandscapeCourseManagementPane
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
+import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsScreen
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
@@ -34,6 +35,7 @@ internal fun HomeSecondaryPane(
     ) { destination ->
         when (destination) {
             HomeSidebarDestination.Courses -> LandscapeCourseManagementPane(
+                visible = LocalHomePaneVisible.current.value,
                 state = state, onSave = viewModel::saveManagedCourseGroup,
                 onDelete = { viewModel.deleteManagedCourses(state.config.id, it) },
                 onExitHandlerChange = { navigation.courseExitHandler = it }
@@ -47,6 +49,7 @@ internal fun HomeSecondaryPane(
                         viewModel = viewModel,
                         form = navigation.importForm,
                         embedded = true,
+                        active = navigation.activeDestination == destination,
                         onBack = { navigation.requestExit(navigation::showHome) },
                         onImported = onImported
                     )

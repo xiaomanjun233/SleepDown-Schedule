@@ -40,17 +40,29 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
 @Composable
 internal fun LandscapeCourseManagementPane(
     state: AppState,
+    visible: Boolean,
     onSave: (List<CourseEntity>, List<CourseEntity>, (Boolean) -> Unit) -> Unit,
     onDelete: suspend (List<CourseEntity>) -> Unit,
     onExitHandlerChange: (((() -> Unit) -> Unit)?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val groups = remember(state.courses) { buildManagedCourseGroups(state.courses) }
+    val listState = rememberLazyStaggeredGridState()
+    var selected by remember(state.config.id) { mutableStateOf(groups.firstOrNull()) }
+    // The home host retains this pane. Release the editor only once the last outgoing frame
+    // is gone, keeping the list position and resolving a renamed group by its surviving rows.
+    if (!visible) {
+        LaunchedEffect(groups) {
+            val previous = selected ?: return@LaunchedEffect
+            val ids = previous.courses.mapTo(hashSetOf()) { it.id }
+            selected = groups.firstOrNull { group -> group.courses.any { it.id in ids } }
+        }
+        return
+    }
     val effectivePeriods = remember(state.config, state.periods, state.timetableCatalog) {
         state.effectiveWeekPeriods()
     }
     val selection = remember(state.config.id) { CardDeletionSelection() }
-    var selected by remember(state.config.id) { mutableStateOf(groups.firstOrNull()) }
     var exitHandler by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
     var selectionMoving by remember { mutableStateOf(false) }
     val latestExitHandler by rememberUpdatedState(exitHandler)
@@ -73,7 +85,6 @@ internal fun LandscapeCourseManagementPane(
     val pageConfig = settingsVisualConfig(state.config)
     val dark = appUsesDarkTheme(pageConfig)
     val pageColor = settingsCouiPageBackground(dark)
-    val listState = rememberLazyStaggeredGridState()
     val listBackdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "landscape-course-management-list") {
         drawRect(pageColor)
         drawContent()
