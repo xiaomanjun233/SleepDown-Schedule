@@ -16,7 +16,7 @@ class NotificationAdjustmentSchedulingTest {
     private val makeup = ScheduleAdjustment("2026-10-10", "2026-10-08", "补课")
 
     private fun signature(value: String, mode: NotificationMode = NotificationMode.STANDARD) =
-        NotificationScheduler.scheduleSignature(
+        ReminderPlan.scheduleSignature(
             AppState(config = defaultConfig().copy(
                 notificationMode = mode,
                 autoCurrentWeek = true,

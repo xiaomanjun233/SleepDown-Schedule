@@ -9,7 +9,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangImportSession
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferencesSnapshot
-import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderPlan
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
@@ -125,7 +125,7 @@ class MajorityPeriodBaselineTest {
         // Reminders always resolve real clocks regardless of regular vs custom.
         val zone = ZoneId.of("Asia/Shanghai")
         val fridayWeek15 = LocalDate.of(2026, 12, 11)
-        val payloads = NotificationScheduler.coursePayloadsForDate(
+        val payloads = ReminderPlan.coursePayloadsForDate(
             state,
             fridayWeek15,
             LiveUpdatePreferencesSnapshot(

@@ -74,8 +74,8 @@ class TimetableReminderSchedulingTest {
                     assertTrue("live start for $date $hour", start in triggers)
                     assertTrue("live end for $date $hour", start + 45 * 60_000L in triggers)
                 }
-                val payloads = NotificationScheduler.coursePayloadsForDate(state, date, preferences, zone)
-                assertEquals(start, NotificationScheduler.selectImmediateCoursePayload(payloads, start + 60_000, 10)?.startAtMillis())
+                val payloads = ReminderPlan.coursePayloadsForDate(state, date, preferences, zone)
+                assertEquals(start, ReminderPlan.selectImmediateCoursePayload(payloads, start + 60_000, 10)?.startAtMillis())
             }
         }
     }
@@ -106,6 +106,21 @@ class TimetableReminderSchedulingTest {
         assertEquals("记得检查并设置闹钟 · 08:00开始 · 第一节：高等数学 · 一班 · 东楼 · A101", status.detailText)
     }
 
+    @Test fun immediateTomorrowAndScheduledAlarmsUseTheSameTwoDatesAndClock() {
+        val prefs = preferences.copy(tomorrowReminderEnabled = true)
+        val enabled = state.copy(config = state.config.copy(notificationMode = NotificationMode.LIVE_UPDATE))
+        // Choose the second day to make this independent of today's actual wall clock.
+        val trigger = overrideDate.atTime(prefs.tomorrowReminderTime).atZone(zone).toInstant().toEpochMilli()
+        val alarms = mutableListOf<ReminderPlan.Alarm>()
+        ReminderPlan.forEachAlarm(enabled, prefs, overrideDate, trigger - 1, zone, false, alarms::add)
+        val tomorrow = alarms.filter { it.payload.muteKey == "tomorrow:$baselineDate" }
+        assertEquals(listOf(trigger, trigger + 300_000L), tomorrow.map { it.trigger })
+        assertEquals(2, tomorrow.map { it.requestCode }.distinct().size)
+        assertEquals(null, ReminderPlan.immediateTomorrowPayload(enabled, prefs, trigger - 1, zone))
+        assertEquals(tomorrow.first().payload, ReminderPlan.immediateTomorrowPayload(enabled, prefs, trigger, zone))
+        assertEquals(null, ReminderPlan.immediateTomorrowPayload(enabled, prefs, trigger + 300_000L, zone))
+    }
+
     @Test fun automaticQuietWindowsFollowDateRulesAndTheIndependentScheme() {
         val windows = courseQuietWindows(state, CourseQuietSettings(soundEnabled = true), overrideDate, zone)
         fun window(date: LocalDate, hour: Int): CourseQuietWindow {
@@ -118,7 +133,7 @@ class TimetableReminderSchedulingTest {
 
     @Test fun signaturesReactToDateRulesAndReferencedBells() {
         fun signature(value: TimetableCatalog) =
-            NotificationScheduler.scheduleSignature(state.copy(timetableCatalog = value), overrideDate)
+            ReminderPlan.scheduleSignature(state.copy(timetableCatalog = value), overrideDate)
         val original = signature(catalog)
         assertNotEquals(original, signature(catalog.copy(rules = catalog.rules.map {
             it.copy(endDate = baselineDate.toString())

@@ -50,7 +50,7 @@ class CourseAlarmReceiver : BroadcastReceiver() {
                 startTime != null &&
                 !LocalTime.now().isBefore(startTime)
             ) {
-                Log.d("SleepDownLiveUpdate", "skip alarm live update: course already started name=$name, start=$startTime")
+                Log.d("SleepDownLiveUpdate", "skip alarm live update: course already started")
                 return@withShortWakeLock
             }
             if (!NotificationScheduler.canPostNotifications(context)) {
@@ -70,16 +70,16 @@ class CourseAlarmReceiver : BroadcastReceiver() {
             if (mode == NotificationMode.LIVE_UPDATE) {
                 val livePayload = payload ?: return@withShortWakeLock
                 if (livePayload.shouldStop()) {
-                    Log.d("SleepDownLiveUpdate", "alarm boundary reached payload expiry key=${livePayload.muteKey}")
+                    Log.d("SleepDownLiveUpdate", "alarm boundary reached payload expiry")
                     NotificationScheduler.cancelLiveUpdateNotifications(context)
                     NotificationScheduler.stopLiveUpdateService(context)
                     return@withShortWakeLock
                 }
                 if (NotificationScheduler.isPayloadMuted(context, livePayload)) {
-                    Log.d("SleepDownLiveUpdate", "skip muted alarm payload key=${livePayload.muteKey}")
+                    Log.d("SleepDownLiveUpdate", "skip muted alarm payload")
                     return@withShortWakeLock
                 }
-                Log.d("SleepDownLiveUpdate", "alarm receiver live update: kind=${livePayload.kind}, name=$name")
+                Log.d("SleepDownLiveUpdate", "alarm receiver live update: kind=${livePayload.kind}")
                 NotificationScheduler.startLiveUpdateService(context, livePayload)
             } else {
                 val notificationId = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()

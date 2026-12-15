@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateDnd
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 
 import android.content.BroadcastReceiver
@@ -17,7 +18,7 @@ class LiveUpdateActionReceiver : BroadcastReceiver() {
                 )
             }
             NotificationScheduler.ACTION_TOGGLE_DND -> {
-                NotificationScheduler.toggleDoNotDisturb(context)
+                LiveUpdateDnd.toggle(context) { NotificationScheduler.requestRefresh(context) }
             }
         }
     }
