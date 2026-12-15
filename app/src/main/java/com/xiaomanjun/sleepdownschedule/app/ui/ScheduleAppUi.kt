@@ -82,8 +82,11 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuDestina
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeImportSubmission
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSecondaryPane
+import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSidebarHost
+import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeTabNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.SharedCalendarEffect
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.openSharedCalendar
+import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeDockSelection
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomePaneNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.Dialogs
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeDialogState
@@ -110,6 +113,8 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettings
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettingsHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeScheduleManager
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeSchedulePicker
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalCourseBackdropViewport
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberDockUnderlay
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
@@ -159,11 +164,9 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSource
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeJumpWeekDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebar
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
@@ -202,10 +205,8 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleases
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
-import com.xiaomanjun.sleepdownschedule.backdrop.LocalCourseBackdropViewport
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSceneState
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
-import com.xiaomanjun.sleepdownschedule.backdrop.rememberDockUnderlay
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardPalette
@@ -286,9 +287,10 @@ fun CourseScheduleAppUi(
 
     val panes = rememberHomePaneNavigation()
     val screen by panes::screen
-    var homeMode by remember(state.loaded, state.config.defaultHomeMode) {
-        mutableStateOf(state.config.defaultHomeMode.toHomeMode())
+    val tabs = remember(state.loaded, state.config.defaultHomeMode) {
+        HomeTabNavigation(panes, state.config.defaultHomeMode.toHomeMode())
     }
+    var homeMode by tabs::mode
     val rootPageMotion = rememberHomeSwitchMotion(
         screen is Screen.Config, "home-settings", animate = !versionWelcomeVisible,
     )
@@ -842,20 +844,7 @@ fun CourseScheduleAppUi(
     val homeCourseClick = remember {
         { course: CourseEntity, week: Int, bounds: Rect? -> currentHomeCourseClick.value(course, week, bounds) }
     }
-    // Keep callback identity independent of overlay state. The latest guards and navigation
-    // inputs are read only when the user acts, not while a shortcut animates its background.
-    val currentDockSelect = rememberUpdatedState<(Int) -> Unit> { index ->
-        val tab = HomeDockTab.entries[index]
-        if (tab == HomeDockTab.Settings) {
-            if (panes.activeDestination != HomeSidebarDestination.Settings) {
-                panes.requestExit { panes.showPane(HomeSidebarDestination.Settings) }
-            }
-        } else panes.requestExit {
-            homeMode = if (tab == HomeDockTab.Day) HomeMode.Day else HomeMode.Week
-            panes.showHome()
-        }
-    }
-    val dockSelect = remember { { index: Int -> currentDockSelect.value(index) } }
+    val dockSelect = rememberHomeDockSelection(tabs)
     val dockPlusBounds = remember { mutableStateOf(Rect.Zero) }
     val reportDockPlusBounds = remember { { bounds: Rect -> dockPlusBounds.value = bounds } }
     val currentDockOpenImport = rememberUpdatedState<(DockImportSource) -> Unit> openImport@{ source ->
@@ -1261,68 +1250,19 @@ fun CourseScheduleAppUi(
         openUnifiedImportPage = { openUnifiedImportPage() }
     )
 
-    fun runSidebarAction(action: () -> Unit) {
-        if (pickerState.phase is CustomizeUiState.Picker) {
-            picker.exitPicker(apply = false, onFinished = { panes.requestExit(action) })
-        } else if (!pickerState.overlayVisible) {
-            panes.requestExit(action)
-        }
-    }
-
-    HomeSidebar(
-        state = homeSidebarState, metrics = homeAdaptiveMetrics,
-        onTabBarBoundsChanged = { homeTabBarBounds.value = it },
-        selected = when {
-            pickerState.overlayVisible -> HomeSidebarDestination.Schedules
-            screen is Screen.Config -> panes.destination
-            homeMode == HomeMode.Day -> HomeSidebarDestination.Day
-            else -> HomeSidebarDestination.Week
-        },
+    HomeSidebarHost(
+        tabs, pageMotion, homeAdaptiveMetrics, scene,
         config = if (screen is Screen.Config) settingsVisualConfig(state.config) else visualState.config,
-        backdrop = if (pickerState.overlayVisible) scene.picker else scene.chrome,
-        followHomeGlass = screen is Screen.Home,
-        tabSelection = if (screen is Screen.Config) HomeSidebarDestination.Settings
-            else if (homeMode == HomeMode.Day) HomeSidebarDestination.Day else HomeSidebarDestination.Week,
+        pickerState = pickerState, picker = picker, scope = appScope,
         navigationEnabled = !rootPageMotion.moving && !homeModeMotion.moving && !panes.busy &&
             !homeBackgroundOverlayActive && !homeAssistant.visible &&
             courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !dialogs.visible && quickSettings.draft == null &&
             courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
             (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
             dayAgentBackgroundMotionState.progress.value < 0.001f,
-        visible = homeAdaptiveMetrics.isTabletLandscape || pickerState.phase is CustomizeUiState.Home ||
-            pickerState.phase is CustomizeUiState.ShowingEntryButton,
-        onJumpWeek = {
-            runSidebarAction {
-                panes.showHome()
-                appScope.launch {
-                    withFrameNanos { }
-                    snapshotFlow { rootPageMotion.moving }.first { !it }
-                    menuRequests.jumpWeek()
-                }
-            }
-        },
-        onNavigate = { destination ->
-            if (destination != HomeSidebarDestination.Schedules || !pickerState.overlayVisible) runSidebarAction {
-                when (destination) {
-                    HomeSidebarDestination.Day -> { homeMode = HomeMode.Day; panes.showHome() }
-                    HomeSidebarDestination.Week -> { homeMode = HomeMode.Week; panes.showHome() }
-                    HomeSidebarDestination.Settings, HomeSidebarDestination.EduImport -> panes.showPane(destination)
-                    HomeSidebarDestination.Courses -> {
-                        if (homeAdaptiveMetrics.isTabletLandscape) panes.showPane(destination)
-                        else menuActions.openCourses()
-                    }
-                    HomeSidebarDestination.Schedules -> {
-                        panes.showHome()
-                        appScope.launch {
-                            withFrameNanos { }
-                            snapshotFlow { rootPageMotion.moving }.first { !it }
-                            withFrameNanos { }
-                            if (screen is Screen.Home) picker.enterCustomizePage()
-                        }
-                    }
-                }
-            }
-        }
+        onTabBarBoundsChanged = { homeTabBarBounds.value = it },
+        onJumpWeek = menuRequests::jumpWeek,
+        onOpenCourses = menuActions.openCourses
     )
 
     menuRequests.Deliver(
@@ -1365,20 +1305,9 @@ fun CourseScheduleAppUi(
                     onDismissFinished = { targetWeek ->
                         menuRequests.finishJumpWeek()
                         targetWeek?.let { requestedWeek ->
-                            val boundedWeek = requestedWeek.coerceIn(
-                                1,
-                                visualState.config.totalWeeks.coerceAtLeast(1)
-                            )
+                            val totalWeeks = visualState.config.totalWeeks
                             appScope.launch {
-                                if (homeMode != HomeMode.Week) {
-                                    homeMode = HomeMode.Week
-                                    // Let the current week page become the settled week surface first;
-                                    // the selected target then enters through the normal week transition.
-                                    delay(220)
-                                } else {
-                                    withFrameNanos { }
-                                }
-                                calendar.week = boundedWeek
+                                tabs.jumpToWeek(requestedWeek, totalWeeks) { calendar.week = it }
                             }
                         }
                     }
