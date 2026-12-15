@@ -59,6 +59,16 @@ internal class HomeDetailCapture(
         popupActive = false
     }
 
+    fun underlayRecorder(shouldRecord: () -> Boolean): Modifier = Modifier.drawWithContent {
+        if (shouldRecord()) {
+            underlay.record { this@drawWithContent.drawContent() }
+            // Present the recorded frame without drawing all backdrop consumers again.
+            drawLayer(underlay)
+        } else {
+            drawContent()
+        }
+    }
+
     fun popupRecorder(): Modifier = Modifier.drawWithContent {
         if (popupActive) {
             val requestedToken = requested

@@ -66,17 +66,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -94,7 +89,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
@@ -102,7 +96,6 @@ import androidx.core.net.toUri
 import androidx.core.os.trace
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.effects.blur
-import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.CourseManagementActivity
@@ -155,8 +148,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForD
 import com.xiaomanjun.sleepdownschedule.domain.schedule.previewCourseEdits
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundZoomRestScale
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentHomeBackdropBlur
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantHost
@@ -184,8 +175,6 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEd
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorWeekLandingBounds
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeBackgroundBlurLayer
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeBackgroundZoomLayer
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
@@ -199,9 +188,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeFullBlurHeight
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
-import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
 import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
@@ -260,7 +247,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetri
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
-import com.xiaomanjun.sleepdownschedule.feature.home.shouldReuseHomeSurface
 import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekGridEndPadding
 import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekHeaderRowHeight
@@ -294,7 +280,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.buildCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardColorKey
 import com.xiaomanjun.sleepdownschedule.glass.ui.rememberFallbackAdaptiveGlassState
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalHomeWallpaperLightStyle
-import com.xiaomanjun.sleepdownschedule.glass.ui.rememberScreenScaledBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.resolvedCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
 import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
@@ -312,8 +297,6 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import java.time.LocalDate
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -328,6 +311,11 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeSceneSources
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeOverlayBackdrops
 import com.xiaomanjun.sleepdownschedule.app.ui.home.homeOverlayDepth
 import com.xiaomanjun.sleepdownschedule.app.ui.home.trackHomeScene
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneRecorder
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeGlassCoordinates
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSceneLayers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePageMotion
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeFrameKey
 
 /** Follow-through state for the three-dot button after a morph surface hands off on close. */
 private data class SourceButtonFollowThrough(
@@ -389,10 +377,7 @@ fun CourseScheduleAppUi(
     val scene = rememberHomeSceneSources()
     val homeWindow = remember { HomeWindowGeometry() }
     val detailCapture = rememberHomeDetailCapture(homeWindow)
-    val recordedScheduleId = pickerFrames.recordedScheduleId
-    val recordedHomeGeneration = pickerFrames.recordedHomeGeneration
-    val lastRecordedHomeFrameKey = remember { AtomicReference<String?>(null) }
-    val homeSceneReplaying = remember { AtomicBoolean(false) }
+    val recorder = remember(scene.layer, pickerFrames) { HomeSceneRecorder(scene.layer, pickerFrames) }
 
     val panes = rememberHomePaneNavigation()
     val screen by panes::screen
@@ -637,7 +622,6 @@ fun CourseScheduleAppUi(
     }
     val retainedAgentState = remember(state.config.id) { RetainedHomeValue(state) }
     val agentVisualState = retainedAgentState.update(state, frozen = homeBackgroundFreezeActive)
-    val homeBackgroundSession = remember(homeBackgroundFreezeActive) { Any() }
 
     fun openHomeAnchoredOverlay(kind: HomeAnchoredOverlayKind, sourcePressedScale: Float = 1f) {
         if (homeAnchoredOverlayRequest != null ||
@@ -1020,88 +1004,15 @@ fun CourseScheduleAppUi(
             tonalFamily = visualState.config.courseCardColorMode == CourseCardColorMode.GRADIENT
         )
     }
-    val homeCaptureFrameKey = remember(
-        homeBackgroundSession,
-        homeWindow.size,
-        density.density,
-        density.fontScale,
-        pickerFrames.captureRenderToken,
-        visualState.config,
-        visualState.courses,
-        visualState.periods,
-        wallpaperImages.renderKey,
-        wallpaperImages.source,
-        homeWallpaperRecordKey.value,
-        homeCourseColorSignature,
-        homeMode,
-        homeDisplayWeek,
-        homeDisplayDate,
-        editingCourseId,
-        editingCourseIds,
-        activeHomeAnchoredOverlay,
-        addButtonHidden,
-        rootPageMotion.moving,
-        homeModeMotion.moving,
-        courseOverlapPreview.session,
-        sidebarContentMetrics.contentWidth,
-        parallelPhoneNavigation
-    ) {
-        buildString {
-            append(System.identityHashCode(homeBackgroundSession)).append('|')
-            append(homeWindow.size).append('|').append(density.density).append('|')
-                .append(density.fontScale).append('|')
-            append(sidebarContentMetrics.contentWidth).append('|')
-            append(parallelPhoneNavigation).append('|')
-            append(pickerFrames.captureRenderToken).append('|')
-            append(visualState.config.hashCode()).append('|')
-            append(visualState.courses.hashCode()).append('|')
-            append(visualState.periods.hashCode()).append('|')
-            append(wallpaperImages.renderKey).append('|')
-            append(wallpaperImages.source != null).append('|')
-            // The drawable becomes recordable after its source bitmap is first presented.
-            // Re-capture the home scene then; the bitmap selection may be unchanged.
-            append(homeWallpaperRecordKey.value?.hashCode()).append('|')
-            append(homeCourseColorSignature.hashCode()).append('|')
-            append(homeMode).append('|').append(homeDisplayWeek).append('|').append(homeDisplayDate)
-                .append('|').append(editingCourseId)
-                .append('|').append(editingCourseIds.sorted())
-                .append('|').append(activeHomeAnchoredOverlay)
-                .append('|').append(addButtonHidden)
-                .append('|').append(courseOverlapPreview.session?.anchorKey)
-                .append('|').append(rootPageMotion.moving).append('|').append(homeModeMotion.moving)
-            // Menus are sibling consumers outside this recorder. Hiding the source menu during
-            // handoff changes no Home pixels and must not recapture the scene during Opening.
-        }
+    val pageMotion = remember(rootPageMotion, homeModeMotion, homeSidebarState) {
+        HomePageMotion(rootPageMotion, homeModeMotion, homeSidebarState)
     }
-    val useFrozenHomeMorphBlur: () -> Boolean = {
-        homeBackgroundFreezeActive && !homeSidebarState.moving
-    }
-    val useCachedHomeSurface: () -> Boolean = {
-        !homeSidebarState.moving && shouldReuseHomeSurface(
-            screenIsHome = screen is Screen.Home,
-            previewActive = personalizationPreviewActive,
-            overlayActive = retainedHomeOverlayActive,
-            cachedScheduleId = recordedScheduleId.get(),
-            currentScheduleId = visualState.config.id,
-            cachedFrameKey = lastRecordedHomeFrameKey.get(),
-            currentFrameKey = homeCaptureFrameKey
-        )
-    }
-    val currentHomeCoordinatesFreeze = rememberUpdatedState(homeBackgroundFreezeActive && !homeSidebarState.moving)
-    val currentHomeCaptureFrameKey = rememberUpdatedState(homeCaptureFrameKey)
-    val homeGlassMotionKey = remember(rootPageMotion, homeModeMotion) {
-        derivedStateOf {
-            Triple(currentHomeCaptureFrameKey.value, rootPageMotion.sampleKey, homeModeMotion.sampleKey)
-        }
-    }
-    // Observe page movement in glass draw nodes, even when their layout coordinate object is reused.
-    val homeGlassSampleRecordKey = remember(homeGlassMotionKey) { { homeGlassMotionKey.value } }
-    val freezeHomeGlassCoordinates = remember {
-        {
-            currentHomeCoordinatesFreeze.value &&
-                lastRecordedHomeFrameKey.get() == currentHomeCaptureFrameKey.value
-        }
-    }
+    val homeCaptureFrameKey = rememberHomeFrameKey(
+        homeBackgroundFreezeActive, homeWindow, sidebarContentMetrics.contentWidth, parallelPhoneNavigation,
+        pickerFrames, visualState, wallpaperImages, homeWallpaperRecordKey, homeCourseColorSignature,
+        homeMode, homeDisplayWeek, homeDisplayDate, editingCourseId, editingCourseIds,
+        activeHomeAnchoredOverlay, addButtonHidden, pageMotion, courseOverlapPreview
+    )
     val depth = homeOverlayDepth(
         courseEditorSessions, courseOverlapPreview, homeAnchoredMorphState, activeHomeAnchoredOverlay,
         homeAnchoredOverlayRequest, personalizationSession, previewProgress, preserveHomeOverlayMotion
@@ -1136,15 +1047,11 @@ fun CourseScheduleAppUi(
     LaunchedEffect(homeDisplayWeek, homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
         if (courseCopy.busy) courseCopy.reset() else courseCopy.clearSelection()
     }
-    suspend fun awaitHomeBackgroundFrame(routeEligible: Boolean) {
-        if (!routeEligible || !homeBackgroundFreezeActive) return
-        // The existing preparation phase supplies the clean source-hidden frame. Keep every
-        // course node mounted; there is no flat-material capture or post-close rebuild.
-        repeat(3) {
-            if (useCachedHomeSurface() && homeSceneReplaying.get()) return
-            withFrameNanos { }
-        }
-    }
+    suspend fun awaitHomeBackgroundFrame() = recorder.awaitFrame(
+        homeBackgroundFreezeActive, visualState.config.id, homeCaptureFrameKey, retainedHomeOverlayActive,
+        homeActive = { screen is Screen.Home }, previewActive = { personalizationPreviewActive },
+        sidebar = homeSidebarState
+    )
 
     val latestActiveState = rememberUpdatedState(state)
     val pickerViewport = rememberUpdatedState(HomePickerViewport(
@@ -1697,35 +1604,18 @@ fun CourseScheduleAppUi(
             .semantics { testTagsAsResourceId = true }
             .background(MaterialTheme.colorScheme.background)
             .onGloballyPositioned(homeWindow::update)
-            .drawWithContent {
-                val courseEditorOwnsFrame =
-                    courseEditorSessions.any { it.visible }
-                // Never record the course editor into the detail-page capture layer. It contains
-                // several backdrop consumers and recording that entire overlay on every animation
-                // frame causes an explosive offscreen-render workload after the first use.
-                // HomeAnchored/HomeMenuDestination own similarly heavy live backdrop consumers;
-                // pause this unrelated capture while they move. Their settled Open frame remains
-                // available to flows such as manual-import history detail background capture.
-                // Keep the detailed-settings source frame live while the quick sheet animates.
-                val shouldRecordStableDetailFrame =
-                    prompts.ready &&
-                        !rootPageMotion.moving && !homeModeMotion.moving &&
-                        !courseEditorOwnsFrame &&
-                        (
-                            homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Open ||
-                                (homeAnchoredOverlayRequest == null &&
-                                    homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle)
-                            )
-                if (shouldRecordStableDetailFrame) {
-                    detailCapture.underlay.record {
-                        this@drawWithContent.drawContent()
-                    }
-                    // Present the recorded frame without drawing all backdrop consumers again.
-                    drawLayer(detailCapture.underlay)
-                } else {
-                    drawContent()
-                }
-            }
+            .then(detailCapture.underlayRecorder {
+                // Moving panels contain live backdrop consumers. Only capture the settled underlay.
+                val courseEditorOwnsFrame = courseEditorSessions.any { it.visible }
+                prompts.ready &&
+                    !rootPageMotion.moving && !homeModeMotion.moving &&
+                    !courseEditorOwnsFrame &&
+                    (
+                        homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Open ||
+                            (homeAnchoredOverlayRequest == null &&
+                                homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle)
+                        )
+            })
     ) {
         val dockVisible = !homeAdaptiveMetrics.isLargeScreen && (screen is Screen.Home || screen is Screen.Config)
         val couiDockEnabled =
@@ -1741,83 +1631,27 @@ fun CourseScheduleAppUi(
         val dockForeground = if (screen is Screen.Home) homeChromeForeground else null
         val dockSampleBrightness =
             if (screen is Screen.Home && homeChromeHasWallpaper && !homeChromeDark) 0.94f else 1f
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clipToBounds()
-                .graphicsLayer {
-                    translationY = assistantPullOffset()
-                    shape = RoundedRectangle(homeDeviceCornerPx.toDp())
-                    clip = translationY != 0f
-                    val zoom = dayAgentBackgroundMotionState.backgroundZoom.value
-                    val depthProgress =
-                        ((1f - zoom) / (1f - DayAgentBackgroundZoomRestScale)).coerceIn(0f, 1f)
-                    scaleX = zoom
-                    scaleY = zoom
-                    val blurPx = if (homeAssistant.visible) 0f
-                        else with(density) { DayAgentHomeBackdropBlur.toPx() } * depthProgress
-                    renderEffect = if (blurPx > 0.001f) {
-                        BlurEffect(blurPx, blurPx, TileMode.Clamp)
-                    } else null
-                }
+        HomeSceneLayers(
+            depth, homeAssistant, dayAgentBackgroundMotionState, assistantPullOffset, homeDeviceCornerPx,
+            courseShortcuts, courseOverlapPreview, pickerState, recorder, pageMotion,
+            homeBackgroundFreezeActive, homeCaptureFrameKey, visualState.config.id, prompts,
+            manager = {
+                HomeScheduleManager(
+                    showEntry = screen is Screen.Home && !homeAdaptiveMetrics.isLargeScreen,
+                    showScheduleEntryPill = showScheduleEntryPill,
+                    config = visualState.config, picker = picker, pickerState = pickerState,
+                    settings = quickSettings, homeSidebarState = homeSidebarState,
+                    pickerSceneBackdrop = scene.picker, chromeBackdrop = scene.chrome,
+                    schedules = schedules, viewModel = viewModel, appScope = appScope
+                )
+            }
         ) {
-        // The live home surface owns shared depth for source-anchored overlays. Consumers render
-        // outside this layer and compensate through rememberScreenScaledBackdrop, keeping the
-        // liquid sampling coordinates aligned without blurring the foreground panel itself.
-        HomeBackgroundZoomLayer(
-            zoom = depth.zoom,
-            dimProgress = { maxOf(depth.blur(), courseShortcuts.dimProgress, courseOverlapPreview.backgroundBlurProgress) },
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-        HomeBackgroundBlurLayer(
-            blurProgress = { maxOf(depth.blur(), courseShortcuts.backgroundProgress, courseOverlapPreview.backgroundBlurProgress) },
-            useFrozenHomeScene = useFrozenHomeMorphBlur,
-            retainedScene = scene.layer,
-            replayUnblurredScene = weekAssistantConversation,
-            // The settled manager covers the entire page. The recorder can still prepare
-            // a different schedule for a preview, without drawing Home behind the manager.
-            sceneVisible = { pickerState.phase !is CustomizeUiState.Picker },
-            prepareScene = prepareScene@ { freeze ->
-                val frameSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
-                val validSize = frameSize.width > 0 && frameSize.height > 0
-                val ready = validSize && scene.layer.size == frameSize &&
-                    lastRecordedHomeFrameKey.get() == homeCaptureFrameKey
-                // A moving pair of pages is not a stable overlay source.
-                val needsCapture = prompts.ready && validSize && !ready &&
-                    !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving
-                scene.layer.alpha = 1f
-                if (needsCapture) {
-                    trace("SleepDown Home.recordScene") {
-                        scene.layer.record { this@prepareScene.drawContent() }
-                    }
-                    recordedScheduleId.set(visualState.config.id)
-                    recordedHomeGeneration.incrementAndGet()
-                    lastRecordedHomeFrameKey.set(homeCaptureFrameKey)
-                }
-                val replayFrozen = freeze && (ready || needsCapture)
-                // Every consumer samples the same flattened frozen scene. Replaying a display
-                // list here re-runs every card's optical effects in each blur/editor pass.
-                scene.layer.compositingStrategy = if (replayFrozen)
-                    androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
-                else androidx.compose.ui.graphics.layer.CompositingStrategy.Auto
-                homeSceneReplaying.set(replayFrozen)
-                needsCapture || replayFrozen
-            },
-            modifier = Modifier.fillMaxSize()
-        ) {
-        Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalHomeAdaptiveMetrics provides sidebarContentMetrics,
             LocalHomePagerStartOverflow provides homeSidebarState.targetContentInset,
             LocalFloatingChromeBounds provides homeTabBarBounds,
-            LocalHomeBackgroundFrozen provides rememberUpdatedState(homeBackgroundFreezeActive),
-            LocalHomeTextContrastFrozen provides rememberUpdatedState(rootPageMotion.moving || homeModeMotion.moving || homeSidebarState.moving),
-            com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen provides
-                freezeHomeGlassCoordinates,
-            com.xiaomanjun.sleepdownschedule.glass.LocalGlassSampleRecordKey provides homeGlassSampleRecordKey
         ) {
+        HomeGlassCoordinates(recorder, pageMotion, homeBackgroundFreezeActive, homeCaptureFrameKey) {
         Scaffold(
             containerColor = ComposeColor.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -2177,7 +2011,8 @@ fun CourseScheduleAppUi(
         }
         }
 
-    } // end course/frozen locals
+        } // end HomeGlassCoordinates
+        } // end page layout locals
 
     // Capture the complete page, including its native Dock, at full size before the outer
     // shortcut blur downsamples it. Native material corners must not first render into the
@@ -2206,19 +2041,7 @@ fun CourseScheduleAppUi(
         fallback = nativeDockFallback,
         modifier = Modifier.align(Alignment.BottomStart).zIndex(100f)
     )
-    } // end cached page content, including native Dock
-    } // end HomeBackgroundBlurLayer
-
-        HomeScheduleManager(
-            showEntry = screen is Screen.Home && !homeAdaptiveMetrics.isLargeScreen,
-            showScheduleEntryPill = showScheduleEntryPill,
-            config = visualState.config, picker = picker, pickerState = pickerState,
-            settings = quickSettings, homeSidebarState = homeSidebarState,
-            pickerSceneBackdrop = scene.picker, chromeBackdrop = scene.chrome,
-            schedules = schedules, viewModel = viewModel, appScope = appScope
-        )
-    } // end HomeBackgroundZoomLayer
-    } // end assistant background depth
+        } // end recorded page including native Dock
 
     fun releaseHomeMenuActivitySource() {
         homeMenuActivityLaunched = false
@@ -2578,7 +2401,7 @@ fun CourseScheduleAppUi(
         modifier = anchoredFlightModifier
             .graphicsLayer { alpha = if (homeMenuSourceHidden) 0f else 1f },
         awaitOpeningGate = {
-            awaitHomeBackgroundFrame(routeEligible = true)
+            awaitHomeBackgroundFrame()
         },
         onDismissRequest = {
             homeAnchoredOverlayRequest = null
@@ -2759,7 +2582,7 @@ fun CourseScheduleAppUi(
                 end = homeSidebarState.endInset
             ),
             restoreCreationSource = weekCourseAddition.editorOwnsPreview,
-            awaitOpeningGate = { awaitHomeBackgroundFrame(routeEligible = true) },
+            awaitOpeningGate = { awaitHomeBackgroundFrame() },
             onDismissRequest = { editorSession.request = null },
             onCreate = { courses, onResult ->
                 val source = editorSession.request
