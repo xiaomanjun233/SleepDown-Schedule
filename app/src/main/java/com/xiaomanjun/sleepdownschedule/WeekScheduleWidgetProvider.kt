@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.WeekScheduleWidgetProviderHost
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.ScheduleWidgetProvider
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 
-class WeekScheduleWidgetProvider : WeekScheduleWidgetProviderHost()
+class WeekScheduleWidgetProvider : ScheduleWidgetProvider(WidgetAppearanceVariant.WEEK_SCHEDULE)

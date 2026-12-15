@@ -1,10 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
-import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
-import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
-
 import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -15,7 +11,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
 import android.text.TextPaint
-import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
@@ -30,16 +25,14 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRound
 import com.xiaomanjun.sleepdownschedule.courseStartTime
 import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
+import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.home.day.visibleWeekdaysForBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import com.xiaomanjun.sleepdownschedule.feature.widget.readableWidgetTextColor
-import com.xiaomanjun.sleepdownschedule.feature.widget.widgetRenderSize
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.scheduleWeekForDateOrNull
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
 import java.time.LocalDate
@@ -47,7 +40,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
 
 internal data class WeekWidgetLayoutMetrics(
     val paddingDp: Int,
@@ -206,37 +198,6 @@ internal fun weekWidgetCourseTextMetrics(
 }
 
 internal object WeekScheduleWidgetRenderer {
-    fun refresh(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        refreshAsync(context, manager, ids)
-    }
-
-    internal fun refreshAsync(
-        context: Context,
-        manager: AppWidgetManager,
-        ids: IntArray
-    ): Job = launchWidgetWork(context) {
-        refreshNow(this, context, manager, ids)
-    }
-
-    internal suspend fun refreshNow(
-        refresh: WidgetRefresh,
-        context: Context,
-        manager: AppWidgetManager,
-        ids: IntArray
-    ) {
-        if (ids.isEmpty()) return
-        val app = context.applicationContext as WidgetAppearanceOwner
-        val state = refresh.snapshot()
-        ids.forEach { id ->
-            val type = WidgetAppearanceVariant.WEEK_SCHEDULE
-            val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)
-            val size = widgetRenderSize(manager, id, type)
-            val views = buildViews(context, state, appearance, size)
-            runCatching { manager.updateAppWidget(id, views) }
-                .onFailure { Log.e("ScheduleWidget", "Failed to update week widget $id", it) }
-        }
-    }
-
     internal fun buildViews(
         context: Context,
         state: AppState,
@@ -259,7 +220,7 @@ internal object WeekScheduleWidgetRenderer {
         // shows classes that actually take place.
         val widgetCourses = weekBuckets.visibleCourses.filter { it.weekday !in weekBuckets.cancelledWeekdays }
         val weekdays = visibleWeekdaysForBuckets(weekBuckets, effectiveState.config.hideEmptyWeekends, effectiveState.config.weekStartsOnSunday)
-        val dark = MiuixTodayWidgetRenderer.usesDarkTheme(context, effectiveState.config)
+        val dark = widgetUsesDarkTheme(context)
         val surface = createExpandedWidgetSurface(
             context,
             appearance,

@@ -10,7 +10,7 @@ import androidx.room.InvalidationTracker
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapper
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.MiuixTodayWidgetRenderer
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.widgetUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import kotlinx.coroutines.CoroutineScope
@@ -94,7 +94,7 @@ object ColorOSCourseBridge {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     internal fun courseColorResolver(context: Context, state: AppState): (CourseEntity) -> Int {
-        val dark = MiuixTodayWidgetRenderer.usesDarkTheme(context, state.config)
+        val dark = widgetUsesDarkTheme(context)
         val assignments = WidgetCourseColors.assignments(context, state, dark)
         return { course -> WidgetCourseColors.color(state.config, course, assignments) }
     }

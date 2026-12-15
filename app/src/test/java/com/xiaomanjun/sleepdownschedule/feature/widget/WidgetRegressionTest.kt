@@ -50,7 +50,7 @@ class WidgetRegressionTest {
             val density = local.resources.displayMetrics.density
             for (heightDp in listOf(150, 153, 154)) {
                 val size = WidgetRenderSize(153, heightDp)
-                val remote = MiuixTodayWidgetRenderer.buildViews(
+                val remote = TodayCoursesWidgetRenderer.buildViews(
                     local, state, TodayWidgetVariant.SQUARE,
                     WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_SQUARE), size,
                 )
@@ -130,7 +130,7 @@ class WidgetRegressionTest {
                             listOf(index), listOf(1), WeekParity.ALL, null,
                             customStartTime = "23:00", customEndTime = "23:59")
                     })
-                    val remote = MiuixTodayWidgetRenderer.buildViews(local, state, TodayWidgetVariant.LARGE,
+                    val remote = TodayCoursesWidgetRenderer.buildViews(local, state, TodayWidgetVariant.LARGE,
                         WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_LARGE), size)
                     val view = remote.apply(local, FrameLayout(local))
                     val density = local.resources.displayMetrics.density
@@ -180,11 +180,28 @@ class WidgetRegressionTest {
     @Test fun widgetThemeAlwaysUsesSystemRegardlessOfAppPreference() {
         for (night in listOf(false, true)) {
             RuntimeEnvironment.setQualifiers(if (night) "night" else "notnight")
-            for (appDark in listOf(false, true)) for (follow in listOf(false, true)) {
-                assertEquals(night, MiuixTodayWidgetRenderer.usesDarkTheme(context,
-                    defaultConfig().copy(darkMode = appDark, followSystemDarkMode = follow)))
-            }
+            assertEquals(night, widgetUsesDarkTheme(context))
         }
+    }
+
+    @Test fun eachWidgetKeepsItsOwnAndroidComponentAndRefreshScope() {
+        val expected = mapOf(
+            WidgetAppearanceVariant.COURSES_LARGE to "TodayCoursesWidgetProvider",
+            WidgetAppearanceVariant.COURSES_SQUARE to "TodayCoursesSquareWidgetProvider",
+            WidgetAppearanceVariant.TODAY_TOMORROW to "TodayTomorrowWidgetProvider",
+            WidgetAppearanceVariant.WEEK_SCHEDULE to "WeekScheduleWidgetProvider",
+            WidgetAppearanceVariant.TODAY_ASSISTANT to "TodayAssistantWidgetProvider"
+        )
+        for (type in WidgetAppearanceVariant.entries) {
+            val component = widgetProviderComponent(context, type)
+            assertEquals("com.xiaomanjun.sleepdownschedule." + expected.getValue(type), component.className)
+            assertTrue(Class.forName(component.className).getConstructor().newInstance() is ScheduleWidgetProvider)
+        }
+        assertEquals(
+            listOf(WidgetAppearanceVariant.COURSES_LARGE, WidgetAppearanceVariant.TODAY_TOMORROW,
+                WidgetAppearanceVariant.WEEK_SCHEDULE),
+            WidgetAppearanceVariant.entries.filter { it.handlesWidgetRefreshBroadcasts() }
+        )
     }
 
     @Test fun everyPinPreviewHasIntrinsicSizeWithoutLauncherBounds() {
@@ -192,13 +209,7 @@ class WidgetRegressionTest {
         for (type in ActiveWidgetAppearanceVariants) {
             val appearance = WidgetAppearanceEntity.defaults(type)
             val size = canonicalWidgetPreviewSize(type)
-            val dynamic = when (type) {
-                WidgetAppearanceVariant.COURSES_LARGE -> MiuixTodayWidgetRenderer.buildViews(context, state, TodayWidgetVariant.LARGE, appearance, size)
-                WidgetAppearanceVariant.COURSES_SQUARE -> MiuixTodayWidgetRenderer.buildViews(context, state, TodayWidgetVariant.SQUARE, appearance, size)
-                WidgetAppearanceVariant.TODAY_TOMORROW -> TodayTomorrowWidgetRenderer.buildViews(context, state, appearance, size)
-                WidgetAppearanceVariant.TODAY_ASSISTANT -> TodayAssistantWidgetRenderer.buildViews(context, state, null, appearance, size)
-                else -> error("Not exposed")
-            }
+            val dynamic = renderWidget(context, type, state, appearance, size, weather = null)
             for (source in listOf(dynamic, null)) {
                 val preview = widgetPinPreview(context, type, source).apply(context, FrameLayout(context))
                 preview.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),

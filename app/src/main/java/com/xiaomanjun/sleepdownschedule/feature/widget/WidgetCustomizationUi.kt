@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.widget
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.net.Uri
@@ -109,11 +108,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentWeatherRepository
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
@@ -177,17 +174,7 @@ fun WidgetCustomizationScreen(
     val topPadding = detailContentTopPadding() +
         if (adaptiveMetrics.isLargeScreen) 18.dp else 0.dp
 
-    fun providerComponent(type: WidgetAppearanceVariant): ComponentName {
-        val provider = when (type) {
-            WidgetAppearanceVariant.COURSES_LARGE -> TodayCoursesWidgetProvider::class.java
-            WidgetAppearanceVariant.COURSES_SQUARE -> TodayCoursesSquareWidgetProvider::class.java
-            WidgetAppearanceVariant.TODAY_TOMORROW -> TodayTomorrowWidgetProvider::class.java
-            WidgetAppearanceVariant.WEEK_SCHEDULE -> WeekScheduleWidgetProvider::class.java
-            WidgetAppearanceVariant.TODAY_ASSISTANT -> TodayAssistantWidgetProvider::class.java
-        }
-        return ComponentName(context, provider)
-    }
-    fun installedIds(type: WidgetAppearanceVariant): IntArray = manager.getAppWidgetIds(providerComponent(type))
+    fun installedIds(type: WidgetAppearanceVariant): IntArray = manager.getAppWidgetIds(widgetProviderComponent(context, type))
     val widgetTypes = ActiveWidgetAppearanceVariants
     val pagerState = rememberPagerState { widgetTypes.size }
     val listState = rememberLazyListState()
@@ -214,19 +201,7 @@ fun WidgetCustomizationScreen(
     }
 
     fun refresh(type: WidgetAppearanceVariant) {
-        val ids = installedIds(type)
-        when (type) {
-            WidgetAppearanceVariant.COURSES_LARGE ->
-                MiuixTodayWidgetRenderer.refresh(context, manager, ids, TodayWidgetVariant.LARGE)
-            WidgetAppearanceVariant.COURSES_SQUARE ->
-                MiuixTodayWidgetRenderer.refresh(context, manager, ids, TodayWidgetVariant.SQUARE)
-            WidgetAppearanceVariant.TODAY_TOMORROW ->
-                TodayTomorrowWidgetRenderer.refresh(context, manager, ids)
-            WidgetAppearanceVariant.WEEK_SCHEDULE ->
-                WeekScheduleWidgetRenderer.refresh(context, manager, ids)
-            WidgetAppearanceVariant.TODAY_ASSISTANT ->
-                TodayAssistantWidgetRenderer.refresh(context, manager, ids)
-        }
+        WidgetUpdates.refreshAsync(context, manager, type, installedIds(type))
     }
 
     fun latestAppearance(type: WidgetAppearanceVariant, appWidgetId: Int): WidgetAppearanceEntity =
@@ -415,7 +390,7 @@ fun WidgetCustomizationScreen(
                                 try {
                                     val preview = widgetPinPreview(context, selectedType, widgetPreviews[selectedType])
                                     val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }
-                                    requestWidgetPin(context, providerComponent(selectedType), extras)
+                                    requestWidgetPin(context, widgetProviderComponent(context, selectedType), extras)
                                 } catch (error: Exception) {
                                     android.util.Log.e("WidgetPreview", "Unable to prepare pin preview for ${selectedType.key}", error)
                                     Toast.makeText(context, "小组件预览生成失败，请稍后重试", Toast.LENGTH_LONG).show()
@@ -681,53 +656,11 @@ private fun WidgetRemoteViewsPreview(
         val rendered = runCatching {
             withContext(Dispatchers.IO) {
                 val appContext = context.applicationContext
-                if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) {
-                    return@withContext WeekScheduleWidgetRenderer.buildViews(
-                        context = appContext,
-                        state = state,
-                        appearance = appearance,
-                        size = renderSize,
-                        transparentBackground = transparentBackground
-                    ) to null
-                }
-                val views = when (type) {
-                    WidgetAppearanceVariant.COURSES_LARGE ->
-                        MiuixTodayWidgetRenderer.buildViews(
-                            appContext,
-                            state,
-                            TodayWidgetVariant.LARGE,
-                            appearance,
-                            renderSize
-                        )
-                    WidgetAppearanceVariant.COURSES_SQUARE ->
-                        MiuixTodayWidgetRenderer.buildViews(
-                            appContext,
-                            state,
-                            TodayWidgetVariant.SQUARE,
-                            appearance,
-                            renderSize
-                        )
-                    WidgetAppearanceVariant.TODAY_TOMORROW ->
-                        TodayTomorrowWidgetRenderer.buildViews(
-                            appContext,
-                            state,
-                            appearance,
-                            renderSize
-                        )
-                    WidgetAppearanceVariant.WEEK_SCHEDULE -> error("周视图预览已提前处理")
-                    WidgetAppearanceVariant.TODAY_ASSISTANT -> {
-                        val weather = if (DayAgentPreferences.isWeatherEnabled(context)) {
-                            DayAgentWeatherRepository(context.applicationContext).getWeather()
-                        } else null
-                        TodayAssistantWidgetRenderer.buildViews(
-                            appContext,
-                            state,
-                            weather,
-                            appearance,
-                            renderSize
-                        )
-                    }
-                }
+                val views = renderWidget(
+                    appContext, type, state, appearance, renderSize,
+                    widgetWeather(appContext, type), transparentBackground
+                )
+                if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) return@withContext views to null
                 if (transparentBackground) {
                     val root = when (type) {
                         WidgetAppearanceVariant.TODAY_ASSISTANT -> R.id.widget_agent_root

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.TodayAssistantWidgetProviderHost
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.ScheduleWidgetProvider
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 
-class TodayAssistantWidgetProvider : TodayAssistantWidgetProviderHost()
+class TodayAssistantWidgetProvider : ScheduleWidgetProvider(WidgetAppearanceVariant.TODAY_ASSISTANT)

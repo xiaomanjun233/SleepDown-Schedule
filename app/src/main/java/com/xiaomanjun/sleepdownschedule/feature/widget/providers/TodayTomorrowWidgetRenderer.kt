@@ -1,8 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
-import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -12,13 +10,11 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
-import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
@@ -27,64 +23,19 @@ import com.xiaomanjun.sleepdownschedule.courseStartTime
 import com.xiaomanjun.sleepdownschedule.coursesForDate
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.widget.TodayTomorrowWidgetLayoutMetrics
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundRenderer
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundResult
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import com.xiaomanjun.sleepdownschedule.feature.widget.todayTomorrowWidgetLayoutMetrics
-import com.xiaomanjun.sleepdownschedule.feature.widget.widgetRenderSizes
-import com.xiaomanjun.sleepdownschedule.feature.widget.widgetResponsiveViews
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.scheduleWeekForDateOrNull
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
-
-internal fun remainingCoursesForTodayWidget(
-    courses: List<CourseEntity>,
-    periods: List<PeriodEntity>,
-    now: LocalTime
-): List<CourseEntity> = courses.filter { course ->
-    courseEndTime(course, periods)?.isAfter(now) != false
-}
 
 internal object TodayTomorrowWidgetRenderer {
-    fun refresh(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        refreshAsync(context, manager, ids)
-    }
-
-    internal fun refreshAsync(
-        context: Context,
-        manager: AppWidgetManager,
-        ids: IntArray
-    ): Job = launchWidgetWork(context) {
-        refreshNow(this, context, manager, ids)
-    }
-
-    internal suspend fun refreshNow(
-        refresh: WidgetRefresh,
-        context: Context,
-        manager: AppWidgetManager,
-        ids: IntArray
-    ) {
-        if (ids.isEmpty()) return
-        val app = context.applicationContext as WidgetAppearanceOwner
-        val state = refresh.snapshot()
-        ids.forEach { id ->
-            val type = WidgetAppearanceVariant.TODAY_TOMORROW
-            val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)
-            val sizes = widgetRenderSizes(manager, id, type)
-            val views = sizes.map { size -> size to buildViews(context, state, appearance, size) }
-            val result = widgetResponsiveViews(views)
-            runCatching { manager.updateAppWidget(id, result) }
-                .onFailure { Log.e("ScheduleWidget", "Failed to update today/tomorrow widget $id", it) }
-        }
-    }
-
     internal fun buildViews(
         context: Context,
         state: AppState,
@@ -101,10 +52,10 @@ internal object TodayTomorrowWidgetRenderer {
             context.resources.configuration.fontScale
         )
         val allCourses = dates.mapIndexed { index, date ->
-            val courses = MiuixTodayWidgetRenderer.coursesForDate(state, date)
+            val courses = coursesForDate(state, date)
             if (index == 0) remainingCoursesForTodayWidget(courses, state.periods, now) else courses
         }
-        val dark = MiuixTodayWidgetRenderer.usesDarkTheme(context, state.config)
+        val dark = widgetUsesDarkTheme(context)
         val shownCourses = allCourses.map { it.take(metrics.maxCoursesPerDay.coerceAtMost(6)) }
         val custom = WidgetBackgroundRenderer.render(
             context = context,
