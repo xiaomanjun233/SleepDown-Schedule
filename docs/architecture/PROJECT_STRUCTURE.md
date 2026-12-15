@@ -120,7 +120,11 @@ com/xiaomanjun/sleepdownschedule/
 │   │   ├── ScheduleSharing.kt       # 首页和管理页共用的分享入口
 │   │   ├── manager/                 # 管理页面与静态周预览
 │   │   └── picker/                  # 选择器状态、覆盖层和快速设置
-│   ├── importing/{history,progress}/
+│   ├── importing/                   # 导入、预览、文件处理和 AI 任务
+│   │   ├── web/                    # 教务 WebView、网址策略、网络记录与兼容处理
+│   │   ├── shiguang/               # 拾光仓库、脚本执行与桥接
+│   │   ├── chatgpt/                # 授权与会话
+│   │   └── {history,progress}/     # 历史记录与进度页面
 │   ├── conversation/                # 助理与 AI 导入共用的对话呈现
 │   ├── agent/                       # 助手呈现、卡片、对话、输入、消息
 │   │   └── background/              # 后台任务生命周期
@@ -145,6 +149,7 @@ com/xiaomanjun/sleepdownschedule/
 | --- | --- | --- |
 | 读取课表 | `ScheduleRepository` 委托 `ScheduleQueries` | 首页订阅当前课表，多课表页按需订阅全部课表。通知和组件使用事务快照，指定 ID 的读取不能回退到其他课表。 |
 | 编辑课程与作息 | `CourseTransactions`、`PeriodSchemeTransactions`、`ScheduleConfigMapping` | 课程及节次映射随作息变更在事务内完成。配置映射与数据库操作分离，显示用的时间投影不能直接覆盖原始课程。 |
+| 导入和教务刷新 | `ScheduleImportTransactions`、`domain/schedule/ScheduleRefreshReview.kt` | 手动覆盖在事务内核对目标。教务刷新只应用已核对的差异，写入前按现有作息校验新课和变更课程。保留原记录的课程不重新写入，提交凭据随课表一起保存。 |
 | 切换课表 | `app/ui/HomeSchedulePicker`、`feature/schedule/picker/SchedulePickerState` | 首页记录预览帧，选择器维护当前会话，翻页只改变预览。应用时才切换实际课表，取消时回到已应用课表。 |
 | 预览和快速编辑 | `ScheduleCardPreview`、`SchedulePickerOverlay`、`QuickScheduleSettings` | 管理页绘制静态周视图。首页切换使用快照，快速设置只编辑本次草稿。 |
 | 分享 | `feature/schedule/ScheduleSharing.kt` | 首页和管理页先确定课表、课程、节次及作息目录，再由 `ScheduleShareSource` 生成短口令、JSON 或 ICS。 |
@@ -152,6 +157,7 @@ com/xiaomanjun/sleepdownschedule/
 ## 其他跨功能流程
 
 - `HomeImportHandoffState` 持有导入交接数据。首页负责关闭入口与揭示动画。课表管理、调休及教务登录的 Activity 通过 `ScheduleScreenViewModel` 与首页复用 `ScheduleActions`，保留各自的生命周期。
+- `feature/importing/web/EduWebUrls.kt` 管理教务网址规范化、来源匹配和登录地址判断。登录历史仍由 `EduLoginHistoryStore` 存储。后台抓取、待核对内容与确认流程归 `feature/schedule/autorefresh`。
 - `domain/agent/AgentPlanPreparation` 准备修改片段，Repository 在事务内校验和写入。`AgentSettingPlanExecutor` 处理确认后的偏好、回读和撤销。详见[助理运行链路](DAY_AGENT_RUNTIME.md)。
 - `LiveUpdatePayloadCodec` 统一通知 Intent 和服务恢复数据，`LiveUpdateNotificationRenderer` 负责呈现。系统调度与 Service 生命周期分开管理。
 - `PersonalizationSession` 持有个性化草稿和提交状态。材质协议、壁纸、可读性分别归 `core/ui/material`、`core/wallpaper`、`core/ui/text`。共享转场几何归 `transition/legacy`。
@@ -181,6 +187,6 @@ com/xiaomanjun/sleepdownschedule/
 | `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框持有窗口、动效和导航。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
 | `feature/widget/providers/WeekScheduleWidgetRenderer.kt` | 同一 RemoteViews 输出的像素布局与位图渲染保持在一起；Provider 入口、日组件和周组件 renderer 已分开。 |
 | `transition/legacy`、`transition/SharedViewKitBackend.kt` | Legacy 保留既有 renderer；标准 Kit 只处理握手、返回和会话资源，SDK 调用按渠道隔离。原 Oplus 私有转场已退役，详见[转场框架](../TRANSITION_FRAMEWORK.md)。 |
-| `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本。后者保留对外入口，将读模型、课程编辑和作息事务分别委托给上表的实现。AI 计划与批量导入在各自的事务中复用同一课程规范化逻辑。 |
+| `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本。后者保留对外入口，将读模型、课程编辑、作息与导入事务分别委托给上表的实现。AI 计划与批量导入在各自的事务中复用同一课程规范化逻辑。 |
 
 在包依赖稳定且不存在反向引用后，再评估拆分 `:core:*` 和 `:feature:*` Gradle 模块。目录整理本身不以增加模块数量为目标。

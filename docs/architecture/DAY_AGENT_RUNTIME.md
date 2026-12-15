@@ -78,7 +78,9 @@ Responses 使用 `store=false` 时继续完整重放模型返回的 output items
 
 ## 共享传输层
 
-导入与助手的 HTTP/SSE 骨架统一在 `feature/importing/AiTransport.kt`（连接构造、鉴权头、超时、状态码/错误格式化、`data:` 行循环）。`AiHttp.kt` 保留 `AiImportHttpTrace` 埋点与 `AiServiceResponseException`；agent 侧的 `DayAgentChatTransport`/`AgentOpenAiResponses` 保留各自的 temperature、`store=false`、`tool_choice` 与 `IllegalStateException`。两边差异（reasoning effort、strict 函数、`response_format`）因此保持不变，wire 协议无任何变化。
+导入与助手共用 `feature/importing/AiTransport.kt` 的连接、鉴权头、超时、状态码处理和 SSE 行读取。`AiHttp.kt` 管理导入请求、进度回调与 `AiImportHttpTrace`。`ChatCompletionSseAccumulator.kt` 和 `ResponsesSseAccumulator.kt` 分别组装两种协议的流式消息与工具调用，`AiProviderResponse.kt` 校验完成状态并解析正文和摘要。
+
+助手侧的 `DayAgentChatTransport` 和 `AgentOpenAiResponses` 保留各自的 temperature、`store=false`、`tool_choice` 与异常处理。调整 reasoning effort、strict 函数或 `response_format` 时分别核对两条请求链路。
 
 MiMo 联网搜索属于供应商服务端插件，不属于 SleepDown 本地函数工具。只有官方 MiMo 端点与支持的模型可以启用该类型；若模型先返回函数形态的 `web_search` 意图，解析层将其识别为供应商搜索请求而不是“未知本地工具”，随后最多重试一次并把同一请求的 `force_search` 设为 `true`。只有响应中的 `annotations`、`usage.web_search_usage` 或搜索后的正文才算真实搜索证据。有效正文可直接作为本轮答复；若还带有本地工具调用则随模型消息继续规划，不能提升为系统指令或替代本地课表事实。其他未知工具名以失败结果回传模型修正，不能因为兼容 MiMo 而被吞掉。
 
