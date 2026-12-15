@@ -6,7 +6,6 @@ import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
@@ -22,7 +21,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,10 +30,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.Add
@@ -61,7 +57,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -75,12 +70,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
@@ -101,7 +94,6 @@ import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.animatedGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
-import com.xiaomanjun.sleepdownschedule.ui.chrome.HomeIconButtonVisual
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalSharedTransitionScope
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
@@ -189,18 +181,13 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalDurati
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseRemovalMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutOverlay
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAddMenuTargetCornerDp
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredMorphOverlayHost
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayKind
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayPhase
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayRequest
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseRemoval
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseShortcuts
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapController
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.homeAddMenuTargetRect
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.rememberHomeAnchoredMorphState
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizePanel
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSlider
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
@@ -240,14 +227,12 @@ import com.xiaomanjun.sleepdownschedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.periodCount
 import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
-import com.xiaomanjun.sleepdownschedule.transition.StaticTransitionAnchorProvider
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorFrame
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
 import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import java.time.LocalDate
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -272,12 +257,9 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeWallpaperLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeAppearance
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeCourseColors
 import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWallpaperSampling
-
-/** Follow-through state for the three-dot button after a morph surface hands off on close. */
-private data class SourceButtonFollowThrough(
-    val startCenter: Offset,
-    val startScale: Float
-)
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuState
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeMenuDestination
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuLayers
 
 private data class PendingCourseGroupEdit(
     val originals: List<CourseEntity>,
@@ -476,7 +458,7 @@ fun CourseScheduleAppUi(
             renderedHomeDialog = null
         }
     }
-    val homeAnchoredMorphState = rememberHomeAnchoredMorphState()
+    val menu = rememberHomeMenuState()
     val courseShortcuts = remember(appScope) { CourseShortcutController(appScope) }
     val weekCourseAddition = remember { WeekCourseAddition() }
     val latestCopyState = rememberUpdatedState(state)
@@ -495,32 +477,12 @@ fun CourseScheduleAppUi(
             save = { candidate, result -> viewModel.copyCourses(listOf(candidate), result); Unit }
         )
     }
-    var homeMenuSourceHidden by remember { mutableStateOf(false) }
-    var homeAddMenuBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
-    var homeAnchoredOverlayRequest by remember { mutableStateOf<HomeAnchoredOverlayRequest?>(null) }
     var dockImportOpening by remember { mutableStateOf(false) }
     var jumpWeekDialogMounted by remember { mutableStateOf(false) }
     var jumpWeekDialogVisible by remember { mutableStateOf(false) }
     var pendingJumpWeekDialog by remember { mutableStateOf(false) }
     var pendingOpenScheduleSettings by remember { mutableStateOf(false) }
     var pendingQuickScheduleSettings by remember { mutableStateOf(false) }
-    var homeMenuActivityLaunched by remember { mutableStateOf(false) }
-    var destinationOwnsButtonReturn by remember { mutableStateOf(false) }
-    var addButtonBounds by remember { mutableStateOf<Rect?>(null) }
-    var personalizeButtonBounds by remember { mutableStateOf<Rect?>(null) }
-    var sourceButtonFollowThrough by remember { mutableStateOf<SourceButtonFollowThrough?>(null) }
-    val sourceButtonFollowProgress = remember { Animatable(0f) }
-    val latestSourceFollowThrough = rememberUpdatedState<(Rect) -> Unit> { rect ->
-        if (sourceButtonFollowThrough == null) {
-            val rest = addButtonBounds ?: return@rememberUpdatedState
-            sourceButtonFollowThrough = SourceButtonFollowThrough(
-                startCenter = rect.center,
-                startScale = (rect.width / rest.width.coerceAtLeast(1f)).coerceIn(0.30f, 1.05f)
-            )
-        }
-    }
-    var pendingHomeAnchoredOverlay by remember { mutableStateOf<HomeAnchoredOverlayKind?>(null) }
-    var pendingHomeAnchoredSourceScale by remember { mutableFloatStateOf(1f) }
     var showScheduleEntryPill by remember { mutableStateOf(false) }
     val landingCourse = courseEditorMotionState.closingCourseOverride
     val editingCourseIds = courseEditorSessions.mapNotNull { it.renderedCourseId }.toSet()
@@ -530,10 +492,10 @@ fun CourseScheduleAppUi(
         }?.id
     } else courseEditorRenderedCourseId
     val activeHomeAnchoredOverlay =
-        homeAnchoredOverlayRequest?.kind ?: homeAnchoredMorphState.renderedKind
+        menu.request?.kind ?: menu.motion.renderedKind
     val addButtonHidden = activeHomeAnchoredOverlay == HomeAnchoredOverlayKind.Add ||
-        sourceButtonFollowThrough != null ||
-        homeMenuActivityLaunched
+        menu.followThrough != null ||
+        menu.launched
 
     val personalizationPreviewActive by remember {
         derivedStateOf {
@@ -541,7 +503,7 @@ fun CourseScheduleAppUi(
         }
     }
     val retainedHomeOverlayActive =
-        homeAnchoredOverlayRequest != null || homeAnchoredMorphState.phase != HomeAnchoredOverlayPhase.Idle ||
+        menu.request != null || menu.motion.phase != HomeAnchoredOverlayPhase.Idle ||
             courseEditorRequest != null ||
             courseEditorSessions.any { it.visible } || courseShortcuts.backgroundActive ||
             courseOverlapPreview.backgroundActive ||
@@ -579,36 +541,6 @@ fun CourseScheduleAppUi(
     val retainedAgentState = remember(state.config.id) { RetainedHomeValue(state) }
     val agentVisualState = retainedAgentState.update(state, frozen = homeBackgroundFreezeActive)
 
-    fun openHomeAnchoredOverlay(kind: HomeAnchoredOverlayKind, sourcePressedScale: Float = 1f) {
-        if (homeAnchoredOverlayRequest != null ||
-            (homeAnchoredMorphState.phase != HomeAnchoredOverlayPhase.Idle &&
-                !(homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Closing &&
-                    homeAnchoredMorphState.renderedKind == kind))
-        ) return
-        val bounds = when (kind) {
-            HomeAnchoredOverlayKind.Add -> addButtonBounds
-            HomeAnchoredOverlayKind.Personalize -> personalizeButtonBounds
-        }
-        if (bounds == null || bounds.width <= 2f || bounds.height <= 2f) {
-            pendingHomeAnchoredOverlay = kind
-            pendingHomeAnchoredSourceScale = sourcePressedScale
-            return
-        }
-        pendingHomeAnchoredOverlay = null
-        if (kind == HomeAnchoredOverlayKind.Add) {
-            homeAddMenuBoundsInRoot = null
-        }
-        homeAnchoredOverlayRequest = HomeAnchoredOverlayRequest(kind, bounds, sourcePressedScale)
-    }
-
-    fun toggleHomeAnchoredOverlay(kind: HomeAnchoredOverlayKind, sourcePressedScale: Float = 1f) {
-        if (homeAnchoredOverlayRequest?.kind == kind) {
-            homeAnchoredOverlayRequest = null
-        } else {
-            openHomeAnchoredOverlay(kind, sourcePressedScale)
-        }
-    }
-
     val windowContainerSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
     val homeAdaptiveMetrics = rememberHomeAdaptiveMetrics()
@@ -631,34 +563,7 @@ fun CourseScheduleAppUi(
     }
     val homeDeviceCornerPx = com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx()
 
-    LaunchedEffect(
-        pendingHomeAnchoredOverlay,
-        homeAnchoredMorphState.phase,
-        screen
-    ) {
-        val pending = pendingHomeAnchoredOverlay ?: return@LaunchedEffect
-        if (screen !is Screen.Home || homeAnchoredMorphState.phase != HomeAnchoredOverlayPhase.Idle) {
-            return@LaunchedEffect
-        }
-        // Top-bar anchors move on every Settings/Home frame. Observe them only for a pending
-        // open; reading them as effect keys recomposed this entire root during the page slide.
-        snapshotFlow {
-            if (pending == HomeAnchoredOverlayKind.Add) addButtonBounds else personalizeButtonBounds
-        }.first { it != null && it.width > 2f && it.height > 2f }
-        openHomeAnchoredOverlay(pending, pendingHomeAnchoredSourceScale)
-    }
-    LaunchedEffect(screen) {
-        if (screen !is Screen.Home) {
-            pendingHomeAnchoredOverlay = null
-            homeAnchoredOverlayRequest = null
-            personalizationSession.close()
-        }
-    }
-    LaunchedEffect(homeAnchoredOverlayRequest) {
-        if (homeAnchoredOverlayRequest?.kind != HomeAnchoredOverlayKind.Personalize) {
-            personalizationSession.close()
-        }
-    }
+    menu.ObserveAnchors(screen, personalizationSession)
     var homeContentUnderTopBar by remember { mutableStateOf(false) }
     val adaptiveWeekCardHeight = remember(
         windowContainerSize.height,
@@ -739,24 +644,11 @@ fun CourseScheduleAppUi(
         panes = panes,
         onConsumed = onExternalIcsConsumed
     ) { uri ->
-        pendingHomeAnchoredOverlay = null
-        homeAnchoredOverlayRequest = null
+        menu.pending = null
+        menu.request = null
         openSharedCalendar(context, uri, state.config, { homeDialog = it }) {
             openUnifiedImportPage(files = listOf(uri))
         }
-    }
-    fun homeMenuActivityAnchors(): Pair<Rect, Rect>? {
-        val sourceButton = addButtonBounds ?: return null
-        if (homeWindow.size.width <= 0 || homeWindow.size.height <= 0) return null
-        val menuBounds = homeAddMenuBoundsInRoot ?: homeAddMenuTargetRect(
-            source = sourceButton,
-            rootSize = homeWindow.size,
-            density = density.density,
-            actionCount = if (parallelPhoneNavigation) 4 else 5,
-            adaptiveMetrics = homeAdaptiveMetrics,
-            showModeSwitch = !parallelPhoneNavigation
-        )
-        return menuBounds to sourceButton
     }
     val automaticUpdates = rememberAppUpdateSession()
     AutomaticAppUpdateCheck(automaticUpdates, state.loaded, !versionWelcomeVisible && state.config.autoCheckUpdates)
@@ -796,14 +688,14 @@ fun CourseScheduleAppUi(
     val glassQuality = animatedGlassQuality(startupPhase)
     val startupAnimation = trackHomeScene(
         scene.state, startupPhase, screen, homeMode, activeHomeAnchoredOverlay,
-        homeAnchoredMorphState, personalizationSession.sliderKey, courseEditorOverlayPhase, homeDialogVisible
+        menu.motion, personalizationSession.sliderKey, courseEditorOverlayPhase, homeDialogVisible
     )
     val assistantPullOffset = remember(homeAssistant) {
         { if (homeAssistant.pullingHome) homeAssistant.pullPixels else 0f }
     }
     val weekAssistantConversation = homeAssistant.stage == HomeAssistantStage.Conversation
     val overlays = rememberHomeOverlayBackdrops(
-        scene, homeWindow, courseEditorSessions, courseOverlapPreview, homeAnchoredMorphState,
+        scene, homeWindow, courseEditorSessions, courseOverlapPreview, menu.motion,
         previewProgress, dayAgentBackgroundMotionState, assistantPullOffset
     )
     val systemDark = isSystemInDarkTheme()
@@ -870,8 +762,8 @@ fun CourseScheduleAppUi(
         activeHomeAnchoredOverlay, addButtonHidden, pageMotion, courseOverlapPreview
     )
     val depth = homeOverlayDepth(
-        courseEditorSessions, courseOverlapPreview, homeAnchoredMorphState, activeHomeAnchoredOverlay,
-        homeAnchoredOverlayRequest, personalizationSession, previewProgress, preserveHomeOverlayMotion
+        courseEditorSessions, courseOverlapPreview, menu.motion, activeHomeAnchoredOverlay,
+        menu.request, personalizationSession, previewProgress, preserveHomeOverlayMotion
     )
     LaunchedEffect(
         state.courses,
@@ -893,11 +785,11 @@ fun CourseScheduleAppUi(
     }
     LaunchedEffect(screen, homeMode, visualState.config.id, homeDisplayWeek,
         homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight,
-        homeAnchoredOverlayRequest, pickerState.overlayVisible) {
+        menu.request, pickerState.overlayVisible) {
         courseShortcuts.reset()
         courseOverlapPreview.reset()
     }
-    LaunchedEffect(screen, homeMode, visualState.config.id, homeAnchoredOverlayRequest, pickerState.overlayVisible) {
+    LaunchedEffect(screen, homeMode, visualState.config.id, menu.request, pickerState.overlayVisible) {
         courseCopy.reset()
     }
     LaunchedEffect(homeDisplayWeek, homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
@@ -924,7 +816,7 @@ fun CourseScheduleAppUi(
         val id = requestedScheduleWeekId ?: return@LaunchedEffect
         if (!state.loaded || state.config.id != id || versionWelcomeVisible) return@LaunchedEffect
         dismissHomeDialog()
-        homeAnchoredOverlayRequest = null
+        menu.request = null
         quickSettings.show(null)
         detailCapture.stopPopupCapture()
         pendingPickerEditorScheduleId = null
@@ -940,11 +832,11 @@ fun CourseScheduleAppUi(
         // All successful imports (new/overwrite/education Activity) leave the old entry first.
         // The assistant can otherwise keep an overwrite's home data frozen indefinitely.
         dismissHomeDialog()
-        homeAnchoredOverlayRequest = null
+        menu.request = null
         // Keep the source timetable unchanged until both the entry and preview really unmount.
         snapshotFlow {
             !importHandoff.previewMounted && renderedHomeDialog == null &&
-                 homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle
+                 menu.motion.phase == HomeAnchoredOverlayPhase.Idle
         }.first { it }
         homeAssistant.reset()
         picker.reset()
@@ -1099,7 +991,7 @@ fun CourseScheduleAppUi(
                 if (action.settingsPage == "SCHEDULE_ADJUSTMENTS") {
                     openScheduleAdjustments(current.config)
                 } else if (action.settingsPage == "PERSONALIZATION") {
-                    openHomeAnchoredOverlay(HomeAnchoredOverlayKind.Personalize)
+                    menu.open(HomeAnchoredOverlayKind.Personalize)
                 } else agentSettingsPage(action.settingsPage)?.let { page ->
                     context.openHomeSettingsDetail(page, current.config.id)
                 }
@@ -1246,7 +1138,7 @@ fun CourseScheduleAppUi(
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenu provides
             colorOsOverflowActions.takeIf { parallelPhoneNavigation || glowSystemMenus },
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeOverflowMenuBounds provides { windowBounds ->
-            homeAddMenuBoundsInRoot = windowBounds.translate(-homeWindow.inWindow)
+            menu.menuBoundsInRoot = windowBounds.translate(-homeWindow.inWindow)
         },
         LocalHomeReadability provides appearance.readability,
         LocalHomeWallpaperTextAreas provides appearance.textAreas,
@@ -1451,9 +1343,9 @@ fun CourseScheduleAppUi(
                     !rootPageMotion.moving && !homeModeMotion.moving &&
                     !courseEditorOwnsFrame &&
                     (
-                        homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Open ||
-                            (homeAnchoredOverlayRequest == null &&
-                                homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle)
+                        menu.motion.phase == HomeAnchoredOverlayPhase.Open ||
+                            (menu.request == null &&
+                                menu.motion.phase == HomeAnchoredOverlayPhase.Idle)
                         )
             })
     ) {
@@ -1506,17 +1398,17 @@ fun CourseScheduleAppUi(
                     homeReturnTargetWeek = homeReturnTargetWeek,
                     onReturnToday = returnHomeToToday,
                     personalizeButtonHidden =
-                        homeAnchoredMorphState.renderedKind == HomeAnchoredOverlayKind.Personalize,
-                    homeOverlayReturning = homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Closing,
+                        menu.motion.renderedKind == HomeAnchoredOverlayKind.Personalize,
+                    homeOverlayReturning = menu.motion.phase == HomeAnchoredOverlayPhase.Closing,
                     addButtonHidden = addButtonHidden,
-                    onAddButtonPositioned = { addButtonBounds = it },
+                    onAddButtonPositioned = { menu.addButtonBounds = it },
                     addButtonReturnLayer = homeMoreButtonReturnLayer,
-                    onPersonalizeButtonPositioned = { personalizeButtonBounds = it },
+                    onPersonalizeButtonPositioned = { menu.personalizeButtonBounds = it },
                     onToggleAddMenu = { sourceScale ->
-                        toggleHomeAnchoredOverlay(HomeAnchoredOverlayKind.Add, sourceScale)
+                        menu.toggle(HomeAnchoredOverlayKind.Add, sourceScale)
                     },
                     onTogglePersonalize = { sourceScale ->
-                        toggleHomeAnchoredOverlay(HomeAnchoredOverlayKind.Personalize, sourceScale)
+                        menu.toggle(HomeAnchoredOverlayKind.Personalize, sourceScale)
                     },
                     onBackHome = { panes.showHome() }
                 )
@@ -1611,8 +1503,8 @@ fun CourseScheduleAppUi(
                                       weekEditInteractionEnabled = pickerState.phase is CustomizeUiState.Home,
                                       onScheduleLongPress = {
                                         if (pickerState.phase is CustomizeUiState.Home) {
-                                            pendingHomeAnchoredOverlay = null
-                                            homeAnchoredOverlayRequest = null
+                                            menu.pending = null
+                                            menu.request = null
                                             if (homeAdaptiveMetrics.isLargeScreen) {
                                                 homeSidebarState.collapseOverlay()
                                                 picker.enterCustomizePage()
@@ -1668,161 +1560,10 @@ fun CourseScheduleAppUi(
         )
         } // end recorded page including native Dock
 
-    fun releaseHomeMenuActivitySource() {
-        homeMenuActivityLaunched = false
-        destinationOwnsButtonReturn = false
-        homeMenuSourceHidden = false
-    }
-    val latestOpenHomeActivityDestination =
-        rememberUpdatedState<(TransitionRouteId, Intent) -> Unit> { routeId, targetIntent ->
-            if (homeMenuActivityLaunched) return@rememberUpdatedState
-            val activity = context.findActivity() ?: return@rememberUpdatedState
-            if (homeAdaptiveMetrics.isLargeScreen) {
-                // Large screens skip the heavy home morph: first retract the three-dot menu,
-                // then open with the system default cross-activity transition. Returning lands
-                // on the plain home with the menu already closed.
-                homeMenuActivityLaunched = true
-                homeAnchoredOverlayRequest = null
-                appScope.launch {
-                    try {
-                        snapshotFlow {
-                            homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle
-                        }.first { it }
-                        if (!activity.isFinishing) {
-                            ActivityTransitionCoordinator.openImmediate(
-                                activity,
-                                TransitionRouteId.TabletHomeToCourseManagement,
-                                targetIntent
-                            )
-                        }
-                    } finally {
-                        releaseHomeMenuActivitySource()
-                    }
-                }
-                return@rememberUpdatedState
-            }
-            val (sourceBoundsInRoot, collapseBoundsInRoot) = homeMenuActivityAnchors()
-                ?: return@rememberUpdatedState
-            if (sourceBoundsInRoot.width <= 2f || sourceBoundsInRoot.height <= 2f) {
-                return@rememberUpdatedState
-            }
-            homeMenuActivityLaunched = true
-            appScope.launch {
-            var openingSourceHandoffOwnedBySession = false
-            var openingSourcePlaceholder: BitmapDrawable? = null
-            val openingSourceOverlay = activity.window.decorView.overlay
-            try {
-                val fullFrame = runCatching {
-                    detailCapture.underlay.toImageBitmap().asAndroidBitmap()
-                }.getOrNull()
-                val sourceSnapshot = fullFrame?.cropToAnchoredBounds(sourceBoundsInRoot)
-                val collapseSnapshot = runCatching {
-                    homeMoreButtonReturnLayer.takeIf { it.size.width > 0 && it.size.height > 0 }
-                        ?.toImageBitmap()?.asAndroidBitmap()
-                }.getOrNull() ?: fullFrame?.cropToAnchoredBounds(collapseBoundsInRoot)
-                // Never hide the accepted glass menu unless both the complete opening source and
-                // the real top-right return button have been captured successfully.
-                if (sourceSnapshot == null || collapseSnapshot == null) {
-                    releaseHomeMenuActivitySource()
-                    return@launch
-                }
-                val sourceBoundsInWindow = Rect(
-                    left = sourceBoundsInRoot.left + homeWindow.inWindow.x,
-                    top = sourceBoundsInRoot.top + homeWindow.inWindow.y,
-                    right = sourceBoundsInRoot.right + homeWindow.inWindow.x,
-                    bottom = sourceBoundsInRoot.bottom + homeWindow.inWindow.y
-                )
-                val collapseBoundsInWindow = Rect(
-                    left = collapseBoundsInRoot.left + homeWindow.inWindow.x,
-                    top = collapseBoundsInRoot.top + homeWindow.inWindow.y,
-                    right = collapseBoundsInRoot.right + homeWindow.inWindow.x,
-                    bottom = collapseBoundsInRoot.bottom + homeWindow.inWindow.y
-                )
-                openingSourcePlaceholder = BitmapDrawable(context.resources, sourceSnapshot).apply {
-                    setBounds(
-                        sourceBoundsInWindow.left.roundToInt(),
-                        sourceBoundsInWindow.top.roundToInt(),
-                        sourceBoundsInWindow.right.roundToInt(),
-                        sourceBoundsInWindow.bottom.roundToInt()
-                    )
-                }
-                val sourceHandoffAttached = runCatching {
-                    openingSourceOverlay.add(checkNotNull(openingSourcePlaceholder))
-                    true
-                }.getOrDefault(false)
-                if (!sourceHandoffAttached) {
-                    releaseHomeMenuActivitySource()
-                    return@launch
-                }
-                // Preserve the exact clicked menu until either ColorOS actually starts its spring
-                // or the Legacy backend synchronously installs its own placeholder. The hidden
-                // Compose frame below is still what the destination backdrop records.
-                homeMenuSourceHidden = true
-                withFrameNanos { }
-                withFrameNanos { }
-                val cleanBackground = runCatching {
-                    detailCapture.underlay.toImageBitmap().asAndroidBitmap()
-                }.getOrNull()
-                if (cleanBackground == null) {
-                    releaseHomeMenuActivitySource()
-                    return@launch
-                }
-                val openingAnchor = TransitionAnchorFrame(
-                    boundsInWindow = sourceBoundsInWindow,
-                    cornerRadiusPx = with(density) { HomeAddMenuTargetCornerDp.dp.toPx() },
-                    bitmap = sourceSnapshot
-                )
-                val returnAnchor = TransitionAnchorFrame(
-                    boundsInWindow = collapseBoundsInWindow,
-                    cornerRadiusPx = minOf(collapseBoundsInRoot.width, collapseBoundsInRoot.height) / 2f,
-                    bitmap = collapseSnapshot
-                )
-                val launchResult = ActivityTransitionCoordinator.open(
-                    activity = activity,
-                    routeId = routeId,
-                    intent = targetIntent,
-                    payload = TransitionPayload(
-                        openingAnchor = openingAnchor,
-                        returnAnchorProvider = StaticTransitionAnchorProvider(returnAnchor),
-                        backgroundBitmap = cleanBackground,
-                        onOpeningSourceHandoff = {
-                            activity.runOnUiThread {
-                                openingSourcePlaceholder?.let(openingSourceOverlay::remove)
-                                openingSourcePlaceholder = null
-                            }
-                        },
-                        // The source placeholder intentionally remains visible across the async
-                        // Activity launch. Ask the public ColorOS API to alpha the source Activity
-                        // leash when its native animation starts, preventing a stationary menu
-                        // from remaining below the moving system bitmap.
-                        // Source onResume happens before ColorOS finishes its CLOSE spring. Let
-                        // the session-scoped backend release the hidden menu/button only after the
-                        // matching native end callback (or Legacy completion/watchdog).
-                        onSourceReleased = {
-                            activity.runOnUiThread { releaseHomeMenuActivitySource() }
-                        }
-                    )
-                )
-                if (launchResult is TransitionLaunchResult.Failed) {
-                    releaseHomeMenuActivitySource()
-                    return@launch
-                }
-                openingSourceHandoffOwnedBySession = true
-                // The Activity now owns the exact Edu-import return to the real three-dot button.
-                // Silently dispose the first-level menu underneath it instead of restoring that
-                // menu as a false return anchor.
-                destinationOwnsButtonReturn = true
-                homeAnchoredOverlayRequest = null
-            } catch (_: Throwable) {
-                releaseHomeMenuActivitySource()
-            } finally {
-                if (!openingSourceHandoffOwnedBySession) {
-                    openingSourcePlaceholder?.let(openingSourceOverlay::remove)
-                    openingSourcePlaceholder = null
-                }
-            }
-        }
-        }
+    val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
+        menu, homeWindow, detailCapture, homeMoreButtonReturnLayer,
+        homeAdaptiveMetrics, parallelPhoneNavigation, appScope
+    )
     val latestOpenCourseManagement = rememberUpdatedState<() -> Unit> {
         if (homeAdaptiveMetrics.isTabletLandscape) {
             panes.requestExit { panes.showPane(HomeSidebarDestination.Courses) }
@@ -1836,15 +1577,15 @@ fun CourseScheduleAppUi(
     }
     val latestOpenJumpWeekDialog = rememberUpdatedState<() -> Unit> {
         pendingJumpWeekDialog = true
-        homeAnchoredOverlayRequest = null
+        menu.request = null
     }
     val latestOpenScheduleSettings = rememberUpdatedState<() -> Unit> {
         pendingQuickScheduleSettings = true
-        homeAnchoredOverlayRequest = null
+        menu.request = null
     }
     val latestOpenScheduleManager = rememberUpdatedState<() -> Unit> {
         pendingOpenScheduleSettings = true
-        homeAnchoredOverlayRequest = null
+        menu.request = null
     }
     val latestOpenImport = rememberUpdatedState<() -> Unit> {
         if (homeAdaptiveMetrics.isLargeScreen) {
@@ -1957,21 +1698,21 @@ fun CourseScheduleAppUi(
         }
     )
 
-    LaunchedEffect(pendingQuickScheduleSettings, homeAnchoredMorphState.phase, screen) {
+    LaunchedEffect(pendingQuickScheduleSettings, menu.motion.phase, screen) {
         if (pendingQuickScheduleSettings && screen is Screen.Home &&
-            homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Idle) {
+            menu.motion.phase == HomeAnchoredOverlayPhase.Idle) {
             pendingQuickScheduleSettings = false
             quickSettings.show(picker.quickDraftFor(state.config.id))
         }
     }
     LaunchedEffect(
         pendingOpenScheduleSettings,
-        homeAnchoredMorphState.phase,
+        menu.motion.phase,
         screen,
         state.config.id
     ) {
         if (!pendingOpenScheduleSettings || screen !is Screen.Home) return@LaunchedEffect
-        if (homeAnchoredMorphState.phase != HomeAnchoredOverlayPhase.Idle) return@LaunchedEffect
+        if (menu.motion.phase != HomeAnchoredOverlayPhase.Idle) return@LaunchedEffect
         pendingOpenScheduleSettings = false
         if (pickerState.phase is CustomizeUiState.Home) {
             // Equivalent to long-pressing the schedule homepage and tapping the 课表设置
@@ -1985,12 +1726,12 @@ fun CourseScheduleAppUi(
 
     LaunchedEffect(
         pendingJumpWeekDialog,
-        homeAnchoredMorphState.phase,
+        menu.motion.phase,
         screen,
         state.config.id
     ) {
         if (!pendingJumpWeekDialog || screen !is Screen.Home) return@LaunchedEffect
-        if (homeAnchoredMorphState.phase != HomeAnchoredOverlayPhase.Idle) return@LaunchedEffect
+        if (menu.motion.phase != HomeAnchoredOverlayPhase.Idle) return@LaunchedEffect
         pendingJumpWeekDialog = false
         // Open the jump-week dialog only after the three-dot menu has fully retracted, so the
         // dialog never overlaps the closing menu.
@@ -1998,75 +1739,16 @@ fun CourseScheduleAppUi(
         jumpWeekDialogVisible = true
     }
 
-    LaunchedEffect(sourceButtonFollowThrough) {
-        val follow = sourceButtonFollowThrough ?: return@LaunchedEffect
-        sourceButtonFollowProgress.snapTo(0f)
-        sourceButtonFollowProgress.animateTo(
-            1f,
-            spring(dampingRatio = 0.86f, stiffness = 460f)
-        )
-        sourceButtonFollowThrough = null
-    }
-
-    com.xiaomanjun.sleepdownschedule.core.ui.interaction.RetainedMorphLayer(
-        returning = homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Closing,
-        zIndex = 24f,
-        moving = homeAnchoredMorphState.phase != HomeAnchoredOverlayPhase.Open
-    ) { anchoredFlightModifier ->
-    HomeAnchoredMorphOverlayHost(
-        request = if (screen is Screen.Home) homeAnchoredOverlayRequest else null,
-        motionState = homeAnchoredMorphState,
-        backdrop = overlays.anchored,
-        config = state.config,
-        addActions = legacyOverflowActions,
-        showModeSwitch = !parallelPhoneNavigation,
-        homeMode = homeMode,
-        onHomeModeChange = { homeMode = it },
-        adaptiveMetrics = homeAdaptiveMetrics,
-        modifier = anchoredFlightModifier
-            .graphicsLayer { alpha = if (homeMenuSourceHidden) 0f else 1f },
-        awaitOpeningGate = {
-            awaitHomeBackgroundFrame()
-        },
-        onDismissRequest = {
-            homeAnchoredOverlayRequest = null
-        },
-        onAddMenuBoundsChanged = { homeAddMenuBoundsInRoot = it },
-        onSourceFollowThrough = { rect -> latestSourceFollowThrough.value(rect) },
-        suppressClose = destinationOwnsButtonReturn,
-        personalizePreviewProgress = personalizationPreviewProgress,
-        sourceContent = { kind, sourceModifier ->
-            if (kind == HomeAnchoredOverlayKind.Add) {
-                HomeIconButtonVisual(
-                    backdrop = overlays.anchored, config = state.config,
-                    iconRes = R.drawable.ic_more_horizontal, contentDescription = "更多菜单",
-                    modifier = sourceModifier, isInteractive = false
-                )
-            } else {
-            HomeIconButtonVisual(
-                backdrop = overlays.anchored,
-                config = state.config,
-                iconRes = if (kind == HomeAnchoredOverlayKind.Personalize) {
-                    R.drawable.ic_edit
-                } else {
-                    R.drawable.ic_more_horizontal
-                },
-                contentDescription = if (kind == HomeAnchoredOverlayKind.Personalize) {
-                    "benchmark_personalize_button"
-                } else {
-                    "更多菜单"
-                },
-                modifier = sourceModifier,
-                isInteractive = false
-            )
-            }
-        },
+    HomeMenuLayers(
+        menu, screen, state.config, overlays.anchored, legacyOverflowActions, parallelPhoneNavigation,
+        homeMode, { homeMode = it }, homeAdaptiveMetrics, { awaitHomeBackgroundFrame() },
+        personalizationPreviewProgress,
         personalizeContent = { panelModifier ->
             PersonalizePanel(
                 modifier = panelModifier.semantics { testTag = "benchmark_personalize_panel" },
                 drawSurface = false,
-                rowEntranceActive = homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Opening ||
-                    homeAnchoredMorphState.phase == HomeAnchoredOverlayPhase.Open,
+                rowEntranceActive = menu.motion.phase == HomeAnchoredOverlayPhase.Opening ||
+                    menu.motion.phase == HomeAnchoredOverlayPhase.Open,
                 state = pendingVisualState,
                 backdrop = overlays.anchored,
                 mode = homeMode,
@@ -2109,80 +1791,41 @@ fun CourseScheduleAppUi(
                     personalizationSession.setSliderActive(key, active)
                 }
             )
+        },
+        jumpWeek = {
+            if (jumpWeekDialogMounted) {
+                HomeJumpWeekDialog(
+                    show = jumpWeekDialogVisible,
+                    initialWeek = homeDisplayWeek,
+                    totalWeeks = visualState.config.totalWeeks,
+                    backdrop = overlays.dialog,
+                    config = visualState.config,
+                    onDismissRequest = { jumpWeekDialogVisible = false },
+                    onDismissFinished = { targetWeek ->
+                        jumpWeekDialogVisible = false
+                        jumpWeekDialogMounted = false
+                        targetWeek?.let { requestedWeek ->
+                            val boundedWeek = requestedWeek.coerceIn(
+                                1,
+                                visualState.config.totalWeeks.coerceAtLeast(1)
+                            )
+                            appScope.launch {
+                                if (homeMode != HomeMode.Week) {
+                                    homeMode = HomeMode.Week
+                                    // Let the current week page become the settled week surface first;
+                                    // the selected target then enters through the normal week transition.
+                                    delay(220)
+                                } else {
+                                    withFrameNanos { }
+                                }
+                                homeDisplayWeek = boundedWeek
+                            }
+                        }
+                    }
+                )
+            }
         }
     )
-
-    // The first-level menu alone owns this final button follow-through. Destinations restore the
-    // real button directly at their legacy pinch handoff and never enter this spring choreography.
-    sourceButtonFollowThrough?.let { follow ->
-        val rest = addButtonBounds ?: return@let
-        val density = LocalDensity.current
-        val buttonSizePx = with(density) { 42.dp.toPx() }
-        Box(
-            modifier = Modifier
-                .offset {
-                    val progress = sourceButtonFollowProgress.value
-                    val center = Offset(
-                        x = follow.startCenter.x + (rest.center.x - follow.startCenter.x) * progress,
-                        y = follow.startCenter.y + (rest.center.y - follow.startCenter.y) * progress
-                    )
-                    IntOffset(
-                        (center.x - buttonSizePx / 2f).roundToInt(),
-                        (center.y - buttonSizePx / 2f).roundToInt()
-                    )
-                }
-                .requiredSize(42.dp)
-                .zIndex(300f)
-        ) {
-            HomeIconButtonVisual(
-                backdrop = overlays.anchored,
-                config = state.config,
-                iconRes = R.drawable.ic_more_horizontal,
-                contentDescription = "更多菜单",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scale = follow.startScale + (1f - follow.startScale) * sourceButtonFollowProgress.value
-                        scaleX = scale
-                        scaleY = scale
-                    }
-            )
-        }
-    }
-
-    if (jumpWeekDialogMounted) {
-        HomeJumpWeekDialog(
-            show = jumpWeekDialogVisible,
-            initialWeek = homeDisplayWeek,
-            totalWeeks = visualState.config.totalWeeks,
-            backdrop = overlays.dialog,
-            config = visualState.config,
-            onDismissRequest = { jumpWeekDialogVisible = false },
-            onDismissFinished = { targetWeek ->
-                jumpWeekDialogVisible = false
-                jumpWeekDialogMounted = false
-                targetWeek?.let { requestedWeek ->
-                    val boundedWeek = requestedWeek.coerceIn(
-                        1,
-                        visualState.config.totalWeeks.coerceAtLeast(1)
-                    )
-                    appScope.launch {
-                        if (homeMode != HomeMode.Week) {
-                            homeMode = HomeMode.Week
-                            // Let the current week page become the settled week surface first;
-                            // the selected target then enters through the normal week transition.
-                            delay(220)
-                        } else {
-                            withFrameNanos { }
-                        }
-                        homeDisplayWeek = boundedWeek
-                    }
-                }
-            }
-        )
-    }
-
-    }
     GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
 
         // Keep the course editor inside the same root stack as the stock MIUIX popup
@@ -2306,7 +1949,7 @@ fun CourseScheduleAppUi(
     com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt(
         state.config, scene.chrome,
         canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && homeDialog == null &&
-            imports.scriptPrompt == null && courseEditorRequest == null && homeAnchoredOverlayRequest == null
+            imports.scriptPrompt == null && courseEditorRequest == null && menu.request == null
     ) {
         context.startActivity(Intent(context, SettingsDetailActivity::class.java)
             .putExtra(SettingsDetailPageExtra, SettingsPage.WebDav.name))
