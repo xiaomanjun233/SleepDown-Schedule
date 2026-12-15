@@ -24,7 +24,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.AiEduImportProgressPage
-import com.xiaomanjun.sleepdownschedule.feature.importing.progress.followAiImportBottom
+import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
 import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -59,7 +59,7 @@ class AiImportConversationPreviewUiTest {
         lateinit var list: LazyListState
         compose.setContent {
             list = rememberLazyListState()
-            LazyColumn(Modifier.fillMaxWidth().height(200.dp).followAiImportBottom(list), state = list) {
+            LazyColumn(Modifier.fillMaxWidth().height(200.dp).followConversationBottom(list), state = list) {
                 items(count.value, key = { it }) { Text("消息 $it", Modifier.height(68.dp)) }
             }
         }
@@ -159,10 +159,10 @@ class AiImportConversationPreviewUiTest {
         compose.onNodeWithText("课表选项").assertDoesNotExist()
         compose.onNodeWithText("查看 / 编辑 JSON").assertDoesNotExist()
         positionOf(hasText("周次：第1–8、10–12周 · 每周"))
-        positionOf(hasText("执行步骤 · 1"))
-        compose.onNodeWithText("执行步骤 · 1").performClick()
+        positionOf(hasText("处理记录 · 1 步"))
+        compose.onNodeWithText("处理记录 · 1 步").performClick()
         positionOf(hasText("本地 JSON 校验完成"))
-        compose.onNodeWithText("执行步骤 · 1").performClick()
+        compose.onNodeWithText("处理记录 · 1 步").performClick()
         compose.onNodeWithText("本地 JSON 校验完成").assertDoesNotExist()
         compose.runOnIdle {
             session.beginTask(first.copy(taskId = "second", userPrompt = "下一句话", finished = false,
@@ -185,6 +185,13 @@ class AiImportConversationPreviewUiTest {
         }
         compose.waitForIdle()
         assertEquals(readingPosition, earlierMessage.fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.runOnIdle {
+            session.updateActivity("second", AiImportActivity("放大核对原材料细节", AiImportActivitySource.STATUS))
+        }
+        positionOf(hasText("放大核对原材料细节"))
+        compose.runOnIdle {
+            session.updateActivity("second", AiImportActivity("**正在抓取", AiImportActivitySource.PROVIDER_SUMMARY))
+        }
         positionOf(hasText("正在抓取"))
         compose.onNodeWithText("**正在抓取").assertDoesNotExist()
         compose.runOnIdle {

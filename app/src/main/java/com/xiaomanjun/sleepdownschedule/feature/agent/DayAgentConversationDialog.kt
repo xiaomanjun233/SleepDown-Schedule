@@ -4,13 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.BitmapFactory
-import android.util.Base64
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
@@ -19,12 +17,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,7 +44,6 @@ import androidx.compose.foundation.layout.width
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -74,7 +65,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +84,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -146,7 +138,6 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiRuntimePicker
 import com.xiaomanjun.sleepdownschedule.feature.importing.encodeAgentImageAttachment
-import com.xiaomanjun.sleepdownschedule.feature.importing.loadAiImportFile
 import com.xiaomanjun.sleepdownschedule.feature.importing.loadAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.importing.MaxAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.importing.MaxAiImportBatchBytes
@@ -165,7 +156,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
-import com.xiaomanjun.sleepdownschedule.glass.ui.TopAssistantOpenEasing
 import com.xiaomanjun.sleepdownschedule.glass.ui.TopAssistantSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.animateTopAssistantCameraReturn
@@ -200,7 +190,8 @@ import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputLiquidCap
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentOperationLiquidButton
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentReasoningTrace
+import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
+import com.xiaomanjun.sleepdownschedule.feature.conversation.scrollToConversationEnd
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunStatusRow
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentSendLiquidButton
@@ -249,7 +240,6 @@ internal fun DayAgentConversationDialog(
     var attachmentProcessing by remember { mutableStateOf(false) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
-    var runStatusesExpanded by remember { mutableStateOf(true) }
     var closing by remember { mutableStateOf(false) }
     val dialogContext = LocalContext.current
     val hostWindow = remember(dialogContext) { dialogContext.findAgentHostActivity()?.window }
@@ -783,7 +773,6 @@ internal fun DayAgentConversationDialog(
             submitPending(com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.QUEUE)
             return
         }
-        runStatusesExpanded = true
         val started = DayAgentRunCoordinator.start(
             context = dialogContext,
             scheduleId = state.config.id,
@@ -791,7 +780,7 @@ internal fun DayAgentConversationDialog(
             question = question,
             imageAttachments = imageAttachments
         )
-        if (homePresentation) {
+        if (started && homePresentation) {
             homeResponseStartId = messages.lastOrNull()?.id ?: 0L
             homeSubmittedText = question.ifBlank {
                 if (imageAttachments.size <= 1) "[图片]" else "[${imageAttachments.size} 张图片]"
@@ -808,7 +797,7 @@ internal fun DayAgentConversationDialog(
     }
 
     fun recallUserMessage(messageId: Long) {
-        DayAgentRunCoordinator.cancel(dialogContext, state.config.id, facts.date)
+        DayAgentRunCoordinator.cancel(dialogContext, state.config.id, facts.date, recalling = true)
         scope.launch {
             val recalled = repository.recallMessage(state.config.id, facts.date, messageId) ?: return@launch
             val deletedIdSet = recalled.deletedMessageIds.toSet()
@@ -843,10 +832,7 @@ internal fun DayAgentConversationDialog(
         }
     }
 
-    val streamingParts = remember(streamingText) { splitAgentReasoning(streamingText) }
-    LaunchedEffect(streamingParts.answer.isNotBlank()) {
-        if (streamingParts.answer.isNotBlank()) runStatusesExpanded = false
-    }
+    val streamingParts = remember(streamingText) { agentMessageParts(streamingText) }
 
     val overlayVisible = remember { mutableStateOf(true) }
     LaunchedEffect(queuedInputs.isEmpty(), imageAttachments.isEmpty()) {
@@ -1005,23 +991,14 @@ internal fun DayAgentConversationDialog(
                           ),
                      verticalArrangement = Arrangement.spacedBy(if (homePresentation && !fullConversationLayout) 0.dp else 10.dp)
                   ) {
-                      /*
-                       * Once the streamed answer has been persisted it immediately joins `messages`.
-                       * Keep this turn's real execution trace attached to that assistant message so
-                       * the trace cannot jump below the completed answer during the Flow hand-off.
-                       */
-                      val tracedAssistantMessageId = visibleMessages.lastOrNull()
-                          ?.takeIf { message ->
-                              message.role == "assistant" && runStatuses.isNotEmpty()
-                          }
-                          ?.id
+                      val compactConversation = homePresentation && !fullConversationLayout
                       SleepDownLazyColumn(
                          state = conversationListState,
                          modifier = if (homePresentation && !fullConversationLayout) {
                              Modifier.heightIn(max = homeAnswerLimit).onSizeChanged {
                                  homeAnswerHeightPx = it.height
                              }
-                         } else Modifier.weight(1f),
+                         } else Modifier.weight(1f).followConversationBottom(conversationListState, startAtEnd = true),
                          contentPadding = PaddingValues(
                              top = if (homePresentation && fullConversationLayout) adaptiveMetrics.safeTop + homeTopBarHeight
                                  else if (!homePresentation) 34.dp else 0.dp,
@@ -1121,7 +1098,7 @@ internal fun DayAgentConversationDialog(
                                   }
                               } else {
                                  val messageParts = remember(message.content) {
-                                     splitAgentReasoning(message.content)
+                                     agentMessageParts(message.content)
                                  }
                                   val confirmationKey = message.id to messageParts.answer
                                   val previouslyApplied = appliedActionKeys.value.any { it.startsWith("${message.id}:") }
@@ -1132,33 +1109,14 @@ internal fun DayAgentConversationDialog(
                                   }
                                   val confirmationFacts = confirmation.first
                                   val parsed = confirmation.second
-                                  var storedTraceExpanded by remember(message.id) { mutableStateOf(false) }
                                   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                      if (!homePresentation && message.id == tracedAssistantMessageId) {
-                                           AgentRunTrace(
-                                               statuses = runStatuses,
-                                               expanded = runStatusesExpanded,
-                                               foreground = foreground,
-                                               active = sending,
-                                               onToggle = {
-                                                  runStatusesExpanded = !runStatusesExpanded
-                                              }
-                                          )
-                                      } else if (!homePresentation && messageParts.statuses.isNotEmpty()) {
+                                      if (!compactConversation && messageParts.statuses.isNotEmpty()) {
+                                          var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
                                           AgentRunTrace(
-                                              statuses = messageParts.statuses,
-                                              expanded = storedTraceExpanded,
-                                              foreground = foreground,
-                                              active = false,
-                                              onToggle = { storedTraceExpanded = !storedTraceExpanded }
+                                              statuses = messageParts.statuses, expanded = expanded,
+                                              foreground = foreground, active = false, onToggle = { expanded = !expanded }
                                           )
                                       }
-                                      if (!homePresentation && messageParts.reasoning.isNotBlank()) {
-                                          AgentReasoningTrace(
-                                              reasoning = messageParts.reasoning,
-                                             foreground = foreground
-                                         )
-                                     }
                                      if (parsed.displayText.isNotBlank()) {
                                          AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = homePresentation)
                                          AgentMessageActionBar(
@@ -1305,31 +1263,23 @@ internal fun DayAgentConversationDialog(
                                  }
                              }
                          }
-                           if (runStatuses.isNotEmpty() && tracedAssistantMessageId == null &&
-                               (!homePresentation || (sending && streamingParts.answer.isBlank()))) {
-                               item {
-                                    if (homePresentation) AgentRunStatusRow(
-                                        status = runStatuses.last(), foreground = foreground, shimmer = sending
-                                    ) else AgentRunTrace(
-                                       statuses = runStatuses,
-                                       expanded = runStatusesExpanded,
-                                       foreground = foreground,
-                                       active = sending,
-                                       onToggle = {
-                                          runStatusesExpanded = !runStatusesExpanded
-                                      }
-                                  )
-                              }
-                          }
-                          if (!homePresentation && streamingParts.reasoning.isNotBlank()) {
-                              item {
-                                  AgentReasoningTrace(
-                                      reasoning = streamingParts.reasoning,
-                                      foreground = foreground,
-                                      forceCollapsed = streamingParts.answer.isNotBlank()
-                                  )
-                              }
-                          }
+                         if (runStatuses.isNotEmpty() || backgroundRun.stopped) {
+                             item(key = "active-agent-work") {
+                                 if (compactConversation) {
+                                     if (backgroundRun.stopped) Text("已停止", color = foreground)
+                                     else if (sending && streamingParts.answer.isBlank()) {
+                                         AgentRunStatusRow(runStatuses.last(), foreground, shimmer = true)
+                                     }
+                                 } else {
+                                     var expanded by remember(sending) { mutableStateOf(false) }
+                                     AgentRunTrace(
+                                         statuses = runStatuses, expanded = expanded, foreground = foreground,
+                                         active = sending && streamingParts.answer.isBlank(), onToggle = { expanded = !expanded },
+                                         failed = error != null, stopped = backgroundRun.stopped
+                                     )
+                                 }
+                             }
+                         }
                            if (streamingParts.answer.isNotBlank()) {
                               item {
                                   val streamingDisplayText = remember(streamingParts.answer, facts.sourceHash) {
@@ -1415,6 +1365,20 @@ internal fun DayAgentConversationDialog(
                          }
                      }
                  }
+                if ((!homePresentation || fullConversationLayout) && conversationListState.canScrollForward) {
+                    val bottom = if (homePresentation) inputInsets.bottom + homeInputHeight + 16.dp
+                        else if (anchoredTabletConversation) 64.dp else 12.dp
+                    DialogLiquidButton(
+                        backdrop = composerBackdrop, label = "回到最新",
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = bottom + with(density) { pendingCapsulesHeightPx.toDp() }).size(44.dp),
+                        height = 44.dp, horizontalPadding = 0.dp, monochromeNeutral = true,
+                        onClick = { scope.launch { conversationListState.scrollToConversationEnd() } }
+                    ) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "回到最新",
+                            tint = foreground, modifier = Modifier.size(22.dp).rotate(-90f))
+                    }
+                }
                 if (homePresentation && !homeFullScreen && homeHasReply) {
                     Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(homeHandleHeight)
@@ -1743,17 +1707,8 @@ internal fun DayAgentConversationDialog(
              }
              initialQuestion?.takeIf { it.isNotBlank() }?.let(::send)
          }
-       LaunchedEffect(sending) {
-           if (!sending) return@LaunchedEffect
-           snapshotFlow { streamingText.length }.collect {
-               withFrameNanos { }
-               val lastIndex = conversationListState.layoutInfo.totalItemsCount - 1
-               if (lastIndex >= 0) {
-                   conversationListState.scrollToItem(lastIndex, Int.MAX_VALUE)
-               }
-           }
-       }
-       LaunchedEffect(messages.size, error, fullConversationLayout) {
+       LaunchedEffect(messages.size, streamingText.length, error, fullConversationLayout) {
+           if (!homePresentation || fullConversationLayout) return@LaunchedEffect
            withFrameNanos { }
            val lastIndex = conversationListState.layoutInfo.totalItemsCount - 1
            if (lastIndex >= 0) {

@@ -76,18 +76,18 @@ internal class OpenAiResponsesAgentRunner(
             .filterNot { it["role"]?.jsonPrimitive?.contentOrNull == "system" }
             .map { toResponsesInputMessage(it, includeImageDetail) }
             .toMutableList()
-        val completedOneShotTools = cachedTools.toMutableSet()
-        val evidenceKeys = mutableSetOf<String>()
-        var outputRetryRequested = false
-        var validationRepairs = 0
+        val loop = AgentDecisionLoop(
+            harness, turnTools, telemetry, importWorkspace, cachedTools,
+            { interaction?.hasSteering() == true }, validateAnswer, onStatus, onDelta
+        )
         var toolAvailabilityRetryRequested = false
         val initialReadRequired = settings.profile.id == AiProviderPresets.chatGpt.id &&
             !importWorkspace && agentNeedsScheduleRead(chatMessages)
 
         return harness.run(step = step@ { round ->
-            input += acceptSteering().map { toResponsesInputMessage(agentUserMessage(it.text, it.allImages), includeImageDetail) }
-            interaction?.checkActive()
-            onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "正在思考"))
+            val supplements = acceptSteering()
+            input += supplements.map { toResponsesInputMessage(agentUserMessage(it.text, it.allImages), includeImageDetail) }
+            loop.beginStep(supplements.isNotEmpty())
             telemetry.requestStarted()
             val requireRead = (initialReadRequired && round == 0) ||
                 (toolAvailabilityRetryRequested && round == 1)
@@ -96,17 +96,12 @@ internal class OpenAiResponsesAgentRunner(
                     settings,
                     responsesBody(
                         settings = settings,
-                        instructions = instructions + "\n\n" +
-                            (if (importWorkspace) AgentImportWorkspace.TaskStage else DayAgentPrompts.TaskStage) + if (outputRetryRequested) {
-                                "\n\n" + if (importWorkspace) {
-                                    "上一轮未返回完整正文。继续使用导入工具核对材料并修改，或根据已有校验结果给出简短总结；不要输出应用操作计划。"
-                                } else DayAgentPrompts.TaskOutputRetry
-                            } else "",
+                        instructions = instructions + "\n\n" + loop.instruction,
                         input = input,
                         stream = interaction != null,
                         includeTools = true,
                         includeMemoryTool = includeMemoryTool,
-                        excludedTools = completedOneShotTools,
+                        excludedTools = loop.excludedTools,
                         reasoningEffort = settings.profile.reasoningEffort,
                         importWorkspace = importWorkspace,
                         requireRead = requireRead
@@ -116,17 +111,6 @@ internal class OpenAiResponsesAgentRunner(
             )
             telemetry.recordUsage(decision.usage)
             telemetry.recordDecisionRound(decision.calls.size)
-            if (decision.calls.isNotEmpty()) {
-                val note = if (importWorkspace) decision.content.takeIf(String::isNotBlank)
-                else decision.content.trim().take(120).ifBlank { "我先调用所需工具确认当前信息，再继续处理。" }
-                onStatus(
-                    AgentRunStatus(
-                        icon = AgentRunStatusIcon.THINKING,
-                        text = "准备下一步",
-                        detail = note
-                    )
-                )
-            }
             // Preserve opaque reasoning even when retrying an empty response without tool calls.
             input += com.xiaomanjun.sleepdownschedule.core.ai.newResponseItems(input, decision.outputItems).map { it.jsonObject }
             if (decision.calls.isEmpty()) {
@@ -151,132 +135,47 @@ internal class OpenAiResponsesAgentRunner(
                     onDelta(diagnostic)
                     return@step AgentHarness.Next.Complete(diagnostic)
                 }
-                val answer = usableAgentAnswer(decision.content)
-                if (answer != null) {
-                    val feedback = validateAnswer(answer)
-                    if (feedback != null) {
-                        onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "根据自检结果修正计划"))
-                        input += buildJsonObject { put("role", "user"); put("content", feedback) }
-                        if (++validationRepairs >= 6) return@step AgentHarness.Next.Converge
-                        return@step AgentHarness.Next.Continue
+                return@step loop.answer(decision.content) { feedback ->
+                    input += buildJsonObject { put("role", "user"); put("content", feedback) }
+                }
+            }
+            loop.tools(decision.calls, decision.content) { results ->
+                results.forEach { result ->
+                    if (!com.xiaomanjun.sleepdownschedule.core.ai.responseToolReceipt(input, result.callId)) {
+                        input += buildJsonObject {
+                            put("type", "function_call_output")
+                            put("call_id", result.callId)
+                            put("output", result.content)
+                        }
+                    } else if (!result.success) {
+                        input += buildJsonObject { put("role", "user"); put("content", result.content) }
                     }
-                    onDelta(answer)
-                    return@step AgentHarness.Next.Complete(answer)
                 }
-                if (!outputRetryRequested) {
-                    outputRetryRequested = true
-                    return@step AgentHarness.Next.Continue
-                }
-                return@step AgentHarness.Next.Converge
+                input += agentMaterialImageMessages(results).map { toResponsesInputMessage(it, includeImageDetail) }
             }
-
-            val results = decision.calls.map { call ->
-                onStatus(call.name.runStatus())
-                val result = if (call.name == AgentToolName.PROPOSE_ACTIONS && decision.calls.size != 1) {
-                    AgentToolResult(call.id, call.name, false, "请在读完事实后单独调用 PROPOSE_ACTIONS，一次提交完整计划。")
-                } else turnTools.run(call)
-                if (!com.xiaomanjun.sleepdownschedule.core.ai.responseToolReceipt(input, result.callId)) input += buildJsonObject {
-                    put("type", "function_call_output")
-                    put("call_id", result.callId)
-                    put("output", result.content)
-                }
-                else if (!result.success) input += buildJsonObject { put("role", "user"); put("content", result.content) }
-                if (result.success && call.name.isOneShotPerTurn) completedOneShotTools += call.name
-                result
-            }
-            telemetry.recordToolResults(results)
-            input += agentMaterialImageMessages(results).map { toResponsesInputMessage(it, includeImageDetail) }
-            results.singleOrNull()?.proposedAnswer?.let { answer ->
-                if (interaction?.hasSteering() == true) return@let
-                onDelta(answer)
-                return@step AgentHarness.Next.Complete(answer)
-            }
-            val addedEvidence = decision.calls
-                .map { call -> evidenceKeys.add(call.cacheKey()) }
-                .any { it }
-            if (!addedEvidence && !importWorkspace) AgentHarness.Next.Converge else AgentHarness.Next.Continue
-        }, converge = { streamFinal(
-            settings = settings,
-            instructions = instructions,
-            input = input,
-            onStatus = onStatus,
-            onDelta = onDelta,
-            onStreamReset = onStreamReset,
-            validateAnswer = validateAnswer,
-            telemetry = telemetry,
-            importWorkspace = importWorkspace
-        ) })
-    }
-
-    private fun streamFinal(
-        settings: AiImportSettings,
-        instructions: String,
-        input: List<JsonObject>,
-        onStatus: (AgentRunStatus) -> Unit,
-        onDelta: (String) -> Unit,
-        onStreamReset: () -> Unit,
-        validateAnswer: (String) -> String?,
-        telemetry: DayAgentTurnTelemetry,
-        importWorkspace: Boolean = false
-    ): String {
-        onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "整理结果"))
-        telemetry.finalAnswerStarted()
-        val finalInstructions = instructions + "\n\n" + if (importWorkspace) {
-            "根据已通过本地校验的导入阶段总结结果；尚未保存到课表。不要输出工具协议或未执行的新计划。"
-        } else DayAgentPrompts.FinalAnswerStage
-        val body = responsesBody(
-            settings = settings,
-            instructions = finalInstructions,
-            input = input,
-            stream = true,
-            includeTools = false,
-            includeMemoryTool = false,
-            excludedTools = emptySet(),
-            reasoningEffort = settings.profile.reasoningEffort
-        )
-        return try {
-            telemetry.requestStarted()
-            val gate = AgentFinalOutputGate(onDelta)
-            val answer = gate.finish(stream(settings, body, gate::accept, telemetry::recordUsage))
-            validateAnswer(answer)?.let { throw AgentPlanValidationException(answer, it) }
-            answer
-        } catch (error: Throwable) {
-            if (error !is MissingResponsesBodyException &&
-                error !is MissingAgentBodyException &&
-                error !is AgentProtocolViolationException && error !is AgentPlanValidationException
-            ) {
-                throw error
-            }
-            onStreamReset()
-            onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, if (error is AgentPlanValidationException) "根据自检结果修正计划" else "修正输出格式"))
-            val retry = responsesBody(
-                settings = settings,
-                instructions = finalInstructions + "\n\n" + if (importWorkspace) {
-                    "上一轮没有有效正文。请只总结已经完成的导入核对与修改，不输出 DSML、函数调用、agent_actions 或数据库保存声明。"
-                } else DayAgentPrompts.FinalAnswerProtocolRetry,
-                input = if (error is AgentPlanValidationException) input + listOf(
-                    buildJsonObject { put("role", "assistant"); put("content", error.answer) },
-                    buildJsonObject { put("role", "user"); put("content", error.feedback) }
-                ) else input,
-                stream = false,
-                includeTools = false,
-                includeMemoryTool = false,
-                excludedTools = emptySet(),
-                reasoningEffort = settings.profile.reasoningEffort
-            )
-            telemetry.requestStarted()
-            val retryTurn = parseAgentResponsesTurn(post(settings, retry))
-            telemetry.recordUsage(retryTurn.usage)
-            val content = retryTurn.content
-                .takeIf(String::isNotBlank)
-                ?: throw MissingResponsesBodyException()
-            if (containsLeakedAgentFunctionProtocol(content)) {
-                throw AgentProtocolViolationException()
-            }
-            val checked = if (validateAnswer(content) == null) content else AgentPlanRepairLimitMessage
-            onDelta(checked)
-            checked
-        }
+        }, converge = {
+            fun body(stage: String, stream: Boolean, problem: AgentPlanValidationException? = null) =
+                responsesBody(
+                    settings = settings,
+                    instructions = instructions + "\n\n" + stage,
+                    input = if (problem == null) input else input + listOf(
+                        buildJsonObject { put("role", "assistant"); put("content", problem.answer) },
+                        buildJsonObject { put("role", "user"); put("content", problem.feedback) }
+                    ),
+                    stream = stream,
+                    includeTools = false,
+                    includeMemoryTool = false,
+                    excludedTools = emptySet(),
+                    reasoningEffort = settings.profile.reasoningEffort
+                )
+            loop.finish(onStreamReset, stream = { instruction, delta ->
+                stream(settings, body(instruction, true), delta, telemetry::recordUsage)
+            }, repair = { instruction, problem ->
+                val turn = parseAgentResponsesTurn(post(settings, body(instruction, false, problem)))
+                telemetry.recordUsage(turn.usage)
+                turn.content
+            })
+        })
     }
 
     private fun responsesBody(
@@ -390,7 +289,7 @@ internal class OpenAiResponsesAgentRunner(
             val turn = parseAgentResponsesTurn(response)
             onUsage(turn.usage)
             val answer = if (receivedEvent) result.finish() else turn.content
-                .takeIf(String::isNotBlank)?.also(onDelta) ?: throw MissingResponsesBodyException()
+                .takeIf(String::isNotBlank)?.also(onDelta) ?: throw MissingAgentBodyException()
             return finishAiImportStream(answer, publishFinal = {
                 interaction?.publishStream(false, answer, force = true)
             }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
@@ -403,7 +302,7 @@ internal class OpenAiResponsesAgentRunner(
             onUsage(turn.usage)
             val content = turn.content
                 .takeIf(String::isNotBlank)
-                ?: throw MissingResponsesBodyException()
+                ?: throw MissingAgentBodyException()
             onDelta(content)
             return finishAiImportStream(content, publishFinal = {
                 interaction?.publishStream(false, content, force = true)
@@ -498,7 +397,6 @@ internal class OpenAiResponsesAgentRunner(
         }
     }
 }
-
 private fun countResponsesInputImages(input: List<JsonObject>): Int =
     input.sumOf { message ->
         val content = message["content"] as? JsonArray ?: return@sumOf 0
@@ -617,8 +515,6 @@ internal class AgentResponsesTextAccumulator {
 
     fun finish(): String {
         check(completed) { "AI 最终回复未收到完成事件，请重试。" }
-        return text.toString().takeIf(String::isNotBlank) ?: throw MissingResponsesBodyException()
+        return text.toString().takeIf(String::isNotBlank) ?: throw MissingAgentBodyException()
     }
 }
-
-private class MissingResponsesBodyException : IllegalStateException("AI 没有返回最终正文")

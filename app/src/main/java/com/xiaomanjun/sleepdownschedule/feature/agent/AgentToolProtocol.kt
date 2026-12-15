@@ -105,11 +105,28 @@ internal class AgentTurnToolSession(
 ) {
     private val results = cached.toMutableMap()
     private var memoryAttempted = false
-    fun run(call: AgentToolCall): AgentToolResult = harness.tool(call.id, call.name.name, call.cacheKey(),
-        conflict = { AgentToolResult(call.id, call.name, false, "同一个工具调用 ID 的参数发生变化，请使用新的调用 ID。") },
-        execute = { executeOnce(call) })
+    private var intentRevision = 0
+    private val intentTools = setOf(AgentToolName.PROPOSE_ACTIONS, AgentToolName.GET_ACTION_GUIDE)
 
-    private fun executeOnce(call: AgentToolCall): AgentToolResult {
+    fun steeringAccepted() {
+        intentRevision++
+        results.entries.removeAll { it.value.name in intentTools }
+    }
+
+    fun run(call: AgentToolCall, onReuse: () -> Unit = {}): AgentToolResult {
+        var executed = false
+        val result = harness.tool(call.id, call.name.name,
+            if (call.name in intentTools) "$intentRevision:${call.cacheKey()}" else call.cacheKey(),
+            conflict = { AgentToolResult(call.id, call.name, false, "同一个工具调用 ID 的参数或要求发生变化，请使用新的调用 ID。") },
+            execute = {
+                executed = true
+                executeOnce(call, onReuse)
+            })
+        if (!executed && result.success) onReuse()
+        return result
+    }
+
+    private fun executeOnce(call: AgentToolCall, onReuse: () -> Unit): AgentToolResult {
         // Import reads are mutable workspace reads; patches carry an optimistic revision. Never
         // replay an earlier success or stale read across a validated editing checkpoint.
         if (call.name in setOf(AgentToolName.READ_IMPORT_JSON, AgentToolName.PATCH_IMPORT_JSON,
@@ -119,6 +136,7 @@ internal class AgentTurnToolSession(
         }
         val key = call.cacheKey()
         results[key]?.let { previous ->
+            onReuse()
             return previous.copy(callId = call.id, content = if (previous.success) "复用此前查询的完整结果：\n${previous.content}" else previous.content)
         }
         val result = when {

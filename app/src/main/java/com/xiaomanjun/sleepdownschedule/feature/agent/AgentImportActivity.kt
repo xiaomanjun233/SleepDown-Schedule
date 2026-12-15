@@ -2,10 +2,10 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportActivitySource
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportInteraction
-import com.xiaomanjun.sleepdownschedule.feature.importing.importPublicProgressText
 import com.xiaomanjun.sleepdownschedule.feature.importing.completedImportProgressSummaries
 import com.xiaomanjun.sleepdownschedule.feature.importing.completedImportAssistantReports
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 
 /** Provider assistant prose is public progress, never a substitute for native reasoning. */
 internal fun importAgentProgressDetails(text: String?): List<String> {
@@ -21,7 +21,16 @@ internal fun importAgentProgressDetails(text: String?): List<String> {
 internal fun reportAgentImportStatus(interaction: AiImportInteraction?, status: AgentRunStatus) {
     interaction ?: return
     interaction.checkActive()
-    if (status.text !in setOf("正在思考", "准备下一步")) interaction.reportExecutionStep(status.text)
+    when (status.phase) {
+        AgentItemPhase.STOPPED -> return
+        AgentItemPhase.RUNNING, AgentItemPhase.WORKING -> {
+            interaction.publishActivity(status.text)
+            return
+        }
+        AgentItemPhase.FAILED -> interaction.reportExecutionStep("${status.text} · 未完成")
+        AgentItemPhase.RETRIEVED -> interaction.reportExecutionStep("${status.text} · 已复用")
+        else -> if (status.text !in setOf("正在思考", "准备下一步")) interaction.reportExecutionStep(status.text)
+    }
     // Only this status carries the provider's assistant prose; other detail fields can be
     // local metadata (for example the fallback profile's model name).
     val details = if (status.text == "准备下一步") importAgentProgressDetails(status.detail) else emptyList()

@@ -7,7 +7,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,15 +16,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,7 +31,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +46,22 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 internal data class AgentRunTraceAppearance(val text: Color, val detail: Color, val icon: Color,
     val highlight: Color, val textStyle: TextStyle, val detailStyle: TextStyle)
 
+internal fun agentTraceLabel(
+    statuses: List<AgentRunStatus>, active: Boolean, failed: Boolean, stopped: Boolean
+): String {
+    val count = statuses.count { it.phase != AgentItemPhase.COMMENT && it.phase != AgentItemPhase.WORKING }
+    val failures = statuses.count { it.phase == AgentItemPhase.FAILED }
+    val outcome = when {
+        stopped -> "已停止"
+        failed -> "本轮未完成"
+        active -> statuses.lastOrNull()?.takeUnless { it.phase == AgentItemPhase.COMMENT }?.text ?: "正在处理"
+        statuses.lastOrNull()?.phase == AgentItemPhase.PREVIEW -> "已生成变更预览"
+        else -> "处理记录"
+    }
+    return listOfNotNull(outcome, if (count > 0) "$count 步" else null,
+        if (failures > 0) "$failures 步未完成" else null).joinToString(" · ")
+}
+
 @Composable
 internal fun AgentRunTrace(
     statuses: List<AgentRunStatus>,
@@ -51,46 +69,60 @@ internal fun AgentRunTrace(
     foreground: Color,
     active: Boolean,
     onToggle: () -> Unit,
-    appearance: AgentRunTraceAppearance? = null
+    appearance: AgentRunTraceAppearance? = null,
+    failed: Boolean = false,
+    stopped: Boolean = false
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onToggle
-            ),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        if (expanded) {
+    val title = agentTraceLabel(statuses, active, failed, stopped)
+    val muted = appearance?.text ?: foreground.copy(alpha = 0.72f)
+    val rotation by animateFloatAsState(if (expanded) 90f else 0f, label = "agent-disclosure")
+    val canExpand = statuses.any { it.phase != AgentItemPhase.WORKING }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.then(if (!canExpand) Modifier else Modifier
+                .semantics { stateDescription = if (expanded) "已展开" else "已折叠" }
+                .clickable(role = Role.Button, onClickLabel = if (expanded) "收起处理记录" else "展开处理记录",
+                    onClick = onToggle))
+                .heightIn(min = if (canExpand) 44.dp else 24.dp).padding(end = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(painterResource(if (canExpand) R.drawable.ic_chevron_right else R.drawable.ic_agent_thinking),
+                contentDescription = null, tint = appearance?.icon ?: muted,
+                modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (canExpand) rotation else 0f })
+            AgentStatusText(title, muted, active && (!expanded || !canExpand),
+                appearance?.textStyle ?: MaterialTheme.typography.labelMedium, appearance?.highlight ?: foreground)
+        }
+        if (expanded && canExpand) {
             statuses.forEachIndexed { index, status ->
-                AgentRunStatusRow(
-                    status = status,
-                    foreground = foreground,
-                    shimmer = active && index == statuses.lastIndex,
-                    appearance = appearance
-                )
-            }
-        } else {
-            AgentRunStatusRow(
-                // Folding is only a presentation choice. It must never manufacture a completed
-                // state while the request is still thinking or executing a tool.
-                status = if (!active && statuses.isNotEmpty()) {
-                    AgentRunStatus(
-                        statuses.last().icon,
-                        "已完成 ${statuses.size} 个处理步骤 · 点击回看"
-                    )
+                if (status.phase == AgentItemPhase.COMMENT && !status.detail.isNullOrBlank()) {
+                    AgentMarkdownText(status.detail, appearance?.detail ?: foreground.copy(alpha = 0.88f),
+                        appearance?.detailStyle ?: MaterialTheme.typography.bodyMedium)
                 } else {
-                    statuses.lastOrNull()
-                        ?: AgentRunStatus(AgentRunStatusIcon.THINKING, "正在思考")
-                },
-                foreground = foreground,
-                shimmer = active,
-                appearance = appearance
-            )
+                    AgentRunStatusRow(status, foreground, active && index == statuses.lastIndex, appearance)
+                }
+            }
+        } else if (active) {
+            statuses.lastOrNull { it.phase == AgentItemPhase.COMMENT }?.detail?.let {
+                AgentMarkdownText(it, appearance?.detail ?: foreground.copy(alpha = 0.86f),
+                    appearance?.detailStyle ?: MaterialTheme.typography.bodyMedium)
+            }
         }
     }
+}
+
+internal fun agentStepLabel(status: AgentRunStatus): String {
+    val outcome = when (status.phase) {
+        AgentItemPhase.RUNNING -> "进行中"
+        AgentItemPhase.DONE -> "完成"
+        AgentItemPhase.RETRIEVED -> "已复用"
+        AgentItemPhase.FAILED -> "未完成"
+        AgentItemPhase.STOPPED -> "已停止"
+        AgentItemPhase.PREVIEW -> "预览已就绪"
+        else -> null
+    }
+    val elapsed = status.elapsedMillis?.takeIf { it >= 1_000 }?.let { "${it / 1_000} 秒" }
+    return listOfNotNull(status.text, outcome, elapsed).joinToString(" · ")
 }
 
 @Composable
@@ -109,19 +141,13 @@ internal fun AgentRunStatusRow(
                 Icon(
                     painter = painterResource(agentRunStatusIcon(status.icon)),
                     contentDescription = null,
-                    tint = appearance?.icon ?: Color(0xFF55C2FF).copy(
-                        alpha = if (status.icon == AgentRunStatusIcon.THINKING) 0.68f else 0.86f
-                    ),
+                    tint = appearance?.icon ?: foreground.copy(alpha = 0.66f),
                     modifier = Modifier.size(15.dp)
                 )
             }
             AgentStatusText(
-                text = if (status.icon == AgentRunStatusIcon.THINKING || status.text.startsWith("已完成")) {
-                    status.text
-                } else {
-                    "调用工具 · ${status.text}"
-                },
-                baseColor = appearance?.text ?: foreground.copy(alpha = if (status.icon == AgentRunStatusIcon.THINKING) 0.43f else 0.57f),
+                text = agentStepLabel(status),
+                baseColor = appearance?.text ?: foreground.copy(alpha = 0.75f),
                 shimmer = shimmer,
                 style = appearance?.textStyle ?: MaterialTheme.typography.labelMedium,
                 highlight = appearance?.highlight ?: Color.White.copy(alpha = 0.96f)
@@ -188,42 +214,6 @@ private fun AgentStatusText(
         color = Color.Unspecified,
         style = style.copy(brush = brush)
     )
-}
-
-@Composable
-internal fun AgentReasoningTrace(
-    reasoning: String,
-    foreground: Color,
-    forceCollapsed: Boolean = true
-) {
-    var expanded by remember { mutableStateOf(!forceCollapsed) }
-    LaunchedEffect(forceCollapsed) {
-        if (forceCollapsed) expanded = false
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { expanded = !expanded },
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        AgentRunStatusRow(
-            status = AgentRunStatus(
-                AgentRunStatusIcon.THINKING,
-                if (expanded) "收起处理摘要" else "查看处理摘要"
-            ),
-            foreground = foreground
-        )
-        if (expanded) {
-            AgentMarkdownText(
-                markdown = reasoning,
-                color = foreground.copy(alpha = 0.38f),
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
-    }
 }
 
 private fun agentRunStatusIcon(icon: AgentRunStatusIcon): Int = when (icon) {

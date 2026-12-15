@@ -33,18 +33,12 @@ class AiImportInteraction(val instruction: String) {
 
     internal fun acceptSteering(beforeAccept: (AgentTaskInput) -> Boolean = { true }): List<AgentTaskInput> {
         checkActive()
-        val messages = mailbox.drainSteering()
-        return messages.filterIndexed { index, input ->
-            try {
-                if (!beforeAccept(input)) return@filterIndexed false
-                supplementalFiles = supplementalFiles + input.files
-                onAcceptedInput?.invoke(input)
-                true
-            }
-            catch (error: Exception) {
-                messages.drop(index).forEach { mailbox.submit(it, AgentMailbox.Mode.STEER) }
-                throw error
-            }
+        return mailbox.acceptSteering take@ { input ->
+            checkActive()
+            if (!beforeAccept(input)) return@take false
+            onAcceptedInput?.invoke(input)
+            supplementalFiles = supplementalFiles + input.files
+            true
         }
     }
     internal fun hasSteering(): Boolean = !mailbox.paused && mailbox.inputs.value.any { it.mode == AgentMailbox.Mode.STEER }

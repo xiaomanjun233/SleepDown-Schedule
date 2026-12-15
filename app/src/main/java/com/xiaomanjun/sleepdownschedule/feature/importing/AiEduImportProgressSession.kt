@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 
@@ -200,17 +201,26 @@ data class AiEduImportStepRow(
 
 /** Maps the import pipeline onto the same user-visible execution vocabulary as Today Agent. */
 fun aiEduAgentRunStatuses(progress: AiEduImportProgress): List<AgentRunStatus> =
-    progress.steps.map { step ->
-        val icon = when {
-            step.contains("页面") || step.contains("DOM") || step.contains("截图") || step.contains("识屏") ->
-                AgentRunStatusIcon.SEARCH
-            step.contains("配置") -> AgentRunStatusIcon.SETTINGS
-            step.contains("校验") || step.contains("预览") || step.contains("课表") ->
-                AgentRunStatusIcon.SCHEDULE
-            else -> AgentRunStatusIcon.THINKING
-        }
-        AgentRunStatus(icon = icon, text = step)
+    progress.steps.map(::aiImportStepStatus)
+
+internal fun aiImportStepStatus(step: String): AgentRunStatus {
+    val icon = when {
+        step.contains("页面") || step.contains("DOM") || step.contains("截图") || step.contains("识屏") ->
+            AgentRunStatusIcon.SEARCH
+        step.contains("配置") -> AgentRunStatusIcon.SETTINGS
+        step.contains("校验") || step.contains("预览") || step.contains("课表") ->
+            AgentRunStatusIcon.SCHEDULE
+        else -> AgentRunStatusIcon.THINKING
     }
+    // Import history predates typed events. Decode only the local suffixes we emit.
+    val phase = when {
+        step.endsWith(" · 未完成") -> AgentItemPhase.FAILED
+        step.endsWith(" · 已复用") -> AgentItemPhase.RETRIEVED
+        else -> AgentItemPhase.LEGACY
+    }
+    val text = if (phase == AgentItemPhase.LEGACY) step else step.substringBeforeLast(" · ")
+    return AgentRunStatus(icon = icon, text = text, phase = phase)
+}
 
 private val AiEduImportPendingSteps = listOf(
     "读取当前页面",

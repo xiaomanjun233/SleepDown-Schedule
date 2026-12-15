@@ -1,9 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.progress
 
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -11,26 +8,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
@@ -39,7 +26,9 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportReportKind
 import com.xiaomanjun.sleepdownschedule.feature.importing.normalizeAiImportReport
 import com.xiaomanjun.sleepdownschedule.feature.importing.importPublicProgressText
 import com.xiaomanjun.sleepdownschedule.R
-import com.kyant.shapes.Capsule
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.xiaomanjun.sleepdownschedule.feature.importing.aiImportStepStatus
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
 
 internal val AiImportTranscriptIndent = 24.dp
 
@@ -88,7 +77,6 @@ internal fun AiImportTranscriptEntry(report: AiImportReport, streaming: Boolean 
         }
     }
 }
-
 /** Keep model narration in place; only adjacent execution events share one collapsible group. */
 internal fun groupAiImportReports(reports: List<AiImportReport>): List<Pair<Int, List<AiImportReport>>> {
     val groups = mutableListOf<Pair<Int, MutableList<AiImportReport>>>()
@@ -110,76 +98,23 @@ internal fun groupAiImportReports(reports: List<AiImportReport>): List<Pair<Int,
 }
 
 @Composable
-private fun AiImportDisclosureRow(title: String, expanded: Boolean, onToggle: () -> Unit) {
-    val colors = LocalAiImportTextColors.current
-    val rotation by animateFloatAsState(if (expanded) 90f else 0f, label = "import-disclosure")
-    Row(Modifier.heightIn(min = 40.dp).clip(Capsule())
-        .semantics { stateDescription = if (expanded) "已展开" else "已折叠" }
-        .clickable(role = Role.Button, onClickLabel = if (expanded) "收起$title" else "展开$title", onClick = onToggle)
-        .padding(end = 12.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null,
-            tint = colors.muted, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = rotation })
-        Text(title, color = colors.muted, style = AiImportTextStyles.Label)
-    }
+internal fun AiImportToolGroup(reports: List<AiImportReport>) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val steps = remember(reports) { reports.map { aiImportStepStatus(it.text) } }
+    AgentRunTrace(
+        statuses = steps, expanded = expanded, foreground = LocalAiImportTextColors.current.primary,
+        active = false, onToggle = { expanded = !expanded }, appearance = aiImportTraceAppearance()
+    )
 }
 
 @Composable
-internal fun AiImportToolGroup(reports: List<AiImportReport>, active: Boolean) {
-    var expandedOverride by remember { mutableStateOf<Boolean?>(null) }
-    val expanded = expandedOverride ?: active
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        AiImportDisclosureRow("执行步骤 · ${reports.size}", expanded) { expandedOverride = !expanded }
-        if (expanded) reports.forEach { AiImportTranscriptEntry(it) }
-    }
-}
-
-@Composable
-internal fun AiImportLegacyProgress(reports: List<AiImportReport>, summary: String, steps: List<String> = emptyList(), active: Boolean = false) {
+internal fun AiImportLegacyProgress(reports: List<AiImportReport>, summary: String, steps: List<String> = emptyList()) {
     val legacySteps = steps.takeIf { reports.none { report -> report.kind == AiImportReportKind.EXECUTION } }.orEmpty()
     val legacySummary = summary.takeIf { reports.none { report -> report.kind == AiImportReportKind.MODEL } }
         ?.let(::importPublicProgressText).orEmpty()
     if (legacySummary.isBlank() && legacySteps.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (legacySummary.isNotBlank()) AiImportTranscriptEntry(AiImportReport(legacySummary, AiImportReportKind.MODEL))
-        if (legacySteps.isNotEmpty()) AiImportToolGroup(legacySteps.distinct().map { AiImportReport(it, AiImportReportKind.EXECUTION) }, active)
+        if (legacySteps.isNotEmpty()) AiImportToolGroup(legacySteps.distinct().map { AiImportReport(it, AiImportReportKind.EXECUTION) })
     }
-}
-
-internal suspend fun LazyListState.scrollToAiImportEnd() {
-    val last = layoutInfo.totalItemsCount - 1
-    if (last < 0) return
-    scrollToItem(last)
-    val layout = layoutInfo
-    layout.visibleItemsInfo.lastOrNull()?.let {
-        scrollBy((it.offset + it.size + layout.afterContentPadding - layout.viewportEndOffset).coerceAtLeast(0).toFloat())
-    }
-}
-
-@Composable
-internal fun Modifier.followAiImportBottom(list: LazyListState): Modifier {
-    var following by remember(list) { mutableStateOf(false) }
-    val input = remember(list) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && available.y > 0f && list.canScrollBackward) {
-                    following = false
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    LaunchedEffect(list) {
-        snapshotFlow { list.layoutInfo to list.isScrollInProgress }.collect { (layout, scrolling) ->
-            if (layout.totalItemsCount == 0 || scrolling || list.isScrollInProgress) return@collect
-            if (!list.canScrollForward) {
-                following = true
-            } else if (following) {
-                withFrameNanos { }
-                if (following && !list.isScrollInProgress && list.canScrollForward) list.scrollToAiImportEnd()
-            }
-        }
-    }
-    return nestedScroll(input)
 }

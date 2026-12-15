@@ -5,6 +5,39 @@ import org.junit.Test
 import java.util.concurrent.CancellationException
 
 class AgentHarnessTest {
+    @Test fun aLostAcknowledgementCannotTriggerASecondWriteOrReuseAnotherTool() {
+        val events = mutableListOf<AgentHarness.Event>()
+        val harness = AgentHarness(1, observe = events::add)
+        var writes = 0
+        harness.run(step = {
+            val error = runCatching {
+                harness.tool("id", "write", "one", { -1 }) {
+                    writes++
+                    throw java.io.IOException()
+                }
+            }.exceptionOrNull()
+            assertTrue(error is java.io.IOException)
+            assertEquals(-2, harness.tool("id", "write", "one", { -1 }, { -2 }) { ++writes })
+            assertEquals(-1, harness.tool("id", "read", "one", { -1 }) { ++writes })
+            assertEquals(-1, harness.tool("id", "write", "two", { -1 }) { ++writes })
+            assertEquals(-1, harness.tool("", "write", "two", { -1 }) { ++writes })
+            AgentHarness.Next.Complete(Unit)
+        }, converge = { fail() })
+        assertEquals(1, writes)
+        assertEquals(1, events.count { it.phase == AgentHarness.Phase.TOOL_FAILED })
+        assertTrue(events.none { it.phase == AgentHarness.Phase.TOOL_FINISHED })
+    }
+
+    @Test fun cancellationAtStepStartSkipsBothNetworkPaths() {
+        var cancelled = false
+        val harness = AgentHarness(1, checkActive = { if (cancelled) throw CancellationException() },
+            observe = { if (it.phase == AgentHarness.Phase.STEP_STARTED) cancelled = true })
+        val error = runCatching {
+            harness.run(step = { error("unexpected request") }, converge = { error("unexpected fallback") })
+        }.exceptionOrNull()
+        assertTrue(error is CancellationException)
+    }
+
     @Test fun toolsSettleOncePerCallIdAndChangedArgumentsCannotReuseAnId() {
         val events = mutableListOf<AgentHarness.Event>()
         val harness = AgentHarness(4, observe = events::add)

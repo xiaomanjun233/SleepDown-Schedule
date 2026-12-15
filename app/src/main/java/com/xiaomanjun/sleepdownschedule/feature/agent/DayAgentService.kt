@@ -304,8 +304,11 @@ class DayAgentService(
                     acceptSteering = ::acceptInputs
                 )
             }
-            val completedOneShotTools = cachedFacts.values.map { it.name }.filter { it.isOneShotPerTurn }.toMutableSet()
-            val evidenceKeys = mutableSetOf<String>()
+            val loop = AgentDecisionLoop(
+                harness, turnTools, telemetry, importWorkspace != null,
+                cachedFacts.values.map { it.name }.filter { it.isOneShotPerTurn }.toSet(),
+                { interaction?.hasSteering() == true }, ::validateAnswer, onStatus, onDelta
+            )
             val baseMessages = messages.toList()
             val closedToolFacts = linkedMapOf<String, AgentToolResult>()
             var latestRoundFacts = emptyList<Pair<String, AgentToolResult>>()
@@ -337,31 +340,23 @@ class DayAgentService(
                 messages += supplementalInputs
             }
 
-            var outputRetryRequested = false
-            var validationRepairs = 0
-            return@withContext harness.run(step = step@ { round ->
+            return@withContext harness.run(step = step@ { _ ->
                 val inputs = acceptInputs()
                 if (inputs.isNotEmpty()) {
                     supplementalInputs += inputs.map { agentUserMessage(it.text.ifBlank { if (it.allImages.isNotEmpty()) "请查看补充的图片。" else "" }, it.allImages) }
                     rebuildChatContext()
                 }
-                interaction?.checkActive()
-                onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "正在思考"))
+                loop.beginStep(inputs.isNotEmpty())
                 fun requestDecision(forceMiMoWebSearch: Boolean): AgentToolDecision {
-                    val stageInstruction = (if (importWorkspace != null) AgentImportWorkspace.TaskStage else DayAgentPrompts.TaskStage) +
-                        if (outputRetryRequested) {
-                            "\n\n" + if (importWorkspace != null) {
-                                "上一轮未返回完整正文。继续使用导入工具核对并修改 JSON，或根据已校验阶段给出简短总结；不要输出应用操作计划。"
-                            } else DayAgentPrompts.TaskOutputRetry
-                        } else ""
+                    harness.ensureActive()
                     val decisionBody = chatTransport.agentBody(
                         settings = settings,
-                        messages = appendAgentSystemInstruction(messages, stageInstruction),
+                        messages = appendAgentSystemInstruction(messages, loop.instruction),
                         stream = interaction != null,
                         includeTools = true,
                         includeMemoryTool = memoryToolAvailable,
                         forceMiMoWebSearch = forceMiMoWebSearch,
-                        excludedTools = completedOneShotTools,
+                        excludedTools = loop.excludedTools,
                         importWorkspace = importWorkspace != null,
                         materials = materials
                     )
@@ -387,18 +382,6 @@ class DayAgentService(
                     }
                 }
                 telemetry.recordDecisionRound(decision.calls.size)
-                if (decision.calls.isNotEmpty()) {
-                    val action = decision.calls.first().name.runStatus().text.removePrefix("读取")
-                    val note = if (importWorkspace != null) decision.content.takeIf(String::isNotBlank)
-                    else decision.content.trim().take(120).ifBlank { "我先确认$action，再继续处理。" }
-                    onStatus(
-                        AgentRunStatus(
-                            icon = AgentRunStatusIcon.THINKING,
-                            text = "准备下一步",
-                            detail = note
-                        )
-                    )
-                }
                 if (decision.webSearchUsed) {
                     onStatus(AgentRunStatus(AgentRunStatusIcon.SEARCH, "联网搜索"))
                 }
@@ -408,139 +391,41 @@ class DayAgentService(
                         rebuildChatContext()
                         return@step AgentHarness.Next.Continue
                     }
-                    val answer = usableAgentAnswer(decision.content)
-                    if (answer != null) {
-                        val feedback = validateAnswer(answer)
-                        if (feedback != null) {
-                            onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "根据自检结果修正计划"))
-                            messages += decision.assistantMessage
-                            messages += agentTextMessage("user", feedback)
-                            if (++validationRepairs >= 6) return@step AgentHarness.Next.Converge
-                            return@step AgentHarness.Next.Continue
-                        }
-                        onDelta(answer)
-                        return@step AgentHarness.Next.Complete(answer)
-                    }
-                    // An empty body or legacy sentinel is not evidence that all reads are done.
-                    // Repair once with the same available tools instead of stranding the task.
-                    if (!outputRetryRequested) {
-                        outputRetryRequested = true
-                        return@step AgentHarness.Next.Continue
-                    }
-                    return@step AgentHarness.Next.Converge
-                }
-
-                val roundResults = decision.calls.map { call ->
-                    onStatus(call.name.runStatus())
-                    (if (call.name == AgentToolName.PROPOSE_ACTIONS && decision.calls.size != 1) {
-                        AgentToolResult(call.id, call.name, false, "请在读完事实后单独调用 PROPOSE_ACTIONS，一次提交完整计划。")
-                    } else turnTools.run(call)).also {
-                        if (it.success && call.name.isOneShotPerTurn) completedOneShotTools += call.name
+                    return@step loop.answer(decision.content) { feedback ->
+                        messages += decision.assistantMessage
+                        messages += agentTextMessage("user", feedback)
                     }
                 }
-                telemetry.recordToolResults(roundResults)
-                roundResults.singleOrNull()?.proposedAnswer?.let { answer ->
-                    if (interaction?.hasSteering() == true) return@let
-                    onDelta(answer)
-                    return@step AgentHarness.Next.Complete(answer)
+                loop.tools(decision.calls, decision.content) { results ->
+                    latestRoundFacts.forEach { (key, result) -> closedToolFacts.putIfAbsent(key, result) }
+                    latestRoundFacts = decision.calls.zip(results).map { (call, result) -> call.cacheKey() to result }
+                    latestRoundMessages = listOf(decision.assistantMessage) +
+                        results.map { it.asAgentToolMessage() } + agentMaterialImageMessages(results)
+                    rebuildChatContext()
                 }
-                val addedEvidence = decision.calls
-                    .map { call -> evidenceKeys.add("${facts.sourceHash}\u0000${call.cacheKey()}") }
-                    .any { it }
-                latestRoundFacts.forEach { (key, result) -> closedToolFacts.putIfAbsent(key, result) }
-                latestRoundFacts = decision.calls.zip(roundResults).map { (call, result) ->
-                    call.cacheKey() to result
-                }
-                latestRoundMessages = listOf(decision.assistantMessage) +
-                    roundResults.map { it.asAgentToolMessage() } + agentMaterialImageMessages(roundResults)
-                rebuildChatContext()
-                if (!addedEvidence && importWorkspace == null) AgentHarness.Next.Converge else AgentHarness.Next.Continue
-            }, converge = { streamFinalAnswer(
-                settings = settings,
-                messages = messages,
-                onStatus = onStatus,
-                onDelta = onDelta,
-                onStreamReset = onStreamReset,
-                validateAnswer = ::validateAnswer,
-                telemetry = telemetry,
-                importWorkspace = importWorkspace != null
-            ) })
+            }, converge = {
+                fun body(instruction: String, stream: Boolean, problem: AgentPlanValidationException? = null) =
+                    chatTransport.agentBody(
+                        settings = settings,
+                        messages = appendAgentSystemInstruction(messages, instruction) +
+                            if (problem == null) emptyList() else listOf(
+                                agentTextMessage("assistant", problem.answer), agentTextMessage("user", problem.feedback)
+                            ),
+                        stream = stream,
+                        includeTools = false,
+                        importWorkspace = importWorkspace != null
+                    )
+                loop.finish(onStreamReset, stream = { instruction, delta ->
+                    chatTransport.stream(settings, body(instruction, true), onDelta = delta, onUsage = telemetry::recordUsage)
+                }, repair = { instruction, problem ->
+                    val response = chatTransport.post(settings, body(instruction, false, problem))
+                    telemetry.recordUsage(parseAgentTokenUsage(response))
+                    parseFullChatContent(response)
+                })
+            })
         } finally {
             telemetry.logSummary()
             materials.close()
-        }
-    }
-
-    /**
-     * Bounded convergence when the task loop exhausts its reads or cannot produce valid output.
-     * Normal task rounds can already return a complete answer with an optional proposed plan.
-     */
-    private fun streamFinalAnswer(
-        settings: AiImportSettings,
-        messages: List<JsonObject>,
-        onStatus: (AgentRunStatus) -> Unit,
-        onDelta: (String) -> Unit,
-        onStreamReset: () -> Unit,
-        validateAnswer: (String) -> String?,
-        telemetry: DayAgentTurnTelemetry,
-        importWorkspace: Boolean = false
-    ): String {
-        onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "整理结果"))
-        telemetry.finalAnswerStarted()
-        val finalMessages = appendAgentSystemInstruction(
-            messages,
-            if (importWorkspace) "根据已通过本地校验的导入阶段总结结果；尚未保存到课表。不要输出工具协议或未执行的新计划。" else DayAgentPrompts.FinalAnswerStage
-        )
-        val finalBody = chatTransport.agentBody(
-            settings = settings,
-            messages = finalMessages,
-            stream = true,
-            includeTools = false,
-            importWorkspace = importWorkspace
-        )
-        return try {
-            telemetry.requestStarted()
-            val gate = AgentFinalOutputGate(onDelta)
-            val answer = gate.finish(
-                chatTransport.stream(
-                    settings = settings,
-                    body = finalBody,
-                    onDelta = gate::accept,
-                    onUsage = telemetry::recordUsage
-                )
-            )
-            validateAnswer(answer)?.let { throw AgentPlanValidationException(answer, it) }
-            answer
-        } catch (error: Throwable) {
-            if (error !is MissingAgentBodyException && error !is AgentProtocolViolationException && error !is AgentPlanValidationException) {
-                throw error
-            }
-            onStreamReset()
-            onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, if (error is AgentPlanValidationException) "根据自检结果修正计划" else "修正输出格式"))
-            val retryMessages = appendAgentSystemInstruction(
-                finalMessages,
-                if (importWorkspace) "请根据已校验的导入草稿阶段给出简短正文；不要输出工具协议、JSON 或新的应用操作计划，不能宣称已经保存。"
-                else DayAgentPrompts.FinalAnswerProtocolRetry
-            ) + if (error is AgentPlanValidationException) listOf(
-                agentTextMessage("assistant", error.answer), agentTextMessage("user", error.feedback)
-            ) else emptyList()
-            val retryBody = chatTransport.agentBody(
-                settings = settings,
-                messages = retryMessages,
-                stream = false,
-                includeTools = false,
-                importWorkspace = importWorkspace
-            )
-            telemetry.requestStarted()
-            val retryResponse = chatTransport.post(settings, retryBody)
-            telemetry.recordUsage(parseAgentTokenUsage(retryResponse))
-            val retryContent = parseFullChatContent(retryResponse)
-            if (containsLeakedAgentFunctionProtocol(retryContent)) {
-                throw AgentProtocolViolationException()
-            }
-            val checked = if (validateAnswer(retryContent) == null) retryContent else AgentPlanRepairLimitMessage
-            onDelta(checked)
-            checked
         }
     }
 
@@ -612,7 +497,7 @@ internal fun agentConversationHistory(history: List<AgentMessageEntity>): List<A
         val clean = if (message.role == "user") {
             text.ifBlank { if (parsed.attachmentFileNames.isNotEmpty()) "[已发送图片]" else "" }
         } else {
-            sanitizeAgentToolOutput(parseAgentStoredMessage(text).content)
+            visibleAgentAnswer(text)
                 .replace(AgentConversationPrivateBlocks, "")
                 .trim()
         }

@@ -10,6 +10,7 @@ internal class AgentMailbox<T> {
     data class Input<T>(val id: String, val mode: Mode, val value: T)
     private val pending = MutableStateFlow<List<Input<T>>>(emptyList())
     val inputs = pending.asStateFlow()
+    private var reserved = 0
     @Volatile var paused: Boolean = false
         private set
 
@@ -17,7 +18,7 @@ internal class AgentMailbox<T> {
         return checkNotNull(trySubmit(value, mode)) { "最多保留 16 条待处理消息" }
     }
     @Synchronized fun trySubmit(value: T, mode: Mode): String? {
-        if (pending.value.size >= 16) return null
+        if (pending.value.size + reserved >= 16) return null
         val id = UUID.randomUUID().toString()
         pending.value = pending.value + Input(id, mode, value)
         return id
@@ -33,11 +34,37 @@ internal class AgentMailbox<T> {
         pending.value = pending.value.map { if (it.id == id) it.copy(mode = Mode.STEER) else it }
         return true
     }
-    @Synchronized fun drainSteering(): List<T> {
-        if (paused) return emptyList()
-        val steering = pending.value.filter { it.mode == Mode.STEER }
-        pending.value = pending.value.filterNot { it.mode == Mode.STEER }
-        return steering.map { it.value }
+    fun drainSteering(): List<T> = acceptSteering { true }
+
+    /** Do not hold the mailbox monitor across file IO or a Room insert. Reserve the original
+     * IDs and capacity until each callback succeeds, including when new input races a failure. */
+    fun acceptSteering(accept: (T) -> Boolean): List<T> {
+        val (batch, order) = synchronized(this) {
+            if (paused || reserved != 0) return emptyList()
+            val snapshot = pending.value
+            val (steering, queued) = snapshot.partition { it.mode == Mode.STEER }
+            reserved = steering.size
+            pending.value = queued
+            steering to snapshot.map { it.id }
+        }
+        val accepted = mutableListOf<T>()
+        var processed = 0
+        try {
+            for (input in batch) {
+                if (paused) break
+                if (accept(input.value)) accepted += input.value
+                processed++
+            }
+            return accepted
+        } finally {
+            synchronized(this) {
+                if (processed < batch.size) {
+                    val remaining = (batch.drop(processed) + pending.value).associateBy { it.id }
+                    pending.value = order.mapNotNull(remaining::get) + pending.value.filter { it.id !in order }
+                }
+                reserved = 0
+            }
+        }
     }
     @Synchronized fun nextQueued(): T? {
         if (paused) return null

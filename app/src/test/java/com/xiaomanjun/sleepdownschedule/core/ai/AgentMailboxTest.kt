@@ -4,6 +4,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentMailboxTest {
+    @Test fun failedAcceptanceRestoresUnprocessedIdsInOrderWithoutLosingConcurrentEdits() {
+        val mailbox = AgentMailbox<String>()
+        mailbox.submit("accepted", AgentMailbox.Mode.STEER)
+        val queued = mailbox.submit("later", AgentMailbox.Mode.QUEUE)
+        val failed = mailbox.submit("failed", AgentMailbox.Mode.STEER)
+        val untouched = mailbox.submit("last", AgentMailbox.Mode.STEER)
+        val error = runCatching {
+            mailbox.acceptSteering { value ->
+                if (value == "failed") {
+                    assertTrue(mailbox.replace(queued, "updated"))
+                    repeat(12) { mailbox.submit("new$it", AgentMailbox.Mode.QUEUE) }
+                    assertNull(mailbox.trySubmit("overflow", AgentMailbox.Mode.QUEUE))
+                    throw java.io.IOException()
+                }
+                true
+            }
+        }.exceptionOrNull()
+        assertTrue(error is java.io.IOException)
+        assertEquals(listOf(queued, failed, untouched), mailbox.inputs.value.take(3).map { it.id })
+        assertEquals("updated", mailbox.nextQueued())
+        assertEquals(listOf("failed", "last"), mailbox.drainSteering())
+        assertEquals(12, mailbox.inputs.value.size)
+    }
+
     @Test fun fullCandidateQueueRejectsWithoutThrowingOrDroppingExistingMessages() {
         val mailbox = AgentMailbox<String>()
         repeat(16) { assertNotNull(mailbox.trySubmit("候选$it", AgentMailbox.Mode.QUEUE)) }

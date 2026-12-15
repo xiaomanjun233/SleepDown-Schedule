@@ -17,7 +17,7 @@ import java.time.ZonedDateTime
 import java.util.UUID
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.core.ai.withAgentStatus
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 data class RecalledDayAgentMessage(
@@ -234,16 +234,9 @@ class DayAgentRepository(
                     activePeriodSchemeId = schemes.activeSchemeId
                 )
             }.getOrElse { freshFacts }
-            val executionStatuses = mutableListOf<AgentRunStatus>()
+            var executionStatuses = emptyList<AgentRunStatus>()
             fun recordStatus(status: AgentRunStatus) {
-                if (
-                    status.icon == AgentRunStatusIcon.THINKING &&
-                    executionStatuses.lastOrNull()?.icon == AgentRunStatusIcon.THINKING
-                ) {
-                    executionStatuses[executionStatuses.lastIndex] = status
-                } else {
-                    executionStatuses += status
-                }
+                executionStatuses = executionStatuses.withAgentStatus(status)
                 onStatus(status)
             }
             val answer = (if (interaction == null) service else DayAgentService(context.applicationContext, interaction)).chat(
@@ -256,7 +249,7 @@ class DayAgentRepository(
                 onDelta = onDelta,
                 onStreamReset = onStreamReset
             )
-            val cleanAnswer = sanitizeAgentToolOutput(answer)
+            val cleanAnswer = visibleAgentAnswer(answer)
                 .takeIf(String::isNotBlank)
                 ?: throw IllegalStateException("AI 没有返回可显示的最终答复，请重试")
             // Recall reads and removes a suffix of the session under the same lock.
