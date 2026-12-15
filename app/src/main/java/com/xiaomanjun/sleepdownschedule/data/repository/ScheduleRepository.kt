@@ -186,6 +186,7 @@ class ScheduleRepository(private val database: AppDatabase) {
         courseActions: List<AgentValidatedAction>
     ): Pair<AgentPlanExecutionResult, AppState> = database.withTransaction {
         val current = snapshot()
+        require(config.id == before.config.id) { "计划与原课表不匹配" }
         require(current.config == before.config && current.periods == before.periods && current.courses == before.courses &&
             (name == null || current.schedules.single { it.id == current.config.id }.name ==
                 before.schedules.single { it.id == before.config.id }.name)) {
@@ -226,6 +227,7 @@ class ScheduleRepository(private val database: AppDatabase) {
         expected: AppState, before: AppState, schemes: SchedulePeriodSchemesDraft, name: String?
     ) = database.withTransaction {
         val current = snapshot()
+        require(before.config.id == expected.config.id) { "撤销记录与目标课表不匹配" }
         require(current.config == expected.config && current.periods == expected.periods && current.courses == expected.courses &&
             (name == null || current.schedules.single { it.id == current.config.id }.name ==
                 expected.schedules.single { it.id == expected.config.id }.name)) {
@@ -354,6 +356,7 @@ class ScheduleRepository(private val database: AppDatabase) {
     }
 
     suspend fun saveConfigChanges(original: ScheduleConfigEntity, updated: ScheduleConfigEntity) {
+        require(original.id == updated.id) { "设置与原课表不匹配" }
         val scheduleId = updated.id
         database.withTransaction {
             val current = configDao.getConfig(scheduleId) ?: return@withTransaction

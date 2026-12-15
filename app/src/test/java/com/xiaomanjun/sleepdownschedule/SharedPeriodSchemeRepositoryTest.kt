@@ -79,6 +79,39 @@ class SharedPeriodSchemeRepositoryTest {
     }
 
     @Test
+    fun changeSetMustTargetItsSourceSchedule() = runBlocking {
+        val first = repository.scheduleSnapshot(1)
+        val second = repository.scheduleSnapshot(2)
+        val initial = state()
+
+        rejected { repository.saveConfigChanges(first.config, second.config.copy(totalWeeks = 24)) }
+        assertEquals(initial, state())
+    }
+
+    @Test
+    fun assistantPlanCannotWriteToAnUnrelatedSchedule() = runBlocking {
+        val first = repository.snapshot()
+        val second = repository.scheduleSnapshot(2)
+        val initial = state()
+
+        rejected {
+            repository.commitAgentSettingPlan(first, second.config.copy(totalWeeks = 24),
+                second.periods, null, "不应改名", emptyList())
+        }
+        assertEquals(initial, state())
+    }
+
+    @Test
+    fun assistantUndoMustMatchTheScheduleBeingReverted() = runBlocking {
+        val first = repository.snapshot()
+        val second = repository.scheduleSnapshot(2)
+        val initial = state()
+
+        rejected { repository.restoreAgentSettingPlan(first, second, repository.loadPeriodSchemes(2), "不应改名") }
+        assertEquals(initial, state())
+    }
+
+    @Test
     fun flowAndSnapshotReadTheSameActiveScheduleWithoutMixingNamedQueries() = runBlocking {
         repository.addCourse(course(1, listOf(1)))
         repository.activateSchedule(2)
