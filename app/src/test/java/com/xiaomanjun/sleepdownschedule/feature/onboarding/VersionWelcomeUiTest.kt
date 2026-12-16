@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
@@ -45,6 +46,7 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppIconStyle
 import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferences
+import com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact
 import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -66,6 +68,24 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VersionWelcomeUiTest {
     @get:Rule val compose = createComposeRule()
+
+    private fun captureGuide(step: String) {
+        if (System.getenv("SLEEPDOWN_VISUAL_OUTPUT_DIR").isNullOrBlank()) return
+        writeSettingsVisualArtifact("guide-$step.png", compose.onRoot().captureToImage().asAndroidBitmap())
+    }
+
+    @Test fun stylePhonesKeepAnimatingAfterThePageSettles() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { OnboardingStyleSetupPage("选择视觉风格", false, {}) }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.waitForIdle()
+        val first = compose.onRoot().captureToImage().asAndroidBitmap()
+        repeat(60) { compose.mainClock.advanceTimeByFrame() }
+        compose.waitForIdle()
+        val second = compose.onRoot().captureToImage().asAndroidBitmap()
+        assertFalse("The shimmer must still move between frames", first.sameAs(second))
+        writeSettingsVisualArtifact("guide-animated.png", second)
+    }
 
     @Test fun inlineNoticeWaitsForUninterruptedHomeIdleAndResetsForTheNextNotice() {
         val notice = mutableStateOf<Long?>(1L)
@@ -214,22 +234,27 @@ class VersionWelcomeUiTest {
         // Step 2: Accurate SleepDown Feature Highlights Carousel ("跳过" stays in left bottom bar)
         compose.onNodeWithText("认识 SleepDown").assertIsDisplayed()
         compose.onNodeWithText("日周视图，一屏掌控", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("week")
         compose.onNodeWithText("跳过").assertIsDisplayed()
         compose.onNodeWithText("下一个").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("今日 AI 与多渠道导入", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("ai")
         compose.onNodeWithText("跳过").assertIsDisplayed()
         compose.onNodeWithText("下一个").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("课前实况，抬眼即见", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("reminder")
         compose.onNodeWithText("下一个").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("凝光质感，自由定制", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("effects")
         compose.onNodeWithText("继续").performClick()
         compose.mainClock.advanceTimeBy(450)
 
         // Step 3: Visual Style Quick Setup + COUI Back button check
         compose.onNodeWithText("选择视觉风格").assertIsDisplayed()
+        captureGuide("style")
         compose.onNodeWithContentDescription("液态玻璃").performClick()
         compose.mainClock.advanceTimeBy(200)
         val app = RuntimeEnvironment.getApplication()
@@ -250,6 +275,7 @@ class VersionWelcomeUiTest {
 
         // Step 4: Preferences Setup (Icon Style, Default View; no preset wallpaper option)
         compose.onNodeWithText("外观与视图").assertIsDisplayed()
+        captureGuide("preferences")
         compose.onNodeWithText("使用默认壁纸", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("图标风格 简约").performClick()
         compose.mainClock.advanceTimeBy(150)
@@ -271,6 +297,7 @@ class VersionWelcomeUiTest {
 
         // Step 5: Notification & Live Activity Setup (separated from AI habits)
         compose.onNodeWithText("通知与实时活动").assertIsDisplayed()
+        captureGuide("services")
         compose.onNodeWithText("开启 AI 助手", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("通知样式").assertIsDisplayed().performClick()
         settleSheet()
@@ -297,6 +324,7 @@ class VersionWelcomeUiTest {
 
         // Step 6: Dedicated AI Assistant & Usage Habits Setup (no dead "每日课程摘要" or weather switch here)
         compose.onNodeWithText("AI 助手与习惯").assertIsDisplayed()
+        captureGuide("assistant")
         compose.onNodeWithText("日视图 AI 助理卡片").assertIsDisplayed()
         compose.onNodeWithText("记住我的偏好与习惯").assertIsDisplayed()
         compose.onNodeWithText("每日课程摘要", useUnmergedTree = true).assertDoesNotExist()
@@ -309,6 +337,7 @@ class VersionWelcomeUiTest {
 
         // Step 7: Dedicated Permissions Setup (Notifications + Coarse Location for Weather)
         compose.onNodeWithText("权限授权").assertIsDisplayed()
+        captureGuide("permissions")
         compose.onNodeWithText("通知权限").assertIsDisplayed()
         compose.onNodeWithText("位置权限（今日天气）").assertIsDisplayed()
         compose.onNodeWithText("继续").performClick()
@@ -316,6 +345,7 @@ class VersionWelcomeUiTest {
 
         // Step 8: Import choice first (read-only channel overview), then advances to redesigned ImportContent step
         compose.onNodeWithText("导入你的第一张课表").assertIsDisplayed()
+        captureGuide("import")
         compose.onNodeWithText("立即导入第一张课表").assertIsDisplayed()
         compose.onNodeWithText("暂不导入，先进入课表").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(150)

@@ -28,6 +28,41 @@ import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 class WidgetRegressionTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
+    private fun weekViews(size: WidgetRenderSize): android.widget.RemoteViews {
+        val config = defaultConfig().copy(
+            termStartDate = java.time.LocalDate.now().minusDays(7).toString(),
+            autoCurrentWeek = true,
+            hideEmptyWeekends = false
+        )
+        val courses = (1..7).map { day ->
+            CourseEntity(day.toLong(), "课程$day", null, null, day, listOf(1, 2, 4), (1..4).toList(), WeekParity.ALL, null)
+        }
+        val periods = List(12) { i ->
+            PeriodEntity(i + 1, "%02d:00".format(i + 8), "%02d:45".format(i + 8))
+        }
+        return WeekScheduleWidgetRenderer.buildViews(
+            context, AppState(config = config, courses = courses, periods = periods),
+            WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.WEEK_SCHEDULE), size
+        )
+    }
+
+    @Test fun scrollingWeekBuildsAllTwelveRows() {
+        val views = weekViews(WidgetRenderSize(336, 252))
+        assertEquals(R.layout.widget_week_schedule_adaptive_v8, views.layoutId)
+        val root = views.apply(context, android.appwidget.AppWidgetHostView(context))
+        val list = root.findViewById<android.widget.ListView>(R.id.widget_week_period_list)
+        assertEquals(12, list.count)
+        assertEquals((1L..12L).toList(), (0 until list.count).map { list.getItemIdAtPosition(it) })
+    }
+
+    @Test @Config(sdk = [30]) fun legacyWeekShowsCourseTextOnlyAtItsFirstVisiblePeriod() {
+        val views = weekViews(WidgetRenderSize(420, 600))
+        assertEquals(R.layout.widget_week_schedule_adaptive_v7, views.layoutId)
+        val root = views.apply(context, android.appwidget.AppWidgetHostView(context))
+        assertEquals("课程1", root.findViewById<TextView>(R.id.widget_week_cell_name_1_1).text.toString())
+        assertEquals("", root.findViewById<TextView>(R.id.widget_week_cell_name_2_1).text.toString())
+    }
+
     @Test fun twoByTwoShowsTwoDistinctCoursesAtCompactHostHeights() = assertCompactCourseRows()
 
     private fun assertCompactCourseRows() {
