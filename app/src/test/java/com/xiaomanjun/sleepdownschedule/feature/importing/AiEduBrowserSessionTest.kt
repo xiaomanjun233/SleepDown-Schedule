@@ -18,6 +18,27 @@ import org.robolectric.annotation.LooperMode
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class AiEduBrowserSessionTest {
+    @Test fun onlyTheVisibleRegisteredPageCanAdvanceOrRecoverTheSession() {
+        val windows = EduBrowserWindows()
+        val primary = TrackingWebView(RuntimeEnvironment.getApplication())
+        val popup = TrackingWebView(RuntimeEnvironment.getApplication())
+        val main = windows.register(primary, WebCompatDelegate(primary, CookieManager.getInstance(), false), false)
+        val child = windows.register(popup, WebCompatDelegate(popup, CookieManager.getInstance(), false), true)
+        try {
+            assertFalse(windows.pageStarted(primary, main))
+            assertTrue(windows.pageStarted(popup, child))
+            assertEquals(1, windows.documentVersion)
+            windows.release(popup, rendererGone = true)
+            assertTrue(windows.isVisible(primary, main))
+            assertFalse(windows.rendererGone(popup, child, "https://example.org/old"))
+            assertTrue(windows.rendererGone(primary, main, "https://example.org/cas?ticket=unused", "https://example.org/login"))
+            assertEquals("https://example.org/login", windows.restoreUrl)
+            assertNull(windows.visible)
+            assertEquals(1, windows.generation)
+            assertFalse(windows.rendererGone(primary, main))
+        } finally { windows.close() }
+    }
+
     @Test fun rendererLossThenHostReleaseDestroysEachBrowserOnceAndRevokesOnlyItsLease() {
         val windows = EduBrowserWindows()
         fun createWindow(popup: Boolean): TrackingWebView {

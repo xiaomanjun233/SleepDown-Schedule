@@ -39,7 +39,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,7 +70,6 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.web.configureEduImport
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduBrowserActionFailureMessage
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduImportCookieManager
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduOrigin
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebHasOneTimeToken
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebLogUrl
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebOrigin
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.enableSystemCredentialAutofill
@@ -113,7 +111,7 @@ internal fun EduImportActivityScreen(
 ) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
-    var webView by remember(adapter) { mutableStateOf<WebView?>(null) }
+    val windows = remember(adapter) { EduBrowserWindows() }
     var bridgeInteraction by remember(adapter) { mutableStateOf<EduBridgeInteractionRequest?>(null) }
     var currentUrl by remember(adapter, initialUrl) {
         mutableStateOf(
@@ -124,7 +122,7 @@ internal fun EduImportActivityScreen(
     val bridge = remember(adapter) {
         ShiguangBridgeHost(
             onDraft = { draft ->
-                webView?.commitSystemCredentialAutofill()
+                windows.primary?.commitSystemCredentialAutofill()
                 currentOnParsed(draft)
             },
             onMessage = { message = it },
@@ -147,8 +145,7 @@ internal fun EduImportActivityScreen(
         webContentBackdrop = webContentBackdrop,
         webToolbarColor = webToolbarColor,
         message = message,
-        webView = webView,
-        onWebView = { webView = it },
+        windows = windows,
         currentUrl = currentUrl,
         onUrlChange = { currentUrl = it },
         bridge = bridge,
@@ -195,8 +192,7 @@ private fun EduImportBrowserScreen(
     webContentBackdrop: LayerBackdrop,
     webToolbarColor: androidx.compose.runtime.MutableState<ComposeColor?>?,
     message: String?,
-    webView: WebView?,
-    onWebView: (WebView?) -> Unit,
+    windows: EduBrowserWindows,
     currentUrl: String,
     onUrlChange: (String) -> Unit,
     bridge: ShiguangBridgeHost,
@@ -213,6 +209,7 @@ private fun EduImportBrowserScreen(
     var primaryActionRunning by remember(adapter) { mutableStateOf(false) }
     val buttonBackdrop = webContentBackdrop
     val backgroundPermissionGate = rememberAiImportBackgroundPermissionGate()
+    val displayedUrl by rememberUpdatedState(currentUrl)
     var addressText by remember(currentUrl) { mutableStateOf(currentUrl) }
     var loginEntryUrl by remember(adapter) { mutableStateOf(currentUrl.takeIf { eduOrigin(it) != null }.orEmpty()) }
     var canGoBack by remember { mutableStateOf(false) }
@@ -221,13 +218,8 @@ private fun EduImportBrowserScreen(
     var aiParsing by remember(adapter) { mutableStateOf(false) }
     var checkingAdapters by remember(adapter) { mutableStateOf(false) }
     var originalScriptLoading by remember(adapter) { mutableStateOf(false) }
-    var originalDocumentVersion by remember(adapter) { mutableIntStateOf(0) }
     val originalScriptRunning by bridge.running.collectAsState()
     var localAdapterChoices by remember(adapter) { mutableStateOf<EduAdapterChoices?>(null) }
-    var popupWebView by remember(adapter) { mutableStateOf<WebView?>(null) }
-    val windows = remember(adapter) { EduBrowserWindows() }
-    var webViewGeneration by remember(adapter) { mutableIntStateOf(0) }
-    var rendererRestoreUrl by remember(adapter) { mutableStateOf<String?>(null) }
     var webTopEdgeColor by remember(adapter) { mutableStateOf<ComposeColor?>(null) }
     val webTopThemeColor = animateColorAsState(
         targetValue = webTopEdgeColor ?: MaterialTheme.colorScheme.background,
@@ -246,7 +238,7 @@ private fun EduImportBrowserScreen(
             emptyList()
         }
     }
-    val visibleWebView = rememberUpdatedState(popupWebView ?: webView)
+    val visibleWebView = rememberUpdatedState(windows.visible)
     val sampleHeightPx = with(LocalDensity.current) { 48.dp.roundToPx() }
     val topEdgeSampler = remember(adapter, sampleHeightPx) {
         WebTopEdgeSampler(sampleHeightPx, { visibleWebView.value }) {
@@ -281,19 +273,14 @@ private fun EduImportBrowserScreen(
             onMessage("请输入教务系统网址")
             return
         }
-        val target = popupWebView ?: webView
+        val target = windows.visible
         windows[target]?.clearLog()
         onUrlChange(normalizedUrl)
         loginEntryUrl = normalizedUrl
         windows[target]?.compat?.loadInitialUrl(normalizedUrl) ?: target?.loadUrl(normalizedUrl)
     }
 
-    val primaryWebView by rememberUpdatedState(webView)
-    fun currentImportPage(): EduImportPage? {
-        val target = popupWebView ?: primaryWebView ?: return null
-        val window = windows[target] ?: return null
-        return EduImportPage(target, window, originalDocumentVersion, target.url.orEmpty())
-    }
+    fun currentImportPage() = windows.currentPage()
 
     fun pageStillCurrent(page: EduImportPage): Boolean {
         if (page == currentImportPage()) return true
@@ -326,8 +313,8 @@ private fun EduImportBrowserScreen(
     fun startAiImport(page: EduImportPage) {
         if (!pageStillCurrent(page) || bridge.running.value || aiParsing) return
         aiParsing = true
-        page.startAiImport(context, state, bridge, loginEntryUrl, { originalDocumentVersion },
-            stillVisible = { page.target === (popupWebView ?: primaryWebView) && windows[page.target] === page.window },
+        page.startAiImport(context, state, bridge, loginEntryUrl, { windows.documentVersion },
+            stillVisible = { windows.isVisible(page.target, page.window) },
             onMessage = onMessage)
     }
 
@@ -368,9 +355,8 @@ private fun EduImportBrowserScreen(
     }
 
     fun closePopupWebView() {
-        popupWebView?.let { windows.release(it) }
-        popupWebView = null
-        webView?.let { primary ->
+        windows.popup?.let { windows.release(it) }
+        windows.primary?.let { primary ->
             bridge.bindWebView(primary)
             addressText = primary.url.orEmpty().ifBlank { currentUrl }
             onUrlChange(addressText)
@@ -500,13 +486,13 @@ private fun EduImportBrowserScreen(
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    if (windows[view] !== window) return
                     mainFrameFailed = false
                     Log.i("EduNav", "start ${eduWebLogUrl(url)}")
                     compatDelegate.onPageStarted()
                     if (view != null && aiParsing) window.recordPageStart()
-                    val visiblePage = if (isPopup) popupWebView === view else popupWebView == null
+                    val visiblePage = windows.pageStarted(view, window)
                     if (visiblePage) {
-                        originalDocumentVersion += 1
                         if (!url.isNullOrBlank() && normalizeEduUrl(url).isNotBlank()) {
                             addressText = url
                             onUrlChange(url)
@@ -525,6 +511,7 @@ private fun EduImportBrowserScreen(
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    if (windows[view] !== window) return
                     val authErrTitle = !EduLoginHistoryStore.shouldRememberPage(url.orEmpty(), view?.title)
                     Log.i(
                         "EduNav",
@@ -532,7 +519,7 @@ private fun EduImportBrowserScreen(
                     )
                     compatDelegate.onPageFinished(url)
                     scheduleWebTopEdgeSample()
-                    val visiblePage = if (isPopup) popupWebView === view else popupWebView == null
+                    val visiblePage = windows.isVisible(view, window)
                     if (visiblePage) updateNavigationState(view)
                     val pageUri = runCatching { Uri.parse(url) }.getOrNull()
                     if (
@@ -563,12 +550,12 @@ private fun EduImportBrowserScreen(
 
                 override fun onPageCommitVisible(view: WebView?, url: String?) {
                     super.onPageCommitVisible(view, url)
-                    scheduleWebTopEdgeSample()
+                    if (windows.isVisible(view, window)) scheduleWebTopEdgeSample()
                 }
 
                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                     super.doUpdateVisitedHistory(view, url, isReload)
-                    val visiblePage = if (isPopup) popupWebView === view else popupWebView == null
+                    val visiblePage = windows.isVisible(view, window)
                     // Token-based portals can leave their login route without reloading the document.
                     if (visiblePage && view?.progress == 100) {
                         currentPrimaryAction?.onPageFinished?.invoke(view, url)
@@ -615,6 +602,7 @@ private fun EduImportBrowserScreen(
                     error: WebResourceError?
                 ) {
                     super.onReceivedError(view, request, error)
+                    if (!windows.isVisible(view, window)) return
                     if (request?.isForMainFrame == true) {
                         mainFrameFailed = true
                         onMessage("页面加载失败：${error?.description ?: "网络连接异常"}")
@@ -627,6 +615,7 @@ private fun EduImportBrowserScreen(
                     errorResponse: WebResourceResponse?
                 ) {
                     super.onReceivedHttpError(view, request, errorResponse)
+                    if (windows[view] !== window) return
                     if (request != null && errorResponse != null) {
                         compatDelegate.onHttpError(request, errorResponse.statusCode)
                     }
@@ -678,25 +667,11 @@ private fun EduImportBrowserScreen(
                     view: WebView?,
                     detail: RenderProcessGoneDetail?
                 ): Boolean {
-                    if (view != null && windows[view] == null) return true
-                    originalDocumentVersion += 1
+                    if (!windows.rendererGone(view, window, displayedUrl, loginEntryUrl)) return true
                     bridge.finishExecution()
-                    val currentWebUrl = view?.url?.takeIf { it.isNotBlank() }
-                    val restoreUrl = if (currentWebUrl != null && !eduWebHasOneTimeToken(currentWebUrl)) {
-                        currentWebUrl
-                    } else {
-                        loginEntryUrl.takeIf { it.isNotBlank() && !eduWebHasOneTimeToken(it) }
-                            ?: addressText.takeIf { it.isNotBlank() && !eduWebHasOneTimeToken(it) }
-                            ?: currentUrl
-                    }
-                    view?.let { windows.release(it, rendererGone = true) }
-                    popupWebView?.let { windows.release(it, rendererGone = true) }
-                    popupWebView = null
-                    if (isPopup) webView?.let { windows.release(it, rendererGone = true) }
-                    onWebView(null)
                     bridge.bindWebView(null)
-                    rendererRestoreUrl = restoreUrl
-                    webViewGeneration += 1
+                    updateNavigationState(null)
+                    if (windows.restoreUrl.isNullOrBlank()) addressText = ""
                     onMessage(
                         if (detail?.didCrash() == true) "网页渲染器异常，已恢复当前页面"
                         else "网页渲染器已被系统回收，正在恢复"
@@ -722,20 +697,19 @@ private fun EduImportBrowserScreen(
                     isUserGesture: Boolean,
                     resultMsg: Message?
                 ): Boolean {
-                    if (isPopup) return false
+                    if (isPopup || windows[view] !== window) return false
                     val message = resultMsg ?: return false
                     val transport = message.obj as? WebView.WebViewTransport ?: return false
                     closePopupWebView()
                     val child = WebView(context)
                     configureEduWebView(child, isPopup = true)
-                    popupWebView = child
                     transport.webView = child
                     message.sendToTarget()
                     return true
                 }
 
                 override fun onCloseWindow(window: WebView?) {
-                    if (window === popupWebView) closePopupWebView()
+                    if (window != null && window === windows.popup) closePopupWebView()
                 }
             }
             enableSleepDownDownloads(cookies)
@@ -745,15 +719,14 @@ private fun EduImportBrowserScreen(
     fun createEduWebView(context: Context): WebView {
         return WebView(context).apply {
             configureEduWebView(this, isPopup = false)
-            onWebView(this)
             bridge.bindWebView(this)
             updateNavigationState(this)
-            val initialUrl = rendererRestoreUrl ?: normalizedUrl
+            val initialUrl = windows.restoreUrl ?: normalizedUrl
             if (initialUrl.isNotBlank()) windows[this]?.compat?.loadInitialUrl(initialUrl)
         }
     }
 
-    BackHandler(enabled = popupWebView != null) {
+    BackHandler(enabled = windows.popup != null) {
         closePopupWebView()
     }
     DisposableEffect(windows) {
@@ -823,7 +796,7 @@ private fun EduImportBrowserScreen(
                     drawRect(webTopThemeColor.value)
                 }
             )
-            key(windows, webViewGeneration) {
+            key(windows, windows.generation) {
                 AndroidView(
                     modifier = Modifier
                         .fillMaxSize()
@@ -837,15 +810,13 @@ private fun EduImportBrowserScreen(
                     update = {},
                     onRelease = { host ->
                         val released = host.browser
+                        val wasPrimary = released === windows.primary
                         windows.release(released)
-                        if (released === webView) {
-                            onWebView(null)
-                            bridge.bindWebView(null)
-                        }
+                        if (wasPrimary) bridge.bindWebView(null)
                     }
                 )
             }
-            popupWebView?.let { popup ->
+            windows.popup?.let { popup ->
                 key(popup) {
                     AndroidView(
                         modifier = Modifier
@@ -859,7 +830,6 @@ private fun EduImportBrowserScreen(
                         onRelease = { host ->
                             val released = host.browser
                             windows.release(released)
-                            if (released === popupWebView) popupWebView = null
                         }
                     )
                 }
@@ -891,12 +861,12 @@ private fun EduImportBrowserScreen(
                 canGoBack = canGoBack,
                 canGoForward = canGoForward,
                 onBack = {
-                    val target = popupWebView ?: webView
+                    val target = windows.visible
                     target?.goBack()
                     updateNavigationState(target)
                 },
                 onForward = {
-                    val target = popupWebView ?: webView
+                    val target = windows.visible
                     target?.goForward()
                     updateNavigationState(target)
                 },
@@ -905,7 +875,7 @@ private fun EduImportBrowserScreen(
                 primaryActionEnabled = !primaryActionRunning && primaryAction?.enabled != false,
                 onPrimaryAction = primaryAction?.let { action ->
                     {
-                        val target = popupWebView ?: webView
+                        val target = windows.visible
                         if (target != null && !primaryActionRunning && action.enabled) {
                             primaryActionRunning = true
                             onMessage(action.progressMessage)
@@ -935,7 +905,7 @@ private fun EduImportBrowserScreen(
                 },
                 desktopMode = desktopMode,
                 onRefresh = {
-                    (popupWebView ?: webView)?.reload()
+                    (windows.visible)?.reload()
                     onMessage("已刷新页面")
                 },
                 onToggleDesktopMode = {
@@ -946,7 +916,7 @@ private fun EduImportBrowserScreen(
                 historyExpanded = dockHistoryExpanded,
                 onHistoryExpandedChange = { dockHistoryExpanded = it },
                 onHistorySelected = { entry ->
-                    val target = popupWebView ?: webView
+                    val target = windows.visible
                     windows[target]?.clearLog()
                     loginEntryUrl = entry.url
                     addressText = entry.url
