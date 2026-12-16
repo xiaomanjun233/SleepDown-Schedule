@@ -131,7 +131,7 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
                 val delta = event["delta"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 outputText.append(delta)
                 val progressText = progressTextByItem.getOrPut(itemKey(event)) { StringBuilder() }.append(delta)
-                activity = AiImportActivity("正在生成结果", AiImportActivitySource.STATUS)
+                activity = importTextActivity(progressText)
                 progressReports = progressTracker.newlyCompleted(progressText)
                 progressReports.lastOrNull()?.let { report ->
                     activity = AiImportActivity(report, AiImportActivitySource.MODEL_PROGRESS)

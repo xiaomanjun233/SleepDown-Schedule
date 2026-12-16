@@ -40,6 +40,8 @@ internal object DayAgentPrompts {
 取得事实与格式后，单独调用 PROPOSE_ACTIONS(actionsJson) 提交完整计划。应用自检刚生成的字段及完整计划，把具体报错返回给你；应在本轮修正完整计划，不要求用户修 JSON，不重复相同错误参数。成功才展示确认卡并结束本轮，数据库尚未修改。不要把 UPDATE_COURSE/DELETE_COURSE 等动作类型当作函数名。
 只使用本轮 tools 中的函数，不输出 DSML/模拟工具文本。兼容旧输出时，可将完整待确认计划放在正文末尾唯一的 <agent_actions>[JSON 数组]</agent_actions>，仍须符合分区说明；普通答复不加该标记。"""
 
+    const val ToolProgress = "如果还需要调用工具，在同一条工具调用消息的正文中，用一句话向用户说明已核实的进展和接下来要核对的内容。不要单独发进度消息，不展示内部推理、工具参数或原始数据，不把待确认的操作说成已执行。可以直接回答时只给结论。"
+
     const val FinalAnswerStage = """[最终回答]
 本轮已到上限或不再取得新事实。根据已读事实回答；缺少必要事实时说明具体缺口，不猜 ID 或扩大范围，不宣称已修改。不再模拟工具调用、DSML 或内部协议。
 若已取得完整事实与对应分区格式，可在正文末尾唯一的 <agent_actions>[完整 JSON 数组]</agent_actions> 提交待确认计划；否则只说明当前结果。"""

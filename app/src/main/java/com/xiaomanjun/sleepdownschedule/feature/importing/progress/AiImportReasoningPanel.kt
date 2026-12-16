@@ -25,12 +25,16 @@ internal fun AiImportReasoningPanel(taskId: String, reports: List<AiImportReport
     val activity = live.activity
     // A previous round's last fragment must not cover a new tool or another thinking pass.
     if (activity?.source == AiImportActivitySource.STATUS && activity.text.isNotBlank()) {
-        if (activity.text != reports.lastOrNull()?.text) {
+        val last = reports.lastOrNull()
+        if (last?.kind != AiImportReportKind.EXECUTION ||
+            (last.text != activity.text && !last.text.startsWith("${activity.text} · "))) {
             AgentRunStatusRow(aiImportStepStatus(activity.text), LocalAiImportTextColors.current.primary,
                 shimmer = true, appearance = aiImportTraceAppearance())
         }
         return
     }
+    // MODEL_PROGRESS is committed synchronously before the coalesced activity arrives.
+    if (activity?.source == AiImportActivitySource.MODEL_PROGRESS) return
     val text = remember(live.text, activity, reports) {
         remainingAiImportPublicText(live.text.ifBlank { activity?.text.orEmpty() }, reports)
     }

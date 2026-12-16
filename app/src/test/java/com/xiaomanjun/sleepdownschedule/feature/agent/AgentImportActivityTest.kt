@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import java.util.concurrent.CancellationException
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
@@ -12,6 +13,19 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySou
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
 
 class AgentImportActivityTest {
+    @Test fun toolCompletionsAreNamedOnceAndSteeringIsNotATool() {
+        val interaction = AiImportInteraction("")
+        val steps = mutableListOf<String>()
+        interaction.onExecutionStep = steps::add
+        val tool = AgentRunStatus(AgentRunStatusIcon.SCHEDULE, "读取导入草稿", phase = AgentItemPhase.RUNNING)
+        reportAgentImportStatus(interaction, tool)
+        reportAgentImportStatus(interaction, tool.copy(phase = AgentItemPhase.RETRIEVED, elapsedMillis = 0))
+        reportAgentImportStatus(interaction, AgentRunStatus(AgentRunStatusIcon.THINKING,
+            "已收到补充要求", phase = AgentItemPhase.DONE))
+        assertEquals(listOf("工具调用 · 读取导入草稿 · 已复用", "已收到补充要求"), steps)
+        interaction.markCancelled()
+    }
+
     @Test fun rapidSemanticEventsAreRetainedWhileTheirIndependentTickerCoalesces() {
         var now = 0L
         val steps = mutableListOf<String>()

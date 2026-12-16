@@ -52,7 +52,7 @@ internal class ChatCompletionSseAccumulator {
             runCatching { com.xiaomanjun.sleepdownschedule.core.ai.agentTextFromJson(delta["content"]) }
                 .getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                     content.append(it)
-                    activity = AiImportActivity("正在生成结果", AiImportActivitySource.STATUS)
+                    activity = importTextActivity(content)
                     progressReports = progressTracker.newlyCompleted(content)
                     progressReports.lastOrNull()?.let { report ->
                         activity = AiImportActivity(report, AiImportActivitySource.MODEL_PROGRESS)

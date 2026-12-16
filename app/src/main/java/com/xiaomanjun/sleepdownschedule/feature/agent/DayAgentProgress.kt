@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -80,11 +78,10 @@ internal fun LazyListScope.dayAgentWork(
                 }
             }
         } else {
-            val tool = status.phase == AgentItemPhase.RUNNING || status.elapsedMillis != null
             val active = index == statuses.lastIndex &&
                 (status.phase == AgentItemPhase.WORKING || status.phase == AgentItemPhase.RUNNING)
             AgentRunStatusRow(
-                if (tool) status.copy(text = "工具调用 · ${status.text}") else status,
+                status.withToolLabel(),
                 foreground, shimmer = active
             )
         }

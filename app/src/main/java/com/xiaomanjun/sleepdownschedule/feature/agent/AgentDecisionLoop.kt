@@ -27,7 +27,8 @@ internal class AgentDecisionLoop(
     val excludedTools: Set<AgentToolName> get() = completed
 
     val instruction: String get() {
-        val stage = if (importWorkspace) ImportDraftTaskStage else DayAgentPrompts.TaskStage
+        val task = if (importWorkspace) ImportDraftTaskStage else DayAgentPrompts.TaskStage
+        val stage = if (evidence.isEmpty()) task else task + "\n" + DayAgentPrompts.ToolProgress
         if (!outputRetry) return stage
         return stage + "\n\n" + if (importWorkspace) {
             "上一轮没有完整正文。继续用导入工具核对并修改草稿，或总结已校验的阶段。不要输出应用操作计划。"
