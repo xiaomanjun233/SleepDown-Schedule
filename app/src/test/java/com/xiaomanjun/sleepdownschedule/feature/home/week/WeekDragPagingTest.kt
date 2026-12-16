@@ -67,6 +67,53 @@ class WeekDragPagingTest {
         } finally { scope.cancel() }
     }
 
+    @Test fun releaseVelocityCannotShiftThePreviewIntoAnotherCell() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + BroadcastFrameClock())
+        try {
+            val controller = WeekEditOverlayController(scope, ScrollState(0))
+            val grid = request().copy(rowTopsPx = listOf(0f, 140f, 280f))
+            controller.start(grid)
+            controller.drag(Offset(149f, 209f), 1000f, 40f, 4f)
+            val preview = grid.moveTarget(controller.offsetX, controller.gridOffsetY)
+            assertEquals(2, preview.weekday)
+            assertEquals(listOf(2), preview.periods)
+            var saved: CourseEntity? = null
+            assertTrue(controller.finishMove(Velocity(2000f, 2000f), onUpdateCourseSingleWeek = { _, next, _ ->
+                saved = next
+            }))
+            assertEquals(preview.weekday, saved?.weekday)
+            assertEquals(preview.periods, saved?.periods)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun resizeFollowsContinuousPixelsAndClampsToActualRowTops() {
+        val grid = request(WeekEditOverlayMode.Resize).copy(
+            periodRowHeightPx = 50f, rowTopsPx = listOf(0f, 50f, 130f)
+        )
+        val first = grid.resizedHeight(96f, 10f, 4f)
+        assertEquals(101.2f, first, 0.001f)
+        assertEquals(99.12f, grid.resizedHeight(first, -4f, 4f), 0.001f)
+        assertEquals(46f, grid.resizedHeight(first, -500f, 4f), 0.001f)
+        assertEquals(176f, grid.resizedHeight(first, 500f, 4f), 0.001f)
+        assertEquals(listOf(1, 2), grid.resizeTarget(139.9f).periods)
+        assertEquals(listOf(1, 2, 3), grid.resizeTarget(140.1f).periods)
+    }
+
+    @Test fun resizeCommitsThePreviewEvenWithAGapBeforeTheLastRow() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + BroadcastFrameClock())
+        try {
+            val controller = WeekEditOverlayController(scope, ScrollState(0))
+            val grid = request(WeekEditOverlayMode.Resize).copy(rowTopsPx = listOf(0f, 130f, 300f))
+            controller.start(grid)
+            controller.drag(Offset(0f, 320f), 1000f, 40f, 4f)
+            val preview = grid.resizeTarget(controller.height)
+            assertEquals(listOf(1, 2), preview.periods)
+            var saved: CourseEntity? = null
+            controller.finishResize(Velocity(0f, 2000f), 4f) { _, next, _ -> saved = next }
+            assertEquals(preview.periods, saved?.periods)
+        } finally { scope.cancel() }
+    }
+
     @Test fun onlyEdgesPageAndSemesterBoundariesStopPaging() {
         assertEquals(-1, weekDragEdgeDirection(85f, 80f, 780f, 28f, 3, 20))
         assertEquals(1, weekDragEdgeDirection(775f, 80f, 780f, 28f, 3, 20))

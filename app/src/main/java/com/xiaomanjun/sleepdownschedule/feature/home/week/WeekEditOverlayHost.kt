@@ -98,22 +98,14 @@ internal fun WeekEditOverlayHost(
     val nativeCourse = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode.current?.enabled == true
     val cardCoordinates = remember(req) { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val cardGlowDiameterDp = with(density) { (cardGlowRadiusPx * 2f).toDp() }
-    val target by remember(req, motion) { derivedStateOf { when (req.mode) {
-        WeekEditOverlayMode.Move -> weekCourseEditTarget(
-            periodIndexes = req.periodIndexes,
-            weekday = req.weekdayAfterMove(motion.offsetX),
-            startPeriod = req.startPeriodAfterMove(motion.gridOffsetY),
-            span = req.currentSpan,
-            weekdayCount = req.weekdayCount
-        )
-        WeekEditOverlayMode.Resize -> weekCourseEditTarget(
-            periodIndexes = req.periodIndexes,
-            weekday = req.dayIndex,
-            startPeriod = req.periodIndex,
-            span = req.spanForHeight(motion.height),
-            weekdayCount = req.weekdayCount
-        )
-    } } }
+    val target by remember(req, motion) {
+        derivedStateOf {
+            when (req.mode) {
+                WeekEditOverlayMode.Move -> req.moveTarget(motion.offsetX, motion.gridOffsetY)
+                WeekEditOverlayMode.Resize -> req.resizeTarget(motion.height)
+            }
+        }
+    }
     val invalidTarget = !target.valid
     val previewLeft = req.sourceBounds.left - host.left + req.columnDeltaTo(target.weekday) * req.gridColumnWidthPx
     val previewTop = req.sourceBounds.top - host.top +
