@@ -55,6 +55,19 @@ data class AiEduImportProgress(
     val activityReports: List<AiImportReport> = emptyList()
 )
 
+/** A pause ends the current turn but still awaits user input. Confirmation belongs to a live task. */
+internal enum class AiImportPhase(val active: Boolean = false) {
+    RUNNING(true), CONFIRMING(true), WAITING_FOR_INPUT, COMPLETED, FAILED
+}
+
+internal val AiEduImportProgress.phase: AiImportPhase get() = when {
+    awaitingUserInput -> AiImportPhase.WAITING_FOR_INPUT
+    error != null -> AiImportPhase.FAILED
+    finished -> AiImportPhase.COMPLETED
+    awaitingConfirmation -> AiImportPhase.CONFIRMING
+    else -> AiImportPhase.RUNNING
+}
+
 data class AiEduImportConversationTurn(
     val userPrompt: String,
     val reasoningOutput: String = "",
@@ -233,7 +246,7 @@ object AiEduImportProgressSession {
     internal val liveReasoning: StateFlow<AiImportLiveReasoning> = _liveReasoning.asStateFlow()
 
     internal fun beginReasoning(taskId: String): (String) -> Unit = synchronized(lock) {
-        if (_progress.value?.let { it.taskId == taskId && !it.finished } != true) {
+        if (activeProgressLocked(taskId) == null) {
             return@synchronized { _: String -> }
         }
         val generation = ++reasoningGeneration
@@ -243,7 +256,7 @@ object AiEduImportProgressSession {
         return@synchronized { text: String ->
             synchronized(lock) {
                 val current = _progress.value
-                if (generation == reasoningGeneration && current?.taskId == taskId && !current.finished) {
+                if (generation == reasoningGeneration && current?.taskId == taskId && current.phase.active) {
                     _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, text = text,
                         waitPhase = AiImportWaitPhase.MODEL_OUTPUT, activityAtNanos = System.nanoTime())
                 }
@@ -252,27 +265,27 @@ object AiEduImportProgressSession {
     }
     internal fun updateStream(taskId: String, nativeReasoning: Boolean, output: String,
                               nowNanos: Long = System.nanoTime()) = synchronized(lock) {
-        if (_progress.value?.let { it.taskId == taskId && !it.finished } == true) {
+        if (activeProgressLocked(taskId) != null) {
             _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, nativeReasoning = nativeReasoning,
                 courses = completeStreamingCourses(output), waitPhase = AiImportWaitPhase.MODEL_OUTPUT,
                 activityAtNanos = nowNanos)
         }
     }
     internal fun updateActivity(taskId: String, activity: AiImportActivity) = synchronized(lock) {
-        if (_progress.value?.let { it.taskId == taskId && !it.finished && !it.awaitingUserInput } == true) {
+        if (activeProgressLocked(taskId) != null) {
             // Presentation can be coalesced/delayed. It must not rewind the actual transport/tool clock.
             _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, activity = activity)
         }
     }
 
     internal fun updateUsage(taskId: String, usage: com.xiaomanjun.sleepdownschedule.core.ai.AiRequestUsage) = synchronized(lock) {
-        if (_progress.value?.let { it.taskId == taskId && !it.finished } == true) {
+        if (activeProgressLocked(taskId) != null) {
             _liveReasoning.value = _liveReasoning.value.copy(usage = _liveReasoning.value.usage.plus(usage))
         }
     }
     internal fun updateWaitPhase(taskId: String, phase: AiImportWaitPhase,
                                  nowNanos: Long = System.nanoTime()) = synchronized(lock) {
-        if (_progress.value?.let { it.taskId == taskId && !it.finished && !it.awaitingUserInput } == true) {
+        if (activeProgressLocked(taskId) != null) {
             _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, waitPhase = phase,
                 activityAtNanos = nowNanos)
         }
@@ -360,7 +373,7 @@ object AiEduImportProgressSession {
     }
 
     private fun activeProgressLocked(taskId: String): AiEduImportProgress? =
-        _progress.value?.takeIf { it.taskId == taskId && !it.finished && !it.awaitingUserInput }
+        _progress.value?.takeIf { it.taskId == taskId && it.phase.active }
 
     /** Closing a turn and accepting the last message must be mutually exclusive. */
     internal fun acceptActiveInput(taskId: String, submit: () -> Boolean): Boolean = synchronized(lock) {
@@ -399,7 +412,7 @@ object AiEduImportProgressSession {
     internal fun withCompletedTurn(completed: AiEduImportProgress, action: () -> Unit): Boolean = synchronized(lock) {
         val current = _progress.value ?: return@synchronized false
         if (current.taskId != completed.taskId || current.checkpointGeneration != completed.checkpointGeneration ||
-            !current.finished || current.awaitingUserInput || current.error != null) return@synchronized false
+            current.phase != AiImportPhase.COMPLETED) return@synchronized false
         action()
         true
     }

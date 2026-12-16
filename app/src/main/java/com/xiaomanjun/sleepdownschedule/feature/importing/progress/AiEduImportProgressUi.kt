@@ -98,6 +98,8 @@ import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionB
 import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
 import com.xiaomanjun.sleepdownschedule.feature.conversation.scrollToConversationEnd
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportPhase
+import com.xiaomanjun.sleepdownschedule.feature.importing.phase
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduScriptUploader
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryEntry
@@ -265,10 +267,10 @@ internal fun AiEduImportConversationPane(
         AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)
     }
     val scriptForCurrentPreview = verifiedScript?.takeIf {
-        ownsLiveTask && it.proposal.taskId == current.taskId && current.finished && !current.awaitingUserInput && current.error == null
+        ownsLiveTask && it.proposal.taskId == current.taskId && current.phase == AiImportPhase.COMPLETED
     }
     val scriptSaveState = scriptForCurrentPreview?.submission?.state?.collectAsStateWithLifecycle()?.value
-    val showLiveStatus = ownsLiveTask && !current.finished && current.error == null && !current.awaitingConfirmation && !current.awaitingUserInput && current.taskId.isNotBlank()
+    val showLiveStatus = ownsLiveTask && current.phase == AiImportPhase.RUNNING && current.taskId.isNotBlank()
     val reportGroups = remember(current.activityReports) { groupAiImportReports(current.activityReports) }
     val selectedWorkspaceDraft = remember(current.checkpoints, current.selectedCheckpointId, current.taskId, config) {
         current.checkpoints.firstOrNull { it.id == current.selectedCheckpointId && it.taskId == current.taskId }
@@ -709,7 +711,7 @@ internal fun AiEduImportConversationPane(
                         }
                     }
                 }
-                if (current.finished && !current.awaitingUserInput && current.error == null && latestDraft == null &&
+                if (current.phase == AiImportPhase.COMPLETED && latestDraft == null &&
                     current.assistantMessage.isBlank() && current.liveSummary.isNotBlank()) item(key = "recovery-notice") {
                     Text(current.liveSummary, color = LocalAiImportTextColors.current.secondary, style = AiImportTextStyles.Progress)
                 }
@@ -801,7 +803,7 @@ internal fun AiEduImportConversationPane(
                     })
                 AiEduConversationComposer(
                     value = conversationInput,
-                    sending = conversationSending || (!current.finished && !current.awaitingConfirmation),
+                    sending = conversationSending || current.phase == AiImportPhase.RUNNING,
                     canInterrupt = ownsLiveTask && AiImportTaskManager.canInterrupt(current.taskId),
                     awaitingUserInput = current.awaitingUserInput,
                     onStop = { AiImportTaskManager.pauseImport(context, current.taskId) },

@@ -181,7 +181,7 @@ object AiImportTaskManager {
         val task = restartableImport?.takeIf { it.taskId == taskId } ?: return false
         val current = AiEduImportProgressSession.progress.value?.takeIf { it.taskId == taskId }
             ?: return false
-        if (current.finished) return current.awaitingUserInput
+        if (!current.phase.active) return current.phase == AiImportPhase.WAITING_FOR_INPUT
         val paused = update(taskId) { it.copy(
             finished = true, awaitingUserInput = true, error = null,
             reasoningOutput = AiEduImportProgressSession.liveReasoning.value.text,
