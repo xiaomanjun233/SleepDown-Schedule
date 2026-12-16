@@ -118,6 +118,15 @@ class AiImportStreamActivityTest {
         assertEquals(texts, collected)
     }
 
+    @Test fun absentPreviewSkipsMaterializationButCancellationStillWins() {
+        val interaction = AiImportInteraction("")
+        interaction.publishStream(false) { error("no preview consumer") }
+        interaction.markCancelled()
+        assertThrows(CancellationException::class.java) {
+            interaction.publishStream(false, force = true) { error("cancelled") }
+        }
+    }
+
     @Test fun finalForcedReceiptsPrecedeTerminalLocalPhaseForBothProtocols() {
         val chat = ChatCompletionSseAccumulator().apply {
             consume("""{"choices":[{"delta":{"content":"final"},"finish_reason":"stop"}]}""")
@@ -132,7 +141,7 @@ class AiImportStreamActivityTest {
             interaction.onTransportPhase = { events += it.name }
             val returned = finishAiImportStream(response, publishFinal = {
                 events += "reasoning"
-                interaction.publishStream(false, "final", force = true)
+                interaction.publishStream(false, force = true) { "final" }
             }, onEnd = { interaction.onTransportPhase?.invoke(AiImportHttpPhase.STREAM_END) })
             assertEquals(response, returned)
             assertEquals(listOf("reasoning", "receipt", "STREAM_END"), events)
@@ -147,7 +156,7 @@ class AiImportStreamActivityTest {
         interaction.markCancelled()
         assertTrue(runCatching {
             finishAiImportStream("final", publishFinal = {
-                interaction.publishStream(false, "final", force = true)
+                interaction.publishStream(false, force = true) { "final" }
             }, onEnd = { events += "STREAM_END" })
         }.exceptionOrNull() is CancellationException)
         assertTrue(events.isEmpty())

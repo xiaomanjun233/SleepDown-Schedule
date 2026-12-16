@@ -272,12 +272,12 @@ private fun postChatCompletionStreaming(
                 }
                 accumulator.consume(payload)
                 accumulator.activities.forEach { requestContext.interaction?.publishActivity(it) }
-                reasoningPublisher.publish(accumulator.displayReasoning)
-                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty(), accumulator.courseOutput)
+                reasoningPublisher.publish { accumulator.displayReasoning }
+                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty()) { accumulator.courseOutput }
             }
             finishAiImportStream(accumulator.toCompletionJson(), publishFinal = {
-                reasoningPublisher.publish(accumulator.displayReasoning, force = true)
-                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty(), accumulator.courseOutput, force = true)
+                reasoningPublisher.publish(force = true) { accumulator.displayReasoning }
+                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty(), force = true) { accumulator.courseOutput }
             }, onEnd = { trace.mark(AiImportHttpPhase.STREAM_END) })
         }
     } catch (throwable: Throwable) {
@@ -344,11 +344,14 @@ private fun postResponsesStreaming(
                 if (firstEvent) { firstEvent = false; trace.mark(AiImportHttpPhase.FIRST_EVENT) }
                 activityAccumulator.consume(payload)
                 activityAccumulator.activities.forEach { requestContext.interaction?.publishActivity(it) }
-                reasoningPublisher.publish(activityAccumulator.displayReasoning)
-                requestContext.interaction?.publishStream(activityAccumulator.reasoning.isNotEmpty(), activityAccumulator.courseOutput)
+                reasoningPublisher.publish { activityAccumulator.displayReasoning }
+                requestContext.interaction?.publishStream(activityAccumulator.reasoning.isNotEmpty()) { activityAccumulator.courseOutput }
             }
             finishAiImportStream(response, publishFinal = {
                 publishNonStreamingImportActivity(response, AiEndpointStyle.RESPONSES, requestContext)
+                requestContext.interaction?.publishStream(activityAccumulator.reasoning.isNotEmpty(), force = true) {
+                    activityAccumulator.courseOutput
+                }
             }, onEnd = { trace.mark(AiImportHttpPhase.STREAM_END) })
         } else if (!connection.contentType.orEmpty().contains("text/event-stream", ignoreCase = true)) {
             trace.mark(AiImportHttpPhase.BODY_READ_START)
@@ -369,13 +372,13 @@ private fun postResponsesStreaming(
                 }
                 accumulator.consume(payload)
                 accumulator.activities.forEach { requestContext.interaction?.publishActivity(it) }
-                reasoningPublisher.publish(accumulator.displayReasoning)
-                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty(), accumulator.courseOutput)
+                reasoningPublisher.publish { accumulator.displayReasoning }
+                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty()) { accumulator.courseOutput }
             }
             if (authType == AiAuthType.ChatGptOAuth) ChatGptInferenceSessions.checkActive(connection)
             finishAiImportStream(accumulator.toResponseJson(), publishFinal = {
-                reasoningPublisher.publish(accumulator.displayReasoning, force = true)
-                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty(), accumulator.courseOutput, force = true)
+                reasoningPublisher.publish(force = true) { accumulator.displayReasoning }
+                requestContext.interaction?.publishStream(accumulator.reasoning.isNotEmpty(), force = true) { accumulator.courseOutput }
             }, onEnd = { trace.mark(AiImportHttpPhase.STREAM_END) })
         }
     } catch (throwable: Throwable) {
@@ -433,12 +436,14 @@ internal class AiReasoningStreamPublisher(
     private var lastPublishedAt: Long? = null
     private var lastText = ""
 
-    fun publish(reasoning: CharSequence, force: Boolean = false) {
-        if (onUpdate == null || reasoning.isEmpty()) return
-        val text = reasoning.takeLast(4_000).toString()
-        if (text == lastText) return
+    fun publish(reasoning: CharSequence, force: Boolean = false) = publish(force) { reasoning }
+
+    inline fun publish(force: Boolean = false, snapshot: () -> CharSequence) {
+        if (onUpdate == null) return
         val now = nanoTime()
         if (!force && lastPublishedAt?.let { now - it < 100_000_000L } == true) return
+        val text = snapshot().takeLast(4_000).toString()
+        if (text.isEmpty() || text == lastText) return
         lastPublishedAt = now
         lastText = text
         onUpdate(text)

@@ -30,6 +30,18 @@ class AiLiveReasoningTest {
         assertEquals(5_009, stream.reasoning.length)
     }
 
+    @Test fun skippedFramesDoNotBuildSnapshotsAndTheFinalUpdateIsAlwaysDelivered() {
+        val updates = mutableListOf<String>()
+        val publisher = AiReasoningStreamPublisher(updates::add) { 0L }
+        var snapshots = 0
+        repeat(100) { index ->
+            publisher.publish { snapshots++; "片段$index" }
+        }
+        publisher.publish(force = true) { snapshots++; "完成" }
+        assertEquals(2, snapshots)
+        assertEquals(listOf("片段0", "完成"), updates)
+    }
+
     @Test fun responsesReasoningDeltasReachTheSameReadingWindow() {
         val stream = ResponsesSseAccumulator()
         stream.consume("""{"type":"response.reasoning_summary_text.delta","delta":"检查节次"}""")

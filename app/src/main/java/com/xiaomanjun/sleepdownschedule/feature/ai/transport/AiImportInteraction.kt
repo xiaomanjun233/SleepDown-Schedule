@@ -76,7 +76,7 @@ class AiImportInteraction(val instruction: String) {
     @Synchronized
     internal fun publishActivity(activity: AiImportActivity?) {
         checkActive()
-        activity ?: return
+        if (activity == null || (onActivity == null && onProgressReport == null)) return
         val visible = if (activity.source != AiImportActivitySource.STATUS) {
             activity.copy(text = importPublicProgressText(activity.text) ?: return)
         } else activity
@@ -90,7 +90,7 @@ class AiImportInteraction(val instruction: String) {
             visible
         } else visible
         checkActive()
-        activityPublisher.publish(bounded)
+        if (onActivity != null) activityPublisher.publish(bounded)
     }
 
     /** Semantic execution events must survive bursts; only the independent live ticker coalesces. */
@@ -98,15 +98,19 @@ class AiImportInteraction(val instruction: String) {
         checkActive()
         importActivityText(text).takeIf(String::isNotBlank)?.let { onExecutionStep?.invoke(it) }
     }
-    private var lastStreamAt = 0L
-    internal fun publishStream(nativeReasoning: Boolean, output: String, force: Boolean = false) {
+
+    private var lastStreamAt: Long? = null
+
+    /** Build a snapshot only when a preview actually consumes it, including the final flush. */
+    internal inline fun publishStream(nativeReasoning: Boolean, force: Boolean = false, output: () -> String) {
         checkActive()
+        val receive = onStream ?: return
         val now = System.nanoTime()
-        if (force || now - lastStreamAt >= 100_000_000L) {
-            lastStreamAt = now
-            onStream?.invoke(nativeReasoning, output)
-        }
+        if (!force && lastStreamAt?.let { now - it < 100_000_000L } == true) return
+        lastStreamAt = now
+        receive(nativeReasoning, output())
     }
+
     @Volatile private var cancelled = false
     @Volatile private var connection: HttpURLConnection? = null
 

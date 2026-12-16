@@ -318,7 +318,7 @@ internal class OpenAiResponsesAgentRunner(
             val answer = if (receivedEvent) result.finish() else turn.content
                 .takeIf(String::isNotBlank)?.also(onDelta) ?: throw MissingAgentBodyException()
             return finishAiImportStream(answer, publishFinal = {
-                interaction?.publishStream(false, answer, force = true)
+                interaction?.publishStream(false, force = true) { answer }
             }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
         }
         if (!connection.contentType.orEmpty().contains("text/event-stream", ignoreCase = true)) {
@@ -332,7 +332,7 @@ internal class OpenAiResponsesAgentRunner(
                 ?: throw MissingAgentBodyException()
             onDelta(content)
             return finishAiImportStream(content, publishFinal = {
-                interaction?.publishStream(false, content, force = true)
+                interaction?.publishStream(false, force = true) { content }
             }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
         }
 
@@ -346,7 +346,7 @@ internal class OpenAiResponsesAgentRunner(
             }
             importStream?.consume(data)
             importStream?.activities?.forEach { interaction?.publishActivity(it) }
-            importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty(), it.courseOutput) }
+            importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty()) { it.courseOutput } }
             val event = parseSseJsonObject(data) ?: return@forEachSseDataLine
             val usage = agentTokenUsage(event)
             if (!usage.isEmpty) onUsage(usage)
@@ -356,7 +356,7 @@ internal class OpenAiResponsesAgentRunner(
         importStream?.toResponseJson()
         val answer = result.finish()
         return finishAiImportStream(answer, publishFinal = {
-            interaction?.publishStream(importStream?.reasoning?.isNotEmpty() == true, answer, force = true)
+            interaction?.publishStream(importStream?.reasoning?.isNotEmpty() == true, force = true) { answer }
         }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
         } catch (error: Throwable) {
             interaction?.checkActive()

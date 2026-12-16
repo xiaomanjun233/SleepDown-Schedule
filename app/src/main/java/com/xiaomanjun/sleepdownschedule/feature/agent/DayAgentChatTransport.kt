@@ -119,7 +119,7 @@ internal class DayAgentChatTransport(
                 val content = parseFullChatContent(response)
                 onDelta(content)
                 finishAiImportStream(content, publishFinal = {
-                    interaction?.publishStream(false, content, force = true)
+                    interaction?.publishStream(false, force = true) { content }
                 }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
             } else {
                 val result = StringBuilder()
@@ -134,7 +134,7 @@ internal class DayAgentChatTransport(
                     }
                     importStream?.consume(data)
                     importStream?.activities?.forEach { interaction?.publishActivity(it) }
-                    importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty(), it.courseOutput) }
+                    importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty()) { it.courseOutput } }
                     val event = parseSseJsonObject(data) ?: return@forEachSseDataLine
                     val usage = agentTokenUsage(event)
                     if (!usage.isEmpty) onUsage(usage)
@@ -159,7 +159,7 @@ internal class DayAgentChatTransport(
                 check(finishReason == "stop" || (finishReason.isEmpty() && hasFinalContent)) { "AI 最终回复未正常结束，请重试。" }
                 if (!hasFinalContent) throw MissingAgentBodyException()
                 finishAiImportStream(result.toString(), publishFinal = {
-                    interaction?.publishStream(importStream?.reasoning?.isNotEmpty() == true, result.toString(), force = true)
+                    interaction?.publishStream(importStream?.reasoning?.isNotEmpty() == true, force = true) { result.toString() }
                 }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
             }
         } catch (error: Throwable) {
