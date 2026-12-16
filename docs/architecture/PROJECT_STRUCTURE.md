@@ -125,8 +125,10 @@ com/xiaomanjun/sleepdownschedule/
 │   │   │   ├── CourseEditorDraft.kt         # 编辑草稿到课程记录，保留完整时间
 │   │   │   ├── CourseEditorPickers.kt       # 公共 Picker 路由与三种时间模式
 │   │   │   ├── CourseLessonClockDraft.kt    # 按课时的输入状态、初始化与转换
-│   │   │   └── CourseLessonClockPicker.kt   # 按课时的输入界面
-│   │   └── management/              # 课程管理
+│   │   │   ├── CourseLessonClockPicker.kt   # 按课时的输入界面
+│   │   │   ├── CourseEditorMotionState.kt   # 编辑器的进入、打断、退出状态
+│   │   │   └── CourseEditorLayers.kt        # 编辑器绘制层和材质
+│   │   └── management/              # 课程列表、分组及详情编辑
 │   ├── schedule/
 │   │   ├── ScheduleSharing.kt       # 首页和管理页共用的分享入口
 │   │   ├── autorefresh/             # 教务刷新与差异核对
@@ -152,7 +154,8 @@ com/xiaomanjun/sleepdownschedule/
 │   ├── settings/                    # 通用、视效、AI 导入、助手等设置页面
 │   │   └── experimental/            # 厂商实验设置界面
 │   ├── update/
-│   └── widget/providers/            # Provider 入口与各类 RemoteViews renderer
+│   └── widget/                      # 外观设置、RemoteViews 预览和壁纸编辑
+│       └── providers/               # Provider 入口、尺寸计算与 RemoteViews 渲染
 ├── backdrop/                         # 两种视效共用的背景源和纹理
 │   ├── BackdropDemand.kt            # 记录背景源之间的依赖和使用计数
 │   ├── CourseMaterialSampling.kt    # 壁纸像素、裁切和预过滤结果
@@ -228,6 +231,20 @@ com/xiaomanjun/sleepdownschedule/
 - **打开助手**时，周视图和提醒卡共用 [HomeAssistantState](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/HomeAssistantState.kt) 的下拉手势和触觉反馈。日视图的 [DayAssistantPager](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/day/DayScheduleScreen.kt) 在用户滑动日期时让助手等待页面停稳。
 - **助手连续操作**时，[AgentPlanSequence](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/agent/AgentPlanSequence.kt) 合并相邻的课程和设置写入。切换课表、打开页面各自单独执行，前一步成功且验证通过才继续。单批保留执行器返回的撤销操作，多批合并结果时清除撤销。[HomeAgentActions](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/HomeAgentActions.kt) 将每批操作交给对应的 ViewModel 或页面入口。
 
+## 从页面追到实现
+
+下表中的路径均相对于 [feature](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/)。
+
+| 入口 | 实现位置与边界 |
+| --- | --- |
+| 首次引导 | `onboarding/OnboardingFeaturesPage` 组织轮播。课表、助手、提醒和凝光插画各自绘制。风格设置与预览分别在 `OnboardingStyleSetupPage` 和 `OnboardingStylePhonePreview`，其余步骤按设置内容命名。 |
+| 教务选校 | `importing/EduSchoolSearch` 排序、匹配和分区。`EduSchoolSelectionUi` 从完整名单打开同校的适配器选项。`EduSchoolSearchDock` 处理搜索框和输入法。 |
+| 教务网页和手动口令 | `importing/EduImportBrowserUi` 处理页面交互和导航。`EduBrowserWindows` 管理每个 WebView 的记录器、请求拦截和释放。`EduSchedulePageInspection` 负责页面提示。`ManualShareCodeImport` 管理一次口令请求，复用拾光桥和 `EduBridgeInteractionDialog`。 |
+| 今日助手 | `agent/DayAgentMessages` 展示消息、附件和确认卡片。`AgentConversationActions` 按课表管理执行、反馈和撤销。确认时的事实快照按课表和日期保留在对话框。 |
+| 课程管理 | `course/management/ManagedCourseGroups` 定义列表与详情共用的分组和排序。`CourseManagementDetailPage` 管理详情编辑。 |
+| 周课表与重叠预览 | `home/week/WeekCourseLayout` 生成按天分组与网格。`WeekCourseSegments` 计算课程片段和预览顺序，`WeekDayColumn` 放置卡片与标签。`home/overlay/ScheduleOverlapController` 保留预览会话，`ScheduleOverlapCards` 绘制卡片。 |
+| 周组件 | `widget/providers/WeekWidgetLayout` 计算可见节次、滚动位置和文字尺寸。`WeekScheduleWidgetRenderer` 在一次刷新内按星期分组，滚动行复用该结果。 |
+
 ## 有意保留的聚合文件
 
 文件长度用于触发职责审查，不直接决定拆分。以下边界继续保持内聚：
@@ -239,7 +256,7 @@ com/xiaomanjun/sleepdownschedule/
 | `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态。周视图预览和松手保存都从 [WeekEditPlacement](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/week/WeekEditPlacement.kt) 计算目标节次、跨周落点和重叠顺序。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
 | `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框持有窗口、动效和导航。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
-| `feature/widget/providers/WeekScheduleWidgetRenderer.kt` | 同一 RemoteViews 输出的像素布局与位图渲染保持在一起；Provider 入口、日组件和周组件 renderer 已分开。 |
+| `feature/widget/providers/WeekScheduleWidgetRenderer.kt` | 静态和滚动布局共享课表、颜色与分组。背景、行位图和 RemoteViews 的装配留在同一个渲染入口。 |
 | `transition/legacy`、`transition/SharedViewKitBackend.kt` | Legacy 保留既有 renderer；标准 Kit 只处理握手、返回和会话资源，SDK 调用按渠道隔离。原 Oplus 私有转场已退役，详见[转场框架](../TRANSITION_FRAMEWORK.md)。 |
 | `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本。后者保留对外入口，将读模型、课程编辑、作息与导入事务分别委托给上表的实现。AI 计划与批量导入在各自的事务中复用同一课程规范化逻辑。 |
 
