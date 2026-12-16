@@ -155,13 +155,14 @@ private fun VisualModePhoneChoice(
         animationSpec = tween(260),
         label = "phone-contour-$title",
     )
-    val infinite = rememberInfiniteTransition(label = "mini-phone-$title")
-    val shimmer by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing)),
-        label = "mini-phone-shimmer-$title",
-    )
+    val shimmer = if (reducedMotion) null else {
+        rememberInfiniteTransition(label = "mini-phone-$title").animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing)),
+            label = "mini-phone-shimmer-$title",
+        )
+    }
 
     val choiceInteraction = remember { MutableInteractionSource() }
 
@@ -180,8 +181,8 @@ private fun VisualModePhoneChoice(
         // Matches SettingsThemeModeUi's slender 180:392 flat schematic phone proportion & style
         SchematicVisualModePhonePreview(
             isGlow = isGlow,
-            contourAlpha = contourAlpha,
-            shimmer = if (reducedMotion) 0.55f else shimmer,
+            contourAlphaProvider = { contourAlpha },
+            shimmerProvider = { shimmer?.value ?: 0.55f },
             modifier = Modifier
                 .widthIn(max = 78.dp)
                 .fillMaxWidth()

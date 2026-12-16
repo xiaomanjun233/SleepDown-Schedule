@@ -34,11 +34,14 @@ import kotlin.math.sin
 @Composable
 internal fun SchematicVisualModePhonePreview(
     isGlow: Boolean,
-    contourAlpha: Float,
-    shimmer: Float,
+    contourAlphaProvider: () -> Float,
+    shimmerProvider: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier) {
+        // Only the drawing changes on an animation frame. Keep the selectable row stable.
+        val contourAlpha = contourAlphaProvider()
+        val shimmer = shimmerProvider()
         val sx = size.width / 180f
         val sy = size.height / 392f
         val u = (sx + sy) * 0.5f

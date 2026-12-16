@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.onboarding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -199,26 +198,21 @@ private fun FeatureVisualStage(
     onPrepared: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val infinite = rememberInfiniteTransition(label = "feature-stage-$page")
-    val drift by infinite.animateFloat(
+    val infinite = if (reducedMotion) null else rememberInfiniteTransition(label = "feature-stage-$page")
+    val drift = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(3800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
+        animationSpec = infiniteRepeatable(tween(3800, easing = LinearEasing)),
         label = "feature-drift-$page",
     )
-    val sweep by infinite.animateFloat(
+    val sweep = if (page != 0) null else infinite?.animateFloat(
         initialValue = -0.3f,
         targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
+        animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing)),
         label = "feature-sweep-$page",
     )
-    val bobOffset = { if (reducedMotion) 0f else sin(drift) * 3.5f }
+    val phase = { drift?.value ?: 0f }
+    val bobOffset = { sin(phase()) * 3.5f }
 
     val entrance = remember(page) { Animatable(if (reducedMotion) 1f else 0f) }
     val reportPrepared by rememberUpdatedState(onPrepared)
@@ -267,12 +261,12 @@ private fun FeatureVisualStage(
             )
         }
         when (page) {
-            0 -> ScheduleStageIllustration({ entrance.value }, bobOffset, { sweep }, reducedMotion)
-            1 -> AiAssistantStageIllustration({ entrance.value }, bobOffset, { drift }, reducedMotion) {
+            0 -> ScheduleStageIllustration({ entrance.value }, bobOffset, { sweep?.value ?: -0.3f }, reducedMotion)
+            1 -> AiAssistantStageIllustration({ entrance.value }, bobOffset, phase, reducedMotion) {
                 if (active) detailsPrepared = true
             }
-            2 -> ReminderStageIllustration({ entrance.value }, bobOffset, { drift }, reducedMotion)
-            else -> GlowStyleStageIllustration({ entrance.value }, { drift }, reducedMotion)
+            2 -> ReminderStageIllustration({ entrance.value }, bobOffset, phase, reducedMotion)
+            else -> GlowStyleStageIllustration({ entrance.value }, phase, reducedMotion)
         }
     }
 }
