@@ -60,7 +60,6 @@ import com.kyant.backdrop.catalog.components.LiquidButton
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
@@ -99,7 +98,7 @@ open class ScheduleManagerActivityHost : ComponentActivity() {
         setContent {
             val app = application
             val viewModel: ScheduleScreenViewModel = viewModel(
-                factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository, (app as ApplicationScopeOwner).applicationScope)
+                factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository)
             )
             val state by viewModel.allSchedulesState.collectAsStateWithLifecycle()
             CourseScheduleTheme(config = state.config) {

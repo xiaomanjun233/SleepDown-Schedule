@@ -1,14 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule
 
 import android.app.Application
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.model.AppState
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,16 +18,11 @@ import kotlinx.coroutines.launch
 /** Activity-owned schedule state without the home editor, Agent or personalization queues. */
 internal class ScheduleScreenViewModel(
     app: Application,
-    private val repository: ScheduleRepository,
-    private val applicationScope: CoroutineScope
+    private val repository: ScheduleRepository
 ) : AndroidViewModel(app) {
     val state = repository.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())
     val allSchedulesState = repository.allSchedulesState.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())
-    private val refresh = ScheduleRefreshCoordinator(
-        scope = viewModelScope,
-        refresh = { refreshScheduleSurfaces(app, repository) },
-        onFailure = { Log.w("ScheduleScreen", "Schedule surface refresh failed", it) }
-    )
+    private val refresh = (app as ScheduleRefreshOwner).scheduleRefresh
     val actions = ScheduleActions(app, repository, viewModelScope, refresh::request)
     private val _adjustmentCommit = MutableStateFlow(AdjustmentCommit())
     val adjustmentCommit = _adjustmentCommit.asStateFlow()
@@ -56,24 +49,20 @@ internal class ScheduleScreenViewModel(
     init {
         viewModelScope.launch {
             repository.ensureDefaults()
-            refresh.refreshNow()
+            refresh.request()
         }
     }
 
-    fun refreshNotificationsAfterSave() {
-        // The Activity can finish in its save callback; the completed write still needs a refresh.
-        applicationScope.launch { refresh.refreshNow() }
-    }
+    fun refreshNotificationsAfterSave() = refresh.request()
 
     class Factory(
         private val app: Application,
-        private val repository: ScheduleRepository,
-        private val applicationScope: CoroutineScope
+        private val repository: ScheduleRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(ScheduleScreenViewModel::class.java))
-            return ScheduleScreenViewModel(app, repository, applicationScope) as T
+            return ScheduleScreenViewModel(app, repository) as T
         }
     }
 }

@@ -56,14 +56,7 @@ class ScheduleViewModel(
     private val personalizationSaveSignal = Channel<Unit>(Channel.CONFLATED)
     private val personalizationSaveLock = Any()
     private val pendingPersonalizationSnapshots = linkedMapOf<Int, ScheduleConfigEntity>()
-    private val refreshCoordinator = ScheduleRefreshCoordinator(
-        scope = viewModelScope,
-        refresh = { refreshScheduleSurfaces(app, repository) },
-        onFailure = { error ->
-            Log.w("ScheduleViewModel", "Schedule surface refresh failed", error)
-            mutableSnackbar.value = error.message ?: "系统课表界面刷新失败，请稍后重试"
-        }
-    )
+    private val refreshCoordinator = (app as ScheduleRefreshOwner).scheduleRefresh
 
     private val scheduleActions = ScheduleActions(
         app, repository, viewModelScope, refreshCoordinator::request,
@@ -79,8 +72,13 @@ class ScheduleViewModel(
 
     init {
         viewModelScope.launch {
+            refreshCoordinator.failures.collect { error ->
+                mutableSnackbar.value = error.message ?: "系统课表界面刷新失败，请稍后重试"
+            }
+        }
+        viewModelScope.launch {
             repository.ensureDefaults()
-            refreshCoordinator.refreshNow()
+            refreshCoordinator.request()
         }
         viewModelScope.launch {
             for (ignored in personalizationSaveSignal) {
@@ -481,13 +479,7 @@ class ScheduleViewModel(
         refreshCoordinator.request()
     }
 
-    fun refreshNotificationsAfterSave() {
-        // A settings Activity may finish as soon as its save callback returns. Keep the
-        // refresh alive long enough to observe the transaction that just completed.
-        (app as CourseScheduleApp).applicationScope.launch {
-            refreshCoordinator.refreshNow()
-        }
-    }
+    fun refreshNotificationsAfterSave() = refreshCoordinator.request()
 
     private suspend fun cleanupScheduleWallpaperFiles() = withContext(Dispatchers.IO) {
         cleanupUnreferencedScheduleWallpapers(app, repository.referencedWallpaperUris())

@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
-import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.app.Activity
 import android.content.Context
@@ -49,7 +48,7 @@ class SwuUnifiedAuthActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             val app = application
-            val viewModel: ScheduleScreenViewModel = viewModel(factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository, (app as ApplicationScopeOwner).applicationScope))
+            val viewModel: ScheduleScreenViewModel = viewModel(factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository))
             val state by viewModel.state.collectAsStateWithLifecycle()
             val requested = remember { eduAdapterFromIntentKey(intent.getStringExtra(AdapterExtra)) }
             var adapter by remember { mutableStateOf<EduAdapter?>(null) }

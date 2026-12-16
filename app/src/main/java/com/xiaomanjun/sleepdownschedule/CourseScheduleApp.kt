@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshCoordinator
+import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
+import com.xiaomanjun.sleepdownschedule.feature.schedule.refreshScheduleSurfaces
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
@@ -58,7 +61,7 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
  * Database schema and repair details stay in the data layer; the Application only
  * controls process-scoped instances and Android lifecycle integration.
  */
-class CourseScheduleApp : Application(), ScheduleDataOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
+class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
     AiDraftReviser by AiDraftReviser(AgentImportRuntime::revise) {
 
     private val processExceptionHandler = CoroutineExceptionHandler { _, error ->
@@ -68,6 +71,13 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ApplicationScopeOwne
     override val applicationScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + processExceptionHandler
     )
+    override val scheduleRefresh by lazy {
+        ScheduleRefreshCoordinator(
+            scope = applicationScope,
+            refresh = { refreshScheduleSurfaces(this, repository) },
+            onFailure = { Log.w("CourseScheduleApp", "Schedule surface refresh failed", it) }
+        )
+    }
     private val globalSettingsSaveSignal = Channel<Unit>(Channel.CONFLATED)
     private val globalSettingsSaveLock = Any()
     private var pendingGeneralSettings: ScheduleConfigEntity? = null
@@ -164,9 +174,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ApplicationScopeOwne
                             notificationSettings = next.second,
                             homeChromeBlurScale = next.third
                         )
-                        val snapshot = repository.activeSnapshot()
-                        NotificationScheduler.refreshToday(this@CourseScheduleApp, snapshot)
-                        TodayCoursesWidgetProvider.refreshAll(this@CourseScheduleApp)
+                        scheduleRefresh.request()
                     }.onFailure { error ->
                         Log.w("CourseScheduleApp", "Global settings save failed", error)
                     }

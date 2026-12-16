@@ -9,57 +9,47 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
-/** Coalesces bursts of database writes into one serialized notification/widget refresh. */
+interface ScheduleRefreshOwner {
+    val scheduleRefresh: ScheduleRefreshCoordinator
+}
+
+/** One process-owned collector serializes saves, including requests made before it starts. */
 class ScheduleRefreshCoordinator(
     scope: CoroutineScope,
-    private val refresh: suspend () -> Unit,
-    private val onFailure: (Throwable) -> Unit = {},
+    refresh: suspend () -> Unit,
+    onFailure: (Throwable) -> Unit = {},
     debounceMillis: Long = 120L
 ) {
-    private val refreshMutex = Mutex()
-    private val requests = MutableSharedFlow<Unit>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
+    private val requests = Channel<Unit>(Channel.CONFLATED)
+    private val errors = MutableSharedFlow<Throwable>()
+    val failures = errors.asSharedFlow()
 
     init {
         @OptIn(FlowPreview::class)
         scope.launch {
-            requests
-                .debounce(debounceMillis)
-                .collect { refreshSafely() }
+            requests.receiveAsFlow().debounce(debounceMillis).collect {
+                try {
+                    refresh()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    onFailure(error)
+                    errors.emit(error)
+                }
+            }
         }
     }
 
     fun request() {
-        requests.tryEmit(Unit)
-    }
-
-    suspend fun refreshNow() {
-        refreshSafely()
-    }
-
-    private suspend fun refreshSerialized() {
-        refreshMutex.withLock { refresh() }
-    }
-
-    private suspend fun refreshSafely() {
-        try {
-            refreshSerialized()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            onFailure(error)
-        }
+        requests.trySend(Unit)
     }
 }
 

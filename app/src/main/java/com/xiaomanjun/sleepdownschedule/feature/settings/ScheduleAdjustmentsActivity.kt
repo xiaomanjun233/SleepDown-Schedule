@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
-import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.app.Activity
 import android.content.Context
@@ -37,7 +36,7 @@ class ScheduleAdjustmentsActivity : ComponentActivity() {
         setContent {
             val app = application
             val viewModel: ScheduleScreenViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository, (app as ApplicationScopeOwner).applicationScope)
+                factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository)
             )
             val state by viewModel.allSchedulesState.collectAsStateWithLifecycle()
             val commit by viewModel.adjustmentCommit.collectAsStateWithLifecycle()
