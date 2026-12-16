@@ -1,25 +1,23 @@
 package com.xiaomanjun.sleepdownschedule.data.repository
 
-import androidx.room.withTransaction
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanRejectedException
-import com.xiaomanjun.sleepdownschedule.domain.agent.prepareAgentCoursePlan
-import com.xiaomanjun.sleepdownschedule.domain.agent.verifyAgentPlan
-import com.xiaomanjun.sleepdownschedule.domain.course.conflictsWith
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CourseAlignmentImpact
+import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemeDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineSession
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshTerm
+import com.xiaomanjun.sleepdownschedule.domain.schedule.SavedPeriodScheme
+import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRoutines
 import com.xiaomanjun.sleepdownschedule.domain.schedule.TimeSlotCourse
-import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
-import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeTimeSlotCourses
-import com.xiaomanjun.sleepdownschedule.domain.schedule.editTimeSlotCourse
-import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeTimeSlotCourses
-import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import java.time.LocalDate
@@ -33,15 +31,14 @@ data class PeriodSchemeSwitchPreview(
     val impact: CourseAlignmentImpact
 )
 
-class ScheduleRepository(private val database: AppDatabase) {
+class ScheduleRepository(database: AppDatabase) {
     private val queries = ScheduleQueries(database)
     private val schemeEdits = PeriodSchemeTransactions(database, queries)
     private val courseEdits = CourseTransactions(database, queries::activeScheduleId)
     private val imports = ScheduleImportTransactions(database, queries, schemeEdits, courseEdits)
-    private val courseDao = database.courseDao()
-    private val configDao = database.configDao()
-    private val profileDao = database.scheduleProfileDao()
-    private val periodSchemeDao = database.periodSchemeDao()
+    private val profiles = ScheduleProfileTransactions(database, queries, schemeEdits)
+    private val settings = ScheduleSettingsTransactions(database, queries, schemeEdits)
+    private val agentPlans = AgentPlanTransactions(database, queries, schemeEdits, courseEdits, profiles)
 
     internal val scheduleProfiles = queries.scheduleProfiles
     val allSchedulesState = queries.allSchedulesState
@@ -80,20 +77,20 @@ class ScheduleRepository(private val database: AppDatabase) {
     internal suspend fun restoreMajorityBaseline(original: ScheduleRoutines): ScheduleRoutines =
         schemeEdits.restoreMajorityBaseline(original)
 
-    suspend fun publicPeriodSchemes(): List<com.xiaomanjun.sleepdownschedule.domain.schedule.SavedPeriodScheme> =
+    suspend fun publicPeriodSchemes(): List<SavedPeriodScheme> =
         schemeEdits.publicPeriodSchemes()
 
     suspend fun migrateLegacyPeriodSchemeLibrary(context: android.content.Context) =
         schemeEdits.migrateLegacyPeriodSchemeLibrary(context)
 
     internal suspend fun savePublicPeriodScheme(
-        original: com.xiaomanjun.sleepdownschedule.domain.schedule.SavedPeriodScheme?,
-        edited: com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineSession,
+        original: SavedPeriodScheme?,
+        edited: PeriodTimelineSession,
         publicId: String
-    ): com.xiaomanjun.sleepdownschedule.domain.schedule.SavedPeriodScheme =
+    ): SavedPeriodScheme =
         schemeEdits.savePublicPeriodScheme(original, edited, publicId)
 
-    suspend fun duplicatePublicPeriodScheme(publicId: String): com.xiaomanjun.sleepdownschedule.domain.schedule.SavedPeriodScheme =
+    suspend fun duplicatePublicPeriodScheme(publicId: String): SavedPeriodScheme =
         schemeEdits.duplicatePublicPeriodScheme(publicId)
 
     suspend fun deletePublicPeriodScheme(publicId: String) =
@@ -111,23 +108,12 @@ class ScheduleRepository(private val database: AppDatabase) {
         schemeEdits.saveConfigForSchedule(scheduleId, config, periods)
 
     suspend fun saveDateTimetableRules(scheduleId: Int, expectedComboId: Long?,
-        expectedRules: List<com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity>,
-        rules: List<com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity>) =
+        expectedRules: List<TimetableDateRuleEntity>,
+        rules: List<TimetableDateRuleEntity>) =
         schemeEdits.saveDateTimetableRules(scheduleId, expectedComboId, expectedRules, rules)
 
-    suspend fun ensureDefaults() {
-        database.withTransaction {
-            if (profileDao.getProfiles().isEmpty()) {
-                profileDao.upsertProfile(ScheduleProfileEntity(id = 1, name = "\u9ED8\u8BA4\u8BFE\u8868", isActive = true))
-            }
-            if (profileDao.getActiveProfile() == null) {
-                profileDao.getProfiles().firstOrNull()?.let { profileDao.activateProfile(it.id) }
-            }
-            profileDao.getProfiles().forEach { profile ->
-                schemeEdits.ensureScheduleData(profile.id)
-            }
-        }
-    }
+    suspend fun ensureDefaults() =
+        profiles.ensureDefaults()
 
     suspend fun addCourse(course: CourseEntity) =
         courseEdits.addCourse(course)
@@ -184,109 +170,16 @@ class ScheduleRepository(private val database: AppDatabase) {
         schemes: SchedulePeriodSchemesDraft?,
         name: String?,
         courseActions: List<AgentValidatedAction>
-    ): Pair<AgentPlanExecutionResult, AppState> = database.withTransaction {
-        val current = snapshot()
-        require(config.id == before.config.id) { "计划与原课表不匹配" }
-        require(current.config == before.config && current.periods == before.periods && current.courses == before.courses &&
-            (name == null || current.schedules.single { it.id == current.config.id }.name ==
-                before.schedules.single { it.id == before.config.id }.name)) {
-            "课表在确认期间发生变化，请重新生成计划"
-        }
-        // The explicit plan owns course migrations. Temporarily detach its rows inside this same
-        // transaction so detail COW cannot remap them a second time or reject a planned deletion.
-        // Any later plan failure rolls the complete transaction back, including the public copy.
-        if (courseActions.isNotEmpty()) courseDao.deleteBySchedule(config.id)
-        schemes?.let { saveScheduleDetail(config, it) }
-            ?: saveConfigForSchedule(config.id, config, periods)
-        if (courseActions.isNotEmpty()) courseDao.insertCourses(current.courses.map { it.originalArrangement() })
-        name?.let { renameSchedule(config.id, it) }
-        val result = if (courseActions.isEmpty()) AgentPlanExecutionResult(true, null, true, "设置已保存")
-            else executeAgentPlan(AgentPlan(courseActions)).also { check(it.success && it.verified) { it.message } }
-        val stored = snapshot()
-        val oldById = before.courses.associateBy { it.id }
-        val indexes = stored.periods.map { it.periodIndex }.toSet()
-        val previousIndexes = before.periods.map { it.periodIndex }.toSet()
-        require(stored.courses.all { course ->
-            val source = course.originalArrangement()
-            val previous = oldById[course.id]?.originalArrangement()
-            // A previously hidden lesson may remain hidden. Never introduce a new missing bell.
-            (source.periods.isNotEmpty() || source.customTimeRangeOrNull() != null) &&
-                source.periods.all { index ->
-                    index in indexes || (index !in previousIndexes && previous?.periods?.contains(index) == true)
-                } && course.weeks.all { it in 1..stored.config.totalWeeks }
-        }) { "新设置会使课程周次或节次越界，请在同一计划中调整受影响课程" }
-        val retained = stored.courses.filter { it.id in oldById }
-        require(retained.indices.none { i -> (i+1 until retained.size).any { j ->
-            retained[i].weeks.any { week -> retained[i].conflictsWith(retained[j],week,stored.periods) &&
-                !oldById.getValue(retained[i].id).conflictsWith(oldById.getValue(retained[j].id),week,before.periods) }
-        } }) { "新设置产生时间冲突，请在同一计划中调整课程" }
-        result to stored
-    }
+    ): Pair<AgentPlanExecutionResult, AppState> =
+        agentPlans.commitAgentSettingPlan(before, config, periods, schemes, name, courseActions)
 
     suspend fun restoreAgentSettingPlan(
         expected: AppState, before: AppState, schemes: SchedulePeriodSchemesDraft, name: String?
-    ) = database.withTransaction {
-        val current = snapshot()
-        require(before.config.id == expected.config.id) { "撤销记录与目标课表不匹配" }
-        require(current.config == expected.config && current.periods == expected.periods && current.courses == expected.courses &&
-            (name == null || current.schedules.single { it.id == current.config.id }.name ==
-                expected.schedules.single { it.id == expected.config.id }.name)) {
-            "课表已有后续修改，无法覆盖撤销"
-        }
-        // Undo re-selects the previous public identity; it never rewrites that shared record.
-        courseDao.deleteBySchedule(before.config.id)
-        saveScheduleDetail(before.config, schemes.copy(topologyOperations = emptyList(),
-            originalActiveSchemeId = current.config.activePeriodSchemeId))
-        courseDao.insertCourses(before.courses.map { it.originalArrangement() })
-        name?.let { renameSchedule(before.config.id, it) }
-    }
+    ) =
+        agentPlans.restoreAgentSettingPlan(expected, before, schemes, name)
 
-    suspend fun executeAgentPlan(plan: AgentPlan): AgentPlanExecutionResult {
-        return runCatching {
-            database.withTransaction {
-                val scheduleId = queries.activeScheduleId()
-                val before = courseDao.getCourses(scheduleId)
-                val config = configDao.getConfig(scheduleId) ?: error("课表配置不存在")
-                val periodDefinitions = configDao.getPeriods(scheduleId)
-                val prepared = prepareAgentCoursePlan(plan, scheduleId, before, config, periodDefinitions)
-                prepared.replacements.forEach { (id, fragments) ->
-                    if (fragments.isEmpty()) courseDao.deleteCourse(id)
-                    else {
-                        // Fragment clocks were prepared against their logical source selection.
-                        // Reuse the physical ID only after normalization, so retained lessons are
-                        // not mistaken for an explicit edit of the old whole-course arrangement.
-                        val normalized = courseEdits.normalizeCoursesForSchedule(fragments.map { it.copy(id = 0) },
-                            scheduleId, periodDefinitions)
-                        courseDao.updateCourse(normalized.first().copy(id = id))
-                        normalized.drop(1).forEach { fragment ->
-                            courseDao.insertCourse(fragment)
-                        }
-                    }
-                }
-                prepared.additions.forEach { course ->
-                    courseDao.insertCourse(courseEdits.normalizeCoursesForSchedule(listOf(course.copy(id = 0)), scheduleId, periodDefinitions).single())
-                }
-                courseEdits.mergeCompatibleCourseFragments(scheduleId)
-                val after = courseDao.getCourses(scheduleId)
-                if (!verifyAgentPlan(after, plan, before, periodDefinitions)) {
-                    throw AgentPlanRejectedException("数据库写入后的真实状态与操作计划不一致")
-                }
-                AgentPlanExecutionResult(
-                    success = true,
-                    preview = prepared.preview,
-                    verified = true,
-                    message = "操作已完成并验证"
-                )
-            }
-        }.getOrElse { error ->
-            AgentPlanExecutionResult(
-                success = false,
-                preview = null,
-                verified = false,
-                message = error.message ?: "操作失败，所有修改已回滚"
-            )
-        }
-    }
+    suspend fun executeAgentPlan(plan: AgentPlan): AgentPlanExecutionResult =
+        agentPlans.executeAgentPlan(plan)
 
     suspend fun importDraft(draft: ImportDraft, createNewSchedule: Boolean = false, expectedScheduleId: Int): Int =
         imports.importDraft(draft, createNewSchedule, expectedScheduleId)
@@ -300,210 +193,60 @@ class ScheduleRepository(private val database: AppDatabase) {
         reviewId: String,
     ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId)
 
-    suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) = database.withTransaction {
-        require(queries.activeScheduleId() == config.id) { "当前课表已切换，请重新打开设置" }
-        saveConfigForSchedule(config.id, config, periods)
-    }
+    suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) =
+        settings.saveConfig(config, periods)
 
-    suspend fun saveScheduleAdjustments(scheduleId: Int, original: String, updated: String) = database.withTransaction {
-        val current = requireNotNull(configDao.getConfig(scheduleId)) { "课表已不存在，请重新打开调休安排" }
-        fun canonical(value: String) = com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments(
-            com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(value))
-        require(canonical(current.scheduleAdjustmentsJson) == canonical(original)) {
-            "调休安排已有其他修改，请重新打开后编辑"
-        }
-        configDao.upsertConfig(current.copy(scheduleAdjustmentsJson = canonical(updated)))
-    }
+    suspend fun saveScheduleAdjustments(scheduleId: Int, original: String, updated: String) =
+        settings.saveScheduleAdjustments(scheduleId, original, updated)
 
     suspend fun saveTimeSlotCourse(
         scheduleId: Int,
-        original: com.xiaomanjun.sleepdownschedule.domain.schedule.TimeSlotCourse?,
-        updated: com.xiaomanjun.sleepdownschedule.domain.schedule.TimeSlotCourse?
-    ) = database.withTransaction {
-        val current = requireNotNull(configDao.getConfig(scheduleId)) { "课表已不存在，请重新打开" }
-        val periods = configDao.getPeriods(scheduleId)
-        val resolved = updated?.let {
-            if (it.periodIndices.isNotEmpty() && it.customPeriodTimes.isNullOrBlank()) {
-                require(periods.map { period -> period.periodIndex }.containsAll(it.periodIndices)) {
-                    "所选节次已变化，请重新选择时间段"
-                }
-            }
-            com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedTimeSlotCourse(it, periods)
-        }
-        val courses = com.xiaomanjun.sleepdownschedule.domain.schedule.editTimeSlotCourse(
-            com.xiaomanjun.sleepdownschedule.domain.schedule.decodeTimeSlotCourses(current.timeSlotCoursesJson),
-            original, resolved
-        )
-        if (resolved != null) {
-            require(resolved.afterPeriod in com.xiaomanjun.sleepdownschedule.domain.schedule.allowedTimeSlotAnchors(
-                resolved.startTime, resolved.endTime, periods
-            )) { "所选时间段与作息位置不匹配，请重新选择时间段" }
-        }
-        configDao.upsertConfig(current.copy(
-            timeSlotCoursesJson = com.xiaomanjun.sleepdownschedule.domain.schedule.encodeTimeSlotCourses(courses)
-        ))
-    }
+        original: TimeSlotCourse?,
+        updated: TimeSlotCourse?
+    ) =
+        settings.saveTimeSlotCourse(scheduleId, original, updated)
 
-    suspend fun deleteTimeSlotCourses(scheduleId: Int, originals: List<TimeSlotCourse>) {
-        if (originals.isEmpty()) return
-        database.withTransaction {
-            val current = requireNotNull(configDao.getConfig(scheduleId)) { "课表已不存在，请重新打开" }
-            val remaining = originals.fold(decodeTimeSlotCourses(current.timeSlotCoursesJson)) { courses, original ->
-                editTimeSlotCourse(courses, original, updated = null)
-            }
-            configDao.upsertConfig(current.copy(timeSlotCoursesJson = encodeTimeSlotCourses(remaining)))
-        }
-    }
+    suspend fun deleteTimeSlotCourses(scheduleId: Int, originals: List<TimeSlotCourse>) =
+        settings.deleteTimeSlotCourses(scheduleId, originals)
 
-    suspend fun saveConfigChanges(original: ScheduleConfigEntity, updated: ScheduleConfigEntity) {
-        require(original.id == updated.id) { "设置与原课表不匹配" }
-        val scheduleId = updated.id
-        database.withTransaction {
-            val current = configDao.getConfig(scheduleId) ?: return@withTransaction
-            val merged = current.withChangesFrom(original, updated)
-            saveConfigForSchedule(scheduleId, merged, configDao.getPeriods(scheduleId))
-        }
-    }
+    suspend fun saveConfigChanges(original: ScheduleConfigEntity, updated: ScheduleConfigEntity) =
+        settings.saveConfigChanges(original, updated)
 
-    suspend fun savePersonalizationSnapshot(updated: ScheduleConfigEntity): Boolean {
-        val scheduleId = updated.id
-        return database.withTransaction {
-            val current = configDao.getConfig(scheduleId) ?: return@withTransaction false
-            val merged = current.withPersonalizationFrom(updated)
-            configDao.upsertConfig(normalizeConfigForSchedule(merged, scheduleId))
-            current.wallpaperUri != merged.wallpaperUri
-        }
-    }
+    suspend fun savePersonalizationSnapshot(updated: ScheduleConfigEntity): Boolean =
+        settings.savePersonalizationSnapshot(updated)
 
-    suspend fun referencedWallpaperUris(): Set<String> = database.withTransaction {
-        configDao.getAllConfigs().mapNotNullTo(linkedSetOf()) { it.wallpaperUri }
-    }
+    suspend fun referencedWallpaperUris(): Set<String> =
+        settings.referencedWallpaperUris()
 
-    suspend fun referencedScheduleIds(): Set<Int> = database.withTransaction {
-        profileDao.getProfiles().mapTo(linkedSetOf()) { it.id }
-    }
+    suspend fun referencedScheduleIds(): Set<Int> =
+        settings.referencedScheduleIds()
 
-    suspend fun saveGlobalSettings(config: ScheduleConfigEntity) {
-        saveGlobalSettingsWith { base -> base.withGlobalSettingsFrom(config) }
-    }
+    suspend fun saveGlobalSettings(config: ScheduleConfigEntity) =
+        settings.saveGlobalSettings(config)
 
     suspend fun saveGlobalSettingsPatches(
         generalSettings: ScheduleConfigEntity?,
         notificationSettings: ScheduleConfigEntity?,
         homeChromeBlurScale: Float? = null
-    ) {
-        require(
-            generalSettings != null ||
-                notificationSettings != null ||
-                homeChromeBlurScale != null
-        ) {
-            "至少需要一组 global settings patch"
-        }
-        saveGlobalSettingsWith { base ->
-            var merged = base
-            generalSettings?.let { merged = merged.withGeneralSettingsFrom(it) }
-            notificationSettings?.let { merged = merged.withNotificationSettingsFrom(it) }
-            homeChromeBlurScale?.let { merged = merged.withHomeChromeBlurScale(it) }
-            merged
-        }
-    }
+    ) =
+        settings.saveGlobalSettingsPatches(generalSettings, notificationSettings, homeChromeBlurScale)
 
-    private suspend fun saveGlobalSettingsWith(
-        merge: (ScheduleConfigEntity) -> ScheduleConfigEntity
-    ) {
-        database.withTransaction {
-            val existing = configDao.getAllConfigs()
-            // Resolve live owners in this transaction. A pre-transaction active ID (or the
-            // startup fallback 1) can already be gone after deleting/restoring a timetable.
-            val targetIds = profileDao.getProfiles().map { it.id }
-            targetIds.forEach { id ->
-                val base = existing.firstOrNull { it.id == id } ?: defaultConfig(id)
-                configDao.upsertConfig(merge(base).copy(id = id))
-            }
-        }
-    }
-
-    suspend fun createSchedule(name: String, publicSchemeId: Long? = null): Int {
-        return database.withTransaction {
-            val globalConfig = configDao.getConfig() ?: defaultConfig(queries.activeScheduleId())
-            val id = profileDao.upsertProfile(ScheduleProfileEntity(name = name, isActive = false)).toInt()
-            val config = normalizeConfigForSchedule(defaultConfig(id).withGlobalSettingsFrom(globalConfig), id)
-            configDao.upsertConfig(config)
-            if (publicSchemeId != null) {
-                val selected = periodSchemeDao.getScheme(publicSchemeId) ?: error("作息方案不存在")
-                schemeEdits.bindPublicScheme(id, selected, periodSchemeDao.getTimes(selected.id))
-            } else {
-                val periods = defaultPeriods(id)
-                schemeEdits.replaceSchemesWithPeriods(id, config, periods, "默认作息")
-            }
-            id
-        }
-    }
+    suspend fun createSchedule(name: String, publicSchemeId: Long? = null): Int =
+        profiles.createSchedule(name, publicSchemeId)
 
     internal suspend fun createNewTerm(
         original: ScheduleConfigEntity,
         draft: ScheduleConfigEntity,
         startDate: LocalDate,
-    ): Int = database.withTransaction {
-        require(original.id == draft.id) { "课表设置已变化，请重新打开" }
-        require(draft.totalWeeks in 1..60) { "总周数必须在 1 到 60 之间" }
-        val profiles = profileDao.getProfiles()
-        val origin = profiles.firstOrNull { it.id == original.id } ?: error("来源课表已不存在")
-        val source = schemeEdits.loadScheduleRoutines(origin.id)
+    ): Int =
+        profiles.createNewTerm(original, draft, startDate)
 
-        val usedNames = profiles.mapTo(hashSetOf()) { it.name }
-        val stem = "${origin.name} · 新学期"
-        val name = (1..(usedNames.size + 1)).asSequence()
-            .map { number -> if (number == 1) stem else "$stem $number" }
-            .first { it !in usedNames }
-        val id = profileDao.upsertProfile(ScheduleProfileEntity(name = name)).toInt()
-        val copiedConfig = source.config.withChangesFrom(original, draft).copy(
-            id = id,
-            currentWeek = 1,
-            autoCurrentWeek = true,
-            termStartDate = startDate.toString(),
-            timeSlotCoursesJson = "",
-            activePeriodSchemeId = null,
-            activeTimetableComboId = null,
-        )
-        val config = normalizeConfigForSchedule(copiedConfig, id)
-        configDao.upsertConfig(config)
-        schemeEdits.copyTermRoutines(source, config)
-        activateSchedule(id)
-        id
-    }
+    suspend fun activateSchedule(scheduleId: Int) =
+        profiles.activateSchedule(scheduleId)
 
-    suspend fun activateSchedule(scheduleId: Int) {
-        database.withTransaction {
-            require(profileDao.getProfiles().any { it.id == scheduleId }) { "目标课表已不存在" }
-            val oldActiveId = queries.activeScheduleId()
-            val globalConfig = configDao.getConfig(oldActiveId) ?: defaultConfig(oldActiveId)
-            schemeEdits.ensureScheduleData(scheduleId)
-            val targetConfig = configDao.getConfig(scheduleId)
-                ?: error("课表配置恢复失败：$scheduleId")
-            profileDao.activateProfile(scheduleId)
-            configDao.upsertConfig(targetConfig.withGlobalSettingsFrom(globalConfig).copy(id = scheduleId))
-        }
-    }
+    suspend fun renameSchedule(scheduleId: Int, name: String) =
+        profiles.renameSchedule(scheduleId, name)
 
-    suspend fun renameSchedule(scheduleId: Int, name: String) {
-        profileDao.renameProfile(scheduleId, name.ifBlank { "\u672A\u547D\u540D\u8BFE\u8868" })
-    }
-
-    suspend fun deleteSchedule(scheduleId: Int) {
-        database.withTransaction {
-            val profiles = profileDao.getProfiles()
-            require(profiles.size > 1) { "至少需要保留一个课表" }
-            require(profiles.any { it.id == scheduleId }) { "目标课表已不存在" }
-            val oldComboId = configDao.getConfig(scheduleId)?.activeTimetableComboId
-            profileDao.deleteProfile(scheduleId)
-            courseDao.deleteBySchedule(scheduleId)
-            configDao.deleteConfig(scheduleId)
-            schemeEdits.retireUnusedCombo(oldComboId)
-            val remaining = profiles.filterNot { it.id == scheduleId }
-            if (profiles.any { it.id == scheduleId && it.isActive }) {
-                remaining.firstOrNull()?.let { profileDao.activateProfile(it.id) }
-            }
-        }
-    }
+    suspend fun deleteSchedule(scheduleId: Int) =
+        profiles.deleteSchedule(scheduleId)
 }
