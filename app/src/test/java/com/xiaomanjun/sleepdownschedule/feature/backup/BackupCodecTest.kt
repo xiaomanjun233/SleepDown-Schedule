@@ -272,6 +272,18 @@ class BackupCodecTest {
     }
 
     @Test
+    fun encoderFinishesZipWithoutClosingCallerOutputStream() {
+        var closed = false
+        val output = object : ByteArrayOutputStream() {
+            override fun close() { closed = true }
+        }
+        val source = fixtureArchive()
+        BackupCodec.write(output, source)
+        assertFalse(closed)
+        assertEquals(source.data, BackupCodec.decode(output.toByteArray()).data)
+    }
+
+    @Test
     fun decoderDoesNotCloseCallerInputStream() {
         val input = TrackingInputStream(BackupCodec.encode(fixtureArchive()))
 
