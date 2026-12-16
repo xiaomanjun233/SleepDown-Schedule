@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.domain.course
 
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
@@ -43,6 +44,11 @@ private fun CourseEntity.mergeKey(): CourseMergeKey {
         reviewReason = timingReviewReason, legacySource = legacyTimingSourceJson, sourcePaletteIndex = sourcePaletteIndex
     )
 }
+
+/** Moving onto the same lesson in another active week would silently drop the source week. */
+internal fun CourseEntity.alreadyScheduledAt(destination: CourseEntity, week: Int): Boolean =
+    week in weeks && parityMatches(weekParity, week) &&
+        mergeKey() == destination.mergeKey().copy(weekParity = weekParity)
 
 /** Merge by persisted identity, keeping the oldest row and its references. */
 internal data class CourseFragmentMerge(

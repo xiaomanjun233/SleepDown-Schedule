@@ -139,6 +139,16 @@ class ImportAndOccurrenceRepositoryTest {
         assertEquals(listOf(4, 5), result.single { it.weekday == 1 }.weeks)
     }
 
+    @Test fun movingOntoAnExistingOccurrenceKeepsBothWeeks() = runBlocking {
+        repository.addCourse(course())
+        val original = db.courseDao().getCourses(1).single()
+        val failure = runCatching {
+            repository.updateCourseSingleWeek(original, original.copy(weeks = listOf(4)), 3)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(listOf(original), db.courseDao().getCourses(1))
+    }
+
     @Test fun moveOneOccurrenceAcrossWeeksPreservesAllOtherOccurrences() = runBlocking {
         repository.addCourse(course())
         val original = db.courseDao().getCourses(1).single()

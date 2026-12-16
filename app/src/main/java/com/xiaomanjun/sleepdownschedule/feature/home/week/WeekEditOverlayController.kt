@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Velocity
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeekDisplayFragments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
@@ -977,7 +978,8 @@ internal fun canCommitWeekCourseEditMove(
 ): Boolean =
     target.valid &&
         canMoveToWeekday &&
-        (crossingWeek || edited.weekday != original.weekday || edited.periods != original.periods)
+        (if (crossingWeek) !original.alreadyScheduledAt(edited, edited.weeks.single())
+         else edited.weekday != original.weekday || edited.periods != original.periods)
 
 internal fun canCommitWeekCourseEditResize(
     target: WeekCourseEditTarget,
@@ -1155,20 +1157,5 @@ internal fun weekEditFrontAbsorbTransform(progress: Float): WeekEditFrontAbsorbT
                 liftOffsetY = 0f
             )
         }
-    }
-}
-
-internal fun hasWeekCourseEditConflict(
-    original: CourseEntity,
-    edited: CourseEntity,
-    weekCourses: List<CourseEntity>,
-    week: Int
-): Boolean {
-    val editedPeriods = edited.periods.toSet()
-    return weekCourses.any { other ->
-        other.id != original.id &&
-            week in other.weeks &&
-            other.weekday == edited.weekday &&
-            other.periods.any { it in editedPeriods }
     }
 }

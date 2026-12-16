@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.data.repository
 
 import androidx.room.withTransaction
 import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
 import com.xiaomanjun.sleepdownschedule.domain.schedule.arrangementForWrite
 import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes
@@ -108,6 +109,11 @@ internal class CourseTransactions(
             val replacements = normalizeCoursesForSchedule(edited.map {
                 it.copy(id = 0, weeks = listOf(destinationWeek), weekParity = WeekParity.ALL)
             }, scheduleId)
+            if (sourceWeek != destinationWeek) {
+                require(occurrences.none { source ->
+                    replacements.any { source.alreadyScheduledAt(it, destinationWeek) }
+                }) { "目标周已有这次课程，请选择其他时段" }
+            }
             occurrences.forEach { removeCourseOccurrence(it, sourceWeek) }
             courseDao.insertCourses(replacements)
             mergeCompatibleCourseFragments(scheduleId)

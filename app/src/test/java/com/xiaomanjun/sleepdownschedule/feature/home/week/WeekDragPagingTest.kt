@@ -51,6 +51,22 @@ class WeekDragPagingTest {
             assertEquals(3, controller.request!!.destinationWeek)
         } finally { scope.cancel() }
     }
+    @Test fun movingIntoAnEvenWeekCanKeepTheSameSlotAndOverlapAnotherCourse() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + BroadcastFrameClock())
+        try {
+            val controller = WeekEditOverlayController(scope, ScrollState(0))
+            val odd = course.copy(weekParity = WeekParity.ODD)
+            controller.start(request().copy(course = odd, weekCourses = listOf(odd)))
+            controller.moveToWeek(4, listOf(course.copy(id = 2, name = "英语")))
+            assertTrue(controller.finishMove(Velocity.Zero, onUpdateCourseSingleWeek = { original, edited, source ->
+                assertEquals(odd, original)
+                assertEquals(3, source)
+                assertEquals(listOf(4), edited.weeks)
+                assertEquals(WeekParity.ALL, edited.weekParity)
+            }))
+        } finally { scope.cancel() }
+    }
+
     @Test fun onlyEdgesPageAndSemesterBoundariesStopPaging() {
         assertEquals(-1, weekDragEdgeDirection(85f, 80f, 780f, 28f, 3, 20))
         assertEquals(1, weekDragEdgeDirection(775f, 80f, 780f, 28f, 3, 20))
