@@ -239,8 +239,9 @@ com/xiaomanjun/sleepdownschedule/
 | --- | --- |
 | 首次引导 | `onboarding/OnboardingFeaturesPage` 组织轮播。课表、助手、提醒和凝光插画各自绘制。风格设置与预览分别在 `OnboardingStyleSetupPage` 和 `OnboardingStylePhonePreview`，其余步骤按设置内容命名。 |
 | 教务选校 | `importing/EduSchoolSearch` 排序、匹配和分区。`EduSchoolSelectionUi` 从完整名单打开同校的适配器选项。`EduSchoolSearchDock` 处理搜索框和输入法。 |
-| 教务网页和手动口令 | `importing/EduImportBrowserUi` 处理页面交互和导航。`EduBrowserWindows` 管理每个 WebView 的记录器、请求拦截和释放。`EduSchedulePageInspection` 负责页面提示。`ManualShareCodeImport` 管理一次口令请求，复用拾光桥和 `EduBridgeInteractionDialog`。 |
-| 今日助手 | `agent/DayAgentMessages` 展示消息、附件和确认卡片。`AgentConversationActions` 按课表管理执行、反馈和撤销。确认时的事实快照按课表和日期保留在对话框。 |
+| 教务网页和手动口令 | `importing/EduImportBrowserUi` 处理页面交互和导航。`EduBrowserWindows` 管理每个 WebView 的记录器、请求拦截和释放。`EduBrowserImport` 负责异步查找适配、运行脚本与启动 AI 导入，`EduAdapterChoiceDialog` 展示候选。`EduSchedulePageInspection` 负责页面提示。`ManualShareCodeImport` 管理一次口令请求，复用拾光桥和 `EduBridgeInteractionDialog`。 |
+| 今日助手 | `agent/DayAgentMessages` 展示消息与确认卡片，`DayAgentProgress` 展示当前回合的操作和公开报告。`DayAgentDialogLayout` 计算弹窗位置，`DayAgentDialogHost` 管理键盘和材质，`DayAgentImageSelection` 检查整组图片的大小。`AgentConversationActions` 按课表管理执行、反馈和撤销。 |
+| AI 设置 | `settings/AiImportSettingsScreen` 负责编辑和保存服务商配置。`AiProviderPreferences` 展示选项，`AiSettingsModelSelection` 统一模型列表、选中项和可用能力。 |
 | 课程管理 | `course/management/ManagedCourseGroups` 定义列表与详情共用的分组和排序。`CourseManagementDetailPage` 管理详情编辑。 |
 | 周课表与重叠预览 | `home/week/WeekCourseLayout` 生成按天分组与网格。`WeekCourseSegments` 计算课程片段和预览顺序，`WeekDayColumn` 放置卡片与标签。`home/overlay/ScheduleOverlapController` 保留预览会话，`ScheduleOverlapCards` 绘制卡片。 |
 | 周组件 | `widget/providers/WeekWidgetLayout` 计算可见节次、滚动位置和文字尺寸。`WeekScheduleWidgetRenderer` 在一次刷新内按星期分组，滚动行复用该结果。 |
@@ -255,7 +256,7 @@ com/xiaomanjun/sleepdownschedule/
 | `app/ui/home/navigation/HomePaneNavigation.kt`、`HomeSecondaryPane.kt` | 前者根据当前前台页面分发退出请求，后者在原有转场内装配课程管理、统一导入与设置。大屏设置内部和首页共用 `feature/settings/TabletSettingsExitState`，保存与放弃由对应编辑器决定。横屏课程编辑器等根页面完全隐藏后再释放，列表位置和课程选择单独保留。 |
 | `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态。周视图预览和松手保存都从 [WeekEditPlacement](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/week/WeekEditPlacement.kt) 计算目标节次、跨周落点和重叠顺序。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
-| `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框持有窗口、动效和导航。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
+| `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框协调动效、导航和输入，按课表与日期保留确认时的事实快照。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入进度、附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
 | `feature/widget/providers/WeekScheduleWidgetRenderer.kt` | 静态和滚动布局共享课表、颜色与分组。背景、行位图和 RemoteViews 的装配留在同一个渲染入口。 |
 | `transition/legacy`、`transition/SharedViewKitBackend.kt` | Legacy 保留既有 renderer；标准 Kit 只处理握手、返回和会话资源，SDK 调用按渠道隔离。原 Oplus 私有转场已退役，详见[转场框架](../TRANSITION_FRAMEWORK.md)。 |
 | `data/local/AppDatabaseMigrations.kt`、`data/repository/ScheduleRepository.kt` | 前者按 Room 版本形成连续迁移账本。后者保留对外入口，将读模型、课程编辑、作息与导入事务分别委托给上表的实现。AI 计划与批量导入在各自的事务中复用同一课程规范化逻辑。 |
