@@ -1,23 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget
 
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-
 import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
 import android.net.Uri
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.Toast
-import androidx.core.view.doOnLayout
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,21 +17,16 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -62,8 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -71,58 +54,43 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
 import com.kyant.backdrop.catalog.components.LiquidSlider
-import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidMenuButton
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCardLightRenderer
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCardLightRequest
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.rememberCardLightAnimation
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.ProjectPagerIndicator
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.widgetProviderComponent
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
-import com.xiaomanjun.sleepdownschedule.feature.agent.*
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.*
-import com.xiaomanjun.sleepdownschedule.feature.home.*
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.*
-import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import kotlin.math.abs
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
-import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
-
-private data class WidgetEditRequest(
-    val appearance: WidgetAppearanceEntity,
-    val sourceUri: Uri?,
-    val sourceBounds: Rect
-)
-
-private class WidgetLightCaptureState { var active = false }
 
 internal fun widgetAppearanceForType(
     appearances: List<WidgetAppearanceEntity>,
@@ -621,465 +589,5 @@ private fun WidgetSliderRow(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-}
-
-@Composable
-private fun WidgetRemoteViewsPreview(
-    type: WidgetAppearanceVariant,
-    appearance: WidgetAppearanceEntity,
-    state: AppState,
-    modifier: Modifier = Modifier,
-    fillFraction: Float = if (type == WidgetAppearanceVariant.COURSES_SQUARE) 0.50f else 1f,
-    preserveCanonicalSize: Boolean = false,
-    useParentSize: Boolean = false,
-    transparentBackground: Boolean = false,
-    onBoundsChanged: (Rect) -> Unit = {},
-    onReady: () -> Unit = {},
-    onRemoteViewsReady: (RemoteViews) -> Unit = {},
-    captureForLight: Boolean = false,
-    onLightBitmap: (Bitmap) -> Unit = {}
-) {
-    val context = LocalContext.current
-    val renderSize = remember(type) { canonicalWidgetPreviewSize(type) }
-    val systemUiMode = androidx.compose.ui.platform.LocalConfiguration.current.uiMode
-    var remoteViews by remember(type) { mutableStateOf<RemoteViews?>(null) }
-    val latestOnReady = rememberUpdatedState(onReady)
-    val latestOnRemoteViewsReady = rememberUpdatedState(onRemoteViewsReady)
-    val latestCaptureForLight = rememberUpdatedState(captureForLight)
-    val latestOnLightBitmap = rememberUpdatedState(onLightBitmap)
-    val lightCapture = remember(type) { WidgetLightCaptureState() }
-    LaunchedEffect(type, appearance, state, transparentBackground, systemUiMode) {
-        // Slider/crop gestures can emit dozens of appearance snapshots per second. Keep the
-        // last valid preview on screen and collapse that burst into one expensive bitmap pass.
-        if (remoteViews != null) delay(90)
-        val rendered = runCatching {
-            withContext(Dispatchers.IO) {
-                val appContext = context.applicationContext
-                val views = renderWidget(
-                    appContext, type, state, appearance, renderSize,
-                    widgetWeather(appContext, type), transparentBackground
-                )
-                if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) return@withContext views to null
-                if (transparentBackground) {
-                    val root = when (type) {
-                        WidgetAppearanceVariant.TODAY_ASSISTANT -> R.id.widget_agent_root
-                        WidgetAppearanceVariant.TODAY_TOMORROW -> R.id.widget_tt_root
-                        else -> R.id.widget_root
-                    }
-                    val background = when (type) {
-                        WidgetAppearanceVariant.TODAY_ASSISTANT -> R.id.widget_agent_background_image
-                        WidgetAppearanceVariant.TODAY_TOMORROW -> R.id.widget_tt_background_image
-                        else -> R.id.widget_background_image
-                    }
-                    views.setInt(root, "setBackgroundColor", android.graphics.Color.TRANSPARENT)
-                    views.setViewVisibility(background, android.view.View.GONE)
-                }
-                // Keep the wallpaper and foreground in the same RemoteViews hierarchy. Course
-                // surfaces belong to the real rows/cells, while the bitmap owns only the wallpaper.
-                views to null
-            }
-        }
-        rendered.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-        rendered.onSuccess { (views, _) ->
-            remoteViews = views
-            latestOnRemoteViewsReady.value(views)
-            latestOnReady.value()
-        }.onFailure {
-            android.util.Log.e("WidgetPreview", "Failed to render ${type.key} preview", it)
-        }
-    }
-    val density = LocalDensity.current
-    val logicalCornerRadius = if (type == WidgetAppearanceVariant.COURSES_SQUARE) 16.dp else 18.dp
-    val previewFrame = if (useParentSize) {
-        Modifier.fillMaxSize()
-    } else if (preserveCanonicalSize) {
-        Modifier.requiredSize(renderSize.widthDp.dp, renderSize.heightDp.dp)
-    } else {
-        Modifier
-            .fillMaxWidth(fillFraction)
-            .aspectRatio(type.canonicalAspect)
-    }
-    BoxWithConstraints(
-        modifier = modifier
-            .then(previewFrame)
-            .onGloballyPositioned { onBoundsChanged(it.boundsInWindow(clipBounds = false)) }
-            .squircleClip(logicalCornerRadius),
-        contentAlignment = Alignment.Center
-    ) {
-        val scale = with(density) {
-            (maxWidth.toPx() / renderSize.widthDp.dp.toPx()).coerceAtLeast(0.1f)
-        }
-        key(type) { AndroidView(
-            factory = { viewContext ->
-                FrameLayout(viewContext).apply {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    clipToOutline = false
-                    clipChildren = true
-                }
-            },
-            update = { host ->
-                val remote = remoteViews ?: return@AndroidView
-                val remoteChanged = host.tag !== remote
-                val becameLightSource = captureForLight && !lightCapture.active
-                lightCapture.active = captureForLight
-                if (remoteChanged) {
-                    runCatching {
-                        if (host.childCount == 1 && (host.tag as? RemoteViews)?.layoutId == remote.layoutId) {
-                            remote.reapply(host.context, host.getChildAt(0))
-                        } else {
-                            val view = remote.apply(host.context, host)
-                            host.removeAllViews()
-                            host.addView(
-                                view,
-                                FrameLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                            )
-                        }
-                        host.tag = remote
-                    }.onFailure {
-                        android.util.Log.e("WidgetPreview", "Failed to apply ${type.key} preview", it)
-                    }
-                }
-                if (captureForLight && (remoteChanged || becameLightSource)) {
-                    host.doOnLayout {
-                        if (latestCaptureForLight.value && host.tag === remote && host.width > 0 && host.height > 0) {
-                            runCatching {
-                                val pixels = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
-                                host.draw(AndroidCanvas(pixels))
-                                latestOnLightBitmap.value(pixels)
-                            }.onFailure { android.util.Log.w("WidgetPreview", "Cannot capture widget card light", it) }
-                        }
-                    }
-                }
-            },
-            modifier = Modifier
-                .requiredSize(renderSize.widthDp.dp, renderSize.heightDp.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-        ) }
-    }
-}
-
-internal fun canonicalWidgetPreviewSize(type: WidgetAppearanceVariant): WidgetRenderSize = when (type) {
-    WidgetAppearanceVariant.COURSES_SQUARE -> WidgetRenderSize(168, 168)
-    WidgetAppearanceVariant.WEEK_SCHEDULE -> WidgetRenderSize(336, 252)
-    else -> WidgetRenderSize(336, 168)
-}
-
-@Composable
-private fun WidgetWallpaperEditor(
-    request: WidgetEditRequest,
-    state: AppState,
-    config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
-    onSourceHandoff: () -> Unit,
-    onCancel: () -> Unit,
-    onSave: (WidgetAppearanceEntity, Uri?, Bitmap?, Boolean) -> Unit
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var uri by remember(request) { mutableStateOf(request.sourceUri) }
-    var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
-    var sourceSize by remember(uri) { mutableStateOf<WallpaperSourceSize?>(null) }
-    var sourceLoading by remember(uri) { mutableStateOf(uri != null) }
-    var cleared by remember(request) { mutableStateOf(request.sourceUri == null) }
-    var crop by remember(request) {
-        mutableStateOf(WallpaperCropState(request.appearance.centerX, request.appearance.centerY, request.appearance.scale))
-    }
-    val progress = remember { Animatable(0f) }
-    val adaptiveMetrics = rememberHomeAdaptiveMetrics()
-    var editorHostOrigin by remember { mutableStateOf(Offset.Zero) }
-    var closing by remember { mutableStateOf(false) }
-    var sourceReplicaReady by remember { mutableStateOf(false) }
-    var returnToEditedAppearance by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { selected ->
-        if (selected != null) {
-            uri = selected
-            cleared = false
-            crop = WallpaperCropState()
-        }
-    }
-    val morphEasing = remember { androidx.compose.animation.core.CubicBezierEasing(0.22f, 0.72f, 0.18f, 1f) }
-    LaunchedEffect(sourceReplicaReady) {
-        if (sourceReplicaReady) {
-            androidx.compose.runtime.withFrameNanos { }
-            androidx.compose.runtime.withFrameNanos { }
-            onSourceHandoff()
-            androidx.compose.runtime.withFrameNanos { }
-            progress.animateTo(1f, tween(460, easing = morphEasing))
-        }
-    }
-    fun closeThen(commitEditedAppearance: Boolean = false, action: () -> Unit) {
-        if (closing) return
-        closing = true
-        returnToEditedAppearance = commitEditedAppearance
-        scope.launch {
-            progress.animateTo(0f, tween(400, easing = morphEasing))
-            action()
-        }
-    }
-    LaunchedEffect(uri) {
-        val source = uri
-        sourceLoading = source != null
-        val loaded = if (source == null) null else withContext(Dispatchers.IO) {
-            loadWallpaperSource(context.applicationContext, source, 1800)
-        }
-        bitmap = loaded?.bitmap
-        sourceSize = loaded?.sourceSize
-        sourceLoading = false
-    }
-    val loadedBitmap = bitmap
-    DisposableEffect(loadedBitmap) {
-        onDispose { loadedBitmap?.recycle() }
-    }
-    androidx.activity.compose.BackHandler(enabled = !closing) { closeThen(action = onCancel) }
-    val p = progress.value.coerceIn(0f, 1f)
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .zIndex(300f)
-            .onGloballyPositioned { editorHostOrigin = it.positionInWindow() }
-            .background(Color.Black.copy(alpha = 0.92f * p))
-    ) {
-        val density = LocalDensity.current
-        val ratio = request.appearance.type.canonicalAspect
-        val availableHeight = (maxHeight - if (adaptiveMetrics.isLargeScreen) 284.dp else 240.dp)
-            .coerceAtLeast(260.dp)
-        val widthFraction = when {
-            !adaptiveMetrics.isLargeScreen ->
-                if (request.appearance.type == WidgetAppearanceVariant.COURSES_SQUARE) 0.68f else 0.88f
-            request.appearance.type == WidgetAppearanceVariant.COURSES_SQUARE -> 0.56f
-            else -> 0.78f
-        }
-        val largeScreenWidthCap = when (request.appearance.type) {
-            // Preview at the exact RemoteViews design size on large screens. It may scale down
-            // when space is tight, but must never be enlarged to fill a tablet pane.
-            WidgetAppearanceVariant.COURSES_SQUARE -> 168.dp
-            WidgetAppearanceVariant.COURSES_LARGE,
-            WidgetAppearanceVariant.TODAY_TOMORROW,
-            WidgetAppearanceVariant.WEEK_SCHEDULE,
-            WidgetAppearanceVariant.TODAY_ASSISTANT -> 336.dp
-        }
-        val desiredWidth = minOf(
-            maxWidth * widthFraction,
-            availableHeight * ratio,
-            if (adaptiveMetrics.isLargeScreen) largeScreenWidthCap else maxWidth
-        ).coerceAtLeast(
-            if (request.appearance.type == WidgetAppearanceVariant.COURSES_SQUARE) 140.dp else 210.dp
-        )
-        val desiredHeight = desiredWidth / ratio
-        val validSourceBounds = request.sourceBounds.width > 8f && request.sourceBounds.height > 8f
-        val startLeft = if (validSourceBounds) {
-            with(density) { (request.sourceBounds.left - editorHostOrigin.x).toDp() }
-        } else {
-            (maxWidth - desiredWidth) / 2
-        }
-        val startTop = if (validSourceBounds) {
-            with(density) { (request.sourceBounds.top - editorHostOrigin.y).toDp() }
-        } else {
-            (maxHeight - desiredHeight) / 2
-        }
-        val startWidth = if (validSourceBounds) with(density) { request.sourceBounds.width.toDp() } else desiredWidth
-        val startHeight = if (validSourceBounds) with(density) { request.sourceBounds.height.toDp() } else desiredHeight
-        val targetLeft = (maxWidth - desiredWidth) / 2
-        val targetTop = (maxHeight - desiredHeight) / 2
-        val cardLeft = startLeft + (targetLeft - startLeft) * p
-        val cardTop = startTop + (targetTop - startTop) * p
-        val cardWidth = startWidth + (desiredWidth - startWidth) * p
-        val cardHeight = startHeight + (desiredHeight - startHeight) * p
-        val sourceCorner = if (request.appearance.type == WidgetAppearanceVariant.COURSES_SQUARE) 16.dp else 18.dp
-        val cardCorner = sourceCorner + (24.dp - sourceCorner) * p
-        val editorAppearance = request.appearance.copy(
-            enabled = uri != null,
-            wallpaperUri = uri?.toString(),
-            centerX = crop.centerX,
-            centerY = crop.centerY,
-            scale = crop.scale,
-            sourceWidth = sourceSize?.width ?: bitmap?.width,
-            sourceHeight = sourceSize?.height ?: bitmap?.height
-        )
-        Box(
-            modifier = Modifier
-                .offset(cardLeft, cardTop)
-                .size(cardWidth, cardHeight)
-                .graphicsLayer {
-                    shadowElevation = 30.dp.toPx() * p
-                    shape = RoundedRectangle(cardCorner)
-                    clip = true
-                }
-                .background(Color(0xFF1C1C1E).copy(alpha = p)),
-            contentAlignment = Alignment.Center
-        ) {
-            val source = bitmap
-            val editorAlpha = if (source != null) {
-                ((p - 0.16f) / 0.36f).coerceIn(0f, 1f)
-            } else {
-                ((p - 0.34f) / 0.30f).coerceIn(0f, 1f)
-            }
-            WidgetRemoteViewsPreview(
-                type = request.appearance.type,
-                appearance = if (returnToEditedAppearance) editorAppearance else request.appearance,
-                state = state,
-                fillFraction = 1f,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    alpha = 1f - editorAlpha
-                },
-                onReady = { sourceReplicaReady = true }
-            )
-            if (source != null) {
-                WallpaperGestureCanvas(
-                    bitmap = source,
-                    cropState = crop,
-                    enabled = false,
-                    onCropChange = { crop = it },
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = editorAlpha }
-                )
-                WidgetRemoteViewsPreview(
-                    type = request.appearance.type,
-                    // Keep the background transparent, but render the foreground with
-                    // the same sampled colors that the actual widget will use.
-                    appearance = editorAppearance,
-                    state = state,
-                    fillFraction = 1f,
-                    transparentBackground = true,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        alpha = 0.72f * editorAlpha
-                    }
-                )
-                WallpaperGestureCanvas(
-                    bitmap = source,
-                    cropState = crop,
-                    enabled = p > 0.97f && !closing,
-                    onCropChange = { crop = it },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = 0.001f * editorAlpha }
-                )
-            } else {
-                WidgetRemoteViewsPreview(
-                    type = request.appearance.type,
-                    appearance = request.appearance.copy(enabled = false, wallpaperUri = null),
-                    state = state,
-                    fillFraction = 1f,
-                    transparentBackground = true,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        alpha = 0.72f * editorAlpha
-                    }
-                )
-                Text(
-                    "请选择一张图片",
-                    color = Color.White.copy(alpha = 0.66f * editorAlpha)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 18.dp)
-                .height(92.dp)
-                .graphicsLayer { alpha = ((p - 0.5f) / 0.34f).coerceIn(0f, 1f) },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            WallpaperHeaderButton("取消", backdrop, Color(0xFF4A4A4F).copy(alpha = 0.78f), !closing) {
-                closeThen(action = onCancel)
-            }
-            Spacer(Modifier.weight(1f))
-            Text("调整组件背景", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
-            WallpaperHeaderButton(
-                "完成",
-                backdrop,
-                controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.84f),
-                !closing && !sourceLoading && (uri == null || bitmap != null)
-            ) {
-                val source = uri
-                val sourceBitmap = bitmap
-                closeThen(commitEditedAppearance = true) {
-                    onSave(
-                        request.appearance.copy(
-                            centerX = crop.centerX,
-                            centerY = crop.centerY,
-                            scale = crop.scale,
-                            sourceWidth = sourceSize?.width ?: bitmap?.width,
-                            sourceHeight = sourceSize?.height ?: bitmap?.height
-                        ),
-                        source,
-                        sourceBitmap,
-                        cleared
-                    )
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 18.dp)
-                .graphicsLayer { alpha = ((p - 0.64f) / 0.28f).coerceIn(0f, 1f) },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                WidgetWallpaperRoundAction("选择图片", R.drawable.ic_image_attachment, false, backdrop) {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }
-                WidgetWallpaperRoundAction("清除壁纸", R.drawable.ic_trash, true, backdrop) {
-                    uri = null
-                    bitmap = null
-                    sourceSize = null
-                    crop = WallpaperCropState()
-                    cleared = true
-                }
-            }
-            Text("双指缩放 · 拖动调整", color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
-        }
-    }
-}
-
-@Composable
-private fun WidgetWallpaperRoundAction(
-    label: String,
-    iconRes: Int,
-    destructive: Boolean,
-    backdrop: Backdrop?,
-    onClick: () -> Unit
-) {
-    val surface = if (destructive) Color(0xFFFF453A).copy(alpha = 0.82f) else controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.86f)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (backdrop != null) {
-            LiquidButton(
-                onClick = onClick,
-                backdrop = backdrop,
-                modifier = Modifier.size(56.dp),
-                height = 56.dp,
-                contentPadding = PaddingValues(0.dp),
-                surfaceColor = surface,
-                blurRadius = 10.dp,
-                lensHeight = 32.dp,
-                lensAmount = 46.dp
-            ) {
-                Icon(painterResource(iconRes), contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-        } else {
-            Surface(
-                onClick = onClick,
-                modifier = Modifier.size(56.dp),
-                shape = Capsule(),
-                color = surface
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(painterResource(iconRes), contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
-                }
-            }
-        }
-        Text(label, color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.labelMedium)
     }
 }
