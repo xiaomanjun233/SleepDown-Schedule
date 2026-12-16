@@ -191,18 +191,6 @@ internal fun rollbackAiImportToTurn(
     )
 }
 
-enum class AiEduImportStepStatus {
-    Done,
-    Current,
-    Pending,
-    Error
-}
-
-data class AiEduImportStepRow(
-    val text: String,
-    val status: AiEduImportStepStatus
-)
-
 /** Maps the import pipeline onto the same user-visible execution vocabulary as Today Agent. */
 fun aiEduAgentRunStatuses(progress: AiEduImportProgress): List<AgentRunStatus> =
     progress.steps.map(::aiImportStepStatus)
@@ -224,38 +212,6 @@ internal fun aiImportStepStatus(step: String): AgentRunStatus {
     }
     val text = if (phase == AgentItemPhase.LEGACY) step else step.substringBeforeLast(" · ")
     return AgentRunStatus(icon = icon, text = text, phase = phase)
-}
-
-private val AiEduImportPendingSteps = listOf(
-    "读取当前页面",
-    "DOM 深度抓取",
-    "滚动补抓页面",
-    "截图兜底判断",
-    "检查是否为课表页",
-    "读取 AI 配置",
-    "发送给 AI 解析",
-    "等待 AI 返回",
-    "本地校验",
-    "进入导入预览"
-)
-
-fun aiEduImportStepRows(progress: AiEduImportProgress): List<AiEduImportStepRow> {
-    val rows = progress.steps.mapIndexed { index, step ->
-        val isLast = index == progress.steps.lastIndex
-        val status = when {
-            progress.error != null && isLast -> AiEduImportStepStatus.Error
-            progress.finished -> AiEduImportStepStatus.Done
-            isLast -> AiEduImportStepStatus.Current
-            else -> AiEduImportStepStatus.Done
-        }
-        AiEduImportStepRow(step, status)
-    }.toMutableList()
-    if (!progress.finished && progress.error == null) {
-        AiEduImportPendingSteps.drop(progress.steps.size).forEach { step ->
-            rows += AiEduImportStepRow(step, AiEduImportStepStatus.Pending)
-        }
-    }
-    return rows
 }
 
 /**
