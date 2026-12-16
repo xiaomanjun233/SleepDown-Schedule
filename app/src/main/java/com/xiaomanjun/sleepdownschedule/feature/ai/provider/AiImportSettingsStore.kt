@@ -88,7 +88,7 @@ object AiImportSettingsStore {
             writeGlobalSettings(editor, migrated)
             editor.remove(KeyEncryptedApiKey)
         }
-        prefs.all.keys.filter { it.endsWith("_openai") }.forEach(editor::remove)
+        removeProviderSettings(editor, oldId)
         check(editor.commit()) { "无法迁移旧版 AI 接口设置" }
     }
 
@@ -309,30 +309,22 @@ object AiImportSettingsStore {
         val remainingEntries = readCustomProviders(prefs).filterNot { it.id == providerId }
         prefs.edit {
             putString(KeyCustomProviders, settingsJson.encodeToString(remainingEntries))
-            remove(apiKeyKey(providerId))
-            listOf(
-                KeyBaseUrl,
-                KeyModel,
-                KeyProviderType,
-                KeyImage,
-                KeyPdf,
-                KeyJsonSchema,
-                KeyJsonMode,
-                KeyFileUpload,
-                KeyResponses,
-                KeyEndpointStyle,
-                KeyStructuredOutputMode,
-                KeyInputMode,
-                KeyVision,
-                KeyPdfDirect,
-                KeyAvailableModels,
-                KeyReasoningEffort
-            ).forEach { key -> remove(providerKey(key, providerId)) }
+            removeProviderSettings(this, providerId)
         }
         if (wasActive) {
             save(context, AiImportSettings(AiProviderPresets.none, ""))
         }
         return true
+    }
+
+    private fun removeProviderSettings(editor: android.content.SharedPreferences.Editor, providerId: String) {
+        editor.remove(apiKeyKey(providerId))
+        listOf(
+            KeyBaseUrl, KeyModel, KeyProviderType, KeyImage,
+            KeyPdf, KeyJsonSchema, KeyJsonMode, KeyFileUpload,
+            KeyResponses, KeyEndpointStyle, KeyStructuredOutputMode, KeyInputMode,
+            KeyVision, KeyPdfDirect, KeyAvailableModels, KeyReasoningEffort
+        ).forEach { key -> editor.remove(providerKey(key, providerId)) }
     }
 
     private fun presetFor(context: Context, providerId: String): AiProviderProfile =
