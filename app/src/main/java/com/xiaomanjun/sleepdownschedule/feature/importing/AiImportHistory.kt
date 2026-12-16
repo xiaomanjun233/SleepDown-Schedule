@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.*
 
 import com.xiaomanjun.sleepdownschedule.model.backup.BackupAiImportHistoryEntry
@@ -433,7 +434,9 @@ internal fun boundedImportConversationTurns(turns: List<AiEduImportConversationT
         }) }
 
 private fun importReportsJson(reports: List<AiImportReport>) = JSONArray().apply {
-    reports.takeLast(MaxAiImportReports).forEach { put(JSONObject().put("text", it.text).put("kind", it.kind.name)) }
+    reports.takeLast(MaxAiImportReports).forEach { report ->
+        put(JSONObject().put("text", report.text).put("kind", report.kind.name).put("phase", report.phase?.name))
+    }
 }
 
 private fun importReportsFromJson(reports: JSONArray?): List<AiImportReport> = buildList {
@@ -441,7 +444,9 @@ private fun importReportsFromJson(reports: JSONArray?): List<AiImportReport> = b
     for (index in maxOf(0, reports.length() - MaxAiImportReports) until reports.length()) {
         val report = reports.optJSONObject(index) ?: continue
         val kind = runCatching { AiImportReportKind.valueOf(report.optString("kind")) }.getOrNull() ?: continue
-        val normalized = normalizeAiImportReport(AiImportReport(report.optString("text"), kind))
+        val phase = if (kind == AiImportReportKind.EXECUTION)
+            AgentItemPhase.entries.firstOrNull { it.name == report.optString("phase") } else null
+        val normalized = normalizeAiImportReport(AiImportReport(report.optString("text"), kind, phase))
         if (normalized.text.isNotBlank()) add(normalized)
     }
 }

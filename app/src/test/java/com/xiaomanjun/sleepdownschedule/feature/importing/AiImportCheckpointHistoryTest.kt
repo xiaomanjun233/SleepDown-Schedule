@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 import android.app.Application
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.historyConversationProgress
@@ -30,6 +33,20 @@ class AiImportCheckpointHistoryTest {
     @After fun cleanup() {
         session.update(null)
         AiImportHistoryStore.clear(context)
+    }
+
+    @Test fun toolPhasesSurviveHistoryWithoutInterpretingTheNewLabel() {
+        val reports = listOf(
+            AiImportReport("自定义 · 未完成", AiImportReportKind.EXECUTION, AgentItemPhase.DONE),
+            AiImportReport("读取材料", AiImportReportKind.EXECUTION, AgentItemPhase.FAILED),
+            AiImportReport("查找 · 已复用", AiImportReportKind.EXECUTION)
+        )
+        AiImportHistoryStore.record(context, draft("测试"), session.progress.value!!.copy(activityReports = reports))
+        val restored = AiImportHistoryStore.load(context).single().context!!.activityReports
+        assertEquals(reports, restored)
+        val rows = restored.map { aiImportStepStatus(it.text, it.phase) }
+        assertEquals("自定义 · 未完成", rows.first().text)
+        assertEquals(listOf(AgentItemPhase.DONE, AgentItemPhase.FAILED, AgentItemPhase.RETRIEVED), rows.map { it.phase })
     }
 
     @Config(sdk = [28, 35])

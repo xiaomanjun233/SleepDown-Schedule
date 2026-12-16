@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.ai.transport
 
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 enum class AiImportReportKind { EXECUTION, MODEL, USER }
 
 internal enum class AiImportWaitPhase { LOCAL_OPERATION, SERVICE_RESPONSE, MODEL_OUTPUT }
@@ -17,7 +18,18 @@ internal fun importToolActivity(isSchedule: Boolean) = AiImportActivity(
 )
 
 /** Completed public reports and actual operations, separate from rapidly changing reasoning. */
-data class AiImportReport(val text: String, val kind: AiImportReportKind)
+data class AiImportReport(
+    val text: String,
+    val kind: AiImportReportKind,
+    val phase: AgentItemPhase? = null
+) {
+    // Keep the compact steps list readable by older clients and notifications.
+    internal val stepLabel: String get() = when (phase) {
+        AgentItemPhase.FAILED -> "$text · 未完成"
+        AgentItemPhase.RETRIEVED -> "$text · 已复用"
+        else -> text
+    }
+}
 
 internal const val MaxAiImportReports = 128
 internal const val MaxAiImportModelReportChars = 4_096

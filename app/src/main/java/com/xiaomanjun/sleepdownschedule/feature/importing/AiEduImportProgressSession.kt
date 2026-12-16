@@ -193,9 +193,9 @@ internal fun rollbackAiImportToTurn(
 
 /** Maps the import pipeline onto the same user-visible execution vocabulary as Today Agent. */
 fun aiEduAgentRunStatuses(progress: AiEduImportProgress): List<AgentRunStatus> =
-    progress.steps.map(::aiImportStepStatus)
+    progress.steps.map { aiImportStepStatus(it) }
 
-internal fun aiImportStepStatus(step: String): AgentRunStatus {
+internal fun aiImportStepStatus(step: String, recordedPhase: AgentItemPhase? = null): AgentRunStatus {
     val icon = when {
         step.contains("页面") || step.contains("DOM") || step.contains("截图") || step.contains("识屏") ->
             AgentRunStatusIcon.SEARCH
@@ -204,6 +204,7 @@ internal fun aiImportStepStatus(step: String): AgentRunStatus {
             AgentRunStatusIcon.SCHEDULE
         else -> AgentRunStatusIcon.THINKING
     }
+    if (recordedPhase != null) return AgentRunStatus(icon = icon, text = step, phase = recordedPhase)
     // Import history predates typed events. Decode only the local suffixes we emit.
     val phase = when {
         step.endsWith(" · 未完成") -> AgentItemPhase.FAILED

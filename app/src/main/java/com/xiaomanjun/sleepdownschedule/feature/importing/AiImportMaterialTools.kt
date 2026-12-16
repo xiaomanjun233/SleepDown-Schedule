@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaExceededException
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiVersionBlockedException
 import kotlinx.coroutines.CancellationException
@@ -46,7 +47,7 @@ internal fun executeImportMaterialCall(
     } catch (error: Exception) {
         if (error is CancellationException || error is FreeAiQuotaExceededException ||
             error is FreeAiVersionBlockedException) throw error
-        interaction?.reportExecutionStep("$label · 未完成")
+        interaction?.reportExecutionStep(label, AgentItemPhase.FAILED)
         return AiMaterialReply("工具未完成：${error.message.orEmpty().take(300)}")
     }
     interaction?.reportExecutionStep(label)

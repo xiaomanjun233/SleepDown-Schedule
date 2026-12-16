@@ -33,9 +33,8 @@ internal fun reportAgentImportStatus(interaction: AiImportInteraction?, status: 
             return
         }
         AgentItemPhase.COMMENT -> Unit
-        AgentItemPhase.FAILED -> interaction.reportExecutionStep("$label · 未完成")
-        AgentItemPhase.RETRIEVED -> interaction.reportExecutionStep("$label · 已复用")
-        else -> if (status.text != "正在思考" && status.text != "准备下一步") interaction.reportExecutionStep(label)
+        AgentItemPhase.FAILED, AgentItemPhase.RETRIEVED -> interaction.reportExecutionStep(label, status.phase)
+        else -> if (status.text != "正在思考" && status.text != "准备下一步") interaction.reportExecutionStep(label, status.phase)
     }
     // Only this status carries the provider's assistant prose; other detail fields can be
     // local metadata (for example the fallback profile's model name).

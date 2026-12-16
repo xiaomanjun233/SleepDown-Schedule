@@ -22,7 +22,7 @@ internal class AiImportProgressReporter(
         interaction.onTransportPhase = { phase -> recordTransportPhase(phase) }
         interaction.onStream = { native, output -> AiEduImportProgressSession.updateStream(taskId, native, output) }
         interaction.onActivity = { activity -> AiEduImportProgressSession.updateActivity(taskId, activity) }
-        interaction.onExecutionStep = { step -> recordExecutionStep(step) }
+        interaction.onExecutionStep = ::recordExecutionStep
         interaction.onProgressReport = { report -> recordProgressReport(report) }
         interaction.onUsage = { usage -> AiEduImportProgressSession.updateUsage(taskId, usage) }
     }
@@ -66,12 +66,13 @@ internal class AiImportProgressReporter(
         update { progress -> progress.copy(liveSummary = summary) }
     }
 
-    private fun recordExecutionStep(step: String) {
+    private fun recordExecutionStep(report: AiImportReport) {
+        val step = report.stepLabel
         AiEduImportProgressSession.updateWaitPhase(taskId, AiImportWaitPhase.LOCAL_OPERATION)
         update { progress -> progress.copy(
             steps = if (progress.steps.lastOrNull() == step) progress.steps else (progress.steps + step).takeLast(100),
             liveSummary = step,
-            activityReports = appendAiImportReport(progress.activityReports, AiImportReport(step, AiImportReportKind.EXECUTION))
+            activityReports = appendAiImportReport(progress.activityReports, report)
         ) }
     }
 

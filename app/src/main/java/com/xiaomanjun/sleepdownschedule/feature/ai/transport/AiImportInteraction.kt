@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.ai.transport
 
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
@@ -52,7 +53,7 @@ class AiImportInteraction(val instruction: String) {
     internal var onTransportPhase: ((AiImportHttpPhase) -> Unit)? = null
     internal var onStream: ((Boolean, String) -> Unit)? = null
     internal var onActivity: ((AiImportActivity) -> Unit)? = null
-    internal var onExecutionStep: ((String) -> Unit)? = null
+    internal var onExecutionStep: ((AiImportReport) -> Unit)? = null
     internal var onProgressReport: ((String) -> Unit)? = null
     internal var onUsage: ((com.xiaomanjun.sleepdownschedule.core.ai.AiRequestUsage) -> Unit)? = null
     private val emittedProgressReports = linkedSetOf<String>()
@@ -94,9 +95,11 @@ class AiImportInteraction(val instruction: String) {
     }
 
     /** Semantic execution events must survive bursts; only the independent live ticker coalesces. */
-    internal fun reportExecutionStep(text: CharSequence) {
+    internal fun reportExecutionStep(text: CharSequence, phase: AgentItemPhase = AgentItemPhase.DONE) {
         checkActive()
-        importActivityText(text).takeIf(String::isNotBlank)?.let { onExecutionStep?.invoke(it) }
+        importActivityText(text).takeIf(String::isNotBlank)?.let {
+            onExecutionStep?.invoke(AiImportReport(it, AiImportReportKind.EXECUTION, phase))
+        }
     }
 
     private var lastStreamAt: Long? = null

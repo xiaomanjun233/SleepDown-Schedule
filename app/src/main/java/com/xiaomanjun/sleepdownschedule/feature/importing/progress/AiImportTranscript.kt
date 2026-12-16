@@ -91,7 +91,7 @@ internal fun groupAiImportReports(reports: List<AiImportReport>): List<Pair<Int,
         val report = normalizeAiImportReport(raw)
         if (report.text.isBlank()) return@forEachIndexed
         val previous = groups.lastOrNull()?.second?.lastOrNull()
-        if (previous?.text == report.text && previous.kind != AiImportReportKind.USER && report.kind != AiImportReportKind.USER) {
+        if (previous?.text == report.text && previous.phase == report.phase && previous.kind != AiImportReportKind.USER && report.kind != AiImportReportKind.USER) {
             // Keep public narration when two channels report exactly the same event.
             if (previous.kind == AiImportReportKind.MODEL || report.kind == AiImportReportKind.EXECUTION) return@forEachIndexed
             groups.last().second.removeAt(groups.last().second.lastIndex)
@@ -115,7 +115,7 @@ internal fun AiImportToolGroup(reports: List<AiImportReport>, live: Boolean = fa
         return
     }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val steps = remember(reports) { reports.map { aiImportStepStatus(it.text) } }
+    val steps = remember(reports) { reports.map { aiImportStepStatus(it.text, it.phase) } }
     AgentRunTrace(
         statuses = steps, expanded = expanded, foreground = LocalAiImportTextColors.current.primary,
         active = false, onToggle = { expanded = !expanded }, appearance = aiImportTraceAppearance()
