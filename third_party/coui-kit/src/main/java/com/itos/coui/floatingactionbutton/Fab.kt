@@ -156,4 +156,3 @@ fun CouiFabContent(
         ProvideCouiContent(color = contentColor, content = content)
     }
 }
-}

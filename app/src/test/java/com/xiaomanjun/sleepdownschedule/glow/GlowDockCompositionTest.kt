@@ -1,6 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.glow
 
 import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 
 import android.app.Application
 import androidx.activity.ComponentActivity
@@ -47,6 +51,33 @@ import org.robolectric.shadows.ShadowLog
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlowDockCompositionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun returnDateOnlyAcceptsInputAfterTheAttachmentSettlesAndCanReopen() {
+        val visible = mutableStateOf(false)
+        var returns = 0
+        compose.setContent {
+            val source = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "dock-return")
+            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
+                effectiveMode = VisualEffectMode.Glow, couiKitAvailable = true
+            )) {
+                HomeReturnDateButton(visible.value, "回到今天", { Rect(160f, 420f, 240f, 500f) },
+                    hasPhoneDock = true, safeBottom = 0.dp, backdrop = source, onReturn = { returns++ })
+            }
+        }
+        repeat(2) {
+            compose.mainClock.autoAdvance = false
+            compose.runOnIdle { visible.value = true }
+            compose.mainClock.advanceTimeBy(64)
+            compose.onNodeWithContentDescription("回到今天").assertDoesNotExist()
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("回到今天").performClick()
+            compose.runOnIdle { visible.value = false }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("回到今天").assertDoesNotExist()
+        }
+        assertEquals(2, returns)
+    }
 
     @Test fun nativeTintAndBlurPreviewOnlyInvalidateMaterialConsumers() {
         val tint = mutableFloatStateOf(0.5f)
