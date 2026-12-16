@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
-import android.os.Build
 import android.os.Message
 import android.util.Log
 import android.view.MotionEvent
@@ -24,42 +23,25 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,43 +50,33 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
+import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
+import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.core.web.enableSleepDownDownloads
 import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWebRequestInterceptor
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.injectShiguangRuntime
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.isolatedShiguangScript
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.uninstallShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetLogStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetNativeBridge
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetRecorderJs
@@ -121,30 +93,19 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebOrigin
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.enableSystemCredentialAutofill
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.normalizeEduUrl
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.webHeader
-import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.*
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
-import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
-import com.xiaomanjun.sleepdownschedule.transition.legacy.detailMotionBlurRadiusDp
 import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
-import java.util.Locale
-import kotlin.math.abs
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogChoiceCard
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
+import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** A caller-owned action using the same browser, dock and page guide as education import. */
 internal data class EduBrowserPrimaryAction(
@@ -222,219 +183,6 @@ internal fun EduImportActivityScreen(
     )
 }
 
-private val AiEduPageExtractScript = """
-(function () {
-  var seen = [];
-  function pushUnique(list, value) {
-    value = (value || "").replace(/\s+/g, " ").trim();
-    if (!value || value.length < 2) return;
-    var key = value.slice(0, 500);
-    if (seen.indexOf(key) >= 0) return;
-    seen.push(key);
-    list.push(value);
-  }
-  function textOf(node) {
-    if (!node) return "";
-    return (node.innerText || node.textContent || "").replace(/\s+/g, " ").trim();
-  }
-  function collectShadowText(root, depth) {
-    if (!root || depth > 3) return "";
-    var parts = [];
-    try {
-      Array.prototype.slice.call(root.querySelectorAll("*")).slice(0, 500).forEach(function (node) {
-        if (node.shadowRoot) {
-          pushUnique(parts, textOf(node.shadowRoot));
-          var nested = collectShadowText(node.shadowRoot, depth + 1);
-          if (nested) pushUnique(parts, nested);
-        }
-      });
-    } catch (e) {
-      pushUnique(parts, "Shadow DOM read failed: " + (e && e.message ? e.message : e));
-    }
-    return parts.join("\n");
-  }
-  function tableText(table, index) {
-    var rows = Array.prototype.slice.call(table.querySelectorAll("tr")).slice(0, 160);
-    var body = rows.map(function (row) {
-      return Array.prototype.slice.call(row.querySelectorAll("th,td"))
-        .map(textOf)
-        .filter(Boolean)
-        .join(" | ");
-    }).filter(Boolean).join("\n");
-    return body ? ("表格 " + (index + 1) + "\n" + body) : "";
-  }
-  var tables = Array.prototype.slice.call(document.querySelectorAll("table"))
-    .slice(0, 48)
-    .map(tableText)
-    .filter(Boolean)
-    .join("\n\n");
-  var containerSelectors = [
-    "[class*='kb']", "[id*='kb']", "[class*='course']", "[id*='course']",
-    "[class*='schedule']", "[id*='schedule']", "[class*='timetable']", "[id*='timetable']",
-    "[class*='lesson']", "[id*='lesson']", "[class*='calendar']", "[id*='calendar']",
-    ".el-table", ".ant-table", ".layui-table", ".ivu-table", "[role='grid']"
-  ];
-  var containers = [];
-  containerSelectors.forEach(function (selector) {
-    try {
-      Array.prototype.slice.call(document.querySelectorAll(selector)).slice(0, 20).forEach(function (node) {
-        pushUnique(containers, selector + "\n" + textOf(node).slice(0, 8000));
-      });
-    } catch (e) {}
-  });
-  var formState = [];
-  Array.prototype.slice.call(document.querySelectorAll("select,input,textarea,button,[role='button']")).slice(0, 120).forEach(function (node, index) {
-    var label = node.getAttribute("aria-label") || node.getAttribute("placeholder") || node.name || node.id || node.className || node.tagName;
-    var value = "";
-    if (node.tagName === "SELECT") {
-      value = Array.prototype.slice.call(node.selectedOptions || []).map(function (option) { return option.text || option.value || ""; }).join(",");
-    } else {
-      value = node.value || textOf(node);
-    }
-    pushUnique(formState, (index + 1) + ". " + label + " = " + value);
-  });
-  var iframeText = [];
-  Array.prototype.slice.call(document.querySelectorAll("iframe,frame")).slice(0, 12).forEach(function (frame, index) {
-    try {
-      var doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
-      if (doc && doc.body) {
-        pushUnique(iframeText, "Frame " + (index + 1) + "\n" + textOf(doc.body).slice(0, 12000));
-      } else {
-        pushUnique(iframeText, "Frame " + (index + 1) + ": empty or inaccessible");
-      }
-    } catch (e) {
-      pushUnique(iframeText, "Frame " + (index + 1) + ": inaccessible (" + (e && e.message ? e.message : e) + ")");
-    }
-  });
-  var shadowText = collectShadowText(document, 0);
-  var bodyText = textOf(document.body).slice(0, 70000);
-  return JSON.stringify({
-    title: document.title || "",
-    url: location.href || "",
-    tables: tables,
-    containers: containers.join("\n\n"),
-    formState: formState.join("\n"),
-    iframeText: iframeText.join("\n\n"),
-    shadowText: shadowText,
-    text: bodyText
-  });
-})()
-""".trimIndent()
-
-private fun decodeAiEduPageSnapshot(encoded: String?): String {
-    val decoded = JSONArray("[$encoded]").getString(0)
-    val snapshot = JSONObject(decoded)
-    val title = snapshot.optString("title")
-    val url = snapshot.optString("url")
-    val tables = snapshot.optString("tables")
-    val containers = snapshot.optString("containers")
-    val formState = snapshot.optString("formState")
-    val iframeText = snapshot.optString("iframeText")
-    val shadowText = snapshot.optString("shadowText")
-    val text = snapshot.optString("text")
-    return buildString {
-        if (title.isNotBlank()) appendLine("页面标题：$title")
-        if (url.isNotBlank()) appendLine("页面地址：$url")
-        if (tables.isNotBlank()) {
-            appendLine("页面表格：")
-            appendLine(tables)
-        }
-        if (containers.isNotBlank()) {
-            appendLine("Page schedule-like containers:")
-            appendLine(containers)
-        }
-        if (formState.isNotBlank()) {
-            appendLine("Page form state:")
-            appendLine(formState)
-        }
-        if (iframeText.isNotBlank()) {
-            appendLine("Page frames:")
-            appendLine(iframeText)
-        }
-        if (shadowText.isNotBlank()) {
-            appendLine("Page shadow DOM:")
-            appendLine(shadowText)
-        }
-        if (text.isNotBlank()) {
-            appendLine("页面正文：")
-            appendLine(text)
-        }
-    }.trim()
-}
-
-private data class EduPageCaptureIssue(
-    val step: String,
-    val message: String
-)
-
-private fun inspectEduPageCapture(pageText: String): EduPageCaptureIssue? {
-    val compact = pageText.replace(Regex("\\s+"), "")
-    if (compact.length < 80) {
-        return EduPageCaptureIssue(
-            step = "抓不到课表页：页面文本过少",
-            message = "抓不到课表页：当前页面可提取文本太少。请先在内置页面登录并进入具体课表查询结果页。"
-        )
-    }
-
-    val lower = pageText.lowercase()
-    val loginSignals = listOf(
-        "登录", "登陆", "密码", "验证码", "统一身份认证", "账号", "学号",
-        "login", "password", "captcha", "cas"
-    ).count { lower.contains(it.lowercase()) }
-    val scheduleSignals = listOf(
-        "课表", "课程", "节次", "星期", "周一", "周二", "周三", "周四", "周五", "周六", "周日",
-        "教师", "教室", "上课", "校区", "学年", "学期", "教学班", "周数", "周次"
-    ).count { pageText.contains(it) }
-    val timeSignals = Regex("""\b\d{1,2}:\d{2}\b""").findAll(pageText).take(3).count()
-
-    if (loginSignals >= 2 && scheduleSignals == 0) {
-        return EduPageCaptureIssue(
-            step = "抓不到课表页：仍在登录或认证页",
-            message = "抓不到课表页：当前页面像登录/认证页。请先完成登录，再进入课表页面后重试。"
-        )
-    }
-
-    if (scheduleSignals < 2 && timeSignals < 2) {
-        return EduPageCaptureIssue(
-            step = "未在当前页面检测到课表",
-            message = "当前页面未检测到明显的课程或时间表信息。请先进入具体的「课表查询」结果页；若当前适配器无法抓取，也可改用 AI 解析页面。"
-        )
-    }
-
-    return null
-}
-
-private fun aiEduRequestPreview(settings: AiImportSettings, pageTextLength: Int): String {
-    val useResponses = AiProviderPresets.shouldUseResponses(settings.profile)
-    val path = (if (useResponses) settings.profile.responsesPath else settings.profile.chatCompletionsPath).trim('/')
-    val baseUrl = if (path.isEmpty()) {
-        settings.profile.baseUrl.trim().trimEnd('/')
-    } else {
-        normalizeAiBaseUrlForProvider(settings.profile.id, settings.profile.baseUrl).trimEnd('/')
-    }
-    val endpoint = if (path.isEmpty()) baseUrl.trimEnd('/') else baseUrl.trimEnd('/') + "/" + path
-    val outputMode = if (settings.profile.id == AiProviderPresets.deepSeek.id) {
-        StructuredOutputMode.PROMPT_ONLY
-    } else {
-        settings.profile.structuredOutputMode
-    }
-    return buildString {
-        appendLine("服务商：${settings.profile.displayName}")
-        appendLine("接口：$endpoint")
-        appendLine("模型：${settings.profile.defaultModel}")
-        appendLine("请求协议：${if (useResponses) "Responses" else "Chat Completions"}")
-        if (useResponses) appendLine("思考强度：${settings.profile.reasoningEffort.label}")
-        appendLine("结构化输出：${outputMode.name}")
-        if (settings.profile.id == AiProviderPresets.deepSeek.id && !useResponses) {
-            appendLine("DeepSeek thinking：enabled / high（保留推理能力，正文与思考分开展示）")
-            appendLine("DeepSeek max_tokens：393216；MiMo max_completion_tokens：131072（避免思考过程或长 JSON 耗尽输出额度）")
-        }
-        appendLine("输入文本：$pageTextLength 字符")
-        appendLine("提示词：已附加完整 SleepDown JSON 解析协议与字段示例")
-        append("密钥：已从本机安全存储读取，未显示")
-    }
-}
-
 private fun eduImportIslandStatus(rawStatus: String?): String? {
     val status = rawStatus?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val lowercase = status.lowercase(Locale.ROOT)
@@ -458,330 +206,6 @@ private fun eduImportIslandStatus(rawStatus: String?): String? {
         status.contains("读取") || status.contains("获取") || status.contains("抓取") ->
             "正在读取课程"
         else -> "正在处理导入"
-    }
-}
-
-@Composable
-private fun EduImportGuideMorphOverlay(
-    adapter: EduAdapter,
-    config: ScheduleConfigEntity,
-    backdrop: Backdrop,
-    visible: Boolean,
-    expanded: Boolean,
-    statusText: String?,
-    onExpand: () -> Unit,
-    onCollapse: () -> Unit,
-    guideText: String = "登录后进入课程表页面，点击底部导入并核对预览。",
-    primaryActionLabel: String? = null
-) {
-    val isLargeScreen = rememberHomeAdaptiveMetrics().isLargeScreen
-    val density = LocalDensity.current
-    val view = LocalView.current
-    com.xiaomanjun.sleepdownschedule.core.ui.interaction.TopAssistantSystemBars(hidden = visible)
-    val islandMotion = rememberTopAssistantMotion()
-    val openMorphEasing = remember { CubicBezierEasing(0.20f, 0.48f, 0.18f, 1f) }
-    val closeMorphEasing = remember { CubicBezierEasing(0.32f, 0f, 0.22f, 1f) }
-    var handleDragY by remember(adapter) { mutableFloatStateOf(0f) }
-    val visibleAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = if (visible) 300 else 200,
-            easing = if (visible) openMorphEasing else closeMorphEasing
-        ),
-        label = "edu-import-guide-visible"
-    )
-    val islandPress = remember { MutableInteractionSource() }
-    val islandPressed by islandPress.collectIsPressedAsState()
-    val pressProgress = animateFloatAsState(if (islandPressed) 1f else 0f,
-        animationSpec = tween(if (islandPressed) 85 else 145), label = "edu-guide-press")
-    val collapse by rememberUpdatedState(onCollapse)
-    LaunchedEffect(visible, expanded) {
-        islandMotion.animateTo(if (visible && expanded) 1f else 0f)
-    }
-    val activeStatus = statusText?.trim()?.takeIf { it.isNotEmpty() }
-    val collapsedStatus = activeStatus?.take(7)
-        ?: if (primaryActionLabel != null) "登录后读取" else "导入中"
-    val collapsedStatusStyle = MaterialTheme.typography.labelMedium.copy(
-        fontWeight = FontWeight.SemiBold
-    )
-    val textMeasurer = rememberTextMeasurer()
-    val collapsedStatusWidth = with(density) {
-        textMeasurer.measure(
-            text = collapsedStatus,
-            style = collapsedStatusStyle,
-            maxLines = 1
-        ).size.width.toDp()
-    }
-    LaunchedEffect(visible, expanded, activeStatus) {
-        if (visible && expanded) {
-            delay(5_000)
-            onCollapse()
-        }
-    }
-    val geometryProgress = islandMotion.drop.value.coerceIn(-0.04f, 1.04f)
-    val widthProgress = islandMotion.spread.value.coerceIn(-0.04f, 1.04f)
-    val synchronizedProgress = geometryProgress.coerceIn(0f, 1f)
-    val foreground = ComposeColor.White
-    val contentMotionBlurPx =
-        detailMotionBlurRadiusDp(synchronizedProgress) * 0.75f * density.density
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { clip = false }
-            .zIndex(10_000f)
-    ) {
-        val rootInsets = ViewCompat.getRootWindowInsets(view)
-        val statusBarHeightPx = rootInsets
-            ?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())
-            ?.top
-            ?.takeIf { it > 0 }
-            ?: WindowInsets.statusBars.getTop(density)
-        val statusBarHeight = with(density) { statusBarHeightPx.toDp() }
-        val topCutoutRects = rootInsets?.displayCutout?.boundingRects.orEmpty()
-            .filter { it.top <= statusBarHeightPx }
-        val cutoutBounds = if (topCutoutRects.isEmpty()) {
-            null
-        } else {
-            android.graphics.Rect(
-                topCutoutRects.minOf { it.left },
-                topCutoutRects.minOf { it.top },
-                topCutoutRects.maxOf { it.right },
-                topCutoutRects.maxOf { it.bottom }
-            )
-        }
-        val cutoutWidth = with(density) { (cutoutBounds?.width() ?: 0).toDp() }
-        val cutoutHeight = with(density) { (cutoutBounds?.height() ?: 0).toDp() }
-        val cameraContentGap = maxOf(cutoutWidth + 18.dp, 42.dp)
-        val collapsedSideWidth = maxOf(34.dp, collapsedStatusWidth + 13.dp)
-        val targetCollapsedWidth = maxOf(
-            150.dp,
-            cameraContentGap + collapsedSideWidth * 2f
-        )
-            .coerceAtMost((maxWidth - 12.dp).coerceAtLeast(0.dp))
-        val collapsedWidth by animateDpAsState(
-            targetValue = targetCollapsedWidth,
-            animationSpec = tween(durationMillis = 240, easing = openMorphEasing),
-            label = "edu-import-guide-collapsed-width"
-        )
-        val collapsedHeight = maxOf(32.dp, cutoutHeight + 2.dp).coerceAtMost(38.dp)
-        val cameraCenterX = cutoutBounds?.let { bounds ->
-            with(density) { bounds.centerX().toDp() }
-        } ?: maxWidth / 2f
-        val cameraCenterY = cutoutBounds?.let { bounds ->
-            with(density) { bounds.centerY().toDp() }
-        } ?: statusBarHeight / 2f
-        val collapsedLeft = (cameraCenterX - collapsedWidth / 2f).coerceIn(
-            6.dp,
-            (maxWidth - collapsedWidth - 6.dp).coerceAtLeast(6.dp)
-        )
-        val collapsedTop = (cameraCenterY - collapsedHeight / 2f).coerceAtLeast(3.dp)
-        val expandedSafeInset = 8.dp
-        val guideHeaderHeight = maxOf(statusBarHeight, 38.dp)
-        val guideContentTopPadding = (guideHeaderHeight - 6.dp).coerceAtLeast(32.dp)
-        val expandedWidth = if (isLargeScreen) {
-            (maxWidth * 0.5f).coerceAtLeast(collapsedWidth)
-        } else {
-            (maxWidth - expandedSafeInset * 2f).coerceAtLeast(collapsedWidth)
-        }
-        val expandedHeight = (guideHeaderHeight + 126.dp)
-            .coerceAtMost((maxHeight - expandedSafeInset * 2f).coerceAtLeast(collapsedHeight))
-        val cardWidth = collapsedWidth + (expandedWidth - collapsedWidth) * widthProgress
-        val cardHeight = collapsedHeight + (expandedHeight - collapsedHeight) * geometryProgress
-        val expandedLeft = (maxWidth - expandedWidth) / 2f
-        val cardLeft = collapsedLeft + (expandedLeft - collapsedLeft) * widthProgress
-        val cardTop = collapsedTop + (expandedSafeInset - collapsedTop) * geometryProgress
-
-        fun roundedCornerRadius(position: Int): Dp? {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-            return view.rootWindowInsets
-                ?.getRoundedCorner(position)
-                ?.radius
-                ?.takeIf { it > 0 }
-                ?.let { with(density) { it.toDp() } }
-        }
-
-        val fallbackBodyCorner = 30.dp
-        val expandedBodyCorner = listOfNotNull(
-            roundedCornerRadius(android.view.RoundedCorner.POSITION_TOP_LEFT),
-            roundedCornerRadius(android.view.RoundedCorner.POSITION_TOP_RIGHT),
-            roundedCornerRadius(android.view.RoundedCorner.POSITION_BOTTOM_LEFT),
-            roundedCornerRadius(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT)
-        ).maxOrNull() ?: fallbackBodyCorner
-        val collapsedCorner = collapsedHeight / 2f
-        val cardCorner = collapsedCorner +
-            (expandedBodyCorner - collapsedCorner) * synchronizedProgress
-        val cardShape = RoundedRectangle(cardCorner)
-        val expandedContentAlpha = synchronizedProgress
-        val collapsedContentAlpha = 1f - synchronizedProgress
-        val handleCollapseThreshold = with(density) { 18.dp.toPx() }
-
-        // A morphing panel must own its corners instead of inheriting a COUIButton capsule rim.
-        Box(
-            modifier = Modifier.align(Alignment.TopStart)
-                .offset(x = cardLeft, y = cardTop).width(cardWidth).height(cardHeight)
-                .graphicsLayer {
-                    alpha = visibleAlpha
-                    scaleX = 1f - pressProgress.value * 0.045f
-                    scaleY = 1f - pressProgress.value * 0.045f
-                    clip = false
-                }
-                .clickable(
-                    interactionSource = islandPress,
-                    indication = null, enabled = visible && !expanded, onClick = onExpand
-                )
-                .pointerInput(visible, expanded, handleCollapseThreshold) {
-                    if (visible && expanded) detectVerticalDragGestures(
-                        onDragStart = { handleDragY = 0f },
-                        onDragCancel = { handleDragY = 0f },
-                        onDragEnd = {
-                            if (handleDragY <= -handleCollapseThreshold) collapse()
-                            handleDragY = 0f
-                        },
-                    ) { _, dragAmount -> handleDragY += dragAmount }
-                }
-        ) {
-            TopAssistantSurface(backdrop, config, cardShape, solidShade = geometryProgress < 0.04f, modifier = Modifier.fillMaxSize(),
-                glow = expanded && geometryProgress >= 0.04f) {
-            Box(Modifier.fillMaxSize().clip(cardShape).drawBehind {
-                if (pressProgress.value > 0f) drawRect(ComposeColor.White.copy(alpha = 0.16f * pressProgress.value))
-            }) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fixedAssistantContentSize(collapsedWidth, collapsedHeight)
-                        .padding(horizontal = 13.dp)
-                        .graphicsLayer {
-                            alpha = collapsedContentAlpha
-                            scaleX = 1f - 0.04f * synchronizedProgress
-                            scaleY = 1f - 0.04f * synchronizedProgress
-                            compositingStrategy = if (contentMotionBlurPx > 0.01f) {
-                                CompositingStrategy.Offscreen
-                            } else {
-                                CompositingStrategy.Auto
-                            }
-                            renderEffect = platformMotionBlurRenderEffect(contentMotionBlurPx)
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_school_import),
-                        contentDescription = null,
-                        tint = foreground,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Text(
-                        text = collapsedStatus,
-                        color = foreground,
-                        style = collapsedStatusStyle,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fixedAssistantContentSize(expandedWidth, expandedHeight)
-                        .graphicsLayer {
-                            alpha = expandedContentAlpha
-                            translationY = (1f - expandedContentAlpha) * 6.dp.toPx()
-                        }
-                        .padding(
-                            start = 18.dp,
-                            top = guideContentTopPadding,
-                            end = 18.dp,
-                            bottom = 6.dp
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedRectangle(12.dp))
-                                .background(foreground.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_school_import),
-                                contentDescription = null,
-                                tint = foreground,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = primaryActionLabel ?: adapter.school.name,
-                                color = foreground,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (primaryActionLabel != null) adapter.school.name
-                                    else "适配作者 · ${adapter.maintainer.ifBlank { "拾光社区" }}",
-                                color = foreground.copy(alpha = 0.66f),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    if (primaryActionLabel == null && adapter.description.isNotBlank()) {
-                        Text(
-                            text = adapter.description,
-                            modifier = Modifier.fillMaxWidth(),
-                            color = foreground.copy(alpha = 0.56f),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(foreground.copy(alpha = 0.14f))
-                    )
-                    Text(
-                        text = activeStatus
-                            ?: guideText,
-                        color = foreground.copy(alpha = 0.82f),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(22.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .graphicsLayer {
-                                    translationY = handleDragY.coerceIn(-10f, 8f) * 0.25f
-                                }
-                                .width(38.dp)
-                                .height(4.dp)
-                                .clip(Capsule())
-                                .background(foreground.copy(alpha = 0.34f))
-                        )
-                    }
-                }
-            }
-            }
-        }
     }
 }
 
@@ -1008,10 +432,8 @@ private fun EduImportBrowserScreen(
         originalScriptLoading = true
         val documentVersion = originalDocumentVersion
         onMessage("正在加载教务导入脚本…")
-        target.evaluateJavascript(AiEduPageExtractScript) { encoded ->
-            runCatching { inspectEduPageCapture(decodeAiEduPageSnapshot(encoded)) }
-                .getOrNull()
-                ?.let { onMessage("${it.message}；仍将尝试执行原有拾光导入脚本。") }
+        target.inspectEduSchedulePage { issue ->
+            onMessage("$issue；仍将尝试执行原有拾光导入脚本。")
         }
         scope.launch {
             try { runCatching { ShiguangWarehouse.resolveScript(context, adapter) }
