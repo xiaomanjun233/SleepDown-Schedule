@@ -34,7 +34,7 @@ internal fun aiSettingsModelSelection(
     return AiSettingsModelSelection(profile, options, aiModelSelectionIndex(options, model))
 }
 
-private fun parseAiModelIdList(value: String, defaultModel: String): List<String> =
+internal fun parseAiModelIdList(value: String, defaultModel: String): List<String> =
     (value.split(Regex("[\\r\\n,，;；]+")) + defaultModel)
         .map(String::trim)
         .filter(String::isNotBlank)
