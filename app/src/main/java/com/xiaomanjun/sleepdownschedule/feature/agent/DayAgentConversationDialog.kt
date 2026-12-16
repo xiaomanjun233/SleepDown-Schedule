@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.graphics.BitmapFactory
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -17,11 +16,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,16 +37,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -60,19 +52,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.draw.rotate
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -84,11 +73,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -117,33 +104,50 @@ import com.kyant.backdrop.catalog.utils.InteractiveHighlight
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
-import com.kyant.shapes.UnevenRoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputPadding
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
-import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
 import com.xiaomanjun.sleepdownschedule.feature.agent.background.DayAgentRunCoordinator
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePicker
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.encodeAgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePicker
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.rememberAiRuntimePickerState
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentCapsuleSendButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentComposerTextField
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputLiquidCapsule
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentOperationLiquidButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunStatusRow
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentSendLiquidButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentWindowIconButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
+import com.xiaomanjun.sleepdownschedule.feature.conversation.scrollToConversationEnd
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.glass.GlassMorphAllocation
 import com.xiaomanjun.sleepdownschedule.glass.GlassTransitionEnvelope
 import com.xiaomanjun.sleepdownschedule.glass.GlassTransitionGeometry
@@ -157,7 +161,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
 import com.xiaomanjun.sleepdownschedule.glass.ui.TopAssistantSurface
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.animateTopAssistantCameraReturn
 import com.xiaomanjun.sleepdownschedule.glass.ui.assistantMorphBounds
 import com.xiaomanjun.sleepdownschedule.glass.ui.fixedAssistantContentSize
@@ -171,31 +174,14 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.BACKGROUND_EXIT_DURATI
 import com.xiaomanjun.sleepdownschedule.transition.legacy.BACKGROUND_OPEN_DURATION
 import com.xiaomanjun.sleepdownschedule.transition.legacy.BackgroundExitEasing
 import com.xiaomanjun.sleepdownschedule.transition.legacy.BackgroundOpenEasing
-import java.io.File
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
-import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentCapsuleSendButton
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentComposerTextField
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputLiquidCapsule
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentOperationLiquidButton
-import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
-import com.xiaomanjun.sleepdownschedule.feature.conversation.scrollToConversationEnd
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunStatusRow
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentSendLiquidButton
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentWindowIconButton
 
 private data class HomeAssistantReturnFrame(
     val contentBounds: Rect,
@@ -286,17 +272,13 @@ internal fun DayAgentConversationDialog(
     val runtimePickerState = rememberAiRuntimePickerState()
     val providerName = agentAiSettings.profile.displayName
     val attachmentUploadEnabled = AiProviderPresets.supportsImageInput(agentAiSettings.profile)
-    val appliedActionKeys = remember(state.config.id) {
-        mutableStateOf(DayAgentPreferences.getAppliedActions(dialogContext, state.config.id))
+    val actions = remember(state.config.id) {
+        AgentConversationActions(dialogContext, state.config.id)
     }
     // Keep the shown proposal tied to its original facts. Refreshing the timetable must not
     // silently change a pending confirmation or erase its before/after details after saving.
     val confirmationSnapshots = remember(state.config.id, facts.date) {
         mutableMapOf<Pair<Long, String>, Pair<DayAgentFacts, ParsedAgentActions>>()
-    }
-    var executingActionKeys by remember(state.config.id) { mutableStateOf(emptySet<String>()) }
-    var actionFeedback by remember(state.config.id) {
-        mutableStateOf(emptyMap<String, AgentPlanExecutionResult>())
     }
     val expansion = remember { Animatable(0f) }
     var sourceOverlayReady by remember { mutableStateOf(false) }
@@ -461,8 +443,10 @@ internal fun DayAgentConversationDialog(
     val homeHasReply = homeResponseVisible
     // The compact result shows this answer; the full page retains the shared, complete history.
     val visibleMessages = if (homePresentation && !fullConversationLayout) {
-        messages.drop(messages.indexOfLast { it.role == "user" } + 1)
-            .filter { it.role == "assistant" && it.id > homeResponseStartId }
+        remember(messages, homeResponseStartId) {
+            messages.drop(messages.indexOfLast { it.role == "user" } + 1)
+                .filter { it.role == "assistant" && it.id > homeResponseStartId }
+        }
     } else messages
     val homeReplyTarget = with(density) {
         if (homeHasReply) {
@@ -802,9 +786,7 @@ internal fun DayAgentConversationDialog(
             val recalled = repository.recallMessage(state.config.id, facts.date, messageId) ?: return@launch
             val deletedIdSet = recalled.deletedMessageIds.toSet()
             confirmationSnapshots.keys.removeAll { it.first in deletedIdSet }
-            actionFeedback = actionFeedback.filterKeys { key ->
-                key.substringBefore(':').toLongOrNull() !in deletedIdSet
-            }
+            actions.forgetFeedback(deletedIdSet)
             editingInputId = null
             attachmentError = null
             attachmentMenuExpanded = false
@@ -1020,248 +1002,34 @@ internal fun DayAgentConversationDialog(
                              }
                          }
                           items(visibleMessages, key = { it.id }) { message ->
-                              val isUser = message.role == "user"
-                              if (isUser) {
-                                  val userContent = remember(message.content) {
-                                      parseAgentMessageContent(message.content)
-                                  }
-                                  // Decode off the main thread and downsample to the preview
-                                  // size; the original synchronous full-size decode ran inside
-                                  // composition and janked scrolling past attachment messages.
-                                  val sentPreviews by produceState<List<androidx.compose.ui.graphics.ImageBitmap>>(
-                                      initialValue = emptyList(),
-                                      userContent.attachmentFileNames
-                                  ) {
-                                      value = withContext(Dispatchers.IO) {
-                                          userContent.attachmentFileNames.mapNotNull { fileName ->
-                                              runCatching {
-                                                  val path = File(
-                                                      dialogContext.filesDir,
-                                                      "agent_attachments/$fileName"
-                                                  ).absolutePath
-                                                  val bounds = BitmapFactory.Options().apply {
-                                                      inJustDecodeBounds = true
-                                                  }
-                                                  BitmapFactory.decodeFile(path, bounds)
-                                                  val options = BitmapFactory.Options().apply {
-                                                      inSampleSize = maxOf(
-                                                          1,
-                                                          maxOf(bounds.outWidth, bounds.outHeight) / 512
-                                                      )
-                                                  }
-                                                  BitmapFactory.decodeFile(path, options)?.asImageBitmap()
-                                              }.getOrNull()
-                                          }
-                                      }
-                                  }
-                                  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                      Column(
-                                          horizontalAlignment = Alignment.End,
-                                          verticalArrangement = Arrangement.spacedBy(6.dp)
-                                      ) {
-                                          if (sentPreviews.isNotEmpty()) Row(Modifier.width(280.dp).horizontalScroll(rememberScrollState()),
-                                              horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                          sentPreviews.forEach {
-                                              Image(
-                                                  bitmap = it,
-                                                  contentDescription = "已发送图片",
-                                                  contentScale = ContentScale.Crop,
-                                                  modifier = Modifier
-                                                      .width(176.dp)
-                                                      .height(112.dp)
-                                                      .clip(UnevenRoundedRectangle(14.dp, 14.dp, 4.dp, 14.dp))
-                                              )
-                                          }
-                                          }
-                                          if (userContent.text.isNotBlank()) {
-                                              SelectionContainer {
-                                                  Text(
-                                                      text = userContent.text,
-                                                      modifier = Modifier
-                                                          .background(
-                                                              Color(0xFF168CFF).copy(alpha = 0.88f),
-                                                              UnevenRoundedRectangle(18.dp, 18.dp, 4.dp, 18.dp)
-                                                          )
-                                                          .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                      color = Color.White,
-                                                      style = MaterialTheme.typography.bodyMedium
-                                                  )
-                                              }
-                                          }
-                                          AgentMessageActionBar(
-                                              copyText = userContent.text,
-                                              tint = foreground,
-                                              alignEnd = true,
-                                              onRecall = { recallUserMessage(message.id) }
-                                          )
-                                      }
+                              if (message.role == "user") {
+                                  AgentUserMessage(message, dialogContext, foreground) {
+                                      recallUserMessage(message.id)
                                   }
                               } else {
-                                 val messageParts = remember(message.content) {
-                                     agentMessageParts(message.content)
-                                 }
-                                  val confirmationKey = message.id to messageParts.answer
-                                  val previouslyApplied = appliedActionKeys.value.any { it.startsWith("${message.id}:") }
-                                  val confirmation = if (previouslyApplied && confirmationKey !in confirmationSnapshots) {
-                                      facts to ParsedAgentActions("这项操作已执行并验证。", emptyList())
-                                  } else confirmationSnapshots.getOrPut(confirmationKey) {
-                                      facts to parseAgentActions(messageParts.answer, facts)
-                                  }
-                                  val confirmationFacts = confirmation.first
-                                  val parsed = confirmation.second
-                                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                      if (!compactConversation && messageParts.statuses.isNotEmpty()) {
-                                          var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
-                                          AgentRunTrace(
-                                              statuses = messageParts.statuses, expanded = expanded,
-                                              foreground = foreground, active = false, onToggle = { expanded = !expanded }
-                                          )
+                                  AgentAssistantMessage(
+                                      message = message,
+                                      facts = facts,
+                                      confirmationSnapshots = confirmationSnapshots,
+                                      actions = actions,
+                                      config = state.config,
+                                      backdrop = backdrop,
+                                      foreground = foreground,
+                                      answerTextStyle = answerTextStyle,
+                                      compactConversation = compactConversation,
+                                      homePresentation = homePresentation,
+                                      onConfirm = { key, plan ->
+                                          val dispatch = {
+                                              actions.execute(key, plan, messages, message.id, onAgentAction)
+                                          }
+                                          if (plan.opensAnotherScreen()) {
+                                              dismissAnimated(afterDismiss = dispatch)
+                                          } else {
+                                              dispatch()
+                                          }
                                       }
-                                     if (parsed.displayText.isNotBlank()) {
-                                         AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = homePresentation)
-                                         AgentMessageActionBar(
-                                             copyText = parsed.displayText,
-                                             tint = foreground,
-                                             alignEnd = false
-                                         )
-                                     }
-                                     val courseActions = parsed.actions.filter { action ->
-                                          action.type == AgentValidatedActionType.ADD ||
-                                              action.type == AgentValidatedActionType.UPDATE ||
-                                              action.type == AgentValidatedActionType.REPLACE ||
-                                              action.type == AgentValidatedActionType.DELETE
-                                     }
-                                      val settingActions = parsed.actions.filter { action ->
-                                          action.type == AgentValidatedActionType.SET_SETTING ||
-                                              action.type == AgentValidatedActionType.SET_PERIOD_SETTINGS ||
-                                              action.type == AgentValidatedActionType.SET_ADJUSTMENTS
-                                     }
-                                     val plans = buildList {
-                                         if (parsed.actions.any { it !in courseActions && it !in settingActions } && parsed.actions.size > 1) {
-                                             add("workflow-plan" to AgentPlan(parsed.actions))
-                                             return@buildList
-                                         }
-                                         if (courseActions.isNotEmpty() && settingActions.isNotEmpty()) {
-                                             add("combined-plan" to AgentPlan(courseActions + settingActions))
-                                         } else if (courseActions.isNotEmpty()) {
-                                             add("course-plan" to AgentPlan(courseActions))
-                                         }
-                                         if (settingActions.isNotEmpty() && courseActions.isEmpty()) {
-                                             add("setting-plan" to AgentPlan(settingActions))
-                                         }
-                                         parsed.actions
-                                             .filterNot { it in courseActions || it in settingActions }
-                                              .forEachIndexed { actionIndex, action ->
-                                                  add("single-$actionIndex" to AgentPlan(listOf(action)))
-                                              }
-                                      }
-                                      plans.forEach { (planSuffix, plan) ->
-                                          val actionKey = "${message.id}:$planSuffix"
-                                          val alreadyApplied = actionKey in appliedActionKeys.value
-                                          val executing = actionKey in executingActionKeys
-                                          val preview = remember(plan, confirmationFacts.sourceHash) {
-                                              previewAgentPlan(
-                                                  before = confirmationFacts.semesterCourses,
-                                                  plan = plan,
-                                                  periodDefinitions = confirmationFacts.periodDefinitions
-                                              )
-                                          }
-                                          AgentPlanConfirmation(plan, preview, confirmationFacts, foreground, alreadyApplied)
-                                          actionFeedback[actionKey]?.let { result ->
-                                              Text(
-                                                  text = result.message,
-                                                  color = if (result.success) {
-                                                      Color(0xFF55C2FF)
-                                                  } else {
-                                                      Color(0xFFFF6B63)
-                                                  },
-                                                  style = MaterialTheme.typography.labelSmall
-                                              )
-                                          }
-                                          val undo = actionFeedback[actionKey]?.undo
-                                          if (alreadyApplied && undo != null) {
-                                              AgentOperationLiquidButton(
-                                                  text = "撤销本次修改",
-                                                  backdrop = backdrop,
-                                                  config = state.config,
-                                                  destructive = false,
-                                                  applied = false,
-                                                  enabled = !executing,
-                                                  modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
-                                                  onClick = {
-                                                      executingActionKeys += actionKey
-                                                      undo { undoResult ->
-                                                          executingActionKeys -= actionKey
-                                                          actionFeedback =
-                                                              actionFeedback + (actionKey to undoResult)
-                                                           if (undoResult.success) {
-                                                               appliedActionKeys.value =
-                                                                   appliedActionKeys.value - actionKey
-                                                               DayAgentPreferences.unmarkActionApplied(
-                                                                   dialogContext,
-                                                                   state.config.id,
-                                                                   actionKey
-                                                               )
-                                                           }
-                                                      }
-                                                  }
-                                              )
-                                          }
-                                          AgentOperationLiquidButton(
-                                              text = when {
-                                                  alreadyApplied -> "已执行并验证：${agentPlanSummary(plan)}"
-                                                  executing -> "正在保存并核对…"
-                                                  else -> agentPlanButtonLabel(plan)
-                                              },
-                                              backdrop = backdrop,
-                                              config = state.config,
-                                              destructive = plan.actions.any {
-                                                  it.type == AgentValidatedActionType.DELETE ||
-                                                      it.type == AgentValidatedActionType.DELETE_SCHEDULE
-                                              },
-                                              applied = alreadyApplied,
-                                              enabled = !executing && !alreadyApplied,
-                                              modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
-                                              onClick = {
-                                                  if (actionKey !in appliedActionKeys.value) {
-                                                      val dispatch = {
-                                                          executingActionKeys += actionKey
-                                                          val inputMessage = messages.lastOrNull { it.role == "user" && it.id < message.id }
-                                                          val attachment = if (plan.actions.any { it.type == AgentValidatedActionType.OPEN_IMPORT } && inputMessage != null)
-                                                              agentImportAttachmentFile(dialogContext.filesDir, inputMessage.content) else null
-                                                          val dispatchedPlan = if (attachment != null)
-                                                              AgentPlan(plan.actions.map { action ->
-                                                                  if (action.type == AgentValidatedActionType.OPEN_IMPORT)
-                                                                      action.copy(importAttachmentUri = android.net.Uri.fromFile(attachment).toString()) else action
-                                                              })
-                                                              else plan
-                                                          onAgentAction(dispatchedPlan) { result ->
-                                                              executingActionKeys -= actionKey
-                                                              actionFeedback = actionFeedback + (actionKey to result)
-                                                               if (result.success && result.verified) {
-                                                                  appliedActionKeys.value =
-                                                                      appliedActionKeys.value + actionKey
-                                                                  DayAgentPreferences.markActionApplied(
-                                                                      dialogContext,
-                                                                      state.config.id,
-                                                                      actionKey
-                                                                  )
-                                                              }
-                                                          }
-                                                      }
-                                                      if (plan.actions.any { it.type == AgentValidatedActionType.OPEN_SETTINGS ||
-                                                          it.type == AgentValidatedActionType.OPEN_IMPORT ||
-                                                          it.type == AgentValidatedActionType.ACTIVATE_SCHEDULE }) {
-                                                          dismissAnimated(afterDismiss = dispatch)
-                                                      } else {
-                                                          dispatch()
-                                                      }
-                                                  }
-                                              }
-                                          )
-                                     }
-                                 }
-                             }
+                                  )
+                              }
                          }
                          if (runStatuses.isNotEmpty() || backgroundRun.stopped) {
                              item(key = "active-agent-work") {

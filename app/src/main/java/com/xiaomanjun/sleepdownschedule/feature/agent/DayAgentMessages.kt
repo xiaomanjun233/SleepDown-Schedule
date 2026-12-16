@@ -1,0 +1,238 @@
+package com.xiaomanjun.sleepdownschedule.feature.agent
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.shapes.UnevenRoundedRectangle
+import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
+import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentOperationLiquidButton
+import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
+import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun AgentUserMessage(
+    message: AgentMessageEntity,
+    dialogContext: Context,
+    foreground: Color,
+    onRecall: () -> Unit
+) {
+    val userContent = remember(message.content) {
+        parseAgentMessageContent(message.content)
+    }
+    // Decode off the main thread and downsample to the preview
+    // size; the original synchronous full-size decode ran inside
+    // composition and janked scrolling past attachment messages.
+    val sentPreviews by produceState<List<androidx.compose.ui.graphics.ImageBitmap>>(
+        initialValue = emptyList(),
+        userContent.attachmentFileNames
+    ) {
+        value = withContext(Dispatchers.IO) {
+            userContent.attachmentFileNames.mapNotNull { fileName ->
+                runCatching {
+                    val path = File(
+                        dialogContext.filesDir,
+                        "agent_attachments/$fileName"
+                    ).absolutePath
+                    val bounds = BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                    }
+                    BitmapFactory.decodeFile(path, bounds)
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = maxOf(
+                            1,
+                            maxOf(bounds.outWidth, bounds.outHeight) / 512
+                        )
+                    }
+                    BitmapFactory.decodeFile(path, options)?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (sentPreviews.isNotEmpty()) Row(
+                Modifier.width(280.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                sentPreviews.forEach {
+                    Image(
+                        bitmap = it,
+                        contentDescription = "已发送图片",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(176.dp)
+                            .height(112.dp)
+                            .clip(UnevenRoundedRectangle(14.dp, 14.dp, 4.dp, 14.dp))
+                    )
+                }
+            }
+            if (userContent.text.isNotBlank()) {
+                SelectionContainer {
+                    Text(
+                        text = userContent.text,
+                        modifier = Modifier
+                            .background(
+                                Color(0xFF168CFF).copy(alpha = 0.88f),
+                                UnevenRoundedRectangle(18.dp, 18.dp, 4.dp, 18.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            AgentMessageActionBar(
+                copyText = userContent.text,
+                tint = foreground,
+                alignEnd = true,
+                onRecall = onRecall
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AgentAssistantMessage(
+    message: AgentMessageEntity,
+    facts: DayAgentFacts,
+    confirmationSnapshots: MutableMap<Pair<Long, String>, Pair<DayAgentFacts, ParsedAgentActions>>,
+    actions: AgentConversationActions,
+    config: ScheduleConfigEntity,
+    backdrop: Backdrop?,
+    foreground: Color,
+    answerTextStyle: TextStyle,
+    compactConversation: Boolean,
+    homePresentation: Boolean,
+    onConfirm: (String, AgentPlan) -> Unit
+) {
+    val messageParts = remember(message.content) {
+        agentMessageParts(message.content)
+    }
+    val confirmationKey = message.id to messageParts.answer
+    val previouslyApplied = actions.applied.any { it.startsWith("${message.id}:") }
+    val confirmation = if (previouslyApplied && confirmationKey !in confirmationSnapshots) {
+        facts to ParsedAgentActions("这项操作已执行并验证。", emptyList())
+    } else confirmationSnapshots.getOrPut(confirmationKey) {
+        facts to parseAgentActions(messageParts.answer, facts)
+    }
+    val confirmationFacts = confirmation.first
+    val parsed = confirmation.second
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!compactConversation && messageParts.statuses.isNotEmpty()) {
+            var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
+            AgentRunTrace(
+                statuses = messageParts.statuses, expanded = expanded,
+                foreground = foreground, active = false, onToggle = { expanded = !expanded }
+            )
+        }
+        if (parsed.displayText.isNotBlank()) {
+            AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = homePresentation)
+            AgentMessageActionBar(
+                copyText = parsed.displayText,
+                tint = foreground,
+                alignEnd = false
+            )
+        }
+        val proposal = remember(parsed.actions) { agentConfirmationPlan(parsed.actions) }
+        if (proposal != null) {
+            val (planSuffix, plan) = proposal
+            val actionKey = "${message.id}:$planSuffix"
+            val alreadyApplied = actionKey in actions.applied
+            val executing = actionKey in actions.executing
+            val preview = remember(plan, confirmationFacts.sourceHash) {
+                previewAgentPlan(
+                    before = confirmationFacts.semesterCourses,
+                    plan = plan,
+                    periodDefinitions = confirmationFacts.periodDefinitions
+                )
+            }
+            AgentPlanConfirmation(plan, preview, confirmationFacts, foreground, alreadyApplied)
+            actions.feedback[actionKey]?.let { result ->
+                Text(
+                    text = result.message,
+                    color = if (result.success) {
+                        Color(0xFF55C2FF)
+                    } else {
+                        Color(0xFFFF6B63)
+                    },
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            val undo = actions.feedback[actionKey]?.undo
+            if (alreadyApplied && undo != null) {
+                AgentOperationLiquidButton(
+                    text = "撤销本次修改",
+                    backdrop = backdrop,
+                    config = config,
+                    destructive = false,
+                    applied = false,
+                    enabled = !executing,
+                    modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
+                    onClick = { actions.undo(actionKey, undo) }
+                )
+            }
+            AgentOperationLiquidButton(
+                text = when {
+                    alreadyApplied -> "已执行并验证：${agentPlanSummary(plan)}"
+                    executing -> "正在保存并核对…"
+                    else -> agentPlanButtonLabel(plan)
+                },
+                backdrop = backdrop,
+                config = config,
+                destructive = plan.actions.any {
+                    it.type == AgentValidatedActionType.DELETE ||
+                        it.type == AgentValidatedActionType.DELETE_SCHEDULE
+                },
+                applied = alreadyApplied,
+                enabled = !executing && !alreadyApplied,
+                modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
+                onClick = {
+                    if (actionKey !in actions.applied) onConfirm(actionKey, plan)
+                }
+            )
+        }
+    }
+}
