@@ -33,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -74,6 +73,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowClip
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowViewport
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
+import com.xiaomanjun.sleepdownschedule.feature.home.rememberWeekTime
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekTimelineRowHeightDp
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -126,12 +126,7 @@ internal fun SinglePillWeekScheduleScreen(
     val weekAddition = LocalWeekCourseAddition.current
     val weekEditOverlay = rememberWeekEditOverlayController(scrollState = scrollState, scheduleId = state.config.id)
     val rowHeaderWidth = if (boundless) BoundlessWeekRowHeaderWidth else 56.dp
-    val clock by produceState(initialValue = java.time.LocalDateTime.now()) {
-        while (true) {
-            delay(30_000)
-            value = java.time.LocalDateTime.now()
-        }
-    }
+    val clock by rememberWeekTime()
     val today = clock.toLocalDate()
     val now = clock.toLocalTime()
     val weekStart = scheduleWeekStartDate(state.config, displayWeek, today)

@@ -1,9 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.day
 
-import androidx.compose.ui.platform.LocalDensity
-import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopBarOverlapHeight
-import com.xiaomanjun.sleepdownschedule.feature.home.dayItemOverlapsTopBar
-
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -19,13 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +31,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -46,11 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
@@ -59,6 +50,10 @@ import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DayDockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownTimeSectionDivider
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.courseEndTime
 import com.xiaomanjun.sleepdownschedule.courseStartTime
@@ -67,18 +62,18 @@ import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.agent.TodayAgentHost
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDayPageDrawingScope
-import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
+import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopBarOverlapHeight
+import com.xiaomanjun.sleepdownschedule.feature.home.dayItemOverlapsTopBar
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowViewport
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
+import com.xiaomanjun.sleepdownschedule.feature.home.rememberDayPageTime
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekDayTimeline
 import com.xiaomanjun.sleepdownschedule.glass.ui.BlueStatusGlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.TimeSlotGlassSurface
-import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.periodRange
 import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
 import com.xiaomanjun.sleepdownschedule.scheduleWeekForDateOrNull
@@ -89,9 +84,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 
@@ -264,22 +257,7 @@ internal fun DayScheduleScreen(
                             .thenBy { it.name }
                     )
             }
-            val backgroundFrozen = LocalHomeBackgroundFrozen.current
-            val dayLifecycleOwner = LocalLifecycleOwner.current
-            val minuteClock by produceState(initialValue = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES), page, backgroundFrozen, dayLifecycleOwner) {
-                // Observe freeze in the clock coroutine, not the entire lazy page. Resuming
-                // within the same minute must not rebuild all day cards with new nanoseconds.
-                snapshotFlow { backgroundFrozen.value }.collectLatest { frozen ->
-                    if (!frozen) dayLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                        value = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
-                        while (true) {
-                            val nowMillis = System.currentTimeMillis()
-                            delay((60_000L - nowMillis % 60_000L + 100L).coerceAtLeast(1_000L))
-                            value = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
-                        }
-                    }
-                }
-            }
+            val minuteClock by rememberDayPageTime(page)
             val listState = rememberLazyListState()
             TrackHomeWallpaperTextMotion { listState.isScrollInProgress || pagerState.isScrollInProgress }
             val gradientHeight = with(LocalDensity.current) { dayHomeTopBarOverlapHeight(adaptiveMetrics).roundToPx() }

@@ -67,6 +67,7 @@ class HomeScheduleVisualTest {
     ) {
         // A fixed future term keeps the current clock and today's assistant out of the fixture.
         val monday = LocalDate.of(2090, 3, 6).with(DayOfWeek.MONDAY)
+        val clock = { LocalDate.of(2026, 12, 16).atTime(10, 42) }
         fun lesson(id: Long, name: String, weekday: Int, period: Int) = CourseEntity(
             id, name, "老师", "A10$id", weekday, listOf(period, period + 1),
             listOf(1, 2), WeekParity.ALL, null
@@ -79,7 +80,10 @@ class HomeScheduleVisualTest {
         var visibleCards = -1
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = effect)) {
+                CompositionLocalProvider(
+                    LocalVisualEffects provides VisualEffectsState(effectiveMode = effect),
+                    LocalHomeScheduleTime provides clock
+                ) {
                     Box(Modifier.fillMaxSize().background(Color(0xFFF0F3FA))) {
                         HomeScreen(
                             state = state,
