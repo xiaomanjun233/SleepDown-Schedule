@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
@@ -21,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +60,6 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroupPosition
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
-import kotlinx.coroutines.flow.map
 
 @Composable
 fun EduSchoolPickerScreen(

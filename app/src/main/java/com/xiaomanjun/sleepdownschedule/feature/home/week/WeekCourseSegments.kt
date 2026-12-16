@@ -1,8 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.key
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.CourseEntity
