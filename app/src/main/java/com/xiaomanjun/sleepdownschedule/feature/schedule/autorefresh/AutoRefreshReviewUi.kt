@@ -100,8 +100,8 @@ internal fun AutoRefreshReviewHost(
         val differences = remember(review) { review.differences }
         var selected by rememberSaveable(stateSaver = listSaver(
             save = { it.toList() }, restore = { it.toSet() },
-        )) { mutableStateOf(emptySet<Int>()) }
-        var useTerm by rememberSaveable { mutableStateOf(false) }
+        )) { mutableStateOf(differences.indices.toSet()) }
+        var useTerm by rememberSaveable { mutableStateOf(review.termChanged) }
         var saving by remember { mutableStateOf(false) }
         val interactive = visible && !saving
         val dark = appUsesDarkTheme(config)
@@ -113,15 +113,11 @@ internal fun AutoRefreshReviewHost(
         ) CouiSheetDefaults.material(dark) else null
         val totalCount = differences.size + if (review.termChanged) 1 else 0
         val selectedCount = selected.size + if (useTerm) 1 else 0
-        val hasSelection = selectedCount > 0
-        val allSelected = hasSelection && selectedCount == totalCount
-        var lastWasAllSelected by remember { mutableStateOf(false) }
-        if (hasSelection) SideEffect { lastWasAllSelected = allSelected }
-        val showClearAction = if (hasSelection) allSelected else lastWasAllSelected
+        val allSelected = totalCount > 0 && selectedCount == totalCount
         val dismiss = {
             if (interactive) {
-                selected = emptySet()
-                useTerm = false
+                selected = differences.indices.toSet()
+                useTerm = review.termChanged
                 error = null
                 AutoRefreshReviewStore.deferReview(review.id)
             }
@@ -161,7 +157,7 @@ internal fun AutoRefreshReviewHost(
                 SleepDownSecondaryPageList(
                     contentTopPadding = toolbarHeight + 4.dp,
                     contentBottomPadding = 16.dp + navigationBarPadding +
-                        (if (hasSelection) CardDeleteBottomSpace else 0.dp),
+                        (if (totalCount > 0) CardDeleteBottomSpace else 0.dp),
                     modifier = Modifier.fillMaxSize().glassBackdropProducer(listBackdrop),
                     style = SleepDownSecondaryPageStyle.Content,
                     sectionSpacing = 10.dp,
@@ -235,11 +231,11 @@ internal fun AutoRefreshReviewHost(
                     )
                 }
                 CardSelectionFloatingAction(
-                    visible = hasSelection,
-                    label = if (showClearAction) "全不选" else "全选",
+                    visible = totalCount > 0,
+                    label = if (allSelected) "全不选" else "全选",
                     icon = if (showClearAction) CouiIcons.Close else CouiIcons.Check,
                     ink = foreground,
-                    enabled = interactive && hasSelection,
+                    enabled = interactive && (totalCount > 0),
                     backdrop = listBackdrop,
                 ) {
                     selected = if (allSelected) emptySet() else differences.indices.toSet()

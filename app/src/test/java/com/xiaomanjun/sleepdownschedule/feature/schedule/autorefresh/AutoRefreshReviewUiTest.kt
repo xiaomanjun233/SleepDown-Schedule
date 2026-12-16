@@ -68,15 +68,16 @@ class AutoRefreshReviewUiTest {
         (AutoRefreshScheduleStore.observe(compose.activity) as MutableStateFlow<AutoRefreshScheduleProfile?>).value = null
     }
 
-    @Test fun aPendingRefreshAutomaticallyShowsAndDefaultsToKeepingEverything() {
+    @Test fun aPendingRefreshDefaultsToAllCoursesAndTheTerm() {
         compose.onNodeWithText("核对课表更新").assertIsDisplayed()
-        compose.onNodeWithText("${pending.count} 项变更 · 已选 0 项").assertIsDisplayed()
+        compose.onNodeWithText("${pending.count} 项变更 · 已选 ${pending.count} 项").assertIsDisplayed()
         compose.onNodeWithText("确认").performClick()
         compose.waitForIdle()
-        assertEquals(emptySet<Int>() to false, accepted)
+        assertEquals(pending.differences.indices.toSet() to true, accepted)
     }
 
     @Test fun confirmationKeepsOnlyTheSelectedChange() {
+        compose.onNodeWithText("全不选").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("学期信息"))
         compose.onAllNodes(isToggleable()).onFirst().assertIsOff()
             .performSemanticsAction(SemanticsActions.OnClick) { it() }
@@ -87,14 +88,14 @@ class AutoRefreshReviewUiTest {
     }
 
     @Test fun floatingActionSelectsAndClearsCoursesAndTermTogether() {
-        compose.onNodeWithText("全选").assertDoesNotExist()
+        compose.onNodeWithText("全不选").assertIsDisplayed()
         compose.onAllNodes(isToggleable()).onFirst().performClick()
         compose.onNodeWithText("全选").assertIsDisplayed().performClick()
         compose.onNodeWithText("${pending.count} 项变更 · 已选 ${pending.count} 项").assertIsDisplayed()
         compose.onNodeWithText("全不选").assertIsDisplayed().performClick()
         compose.onNodeWithText("${pending.count} 项变更 · 已选 0 项").assertIsDisplayed()
         compose.onNodeWithText("全不选").assertDoesNotExist()
-        compose.onNodeWithText("全选").assertDoesNotExist()
+        compose.onNodeWithText("全选").assertIsDisplayed()
         compose.onNodeWithText("确认").performClick()
         compose.waitForIdle()
         assertEquals(emptySet<Int>() to false, accepted)
@@ -107,12 +108,12 @@ class AutoRefreshReviewUiTest {
         pending = pending.copy(id = "week-14", before = listOf(full, short), beforeOriginalTimes = emptyMap(),
             after = listOf(full.copy(id = 0, weeks = (1..14).toList())), afterTerm = pending.beforeTerm)
         compose.runOnIdle { AutoRefreshReviewStore.save(compose.activity, pending) }
-        compose.onNodeWithText("1 项变更 · 已选 0 项").assertIsDisplayed()
+        compose.onNodeWithText("1 项变更 · 已选 1 项").assertIsDisplayed()
         compose.onAllNodesWithText("第14周").assertCountEquals(2)
         compose.onNodeWithText("第12节 19:20–20:05").assertExists()
         compose.onNodeWithText("第12–14节 19:20–21:55").assertExists()
         compose.onNodeWithText("移除").assertDoesNotExist()
-        compose.onAllNodes(isToggleable()).assertCountEquals(1).onFirst().performClick()
+        compose.onAllNodes(isToggleable()).assertCountEquals(1).onFirst().assertIsOn()
         compose.onNodeWithText("确认").performClick()
         compose.waitForIdle()
         assertEquals(setOf(0) to false, accepted)
