@@ -685,7 +685,6 @@ internal fun SinglePillWeekScheduleScreen(
                                     pageCardCount.intValue = count
                                     if (pageWeek == displayWeek) onRenderedCardCountChanged(count)
                                 },
-                                showSupplementaryRows = false,
                                 weekdays = pageWeekdays,
                                 periods = pagePeriods,
                                 railClockDay = today.dayOfWeek.value.takeIf { pageWeek == todayWeek },

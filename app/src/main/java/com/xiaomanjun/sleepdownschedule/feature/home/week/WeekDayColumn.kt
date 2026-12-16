@@ -53,7 +53,6 @@ import kotlinx.coroutines.flow.map
 
 @Composable
 internal fun WeekDayColumn(
-    courses: List<CourseEntity>,
     referenceCards: List<NonCurrentWeekCard> = emptyList(),
     holidayLabel: String? = null,
     renderedSegments: List<WeekRenderedSegment>,

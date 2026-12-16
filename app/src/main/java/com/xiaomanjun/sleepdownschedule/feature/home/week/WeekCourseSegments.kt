@@ -12,7 +12,6 @@ import com.xiaomanjun.sleepdownschedule.domain.course.WeekConflictGroup
 import com.xiaomanjun.sleepdownschedule.domain.course.WeekCourseSegment
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
-import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeekDisplayFragments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
@@ -197,7 +196,7 @@ internal fun resolveLiveOverlapEntriesForDay(
 ): List<ScheduleOverlapEntry> {
     if (anchorCourseIds.isEmpty()) return emptyList()
     val weekCourses = com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek(courses, week)
-    val dayCourses = weekCourses.flatMap { courseWeekDisplayFragments(it, periods) }.filter { it.weekday == weekday }
+    val dayCourses = weekCourses.filter { it.weekday == weekday }
     if (dayCourses.isEmpty()) return emptyList()
     val periodIndexes = periods.map { it.periodIndex }
     val segments = renderedWeekSegments(

@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -55,7 +54,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
@@ -69,7 +67,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
-import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeekDisplayFragments
 import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekGrid
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
@@ -81,7 +78,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseRemoval
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseCopyGridTap
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseShortcutPivot
-import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.TimeSlotGlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
@@ -104,14 +100,8 @@ private val LightLiquidTimeSlotRim = Brush.verticalGradient(
     listOf(ComposeColor.White, ComposeColor.White.copy(alpha = 0.20f))
 )
 
-private fun weekSupplementaryTailKey(dayIndex: Int, courseId: Long, index: Int): String =
-    "$dayIndex:supplementary:$courseId:$index"
-
 internal fun weekReferenceTailKey(dayIndex: Int, card: NonCurrentWeekCard): String =
     "$dayIndex:reference:${card.course.id}:${card.top.toBits()}:${card.bottom.toBits()}"
-
-private fun weekReferenceSupplementaryTailKey(dayIndex: Int, courseId: Long, index: Int): String =
-    "$dayIndex:reference-supplementary:$courseId:$index"
 
 @Composable
 internal fun WeekCourseColumnsLayer(
@@ -119,7 +109,6 @@ internal fun WeekCourseColumnsLayer(
     courses: List<CourseEntity>,
     referenceCourses: List<CourseEntity> = emptyList(),
     onRenderedCardCountChanged: ((Int) -> Unit)? = null,
-    showSupplementaryRows: Boolean = false,
     weekdays: List<Int>,
     periods: List<PeriodEntity>,
     cardHeight: Dp,
@@ -190,12 +179,7 @@ internal fun WeekCourseColumnsLayer(
     DisposableEffect(flightRegistry, editWeek) {
         onDispose { flightRegistry?.remove(editWeek) }
     }
-    val supplementaryCoursesByDay = remember(courses, periods) {
-        emptyMap<Int,List<CourseEntity>>()
-    }
-    val coursesByWeekday = remember(courses, periods) {
-        courses.flatMap { courseWeekDisplayFragments(it, periods) }.groupBy { it.weekday }
-    }
+    val coursesByWeekday = remember(courses) { courses.groupBy(CourseEntity::weekday) }
     val periodIndexes = remember(periods) { periods.map { it.periodIndex } }
     val inheritedTimeGrid = LocalWeekTimeSlotGrid.current
     val timeGrid = remember(inheritedTimeGrid, config.timeSlotCoursesJson, weekdays, periods, cardHeight, courses, referenceCourses) {
@@ -214,23 +198,23 @@ internal fun WeekCourseColumnsLayer(
             timeLabelMeasurer.measure("00:00", style = timeLabelStyle, softWrap = false, maxLines = 1).size.height
         }.toDp().value
     }
+    val rowTopsPx = remember(timeGrid.rowTops, density) {
+        timeGrid.rowTops.map { with(density) { it.dp.toPx() } }
+    }
+    // Focus only changes which course is in front. Keep grouping independent of focus.
+    val conflictGroupsByDay = remember(coursesByWeekday, weekdays, periodIndexes, periods) {
+        weekdays.associateWith { day ->
+            buildWeekConflictGroups(coursesByWeekday[day].orEmpty(), periodIndexes, periods)
+        }
+    }
     val renderedSegmentsByDay = remember(
-        coursesByWeekday,
-        weekdays,
-        periodIndexes,
-        periods,
-        conflictFocusCourseId,
-        conflictFocusCourseKey
+        conflictGroupsByDay, weekdays, periods, conflictFocusCourseId, conflictFocusCourseKey
     ) {
         weekdays.associateWith { day ->
             renderedWeekSegments(
                 weekday = day,
                 periods = periods,
-                conflictGroups = buildWeekConflictGroups(
-                    coursesByWeekday[day].orEmpty(),
-                    periodIndexes,
-                    periods
-                ),
+                conflictGroups = conflictGroupsByDay.getValue(day),
                 conflictFocusCourseId = conflictFocusCourseId,
                 conflictFocusCourseKey = conflictFocusCourseKey
             )
@@ -319,27 +303,16 @@ internal fun WeekCourseColumnsLayer(
         addition?.select(target)
     }
     val latestBlankLongPress by rememberUpdatedState(onBlankLongPress)
-    val supplementaryReferencesByDay = remember(referenceCourses, courses, config.showNonCurrentWeekCourses,
-        editWeek, weekdays, adjustmentsByDay, periods) {
-        weekdays.associateWith { day ->
-            if (config.showNonCurrentWeekCourses && adjustmentsByDay[day]?.let { it.sourceDate == null } != true)
-                emptyList<CourseEntity>()
-            else emptyList()
-        }
-    }
     // Count presentation cards only for animation, never for reminders or course statistics.
     // Adjacent retained weeks must not overwrite the current page's animation policy.
     if (onRenderedCardCountChanged != null) SideEffect {
         onRenderedCardCountChanged(bandRuns.sumOf { it.second.size } + weekdays.sumOf { day ->
             val adjustment = adjustmentsByDay[day]
             if (adjustment?.allDayPlaceholder == true && adjustment.sourceDate == null) 1 else
-                renderedSegmentsByDay[day].orEmpty().size + referencesByDay[day].orEmpty().size +
-                    if (showSupplementaryRows) supplementaryCoursesByDay[day].orEmpty().size +
-                        supplementaryReferencesByDay[day].orEmpty().size else 0
+                renderedSegmentsByDay[day].orEmpty().size + referencesByDay[day].orEmpty().size
         })
     }
-    val tailCardOrder = remember(renderedSegmentsByDay, supplementaryCoursesByDay,
-        referencesByDay, supplementaryReferencesByDay, showSupplementaryRows, weekdays, periods, cardHeight, timeGrid, bandRuns) {
+    val tailCardOrder = remember(renderedSegmentsByDay, referencesByDay, weekdays, periods, cardHeight, timeGrid, bandRuns) {
         val ordinaryCards = weekdays.flatMapIndexed { column, day ->
             val scheduled = renderedSegmentsByDay[day].orEmpty().map { rendered ->
                 val segment = rendered.segment
@@ -350,22 +323,10 @@ internal fun WeekCourseColumnsLayer(
                     column
                 )
             }
-            val supplementary = supplementaryCoursesByDay[day].orEmpty().mapIndexed { index, course ->
-                Triple(
-                    weekSupplementaryTailKey(day, course.id, index),
-                    timeGrid.totalHeight / cardHeight.value + index + 1f,
-                    column
-                )
-            }
             val references = referencesByDay[day].orEmpty().map { card ->
                 Triple(weekReferenceTailKey(day, card), card.top / cardHeight.value, column)
             }
-            val supplementaryReferences = if (showSupplementaryRows)
-                supplementaryReferencesByDay[day].orEmpty().mapIndexed { index, course ->
-                    Triple(weekReferenceSupplementaryTailKey(day, course.id, index),
-                        timeGrid.totalHeight / cardHeight.value + supplementary.size + index + 1f, column)
-                } else emptyList()
-            scheduled + supplementary + references + supplementaryReferences
+            scheduled + references
         }
         val specialRows = bandRuns.filter { it.second.isNotEmpty() }.map { (band, runs) ->
             Triple(weekTimeSlotTailKey(band.slot.id), band.top / cardHeight.value, runs.first().first)
@@ -376,13 +337,10 @@ internal fun WeekCourseColumnsLayer(
             card.first to if (cards.size > 1) index.toFloat() / (cards.size - 1) else 0.5f
         }.toMap()
     }
-    val tailColumnOrder = remember(renderedSegmentsByDay, supplementaryCoursesByDay,
-        referencesByDay, supplementaryReferencesByDay, showSupplementaryRows, weekdays) {
+    val tailColumnOrder = remember(renderedSegmentsByDay, referencesByDay, weekdays) {
         val occupied = weekdays.filter { day ->
             renderedSegmentsByDay[day].orEmpty().isNotEmpty() ||
-                supplementaryCoursesByDay[day].orEmpty().isNotEmpty() ||
-                referencesByDay[day].orEmpty().isNotEmpty() ||
-                (showSupplementaryRows && supplementaryReferencesByDay[day].orEmpty().isNotEmpty())
+                referencesByDay[day].orEmpty().isNotEmpty()
         }
         occupied.mapIndexed { index, day ->
             day to if (occupied.size > 1) index.toFloat() / (occupied.size - 1) else 0.5f
@@ -415,7 +373,7 @@ internal fun WeekCourseColumnsLayer(
                         with(density) { cardHeight.toPx() }, with(density) { 4.dp.toPx() },
                         periodIndexes, editScrollState, editScrollState?.value ?: 0,
                         flightLayoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl,
-                        rowTops = timeGrid.rowTops.map { with(density) { it.dp.toPx() } }
+                        rowTops = rowTopsPx
                     ))
                 }
             }
@@ -500,7 +458,6 @@ internal fun WeekCourseColumnsLayer(
                 ) {
                     val fullDayPlaceholder = cancelledDay && dayAdjustment?.allDayPlaceholder == true
                     WeekDayColumn(
-                        courses = coursesByWeekday[day].orEmpty(),
                         renderedSegments = if (fullDayPlaceholder) emptyList() else renderedSegmentsByDay[day].orEmpty(),
                         visibleCardBounds = if (fullDayPlaceholder) emptyList() else cardBoundsByDay[day].orEmpty(),
                         referenceCards = referencesByDay[day].orEmpty(),
@@ -551,70 +508,6 @@ internal fun WeekCourseColumnsLayer(
                         onFinishResizeOverlay = onFinishResizeOverlay,
                         onCancelWeekEditOverlay = onCancelWeekEditOverlay
                     )
-                    if (showSupplementaryRows) {
-                        Text(
-                            text = if (columnIndex == 0) "其他时间" else "",
-                            modifier = Modifier.height(24.dp).padding(top = 5.dp),
-                            color = glassForegroundColor(config),
-                            fontSize = 9.sp,
-                            maxLines = 1
-                        )
-                        (if (fullDayPlaceholder) emptyList() else supplementaryCoursesByDay[day].orEmpty()).forEachIndexed { index, course ->
-                            val tailKey = weekSupplementaryTailKey(day, course.id, index)
-                            Column(
-                                modifier = Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 2.dp)
-                                    .weekPageTail(
-                                        cardKey = tailKey,
-                                        cardOrderFraction = tailCardOrder[tailKey],
-                                        columnOrderFraction = tailColumnOrder[day]
-                                    )
-                                    .homeSwitchGroup(tailCardOrder[tailKey]),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                WeekCourseTimeLabel(course.customStartTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                    color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                                WeekCourseBlock(
-                                    course = course, periods = periods, height = 64.dp,
-                                    topInGrid = timeGrid.totalHeight.dp + 36.dp + 88.dp * index,
-                                    cardColor = cardColor, backdrop = backdrop,
-                                    config = config, dayIndex = day, gridColumnWidth = dayColumnWidth,
-                                    shortcutPivotX = shortcutPivotX,
-                                    stackIndex = index,
-                                    cardOrderFraction = tailCardOrder[tailKey],
-                                    columnOrderFraction = tailColumnOrder[day],
-                                    editMode = editMode && !adjustedDay, editWeek = editWeek,
-                                    editActivation = editActivation,
-                                    editingAllowed = !adjustedDay,
-                                    muted = cancelledDay,
-                                    allWeekCourses = allWeekCourses,
-                                    onEnterEditMode = enterDayEditMode,
-                                    onDeleteSingleWeekCourse = onDeleteSingleWeekCourse,
-                                    onCourseClick = onCourseClick
-                                )
-                                WeekCourseTimeLabel(course.customEndTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                    color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                            }
-                        }
-                        val supplementaryReferences = supplementaryReferencesByDay[day].orEmpty()
-                        supplementaryReferences.forEachIndexed { index, course ->
-                            val tailKey = weekReferenceSupplementaryTailKey(day, course.id, index)
-                            key(tailKey) {
-                                Column(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 2.dp)
-                                    .weekPageTail(tailKey, tailCardOrder[tailKey], tailColumnOrder[day])
-                                    .homeSwitchGroup(tailCardOrder[tailKey]),
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    WeekCourseTimeLabel(course.customStartTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                        color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                                    CourseGlassCard(backdrop, config, Modifier.fillMaxWidth().height(64.dp),
-                                        course = course, muted = true) {
-                                        WeekCourseOverlayCardContent(course, config, muted = true)
-                                    }
-                                    WeekCourseTimeLabel(course.customEndTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                        color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -625,7 +518,7 @@ internal fun WeekCourseColumnsLayer(
                 rowHeight = with(density) { cardHeight.toPx() }, gap = with(density) { 4.dp.toPx() },
                 periodIndexes = periodIndexes, scroll = null, scrollAtCapture = 0,
                 rightToLeft = flightLayoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl,
-                rowTops = timeGrid.rowTops.map { with(density) { it.dp.toPx() } }
+                rowTops = rowTopsPx
             ),
             weekdays = weekdays, periods = periods, config = config, onSelect = selectCopyPosition
         )
