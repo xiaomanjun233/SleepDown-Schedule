@@ -7,6 +7,7 @@
 ## 仓库区域
 
 - `app/`：Android 应用主模块。
+- [agent-runtime/](../../agent-runtime/) 是独立 JVM 模块。它使用 Java 17 字节码，负责模型回合、工具回执和输入队列。执行 `:agent-runtime:test` 可单独检查这些规则。
 - `benchmark/`：Macrobenchmark 与 Baseline Profile，不承载业务实现。
 - `coloros-wakeup-proxy/`：厂商课程读取兼容组件，独立包名和版本。
 - `third_party/coui-kit/` 为 COUI-Kit 源码，凝光适配在 `glow/`。共用的弹窗和选择器也使用 Kit 公开组件。
@@ -181,11 +182,16 @@ com/xiaomanjun/sleepdownschedule/
 | 课表设置与助手写入 | `ScheduleProfileTransactions`、`ScheduleSettingsTransactions`、`AgentPlanTransactions` | 档案、设置与助手操作分别持有事务。依赖当前课表的写入在同一事务内核对目标，单独指定课表的保存仍使用明确的 ID。 |
 | 编辑课程与作息 | `CourseTransactions`、`PeriodSchemeTransactions`、`ScheduleConfigMapping` | 课程及节次映射随作息变更在事务内完成。配置映射与数据库操作分离，显示用的时间投影不能直接覆盖原始课程。 |
 | 导入和教务刷新 | `ScheduleImportTransactions`、`domain/schedule/ScheduleRefreshReview.kt` | 手动覆盖在事务内核对目标。教务刷新只应用已核对的差异，写入前按现有作息校验新课和变更课程。保留原记录的课程不重新写入，提交凭据随课表一起保存。 |
+| 核对课表更新 | `ScheduleRefreshReview`、`AutoRefreshReviewUi` | 对同一门课先消费完全相同的项，再对齐完整、不重叠的分周记录。能唯一定位的例外周单独显示。初次打开默认选中课程与学期差异，确认时只提交仍勾选的项。 |
+| 保存后刷新 | `CourseScheduleApp.scheduleRefresh` | 首页、课表管理等独立页面与全局设置共用一个进程级刷新队列。自动刷新核对的保存回执仍分别报告通知与组件更新结果。 |
 | 切换课表 | `app/ui/home/schedule/HomeSchedulePicker`、`feature/schedule/picker/SchedulePickerState` | 首页记录预览帧，选择器维护当前会话，翻页只改变预览。应用时才切换实际课表，取消时回到已应用课表。 |
 | 预览和快速编辑 | `ScheduleCardPreview`、`SchedulePickerOverlay`、`QuickScheduleSettings` | 管理页绘制静态周视图。首页切换使用快照，快速设置只编辑本次草稿。 |
 | 分享 | `feature/schedule/ScheduleSharing.kt` | 首页和管理页先确定课表、课程、节次及作息目录，再由 `ScheduleShareSource` 生成短口令、JSON 或 ICS。 |
 
 ## 其他跨功能流程
+
+- `HomeCourseContext` 管理切表、切周和编辑弹层之间的联动。周课表移动、缩放和退回各自持有一次 `WeekEditHandoff`。当目标课程可用、落地动画完成且真实课程卡已测量，当前会话才能完成一次交接。
+- `AiProviderDraft` 保存单次选择的服务商表单和请求状态。切换服务商时先按原规则保存草稿，再生成新表单。`EduBrowserWindows` 管理教务主窗口、弹窗、文档版本和渲染进程恢复。
 
 - `feature/agent` 和 `feature/importing` 都可以使用 `feature/ai`，两者不能相互引用。应用层装配 `AiDraftReviser`，通过 `feature/draftrevision` 修改尚未确认的草稿。配置由 `AiProfilePreferences` 读写，备份映射与本机密钥加密分别归 `AiProviderBackup` 和 `AiApiKeyCipher`。
 - [AiImportTaskManager](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportTaskManager.kt) 负责发起、暂停、恢复和撤回。`AiImportRuns` 管理待启动任务、运行协程和消息队列。`AiImportWorkflow` 负责识别、有限修复和逐轮修改。`AiImportProgressReporter` 负责进度回调和通知。工作区的阶段选择与任务归属由 `AiEduImportProgressSession` 校验。

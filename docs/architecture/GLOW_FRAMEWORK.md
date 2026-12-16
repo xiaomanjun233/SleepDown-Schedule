@@ -30,6 +30,8 @@
 `RefractionShape` 保留宿主的实际裁剪轮廓，并给液态折射提供明确圆角参数。
 
 真实锚点的课程编辑、菜单 Morph、Dock 融合及现行 Popup 仍保留各自交互路线。
+
+手机凝光 Dock 的加号和回到今天／本周按钮通过 `CouiFloatingShadow.fadeInColor` 逐帧改变投影颜色的透明度，保持投影图层不透明。回到日期按钮从融球到静止沿用同一对表面，分开后由 Dock 自己绘制加号。按钮稳定后开放点击，触摸、按压和聚光由 `CouiFabContent` 与独立 FAB 共用。同步上游时保留这两处本地适配。帧时间场景见 `HomePopupAndPageTransitionBenchmark.revealDockAttachmentFromSettings`，阴影连续性还需在设备上逐帧核对。
 它们不是普通 Dialog 的回退路径。改造时先保留已发布的动作提交、返回和层级语义，
 不能因为都使用玻璃就强行替换为同一种窗口动画。
 
