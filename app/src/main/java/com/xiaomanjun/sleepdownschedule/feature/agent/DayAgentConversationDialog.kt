@@ -110,8 +110,6 @@ import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
@@ -124,7 +122,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.feature.agent.background.DayAgentRunCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
@@ -140,9 +137,6 @@ import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputLiquidCapsule
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentOperationLiquidButton
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunStatusRow
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentSendLiquidButton
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentWindowIconButton
 import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
@@ -168,8 +162,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.rememberTopAssistantMotion
 import com.xiaomanjun.sleepdownschedule.glass.ui.topAssistantBezierSpec
 import com.xiaomanjun.sleepdownschedule.glass.ui.topAssistantCameraReturnRect
 import com.xiaomanjun.sleepdownschedule.glass.ui.topAssistantMorphRect
-import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
-import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import com.xiaomanjun.sleepdownschedule.transition.legacy.BACKGROUND_EXIT_DURATION
 import com.xiaomanjun.sleepdownschedule.transition.legacy.BACKGROUND_OPEN_DURATION
 import com.xiaomanjun.sleepdownschedule.transition.legacy.BackgroundExitEasing
@@ -268,7 +260,6 @@ internal fun DayAgentConversationDialog(
     }
     val isManagedFreeAi = AiProviderPresets.isManagedFreeId(agentAiSettings.profile.id)
     val freeChatQuotaBucket = if (isManagedFreeAi) effectiveFreeAiQuota?.bucket(FreeAiQuotaKind.CHAT) else null
-    val freeChatExhausted = freeChatQuotaBucket?.isExhausted == true
     val runtimePickerState = rememberAiRuntimePickerState()
     val providerName = agentAiSettings.profile.displayName
     val attachmentUploadEnabled = AiProviderPresets.supportsImageInput(agentAiSettings.profile)
@@ -1031,106 +1022,22 @@ internal fun DayAgentConversationDialog(
                                   )
                               }
                          }
-                         if (runStatuses.isNotEmpty() || backgroundRun.stopped) {
-                             item(key = "active-agent-work") {
-                                 if (compactConversation) {
-                                     if (backgroundRun.stopped) Text("已停止", color = foreground)
-                                     else if (sending && streamingParts.answer.isBlank()) {
-                                         AgentRunStatusRow(runStatuses.last(), foreground, shimmer = true)
-                                     }
-                                 } else {
-                                     var expanded by remember(sending) { mutableStateOf(false) }
-                                     AgentRunTrace(
-                                         statuses = runStatuses, expanded = expanded, foreground = foreground,
-                                         active = sending && streamingParts.answer.isBlank(), onToggle = { expanded = !expanded },
-                                         failed = error != null, stopped = backgroundRun.stopped
-                                     )
-                                 }
+                         dayAgentProgress(
+                             run = backgroundRun,
+                             streamingAnswer = streamingParts.answer,
+                             facts = facts,
+                             compact = compactConversation,
+                             foreground = foreground,
+                             answerTextStyle = answerTextStyle,
+                             homePresentation = homePresentation,
+                             backdrop = backdrop,
+                             config = state.config,
+                             attachmentError = attachmentError,
+                             quota = freeChatQuotaBucket,
+                             onOpenSettings = {
+                                 dismissAnimated { onAgentAction(agentSettingsPlan()) {} }
                              }
-                         }
-                           if (streamingParts.answer.isNotBlank()) {
-                              item {
-                                  val streamingDisplayText = remember(streamingParts.answer, facts.sourceHash) {
-                                      parseAgentActions(streamingParts.answer, facts).displayText
-                                  }
-                                  AgentMarkdownText(
-                                      streamingDisplayText,
-                                     foreground,
-                                     answerTextStyle,
-                                     spacious = homePresentation
-                                 )
-                              }
-                          }
-                           if (sending && streamingText.isBlank() && runStatuses.isEmpty()) {
-                              item {
-                                  AgentRunStatusRow(
-                                      status = AgentRunStatus(
-                                          AgentRunStatusIcon.THINKING,
-                                          "正在准备"
-                                       ),
-                                       foreground = foreground,
-                                       shimmer = true
-                                   )
-                              }
-                          }
-                         val openAiSettings = {
-                             dismissAnimated {
-                                 onAgentAction(
-                                     AgentPlan(
-                                         listOf(
-                                             AgentValidatedAction(
-                                                 type = AgentValidatedActionType.OPEN_SETTINGS,
-                                                 settingsPage = "AI_IMPORT",
-                                                 summary = "配置 API Key"
-                                             )
-                                         )
-                                     )
-                                 ) {}
-                             }
-                         }
-                         (error ?: attachmentError)?.let { message ->
-                             item {
-                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                     Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                                     if (error != null && (backgroundRun.quotaExceeded || freeChatExhausted)) {
-                                         AgentOperationLiquidButton(
-                                             text = "配置 API Key",
-                                             backdrop = backdrop,
-                                             config = state.config,
-                                             destructive = false,
-                                             applied = false,
-                                             modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
-                                             onClick = openAiSettings
-                                         )
-                                     }
-                                 }
-                             }
-                         }
-                         if (error == null && !sending && isManagedFreeAi && freeChatExhausted) {
-                             item {
-                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                     val exhaustedHint = if (freeChatQuotaBucket?.isPaused == true) {
-                                         "每日免费 AI 对话暂未开放，可在下方切换模型或配置 API Key。"
-                                     } else {
-                                         "今日免费 AI 对话次数已用完（${freeChatQuotaBucket?.limit ?: 0}/${freeChatQuotaBucket?.limit ?: 0}），明日 00:00 重置，也可切换模型或配置 API Key。"
-                                     }
-                                     Text(
-                                         exhaustedHint,
-                                         color = foreground.copy(alpha = 0.78f),
-                                         style = MaterialTheme.typography.labelMedium
-                                     )
-                                     AgentOperationLiquidButton(
-                                         text = "配置 API Key",
-                                         backdrop = backdrop,
-                                         config = state.config,
-                                         destructive = false,
-                                         applied = false,
-                                         modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
-                                         onClick = openAiSettings
-                                     )
-                                 }
-                             }
-                         }
+                         )
                      }
                  }
                 if ((!homePresentation || fullConversationLayout) && conversationListState.canScrollForward) {
@@ -1475,7 +1382,7 @@ internal fun DayAgentConversationDialog(
              }
              initialQuestion?.takeIf { it.isNotBlank() }?.let(::send)
          }
-       LaunchedEffect(messages.size, streamingText.length, error, fullConversationLayout) {
+       LaunchedEffect(messages.size, streamingText.length, runStatuses, error, fullConversationLayout) {
            if (!homePresentation || fullConversationLayout) return@LaunchedEffect
            withFrameNanos { }
            val lastIndex = conversationListState.layoutInfo.totalItemsCount - 1
