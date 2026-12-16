@@ -41,7 +41,7 @@ internal class AiImportWorkflow(
     ) {
         reporter.step("正在整理输入", "正在整理课程材料，准备发送给 AI。")
         val onHttpPhase = reporter.uploadProgress(
-            "正在上传课表材料。", "材料已发送，正在等待模型响应。", "模型已响应，正在等待摘要和课程结果。"
+            "正在上传课表材料。"
         )
         val onReasoningUpdate = AiEduImportProgressSession.beginReasoning(taskId)
         val result = request(onHttpPhase, onReasoningUpdate)
@@ -81,7 +81,7 @@ internal class AiImportWorkflow(
                         settings = repairSettings,
                         onHttpPhase = { phase ->
                             if (phase == AiImportHttpPhase.BODY_WRITE_END) {
-                                reporter.summary("修复请求已发送，正在等待模型返回 JSON。")
+                                reporter.summary("正在修复课程数据格式。")
                             }
                         },
                         onReasoningUpdate = AiEduImportProgressSession.beginReasoning(taskId)
@@ -167,7 +167,7 @@ internal class AiImportWorkflow(
         val (baseDraft, instruction, baseProgress, quotaActionId) = turn
         reporter.step("正在整理输入", "正在整理修改要求、现有课程和原始材料。")
         val onHttpPhase = reporter.uploadProgress(
-            "正在上传修改要求和课表材料。", "修改材料已发送，正在等待模型响应。", "模型已响应，正在等待课表修改结果。"
+            "正在上传修改要求和课表材料。"
         )
         val result = AiScheduleImportService(context, interaction)
             .reviseSchedule(

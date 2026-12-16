@@ -52,7 +52,7 @@ internal class ChatCompletionSseAccumulator {
             runCatching { com.xiaomanjun.sleepdownschedule.core.ai.agentTextFromJson(delta["content"]) }
                 .getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                     content.append(it)
-                    activity = AiImportActivity("正在接收模型输出（${content.length} 字符）", AiImportActivitySource.STATUS)
+                    activity = AiImportActivity("正在生成结果", AiImportActivitySource.STATUS)
                     progressReports = progressTracker.newlyCompleted(content)
                     progressReports.lastOrNull()?.let { report ->
                         activity = AiImportActivity(report, AiImportActivitySource.MODEL_PROGRESS)
@@ -66,12 +66,14 @@ internal class ChatCompletionSseAccumulator {
             delta.optionalArray("tool_calls").forEachIndexed { fallbackIndex, rawCall ->
                 val call = rawCall.jsonObject
                 val index = call["index"]?.jsonPrimitive?.intOrNull ?: fallbackIndex
-                toolCalls.getOrPut(index, ::ChatToolCallAccumulator).consume(call)
-                activity = AiImportActivity("正在接收工具调用（${toolCalls.values.sumOf { it.argumentLength }} 字符）", AiImportActivitySource.STATUS)
+                val tool = toolCalls.getOrPut(index, ::ChatToolCallAccumulator)
+                tool.consume(call)
+                activity = importToolActivity(tool.isSchedule)
             }
             delta["function_call"].takeUnless { it == JsonNull }?.jsonObject?.let { function ->
-                toolCalls.getOrPut(0, ::ChatToolCallAccumulator).consumeFunction(function)
-                activity = AiImportActivity("正在接收工具调用", AiImportActivitySource.STATUS)
+                val tool = toolCalls.getOrPut(0, ::ChatToolCallAccumulator)
+                tool.consumeFunction(function)
+                activity = importToolActivity(tool.isSchedule)
             }
         } else {
             choice["message"].takeUnless { it == JsonNull }?.jsonObject?.let {
@@ -120,8 +122,8 @@ internal class ChatCompletionSseAccumulator {
 }
 
 private class ChatToolCallAccumulator {
-    val argumentLength: Int get() = arguments.length
-    fun importArguments(): String? = arguments.toString().takeIf { name.toString() == ScheduleImportToolName }
+    val isSchedule: Boolean get() = name.contentEquals(ScheduleImportToolName)
+    fun importArguments(): String? = if (isSchedule) arguments.toString() else null
     private var id = ""
     private var type = "function"
     private val name = StringBuilder()

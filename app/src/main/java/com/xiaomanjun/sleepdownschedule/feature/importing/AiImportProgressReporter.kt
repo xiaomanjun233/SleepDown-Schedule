@@ -30,12 +30,18 @@ internal class AiImportProgressReporter(
     fun update(transform: (AiEduImportProgress) -> AiEduImportProgress): AiEduImportProgress? =
         AiEduImportProgressSession.updateActiveTask(taskId, transform = transform)
 
-    fun uploadProgress(upload: String, sent: String, parsing: String): (AiImportHttpPhase) -> Unit = { phase ->
-        when (phase) {
-            AiImportHttpPhase.BODY_WRITE_START -> step("正在上传材料", upload)
-            AiImportHttpPhase.BODY_WRITE_END -> step("已发送给 AI", sent)
-            AiImportHttpPhase.FIRST_EVENT, AiImportHttpPhase.BODY_READ_START -> step("AI 正在解析课程", parsing)
-            else -> Unit
+    fun uploadProgress(upload: String): (AiImportHttpPhase) -> Unit {
+        var started = false
+        return { phase ->
+            when (phase) {
+                AiImportHttpPhase.BODY_WRITE_START -> if (!started) {
+                    started = true
+                    step("正在上传材料", upload)
+                }
+                AiImportHttpPhase.BODY_WRITE_END, AiImportHttpPhase.FIRST_EVENT, AiImportHttpPhase.BODY_READ_START ->
+                    update { progress -> if (progress.requestSent) progress else progress.copy(requestSent = true) }
+                else -> Unit
+            }
         }
     }
 
@@ -49,7 +55,6 @@ internal class AiImportProgressReporter(
                 steps = (if (step in progress.steps) progress.steps else progress.steps + step).takeLast(100),
                 liveSummary = summary,
                 activityReports = appendAiImportReport(progress.activityReports, AiImportReport(summary, AiImportReportKind.EXECUTION)),
-                requestSent = progress.requestSent || step == "已发送给 AI" || step == "AI 正在解析课程"
             )
         }
         if (updated != null) AiEduImportProgressSession.withCurrentTask(taskId) {

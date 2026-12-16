@@ -60,7 +60,7 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
         sawEvent = true
         when (event["type"]?.jsonPrimitive?.contentOrNull.orEmpty()) {
             "response.created", "response.in_progress", "response.queued" -> {
-                activity = AiImportActivity("模型正在处理请求", AiImportActivitySource.STATUS)
+                activity = AiImportActivity("正在思考", AiImportActivitySource.STATUS)
             }
             "response.incomplete" -> {
                 if (requireCompleted) {
@@ -94,8 +94,9 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
                     finishedOutputKeys += key
                 }
                 if (item["type"]?.jsonPrimitive?.contentOrNull == "function_call") {
-                    functionCalls.getOrPut(key, ::ResponsesFunctionCallAccumulator).seed(item)
-                    activity = AiImportActivity("正在接收工具调用", AiImportActivitySource.STATUS)
+                    val tool = functionCalls.getOrPut(key, ::ResponsesFunctionCallAccumulator)
+                    tool.seed(item)
+                    activity = importToolActivity(tool.isSchedule)
                 }
                 if (item["type"]?.jsonPrimitive?.contentOrNull == "reasoning") {
                     val summaries = collectResponsesSummaries(buildJsonObject { put("output", JsonArray(listOf(item))) })
@@ -104,7 +105,7 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
                     }
                     val summary = summaries.lastOrNull()
                     activity = summary?.let { AiImportActivity(importActivityText(it), AiImportActivitySource.PROVIDER_SUMMARY) }
-                        ?: AiImportActivity("模型正在处理请求", AiImportActivitySource.STATUS)
+                        ?: AiImportActivity("正在思考", AiImportActivitySource.STATUS)
                 }
                 if (item["type"]?.jsonPrimitive?.contentOrNull == "message") {
                     progressReports = progressTracker.newlyCompleted(responsesOutputText(buildJsonObject {
@@ -117,9 +118,9 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
             }
             "response.function_call_arguments.delta" -> {
                 val key = itemKey(event)
-                functionCalls.getOrPut(key, ::ResponsesFunctionCallAccumulator)
-                    .append(event["delta"]?.jsonPrimitive?.contentOrNull.orEmpty())
-                activity = AiImportActivity("正在接收工具调用（${functionCalls.values.sumOf { it.argumentLength }} 字符）", AiImportActivitySource.STATUS)
+                val tool = functionCalls.getOrPut(key, ::ResponsesFunctionCallAccumulator)
+                tool.append(event["delta"]?.jsonPrimitive?.contentOrNull.orEmpty())
+                activity = importToolActivity(tool.isSchedule)
             }
             "response.function_call_arguments.done" -> {
                 val key = itemKey(event)
@@ -130,7 +131,7 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
                 val delta = event["delta"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 outputText.append(delta)
                 val progressText = progressTextByItem.getOrPut(itemKey(event)) { StringBuilder() }.append(delta)
-                activity = AiImportActivity("正在接收模型输出（${outputText.length} 字符）", AiImportActivitySource.STATUS)
+                activity = AiImportActivity("正在生成结果", AiImportActivitySource.STATUS)
                 progressReports = progressTracker.newlyCompleted(progressText)
                 progressReports.lastOrNull()?.let { report ->
                     activity = AiImportActivity(report, AiImportActivitySource.MODEL_PROGRESS)
@@ -159,7 +160,7 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
             "response.reasoning_text.delta" -> {
                 // Preserve provider output for protocol continuity, without treating raw reasoning as a public summary.
                 event["delta"]?.jsonPrimitive?.contentOrNull?.let(reasoningText::append)
-                activity = AiImportActivity("模型正在处理请求", AiImportActivitySource.STATUS)
+                activity = AiImportActivity("正在思考", AiImportActivitySource.STATUS)
             }
             "response.failed", "error" -> {
                 if (requireCompleted) throw AiServiceResponseException(chatGptInferenceError(0, payload), "",
@@ -251,8 +252,8 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
 }
 
 private class ResponsesFunctionCallAccumulator {
-    val argumentLength: Int get() = arguments.length
-    fun importArguments(): String? = arguments.toString().takeIf { name == ScheduleImportToolName }
+    val isSchedule: Boolean get() = name == ScheduleImportToolName
+    fun importArguments(): String? = if (isSchedule) arguments.toString() else null
     private var id = ""
     private var callId = ""
     private var name = ""

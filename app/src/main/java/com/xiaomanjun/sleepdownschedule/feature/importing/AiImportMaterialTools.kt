@@ -40,7 +40,7 @@ internal fun executeImportMaterialCall(
         require(materials != null && call.name in materials.toolNames) { "本轮未提供此工具" }
         require(call.name != ViewImportDetailTool || supportsVision) { "当前模型不支持图片输入" }
         val arguments = Json.parseToJsonElement(call.arguments).jsonObject
-        label = materialOperationLabel(call.name, eduToolOperation(call.name, arguments))
+        label = "工具调用 · " + materialOperationLabel(call.name, eduToolOperation(call.name, arguments))
         interaction?.publishActivity(label)
         materials.execute(call.name, arguments)
     } catch (error: Exception) {

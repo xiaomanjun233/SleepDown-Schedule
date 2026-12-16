@@ -52,18 +52,11 @@ private class AiImportHttpTrace(
         logPhase(phase)
         requestContext.onPhase(phase)
         requestContext.interaction?.onTransportPhase?.invoke(phase)
-        // Header/first-event callbacks are still recorded, but must not replace a summary arriving
-        // in the same burst. The stream decoder publishes the actual event's activity instead.
-        if (phase == AiImportHttpPhase.HEADERS_RECEIVED || phase == AiImportHttpPhase.FIRST_EVENT) return
-        requestContext.interaction?.publishActivity(when (phase) {
-            AiImportHttpPhase.REQUEST_CREATED -> "正在连接 AI 服务"
-            AiImportHttpPhase.BODY_WRITE_START -> "正在发送导入材料"
-            AiImportHttpPhase.BODY_WRITE_END -> "材料已发送，等待模型响应"
-            AiImportHttpPhase.HEADERS_RECEIVED -> "已连接，等待模型输出"
-            AiImportHttpPhase.FIRST_EVENT -> "正在接收模型响应"
-            AiImportHttpPhase.BODY_READ_START -> "正在读取模型结果"
-            AiImportHttpPhase.STREAM_END -> "模型输出已接收，正在校验"
-        })
+        // Headers and end-of-stream can belong to an intermediate tool round.
+        // Preserve the real activity until a tool, a report or an actual result replaces it.
+        if (phase == AiImportHttpPhase.BODY_WRITE_END) {
+            requestContext.interaction?.publishActivity("正在思考")
+        }
     }
 
     fun fail(error: Throwable) {

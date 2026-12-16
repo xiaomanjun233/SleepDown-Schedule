@@ -361,6 +361,24 @@ class AiImportStreamActivityTest {
         assertTrue(error is CancellationException)
     }
 
+    @Test fun partialCallsDistinguishToolPreparationFromActualScheduleOutput() {
+        val chat = ChatCompletionSseAccumulator()
+        fun fragment(name: String) = """{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"$name"}}]}}]}"""
+        chat.consume(fragment("IMPORT_"))
+        assertEquals("正在准备工具调用", chat.activity?.text)
+        chat.consume(fragment("SCHEDULE"))
+        assertEquals("正在生成结果", chat.activity?.text)
+        val responses = ResponsesSseAccumulator()
+        responses.consume("""{"type":"response.created"}""")
+        assertEquals("正在思考", responses.activity?.text)
+        responses.consume("""{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","name":"READ_DOCUMENT"}}""")
+        assertEquals("正在准备工具调用", responses.activity?.text)
+        responses.consume("""{"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","name":"IMPORT_SCHEDULE"}}""")
+        responses.consume("""{"type":"response.function_call_arguments.delta","output_index":1,"delta":"private payload"}""")
+        assertEquals("正在生成结果", responses.activity?.text)
+        assertEquals("private payload", responses.courseOutput)
+    }
+
     @Test fun chatNativeChannelIsBoundedAndToolJsonNeverBecomesActivity() {
         val stream = ChatCompletionSseAccumulator()
         stream.consume("""{"choices":[{"delta":{"reasoning_content":"核对周次\n核对节次"}}]}""")

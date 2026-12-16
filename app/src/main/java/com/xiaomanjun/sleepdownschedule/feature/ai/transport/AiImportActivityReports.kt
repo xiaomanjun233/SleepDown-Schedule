@@ -4,6 +4,11 @@ enum class AiImportReportKind { EXECUTION, MODEL, USER }
 
 internal enum class AiImportWaitPhase { LOCAL_OPERATION, SERVICE_RESPONSE, MODEL_OUTPUT }
 
+internal fun importToolActivity(isSchedule: Boolean) = AiImportActivity(
+    if (isSchedule) "正在生成结果" else "正在准备工具调用",
+    AiImportActivitySource.STATUS
+)
+
 /** Completed public reports and actual operations, separate from rapidly changing reasoning. */
 data class AiImportReport(val text: String, val kind: AiImportReportKind)
 
