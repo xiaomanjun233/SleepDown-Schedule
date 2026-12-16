@@ -1,10 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.Window
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,7 +29,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -106,15 +98,12 @@ import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
@@ -149,7 +138,6 @@ import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.glassMorphHost
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
@@ -220,25 +208,7 @@ internal fun DayAgentConversationDialog(
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var closing by remember { mutableStateOf(false) }
     val dialogContext = LocalContext.current
-    val hostWindow = remember(dialogContext) { dialogContext.findAgentHostActivity()?.window }
-    DisposableEffect(hostWindow, homePresentation) {
-        val previousSoftInputMode = hostWindow?.attributes?.softInputMode
-        hostWindow?.let(::keepHostBehindAgentIme)
-        // Both entry points share MainActivity. Insets must reach Compose throughout the IME
-        // animation, including the day-card conversation. Fitted decor can defer the bottom
-        // inset until the final layout, leaving the composer behind the rising keyboard.
-        if (hostWindow != null) {
-            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(hostWindow, false)
-        }
-        onDispose {
-            if (previousSoftInputMode != null) {
-                hostWindow.setSoftInputMode(previousSoftInputMode)
-            }
-            if (hostWindow != null) {
-                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(hostWindow, true)
-            }
-        }
-    }
+    DayAgentHostWindowEffect(homePresentation)
 
     val backgroundRun by remember(state.config.id, facts.date) {
         DayAgentRunCoordinator.observe(state.config.id, facts.date)
@@ -327,84 +297,14 @@ internal fun DayAgentConversationDialog(
     val adaptiveMetrics = if (homePresentation) liveAdaptiveMetrics else remember { liveAdaptiveMetrics }
     val windowWidth = adaptiveMetrics.screenWidth
     val windowHeight = adaptiveMetrics.screenHeight
-    val sourceCardRect = sourceBounds
-    val anchoredTabletConversation = !homePresentation && adaptiveMetrics.isTabletLandscape
-    val anchoredTargetRect = remember(
-        sourceCardRect,
-        windowHeight,
-        adaptiveMetrics.safeBottom,
-        density.density,
-        anchoredTabletConversation
-    ) {
-        if (anchoredTabletConversation) {
-            tabletDayAgentConversationTargetRect(
-                source = sourceCardRect,
-                windowHeightPx = with(density) { windowHeight.toPx() },
-                density = density.density,
-                safeBottom = adaptiveMetrics.safeBottom
-            )
-        } else null
-    }
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val answerTopPadding = if (anchoredTargetRect != null) {
-        with(density) { anchoredTargetRect.top.toDp() }
-    } else if (adaptiveMetrics.isLargeScreen) {
-        adaptiveMetrics.tabletContentTop
-    } else {
-        statusBarTop + (windowHeight * 0.018f).coerceIn(10.dp, 20.dp)
-    }
-    val answerWidth = if (anchoredTargetRect != null) {
-        with(density) { anchoredTargetRect.width.toDp() }
-    } else if (adaptiveMetrics.isLargeScreen) {
-        val availableWidth = windowWidth - adaptiveMetrics.tabletContentMargin * 2f
-        minOf(availableWidth, 760.dp).coerceAtLeast(minOf(availableWidth, 560.dp))
-    } else {
-        windowWidth - 28.dp
-    }
-    val answerMaxHeight = if (anchoredTargetRect != null) {
-        with(density) { anchoredTargetRect.height.toDp() }
-    } else if (adaptiveMetrics.isLargeScreen) {
-        val availableHeight = windowHeight - adaptiveMetrics.tabletContentTop - adaptiveMetrics.safeBottom - 36.dp
-        minOf(availableHeight, 640.dp).coerceAtLeast(minOf(availableHeight, 420.dp))
-    } else {
-        (windowHeight * 0.58f).coerceIn(280.dp, 560.dp)
-    }
-    val targetWidthPx = with(density) { answerWidth.toPx() }
-    val targetHeightPx = with(density) { answerMaxHeight.toPx() }
-    val targetTopPx = anchoredTargetRect?.top ?: with(density) {
-        if (adaptiveMetrics.isLargeScreen) {
-            val availableTop = answerTopPadding
-            val availableBottom = windowHeight - adaptiveMetrics.safeBottom - 18.dp
-            (availableTop + (availableBottom - availableTop - answerMaxHeight) / 2f).coerceAtLeast(availableTop).toPx()
-        } else {
-            answerTopPadding.toPx()
-        }
-    }
-    val targetLeftPx = anchoredTargetRect?.left ?: with(density) {
-        if (adaptiveMetrics.isLargeScreen) {
-            ((windowWidth - answerWidth) / 2f).toPx()
-        } else {
-            14.dp.toPx()
-        }
-    }
-    val screenCenterXPx = with(density) { windowWidth.toPx() / 2f }
-    val targetRect = remember(anchoredTargetRect, targetLeftPx, targetTopPx, targetWidthPx, targetHeightPx) {
-        anchoredTargetRect ?: Rect(
-            left = targetLeftPx,
-            top = targetTopPx,
-            right = targetLeftPx + targetWidthPx,
-            bottom = targetTopPx + targetHeightPx
-        )
-    }
-    val sourceRect = remember(sourceCardRect, anchoredTabletConversation, density.density) {
-        if (anchoredTabletConversation) {
-            tabletDayAgentConversationSourceRect(sourceCardRect, density.density)
-        } else sourceCardRect
-    }
-    val sourceRadiusPx = with(density) {
-        if (anchoredTabletConversation) 4.dp.toPx() else sourceCornerRadius.toPx()
-    }
-    val targetRadiusPx = with(density) { if (anchoredTabletConversation) 28.dp.toPx() else 32.dp.toPx() }
+    val layout = rememberDayAgentDialogLayout(adaptiveMetrics, sourceBounds, sourceCornerRadius, homePresentation)
+    val anchoredTabletConversation = layout.anchoredTabletConversation
+    val sourceRect = layout.sourceRect
+    val targetRect = layout.targetRect
+    val sourceRadiusPx = layout.sourceRadiusPx
+    val targetRadiusPx = layout.targetRadiusPx
+    val answerWidth = layout.answerWidth
+    val answerMaxHeight = layout.answerMaxHeight
     val inputInsets = rememberFloatingInputInsets()
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val deviceCornerPx = deviceScreenCornerRadiusPx()
@@ -1189,7 +1089,7 @@ internal fun DayAgentConversationDialog(
                         .then(
                             if (anchoredTabletConversation) {
                                 Modifier
-                                    .offset(x = with(density) { targetLeftPx.toDp() })
+                                    .offset(x = with(density) { targetRect.left.toDp() })
                                     .width(answerWidth)
                             } else {
                                 Modifier.fillMaxWidth()
@@ -1326,7 +1226,7 @@ internal fun DayAgentConversationDialog(
                     },
                     modifier = (if (anchoredTabletConversation) Modifier.width(answerWidth) else Modifier.fillMaxWidth())
                         .onSizeChanged { pendingCapsulesHeightPx = it.height }.offset {
-                        IntOffset(if (anchoredTabletConversation) targetLeftPx.roundToInt() else 0,
+                        IntOffset(if (anchoredTabletConversation) targetRect.left.roundToInt() else 0,
                             (if (compactHomeInput) inputCapsuleBounds.bottom + 6.dp.toPx()
                             else inputCapsuleBounds.top - pendingCapsulesHeightPx - 6.dp.toPx()).roundToInt().coerceAtLeast(0))
                     }.graphicsLayer { alpha = ((expansion.value - 0.6f) / 0.4f).coerceIn(0f, 1f) })
@@ -1393,50 +1293,3 @@ internal fun DayAgentConversationDialog(
           }
       }
  }
-
-@Composable
-private fun DayAgentDialogMaterial(
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    modifier: Modifier,
-    sourceCornerRadius: Dp,
-    shape: () -> Shape,
-    sourceTokens: GlassTokens,
-    expansion: State<Float>,
-    content: @Composable () -> Unit
-) {
-    val blurProgress by remember(expansion) {
-        derivedStateOf {
-            quantizeHomeProgressiveBackdropBlurProgress(agentSmoothStep(0.06f, 0.82f, expansion.value))
-        }
-    }
-    val expandedBlur = DayAgentHomeBackdropBlur * 2f
-    val nativeBlur = DayAgentCardNativeBlurRadius + (expandedBlur - DayAgentCardNativeBlurRadius) * blurProgress
-    val liquidBlur = sourceTokens.blur + (expandedBlur - sourceTokens.blur) * blurProgress
-    GlassSurface(
-        backdrop = backdrop,
-        config = config,
-        modifier = modifier,
-        shape = RoundedRectangle(sourceCornerRadius),
-        shapeProvider = shape,
-        tokens = sourceTokens.copy(blur = liquidBlur),
-        nativeMaterial = true,
-        nativeDockMaterial = true,
-        nativeBlurRadius = nativeBlur,
-        nativeFollowLightIntensityScale = 0.45f,
-        content = content
-    )
-}
-
-@Suppress("DEPRECATION")
-private fun keepHostBehindAgentIme(window: Window) {
-    // The Agent dialog owns IME resizing for its floating input. Keep the Activity window at its
-    // original height so the home Dock stays underneath the keyboard on phones and tablets.
-    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-}
-
-private tailrec fun Context.findAgentHostActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findAgentHostActivity()
-    else -> null
-}
