@@ -30,8 +30,9 @@ internal fun WebView.injectShiguangRuntime(
     if (desktopMode && postForwardEnabled) evaluateJavascript(ShiguangPostInterceptScript, null)
 }
 
-internal fun WebView.uninstallShiguangRuntime() {
+internal fun WebView.uninstallShiguangRuntime(rendererGone: Boolean = false) {
     postInterceptors.remove(this)?.close()
+    if (rendererGone) return
     removeJavascriptInterface("_shiguangNativeBridge")
     removeJavascriptInterface("WebPostService")
 }

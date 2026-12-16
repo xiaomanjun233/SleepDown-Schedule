@@ -60,25 +60,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.webkit.ScriptHandler
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.core.web.enableSleepDownDownloads
-import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
-import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWebRequestInterceptor
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.injectShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.isolatedShiguangScript
-import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.uninstallShiguangRuntime
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetLogStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetNativeBridge
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetRecorderJs
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebCompatDelegate
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebTopEdgeSampler
@@ -135,8 +127,8 @@ internal fun EduImportActivityScreen(
 ) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var bridgeInteraction by remember { mutableStateOf<EduBridgeInteractionRequest?>(null) }
+    var webView by remember(adapter) { mutableStateOf<WebView?>(null) }
+    var bridgeInteraction by remember(adapter) { mutableStateOf<EduBridgeInteractionRequest?>(null) }
     var currentUrl by remember(adapter, initialUrl) {
         mutableStateOf(
             initialUrl ?: if (adapter.requiresManualEduUrl()) "" else adapter.importUrl.ifBlank { "about:blank" }
@@ -246,11 +238,7 @@ private fun EduImportBrowserScreen(
     val originalScriptRunning by bridge.running.collectAsState()
     var localAdapterChoices by remember(adapter) { mutableStateOf<List<EduAdapter>?>(null) }
     var popupWebView by remember(adapter) { mutableStateOf<WebView?>(null) }
-    val webCompatDelegates = remember(adapter) { mutableMapOf<WebView, WebCompatDelegate>() }
-    val netRecorderHandlers = remember(adapter) { mutableMapOf<WebView, ScriptHandler>() }
-    val netLogs = remember(adapter) { mutableMapOf<WebView, EduNetLogStore>() }
-    // 拾光脚本桥只在点导入时挂载。网络记录器和请求转发器按窗口隔离。
-    val webRequestInterceptors = remember(adapter) { mutableMapOf<WebView, ShiguangWebRequestInterceptor>() }
+    val windows = remember(adapter) { EduBrowserWindows() }
     var webViewGeneration by remember(adapter) { mutableIntStateOf(0) }
     var rendererRestoreUrl by remember(adapter) { mutableStateOf<String?>(null) }
     var webTopEdgeColor by remember(adapter) { mutableStateOf<ComposeColor?>(null) }
@@ -307,37 +295,10 @@ private fun EduImportBrowserScreen(
             return
         }
         val target = popupWebView ?: webView
-        netLogs[target]?.clear()
+        windows[target]?.clearLog()
         onUrlChange(normalizedUrl)
         loginEntryUrl = normalizedUrl
-        webCompatDelegates[target]?.loadInitialUrl(normalizedUrl) ?: target?.loadUrl(normalizedUrl)
-    }
-
-    fun installNetRecorder(target: WebView) {
-        netLogs.getOrPut(target) {
-            EduNetLogStore().also { target.addJavascriptInterface(EduNetNativeBridge(it), "_sleepdownNetBridge") }
-        }
-        if (netRecorderHandlers[target] == null &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-        ) {
-            runCatching {
-                netRecorderHandlers[target] = WebViewCompat.addDocumentStartJavaScript(
-                    target,
-                    EduNetRecorderJs,
-                    setOf("*")
-                )
-            }
-        }
-    }
-
-    /**
-     * 正式适配开始时准备 POST 转发能力。默认继续使用浏览器原生请求。
-     */
-    fun prepareOfficialAdapter(target: WebView) {
-        if (webRequestInterceptors[target] != null) return
-        val interceptor = ShiguangWebRequestInterceptor(webCompatDelegates.getValue(target).cookies)
-        webRequestInterceptors[target] = interceptor
-        target.installShiguangRuntime(bridge, interceptor)
+        windows[target]?.compat?.loadInitialUrl(normalizedUrl) ?: target?.loadUrl(normalizedUrl)
     }
 
     fun runLocalAdapter(selected: EduAdapter) {
@@ -356,7 +317,7 @@ private fun EduImportBrowserScreen(
                 val token = java.util.UUID.randomUUID().toString()
                 bridge.bindWebView(target)
                 bridge.beginTask(state.config, state.periods, allowImportedBellTimes = true, executionToken = token)
-                prepareOfficialAdapter(target)
+                checkNotNull(windows[target]).prepareAdapter(bridge)
                 target.injectShiguangRuntime(desktopMode)
                 target.evaluateJavascript(isolatedShiguangScript(script, token)) { started ->
                     if (started != "\"started\"") {
@@ -395,10 +356,9 @@ private fun EduImportBrowserScreen(
             }
         }
         val settings = AiImportSettingsStore.loadForRuntime(context) ?: AiImportSettingsStore.load(context)
-        aiParsing = true
         // 旧 WebView 不支持 document-start 时，在当前文档启动记录器。
-        installNetRecorder(target)
-        val networkLog = netLogs.getValue(target)
+        val networkLog = windows[target]?.installRecorder() ?: return
+        aiParsing = true
         val entry = eduWorkspaceEntryText(pageUrl, target.title.orEmpty(),
             networkLog.snapshot(pageOrigin).count { it.kind != "document" })
         target.evaluateJavascript(EduNetRecorderJs, null)
@@ -452,7 +412,7 @@ private fun EduImportBrowserScreen(
                         allowImportedBellTimes = adapter.school.id != "GLOBAL_TOOLS",
                         executionToken = token
                     )
-                    prepareOfficialAdapter(target)
+                    checkNotNull(windows[target]).prepareAdapter(bridge)
                     target.injectShiguangRuntime(desktopMode)
                     onMessage("正在执行拾光官方适配器")
                     target.evaluateJavascript(isolatedShiguangScript(script, token)) { started ->
@@ -475,25 +435,8 @@ private fun EduImportBrowserScreen(
         canGoForward = target?.canGoForward() == true
     }
 
-    fun releaseWebCompat(target: WebView, rendererGone: Boolean = false) {
-        AiEduBrowserSessions.release(target)
-        netRecorderHandlers.remove(target)?.let { handler ->
-            runCatching { handler.remove() }
-        }
-        netLogs.remove(target)?.clear()
-        webRequestInterceptors.remove(target)?.close()
-        runCatching { target.uninstallShiguangRuntime() }
-        runCatching { target.removeJavascriptInterface("_sleepdownNetBridge") }
-        webCompatDelegates.remove(target)?.dispose(rendererGone)
-    }
-
     fun closePopupWebView() {
-        popupWebView?.let { popup ->
-            releaseWebCompat(popup)
-            popup.uninstallShiguangRuntime()
-            (popup.parent as? ViewGroup)?.removeView(popup)
-            popup.releaseSleepDownWebView(clearResourceCache = false)
-        }
+        popupWebView?.let { windows.release(it) }
         popupWebView = null
         webView?.let { primary ->
             bridge.bindWebView(primary)
@@ -547,7 +490,7 @@ private fun EduImportBrowserScreen(
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        webCompatDelegates[this]?.onUserInteraction()
+                        windows[this]?.compat?.onUserInteraction()
                         downX = event.x
                         downY = event.y
                         watchSwipe = true
@@ -594,13 +537,13 @@ private fun EduImportBrowserScreen(
                 "EduNav",
                 "config isPopup=$isPopup desktop=$desktopMode nativeStripped=$nativeRequestedWithStripped ai=${adapter.isAiEduImportTool()}"
             )
-            webCompatDelegates[this] = compatDelegate
+            val window = windows.register(this, compatDelegate, isPopup)
             cookies.apply {
                 setAcceptCookie(true)
                 setAcceptThirdPartyCookies(this@webView, true)
             }
             if (primaryAction == null) {
-                installNetRecorder(this)
+                window.installRecorder()
                 // WebView exposes native interfaces on the next document. Only an active
                 // adapter run installs the JS facade and has a valid execution token.
                 installShiguangRuntime(bridge)
@@ -628,9 +571,7 @@ private fun EduImportBrowserScreen(
                     mainFrameFailed = false
                     Log.i("EduNav", "start ${eduWebLogUrl(url)}")
                     compatDelegate.onPageStarted()
-                    if (view != null && aiParsing && netRecorderHandlers[view] == null) {
-                        view.evaluateJavascript(EduNetRecorderJs, null)
-                    }
+                    if (view != null && aiParsing) window.recordPageStart()
                     val visiblePage = if (isPopup) popupWebView === view else popupWebView == null
                     if (visiblePage) {
                         originalDocumentVersion += 1
@@ -732,8 +673,7 @@ private fun EduImportBrowserScreen(
                             )
                         }
                     }
-                    return request?.let { webRequestInterceptors[view]?.intercept(it) }
-                        ?: request?.let(compatDelegate::intercept)
+                    return request?.let(window::intercept)
                         ?: super.shouldInterceptRequest(view, request)
                 }
 
@@ -806,6 +746,7 @@ private fun EduImportBrowserScreen(
                     view: WebView?,
                     detail: RenderProcessGoneDetail?
                 ): Boolean {
+                    if (view != null && windows[view] == null) return true
                     originalDocumentVersion += 1
                     bridge.finishExecution()
                     val currentWebUrl = view?.url?.takeIf { it.isNotBlank() }
@@ -816,25 +757,10 @@ private fun EduImportBrowserScreen(
                             ?: addressText.takeIf { it.isNotBlank() && !eduWebHasOneTimeToken(it) }
                             ?: currentUrl
                     }
-                    view?.let { releaseWebCompat(it, rendererGone = true) }
-                    view?.uninstallShiguangRuntime()
-                    (view?.parent as? ViewGroup)?.removeView(view)
-                    view?.destroy()
-                    popupWebView?.takeIf { it !== view }?.let { popup ->
-                        releaseWebCompat(popup)
-                        popup.uninstallShiguangRuntime()
-                        (popup.parent as? ViewGroup)?.removeView(popup)
-                        popup.destroy()
-                    }
+                    view?.let { windows.release(it, rendererGone = true) }
+                    popupWebView?.let { windows.release(it, rendererGone = true) }
                     popupWebView = null
-                    if (isPopup) {
-                        webView?.let { primary ->
-                            releaseWebCompat(primary)
-                            primary.uninstallShiguangRuntime()
-                            (primary.parent as? ViewGroup)?.removeView(primary)
-                            primary.destroy()
-                        }
-                    }
+                    if (isPopup) webView?.let { windows.release(it, rendererGone = true) }
                     onWebView(null)
                     bridge.bindWebView(null)
                     rendererRestoreUrl = restoreUrl
@@ -891,25 +817,15 @@ private fun EduImportBrowserScreen(
             bridge.bindWebView(this)
             updateNavigationState(this)
             val initialUrl = rendererRestoreUrl ?: normalizedUrl
-            if (initialUrl.isNotBlank()) webCompatDelegates[this]?.loadInitialUrl(initialUrl)
+            if (initialUrl.isNotBlank()) windows[this]?.compat?.loadInitialUrl(initialUrl)
         }
     }
 
     BackHandler(enabled = popupWebView != null) {
         closePopupWebView()
     }
-    DisposableEffect(Unit) {
-        onDispose {
-            webCompatDelegates.values.forEach { it.dispose() }
-            webCompatDelegates.clear()
-            popupWebView?.let { popup ->
-                AiEduBrowserSessions.release(popup)
-                popup.uninstallShiguangRuntime()
-                (popup.parent as? ViewGroup)?.removeView(popup)
-                popup.releaseSleepDownWebView(clearResourceCache = false)
-            }
-            popupWebView = null
-        }
+    DisposableEffect(windows) {
+        onDispose { windows.close() }
     }
 
     val guideStatusText = if (primaryAction != null) message else eduImportIslandStatus(message)
@@ -975,7 +891,7 @@ private fun EduImportBrowserScreen(
                     drawRect(webTopThemeColor.value)
                 }
             )
-            key(webViewGeneration) {
+            key(windows, webViewGeneration) {
                 AndroidView(
                     modifier = Modifier
                         .fillMaxSize()
@@ -989,13 +905,11 @@ private fun EduImportBrowserScreen(
                     update = {},
                     onRelease = { host ->
                         val released = host.browser
-                        releaseWebCompat(released)
+                        windows.release(released)
                         if (released === webView) {
                             onWebView(null)
                             bridge.bindWebView(null)
                         }
-                        released.uninstallShiguangRuntime()
-                        released.releaseSleepDownWebView()
                     }
                 )
             }
@@ -1012,12 +926,8 @@ private fun EduImportBrowserScreen(
                         update = {},
                         onRelease = { host ->
                             val released = host.browser
-                            releaseWebCompat(released)
-                            if (released === popupWebView) {
-                                popupWebView = null
-                                released.uninstallShiguangRuntime()
-                                released.releaseSleepDownWebView(clearResourceCache = false)
-                            }
+                            windows.release(released)
+                            if (released === popupWebView) popupWebView = null
                         }
                     )
                 }
@@ -1098,19 +1008,19 @@ private fun EduImportBrowserScreen(
                 },
                 onToggleDesktopMode = {
                     desktopMode = !desktopMode
-                    webCompatDelegates.values.toList().forEach { it.setDesktopMode(desktopMode) }
+                    windows.setDesktopMode(desktopMode)
                 },
                 historyEntries = dockHistoryEntries,
                 historyExpanded = dockHistoryExpanded,
                 onHistoryExpandedChange = { dockHistoryExpanded = it },
                 onHistorySelected = { entry ->
                     val target = popupWebView ?: webView
-                    netLogs[target]?.clear()
+                    windows[target]?.clearLog()
                     loginEntryUrl = entry.url
                     addressText = entry.url
                     onUrlChange(entry.url)
                     dockHistoryExpanded = false
-                    webCompatDelegates[target]?.loadInitialUrl(entry.url) ?: target?.loadUrl(entry.url)
+                    windows[target]?.compat?.loadInitialUrl(entry.url) ?: target?.loadUrl(entry.url)
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

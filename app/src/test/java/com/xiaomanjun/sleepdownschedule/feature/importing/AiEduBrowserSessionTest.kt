@@ -2,8 +2,10 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.app.Application
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebView
 import android.widget.FrameLayout
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebCompatDelegate
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +18,34 @@ import org.robolectric.annotation.LooperMode
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class AiEduBrowserSessionTest {
+    @Test fun rendererLossThenHostReleaseDestroysEachBrowserOnceAndRevokesOnlyItsLease() {
+        val windows = EduBrowserWindows()
+        fun createWindow(popup: Boolean): TrackingWebView {
+            val browser = TrackingWebView(RuntimeEnvironment.getApplication())
+            EduBrowserWebViewHost(browser.context, browser)
+            val compat = WebCompatDelegate(browser, CookieManager.getInstance(), desktop = false)
+            windows.register(browser, compat, isPopup = popup)
+            return browser
+        }
+        val primary = createWindow(false)
+        val popup = createWindow(true)
+        val lease = checkNotNull(AiEduBrowserSessions.prepare(popup))
+        try {
+            windows.release(popup, rendererGone = true)
+            windows.release(popup)
+            assertFalse(lease.available)
+            assertNull(popup.parent)
+            assertEquals(1, popup.destroys)
+            assertEquals(0, primary.destroys)
+            assertNotNull(windows[primary])
+        } finally {
+            windows.close()
+        }
+        windows.release(primary)
+        assertEquals(1, primary.destroys)
+        assertEquals(1, popup.destroys)
+    }
+
     @Test fun floatingHostReturnsTheSameDocumentWithoutReloading() = withSession { session, home, browser ->
         val floating = FrameLayout(browser.context)
         assertTrue(session.attach(floating))
@@ -89,6 +119,8 @@ class AiEduBrowserSessionTest {
 
     private class TrackingWebView(app: Application) : WebView(app) {
         var loads = 0
+        var destroys = 0
+        override fun destroy() { destroys++; super.destroy() }
         override fun loadUrl(url: String) { loads++; super.loadUrl(url) }
     }
 }
