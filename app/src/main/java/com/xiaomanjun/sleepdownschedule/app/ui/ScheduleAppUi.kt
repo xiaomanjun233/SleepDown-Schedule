@@ -188,7 +188,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlu
 import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
-import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
+import com.xiaomanjun.sleepdownschedule.app.ui.home.course.BindCourseContext
 import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
@@ -533,22 +533,19 @@ fun CourseScheduleAppUi(
             }
         }
     }
-    val calendar = rememberHomeCalendar(visualState)
+    val calendar = rememberHomeCalendar(visualState.config, visualState.loaded)
     val homeShowingAnotherDate = calendar.showingAnotherDate(homeMode)
     val canUseHomeNavigation = screen is Screen.Home && state.loaded &&
         !rootPageMotion.moving && !homeModeMotion.moving && !homeBackgroundOverlayActive &&
         !homeAssistant.visible && !courseCopy.active && dialogs.request == null && dialogs.rendered == null &&
         !menuRequests.jumpWeekMounted && quickSettings.draft == null && pickerState.phase is CustomizeUiState.Home
     val canSelectWeekAddSlot = canUseHomeNavigation && homeMode == HomeMode.Week
-    LaunchedEffect(calendar.week, state.config.id, state.periods, state.courses,
-        homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
-        weekCourseAddition.clear()
-    }
-    val addingWeekCourse = courseEditorSessions.any { it.visible && it.retainedRequest?.creating == true }
-    LaunchedEffect(canSelectWeekAddSlot, addingWeekCourse) {
-        if (!canSelectWeekAddSlot && !addingWeekCourse) weekCourseAddition.clear()
-    }
-    val courseColors = rememberHomeCourseColors(visualState, wallpaperImages)
+    editing.BindCourseContext(
+        courseCopy, screen, homeMode, visualState.config.id, menu.request, pickerState.overlayVisible,
+        calendar.week, homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight,
+        state.config, state.periods, state.courses, canSelectWeekAddSlot
+    )
+    val courseColors = rememberHomeCourseColors(visualState.config, visualState.courses, wallpaperImages.representativeColors)
     val homeCaptureFrameKey = rememberHomeFrameKey(
         homeBackgroundFreezeActive, homeWindow, sidebarContentMetrics.contentWidth, parallelPhoneNavigation,
         pickerFrames, visualState, wallpaperImages, homeWallpaperRecordKey, courseColors.signature,
@@ -559,36 +556,6 @@ fun CourseScheduleAppUi(
         courseEditorSessions, courseOverlapPreview, menu.motion, activeHomeAnchoredOverlay,
         menu.request, personalizationSession, previewProgress, preserveHomeOverlayMotion
     )
-    LaunchedEffect(
-        state.courses,
-        state.periods,
-        state.config,
-        courseOverlapPreview.session?.week,
-        courseOverlapPreview.session?.weekday
-    ) {
-        val currentSession = courseOverlapPreview.session ?: return@LaunchedEffect
-        val updatedEntries = resolveLiveOverlapEntriesForDay(
-            courses = state.courses,
-            periods = state.periods,
-            config = state.config,
-            week = currentSession.week,
-            weekday = currentSession.weekday,
-            anchorCourseIds = currentSession.entries.map { it.course.id }.toSet()
-        )
-        courseOverlapPreview.syncWithLiveEntries(updatedEntries)
-    }
-    LaunchedEffect(screen, homeMode, visualState.config.id, calendar.week,
-        homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight,
-        menu.request, pickerState.overlayVisible) {
-        courseShortcuts.reset()
-        courseOverlapPreview.reset()
-    }
-    LaunchedEffect(screen, homeMode, visualState.config.id, menu.request, pickerState.overlayVisible) {
-        courseCopy.reset()
-    }
-    LaunchedEffect(calendar.week, homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight) {
-        if (courseCopy.busy) courseCopy.reset() else courseCopy.clearSelection()
-    }
     suspend fun awaitHomeBackgroundFrame() = recorder.awaitFrame(
         homeBackgroundFreezeActive, visualState.config.id, homeCaptureFrameKey, retainedHomeOverlayActive,
         homeActive = { screen is Screen.Home }, previewActive = { personalizationPreviewActive },
@@ -1038,7 +1005,7 @@ fun CourseScheduleAppUi(
             }
 
             HomeDock(
-                screen, homeMode, visualState, state, appearance, scene.chrome,
+                screen, homeMode, if (screen is Screen.Home) visualState.config else state.config, appearance, scene.chrome,
                 dockVisible, dockUnderlay, dockSelect, dockOpenImport, reportDockPlusBounds, startupPhase
             )
         } // end recorded page including native Dock

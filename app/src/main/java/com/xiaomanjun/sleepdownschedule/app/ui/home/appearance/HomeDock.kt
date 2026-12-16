@@ -16,7 +16,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
 import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock
-import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 
 /** Leave the capture source on the page and the native host outside the course locals. */
@@ -24,8 +24,7 @@ import com.xiaomanjun.sleepdownschedule.model.HomeMode
 internal fun BoxScope.HomeDock(
     screen: Screen,
     homeMode: HomeMode,
-    visualState: AppState,
-    state: AppState,
+    dockConfig: ScheduleConfigEntity,
     appearance: HomeAppearance,
     backdrop: Backdrop,
     dockVisible: Boolean,
@@ -40,8 +39,7 @@ internal fun BoxScope.HomeDock(
         homeMode == HomeMode.Day -> HomeDockTab.Day
         else -> HomeDockTab.Week
     }.ordinal
-    val dockConfig = if (screen is Screen.Home) visualState.config else state.config
-    val dockDark = if (screen is Screen.Home) appearance.chromeDark else appUsesDarkTheme(state.config)
+    val dockDark = if (screen is Screen.Home) appearance.chromeDark else appUsesDarkTheme(dockConfig)
     val dockForeground = if (screen is Screen.Home) appearance.foreground else null
     val dockSampleBrightness =
         if (screen is Screen.Home && appearance.hasWallpaper && !appearance.chromeDark) 0.94f else 1f
@@ -59,7 +57,7 @@ internal fun BoxScope.HomeDock(
     NativeHomeDockChrome(
         visible = dockVisible,
         selectedIndex = dockSelectedIndex,
-        dark = if (screen is Screen.Home) appearance.darkTheme else appUsesDarkTheme(state.config),
+        dark = if (screen is Screen.Home) appearance.darkTheme else appUsesDarkTheme(dockConfig),
         dockDark = dockDark,
         dockForeground = dockForeground,
         dockSampleBrightness = dockSampleBrightness,

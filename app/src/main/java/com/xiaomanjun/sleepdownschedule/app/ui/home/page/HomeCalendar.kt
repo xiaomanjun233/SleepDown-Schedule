@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
 import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
-import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.parseScheduleDate
@@ -21,18 +20,17 @@ import java.time.LocalDate
 
 /** Week loading, the selected date and the return animation have different lifetimes. */
 @Composable
-internal fun rememberHomeCalendar(visualState: AppState): HomeCalendar {
-    val config = visualState.config
+internal fun rememberHomeCalendar(config: ScheduleConfigEntity, loaded: Boolean): HomeCalendar {
     val today = LocalDate.now()
     val currentWeek = effectiveCurrentWeek(config, today)
     val before = isBeforeScheduleTerm(config, today)
     val target = if (before) 1 else currentWeek
     val header = remember(config.id) { mutableStateOf<Int?>(null) }
-    val week = remember(config.id, visualState.loaded) { mutableIntStateOf(target) }
+    val week = remember(config.id, loaded) { mutableIntStateOf(target) }
     val date = remember(config.id) { mutableStateOf(today) }
     val returnRequest = remember { mutableIntStateOf(0) }
-    LaunchedEffect(visualState.loaded, config.id, config.totalWeeks, currentWeek, config.autoCurrentWeek, before) {
-        if (!visualState.loaded) return@LaunchedEffect
+    LaunchedEffect(loaded, config.id, config.totalWeeks, currentWeek, config.autoCurrentWeek, before) {
+        if (!loaded) return@LaunchedEffect
         week.intValue = week.intValue.coerceIn(1, config.totalWeeks.coerceAtLeast(1))
         if (config.autoCurrentWeek) week.intValue = target
     }

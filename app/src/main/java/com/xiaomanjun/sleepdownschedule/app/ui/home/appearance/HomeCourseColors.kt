@@ -3,11 +3,11 @@ package com.xiaomanjun.sleepdownschedule.app.ui.home.appearance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
-import com.xiaomanjun.sleepdownschedule.core.performance.HomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.glass.ui.buildCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardColorKey
 import com.xiaomanjun.sleepdownschedule.glass.ui.resolvedCourseCardPalette
-import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 internal class HomeCourseColors(
     val signature: List<String>,
@@ -17,37 +17,38 @@ internal class HomeCourseColors(
 
 @Composable
 internal fun rememberHomeCourseColors(
-    visualState: AppState,
-    wallpaperImages: HomeWallpaperImages
+    config: ScheduleConfigEntity,
+    courses: List<CourseEntity>,
+    representativeColors: List<Long>
 ): HomeCourseColors {
-    val homeCourseColorSignature = remember(visualState.config.id, visualState.courses) {
-        visualState.courses
+    val homeCourseColorSignature = remember(config.id, courses) {
+        courses
             .map(::courseCardColorKey)
             .distinct()
             .sorted()
     }
     val homeCoursePalette = remember(
-        visualState.config.courseCardColorMode,
-        visualState.config.cardColorArgb,
-        visualState.config.courseCardPalette,
-        wallpaperImages.representativeColors
+        config.courseCardColorMode,
+        config.cardColorArgb,
+        config.courseCardPalette,
+        representativeColors
     ) {
-        resolvedCourseCardPalette(visualState.config, wallpaperImages.representativeColors)
+        resolvedCourseCardPalette(config, representativeColors)
     }
     val homeCourseColorAssignments = remember(
-        visualState.config.id,
-        visualState.config.courseCardColorMode,
-        visualState.config.cardColorArgb,
-        visualState.config.courseCardPalette,
+        config.id,
+        config.courseCardColorMode,
+        config.cardColorArgb,
+        config.courseCardPalette,
         homeCourseColorSignature,
         homeCoursePalette
     ) {
         // Card movement and resizing must not recolor the whole grid.
         // The semantic color-key set changes only when the actual course identities do.
         buildCourseCardColorAssignments(
-            visualState.courses,
+            courses,
             homeCoursePalette,
-            tonalFamily = visualState.config.courseCardColorMode == CourseCardColorMode.GRADIENT
+            tonalFamily = config.courseCardColorMode == CourseCardColorMode.GRADIENT
         )
     }
     return remember(homeCourseColorSignature, homeCoursePalette, homeCourseColorAssignments) {
