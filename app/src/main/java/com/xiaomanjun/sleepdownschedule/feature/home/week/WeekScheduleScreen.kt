@@ -57,7 +57,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.WeekDockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
@@ -68,8 +67,8 @@ import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeReadableText
 import com.xiaomanjun.sleepdownschedule.feature.home.day.TrackHomeWallpaperTextMotion
-import com.xiaomanjun.sleepdownschedule.feature.home.day.WeekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
+import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleDisplayWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowClip
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowViewport
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
@@ -134,24 +133,10 @@ internal fun SinglePillWeekScheduleScreen(
         weekDayTimeline(state, today, now)
     }
     val todayWeek = scheduleWeekForDateOrNull(state.config, today)
-    // Keep one computed bucket per visited week, shared by the rail, supplements and Pager.
-    // Data replacement invalidates the cache; swiping back reuses the same immutable lists.
-    val weekPeriodsCache = remember(state.periods, state.config.id, state.config.totalWeeks,
-        state.config.currentWeek, state.config.autoCurrentWeek, state.config.termStartDate,
-        state.config.weekStartsOnSunday, state.config.activeTimetableComboId, state.timetableCatalog, today) {
-        mutableMapOf<Int, List<PeriodEntity>>()
+    val weekCache = remember(state.courses, state.periods, state.config, state.timetableCatalog, today) {
+        mutableMapOf<Int, ScheduleDisplayWeek>()
     }
-    fun periodsForWeek(week: Int) = weekPeriodsCache.getOrPut(week) {
-        com.xiaomanjun.sleepdownschedule.domain.schedule.resolveWeekTimetable(
-            state.config, state.periods, state.timetableCatalog, week, today
-        ).periods.ifEmpty { state.periods }
-    }
-    val weekBucketCache = remember(state.courses, state.periods, state.config.id, state.config.totalWeeks,
-        state.config.currentWeek, state.config.autoCurrentWeek, state.config.termStartDate,
-        state.config.scheduleAdjustmentsJson, state.config.weekStartsOnSunday, state.timetableCatalog, today) { mutableMapOf<Int, WeekCourseBuckets>() }
-    fun bucketsForWeek(week: Int) = weekBucketCache.getOrPut(week) {
-        weekCourseBuckets(state.courses, week, state.config, today, state.timetableCatalog, periodsForWeek(week))
-    }
+    fun scheduleForWeek(week: Int) = weekCache.getOrPut(week) { scheduleDisplayWeek(state, week, today) }
     fun openOccurrence(course: CourseEntity, week: Int, bounds: Rect?) {
         val original = state.courses.firstOrNull { it.id == course.id } ?: course
         val date = scheduleWeekStartDate(state.config, week, today).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(state.config, course.weekday))
@@ -160,10 +145,9 @@ internal fun SinglePillWeekScheduleScreen(
         onCourseClick(original, sourceWeek, bounds)
     }
     val currentOpenOccurrence = rememberUpdatedState<(CourseEntity, Int, Rect?) -> Unit>(::openOccurrence)
-    val weekBuckets = bucketsForWeek(displayWeek)
+    val (displayBaseline, weekBuckets) = scheduleForWeek(displayWeek)
     var weekJump by remember { mutableStateOf<AdjacentWeekJump?>(null) }
     val visibleCourses = weekBuckets.visibleCourses
-    val displayBaseline = periodsForWeek(displayWeek)
     val showingCurrentWeek = !today.isBefore(weekStart) && today.isBefore(weekStart.plusWeeks(1))
     val activePeriodIndex = if (showingCurrentWeek) todayTimeline.activePeriodIndex
         else currentTimelinePeriod(displayBaseline, now)?.periodIndex
@@ -181,8 +165,7 @@ internal fun SinglePillWeekScheduleScreen(
     val density = LocalDensity.current
     val gridCache = remember(state, cardHeight, density.fontScale, today) { mutableMapOf<Int, WeekTimeSlotGrid>() }
     fun gridForWeek(week: Int) = gridCache.getOrPut(week) {
-        val weekPeriods = periodsForWeek(week)
-        val buckets = bucketsForWeek(week)
+        val (weekPeriods, buckets) = scheduleForWeek(week)
         val days = weekPresentationWeekdays(buckets, state.courses, state.config, week)
         val intervals = buckets.visibleCourses.flatMap { com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments(it, weekPeriods) }
             .map { it.start to it.end }
@@ -336,7 +319,7 @@ internal fun SinglePillWeekScheduleScreen(
     val overlayScreenHeightPx = with(density) { adaptiveMetrics.screenHeight.toPx() }
     val overlayEdgePx = with(density) { if (adaptiveMetrics.isLargeScreen) 64.dp.toPx() else 88.dp.toPx() }
     val latestState by rememberUpdatedState(state)
-    val latestWeekCourses by rememberUpdatedState<(Int) -> List<CourseEntity>>({ bucketsForWeek(it).visibleCourses })
+    val latestWeekCourses by rememberUpdatedState<(Int) -> List<CourseEntity>>({ scheduleForWeek(it).buckets.visibleCourses })
     val pageEdgePx = with(density) { 28.dp.toPx() }
     val pageDragThresholdPx = with(density) { 12.dp.toPx() }
     LaunchedEffect(weekEditOverlay, pagerState, pageEdgePx) {
@@ -675,7 +658,7 @@ internal fun SinglePillWeekScheduleScreen(
                             key = { weekJump?.logicalPage(it) ?: it }
                         ) { page ->
                             val pageWeek = (weekJump?.logicalPage(page) ?: page) + 1
-                            val pageBuckets = bucketsForWeek(pageWeek)
+                            val (pagePeriods, pageBuckets) = scheduleForWeek(pageWeek)
                             val pageCourses = pageBuckets.visibleCourses
                             val pageWeekdays = weekEditOverlay.request?.let { it.weekdays.ifEmpty { (1..it.weekdayCount).toList() } } ?: remember(pageBuckets, state.courses, state.config, pageWeek) {
                                 weekPresentationWeekdays(pageBuckets, state.courses, state.config, pageWeek)
@@ -704,7 +687,7 @@ internal fun SinglePillWeekScheduleScreen(
                                 },
                                 showSupplementaryRows = false,
                                 weekdays = pageWeekdays,
-                                periods = periodsForWeek(pageWeek),
+                                periods = pagePeriods,
                                 railClockDay = today.dayOfWeek.value.takeIf { pageWeek == todayWeek },
                                 railClockPeriods = todayTimeline.periods.takeIf {
                                     pageWeek == todayWeek && todayTimeline.exceptionalActivePeriod

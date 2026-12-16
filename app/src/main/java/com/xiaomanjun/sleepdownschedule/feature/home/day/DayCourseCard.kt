@@ -71,15 +71,13 @@ internal fun DayTimelineCourse(
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit,
     simultaneousCount: Int = 1,
     tabletFontScale: Float = 1f,
-    readOnly: Boolean = false,
-    muted: Boolean = false,
-    occurrenceDate: LocalDate? = null,
-    completed: Boolean = false,
+    readOnly: Boolean,
+    muted: Boolean,
+    occurrenceDate: LocalDate,
 ) {
     val adjustedEditor = LocalAdjustedCourseEditor.current
-    val subdued = muted || completed
     val pageForeground = homeForegroundColor(config)
-    val foreground = homeCourseTextColor(config, course, pageForeground, subdued)
+    val foreground = homeCourseTextColor(config, course, pageForeground, muted)
     Column(
         modifier = Modifier.homeSwitchGroup().homeCountdownShockwave(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -91,7 +89,7 @@ internal fun DayTimelineCourse(
             modifier = Modifier.wrapContentWidth(),
             shape = Capsule(),
             expandedOutlineLight = true,
-            muted = subdued
+            muted = muted
         ) {
             CourseCardText(
                 buildString {
@@ -101,15 +99,15 @@ internal fun DayTimelineCourse(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = foreground,
-                coloredText = !subdued && config.courseCardColoredTextEnabled,
-                fontWeight = if (!subdued && config.courseCardColoredTextEnabled) FontWeight.Bold else null
+                coloredText = !muted && config.courseCardColoredTextEnabled,
+                fontWeight = if (!muted && config.courseCardColoredTextEnabled) FontWeight.Bold else null
             )
         }
         CourseCard(course, periods, showTime = false, showWeeks = false, cardColor = cardColor, backdrop = backdrop, config = config,
             onClick = { sourceBounds ->
-                if (readOnly) occurrenceDate?.let { adjustedEditor?.invoke(course.id, it, sourceBounds) }
+                if (readOnly) adjustedEditor?.invoke(course.id, occurrenceDate, sourceBounds)
                 else onCourseClick(course, currentWeek, sourceBounds)
-            }, tabletFontScale = tabletFontScale, displayedWeek = currentWeek, muted = subdued,
+            }, tabletFontScale = tabletFontScale, displayedWeek = currentWeek, muted = muted,
             adjustmentLabel = if (readOnly) { if (muted) "停" else "补" } else null)
     }
 }

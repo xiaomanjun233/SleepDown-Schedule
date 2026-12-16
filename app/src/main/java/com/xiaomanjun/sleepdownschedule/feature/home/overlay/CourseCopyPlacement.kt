@@ -10,7 +10,7 @@ import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekGrid
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

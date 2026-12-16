@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangImportSession
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferencesSnapshot
@@ -221,11 +220,10 @@ class MajorityPeriodBaselineTest {
         val winterDate = LocalDate.of(2026, 11, 16)
 
         val summerPeriods = resolveWeekTimetable(state.config, state.periods, state.timetableCatalog, 2, summerDate).periods
-        val winterPeriods = resolveWeekTimetable(state.config, state.periods, state.timetableCatalog, 12, winterDate).periods
+        val (winterPeriods, winterBuckets) = scheduleDisplayWeek(state, 12, winterDate)
         assertEquals("09:55", summerPeriods.first { it.periodIndex == 3 }.startTime)
         assertEquals("09:50", winterPeriods.first { it.periodIndex == 3 }.startTime)
 
-        val winterBuckets = weekCourseBuckets(state.courses, 12, state.config, winterDate, state.timetableCatalog, winterPeriods)
         val pe = winterBuckets.visibleCourses.single { it.name == "大学体育" }
         val lab = winterBuckets.visibleCourses.single { it.name == "冬令自定义实验" }
         assertFalse(pe.hasCustomTime())

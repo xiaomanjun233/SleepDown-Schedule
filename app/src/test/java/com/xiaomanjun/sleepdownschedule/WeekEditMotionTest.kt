@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
 
 import com.xiaomanjun.sleepdownschedule.feature.home.week.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

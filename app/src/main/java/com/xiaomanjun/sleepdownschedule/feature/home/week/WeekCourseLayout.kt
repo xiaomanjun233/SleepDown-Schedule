@@ -83,7 +83,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorF
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyPhase
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyPlaceholder
@@ -302,7 +302,7 @@ internal fun resolveLiveOverlapEntriesForDay(
     anchorCourseIds: Set<Long>
 ): List<ScheduleOverlapEntry> {
     if (anchorCourseIds.isEmpty()) return emptyList()
-    val weekCourses = com.xiaomanjun.sleepdownschedule.feature.home.day.coursesVisibleInWeek(courses, week)
+    val weekCourses = com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek(courses, week)
     val dayCourses = weekCourses.flatMap { courseWeekDisplayFragments(it, periods) }.filter { it.weekday == weekday }
     if (dayCourses.isEmpty()) return emptyList()
     val periodIndexes = periods.map { it.periodIndex }

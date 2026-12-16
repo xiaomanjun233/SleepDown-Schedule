@@ -96,7 +96,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnc
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeCourseTextColor
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseBoundsSource
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapBadge
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutRequest

@@ -112,7 +112,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
 import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnchor
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeCourseTextColor
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseOverlayCardContent
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer

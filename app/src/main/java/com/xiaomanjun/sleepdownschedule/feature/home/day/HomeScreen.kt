@@ -34,7 +34,6 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticMiuixOverscrollFactory
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
@@ -79,7 +78,6 @@ internal fun HomeScreen(
     dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
     assistantPager: DayAssistantPager? = null,
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit,
-    onAddCourse: (CourseEntity) -> Unit = {},
     onAgentAction: AgentActionHandler = { _, _ -> },
     onAgentImportFile: ((List<android.net.Uri>) -> Unit)? = null,
     onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
@@ -186,7 +184,6 @@ internal fun HomeScreen(
                         agentState = agentState,
                         adaptiveMetrics = adaptiveMetrics,
                         displayDate = displayDate,
-                        displayWeek = effectiveCurrentWeek(state.config, displayDate),
                         displayDayCount = if (dayViewMode == DayViewMode.TWO_DAY) 2 else 1,
                         cardColor = cardColor,
                         textColor = textColor,
@@ -198,7 +195,6 @@ internal fun HomeScreen(
                         dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
                         assistantPager = assistantPager,
                         onCourseClick = onCourseClick,
-                        onAddCourse = onAddCourse,
                         onAgentAction = onAgentAction,
                         onAgentImportFile = onAgentImportFile,
                         versionWelcomeVisible = versionWelcomeVisible,

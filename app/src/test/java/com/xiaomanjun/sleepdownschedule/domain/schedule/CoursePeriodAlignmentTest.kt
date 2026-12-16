@@ -4,7 +4,6 @@ import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorDraft
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.toCourses
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.remainingCoursesForTodayWidget
 import org.junit.Assert.*
 import org.junit.Test

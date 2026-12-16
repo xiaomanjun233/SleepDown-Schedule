@@ -1002,7 +1002,6 @@ fun CourseScheduleAppUi(
                                 dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
                                 assistantPager = dayAssistantPager,
                                 onCourseClick = homeCourseClick,
-                                onAddCourse = viewModel::addCourse,
                                 onAgentAction = handleHomeAgentAction,
                                 onAgentImportFile = { uris ->
                                     importRoute.open(files = uris)

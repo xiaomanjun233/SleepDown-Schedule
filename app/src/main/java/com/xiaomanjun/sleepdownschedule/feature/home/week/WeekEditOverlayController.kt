@@ -30,8 +30,8 @@ import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeekDisplayFragments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
-import com.xiaomanjun.sleepdownschedule.feature.home.day.coursesVisibleInWeek
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapSlot
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.layoutScheduleOverlapSlots
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.overlapEntryKey

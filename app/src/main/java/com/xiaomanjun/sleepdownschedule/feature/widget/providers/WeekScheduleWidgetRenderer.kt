@@ -27,8 +27,8 @@ import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
-import com.xiaomanjun.sleepdownschedule.feature.home.day.visibleWeekdaysForBuckets
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
+import com.xiaomanjun.sleepdownschedule.domain.schedule.visibleWeekdaysForBuckets
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import com.xiaomanjun.sleepdownschedule.feature.widget.readableWidgetTextColor
@@ -211,11 +211,8 @@ internal object WeekScheduleWidgetRenderer {
         val displayWeek = scheduleWeekForDateOrNull(state.config, today)
             ?: effectiveCurrentWeek(state.config, today)
         val weekStart = scheduleWeekStartDate(state.config, displayWeek, today)
-        val weekPeriods = com.xiaomanjun.sleepdownschedule.domain.schedule.resolveWeekTimetable(
-            state.config, state.periods, state.timetableCatalog, displayWeek, today
-        ).periods.ifEmpty { state.periods }
+        val (weekPeriods, weekBuckets) = scheduleDisplayWeek(state, displayWeek, today)
         val effectiveState = if (weekPeriods == state.periods) state else state.copy(periods = weekPeriods)
-        val weekBuckets = weekCourseBuckets(effectiveState.courses, displayWeek, effectiveState.config, today, effectiveState.timetableCatalog, weekPeriods)
         // A cancelled day keeps its cards in the app as a greyed reminder, but the widget only
         // shows classes that actually take place.
         val widgetCourses = weekBuckets.visibleCourses.filter { it.weekday !in weekBuckets.cancelledWeekdays }

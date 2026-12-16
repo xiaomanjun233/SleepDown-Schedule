@@ -1,8 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.feature.home.day.visibleWeekdaysForBuckets
 import com.xiaomanjun.sleepdownschedule.feature.agent.buildDayAgentFacts
 import org.junit.Assert.*
 import org.junit.Test
@@ -70,6 +68,45 @@ class ScheduleAdjustmentsTest {
             ScheduleAdjustment(source.toString()), ScheduleAdjustment(target.toString(), source.toString())
         )))
     private val state = AppState(courses = listOf(regular), config = config)
+
+    @Test fun dayCardsUseTheSameSourceAsTheGridWithoutChangingRealAttendance() {
+        val rest = scheduleDisplayDay(state, source)
+        val makeup = scheduleDisplayDay(state, target)
+        assertTrue(rest.readOnly && rest.cancelled)
+        assertTrue(makeup.readOnly && !makeup.cancelled)
+        assertEquals(2, makeup.week)
+        assertEquals(6, makeup.courses.single().weekday)
+        assertEquals(regular.id, rest.courses.single().id)
+        assertTrue(coursesForDate(state, source).isEmpty())
+        for (day in listOf(rest, makeup)) {
+            val week = requireNotNull(scheduleWeekForDateOrNull(config, day.date))
+            val grid = weekCourseBuckets(state.courses, week, config, day.date, state.timetableCatalog, day.periods)
+            assertEquals(grid.byWeekday.getValue(day.date.dayOfWeek.value), day.courses)
+        }
+    }
+
+    @Test fun manualWeekUsesTheBrowsedDateAsTheMakeupAnchorEvenWithSundayStart() {
+        val manual = config.copy(autoCurrentWeek = false, weekStartsOnSunday = true, currentWeek = 3)
+        val day = scheduleDisplayDay(state.copy(config = manual), target)
+        assertEquals(2, day.week)
+        assertEquals(regular.id, day.courses.single().id)
+        assertEquals(regular.weekday, state.courses.single().weekday)
+    }
+
+    @Test fun dayProjectionHonorsOverridesSortsByClockAndDoesNotClampToTermEdges() {
+        val monday = LocalDate.parse("2026-08-31")
+        val repeated = regular.copy(weeks = listOf(1, 2), weekParity = WeekParity.ALL)
+        val replacement = repeated.copy(id = 43, location = "B202", weeks = listOf(1))
+        val later = repeated.copy(id = 44, name = "A", periods = listOf(2))
+        val earlier = repeated.copy(id = 45, name = "B")
+        val other = replacement.copy(id = 46, weekday = 2)
+        val sample = state.copy(courses = listOf(later, repeated, replacement, earlier, other))
+        val day = scheduleDisplayDay(sample, monday)
+        assertTrue(!day.readOnly && !day.cancelled)
+        assertEquals(listOf(45L, 43L, 44L), day.courses.map { it.id })
+        assertTrue(scheduleDisplayDay(sample, monday.minusWeeks(1)).courses.isEmpty())
+        assertTrue(scheduleDisplayDay(sample, monday.plusWeeks(20)).courses.isEmpty())
+    }
 
     @Test fun restDayIsEmptyAndMakeupUsesOriginalWeekAndParity() {
         assertTrue(coursesForDate(state, source).isEmpty())

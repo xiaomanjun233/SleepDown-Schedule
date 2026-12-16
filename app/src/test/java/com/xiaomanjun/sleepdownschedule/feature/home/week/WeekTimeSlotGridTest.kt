@@ -102,7 +102,7 @@ class WeekTimeSlotGridTest {
         val config = defaultConfig().copy(hideEmptyWeekends = true, weekStartsOnSunday = true,
             timeSlotCoursesJson = com.xiaomanjun.sleepdownschedule.domain.schedule.encodeTimeSlotCourses(
                 listOf(slot("sunday", 0).copy(weekdays = listOf(7)))))
-        val buckets = com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets(emptyList(), 1, config)
+        val buckets = com.xiaomanjun.sleepdownschedule.domain.schedule.weekCourseBuckets(emptyList(), 1, config)
         assertEquals(listOf(7, 1, 2, 3, 4, 5, 6), weekPresentationWeekdays(buckets, emptyList(), config, 1))
     }
 
