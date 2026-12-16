@@ -402,13 +402,21 @@ object AiEduImportProgressSession {
         restoreSelectedPreviewLocked()
     }
 
+    private fun activeProgressLocked(taskId: String): AiEduImportProgress? =
+        _progress.value?.takeIf { it.taskId == taskId && !it.finished && !it.awaitingUserInput }
+
+    /** Closing a turn and accepting the last message must be mutually exclusive. */
+    internal fun acceptActiveInput(taskId: String, submit: () -> Boolean): Boolean = synchronized(lock) {
+        activeProgressLocked(taskId) != null && submit()
+    }
+
     fun publishCheckpoint(
         taskId: String,
         draft: ImportDraft,
         label: String = "已校验结果",
         kind: AiImportCheckpointKind = AiImportCheckpointKind.AI
     ): Result<AiImportCheckpoint> = synchronized(lock) {
-        val current = _progress.value?.takeIf { it.taskId == taskId && !it.finished && !it.awaitingUserInput }
+        val current = activeProgressLocked(taskId)
             ?: return@synchronized Result.failure(IllegalStateException("导入任务已停止或已切换"))
         appendImportCheckpoint(current, draft, label, kind).map { (next, checkpoint) ->
             publishProgressLocked(next)
@@ -420,6 +428,15 @@ object AiEduImportProgressSession {
     /** Atomically gate small task-owned side effects against a replacement attempt. */
     internal fun withCurrentTask(taskId: String, action: () -> Unit): Boolean = synchronized(lock) {
         if (_progress.value?.taskId != taskId) return@synchronized false
+        action()
+        true
+    }
+
+    /** A recall keeps the task ID but advances its generation. A late turn cannot reopen it. */
+    internal fun withCompletedTurn(completed: AiEduImportProgress, action: () -> Unit): Boolean = synchronized(lock) {
+        val current = _progress.value ?: return@synchronized false
+        if (current.taskId != completed.taskId || current.checkpointGeneration != completed.checkpointGeneration ||
+            !current.finished || current.awaitingUserInput || current.error != null) return@synchronized false
         action()
         true
     }
@@ -494,9 +511,7 @@ object AiEduImportProgressSession {
         preview: ImportDraft? = null,
         transform: (AiEduImportProgress) -> AiEduImportProgress
     ): AiEduImportProgress? = synchronized(lock) {
-        val current = _progress.value?.takeIf {
-            it.taskId == taskId && !it.finished && !it.awaitingUserInput
-        } ?: return@synchronized null
+        val current = activeProgressLocked(taskId) ?: return@synchronized null
         var next = transform(current).copy(taskId = taskId).withCheckpointsFrom(current)
         if (preview != null) {
             next = appendImportCheckpoint(next, preview, "完成结果", AiImportCheckpointKind.AI)

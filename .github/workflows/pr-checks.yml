@@ -143,6 +143,8 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportStreamActivityTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportActivityReportsTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportNotificationIsolationTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportRunsTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportWorkflowTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiLiveReasoningTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportConversationTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSessionTest'
