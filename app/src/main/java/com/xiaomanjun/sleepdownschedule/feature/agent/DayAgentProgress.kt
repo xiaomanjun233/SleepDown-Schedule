@@ -125,10 +125,10 @@ internal fun LazyListScope.dayAgentProgress(
     if (run.error == null && !run.running && exhausted) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val exhaustedHint = if (quota?.isPaused == true) {
+                val exhaustedHint = if (quota.isPaused) {
                     "每日免费 AI 对话暂未开放，可在下方切换模型或配置 API Key。"
                 } else {
-                    "今日免费 AI 对话次数已用完（${quota?.limit ?: 0}/${quota?.limit ?: 0}），明日 00:00 重置，也可切换模型或配置 API Key。"
+                    "今日免费 AI 对话次数已用完（${quota.limit}/${quota.limit}），明日 00:00 重置，也可切换模型或配置 API Key。"
                 }
                 Text(
                     exhaustedHint,
