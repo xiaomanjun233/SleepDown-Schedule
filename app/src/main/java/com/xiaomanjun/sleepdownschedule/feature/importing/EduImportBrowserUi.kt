@@ -25,9 +25,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,16 +59,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.core.web.enableSleepDownDownloads
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
-import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.injectShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime
-import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.isolatedShiguangScript
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetRecorderJs
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebCompatDelegate
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebTopEdgeSampler
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.commitSystemCredentialAutofill
@@ -85,12 +78,6 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.web.enableSystemCreden
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.normalizeEduUrl
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.webHeader
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
-import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
-import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogChoiceCard
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
 import java.util.Locale
@@ -231,11 +218,12 @@ private fun EduImportBrowserScreen(
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
     var desktopMode by remember(adapter) { mutableStateOf(initialDesktopMode) }
-    var aiParsing by remember { mutableStateOf(false) }
-    var originalScriptLoading by remember { mutableStateOf(false) }
-    var originalDocumentVersion by remember { mutableIntStateOf(0) }
+    var aiParsing by remember(adapter) { mutableStateOf(false) }
+    var checkingAdapters by remember(adapter) { mutableStateOf(false) }
+    var originalScriptLoading by remember(adapter) { mutableStateOf(false) }
+    var originalDocumentVersion by remember(adapter) { mutableIntStateOf(0) }
     val originalScriptRunning by bridge.running.collectAsState()
-    var localAdapterChoices by remember(adapter) { mutableStateOf<List<EduAdapter>?>(null) }
+    var localAdapterChoices by remember(adapter) { mutableStateOf<EduAdapterChoices?>(null) }
     var popupWebView by remember(adapter) { mutableStateOf<WebView?>(null) }
     val windows = remember(adapter) { EduBrowserWindows() }
     var webViewGeneration by remember(adapter) { mutableIntStateOf(0) }
@@ -300,132 +288,77 @@ private fun EduImportBrowserScreen(
         windows[target]?.compat?.loadInitialUrl(normalizedUrl) ?: target?.loadUrl(normalizedUrl)
     }
 
-    fun runLocalAdapter(selected: EduAdapter) {
-        if (originalScriptLoading || originalScriptRunning) return
-        val target = popupWebView ?: webView ?: return
-        val documentVersion = originalDocumentVersion
-        originalScriptLoading = true
-        onMessage("已找到本机适配「${selected.displayName}」，直接抓取，不消耗 AI 额度")
-        scope.launch {
-            try {
-                val script = ShiguangWarehouse.resolveScript(context, selected)
-                if (documentVersion != originalDocumentVersion || target !== (popupWebView ?: webView)) {
-                    onMessage("页面已变化，请加载完成后重新导入")
-                    return@launch
-                }
-                val token = java.util.UUID.randomUUID().toString()
-                bridge.bindWebView(target)
-                bridge.beginTask(state.config, state.periods, allowImportedBellTimes = true, executionToken = token)
-                checkNotNull(windows[target]).prepareAdapter(bridge)
-                target.injectShiguangRuntime(desktopMode)
-                target.evaluateJavascript(isolatedShiguangScript(script, token)) { started ->
-                    if (started != "\"started\"") {
-                        bridge.finishExecution()
-                        onMessage("本机适配未能启动，请刷新教务页面后重试")
-                    }
-                }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) {
-                bridge.finishExecution()
-                onMessage("本机适配加载失败，请更新适配资源或检查网络后重试")
-            } finally { originalScriptLoading = false }
-        }
+    val primaryWebView by rememberUpdatedState(webView)
+    fun currentImportPage(): EduImportPage? {
+        val target = popupWebView ?: primaryWebView ?: return null
+        val window = windows[target] ?: return null
+        return EduImportPage(target, window, originalDocumentVersion, target.url.orEmpty())
     }
 
-    fun runAiEduImport(bypassLocalMatch: Boolean = false) {
-        val target = popupWebView ?: webView
-        if (target == null) {
+    fun pageStillCurrent(page: EduImportPage): Boolean {
+        if (page == currentImportPage()) return true
+        onMessage("页面已变化，请加载完成后重新导入")
+        return false
+    }
+
+    fun importBusy() = aiParsing || checkingAdapters || originalScriptLoading || bridge.running.value ||
+        localAdapterChoices != null
+
+    fun runAdapter(selected: EduAdapter, localPage: EduImportPage? = null) {
+        if (importBusy()) return
+        val page = localPage ?: currentImportPage()
+        if (page == null) {
             onMessage("网页还没有加载完成")
             return
         }
-        if (aiParsing || originalScriptLoading || originalScriptRunning) return
-        val pageUrl = target.url.orEmpty()
-        val pageOrigin = eduOrigin(pageUrl)
-        if (pageOrigin == null) {
+        if (localPage != null && !pageStillCurrent(page)) return
+        originalScriptLoading = true
+        scope.launch {
+            try {
+                page.runAdapterScript(context, selected, localPage != null, state, bridge, desktopMode,
+                    isCurrent = { pageStillCurrent(page) }, onMessage = onMessage)
+            } finally {
+                originalScriptLoading = false
+            }
+        }
+    }
+
+    fun startAiImport(page: EduImportPage) {
+        if (!pageStillCurrent(page) || bridge.running.value || aiParsing) return
+        aiParsing = true
+        page.startAiImport(context, state, bridge, loginEntryUrl, { originalDocumentVersion },
+            stillVisible = { page.target === (popupWebView ?: primaryWebView) && windows[page.target] === page.window },
+            onMessage = onMessage)
+    }
+
+    fun runAiEduImport() {
+        if (importBusy()) return
+        val page = currentImportPage()
+        if (page == null) {
+            onMessage("网页还没有加载完成")
+            return
+        }
+        if (eduOrigin(page.url) == null) {
             onMessage("请打开教务课表页面后再开始分析")
             return
         }
-        // This check precedes settings, capture, routing and every model request. Reload the
-        // catalogue on each invocation so downloaded updates and newly saved scripts count.
-        if (!bypassLocalMatch) {
-            val localMatches = matchingLocalEduAdapters(pageUrl, ShiguangWarehouse.loadVisibleAdapters(context))
-            if (localMatches.isNotEmpty()) {
-                localAdapterChoices = localMatches
-                return
-            }
-        }
-        val settings = AiImportSettingsStore.loadForRuntime(context) ?: AiImportSettingsStore.load(context)
-        // 旧 WebView 不支持 document-start 时，在当前文档启动记录器。
-        val networkLog = windows[target]?.installRecorder() ?: return
-        aiParsing = true
-        val entry = eduWorkspaceEntryText(pageUrl, target.title.orEmpty(),
-            networkLog.snapshot(pageOrigin).count { it.kind != "document" })
-        target.evaluateJavascript(EduNetRecorderJs, null)
-        AiEduImportProgressSession.clearActions()
-        AiEduImportProgressSession.setPreviewDraft(null)
-        val workspace = AiEduWorkspace(context, target, bridge, state.config, state.periods,
-            entryUrl = loginEntryUrl.takeIf { it.isNotBlank() }, documentVersion = { originalDocumentVersion },
-            networkLog = networkLog) {
-            target === (popupWebView ?: webView)
-        }
-        val taskId = AiImportTaskManager.startCapturedPageImport(
-            context = context, text = entry, screenshots = emptyList(), sourceName = "AI教务导入",
-            warnings = emptyList(), settings = settings, scheduleConfig = state.config,
-            initialProgress = AiEduImportProgress(routeLabel = "AI教务导入",
-                steps = listOf("已连接当前教务网页"), pageText = entry, attachmentTitle = "教务网页",
-                userPrompt = "检查当前教务，优先从真实接口获取完整学期课表"),
-            eduWorkspace = workspace
-        )
-        onMessage("AI 正在检查当前网页与取课接口…")
-        context.openRegisteredActivity(TransitionRouteId.ImportToAiProgress,
-            Intent(context, AiEduImportProgressActivity::class.java).putExtra(AiImportTaskManager.EXTRA_TASK_ID, taskId))
-    }
-
-    fun runOriginalImportScript() {
-        if (originalScriptLoading || originalScriptRunning) return
-        val target = popupWebView ?: webView
-        if (target == null) {
-            onMessage("网页还没有加载完成")
-            return
-        }
-        originalScriptLoading = true
-        val documentVersion = originalDocumentVersion
-        onMessage("正在加载教务导入脚本…")
-        target.inspectEduSchedulePage { issue ->
-            onMessage("$issue；仍将尝试执行原有拾光导入脚本。")
-        }
+        checkingAdapters = true
         scope.launch {
-            try { runCatching { ShiguangWarehouse.resolveScript(context, adapter) }
-                .onSuccess { script ->
-                    if (documentVersion != originalDocumentVersion || target !== (popupWebView ?: webView)) {
-                        onMessage("页面已变化，请加载完成后重新点击导入")
-                        return@onSuccess
-                    }
-                    val token = java.util.UUID.randomUUID().toString()
-                    bridge.bindWebView(target)
-                    bridge.beginTask(
-                        state.config,
-                        state.periods,
-                        mergeOverlappingTimeSlots = adapter.school.id == "GLOBAL_TOOLS" &&
-                            adapter.adapterId.equals("WakeUp", ignoreCase = true),
-                        allowImportedBellTimes = adapter.school.id != "GLOBAL_TOOLS",
-                        executionToken = token
-                    )
-                    checkNotNull(windows[target]).prepareAdapter(bridge)
-                    target.injectShiguangRuntime(desktopMode)
-                    onMessage("正在执行拾光官方适配器")
-                    target.evaluateJavascript(isolatedShiguangScript(script, token)) { started ->
-                        if (started != "\"started\"") {
-                            bridge.finishExecution()
-                            onMessage("网页与 App 的连接不可用，请刷新页面后重新导入")
-                        }
-                    }
-                }
-                .onFailure {
-                    bridge.finishExecution()
-                    onMessage("教务导入失败：${it.message ?: "无法加载或执行该学校的导入脚本"}")
-                }
-            } finally { originalScriptLoading = false }
+            try {
+                val matches = try {
+                    findPageAdapters(page.url, { ShiguangWarehouse.loadVisibleAdapters(context) },
+                        isCurrent = { pageStillCurrent(page) })
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    onMessage("无法读取本机适配，请检查适配资源后重试")
+                    return@launch
+                } ?: return@launch
+                if (matches.isEmpty()) startAiImport(page)
+                else localAdapterChoices = EduAdapterChoices(page, matches)
+            } finally {
+                checkingAdapters = false
+            }
         }
     }
 
@@ -992,9 +925,9 @@ private fun EduImportBrowserScreen(
                         }
                     }
                 },
-                aiImportRunning = aiParsing,
+                aiImportRunning = aiParsing || checkingAdapters,
                 originalImportRunning = originalScriptLoading || originalScriptRunning,
-                onOriginalImport = { runOriginalImportScript() },
+                onOriginalImport = { runAdapter(adapter) },
                 onAiImport = {
                     backgroundPermissionGate.continueWithPermissionTip {
                         runAiEduImport()
@@ -1047,44 +980,12 @@ private fun EduImportBrowserScreen(
         backdrop = buttonBackdrop,
         config = state.config
     )
+
     localAdapterChoices?.let { choices ->
-        LiquidAlertDialog(
-            title = "发现可用教务适配",
-            message = "本机已有 ${choices.size} 个匹配当前教务的适配，可直接抓取且不消耗 AI 额度。",
-            actions = listOf(
-                LiquidAlertAction(label = "取消", style = LiquidAlertActionStyle.Cancel,
-                    onClick = { localAdapterChoices = null }),
-                LiquidAlertAction(label = "改用 AI 导入", style = LiquidAlertActionStyle.Secondary,
-                    onClick = {
-                        localAdapterChoices = null
-                        runAiEduImport(bypassLocalMatch = true)
-                    })
-            ),
-            config = state.config,
-            onDismissRequest = { localAdapterChoices = null },
-            messageContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    choices.forEach { selected ->
-                        val sourceLabel = when {
-                            selected.isSelfUseAdapter() -> "本地 · 我的适配"
-                            selected.isAiDockAdapter() -> "AI 生成适配" +
-                                selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
-                            else -> "拾光适配资源" +
-                                selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
-                        }
-                        LiquidDialogChoiceCard(
-                            title = selected.displayName,
-                            selected = false,
-                            config = state.config,
-                            badgeText = if (selected.isAiDockAdapter()) "AI 生成" else null,
-                            description = sourceLabel,
-                            onClick = { localAdapterChoices = null; runLocalAdapter(selected) }
-                        )
-                    }
-                }
-            },
-            scrollableMessageContent = true
-        )
+        EduAdapterChoiceDialog(choices.adapters, state.config,
+            onDismiss = { localAdapterChoices = null },
+            onUseAi = { startAiImport(choices.page) },
+            onSelect = { runAdapter(it, choices.page) })
     }
 }
 
