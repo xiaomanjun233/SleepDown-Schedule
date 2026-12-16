@@ -269,6 +269,7 @@ internal fun AiEduImportConversationPane(
     }
     val scriptSaveState = scriptForCurrentPreview?.submission?.state?.collectAsStateWithLifecycle()?.value
     val showLiveStatus = ownsLiveTask && !current.finished && current.error == null && !current.awaitingConfirmation && !current.awaitingUserInput && current.taskId.isNotBlank()
+    val reportGroups = remember(current.activityReports) { groupAiImportReports(current.activityReports) }
     val selectedWorkspaceDraft = remember(current.checkpoints, current.selectedCheckpointId, current.taskId, config) {
         current.checkpoints.firstOrNull { it.id == current.selectedCheckpointId && it.taskId == current.taskId }
             ?.restore(config)?.getOrNull()
@@ -632,10 +633,9 @@ internal fun AiEduImportConversationPane(
                         onRecall = recallCurrent
                     )
                 }
-                val reportGroups = groupAiImportReports(current.activityReports)
                 itemsIndexed(reportGroups, key = { _, group -> "current-${current.taskId}-report-${group.first}" }) { _, group ->
-                    if (group.second.first().kind == AiImportReportKind.EXECUTION) AiImportToolGroup(group.second)
-                    else AiImportTranscriptEntry(group.second.first())
+                    if (group.second.first().kind == AiImportReportKind.EXECUTION) AiImportToolGroup(group.second, live = showLiveStatus)
+                    else AiImportTranscriptEntry(group.second.first(), showReportHeading = showLiveStatus)
                 }
                 if (!current.awaitingConfirmation) item(key = "process-details") {
                     androidx.compose.runtime.key(current.taskId) {
@@ -683,7 +683,7 @@ internal fun AiEduImportConversationPane(
                         )
                     }
                 }
-                if (ownsLiveTask && !current.finished && current.error == null && !current.awaitingConfirmation && current.taskId.isNotBlank()) {
+                if (showLiveStatus) {
                     item(key = "live-model-reasoning") {
                         AiImportReasoningPanel(taskId = current.taskId, reports = current.activityReports)
                     }

@@ -34,7 +34,11 @@ internal val AiImportTranscriptIndent = 24.dp
 
 /** Public model progress remains in the conversation; technical activity is available on demand. */
 @Composable
-internal fun AiImportTranscriptEntry(report: AiImportReport, streaming: Boolean = false) {
+internal fun AiImportTranscriptEntry(
+    report: AiImportReport,
+    streaming: Boolean = false,
+    showReportHeading: Boolean = false
+) {
     val model = report.kind == AiImportReportKind.MODEL
     val colors = LocalAiImportTextColors.current
     if (report.kind == AiImportReportKind.USER) {
@@ -72,6 +76,9 @@ internal fun AiImportTranscriptEntry(report: AiImportReport, streaming: Boolean 
                 tint = colors.muted, modifier = Modifier.size(16.dp))
         }
         Column(Modifier.weight(1f)) {
+            if (model && showReportHeading) {
+                Text("中途报告", color = colors.muted, style = AiImportTextStyles.Operation)
+            }
             if (model) AgentMarkdownText(report.text, colors.secondary, AiImportTextStyles.Progress, streaming = streaming)
             else Text(report.text, color = colors.muted, style = AiImportTextStyles.Operation)
         }
@@ -98,7 +105,15 @@ internal fun groupAiImportReports(reports: List<AiImportReport>): List<Pair<Int,
 }
 
 @Composable
-internal fun AiImportToolGroup(reports: List<AiImportReport>) {
+internal fun AiImportToolGroup(reports: List<AiImportReport>, live: Boolean = false) {
+    if (live) {
+        // Leave the latest operations visible even when they finished inside one frame.
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (reports.size > 3) AiImportToolGroup(reports.dropLast(3))
+            reports.takeLast(3).forEach { AiImportTranscriptEntry(it) }
+        }
+        return
+    }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val steps = remember(reports) { reports.map { aiImportStepStatus(it.text) } }
     AgentRunTrace(

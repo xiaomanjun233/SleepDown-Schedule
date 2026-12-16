@@ -136,6 +136,37 @@ class AiImportConversationPreviewUiTest {
         } finally { AiImportHistoryStore.clear(context) }
     }
 
+    @Test fun liveToolAndPublicReportRemainVisibleWhenTheNextThinkingPassStarts() {
+        session.beginTask(AiEduImportProgress(
+            taskId = "agent-cycle", userPrompt = "核对课表", requestSent = true,
+            activityReports = listOf(
+                AiImportReport("工具调用 · 读取本次任务文件", AiImportReportKind.EXECUTION),
+                AiImportReport("已检查第一张课表。", AiImportReportKind.MODEL)
+            )
+        ))
+        session.beginReasoning("agent-cycle")("上个回合残留的片段")
+        session.updateActivity("agent-cycle", AiImportActivity("正在思考", AiImportActivitySource.STATUS))
+        compose.setContent {
+            MaterialTheme {
+                GlassMiuixSettingsTheme(config) {
+                    AiEduImportProgressPage(config, onClose = {}, onImportSubmitted = {}, showHistoryAction = false)
+                }
+            }
+        }
+        compose.waitForIdle()
+        stopFollowing()
+        positionOf(hasText("工具调用 · 读取本次任务文件"))
+        positionOf(hasText("中途报告"))
+        positionOf(hasText("已检查第一张课表。"))
+        positionOf(hasText("正在思考"))
+        compose.onNodeWithText("上个回合残留的片段").assertDoesNotExist()
+        compose.runOnIdle {
+            session.updateActivity("agent-cycle", AiImportActivity("正在生成结果", AiImportActivitySource.STATUS))
+        }
+        positionOf(hasText("正在生成结果"))
+        compose.onNodeWithText("正在思考").assertDoesNotExist()
+    }
+
     @Test fun newDialogueFollowsThePreviousPreviewAndEachArtifactKeepsItsOwnImportSnapshot() {
         session.beginTask(AiEduImportProgress(taskId = "first", userPrompt = "导入课表", finished = true,
             activityReports = listOf(AiImportReport("**已识别课程**，正在核对周次", AiImportReportKind.MODEL),
