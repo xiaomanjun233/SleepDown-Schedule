@@ -12,9 +12,20 @@ import check_architecture as architecture
 class ArchitectureTest(unittest.TestCase):
     def test_android_scope_includes_vendored_renderers(self):
         scope = runpy.run_path(str(Path(__file__).resolve().parents[2] / ".github/scripts/pr_scope.py"))
-        for path in ("third_party/coui-kit/src/main/Kit.kt", "third_party/kyant-backdrop/build.gradle.kts"):
+        for path in ("third_party/coui-kit/src/main/Kit.kt", "third_party/kyant-backdrop/build.gradle.kts", "agent-runtime/src/main/kotlin/Run.kt"):
             self.assertTrue(scope["android_change"](path))
         self.assertFalse(scope["android_change"]("docs/README.md"))
+
+    def test_runtime_includes_only_production_sources(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            for source in ("main", "test"):
+                package = root / "agent-runtime/src" / source / "kotlin" / architecture.PACKAGE.replace(".", "/") / "core/ai"
+                package.mkdir(parents=True)
+                (package / "Runtime.kt").write_text(f"import {architecture.PACKAGE}.feature.agent.Bad", encoding="utf-8")
+            dependencies, checked = architecture.scan(root)
+            self.assertEqual(1, checked)
+            self.assertTrue(architecture.assess(dependencies))
 
     def scan_alias_fixture(self, references):
         with TemporaryDirectory(dir=architecture.ROOT) as temporary:

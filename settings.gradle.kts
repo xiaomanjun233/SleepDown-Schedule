@@ -83,6 +83,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "CourseSchedule"
 include(":app")
+include(":agent-runtime")
 include(":sleepdown-coui")
 project(":sleepdown-coui").projectDir = file("third_party/coui-kit")
 include(":benchmark")

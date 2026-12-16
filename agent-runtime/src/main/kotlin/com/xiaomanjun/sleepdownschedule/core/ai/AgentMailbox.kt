@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** One task owns its inbox. Steering joins a step; queued work starts a later user turn. */
-internal class AgentMailbox<T> {
+class AgentMailbox<T> {
     enum class Mode { STEER, QUEUE }
     data class Input<T>(val id: String, val mode: Mode, val value: T)
     private val pending = MutableStateFlow<List<Input<T>>>(emptyList())

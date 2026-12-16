@@ -65,7 +65,7 @@ jobs:
         run: bash ./gradlew compileGithubReleaseKotlin -Psleepdown.miuixSourcePath="$GITHUB_WORKSPACE/.ci/miuix" -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
       - name: Compile instrumentation tests and run focused unit tests
         run: >-
-          bash ./gradlew :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
+          bash ./gradlew :agent-runtime:test :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
           --tests 'com.xiaomanjun.sleepdownschedule.core.web.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.core.identity.AppIdentityTest'
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.*Test'

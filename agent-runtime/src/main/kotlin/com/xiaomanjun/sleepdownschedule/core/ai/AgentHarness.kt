@@ -8,7 +8,7 @@ import java.security.MessageDigest
  * implemented for Android without their shell, plugin host or model-specific transports.
  * See docs/ai/AGENT_HARNESS.md for pinned upstream sources and adaptation boundaries.
  */
-internal class AgentHarness(
+class AgentHarness(
     private val maxSteps: Int,
     private val checkActive: () -> Unit = {},
     private val observe: (Event) -> Unit = {}
