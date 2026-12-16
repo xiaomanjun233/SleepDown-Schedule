@@ -41,6 +41,10 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowWebView
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port", shadows = [LayoutShadowWebView::class])

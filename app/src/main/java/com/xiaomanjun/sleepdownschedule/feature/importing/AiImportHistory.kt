@@ -12,6 +12,11 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.normalizeAiImportReport
 
 data class AiImportHistoryEntry(
     val id: String,

@@ -3,6 +3,19 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaterialRegion
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ReadImportMaterialTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ViewImportDetailTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
 
 class AiMaterialLoopTest {
     @Test fun steeringArrivingWithATerminalCandidateIsAppliedBeforeCompletionInBothProtocols() {

@@ -16,8 +16,8 @@ import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import java.time.LocalDate
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 

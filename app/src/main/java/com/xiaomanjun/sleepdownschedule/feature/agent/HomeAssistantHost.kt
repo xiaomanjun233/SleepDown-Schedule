@@ -58,7 +58,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.TopAssistantSystemBars
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import java.time.Duration
 import java.time.LocalDateTime
@@ -66,6 +65,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

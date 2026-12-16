@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportActivitySource
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportInteraction
-import com.xiaomanjun.sleepdownschedule.feature.importing.completedImportProgressSummaries
-import com.xiaomanjun.sleepdownschedule.feature.importing.completedImportAssistantReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.completedImportProgressSummaries
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.completedImportAssistantReports
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 

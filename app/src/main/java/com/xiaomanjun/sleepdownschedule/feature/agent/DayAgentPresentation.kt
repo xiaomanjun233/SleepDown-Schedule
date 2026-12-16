@@ -10,8 +10,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaBucket
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 

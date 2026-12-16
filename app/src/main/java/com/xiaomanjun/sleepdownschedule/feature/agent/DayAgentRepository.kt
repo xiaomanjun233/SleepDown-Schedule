@@ -1,7 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.*
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +18,7 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.withAgentStatus
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
 
 data class RecalledDayAgentMessage(
     val text: String,

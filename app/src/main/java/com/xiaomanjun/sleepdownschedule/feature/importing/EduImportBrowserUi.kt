@@ -140,6 +140,11 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogChoiceCard
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
 /** A caller-owned action using the same browser, dock and page guide as education import. */
 internal data class EduBrowserPrimaryAction(
@@ -1764,4 +1769,3 @@ private fun eduWebCookieNamesSummary(cookies: CookieManager, url: String?): Stri
         .entries
         .joinToString(",") { (name, count) -> if (count > 1) "$name*$count" else name }
 }
-

@@ -20,6 +20,22 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportClarificationRequired
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportWaitPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.aiRawResponseBody
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.appendAiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.extractAiReasoningForDisplay
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.sanitizeAiOutputForDisplay
 
 private typealias RestartableAiImportRequest = suspend (
     AiImportInteraction, (AiImportHttpPhase) -> Unit, (String) -> Unit

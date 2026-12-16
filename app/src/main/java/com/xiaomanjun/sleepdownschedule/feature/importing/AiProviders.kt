@@ -1,12 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
-import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
-import com.xiaomanjun.sleepdownschedule.*
-import android.content.Context
-import android.net.Uri
 import android.util.Base64
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonArrayBuilder
@@ -17,70 +14,21 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.put
-import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
-import com.xiaomanjun.sleepdownschedule.core.ai.normalizeAiImportMimeType
-
-
-internal object AiEndpointDiagnostics {
-    @Volatile
-    var forcedEndpointStyle: AiEndpointStyle? = null
-}
-
-internal fun AiProviderConfig.normalizedForRequest(): AiProviderConfig {
-    if (providerId == AiProviderPresets.chatGpt.id) return copy(
-        apiKey = "",
-        baseUrl = "https://api.openai.com/v1",
-        authType = AiAuthType.ChatGptOAuth,
-        endpointStyle = AiEndpointStyle.RESPONSES,
-        responsesPath = "/responses",
-        supportsResponses = true,
-        // Raw documents use inline input_file; OAuth never calls the Files upload endpoint.
-        supportsFileUpload = true,
-        supportsPdfDirect = false,
-        inputMode = AiInputMode.AUTO
-    )
-    val useResponses = (AiEndpointDiagnostics.forcedEndpointStyle ?: endpointStyle) ==
-        AiEndpointStyle.RESPONSES && supportsResponses
-    val configuredPath = if (useResponses) responsesPath else chatCompletionsPath
-    val normalizedBaseUrl = if (configuredPath.isBlank()) {
-        // An empty path means baseUrl is already the complete endpoint supplied by the backend.
-        baseUrl.trim().trimEnd('/')
-    } else {
-        normalizeAiBaseUrlForProvider(providerId, baseUrl)
-    }
-    val isMimo = usesMimoProtocol()
-    val outputMode = if (providerId == AiProviderPresets.deepSeek.id || isMimo) {
-        StructuredOutputMode.PROMPT_ONLY
-    } else {
-        structuredOutputMode
-    }
-    return copy(
-        baseUrl = normalizedBaseUrl,
-        model = if (isMimo && providerId != AiProviderPresets.dailyFree.id && model.equals("mimo-v2.5-omni", ignoreCase = true)) {
-            "mimo-v2.5"
-        } else {
-            model
-        },
-        endpointStyle = if (useResponses) AiEndpointStyle.RESPONSES else AiEndpointStyle.CHAT_COMPLETIONS,
-        structuredOutputMode = outputMode,
-        supportsPdfDirect = (useResponses || isOfficialOpenAIBaseUrl(normalizedBaseUrl)) && supportsPdfDirect,
-        // Compatible chat endpoints cannot consume a raw PDF, but the import
-        // pipeline still uses this capability flag to render the PDF into page
-        // images before creating the multi-modal request.
-        supportsFileUpload = supportsFileUpload,
-        authType = when {
-            providerId == AiProviderPresets.dailyFree.id -> managedAiAuthType(normalizedBaseUrl)
-            isMimo -> AiAuthType.CustomHeader
-            else -> authType
-        }
-    )
-}
-
-internal fun isOfficialOpenAIBaseUrl(value: String): Boolean {
-    val url = value.trim().trimEnd('/')
-    return url.equals("https://api.openai.com/v1", ignoreCase = true)
-}
-
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiScheduleInput
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.canSendNativePdf
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.putChatSamplingAndReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.putResponsesReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.usesMimoProtocol
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiProviderTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.askImportDetailsTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.continueTruncatedImportText
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.postJson
 
 internal interface AiScheduleImportProvider {
     fun parseSchedule(
@@ -88,29 +36,6 @@ internal interface AiScheduleImportProvider {
         input: AiScheduleInput,
         networkContext: AiImportNetworkContext
     ): AiProviderTextResult
-}
-
-internal fun JsonObjectBuilder.putChatSamplingAndReasoning(config: AiProviderConfig) {
-    if (config.providerId == AiProviderPresets.dailyFree.id && config.managedReasoningControlled) {
-        put("reasoning_effort", JsonPrimitive(config.reasoningEffort.apiValue))
-        return
-    }
-    if (config.providerId != AiProviderPresets.deepSeek.id) {
-        put("temperature", JsonPrimitive(0.1))
-        return
-    }
-    val thinkingEnabled = config.reasoningEffort != AiReasoningEffort.NONE
-    put("thinking", buildJsonObject {
-        put("type", JsonPrimitive(if (thinkingEnabled) "enabled" else "disabled"))
-    })
-    if (thinkingEnabled) {
-        val effort = when (config.reasoningEffort) {
-            AiReasoningEffort.XHIGH, AiReasoningEffort.MAX -> "max"
-            else -> "high"
-        }
-        // DeepSeek Chat Completions defines reasoning_effort as a top-level field.
-        put("reasoning_effort", JsonPrimitive(effort))
-    }
 }
 
 internal class OpenAiCompatibleChatProvider : AiScheduleImportProvider {
@@ -363,36 +288,6 @@ internal class OpenAiResponsesProvider : AiScheduleImportProvider {
     }
 }
 
-internal fun JsonObjectBuilder.putResponsesReasoning(config: AiProviderConfig) {
-    put("reasoning", buildJsonObject {
-        val effort = if (config.providerId == AiProviderPresets.deepSeek.id) {
-            when (config.reasoningEffort) {
-                AiReasoningEffort.NONE -> "none"
-                AiReasoningEffort.MINIMAL, AiReasoningEffort.LOW -> "low"
-                AiReasoningEffort.MEDIUM, AiReasoningEffort.HIGH -> "high"
-                AiReasoningEffort.XHIGH, AiReasoningEffort.MAX -> "max"
-            }
-        } else if (config.usesMimoProtocol()) {
-            mimoResponsesEffort(config.reasoningEffort)
-        } else {
-            config.reasoningEffort.apiValue
-        }
-        put("effort", JsonPrimitive(effort))
-        if (config.requestsResponsesReasoningSummary()) {
-            put("summary", JsonPrimitive("auto"))
-        }
-    })
-}
-
-internal fun AiProviderConfig.requestsResponsesReasoningSummary(): Boolean {
-    if (reasoningEffort == AiReasoningEffort.NONE || usesMimoProtocol() ||
-        providerId == AiProviderPresets.deepSeek.id) return false
-    // Model families keep their summary protocol when served by a managed/custom gateway.
-    val name = model.lowercase()
-    return (providerId == AiProviderPresets.openAI.id && isOfficialOpenAIBaseUrl(baseUrl)) ||
-        Regex("^(gpt-[56](?:[.-]|$)|o[134](?:-|$))").containsMatchIn(name)
-}
-
 private fun JsonObjectBuilder.putResponsesOutputBudget(config: AiProviderConfig) {
     when (config.providerId) {
         AiProviderPresets.deepSeek.id -> put("max_output_tokens", JsonPrimitive(393216))
@@ -401,59 +296,6 @@ private fun JsonObjectBuilder.putResponsesOutputBudget(config: AiProviderConfig)
         AiProviderPresets.dailyFree.id -> put("max_output_tokens", JsonPrimitive(131072))
     }
 }
-
-suspend fun loadAiImportFile(context: Context, uri: Uri): Result<AiImportFile> =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            val resolver = context.contentResolver
-            val reportedMime = resolver.getType(uri)
-            val metadata = runCatching {
-                resolver.query(
-                    uri,
-                    arrayOf(
-                        android.provider.OpenableColumns.DISPLAY_NAME,
-                        android.provider.OpenableColumns.SIZE
-                    ),
-                    null,
-                    null,
-                    null
-                )?.use { cursor ->
-                    if (!cursor.moveToFirst()) {
-                        null
-                    } else {
-                        val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                        val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
-                        val displayName = if (nameIndex >= 0 && !cursor.isNull(nameIndex)) {
-                            cursor.getString(nameIndex)
-                        } else {
-                            null
-                        }
-                        val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
-                            cursor.getLong(sizeIndex)
-                        } else {
-                            null
-                        }
-                        displayName to size
-                    }
-                }
-            }.getOrNull()
-            val name = metadata?.first
-                ?: uri.lastPathSegment?.substringAfterLast('/')
-                ?: "schedule-file"
-            val mime = normalizeAiImportMimeType(name, reportedMime)
-            metadata?.second
-                ?.takeIf { it >= 0 }
-                ?.let { size ->
-                    require(size <= MaxAiImportFileBytes) { "文件不能超过 20MB" }
-                }
-            val rawBytes = resolver.openInputStream(uri)
-                ?.use { it.readBytesWithLimit(MaxAiImportFileBytes) }
-                ?: error("无法读取文件")
-            // Retain original image pixels for local detail tools; only the overview is compressed.
-            AiImportFile(uri, name, mime, rawBytes)
-        }
-    }
-
 
 private fun AiImportFile.toDataUrl(): String {
     return "data:$mimeType;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)

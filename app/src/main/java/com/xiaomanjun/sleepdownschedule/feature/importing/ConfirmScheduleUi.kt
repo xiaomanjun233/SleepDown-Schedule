@@ -64,6 +64,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
 private fun importDraftConfigurationSummary(draft: ImportDraft): String = buildList {
     add("${draft.config.totalWeeks} 周")

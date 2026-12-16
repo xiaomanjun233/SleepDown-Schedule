@@ -30,7 +30,7 @@ import com.xiaomanjun.sleepdownschedule.core.ai.DefaultAgentContextTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
-import com.xiaomanjun.sleepdownschedule.feature.importing.aiImportElapsedLabel
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.aiImportElapsedLabel
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import kotlinx.coroutines.delay
 import java.util.Locale

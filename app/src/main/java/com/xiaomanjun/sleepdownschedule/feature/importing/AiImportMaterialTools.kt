@@ -5,6 +5,15 @@ import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiVersionBlockedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialReply
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduPrimaryTools
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduWorkspaceTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.TaskWorkspaceTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ViewImportDetailTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.eduToolOperation
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
 
 internal data class ImportMaterialCall(val id: String, val name: String, val arguments: String)
 

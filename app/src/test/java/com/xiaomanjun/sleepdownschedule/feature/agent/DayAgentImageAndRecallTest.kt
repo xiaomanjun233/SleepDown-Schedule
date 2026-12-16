@@ -9,7 +9,6 @@ import android.util.Base64
 import androidx.room.Room
 import com.sun.net.httpserver.HttpServer
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -25,6 +24,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiTaskWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.encodeAgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)

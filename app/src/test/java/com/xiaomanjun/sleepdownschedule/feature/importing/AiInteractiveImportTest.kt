@@ -7,6 +7,26 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.net.HttpURLConnection
 import java.net.URL
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.requestsResponsesReasoningSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportClarificationRequired
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiReasoningStreamPublisher
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AskImportDetailsToolName
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ResponsesSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importClarificationQuestions
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importProgressSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseResponsesTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.stripImportProgress
 
 class AiInteractiveImportTest {
     private fun config(style: AiEndpointStyle = AiEndpointStyle.RESPONSES) = AiProviderConfig(

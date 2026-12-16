@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentHarness
 
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import java.net.HttpURLConnection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -18,6 +17,34 @@ import kotlinx.serialization.json.put
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptInferenceSessions
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptUsageStatus
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.chatGptInferenceError
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.chatGptResponsesBody
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiAuthType
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.isOfficialMimoEndpoint
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.isOfficialOpenAIBaseUrl
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.mimoResponsesEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ResponsesSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.finishAiImportStream
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.forEachSseDataLine
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.formatAiRequestError
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.openAiPostConnection
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.optionalArray
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseSseJsonObject
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.postJson
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.readAiBoundedText
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.readChatGptResponse
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.requireCompletedResponsesStatus
 
 private val AgentResponsesJson = Json { ignoreUnknownKeys = true; isLenient = true }
 

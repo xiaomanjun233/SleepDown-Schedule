@@ -11,10 +11,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunStatusRow
 import com.xiaomanjun.sleepdownschedule.feature.importing.aiImportStepStatus
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportReport
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportReportKind
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportActivitySource
-import com.xiaomanjun.sleepdownschedule.feature.importing.remainingAiImportPublicText
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.remainingAiImportPublicText
 
 /** Live status stays in this leaf; completed reports live in the persistent transcript above it. */
 @Composable

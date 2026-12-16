@@ -3,8 +3,10 @@ package com.xiaomanjun.sleepdownschedule
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
-import com.xiaomanjun.sleepdownschedule.feature.importing.ManagedAiRemoteConfig
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
+import com.xiaomanjun.sleepdownschedule.feature.importing.chatgpt.ChatGptLoginService
 import com.xiaomanjun.sleepdownschedule.app.ui.*
 import com.xiaomanjun.sleepdownschedule.feature.schedule.*
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
@@ -78,7 +80,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ApplicationScopeOwne
         AppMaterialPreferences.load(this)
         com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences.load(this)
         com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences.get(this)
-        com.xiaomanjun.sleepdownschedule.feature.importing.chatgpt.ChatGptAuthManager.initialize(this)
+        ChatGptAuthManager.initialize(this, ChatGptLoginService::class.java)
         AppIconManager.onIconApplied = { changed ->
             NotificationScheduler.refreshLiveUpdateIcon(this)
             if (changed) TodayCoursesWidgetProvider.refreshAll(this)

@@ -3,6 +3,11 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.usesMimoProtocol
 
 /** Thinking-mode DeepSeek rejects forced tools. Keep thinking and let the model select. */
 internal fun scheduleToolChoice(

@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.chatGptResponsesBody
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.importing.ChatGptUsageStatus
-import com.xiaomanjun.sleepdownschedule.feature.importing.readChatGptResponse
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.chatGptResponsesBody
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptUsageStatus
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.readChatGptResponse
 import java.io.StringReader
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -13,8 +13,8 @@ import org.junit.Test
 class ChatGptLocalToolsTest {
     @Test fun taskAndEduWorkspacesReachAccountToolsWithoutFileUploads() {
         val tools = agentResponsesToolDefinitions(workspaceTools = listOf(
-            com.xiaomanjun.sleepdownschedule.feature.importing.taskWorkspaceDefinition("TASK_WORKSPACE", false),
-            com.xiaomanjun.sleepdownschedule.feature.importing.taskWorkspaceDefinition("EDU_WORKSPACE", false)))
+            com.xiaomanjun.sleepdownschedule.feature.ai.files.taskWorkspaceDefinition("TASK_WORKSPACE", false),
+            com.xiaomanjun.sleepdownschedule.feature.ai.files.taskWorkspaceDefinition("EDU_WORKSPACE", false)))
         val body = chatGptResponsesBody(buildJsonObject { put("input", "核对本地材料和教务接口"); put("tools", tools) })
         val names = body["input"]!!.jsonArray.first().jsonObject["tools"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }
         assertTrue("TASK_WORKSPACE" in names)

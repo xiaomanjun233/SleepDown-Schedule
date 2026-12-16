@@ -2,6 +2,8 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 
 class AiImportConversationTest {
     @Test fun continuingFromAnOlderPreviewDoesNotReplaceTheLatestReplyArtifact() {

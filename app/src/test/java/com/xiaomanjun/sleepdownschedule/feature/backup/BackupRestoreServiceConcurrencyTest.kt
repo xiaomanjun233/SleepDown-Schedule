@@ -10,7 +10,7 @@ import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.data.local.createAppDatabase
 import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import java.io.File
 import java.nio.file.Files
 import java.util.UUID

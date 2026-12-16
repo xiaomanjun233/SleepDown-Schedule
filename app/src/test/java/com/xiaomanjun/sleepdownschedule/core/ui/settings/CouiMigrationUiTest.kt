@@ -31,9 +31,9 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.glow.rememberGlowButtonMaterial
 import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.ScheduleNameDialog
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.settings.AiImportSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects

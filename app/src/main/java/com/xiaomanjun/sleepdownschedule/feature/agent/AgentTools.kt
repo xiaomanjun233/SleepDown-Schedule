@@ -120,8 +120,8 @@ internal fun agentToolDefinitions(
     workspaceTools: List<kotlinx.serialization.json.JsonObject> = emptyList()
 ): JsonArray = buildJsonArray {
     workspaceTools.forEach { add(it) }
-    if (materialSource) add(com.xiaomanjun.sleepdownschedule.feature.importing.materialToolDefinition("READ_IMPORT_MATERIAL", false))
-    if (materialImages) add(com.xiaomanjun.sleepdownschedule.feature.importing.materialToolDefinition("VIEW_IMPORT_DETAIL", false))
+    if (materialSource) add(com.xiaomanjun.sleepdownschedule.feature.ai.files.materialToolDefinition("READ_IMPORT_MATERIAL", false))
+    if (materialImages) add(com.xiaomanjun.sleepdownschedule.feature.ai.files.materialToolDefinition("VIEW_IMPORT_DETAIL", false))
     if (importWorkspace) {
         agentImportToolDefinitions(strictFunctions).forEach { add(it) }
         return@buildJsonArray

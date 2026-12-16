@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.data.ai
 
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.RemoteAiQuotaPolicy
 import com.xiaomanjun.sleepdownschedule.feature.agent.freeAiChatCardHint
-import com.xiaomanjun.sleepdownschedule.feature.importing.canFailoverManagedAi
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.canFailoverManagedAi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

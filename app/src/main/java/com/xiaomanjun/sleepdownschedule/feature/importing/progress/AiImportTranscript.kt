@@ -21,10 +21,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportReport
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportReportKind
-import com.xiaomanjun.sleepdownschedule.feature.importing.normalizeAiImportReport
-import com.xiaomanjun.sleepdownschedule.feature.importing.importPublicProgressText
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.normalizeAiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importPublicProgressText
 import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.xiaomanjun.sleepdownschedule.feature.importing.aiImportStepStatus

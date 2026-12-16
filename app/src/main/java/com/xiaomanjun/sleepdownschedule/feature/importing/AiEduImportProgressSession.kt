@@ -10,6 +10,10 @@ import java.util.UUID
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportWaitPhase
 
 data class AiEduImportProgress(
     val taskId: String = "",

@@ -2,7 +2,12 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import android.app.Application
 import com.sun.net.httpserver.HttpServer
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
+import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleImportParser
+import com.xiaomanjun.sleepdownschedule.feature.importing.archiveImportTurn
+import com.xiaomanjun.sleepdownschedule.feature.importing.progressFromJson
+import com.xiaomanjun.sleepdownschedule.feature.importing.progressToJson
 import com.xiaomanjun.sleepdownschedule.model.*
 import java.net.InetSocketAddress
 import kotlinx.coroutines.runBlocking
@@ -13,6 +18,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderCapabilities
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)

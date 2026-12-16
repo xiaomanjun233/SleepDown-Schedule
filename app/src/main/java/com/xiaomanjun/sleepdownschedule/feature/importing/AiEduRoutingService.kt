@@ -3,6 +3,19 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizedForRequest
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.putChatSamplingAndReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.putResponsesReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.toProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.usesMimoProtocol
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseResponsesTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.postJson
 
 internal suspend fun requestAiEduRouting(
     fingerprint: AiEduFingerprint,

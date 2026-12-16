@@ -6,6 +6,11 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportModelReportChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportReports
 
 class AiImportCheckpointTest {
     private val session = AiEduImportProgressSession

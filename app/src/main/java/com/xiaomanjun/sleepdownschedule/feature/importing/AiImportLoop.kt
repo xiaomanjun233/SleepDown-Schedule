@@ -4,6 +4,28 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentContextPolicy
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentHarness
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 import kotlinx.serialization.json.*
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialReply
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ReadImportMaterialTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ViewImportDetailTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.materialToolDefinition
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportClarificationRequired
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiProviderTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.extractPlainTextEduQuestions
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importClarificationQuestions
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importProgressSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.optionalArray
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseResponsesTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.postJson
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.requireCompletedResponsesStatus
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.requireUsableChatCompletionStatus
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.responsesOutputText
 
 /** A progress-only turn may continue once; it must never enter JSON repair as a fake result. */
 internal fun requestScheduleImport(

@@ -43,7 +43,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.rememberInlineNoticeReady
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconStyle
 import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferences
 import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode

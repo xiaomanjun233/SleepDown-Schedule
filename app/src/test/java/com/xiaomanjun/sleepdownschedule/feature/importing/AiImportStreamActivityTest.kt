@@ -6,6 +6,33 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityMaxChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityPublisher
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportProgressTracker
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiProviderTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiStreamResponseBudget
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiStreamResponseLimitChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ResponsesSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.aiRequestEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.completedImportAssistantReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.completedImportProgressSummaries
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.continueTruncatedImportText
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.finishAiImportStream
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.forEachAiSsePayload
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importProgressSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.latestImportProgressSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseResponsesTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.requireUsableChatCompletionStatus
 
 /** Synthetic provider fixtures only: no credentials, uploaded files or paid model calls. */
 class AiImportStreamActivityTest {

@@ -21,6 +21,12 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.UUID
 import kotlin.coroutines.resume
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialReply
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduImportEvidence
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaterialRegion
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.renderImageDetail
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.redactAiUrl
 
 /** The browser grants one document, not a general browser or access to persisted cookies. */
 internal class AiEduWorkspace @MainThread constructor(
@@ -32,7 +38,7 @@ internal class AiEduWorkspace @MainThread constructor(
     private val documentVersion: () -> Int = { 0 },
     private val networkLog: EduNetLogStore = EduNetLogStore(),
     private val stillCurrent: () -> Boolean
-) {
+) : EduWorkspace {
     private val app = context.applicationContext
     private val target = WeakReference(webView)
     private val url = webView.url.orEmpty()
@@ -46,7 +52,7 @@ internal class AiEduWorkspace @MainThread constructor(
     @Volatile private var managedFreeQuotaActionId: String? = null
     @Volatile private var scriptQuotaConsumed: Boolean = false
     val hasConsumedQuota: Boolean get() = scriptQuotaConsumed
-    val taskId: String? get() = ownerTaskId
+    override val taskId: String? get() = ownerTaskId
     fun bindTask(id: String) { ownerTaskId = id; EduVerifiedScripts.bindTask(id); AiEduBrowserSessions.bind(id, browserSession) }
     fun bindQuotaConsumer(isManagedFree: Boolean, actionId: String?) {
         managedFreeQuotaEnabled = isManagedFree
@@ -63,7 +69,7 @@ internal class AiEduWorkspace @MainThread constructor(
         )
         scriptQuotaConsumed = true
     }
-    fun taskFileChanged(path: String, hash: String, expectedTaskId: String?) {
+    override fun taskFileChanged(path: String, hash: String, expectedTaskId: String?) {
         if (expectedTaskId != null && ownerTaskId == expectedTaskId) EduVerifiedScripts.fileChanged(expectedTaskId, path, hash)
     }
     private fun catalog() = ShiguangWarehouse.loadVisibleAdapters(app).filterNot { it.isAiEduImportTool() }
@@ -78,7 +84,7 @@ internal class AiEduWorkspace @MainThread constructor(
             check(ownerTaskId != null && AiEduImportProgressSession.progress.value?.taskId == ownerTaskId) { "此教务工具所属任务已结束，请重新开始" }
         }
     }
-    fun execute(operation: String, args: JsonObject, files: AgentTaskFiles, checkActive: () -> Unit,
+    override fun execute(operation: String, args: JsonObject, files: AgentTaskFiles, checkActive: () -> Unit,
                 evidence: EduImportEvidence): AiMaterialReply = runBlocking {
         if (initialHasUserTurn) evidence.markUserTurn()
         if (initialAskedTimeSlots) evidence.markTimeSlotsAsked()

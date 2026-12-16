@@ -120,6 +120,15 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogFooter
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogHeader
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogHeading
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.extractAiImportTextPreview
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.prepareAiImportBatch
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.renderAiImportPreviewImages
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
 private fun formatAiImportFileSize(bytes: Int): String {
     return when {
@@ -1276,4 +1285,3 @@ private fun AiManualImportDialogContent(
     }
     }
 }
-

@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 
 import com.xiaomanjun.sleepdownschedule.*
 
@@ -15,6 +14,28 @@ import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
 import com.xiaomanjun.sleepdownschedule.core.ai.agentTextFromJson
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.isOfficialOpenAIBaseUrl
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizedForRequest
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.putChatSamplingAndReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.toProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.usesMimoProtocol
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.finishAiImportStream
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.forEachSseDataLine
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.formatAiRequestError
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.openAiPostConnection
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseSseJsonObject
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.postJson
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.readAiBoundedText
 
 private val AgentChatJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -181,7 +202,7 @@ internal class DayAgentChatTransport(
         forceMiMoWebSearch: Boolean = false,
         excludedTools: Set<AgentToolName> = emptySet(),
         importWorkspace: Boolean = false,
-        materials: com.xiaomanjun.sleepdownschedule.feature.importing.AiMaterialWorkspace? = null
+        materials: com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace? = null
     ): String = buildJsonObject {
         val config = settings.toProviderConfig().normalizedForRequest()
         put("model", config.model)

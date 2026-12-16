@@ -11,6 +11,14 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportProgressPrompt
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiProviderTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.collectResponsesReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importProgressSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.optionalArray
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.responsesOutputText
 
 
 fun aiSchedulePrompt(): String = """
@@ -24,7 +32,7 @@ changeSummary 必须用简洁中文说明本次识别或修改了哪些课程字
 $AiImportProgressPrompt
 """.trimIndent()
 
-internal const val ScheduleImportToolName = "IMPORT_SCHEDULE"
+
 /** The model's submission schema uses the same ShiGuang fields as files and official adapters. */
 private fun scheduleJsonSchemaBody(): JsonObject {
     fun typed(type: String) = buildJsonObject { put("type",JsonPrimitive(type)) }

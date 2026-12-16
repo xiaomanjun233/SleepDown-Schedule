@@ -97,7 +97,18 @@ import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
 import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
 import com.xiaomanjun.sleepdownschedule.feature.conversation.scrollToConversationEnd
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduScriptUploader
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryEntry
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportTaskManager
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSaveProposals
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduScriptSaveDialog
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScripts
+import com.xiaomanjun.sleepdownschedule.feature.importing.draftToPayload
+import com.xiaomanjun.sleepdownschedule.feature.importing.ensureImportCheckpoint
+import com.xiaomanjun.sleepdownschedule.feature.importing.parseCheckpointDraft
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.captureGlassWindowRegion
@@ -128,6 +139,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.ui.rememberAiRuntimePickerState
 
 open class AiEduImportProgressActivityHost : ComponentActivity() {
     private var displayedTaskId by mutableStateOf<String?>(null)

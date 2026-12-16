@@ -6,6 +6,8 @@ import java.io.File
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFileBytes
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
 
 /** Compressed source pages are private assets; the bounded conversation JSON keeps references only. */
 internal object AiImportHistoryImages {

@@ -8,8 +8,8 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.ai.isFreeAiQuotaExceeded
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentFacts
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportInteraction
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.settledAgentTrace

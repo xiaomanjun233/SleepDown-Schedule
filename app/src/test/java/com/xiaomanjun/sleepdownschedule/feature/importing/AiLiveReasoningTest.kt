@@ -3,6 +3,9 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiReasoningStreamPublisher
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ResponsesSseAccumulator
 
 class AiLiveReasoningTest {
     @After fun resetSession() = AiEduImportProgressSession.update(null)

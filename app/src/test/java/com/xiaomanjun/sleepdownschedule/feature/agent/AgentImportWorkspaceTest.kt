@@ -1,12 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.sun.net.httpserver.HttpServer
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.model.*
 import java.net.InetSocketAddress
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 
 class AgentImportWorkspaceTest {
     private fun source() = ImportDraft(defaultConfig().copy(currentWeek = 3), defaultPeriods(), listOf(

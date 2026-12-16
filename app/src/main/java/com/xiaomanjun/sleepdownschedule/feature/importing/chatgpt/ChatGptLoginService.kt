@@ -11,6 +11,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.itos.coui.R as CouiR
 import com.xiaomanjun.sleepdownschedule.MainActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 
 /** User-started, bounded OAuth callback work; never restarted and never used for idle keepalive. */
 class ChatGptLoginService : Service() {
@@ -24,7 +25,7 @@ class ChatGptLoginService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        generation = intent?.getLongExtra(EXTRA_GENERATION, -1L) ?: -1L
+        generation = intent?.getLongExtra(ChatGptAuthManager.EXTRA_GENERATION, -1L) ?: -1L
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "ChatGPT 登录", NotificationManager.IMPORTANCE_LOW))
         val cancel = PendingIntent.getService(this, 0, Intent(this, ChatGptLoginService::class.java).setAction(ACTION_CANCEL),
@@ -54,7 +55,6 @@ class ChatGptLoginService : Service() {
     }
 
     companion object {
-        internal const val EXTRA_GENERATION = "chatgpt_login_generation"
         private const val ACTION_CANCEL = "com.xiaomanjun.sleepdownschedule.CHATGPT_LOGIN_CANCEL"
         private const val CHANNEL = "chatgpt_login"
         private const val NOTIFICATION = 20261010

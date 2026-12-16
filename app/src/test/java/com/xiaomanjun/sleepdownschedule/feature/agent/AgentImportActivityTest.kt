@@ -1,11 +1,15 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import java.util.concurrent.CancellationException
 import org.junit.Assert.*
 import org.junit.Test
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityMaxChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityPublisher
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
 
 class AgentImportActivityTest {
     @Test fun rapidSemanticEventsAreRetainedWhileTheirIndependentTickerCoalesces() {

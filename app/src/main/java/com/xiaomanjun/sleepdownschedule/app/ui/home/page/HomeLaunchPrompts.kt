@@ -27,7 +27,7 @@ import com.xiaomanjun.sleepdownschedule.core.remoteconfig.RemoteNotice
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
 import com.xiaomanjun.sleepdownschedule.domain.schedule.formatScheduleDate
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayRequest
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeEntry
 import com.xiaomanjun.sleepdownschedule.feature.settings.HolidayReminder
 import com.xiaomanjun.sleepdownschedule.feature.settings.ScheduleAdjustmentsActivity

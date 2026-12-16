@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderModelCatalog
-import com.xiaomanjun.sleepdownschedule.feature.importing.aiModelSelectionIndex
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiProviderModelCatalog
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.aiModelSelectionIndex
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.ManagedAiRemoteConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,19 +60,19 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.ui.settings.settingsPreferencePadding
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiEndpointStyle
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiModelOption
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderProfile
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiReasoningEffort
-import com.xiaomanjun.sleepdownschedule.feature.importing.StructuredOutputMode
-import com.xiaomanjun.sleepdownschedule.feature.importing.chatGptReasoningEffort
-import com.xiaomanjun.sleepdownschedule.feature.importing.chatgpt.ChatGptAuthManager
-import com.xiaomanjun.sleepdownschedule.feature.importing.customProviderDraftHasContent
-import com.xiaomanjun.sleepdownschedule.feature.importing.normalizeAiBaseUrlForProvider
-import com.xiaomanjun.sleepdownschedule.feature.importing.testAiProviderConnection
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiModelOption
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.chatGptReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.customProviderDraftHasContent
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.testAiProviderConnection
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop

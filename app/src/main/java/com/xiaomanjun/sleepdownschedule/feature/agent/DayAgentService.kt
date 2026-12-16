@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentHarness
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 
 import com.xiaomanjun.sleepdownschedule.*
 
@@ -23,6 +22,17 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ai.agentMemoryContext
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiTaskWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizedForRequest
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.toProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.withManagedAiFailover
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
 
 internal const val MaxAgentToolRounds = 12
 
