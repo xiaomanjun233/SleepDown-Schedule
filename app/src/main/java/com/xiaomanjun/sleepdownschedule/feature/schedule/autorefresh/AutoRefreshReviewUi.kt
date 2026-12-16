@@ -233,7 +233,7 @@ internal fun AutoRefreshReviewHost(
                 CardSelectionFloatingAction(
                     visible = totalCount > 0,
                     label = if (allSelected) "全不选" else "全选",
-                    icon = if (showClearAction) CouiIcons.Close else CouiIcons.Check,
+                    icon = if (allSelected) CouiIcons.Close else CouiIcons.Check,
                     ink = foreground,
                     enabled = interactive && (totalCount > 0),
                     backdrop = listBackdrop,
