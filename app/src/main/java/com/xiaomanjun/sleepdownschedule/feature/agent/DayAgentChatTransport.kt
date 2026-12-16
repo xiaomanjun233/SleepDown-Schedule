@@ -132,10 +132,10 @@ internal class DayAgentChatTransport(
                         firstEvent = false
                         phase(AiImportHttpPhase.FIRST_EVENT)
                     }
-                    importStream?.consume(data)
+                    val event = (if (importStream == null) parseSseJsonObject(data) else importStream.consumeEvent(data))
+                        ?: return@forEachSseDataLine
                     importStream?.activities?.forEach { interaction?.publishActivity(it) }
                     importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty()) { it.courseOutput } }
-                    val event = parseSseJsonObject(data) ?: return@forEachSseDataLine
                     val usage = agentTokenUsage(event)
                     if (!usage.isEmpty) onUsage(usage)
                     val content = runCatching {

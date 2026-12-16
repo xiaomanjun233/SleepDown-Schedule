@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.feature.ai.transport
 
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptUsageStatus
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.chatGptInferenceError
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -52,11 +51,13 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
     }
     private var sawCompleted = false
 
-    fun consume(payload: String) {
+    fun consume(payload: String) { consumeEvent(payload) }
+
+    fun consumeEvent(payload: String): JsonObject? {
         activity = null
         progressReports = emptyList()
         responseBudget.record(payload)
-        val event = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: return
+        val event = parseSseJsonObject(payload) ?: return null
         sawEvent = true
         when (event["type"]?.jsonPrimitive?.contentOrNull.orEmpty()) {
             "response.created", "response.in_progress", "response.queued" -> {
@@ -87,7 +88,7 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
                 }
             }
             "response.output_item.added", "response.output_item.done" -> {
-                val item = event["item"]?.jsonObject ?: return
+                val item = event["item"]?.jsonObject ?: return event
                 val key = itemKey(event, item)
                 outputItems[key] = item
                 if (event["type"]?.jsonPrimitive?.contentOrNull == "response.output_item.done") {
@@ -171,6 +172,7 @@ internal class ResponsesSseAccumulator(private val requireCompleted: Boolean = f
                 throw AiServiceResponseException(detail.ifBlank { "AI Responses 流式请求失败。" }, payload)
             }
         }
+        return event
     }
 
     fun toResponseJson(): String {

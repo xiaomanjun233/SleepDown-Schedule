@@ -308,9 +308,8 @@ internal class OpenAiResponsesAgentRunner(
         if (chatGpt) {
             val result = AgentResponsesTextAccumulator()
             var receivedEvent = false
-            val response = connection.readChatGptResponse(checkActive = { interaction?.checkActive() }) { payload ->
+            val response = connection.readChatGptResponse(checkActive = { interaction?.checkActive() }) { event, _ ->
                 if (!receivedEvent) { receivedEvent = true; phase(AiImportHttpPhase.FIRST_EVENT) }
-                val event = parseSseJsonObject(payload) ?: return@readChatGptResponse
                 result.consume(event).takeIf(String::isNotEmpty)?.let(onDelta)
             }
             val turn = parseAgentResponsesTurn(response)
@@ -337,22 +336,21 @@ internal class OpenAiResponsesAgentRunner(
         }
 
         val result = AgentResponsesTextAccumulator()
-        val importStream = if (interaction != null || chatGpt) ResponsesSseAccumulator(requireCompleted = chatGpt) else null
+        val importStream = interaction?.let { ResponsesSseAccumulator() }
         var firstEvent = true
         connection.forEachSseDataLine(checkActive = { interaction?.checkActive() }) { data ->
             if (firstEvent) {
                 firstEvent = false
                 phase(AiImportHttpPhase.FIRST_EVENT)
             }
-            importStream?.consume(data)
+            val event = (if (importStream == null) parseSseJsonObject(data) else importStream.consumeEvent(data))
+                ?: return@forEachSseDataLine
             importStream?.activities?.forEach { interaction?.publishActivity(it) }
             importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty()) { it.courseOutput } }
-            val event = parseSseJsonObject(data) ?: return@forEachSseDataLine
             val usage = agentTokenUsage(event)
             if (!usage.isEmpty) onUsage(usage)
             result.consume(event).takeIf(String::isNotEmpty)?.let(onDelta)
         }
-        if (chatGpt) ChatGptInferenceSessions.checkActive(connection)
         importStream?.toResponseJson()
         val answer = result.finish()
         return finishAiImportStream(answer, publishFinal = {

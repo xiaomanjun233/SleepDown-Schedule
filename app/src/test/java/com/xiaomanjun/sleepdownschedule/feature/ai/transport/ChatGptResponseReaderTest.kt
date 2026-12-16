@@ -20,10 +20,17 @@ class ChatGptResponseReaderTest {
     }
 
     @Test fun detectsAnActualEventStreamAndPublishesItsDeltas() {
-        val payloads = mutableListOf<String>()
+        val payloads = mutableListOf<JsonObject>()
+        val streams = mutableSetOf<ResponsesSseAccumulator>()
         val stream = ": keep-alive\r\n\r\nevent: response.output_text.delta\r\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"你好\"}\r\n\r\n" +
             "data: {\"type\":\"response.completed\",\"response\":$complete}\r\n\r\n"
-        val result = StringReader(stream).buffered().readChatGptResponse(onEvent = payloads::add)
+        val result = StringReader(stream).buffered().readChatGptResponse { event, accumulator ->
+            payloads += event
+            streams += accumulator
+            assertEquals("你好", accumulator.courseOutput)
+        }
+        assertEquals(1, streams.size)
+        assertEquals("你好", payloads.first()["delta"]?.jsonPrimitive?.content)
         assertEquals(2, payloads.size)
         assertEquals("你好", parseResponsesTextResult(result).content)
     }

@@ -32,7 +32,9 @@ internal class ChatCompletionSseAccumulator {
     private val progressTracker = AiImportProgressTracker()
     private val summaryTracker = AiImportProgressTracker()
 
-    fun consume(payload: String) {
+    fun consume(payload: String) { consumeEvent(payload) }
+
+    fun consumeEvent(payload: String): JsonObject {
         activity = null
         progressReports = emptyList()
         responseBudget.record(payload)
@@ -45,7 +47,7 @@ internal class ChatCompletionSseAccumulator {
             throw AiServiceResponseException("AI 服务在流式响应中返回错误。", payload)
         }
         chunk["usage"]?.takeUnless { it == JsonNull }?.let { usage = it }
-        val choice = chunk.optionalArray("choices").firstOrNull()?.jsonObject ?: return
+        val choice = chunk.optionalArray("choices").firstOrNull()?.jsonObject ?: return chunk
         sawChunk = true
         val delta = choice["delta"].takeUnless { it == JsonNull }?.jsonObject
         if (delta != null) {
@@ -88,6 +90,7 @@ internal class ChatCompletionSseAccumulator {
             val completed = it in setOf("stop", "tool_calls", "function_call")
             progressReports = progressReports + summaryTracker.newlyCompleted(reasoning, completed) + progressTracker.newlyCompleted(content, completed)
         }
+        return chunk
     }
 
     fun toCompletionJson(): String {

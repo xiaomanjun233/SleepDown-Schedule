@@ -15,14 +15,14 @@ import kotlinx.serialization.json.contentOrNull
 /** Inspect the body as well as Content-Type: neither a mislabeled SSE nor a complete JSON is empty output. */
 internal fun HttpURLConnection.readChatGptResponse(
     checkActive: () -> Unit = {},
-    onEvent: (String) -> Unit = {}
+    onEvent: (JsonObject, ResponsesSseAccumulator) -> Unit = { _, _ -> }
 ): String = inputStream.bufferedReader(Charsets.UTF_8).use {
     it.readChatGptResponse(checkActive, onEvent)
 }.also { ChatGptInferenceSessions.checkActive(this) }
 
 internal fun BufferedReader.readChatGptResponse(
     checkActive: () -> Unit = {},
-    onEvent: (String) -> Unit = {}
+    onEvent: (JsonObject, ResponsesSseAccumulator) -> Unit = { _, _ -> }
 ): String {
     checkActive()
     mark(512)
@@ -38,8 +38,7 @@ internal fun BufferedReader.readChatGptResponse(
     if (listOf("data:", "event:", "id:", "retry:", ":").any(start::startsWith)) {
         val accumulator = ResponsesSseAccumulator(requireCompleted = true)
         forEachAiSsePayload(checkActive) { payload ->
-            accumulator.consume(payload)
-            onEvent(payload)
+            accumulator.consumeEvent(payload)?.let { onEvent(it, accumulator) }
         }
         return accumulator.toResponseJson()
     }
