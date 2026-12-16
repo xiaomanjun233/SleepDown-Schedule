@@ -217,7 +217,7 @@ fun CouiDockBar(
             ),
         )
     }
-    val shadows = remember(style.shadow, plusStyle.shadow) { listOf(style.shadow, plusStyle.shadow) }
+    val shadows = remember(style.shadow, plusStyle.shadow) { listOf(style.shadow, plusStyle.shadow.copy(fadeInColor = true)) }
     val shapes = remember(style.shape, plusStyle.shape) { listOf(style.shape, plusStyle.shape) }
 
     fun menuSurface() = CouiFloatingSurface(

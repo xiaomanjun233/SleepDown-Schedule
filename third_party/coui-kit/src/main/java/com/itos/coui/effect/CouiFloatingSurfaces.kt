@@ -79,6 +79,8 @@ data class CouiFloatingShadow(
     val powerMix: Float = 0.6f,
     val speed: Float = 18f,
     val smoothCorner: Boolean = false,
+    /** Fade a spring-driven attachment without switching the projection layer between translucent and opaque. */
+    val fadeInColor: Boolean = false,
 )
 
 /** 构造时取得所需的着色程序，首次编译失败时由宿主处理。 */
@@ -472,7 +474,7 @@ private fun Modifier.floatingSurfaces(
                     translationY = node.bounds.center.y - node.bounds.height * node.scaleY * 0.5f
                     scaleX = 1f
                     scaleY = 1f
-                    alpha = node.alpha
+                    alpha = if (shadows[index].fadeInColor) 1f else node.alpha
                     clip = false
                     // alpha 不触发按主体尺寸离屏, 避免收放时裁掉外部半影。
                     compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -488,13 +490,14 @@ private fun Modifier.floatingSurfaces(
                     val node = nodes[index]
                     val bounds = node.bounds
                     val shadow = shadows[index]
-                    val shadowColor = if (shadowOpacity == 1f) shadow.color else
-                        shadow.color.copy(alpha = shadow.color.alpha * shadowOpacity)
+                    val opacity = if (shadow.fadeInColor) shadowOpacity * node.alpha else shadowOpacity
+                    val shadowColor = if (opacity == 1f) shadow.color else
+                        shadow.color.copy(alpha = shadow.color.alpha * opacity.coerceIn(0f, 1f))
                     val recordSize = IntSize(ceil(bounds.width * node.scaleX).toInt().coerceAtLeast(1),
                         ceil(bounds.height * node.scaleY).toInt().coerceAtLeast(1))
                     val windowX = windowOrigin.x + layer.translationX
                     val windowY = windowOrigin.y + layer.translationY
-                    // Opacity is modulated via shadowLayers[index].alpha so fade animations keep fast geometry.
+                    // Keep caster geometry opaque for both layer and color fades.
                     trace("COUI floating.recordShadow") {
                         layer.record(density = recordingDensity, layoutDirection = layoutDirection, size = recordSize) {
                             drawIntoCanvas { canvas ->

@@ -22,7 +22,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.itos.coui.motion.CouiTouchMotion
+import com.itos.coui.motion.CouiPressMotion
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import com.itos.coui.theme.CouiTheme
@@ -85,13 +88,6 @@ fun Fab(
     val contentLayer = rememberGraphicsLayer()
     val motion = rememberCouiTouchMotion(enabled)
     val press = rememberCouiPressMotion()
-    val interactionSource = remember { MutableInteractionSource() }
-    val (lightInput, drawLight) = rememberCouiSpotlight(
-        interactive = enabled,
-        preset = spotlightPreset,
-        dark = dark,
-        color = spotlightColor,
-    )
     var boundsSize by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier.size(56.dp).onSizeChanged { boundsSize = it }
@@ -107,26 +103,57 @@ fun Fab(
                 )
             },
     ) {
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                val offset = appearanceOffset()
-                translationX = offset.x + motion.translationX.value
-                translationY = offset.y + motion.translationY.value
-                scaleX = motion.scaleX.value + press.scale.value - 1f
-                scaleY = motion.scaleY.value + press.scale.value - 1f
-            }.couiTouchMotion(motion, enabled, cancelOnConsumedMove = false, consumeDrag = true)
-                .couiPressMotion(press, enabled).then(lightInput)
-                .drawWithContent { contentLayer.record { this@drawWithContent.drawContent() } }
-                .clip(shape).drawBehind { drawLight?.invoke(this) }
-                .then(if (enabled && contentLabel != null) Modifier.semantics {
-                    contentDescription = contentLabel
-                } else Modifier)
-                .then(if (enabled) Modifier.couiFabFeedback(dark, interactionSource).clickable(
-                    interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick,
-                ) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            ProvideCouiContent(color = contentColor, content = content)
-        }
+        CouiFabContent(Modifier.fillMaxSize(), contentLayer, motion, press, shape, dark, enabled,
+            spotlightPreset, spotlightColor, appearanceOffset, contentLabel, contentColor, onClick, content)
     }
+}
+
+/** Share the FAB's input, spotlight and glyph with a host that already paints a fused surface. */
+@RequiresApi(34)
+@Composable
+fun CouiFabContent(
+    modifier: Modifier,
+    contentLayer: GraphicsLayer,
+    motion: CouiTouchMotion,
+    press: CouiPressMotion,
+    shape: Shape,
+    dark: Boolean,
+    enabled: Boolean,
+    spotlightPreset: SpotlightPreset,
+    spotlightColor: Color,
+    appearanceOffset: () -> Offset,
+    contentLabel: String?,
+    contentColor: Color,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val (lightInput, drawLight) = rememberCouiSpotlight(
+        interactive = enabled,
+        preset = spotlightPreset,
+        dark = dark,
+        color = spotlightColor,
+    )
+    Box(
+        modifier.graphicsLayer {
+            val offset = appearanceOffset()
+            translationX = offset.x + motion.translationX.value
+            translationY = offset.y + motion.translationY.value
+            scaleX = motion.scaleX.value + press.scale.value - 1f
+            scaleY = motion.scaleY.value + press.scale.value - 1f
+        }.couiTouchMotion(motion, enabled, cancelOnConsumedMove = false, consumeDrag = true)
+            .couiPressMotion(press, enabled).then(lightInput)
+            .drawWithContent { contentLayer.record { this@drawWithContent.drawContent() } }
+            .clip(shape).drawBehind { drawLight?.invoke(this) }
+            .then(if (enabled && contentLabel != null) Modifier.semantics {
+                contentDescription = contentLabel
+            } else Modifier)
+            .then(if (enabled) Modifier.couiFabFeedback(dark, interactionSource).clickable(
+                interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick,
+            ) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        ProvideCouiContent(color = contentColor, content = content)
+    }
+}
 }

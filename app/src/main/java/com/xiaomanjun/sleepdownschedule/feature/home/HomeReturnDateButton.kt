@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -57,6 +56,9 @@ import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiFloatingPair
 import com.itos.coui.floatingactionbutton.CouiFabDefaults
 import com.itos.coui.floatingactionbutton.Fab
+import com.itos.coui.floatingactionbutton.CouiFabContent
+import com.itos.coui.motion.rememberCouiPressMotion
+import com.itos.coui.motion.rememberCouiTouchMotion
 import com.itos.coui.navigation.CouiDockDefaults
 import com.itos.coui.navigation.CouiDockStyle
 import com.kyant.backdrop.Backdrop
@@ -140,18 +142,23 @@ internal fun HomeReturnDateButton(
         val hiddenOffset = Offset(0f, source?.center?.y?.minus(target.center.y) ?: 0f)
         fun offset() = hiddenOffset * (1f - positionProgress())
 
-        if (Build.VERSION.SDK_INT >= 34 && !settled && source != null) {
+        val enabled = visible && settled
+        val returnToDate = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onReturn()
+        }
+        // Keep the same sampled surface and shadow through the final spring frame.
+        if (Build.VERSION.SDK_INT >= 34 && source != null) {
             val pair = pairRenderer?.value
             if (pair != null) {
                 ReturnDateFusion(
                     source, target, buttonSize, backdrop, pair, dark,
                     dockAccent ?: homeDockImportButtonGlassColor(palette.lightGlass),
-                    ink, ::positionProgress, ::offset
+                    ink, ::positionProgress, ::offset, enabled, contentLabel, returnToDate
                 )
                 return@BoxWithConstraints
             }
         }
-        val enabled = visible && settled
         val button = Modifier.absoluteOffset {
             IntOffset(target.left.roundToInt(), target.top.roundToInt())
         }.size(buttonSize).then(
@@ -164,10 +171,7 @@ internal fun HomeReturnDateButton(
 
         ReturnDateFab(
             button, backdrop, buttonRenderer?.value, dark, neutral, ink, enabled, contentLabel, ::offset,
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onReturn()
-            }
+            onClick = returnToDate
         ) { ReturnDateGlyph(ink) }
     }
 }
@@ -191,7 +195,12 @@ private fun ReturnDateFusion(
     ink: Color,
     progress: () -> Float,
     offset: () -> Offset,
+    enabled: Boolean,
+    contentLabel: String,
+    onClick: () -> Unit,
 ) {
+    val motion = rememberCouiTouchMotion(enabled)
+    val press = rememberCouiPressMotion()
     val density = LocalDensity.current
     val extension = with(density) { 4.dp.roundToPx() }
     val style = rememberReturnDateStyle(dark, ink)
@@ -202,7 +211,7 @@ private fun ReturnDateFusion(
         )
     }
     val shadows = remember(style) {
-        val shadow = style.shadow.copy(causticColor = Color.Transparent)
+        val shadow = style.shadow.copy(causticColor = Color.Transparent, fadeInColor = true)
         listOf(shadow.copy(color = Color.Transparent), shadow)
     }
     val shape = CouiFabDefaults.circleShape
@@ -233,17 +242,20 @@ private fun ReturnDateFusion(
                 listOf(
                     CouiFloatingSurface(localSource, cornerWeight = 2f),
                     CouiFloatingSurface(
-                        localTarget.translate(offset()), scaleX = scale, scaleY = scale,
+                        localTarget.translate(offset() + Offset(motion.translationX.value, motion.translationY.value)),
+                        scaleX = scale * (motion.scaleX.value + press.scale.value - 1f),
+                        scaleY = scale * (motion.scaleY.value + press.scale.value - 1f),
                         cornerWeight = 2f, alpha = p.coerceAtMost(1f), visible = p > 0f
                     ),
                 )
             },
     ) {
-        Box(
-            Modifier.size(buttonSize).drawWithContent {
-                glyphLayer.record { this@drawWithContent.drawContent() }
-            },
-            contentAlignment = Alignment.Center,
+        CouiFabContent(
+            modifier = Modifier.size(buttonSize).then(if (enabled) Modifier.excludeParentPullGesture() else Modifier),
+            contentLayer = glyphLayer, motion = motion, press = press, shape = shape,
+            dark = dark, enabled = enabled, spotlightPreset = SpotlightPreset.OpaqueMedium2,
+            spotlightColor = if (dark) Color.White else Color.Black,
+            appearanceOffset = offset, contentLabel = contentLabel, contentColor = ink, onClick = onClick,
         ) { ReturnDateGlyph(ink) }
     }
 }
