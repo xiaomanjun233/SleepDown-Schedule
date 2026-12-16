@@ -432,6 +432,12 @@ object AiEduImportProgressSession {
         true
     }
 
+    internal fun reportHistoryFailure(progress: AiEduImportProgress) = synchronized(lock) {
+        if (_progress.value === progress) {
+            publishProgressLocked(progress.copy(checkpointNotice = "导入历史保存失败，当前预览已保留。"))
+        }
+    }
+
     /** A recall keeps the task ID but advances its generation. A late turn cannot reopen it. */
     internal fun withCompletedTurn(completed: AiEduImportProgress, action: () -> Unit): Boolean = synchronized(lock) {
         val current = _progress.value ?: return@synchronized false

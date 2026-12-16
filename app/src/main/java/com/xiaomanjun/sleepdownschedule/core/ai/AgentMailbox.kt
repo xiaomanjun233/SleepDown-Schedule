@@ -23,9 +23,9 @@ internal class AgentMailbox<T> {
         pending.value = pending.value + Input(id, mode, value)
         return id
     }
-    @Synchronized fun replace(id: String, value: T): Boolean {
+    @Synchronized fun replace(id: String, value: T, mode: Mode? = null): Boolean {
         if (pending.value.none { it.id == id }) return false
-        pending.value = pending.value.map { if (it.id == id) it.copy(value = value) else it }
+        pending.value = pending.value.map { if (it.id == id) it.copy(value = value, mode = mode ?: it.mode) else it }
         return true
     }
     @Synchronized fun remove(id: String) { pending.value = pending.value.filterNot { it.id == id } }

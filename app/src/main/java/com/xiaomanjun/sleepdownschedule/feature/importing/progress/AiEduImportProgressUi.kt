@@ -796,16 +796,8 @@ internal fun AiEduImportConversationPane(
                     onRemove = { AiImportTaskManager.removeInput(current.taskId, it); if (editingInputId == it) editingInputId = null },
                     onGuide = { next ->
                         if (!current.finished) AiImportTaskManager.steerInput(current.taskId, next.id)
-                        else {
-                            val hasFiles = next.value.files.isNotEmpty()
-                            if (hasFiles && !AiImportTaskManager.steerInput(current.taskId, next.id)) return@AgentInputCapsules
-                            val resumed = AiImportTaskManager.continueImport(context, current.taskId,
-                                next.value.text.ifBlank { "核对补充的材料" })
-                            if (resumed != null) {
-                                if (!hasFiles) AiImportTaskManager.removeInput(current.taskId, next.id)
-                                ownedRevisionTaskId = resumed
-                            }
-                        }
+                        else AiImportTaskManager.continueQueuedInput(context, current.taskId, next.id)
+                            ?.let { ownedRevisionTaskId = it }
                     })
                 AiEduConversationComposer(
                     value = conversationInput,

@@ -20,17 +20,21 @@ class AiImportInteraction(val instruction: String) {
     internal var mailbox = AgentMailbox<AgentTaskInput>()
     internal var onAcceptedInput: ((AgentTaskInput) -> Unit)? = null
     @Volatile internal var supplementalFiles: List<AiImportFile> = emptyList()
+    // Progress callbacks can enter the session from publishActivity. Never take its
+    // monitor in the reverse direction while the session is accepting an attachment.
+    private val attachmentLock = Any()
     private var closedToAttachments = false
 
-    @Synchronized
-    internal fun submitFiles(input: AgentTaskInput): Boolean =
-        !cancelled && !closedToAttachments && mailbox.trySubmit(input, AgentMailbox.Mode.STEER) != null
+    internal fun submitFiles(input: AgentTaskInput, replaceId: String? = null): Boolean = synchronized(attachmentLock) {
+        if (cancelled || closedToAttachments) return@synchronized false
+        if (replaceId != null) mailbox.replace(replaceId, input, AgentMailbox.Mode.STEER)
+        else mailbox.trySubmit(input, AgentMailbox.Mode.STEER) != null
+    }
 
-    @Synchronized
-    internal fun acceptCandidate(): Boolean {
-        if (hasSteering()) return false
+    internal fun acceptCandidate(): Boolean = synchronized(attachmentLock) {
+        if (hasSteering()) return@synchronized false
         closedToAttachments = true
-        return true
+        true
     }
 
     internal fun acceptSteering(beforeAccept: (AgentTaskInput) -> Boolean = { true }): List<AgentTaskInput> {

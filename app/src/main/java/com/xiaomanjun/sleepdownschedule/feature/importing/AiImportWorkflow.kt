@@ -121,7 +121,7 @@ internal class AiImportWorkflow(
             finishFailure(error, "无法保存导入阶段")
             return
         }
-        val completed = AiEduImportProgressSession.updateActiveTask(taskId, preview) {
+        val completed = reporter.update {
             it.copy(
                 steps = it.steps + "完成",
                 liveSummary = "已整理出 ${preview.courses.size} 门课程，可以检查导入预览。",
@@ -132,7 +132,7 @@ internal class AiImportWorkflow(
             )
         } ?: return
         val selected = completed.selectedImportDraft() ?: return
-        AiImportHistoryStore.record(context, selected, completed)
+        if (!saveTurn(completed) { AiImportHistoryStore.record(context, selected, completed) }) return
         val next = nextTurn(selected, completed) ?: return
         reviseUntilIdle(next, historicalEntryId = null)
     }
@@ -204,7 +204,7 @@ internal class AiImportWorkflow(
             finishFailure(error, "无法保存导入阶段")
             return null
         }
-        val completed = AiEduImportProgressSession.updateActiveTask(taskId, revised) {
+        val completed = reporter.update {
             it.copy(
                 steps = it.steps + "完成",
                 userPrompt = instruction,
@@ -216,13 +216,32 @@ internal class AiImportWorkflow(
                     "本轮已按你的要求更新课表，并通过本地校验。"
                 },
                 finished = true,
-                error = null,
-                conversationTurns = it.conversationTurns
+                error = null
             )
         } ?: return null
         val selected = completed.selectedImportDraft() ?: return null
-        saveRevision(historicalEntryId, baseDraft, selected, completed)
+        if (!saveTurn(completed) { saveRevision(historicalEntryId, baseDraft, selected, completed) }) return null
         return nextTurn(selected, completed)
+    }
+
+    // The preview is already published. A storage error cannot go through updateActiveTask,
+    // which intentionally rejects finished turns. Keep the selection and any pending input.
+    private fun saveTurn(completed: AiEduImportProgress, save: () -> Unit): Boolean {
+        try {
+            save()
+            return true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            val message = "导入历史保存失败，当前预览已保留，请检查设备存储空间。"
+            AiEduImportProgressSession.withCompletedTurn(completed) {
+                interaction.checkActive()
+                interaction.mailbox.pause()
+                AiEduImportProgressSession.update(completed.copy(error = message))
+                AiImportForegroundService.fail(context, taskId, message)
+            }
+            return false
+        }
     }
 
     private fun saveRevision(
@@ -298,9 +317,7 @@ internal class AiImportWorkflow(
                 )
             }
             if (waiting != null) {
-                waiting.selectedImportDraft()?.let { draft ->
-                    AiImportHistoryStore.updateMatching(context, draft, draft, waiting)
-                }
+                saveInterruptedImport(context, waiting)
                 AiImportForegroundService.finishRouting(context, taskId)
             }
             return
@@ -318,9 +335,7 @@ internal class AiImportWorkflow(
             )
         }
         if (updated != null) {
-            updated.selectedImportDraft()?.let { draft ->
-                AiImportHistoryStore.updateMatching(context, draft, draft, updated)
-            }
+            saveInterruptedImport(context, updated)
             AiEduImportProgressSession.withCurrentTask(taskId) {
                 AiImportForegroundService.fail(context, taskId, error.message ?: step)
             }
@@ -331,3 +346,15 @@ internal class AiImportWorkflow(
 internal fun AiEduImportProgress.selectedImportDraft(): ImportDraft? = checkpoints.firstOrNull {
     it.id == selectedCheckpointId && it.taskId == taskId
 }?.restore()?.getOrNull()
+
+/** Failure to persist a stopped task must not replace its original error or strand its service. */
+internal fun saveInterruptedImport(context: Context, progress: AiEduImportProgress) {
+    val draft = progress.selectedImportDraft() ?: return
+    try {
+        AiImportHistoryStore.updateMatching(context, draft, draft, progress)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        AiEduImportProgressSession.reportHistoryFailure(progress)
+    }
+}

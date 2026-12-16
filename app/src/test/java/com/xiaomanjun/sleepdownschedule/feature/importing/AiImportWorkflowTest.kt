@@ -1,8 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.app.Application
+import android.net.Uri
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportClarificationRequired
@@ -12,6 +15,8 @@ import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,7 +36,9 @@ private val renameDraft = AiDraftReviser { _, draft, instruction, _, _, _, _, _,
     AiScheduleImportResult(draftToPayload(renamed).toString(), "已更新课程")
 }
 
-internal class ImportWorkflowTestApp : Application(), AiDraftReviser by renameDraft
+internal class ImportWorkflowTestApp : Application(), AiDraftReviser by renameDraft, ApplicationScopeOwner {
+    override val applicationScope = MainScope()
+}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, application = ImportWorkflowTestApp::class, sdk = [35])
@@ -52,17 +59,86 @@ class AiImportWorkflowTest {
     }
 
     @After fun cleanup() {
+        (context as ImportWorkflowTestApp).applicationScope.cancel()
         interaction.markCancelled()
         session.update(null)
         AiImportHistoryStore.clear(context)
     }
 
+    @Test fun guidingPausedTextConsumesOnlyThatCandidateBeforeTransferringTheInbox() {
+        val manager = AiImportTaskManager
+        val settings = AiImportSettings(AiProviderPresets.deepSeek, "test")
+        val id = manager.startTextImport(context, "材料", "课表", settings, defaultConfig(), session.progress.value!!)
+        assertTrue(manager.submitInput(id, AgentTaskInput("稍后"), AgentMailbox.Mode.QUEUE))
+        assertTrue(manager.submitInput(id, AgentTaskInput("先处理"), AgentMailbox.Mode.QUEUE))
+        val candidate = manager.observeInputs(id).value.last()
+        assertTrue(manager.pauseImport(context, id))
+        assertNull(manager.continueQueuedInput(context, id, "missing"))
+        val resumed = requireNotNull(manager.continueQueuedInput(context, id, candidate.id))
+        try {
+            assertEquals("先处理", session.progress.value?.userPrompt)
+            assertEquals(listOf("稍后"), manager.observeInputs(resumed).value.map { it.value.text })
+            assertNull(manager.continueQueuedInput(context, id, candidate.id))
+        } finally {
+            manager.pauseImport(context, resumed)
+        }
+    }
+
+    @Test fun attachingFilesToAQueuedEditUsesTheMaterialReaderBeforeTheCandidateCloses() {
+        val pending = AgentTaskInput("待修改")
+        val id = interaction.mailbox.submit(pending, AgentMailbox.Mode.QUEUE)
+        val withFile = AgentTaskInput("核对", files = listOf(AiImportFile(Uri.EMPTY, "课表.txt", "text/plain", byteArrayOf(1))))
+        assertTrue(interaction.submitFiles(withFile, replaceId = id))
+        assertFalse(interaction.acceptCandidate())
+        assertEquals(listOf(withFile), interaction.acceptSteering())
+        assertTrue(interaction.acceptCandidate())
+        val lateId = interaction.mailbox.submit(pending, AgentMailbox.Mode.QUEUE)
+        assertFalse(interaction.submitFiles(withFile, replaceId = lateId))
+        assertEquals(pending, interaction.mailbox.nextQueued())
+    }
+
+    private val draft = ImportDraft(
+        defaultConfig(), listOf(PeriodEntity(1, "08:00", "08:45")),
+        listOf(CourseEntity(name = "初稿", teacher = null, location = null, weekday = 1,
+            periods = listOf(1), weeks = listOf(1, 2), weekParity = WeekParity.ALL, note = null))
+    )
+
+    @Test fun failedHistoryWriteLeavesThePreviewAndUnprocessedInputIntact() = runBlocking {
+        val directory = context.filesDir.resolve("ai_import_history")
+        check(directory.delete() && directory.createNewFile())
+        try {
+            interaction.mailbox.submit(AgentTaskInput("保留"), AgentMailbox.Mode.QUEUE)
+            workflow.runTask(draft.config, "initial", { true }) { _, _ ->
+                Result.success(AiScheduleImportResult("", "已验证", verifiedEduDraft = draft))
+            }
+            val progress = requireNotNull(session.progress.value)
+            assertTrue(progress.error.orEmpty().contains("历史保存失败"))
+            assertEquals("初稿", progress.selectedImportDraft()?.courses?.single()?.name)
+            assertTrue(interaction.mailbox.paused)
+            assertEquals("保留", interaction.mailbox.inputs.value.single().value.text)
+            assertEquals(0, released)
+        } finally {
+            directory.delete()
+        }
+    }
+
+    @Test fun interruptedImportKeepsItsFailureAndPreviewWhenHistoryCannotBeWritten() {
+        session.publishCheckpoint("live", draft).getOrThrow()
+        val directory = context.filesDir.resolve("ai_import_history")
+        check(directory.delete() && directory.createNewFile())
+        try {
+            workflow.finishFailure(IllegalStateException("网络已断开"), "请求失败")
+            val paused = requireNotNull(session.progress.value)
+            assertTrue(paused.finished && interaction.mailbox.paused)
+            assertEquals("网络已断开", paused.error)
+            assertTrue(paused.checkpointNotice.orEmpty().contains("历史保存失败"))
+            assertEquals("初稿", session.previewDraft.value?.courses?.single()?.name)
+        } finally {
+            directory.delete()
+        }
+    }
+
     @Test fun queuedEditsAreAppliedInOrderToOneHistoryAndReleaseOnce() = runBlocking {
-        val draft = ImportDraft(
-            defaultConfig(), listOf(PeriodEntity(1, "08:00", "08:45")),
-            listOf(CourseEntity(name = "初稿", teacher = null, location = null, weekday = 1,
-                periods = listOf(1), weeks = listOf(1, 2), weekParity = WeekParity.ALL, note = null))
-        )
         val changes = listOf("修改甲", "修改乙", "修改丙")
         changes.forEach { interaction.mailbox.submit(AgentTaskInput(it), AgentMailbox.Mode.QUEUE) }
         workflow.runTask(draft.config, "initial", { true }) { _, _ ->

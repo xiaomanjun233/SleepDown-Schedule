@@ -53,15 +53,25 @@ object AiImportTaskManager {
             task.interaction.mailbox.trySubmit(input, mode) != null
         }
     }
-    internal fun replaceInput(taskId: String, id: String, input: AgentTaskInput) = runs.mailbox(taskId)?.replace(id, input) == true
+    internal fun replaceInput(taskId: String, id: String, input: AgentTaskInput): Boolean {
+        val inbox = runs.mailbox(taskId) ?: return false
+        if (input.files.isEmpty()) return inbox.replace(id, input)
+        if (inbox.paused) {
+            val progress = AiEduImportProgressSession.progress.value
+            if (!canSupplementFiles(taskId) || progress?.taskId != taskId || !progress.finished ||
+                progress.selectedCheckpointId != null) return false
+            return inbox.replace(id, input, AgentMailbox.Mode.STEER)
+        }
+        return submitSupplementalFiles(taskId, input, replaceId = id)
+    }
     internal fun removeInput(taskId: String, id: String) { runs.mailbox(taskId)?.remove(id) }
     internal fun steerInput(taskId: String, id: String) = runs.mailbox(taskId)?.steer(id) == true
     internal fun canSupplementFiles(taskId: String): Boolean =
         restartableImport?.let { it.taskId == taskId && it.acceptsFiles } == true
 
-    internal fun submitSupplementalFiles(taskId: String, input: AgentTaskInput): Boolean {
+    internal fun submitSupplementalFiles(taskId: String, input: AgentTaskInput, replaceId: String? = null): Boolean {
         val task = restartableImport?.takeIf { it.taskId == taskId && it.acceptsFiles } ?: return false
-        return AiEduImportProgressSession.acceptActiveInput(taskId) { task.interaction.submitFiles(input) }
+        return AiEduImportProgressSession.acceptActiveInput(taskId) { task.interaction.submitFiles(input, replaceId) }
     }
 
     fun canInterrupt(taskId: String): Boolean = restartableImport?.taskId == taskId
@@ -180,13 +190,13 @@ object AiImportTaskManager {
         task.interaction.mailbox.pause()
         task.interaction.markCancelled()
         runs.cancel(taskId)
-        paused.selectedImportDraft()?.let { draft ->
-            (context.applicationContext as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) {
-                AiImportHistoryStore.updateMatching(context, draft, draft, paused)
-            }
-        }
-        (context.applicationContext as ApplicationScopeOwner).applicationScope.launch(Dispatchers.IO) {
+        val app = context.applicationContext
+        val scope = (app as ApplicationScopeOwner).applicationScope
+        scope.launch(Dispatchers.IO) {
             task.interaction.disconnect()
+        }
+        if (paused.selectedCheckpointId != null) scope.launch(Dispatchers.IO) {
+            saveInterruptedImport(app, paused)
         }
         AiImportForegroundService.finishRouting(context, taskId)
         return true
@@ -202,6 +212,22 @@ object AiImportTaskManager {
                 previous.interaction.disconnect()
             }
         }
+    }
+
+    /** A text candidate becomes the prompt itself. Files must still reach the material reader. */
+    internal fun continueQueuedInput(context: Context, taskId: String, id: String): String? {
+        val task = restartableImport?.takeIf { it.taskId == taskId } ?: return null
+        val current = AiEduImportProgressSession.progress.value?.takeIf { it.taskId == taskId && it.finished }
+            ?: return null
+        val inbox = runs.mailbox(taskId)?.takeIf { it.paused && it === task.interaction.mailbox } ?: return null
+        val input = inbox.inputs.value.firstOrNull { it.id == id }?.value ?: return null
+        if (input.files.isNotEmpty()) {
+            if (!task.acceptsFiles || current.selectedImportDraft() != null || !inbox.steer(id)) return null
+        } else {
+            // Remove before handing the inbox to the new task. The old ID no longer owns it afterwards.
+            inbox.remove(id)
+        }
+        return continueImport(context, taskId, input.text.ifBlank { "核对补充的材料" })
     }
 
     fun continueImport(context: Context, taskId: String, instruction: String, files: List<AiImportFile> = emptyList()): String? {
