@@ -1,16 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiProviderModelCatalog
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.aiModelSelectionIndex
-
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
 import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,19 +25,35 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
-import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaBucket
+import com.xiaomanjun.sleepdownschedule.core.ui.controls.conicQuotaRingColor
+import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsFloatingActionArea
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaGate
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.conicQuotaRingColor
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogCapsuleField
+import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiModelOption
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.chatGptReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiProviderModelCatalog
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.customProviderDraftHasContent
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.testAiProviderConnection
+import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
+import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
+import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
@@ -52,32 +61,12 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsConicQuotaRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsFloatingActionArea
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTextFieldRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.ui.settings.settingsPreferencePadding
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiModelOption
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.chatGptReasoningEffort
-import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.customProviderDraftHasContent
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.testAiProviderConnection
-import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
-import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import kotlin.math.max
-import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -183,17 +172,14 @@ fun AiImportSettingsSection(
     val officialModelCatalog = remember(selectedProviderId, baseUrl, modelCatalogRevision) {
         AiProviderModelCatalog.cached(context, selectedPreset.copy(baseUrl = baseUrl))
     }
-    val configuredModelIds = parseAiModelIdList(availableModelsText, model)
-    val modelProfile = selectedPreset.copy(
-        defaultModel = model.trim(),
-        capabilities = selectedPreset.capabilities.copy(supportsImageInput = supportsVision),
-        supportsVision = supportsVision,
-        availableModels = configuredModelIds,
-        modelCatalog = officialModelCatalog
-    )
-    val modelOptions = AiProviderPresets.modelOptions(modelProfile)
+    val selection = remember(selectedPreset, model, availableModelsText, supportsVision, officialModelCatalog) {
+        aiSettingsModelSelection(selectedPreset, model, availableModelsText, supportsVision, officialModelCatalog)
+    }
+    val modelProfile = selection.profile
+    val configuredModelIds = modelProfile.availableModels
+    val modelOptions = selection.options
     val modelEditable = !isManagedFreeProvider && !isChatGptProvider && (modelOptions.isEmpty() || modelUsesCustomInput)
-    val selectedModelOptionIndex = aiModelSelectionIndex(modelOptions, model)
+    val selectedModelOptionIndex = selection.index
     val onModelOptionSelected: (Int) -> Unit = { index ->
         if (index >= modelOptions.size) {
             modelUsesCustomInput = true
@@ -242,8 +228,8 @@ fun AiImportSettingsSection(
     }
     val usesOpenAICompatibleSite = selectedProviderId == AiProviderPresets.openAI.id &&
         !normalizedBaseUrl.equals("https://api.openai.com/v1", ignoreCase = true)
-    val modelSupportsResponses = AiProviderPresets.supportsResponses(modelProfile)
-    val reasoningOptions = AiProviderPresets.reasoningEfforts(modelProfile)
+    val modelSupportsResponses = selection.supportsResponses
+    val reasoningOptions = selection.reasoningOptions
     val effectiveReasoningEffort = reasoningEffort.takeIf { it in reasoningOptions }
         ?: AiReasoningEffort.MEDIUM.takeIf { isChatGptProvider }
         ?: reasoningOptions.firstOrNull()
@@ -251,9 +237,7 @@ fun AiImportSettingsSection(
     val endpointStyle = if (responsesEnabled && modelSupportsResponses) {
         AiEndpointStyle.RESPONSES
     } else AiEndpointStyle.CHAT_COMPLETIONS
-    val selectedModelSupportsVision = modelOptions.firstOrNull {
-        it.model.equals(model.trim(), ignoreCase = true)
-    }?.supportsImageInput ?: supportsVision
+    val selectedModelSupportsVision = selection.supportsVision
     val editableProfile = selectedPreset.copy(
         modelCatalog = officialModelCatalog,
         displayName = if (isCustomProvider) effectiveCustomProviderName else selectedPreset.displayName,
@@ -291,30 +275,35 @@ fun AiImportSettingsSection(
         }.orEmpty(),
         apiKey = apiKey
     )
+    fun applyProvider(settings: AiImportSettings, newCustomProvider: Boolean = false) {
+        saved = settings
+        val provider = settings.profile
+        val options = AiProviderPresets.modelOptions(provider.id)
+        val usesPreset = !newCustomProvider && options.any { it.model == provider.defaultModel }
+        selectedProviderId = provider.id
+        customProviderName = if (newCustomProvider) "" else provider.displayName
+        baseUrl = if (newCustomProvider) "" else provider.baseUrl
+        model = provider.defaultModel
+        availableModelsText = provider.availableModels
+            .ifEmpty { if (newCustomProvider) emptyList() else options.map(AiModelOption::model) }
+            .joinToString("\n")
+        responsesEnabled = !newCustomProvider && provider.endpointStyle == AiEndpointStyle.RESPONSES
+        reasoningEffort = provider.reasoningEffort
+        apiKeyInput = ""
+        structuredOutputMode = provider.structuredOutputMode
+        inputMode = provider.inputMode
+        supportsVision = provider.supportsVision
+        supportsFileUpload = provider.supportsFileUpload
+        supportsPdfDirect = provider.supportsPdfDirect
+        testResult = null
+        modelUsesCustomInput = !usesPreset
+        customModelInput = if (usesPreset) "" else provider.defaultModel
+    }
+
     fun reload() {
         message = null
         autoUploadEduAdapter = AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)
-        saved = AiImportSettingsStore.load(context)
-        selectedProviderId = saved.profile.id
-        customProviderName = saved.profile.displayName
-        baseUrl = saved.profile.baseUrl
-        model = saved.profile.defaultModel
-        availableModelsText = saved.profile.availableModels
-            .ifEmpty { AiProviderPresets.modelOptions(saved.profile.id).map(AiModelOption::model) }
-            .joinToString("\n")
-        responsesEnabled = saved.profile.endpointStyle == AiEndpointStyle.RESPONSES
-        reasoningEffort = saved.profile.reasoningEffort
-        apiKeyInput = ""
-        structuredOutputMode = saved.profile.structuredOutputMode
-        inputMode = saved.profile.inputMode
-        supportsVision = saved.profile.supportsVision
-        supportsFileUpload = saved.profile.supportsFileUpload
-        supportsPdfDirect = saved.profile.supportsPdfDirect
-        testResult = null
-        val savedModelOptions = AiProviderPresets.modelOptions(saved.profile.id)
-        val savedUsesPresetModel = savedModelOptions.any { it.model == saved.profile.defaultModel }
-        modelUsesCustomInput = savedModelOptions.isEmpty() || !savedUsesPresetModel
-        customModelInput = if (savedUsesPresetModel) "" else saved.profile.defaultModel
+        applyProvider(AiImportSettingsStore.load(context))
     }
 	LaunchedEffect(Unit) {
 		SleepDownRemoteConfig.refresh(scope, force = true)
@@ -348,72 +337,26 @@ fun AiImportSettingsSection(
     ) {
         if (isManagedFreeProvider) reload()
     }
+    fun saveOutgoingDraft() {
+        val outgoingKey = apiKeyInput.ifBlank { saved.apiKey }
+        if (!isCustomProvider || hasCustomProviderDraft(outgoingKey)) {
+            AiImportSettingsStore.saveProvider(context, AiImportSettings(profile, outgoingKey))
+        }
+    }
+
     fun selectProvider(providerId: String) {
         if (AiProviderPresets.isManagedFreeId(providerId) && !autoUploadEduAdapter) {
             showFreeAiRequiresUploadDialog = true
             return
         }
         message = null
-        // Preserve the current provider draft before switching. In particular, the
-        // custom compatible endpoint must not fall back to its empty preset whenever
-        // the user temporarily selects another provider.
-        val outgoingKey = apiKeyInput.ifBlank { saved.apiKey }
-        if (
-            !isCustomProvider ||
-            hasCustomProviderDraft(outgoingKey)
-        ) {
-            AiImportSettingsStore.saveProvider(context, AiImportSettings(profile, outgoingKey))
-        }
+        saveOutgoingDraft()
         providerListRevision++
-        val providerSettings = AiImportSettingsStore.loadProvider(context, providerId)
-        val providerModelOptions = AiProviderPresets.modelOptions(providerSettings.profile.id)
-        val providerUsesPresetModel = providerModelOptions.any { it.model == providerSettings.profile.defaultModel }
-        saved = providerSettings
-        selectedProviderId = providerSettings.profile.id
-        customProviderName = providerSettings.profile.displayName
-        baseUrl = providerSettings.profile.baseUrl
-        model = providerSettings.profile.defaultModel
-        availableModelsText = providerSettings.profile.availableModels
-            .ifEmpty { AiProviderPresets.modelOptions(providerSettings.profile.id).map(AiModelOption::model) }
-            .joinToString("\n")
-        responsesEnabled = providerSettings.profile.endpointStyle == AiEndpointStyle.RESPONSES
-        reasoningEffort = providerSettings.profile.reasoningEffort
-        apiKeyInput = ""
-        structuredOutputMode = providerSettings.profile.structuredOutputMode
-        inputMode = providerSettings.profile.inputMode
-        supportsVision = providerSettings.profile.supportsVision
-        supportsFileUpload = providerSettings.profile.supportsFileUpload
-        supportsPdfDirect = providerSettings.profile.supportsPdfDirect
-        testResult = null
-        modelUsesCustomInput = providerModelOptions.isEmpty() || !providerUsesPresetModel
-        customModelInput = if (providerUsesPresetModel) "" else providerSettings.profile.defaultModel
+        applyProvider(AiImportSettingsStore.loadProvider(context, providerId))
     }
     fun addCustomProvider() {
-        val outgoingKey = apiKeyInput.ifBlank { saved.apiKey }
-        if (
-            !isCustomProvider ||
-            hasCustomProviderDraft(outgoingKey)
-        ) {
-            AiImportSettingsStore.saveProvider(context, AiImportSettings(profile, outgoingKey))
-        }
-        val newProfile = AiImportSettingsStore.createCustomProvider()
-        saved = AiImportSettings(newProfile, "")
-        selectedProviderId = newProfile.id
-        customProviderName = ""
-        baseUrl = ""
-        model = newProfile.defaultModel
-        availableModelsText = newProfile.availableModels.joinToString("\n")
-        responsesEnabled = false
-        reasoningEffort = newProfile.reasoningEffort
-        apiKeyInput = ""
-        structuredOutputMode = newProfile.structuredOutputMode
-        inputMode = newProfile.inputMode
-        supportsVision = newProfile.supportsVision
-        supportsFileUpload = newProfile.supportsFileUpload
-        supportsPdfDirect = newProfile.supportsPdfDirect
-        testResult = null
-        modelUsesCustomInput = true
-        customModelInput = newProfile.defaultModel
+        saveOutgoingDraft()
+        applyProvider(AiImportSettings(AiImportSettingsStore.createCustomProvider(), ""), newCustomProvider = true)
         providerListRevision++
         message = "填写接口名称或连接信息后才会加入列表"
     }
@@ -924,86 +867,4 @@ fun AiImportSettingsSection(
             onDismissRequest = { showFreeAiRequiresUploadDialog = false }
         )
     }
-}
-
-private fun parseAiModelIdList(value: String, defaultModel: String): List<String> =
-    (value.split(Regex("[\\r\\n,，;；]+")) + defaultModel)
-        .map(String::trim)
-        .filter(String::isNotBlank)
-        .distinctBy(String::lowercase)
-
-@Composable
-private fun AiCompatibleModelsEditor(
-    config: ScheduleConfigEntity,
-    value: String,
-    onValueChange: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        com.itos.coui.text.Text(text = "兼容站模型列表", kind = com.itos.coui.text.CouiTextKind.ItemTitle)
-        com.itos.coui.text.Text(
-            text = "每行一个模型 ID，第一项用于新建接口的默认模型。",
-            kind = com.itos.coui.text.CouiTextKind.ItemSummary,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        DialogCapsuleField(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = "模型 ID",
-            config = config,
-            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
-            minLines = 4,
-        )
-    }
-}
-
-@Composable
-private fun AiProviderPickerRow(
-    presets: List<AiProviderProfile>,
-    selectedProviderId: String,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    onSelected: (String) -> Unit,
-    onAddCustomProvider: () -> Unit
-) {
-    val selectedIndex = presets.indexOfFirst { it.id == selectedProviderId }.coerceAtLeast(0)
-    SleepDownLiquidDropdownPreference(
-        items = presets.map { it.displayName } + "新增自定义接口",
-        selectedIndex = selectedIndex,
-        title = "服务商",
-        summary = "选择 AI 对话与课表导入所使用的服务",
-        backdrop = backdrop,
-        config = config,
-        modifier = Modifier.fillMaxWidth(),
-        onSelectedIndexChange = { index ->
-            if (index == presets.size) {
-                onAddCustomProvider()
-            } else {
-                presets.getOrNull(index)?.let { onSelected(it.id) }
-            }
-        }
-    )
-}
-
-private fun quotaRingCenterLabel(bucket: FreeAiQuotaBucket?, refreshing: Boolean): String = when {
-    bucket == null -> if (refreshing) "…" else "--"
-    bucket.isUnlimited -> "∞"
-    bucket.isPaused -> "0"
-    bucket.remaining != null -> bucket.remaining.toString()
-    else -> bucket.limit.toString()
-}
-
-private fun quotaRingSubtitle(
-    bucket: FreeAiQuotaBucket?,
-    refreshing: Boolean,
-    syncError: String? = null
-): String = when {
-    !syncError.isNullOrBlank() -> "同步失败：$syncError"
-    bucket == null -> if (refreshing) "正在同步今日额度…" else "每日 00:00（北京时间）自动重置"
-    bucket.isUnlimited -> "不限次数"
-    bucket.isPaused -> "暂未开放（0 次/日）"
-    bucket.used != null -> "已用 ${bucket.used} / ${bucket.limit} 次 · 00:00 重置"
-    else -> "每日限 ${bucket.limit} 次 · 00:00 重置"
 }

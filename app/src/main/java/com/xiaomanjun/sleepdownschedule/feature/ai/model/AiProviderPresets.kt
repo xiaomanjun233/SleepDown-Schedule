@@ -482,13 +482,17 @@ object AiProviderPresets {
     fun shouldUseResponses(profile: AiProviderProfile): Boolean =
         profile.endpointStyle == AiEndpointStyle.RESPONSES && supportsResponses(profile)
 
-    fun reasoningEfforts(profile: AiProviderProfile): List<AiReasoningEffort> {
+    fun reasoningEfforts(profile: AiProviderProfile): List<AiReasoningEffort> =
+        reasoningEfforts(profile, responseSupport = null)
+
+    // The editor has already resolved the selected option for the same model catalogue.
+    internal fun reasoningEfforts(profile: AiProviderProfile, responseSupport: Boolean?): List<AiReasoningEffort> {
         if (isManagedFreeId(profile.id)) {
             if (profile.managedReasoningLocked) return emptyList()
             profile.managedReasoningOptions?.let { return it }
         }
         if (isChatGptId(profile.id)) return chatGptReasoningEfforts(profile.defaultModel)
-        if (!supportsResponses(profile)) return emptyList()
+        if (!(responseSupport ?: supportsResponses(profile))) return emptyList()
         val model = profile.defaultModel.trim().lowercase()
         return when {
             model.startsWith("gpt-5.6") -> AiReasoningEffort.entries
