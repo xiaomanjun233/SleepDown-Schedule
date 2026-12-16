@@ -16,6 +16,27 @@ import org.junit.runner.RunWith
 class HomePopupAndPageTransitionBenchmark {
     @get:Rule val benchmarkRule = MacrobenchmarkRule()
 
+    /** Phone layout, Glow enabled. Include the spring tail where the attachment shadow settles. */
+    @Test fun revealDockAttachmentFromSettings() = benchmarkRule.measureRepeated(
+        packageName = PACKAGE_NAME,
+        metrics = listOf(FrameTimingMetric()),
+        compilationMode = CompilationMode.None(),
+        startupMode = StartupMode.WARM,
+        iterations = ITERATIONS,
+        setupBlock = {
+            startBenchmarkHomeWithWallpaper()
+            requireNotNull(device.wait(Until.findObject(By.text("设置")), UI_TIMEOUT_MILLIS)).click()
+            check(device.wait(Until.hasObject(By.text("设置").selected(true)), UI_TIMEOUT_MILLIS))
+            device.waitForIdle(BenchmarkIdleTimeoutMillis)
+            SystemClock.sleep(TRANSITION_CAPTURE_MILLIS)
+        }
+    ) {
+        requireNotNull(device.wait(Until.findObject(By.text("课程表")), UI_TIMEOUT_MILLIS)).click()
+        SystemClock.sleep(TRANSITION_CAPTURE_MILLIS)
+        check(device.hasObject(By.text("课程表").selected(true)))
+        check(device.hasObject(By.desc("导入课表"))) { "Expected the Glow phone Dock attachment" }
+    }
+
     @Test fun addCoursePopupWithoutCompilation() = measureAddDestination(
         actionText = "添加单节课",
         destinationResource = "benchmark_home_destination_add_course"
