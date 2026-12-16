@@ -21,6 +21,7 @@ import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
+import com.xiaomanjun.sleepdownschedule.domain.course.WeekConflictGroup
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
@@ -57,6 +58,12 @@ internal object WeekScheduleWidgetRenderer {
         // shows classes that actually take place.
         val widgetCourses = weekBuckets.visibleCourses.filter { it.weekday !in weekBuckets.cancelledWeekdays }
         val weekdays = visibleWeekdaysForBuckets(weekBuckets, effectiveState.config.hideEmptyWeekends, effectiveState.config.weekStartsOnSunday)
+        // Every scroll row and the legacy background use the same whole-day lane assignments.
+        val coursesByDay = widgetCourses.groupBy(CourseEntity::weekday)
+        val periodIndexes = weekPeriods.map(PeriodEntity::periodIndex)
+        val groupsByDay = weekdays.associateWith { day ->
+            buildWeekConflictGroups(coursesByDay[day].orEmpty(), periodIndexes)
+        }
         val dark = widgetUsesDarkTheme(context)
         val surface = createExpandedWidgetSurface(
             context,
@@ -86,7 +93,7 @@ internal object WeekScheduleWidgetRenderer {
             weekStart = weekStart,
             today = today,
             weekdays = weekdays,
-            visibleCourses = widgetCourses,
+            groupsByDay = groupsByDay,
             surface = surface,
             metrics = metrics,
             periodWindow = surfacePeriodWindow,
@@ -123,7 +130,7 @@ internal object WeekScheduleWidgetRenderer {
                     today = today,
                     now = now,
                     weekdays = weekdays,
-                    visibleCourses = widgetCourses,
+                    groupsByDay = groupsByDay,
                     surface = surface,
                     metrics = metrics,
                     courseColors = courseColors
@@ -224,6 +231,9 @@ internal object WeekScheduleWidgetRenderer {
                 .distinct()
                 .sorted()
         }
+        val startsByCell = visibleCourses.groupBy { course ->
+            course.weekday to visiblePositionsByCourse.getValue(course).firstOrNull()
+        }
         val timelineTopDp = metrics.paddingDp + metrics.headerHeightDp + 6f +
             metrics.weekdayHeaderHeightDp
         val timelineBottomDp = size.heightDp - metrics.paddingDp - 6f
@@ -269,11 +279,7 @@ internal object WeekScheduleWidgetRenderer {
                 setViewVisibility(cell, if (dayVisible) View.VISIBLE else View.GONE)
                 if (!dayVisible) return@forEach
                 setWidgetHeight(cell, rowHeightDp.roundToInt())
-                val starting = visibleCourses.filter { course ->
-                    course.weekday == weekday &&
-                        periodIndex in course.displayPeriodIndices() &&
-                        visiblePositionsByCourse[course]?.firstOrNull() == absolutePosition
-                }
+                val starting = startsByCell[weekday to absolutePosition].orEmpty()
                 if (starting.isEmpty()) {
                     setTextViewText(name, "")
                     setTextViewText(detail, "")
@@ -356,7 +362,7 @@ internal object WeekScheduleWidgetRenderer {
         today: LocalDate,
         now: LocalTime,
         weekdays: List<Int>,
-        visibleCourses: List<CourseEntity>,
+        groupsByDay: Map<Int, List<WeekConflictGroup>>,
         surface: ExpandedWidgetSurface,
         metrics: WeekWidgetLayoutMetrics,
         courseColors: Map<String, Int>
@@ -407,7 +413,9 @@ internal object WeekScheduleWidgetRenderer {
         val collectionBuilder = RemoteViews.RemoteCollectionItems.Builder()
             .setHasStableIds(true)
             .setViewTypeCount(1)
-        state.periods.take(12).forEachIndexed { position, period ->
+        val currentPeriod = weekWidgetCurrentPeriodIndex(state.periods, now)
+        val scrollPeriods = state.periods.take(12)
+        scrollPeriods.forEachIndexed { position, period ->
             val row = RemoteViews(context.packageName, R.layout.widget_week_scroll_row).apply {
                 setWidgetHeight(R.id.widget_week_scroll_row_root, rowHeightDp.roundToInt())
                 setImageViewBitmap(
@@ -418,11 +426,11 @@ internal object WeekScheduleWidgetRenderer {
                         rowHeightDp = rowHeightDp,
                         position = position,
                         weekdays = weekdays,
-                        visibleCourses = visibleCourses,
+                        groupsByDay = groupsByDay,
                         surface = surface,
                         metrics = metrics,
                         courseColors = courseColors,
-                        now = now
+                        currentPeriod = currentPeriod
                     )
                 )
                 setOnClickFillInIntent(R.id.widget_week_scroll_row_root, Intent())
@@ -433,7 +441,7 @@ internal object WeekScheduleWidgetRenderer {
         setPendingIntentTemplate(R.id.widget_week_period_list, openAppPendingIntent(context))
         setScrollPosition(
             R.id.widget_week_period_list,
-            weekWidgetInitialScrollPosition(state.periods.take(12), now, 5)
+            weekWidgetInitialScrollPosition(scrollPeriods, now, 5)
         )
     }
 
@@ -443,11 +451,11 @@ internal object WeekScheduleWidgetRenderer {
         rowHeightDp: Float,
         position: Int,
         weekdays: List<Int>,
-        visibleCourses: List<CourseEntity>,
+        groupsByDay: Map<Int, List<WeekConflictGroup>>,
         surface: ExpandedWidgetSurface,
         metrics: WeekWidgetLayoutMetrics,
         courseColors: Map<String, Int>,
-        now: LocalTime
+        currentPeriod: Int?
     ): Bitmap {
         val renderScale = 1.6f
         val bitmap = Bitmap.createBitmap(
@@ -457,9 +465,7 @@ internal object WeekScheduleWidgetRenderer {
         )
         val canvas = Canvas(bitmap)
         canvas.scale(renderScale, renderScale)
-        val periodIndexes = state.periods.map(PeriodEntity::periodIndex)
         val period = state.periods.getOrNull(position) ?: return bitmap
-        val currentPeriod = weekWidgetCurrentPeriodIndex(state.periods, now)
         val labelRect = RectF(0f, 0f, metrics.periodLabelWidthDp.toFloat(), rowHeightDp)
         val periodPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = if (period.periodIndex == currentPeriod) Color.WHITE else surface.secondary
@@ -492,10 +498,7 @@ internal object WeekScheduleWidgetRenderer {
         val columnWidthDp = ((rowWidthDp - gridLeftDp) / weekdays.size.toFloat())
             .coerceAtLeast(10f)
         weekdays.forEachIndexed { dayIndex, weekday ->
-            val groups = buildWeekConflictGroups(
-                visibleCourses.filter { it.weekday == weekday },
-                periodIndexes
-            )
+            val groups = groupsByDay.getValue(weekday)
             val dayLeftDp = gridLeftDp + dayIndex * columnWidthDp
             groups.forEach { group ->
                 val lanes = group.segments.size.coerceAtLeast(1)
@@ -608,7 +611,7 @@ internal object WeekScheduleWidgetRenderer {
         weekStart: LocalDate,
         today: LocalDate,
         weekdays: List<Int>,
-        visibleCourses: List<CourseEntity>,
+        groupsByDay: Map<Int, List<WeekConflictGroup>>,
         surface: ExpandedWidgetSurface,
         metrics: WeekWidgetLayoutMetrics,
         periodWindow: WeekWidgetPeriodWindow,
@@ -657,7 +660,6 @@ internal object WeekScheduleWidgetRenderer {
             .coerceAtLeast(10f)
         val rowHeightDp = ((timelineBottomDp - timelineTopDp) / periodWindow.count.toFloat())
             .coerceAtLeast(8f)
-        val periodIndexes = state.periods.map(PeriodEntity::periodIndex)
         weekdays.forEachIndexed { dayIndex, weekday ->
             val leftDp = gridLeftDp + dayIndex * columnWidthDp
             val pillHeightDp = minOf(20f, metrics.weekdayHeaderHeightDp * 0.57f)
@@ -688,10 +690,7 @@ internal object WeekScheduleWidgetRenderer {
         }
         if (!includeCourseSurfaces) return
         weekdays.forEachIndexed { dayIndex, weekday ->
-            val groups = buildWeekConflictGroups(
-                visibleCourses.filter { it.weekday == weekday },
-                periodIndexes
-            )
+            val groups = groupsByDay.getValue(weekday)
             val dayLeftDp = gridLeftDp + dayIndex * columnWidthDp
             groups.forEach { group ->
                 val lanes = group.segments.size.coerceAtLeast(1)
