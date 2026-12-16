@@ -32,6 +32,7 @@ class AiImportCheckpointHistoryTest {
         AiImportHistoryStore.clear(context)
     }
 
+    @Config(sdk = [28, 35])
     @Test fun successiveMilestonesUpdateOneHistoryRowAndReopenAllValidatedVersions() {
         val firstDraft = draft("第一阶段")
         val first = session.publishCheckpoint("persisted-task", firstDraft).getOrThrow()
@@ -40,6 +41,8 @@ class AiImportCheckpointHistoryTest {
         val secondDraft = draft("第二阶段")
         session.publishCheckpoint("persisted-task", secondDraft).getOrThrow()
         AiImportHistoryStore.updateMatching(context, firstDraft, secondDraft, session.progress.value!!)
+        val revised = AiImportHistoryStore.load(context).single()
+        assertEquals("第二阶段", AiImportHistoryStore.restore(revised, defaultConfig()).getOrThrow().courses.single().name)
         session.selectCheckpoint("persisted-task", first.id).getOrThrow()
         AiImportHistoryStore.updateMatching(context, secondDraft, firstDraft, session.progress.value!!)
         val restored = AiImportHistoryStore.load(context).single()
