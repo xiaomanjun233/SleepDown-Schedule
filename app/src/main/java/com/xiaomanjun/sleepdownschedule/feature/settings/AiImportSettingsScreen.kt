@@ -35,7 +35,6 @@ import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiModelOption
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
@@ -103,30 +102,9 @@ fun AiImportSettingsSection(
     var freeQuotaError by remember { mutableStateOf<String?>(null) }
     val chatGptAuth by ChatGptAuthManager.state.collectAsStateWithLifecycle()
     var chatGptSigningOut by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(AiImportSettingsStore.load(context)) }
-    var selectedProviderId by remember(saved.profile.id) { mutableStateOf(saved.profile.id) }
-    var customProviderName by remember(saved.profile.id) { mutableStateOf(saved.profile.displayName) }
-    var baseUrl by remember(saved.profile.baseUrl) { mutableStateOf(saved.profile.baseUrl) }
-    var model by remember(saved.profile.defaultModel) { mutableStateOf(saved.profile.defaultModel) }
-    var availableModelsText by remember(saved.profile.id) {
-        mutableStateOf(
-            saved.profile.availableModels
-                .ifEmpty { AiProviderPresets.modelOptions(saved.profile.id).map(AiModelOption::model) }
-                .joinToString("\n")
-        )
-    }
-    var responsesEnabled by remember(saved.profile.id) {
-        mutableStateOf(saved.profile.endpointStyle == AiEndpointStyle.RESPONSES)
-    }
-    var reasoningEffort by remember(saved.profile.id) { mutableStateOf(saved.profile.reasoningEffort) }
-    var apiKeyInput by remember(saved.apiKey) { mutableStateOf("") }
-    var structuredOutputMode by remember(saved.profile.structuredOutputMode) { mutableStateOf(saved.profile.structuredOutputMode) }
-    var inputMode by remember(saved.profile.inputMode) { mutableStateOf(saved.profile.inputMode) }
-    var supportsVision by remember(saved.profile.supportsVision) { mutableStateOf(saved.profile.supportsVision) }
-    var supportsFileUpload by remember(saved.profile.supportsFileUpload) { mutableStateOf(saved.profile.supportsFileUpload) }
-    var supportsPdfDirect by remember(saved.profile.supportsPdfDirect) { mutableStateOf(saved.profile.supportsPdfDirect) }
+    var selectedDraft by remember { mutableStateOf(AiProviderDraft(AiImportSettingsStore.load(context))) }
+    val draft = selectedDraft
     var message by remember { mutableStateOf<String?>(null) }
-    var testResult by remember { mutableStateOf<String?>(null) }
     var showDeleteProviderConfirm by remember { mutableStateOf(false) }
     var autoUploadEduAdapter by remember {
         mutableStateOf(AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context))
@@ -134,30 +112,18 @@ fun AiImportSettingsSection(
     var showDisableAutoUploadDialog by remember { mutableStateOf(false) }
     var showFreeAiRequiresUploadDialog by remember { mutableStateOf(false) }
     var providerListRevision by remember { mutableIntStateOf(0) }
-    var modelUsesCustomInput by remember(saved.profile.id) {
-        mutableStateOf(AiProviderPresets.modelOptions(saved.profile.id).none { it.model == saved.profile.defaultModel })
-    }
-    var customModelInput by remember(saved.profile.id) {
-        mutableStateOf(
-            saved.profile.defaultModel.takeIf { savedModel ->
-                AiProviderPresets.modelOptions(saved.profile.id).none { it.model == savedModel }
-            }.orEmpty()
-        )
-    }
     val presets = remember(providerListRevision) { AiImportSettingsStore.selectableProfiles(context) }
-    val selectedPreset = saved.profile.takeIf { it.id == selectedProviderId }
-        ?: presets.firstOrNull { it.id == selectedProviderId }
-        ?: AiProviderPresets.byId(selectedProviderId)
-    val isCustomProvider = AiProviderPresets.isCustomId(selectedProviderId)
-    val isManagedFreeProvider = AiProviderPresets.isManagedFreeId(selectedProviderId)
-    val isChatGptProvider = AiProviderPresets.isChatGptId(selectedProviderId)
-    val effectiveCustomProviderName = customProviderName.trim().ifBlank { selectedPreset.displayName }
+    val selectedPreset = draft.saved.profile
+    val isCustomProvider = AiProviderPresets.isCustomId(draft.selectedProviderId)
+    val isManagedFreeProvider = AiProviderPresets.isManagedFreeId(draft.selectedProviderId)
+    val isChatGptProvider = AiProviderPresets.isChatGptId(draft.selectedProviderId)
+    val effectiveCustomProviderName = draft.customProviderName.trim().ifBlank { selectedPreset.displayName }
     val customProviderDisplayName = effectiveCustomProviderName.ifBlank { "未命名自定义接口" }
     val pickerPresets = if (isCustomProvider) {
         val updatedPresets = presets.map { preset ->
-            if (preset.id == selectedProviderId) preset.copy(displayName = customProviderDisplayName) else preset
+            if (preset.id == draft.selectedProviderId) preset.copy(displayName = customProviderDisplayName) else preset
         }
-        if (updatedPresets.any { it.id == selectedProviderId }) {
+        if (updatedPresets.any { it.id == draft.selectedProviderId }) {
             updatedPresets
         } else {
             updatedPresets + selectedPreset.copy(displayName = customProviderDisplayName)
@@ -165,76 +131,72 @@ fun AiImportSettingsSection(
     } else {
         presets
     }
-    val aiDisabled = selectedProviderId == AiProviderPresets.none.id
-    var modelCatalogRevision by remember(selectedProviderId) { mutableIntStateOf(0) }
-    var refreshingModels by remember(selectedProviderId) { mutableStateOf(false) }
-    var modelCatalogMessage by remember(selectedProviderId) { mutableStateOf<String?>(null) }
-    val officialModelCatalog = remember(selectedProviderId, baseUrl, modelCatalogRevision) {
-        AiProviderModelCatalog.cached(context, selectedPreset.copy(baseUrl = baseUrl))
+    val aiDisabled = draft.selectedProviderId == AiProviderPresets.none.id
+    val officialModelCatalog = remember(draft.selectedProviderId, draft.baseUrl, draft.modelCatalogRevision) {
+        AiProviderModelCatalog.cached(context, selectedPreset.copy(baseUrl = draft.baseUrl))
     }
-    val selection = remember(selectedPreset, model, availableModelsText, supportsVision, officialModelCatalog) {
-        aiSettingsModelSelection(selectedPreset, model, availableModelsText, supportsVision, officialModelCatalog)
+    val selection = remember(selectedPreset, draft.model, draft.availableModelsText, draft.supportsVision, officialModelCatalog) {
+        aiSettingsModelSelection(selectedPreset, draft.model, draft.availableModelsText, draft.supportsVision, officialModelCatalog)
     }
     val modelProfile = selection.profile
     val configuredModelIds = modelProfile.availableModels
     val modelOptions = selection.options
-    val modelEditable = !isManagedFreeProvider && !isChatGptProvider && (modelOptions.isEmpty() || modelUsesCustomInput)
+    val modelEditable = !isManagedFreeProvider && !isChatGptProvider && (modelOptions.isEmpty() || draft.modelUsesCustomInput)
     val selectedModelOptionIndex = selection.index
     val onModelOptionSelected: (Int) -> Unit = { index ->
         if (index >= modelOptions.size) {
-            modelUsesCustomInput = true
-            model = customModelInput
+            draft.modelUsesCustomInput = true
+            draft.model = draft.customModelInput
         } else {
             val selectedOption = modelOptions[index.coerceIn(modelOptions.indices)]
             val nextModel = selectedOption.model
-            modelUsesCustomInput = false
-            model = nextModel
-            supportsVision = selectedOption.supportsImageInput
+            draft.modelUsesCustomInput = false
+            draft.model = nextModel
+            draft.supportsVision = selectedOption.supportsImageInput
         }
     }
-    val normalizedBaseUrl = normalizeAiBaseUrlForProvider(selectedProviderId, baseUrl)
+    val normalizedBaseUrl = normalizeAiBaseUrlForProvider(draft.selectedProviderId, draft.baseUrl)
     fun refreshOfficialModels() {
-        if (refreshingModels) return
+        if (draft.refreshingModels) return
         val requestProfile = modelProfile.copy(baseUrl = normalizedBaseUrl)
         if (AiProviderModelCatalog.endpoint(requestProfile) == null) return
-        val requestSettings = AiImportSettings(requestProfile, apiKeyInput.ifBlank { saved.apiKey })
+        val requestSettings = AiImportSettings(requestProfile, draft.effectiveKey)
         if (requestSettings.apiKey.isBlank()) {
-            modelCatalogMessage = "填写 API Key 后可从官方刷新模型"
+            draft.modelCatalogMessage = "填写 API Key 后可从官方刷新模型"
             return
         }
-        refreshingModels = true
+        draft.refreshingModels = true
         scope.launch {
             try {
                 val catalog = AiProviderModelCatalog.refresh(context, requestSettings)
-                if (selectedProviderId == requestProfile.id &&
-                    normalizeAiBaseUrlForProvider(selectedProviderId, baseUrl) == requestProfile.baseUrl) {
+                if (normalizeAiBaseUrlForProvider(draft.selectedProviderId, draft.baseUrl) == requestProfile.baseUrl) {
                     val presetDefaultIds = AiProviderPresets.modelOptions(requestProfile.id).mapTo(mutableSetOf()) { it.model.lowercase() }
                     val customIds = configuredModelIds.filterNot { it.lowercase() in presetDefaultIds }
-                    availableModelsText = (catalog.map { it.model } + customIds)
+                    draft.availableModelsText = (catalog.map { it.model } + customIds)
                         .distinctBy(String::lowercase)
                         .joinToString("\n")
-                    modelCatalogRevision++
-                    catalog.firstOrNull { it.model == model.trim() }?.let { supportsVision = it.supportsImageInput }
-                    modelCatalogMessage = "已从官方获取 ${catalog.size} 个模型"
+                    draft.modelCatalogRevision++
+                    catalog.firstOrNull { it.model == draft.model.trim() }?.let { draft.supportsVision = it.supportsImageInput }
+                    draft.modelCatalogMessage = "已从官方获取 ${catalog.size} 个模型"
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                if (selectedProviderId == requestProfile.id) modelCatalogMessage = error.message ?: "模型列表刷新失败，已保留原列表"
+                draft.modelCatalogMessage = error.message ?: "模型列表刷新失败，已保留原列表"
             } finally {
-                if (selectedProviderId == requestProfile.id) refreshingModels = false
+                draft.refreshingModels = false
             }
         }
     }
-    val usesOpenAICompatibleSite = selectedProviderId == AiProviderPresets.openAI.id &&
+    val usesOpenAICompatibleSite = draft.selectedProviderId == AiProviderPresets.openAI.id &&
         !normalizedBaseUrl.equals("https://api.openai.com/v1", ignoreCase = true)
     val modelSupportsResponses = selection.supportsResponses
     val reasoningOptions = selection.reasoningOptions
-    val effectiveReasoningEffort = reasoningEffort.takeIf { it in reasoningOptions }
+    val effectiveReasoningEffort = draft.reasoningEffort.takeIf { it in reasoningOptions }
         ?: AiReasoningEffort.MEDIUM.takeIf { isChatGptProvider }
         ?: reasoningOptions.firstOrNull()
         ?: selectedPreset.reasoningEffort
-    val endpointStyle = if (responsesEnabled && modelSupportsResponses) {
+    val endpointStyle = if (draft.responsesEnabled && modelSupportsResponses) {
         AiEndpointStyle.RESPONSES
     } else AiEndpointStyle.CHAT_COMPLETIONS
     val selectedModelSupportsVision = selection.supportsVision
@@ -242,22 +204,22 @@ fun AiImportSettingsSection(
         modelCatalog = officialModelCatalog,
         displayName = if (isCustomProvider) effectiveCustomProviderName else selectedPreset.displayName,
         baseUrl = normalizedBaseUrl,
-        defaultModel = model.trim(),
+        defaultModel = draft.model.trim(),
         providerType = selectedPreset.providerType,
         capabilities = selectedPreset.capabilities.copy(
             supportsImageInput = selectedModelSupportsVision,
-            supportsPdfFileInput = supportsPdfDirect && !usesOpenAICompatibleSite,
-            supportsFileUpload = supportsFileUpload,
-            supportsJsonSchema = structuredOutputMode == StructuredOutputMode.JSON_SCHEMA,
-            supportsJsonMode = structuredOutputMode != StructuredOutputMode.PROMPT_ONLY,
+            supportsPdfFileInput = draft.supportsPdfDirect && !usesOpenAICompatibleSite,
+            supportsFileUpload = draft.supportsFileUpload,
+            supportsJsonSchema = draft.structuredOutputMode == StructuredOutputMode.JSON_SCHEMA,
+            supportsJsonMode = draft.structuredOutputMode != StructuredOutputMode.PROMPT_ONLY,
             supportsResponses = selectedPreset.capabilities.supportsResponses
         ),
         endpointStyle = endpointStyle,
-        structuredOutputMode = structuredOutputMode,
-        inputMode = inputMode,
+        structuredOutputMode = draft.structuredOutputMode,
+        inputMode = draft.inputMode,
         supportsVision = selectedModelSupportsVision,
-        supportsFileUpload = supportsFileUpload,
-        supportsPdfDirect = supportsPdfDirect && !usesOpenAICompatibleSite,
+        supportsFileUpload = draft.supportsFileUpload,
+        supportsPdfDirect = draft.supportsPdfDirect && !usesOpenAICompatibleSite,
         availableModels = configuredModelIds,
         reasoningEffort = effectiveReasoningEffort
     )
@@ -267,37 +229,16 @@ fun AiImportSettingsSection(
         else -> editableProfile
     }
     fun hasCustomProviderDraft(apiKey: String): Boolean = customProviderDraftHasContent(
-        name = customProviderName,
-        baseUrl = baseUrl,
-        model = model.takeUnless {
-            customProviderName.isBlank() && baseUrl.isBlank() && apiKey.isBlank() &&
+        name = draft.customProviderName,
+        baseUrl = draft.baseUrl,
+        model = draft.model.takeUnless {
+            draft.customProviderName.isBlank() && draft.baseUrl.isBlank() && apiKey.isBlank() &&
                 configuredModelIds == AiProviderPresets.codexCompatibleModelIds
         }.orEmpty(),
         apiKey = apiKey
     )
     fun applyProvider(settings: AiImportSettings, newCustomProvider: Boolean = false) {
-        saved = settings
-        val provider = settings.profile
-        val options = AiProviderPresets.modelOptions(provider.id)
-        val usesPreset = !newCustomProvider && options.any { it.model == provider.defaultModel }
-        selectedProviderId = provider.id
-        customProviderName = if (newCustomProvider) "" else provider.displayName
-        baseUrl = if (newCustomProvider) "" else provider.baseUrl
-        model = provider.defaultModel
-        availableModelsText = provider.availableModels
-            .ifEmpty { if (newCustomProvider) emptyList() else options.map(AiModelOption::model) }
-            .joinToString("\n")
-        responsesEnabled = !newCustomProvider && provider.endpointStyle == AiEndpointStyle.RESPONSES
-        reasoningEffort = provider.reasoningEffort
-        apiKeyInput = ""
-        structuredOutputMode = provider.structuredOutputMode
-        inputMode = provider.inputMode
-        supportsVision = provider.supportsVision
-        supportsFileUpload = provider.supportsFileUpload
-        supportsPdfDirect = provider.supportsPdfDirect
-        testResult = null
-        modelUsesCustomInput = !usesPreset
-        customModelInput = if (usesPreset) "" else provider.defaultModel
+        selectedDraft = AiProviderDraft(settings, newCustomProvider)
     }
 
     fun reload() {
@@ -338,7 +279,7 @@ fun AiImportSettingsSection(
         if (isManagedFreeProvider) reload()
     }
     fun saveOutgoingDraft() {
-        val outgoingKey = apiKeyInput.ifBlank { saved.apiKey }
+        val outgoingKey = draft.effectiveKey
         if (!isCustomProvider || hasCustomProviderDraft(outgoingKey)) {
             AiImportSettingsStore.saveProvider(context, AiImportSettings(profile, outgoingKey))
         }
@@ -361,7 +302,7 @@ fun AiImportSettingsSection(
         message = "填写接口名称或连接信息后才会加入列表"
     }
     fun save(showMessage: Boolean = true): Boolean {
-        val nextKey = apiKeyInput.ifBlank { saved.apiKey }
+        val nextKey = draft.effectiveKey
         if (!aiDisabled && !isChatGptProvider && (profile.baseUrl.isBlank() || profile.defaultModel.isBlank())) {
             message = "请先填写接口地址和模型名称"
             return false
@@ -374,7 +315,7 @@ fun AiImportSettingsSection(
         return true
     }
     fun persistForExit() {
-        val nextKey = apiKeyInput.ifBlank { saved.apiKey }
+        val nextKey = draft.effectiveKey
         if (
             isCustomProvider &&
             !hasCustomProviderDraft(nextKey)
@@ -424,7 +365,7 @@ fun AiImportSettingsSection(
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
         AiProviderPickerRow(
             presets = pickerPresets,
-            selectedProviderId = selectedProviderId,
+            selectedProviderId = draft.selectedProviderId,
             backdrop = backdrop,
             config = state.config,
             onSelected = { selectProvider(it) },
@@ -467,22 +408,22 @@ fun AiImportSettingsSection(
                 ChatGptSettingsPanel(
                     config = state.config,
                     backdrop = backdrop,
-                    selectedModel = model,
+                    selectedModel = draft.model,
                     reasoningEffort = effectiveReasoningEffort,
                     signingOut = chatGptSigningOut,
                     onReasoningChanged = { selected ->
-                        reasoningEffort = selected
+                        draft.reasoningEffort = selected
                         AiImportSettingsStore.save(context, AiImportSettings(profile.copy(reasoningEffort = selected), ""))
                     },
                     onBeforeLogin = {
                         AiImportSettingsStore.save(context, AiImportSettings(profile, ""))
                     },
                     onModelsChanged = { models, selected ->
-                        availableModelsText = models.joinToString("\n") { it.slug }
-                        model = selected.slug
-                        supportsVision = selected.supportsImages != false
-                        reasoningEffort = chatGptReasoningEffort(selected.slug, reasoningEffort)
-                        modelUsesCustomInput = false
+                        draft.availableModelsText = models.joinToString("\n") { it.slug }
+                        draft.model = selected.slug
+                        draft.supportsVision = selected.supportsImages != false
+                        draft.reasoningEffort = chatGptReasoningEffort(selected.slug, draft.reasoningEffort)
+                        draft.modelUsesCustomInput = false
                         // Other AI entry points must see the selected model immediately.
                         AiImportSettingsStore.save(context, AiImportSettings(
                             AiProviderPresets.normalizeChatGptProfile(profile.copy(
@@ -562,7 +503,7 @@ fun AiImportSettingsSection(
                 maxHeight = 300.dp,
                 onExpandedChange = {},
                 onSelectedIndexChange = { index ->
-                    reasoningEffort = reasoningOptions[index.coerceIn(reasoningOptions.indices)]
+                    draft.reasoningEffort = reasoningOptions[index.coerceIn(reasoningOptions.indices)]
                 }
             )
             }
@@ -576,35 +517,35 @@ fun AiImportSettingsSection(
         if (isCustomProvider) {
             SettingsTextFieldRow(
                 title = "接口名称",
-                value = customProviderName,
-                onValueChange = { customProviderName = it },
+                value = draft.customProviderName,
+                onValueChange = { draft.customProviderName = it },
                 placeholder = "自定义接口"
             )
             SettingsDivider()
             AiCompatibleModelsEditor(
                 config = state.config,
-                value = availableModelsText,
+                value = draft.availableModelsText,
                 onValueChange = { next ->
-                    availableModelsText = next
+                    draft.availableModelsText = next
                     val ids = parseAiModelIdList(next, "")
-                    if (ids.isNotEmpty() && ids.none { it.equals(model, ignoreCase = true) }) {
-                        model = ids.first()
-                        modelUsesCustomInput = false
+                    if (ids.isNotEmpty() && ids.none { it.equals(draft.model, ignoreCase = true) }) {
+                        draft.model = ids.first()
+                        draft.modelUsesCustomInput = false
                     }
                 }
             )
             SettingsDivider()
         }
-        SettingsTextFieldRow("接口地址", baseUrl, { baseUrl = it }, KeyboardType.Uri)
+        SettingsTextFieldRow("接口地址", draft.baseUrl, { draft.baseUrl = it }, KeyboardType.Uri)
         SettingsDivider()
         SettingsTextFieldRow(
             "模型",
-            model,
+            draft.model,
             {
                 if (modelEditable) {
-                    model = it
-                    customModelInput = it
-                    modelUsesCustomInput = true
+                    draft.model = it
+                    draft.customModelInput = it
+                    draft.modelUsesCustomInput = true
                 }
             },
             enabled = modelEditable
@@ -629,17 +570,17 @@ fun AiImportSettingsSection(
         if (AiProviderModelCatalog.endpoint(modelProfile.copy(baseUrl = normalizedBaseUrl)) != null) {
             SettingsActionRow(
                 title = "官方模型列表",
-                subtitle = if (refreshingModels) "正在获取…" else modelCatalogMessage,
+                subtitle = if (draft.refreshingModels) "正在获取…" else draft.modelCatalogMessage,
                 buttonText = "刷新", iconRes = R.drawable.ic_refresh, backdrop = backdrop,
-                enabled = !refreshingModels,
+                enabled = !draft.refreshingModels,
                 onClick = ::refreshOfficialModels,
             )
             SettingsDivider()
         }
         SettingsTextFieldRow(
-            title = if (saved.apiKey.isBlank()) "API Key" else "API Key（已保存）",
-            value = apiKeyInput,
-            onValueChange = { apiKeyInput = it },
+            title = if (draft.saved.apiKey.isBlank()) "API Key" else "API Key（已保存）",
+            value = draft.apiKeyInput,
+            onValueChange = { draft.apiKeyInput = it },
             // Password mode can trigger an OEM secure keyboard and block paste/password-manager
             // affordances. Keep the key local and encrypted, but use the normal ASCII editor.
             keyboardType = KeyboardType.Ascii,
@@ -658,12 +599,12 @@ fun AiImportSettingsSection(
             } else {
                 "当前模型不支持 Responses 接口，将使用常规对话接口"
             },
-            checked = responsesEnabled && modelSupportsResponses,
+            checked = draft.responsesEnabled && modelSupportsResponses,
             backdrop = backdrop,
             enabled = modelSupportsResponses,
-            onCheckedChange = { responsesEnabled = it }
+            onCheckedChange = { draft.responsesEnabled = it }
         )
-        if (responsesEnabled && modelSupportsResponses) {
+        if (draft.responsesEnabled && modelSupportsResponses) {
             SettingsDivider()
             SleepDownLiquidDropdownPreference(
                 items = reasoningOptions.map(AiReasoningEffort::label),
@@ -676,7 +617,7 @@ fun AiImportSettingsSection(
                 maxHeight = 300.dp,
                 onExpandedChange = {},
                 onSelectedIndexChange = { index ->
-                    reasoningEffort = reasoningOptions[index.coerceIn(reasoningOptions.indices)]
+                    draft.reasoningEffort = reasoningOptions[index.coerceIn(reasoningOptions.indices)]
                 }
             )
         }
@@ -685,11 +626,11 @@ fun AiImportSettingsSection(
             SettingsToggleRow(
                 title = "文件上传",
                 subtitle = "允许在对话与导入时向该接口发送图片",
-                checked = supportsFileUpload,
+                checked = draft.supportsFileUpload,
                 backdrop = backdrop,
                 onCheckedChange = {
-                    supportsFileUpload = it
-                    supportsVision = it
+                    draft.supportsFileUpload = it
+                    draft.supportsVision = it
                 }
             )
         }
@@ -701,7 +642,7 @@ fun AiImportSettingsSection(
         )
         SleepDownLiquidDropdownPreference(
             items = listOf("Schema", "JSON", "Prompt"),
-            selectedIndex = outputModes.indexOf(structuredOutputMode).coerceAtLeast(0),
+            selectedIndex = outputModes.indexOf(draft.structuredOutputMode).coerceAtLeast(0),
             title = "结构化输出",
             backdrop = backdrop,
             config = state.config,
@@ -710,7 +651,7 @@ fun AiImportSettingsSection(
             maxHeight = 260.dp,
             onExpandedChange = {},
             onSelectedIndexChange = { index ->
-                structuredOutputMode = outputModes[index.coerceIn(outputModes.indices)]
+                draft.structuredOutputMode = outputModes[index.coerceIn(outputModes.indices)]
             }
         )
                 }
@@ -721,22 +662,21 @@ fun AiImportSettingsSection(
         item(key = "ai-testing") {
             GlassPreferenceSection("测试与管理") {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
-        var testing by remember { mutableStateOf(false) }
         SettingsActionRow(
             title = "连接测试",
-            subtitle = testResult,
+            subtitle = draft.testResult,
             buttonText = "测试", iconRes = R.drawable.ic_check, backdrop = backdrop,
-            enabled = !testing,
+            enabled = !draft.testing,
             onClick = {
-                val nextKey = apiKeyInput.ifBlank { saved.apiKey }
-                testing = true
-                testResult = "正在测试连接…"
+                val nextKey = draft.effectiveKey
+                draft.testing = true
+                draft.testResult = "正在测试连接…"
                 scope.launch {
                     try {
                         testAiProviderConnection(AiImportSettings(profile, nextKey))
-                            .onSuccess { testResult = it }
-                            .onFailure { testResult = it.message ?: "连接测试失败" }
-                    } finally { testing = false }
+                            .onSuccess { draft.testResult = it }
+                            .onFailure { draft.testResult = it.message ?: "连接测试失败" }
+                    } finally { draft.testing = false }
                 }
             },
         )
@@ -746,9 +686,9 @@ fun AiImportSettingsSection(
                 title = "清除 API Key", subtitle = null, buttonText = "清除",
                 iconRes = R.drawable.ic_delete_history, backdrop = backdrop, destructive = true,
                 onClick = {
-                    AiImportSettingsStore.clearApiKey(context, selectedProviderId)
-                    saved = AiImportSettings(profile, "")
-                    apiKeyInput = ""
+                    AiImportSettingsStore.clearApiKey(context, draft.selectedProviderId)
+                    draft.saved = AiImportSettings(profile, "")
+                    draft.apiKeyInput = ""
                     message = "API Key 已清除"
                 },
             )
@@ -810,7 +750,7 @@ fun AiImportSettingsSection(
                 },
                 LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive) {
                     val deletedName = effectiveCustomProviderName
-                    AiImportSettingsStore.deleteCustomProvider(context, selectedProviderId)
+                    AiImportSettingsStore.deleteCustomProvider(context, draft.selectedProviderId)
                     providerListRevision++
                     showDeleteProviderConfirm = false
                     reload()
@@ -834,7 +774,7 @@ fun AiImportSettingsSection(
                     showDisableAutoUploadDialog = false
                     AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, false)
                     autoUploadEduAdapter = false
-                    if (AiProviderPresets.isManagedFreeId(selectedProviderId)) {
+                    if (AiProviderPresets.isManagedFreeId(draft.selectedProviderId)) {
                         reload()
                     }
                     message = "已关闭自动共享学校导课适配，当前无法使用每日免费 AI"
