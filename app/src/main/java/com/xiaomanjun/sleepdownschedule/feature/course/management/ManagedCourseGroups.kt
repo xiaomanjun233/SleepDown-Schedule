@@ -12,22 +12,17 @@ internal data class ManagedCourseGroup(
     val key: String,
     val courses: List<CourseEntity>
 ) {
-    val representative: CourseEntity get() = courses.minBy(CourseEntity::id)
+    val representative: CourseEntity = courses.minBy(CourseEntity::id)
 }
+
+private val arrangementOrder = compareBy<CourseEntity> { it.weekday }
+    .thenBy { it.customTimeRangeOrNull()?.first }
+    .thenBy { it.periods.minOrNull() ?: Int.MAX_VALUE }
+    .thenBy { it.id }
 
 internal fun buildManagedCourseGroups(courses: List<CourseEntity>): List<ManagedCourseGroup> = courses
     .groupBy(::courseCardColorKey)
-    .map { (key, entries) ->
-        ManagedCourseGroup(
-            key = key,
-            courses = entries.sortedWith(
-                compareBy<CourseEntity> { it.weekday }
-                    .thenBy { it.customTimeRangeOrNull()?.first }
-                    .thenBy { it.periods.minOrNull() ?: Int.MAX_VALUE }
-                    .thenBy { it.id }
-            )
-        )
-    }
+    .map { (key, entries) -> ManagedCourseGroup(key, entries.sortedWith(arrangementOrder)) }
     .sortedWith(
         compareBy<ManagedCourseGroup> { it.representative.customColorArgb ?: Long.MAX_VALUE }
             .thenBy { it.key }
@@ -39,7 +34,8 @@ internal fun managedCourseGroupForCourseId(
 ): ManagedCourseGroup? {
     val selected = courses.firstOrNull { it.id == courseId } ?: return null
     val key = courseCardColorKey(selected)
-    return buildManagedCourseGroups(courses).firstOrNull { it.key == key }
+    val entries = courses.filter { courseCardColorKey(it) == key }
+    return ManagedCourseGroup(key, entries.sortedWith(arrangementOrder))
 }
 
 internal data class ManagedCourseDaySummary(val weekday: Int, val times: List<String>)
