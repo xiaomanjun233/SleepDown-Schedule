@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentHarness
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentGenerating
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentThinking
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
@@ -40,7 +42,7 @@ internal class AgentDecisionLoop(
             outputRetry = false
             onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "已收到补充要求", phase = AgentItemPhase.DONE))
         }
-        onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "正在处理", phase = AgentItemPhase.WORKING))
+        onStatus(AgentThinking)
     }
 
     fun answer(content: String, feedback: (String) -> Unit): AgentHarness.Next<String> {
@@ -70,7 +72,7 @@ internal class AgentDecisionLoop(
         harness.ensureActive()
         require(calls.isNotEmpty() && calls.size <= 256) { "本轮工具调用数量异常" }
         importAgentProgressDetails(commentary).forEach { text ->
-            onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "准备下一步", text, AgentItemPhase.COMMENT))
+            onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "中途报告", text, AgentItemPhase.COMMENT))
         }
         var newEvidence = false
         val results = calls.map { call ->
@@ -120,7 +122,7 @@ internal class AgentDecisionLoop(
         repair: (instruction: String, problem: AgentPlanValidationException?) -> String
     ): String {
         harness.ensureActive()
-        onStatus(AgentRunStatus(AgentRunStatusIcon.THINKING, "整理结果", phase = AgentItemPhase.WORKING))
+        onStatus(AgentGenerating)
         telemetry.finalAnswerStarted()
         val finalStage = if (importWorkspace) {
             "根据已通过本地校验的导入阶段总结结果；尚未保存到课表。不要输出工具协议或未执行的新计划。"

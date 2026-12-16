@@ -24,16 +24,18 @@ internal fun reportAgentImportStatus(interaction: AiImportInteraction?, status: 
     when (status.phase) {
         AgentItemPhase.STOPPED -> return
         AgentItemPhase.RUNNING, AgentItemPhase.WORKING -> {
-            interaction.publishActivity(status.text)
+            interaction.publishActivity(if (status.phase == AgentItemPhase.RUNNING) "工具调用 · ${status.text}" else status.text)
             return
         }
+        AgentItemPhase.COMMENT -> Unit
         AgentItemPhase.FAILED -> interaction.reportExecutionStep("${status.text} · 未完成")
         AgentItemPhase.RETRIEVED -> interaction.reportExecutionStep("${status.text} · 已复用")
         else -> if (status.text !in setOf("正在思考", "准备下一步")) interaction.reportExecutionStep(status.text)
     }
     // Only this status carries the provider's assistant prose; other detail fields can be
     // local metadata (for example the fallback profile's model name).
-    val details = if (status.text == "准备下一步") importAgentProgressDetails(status.detail) else emptyList()
+    val details = if (status.phase == AgentItemPhase.COMMENT || status.text == "准备下一步")
+        importAgentProgressDetails(status.detail) else emptyList()
     if (details.isNotEmpty()) details.forEach { detail ->
         interaction.publishActivity(detail, AiImportActivitySource.MODEL_PROGRESS)
     }

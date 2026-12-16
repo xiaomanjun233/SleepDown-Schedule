@@ -22,6 +22,21 @@ class AgentDecisionLoopTest {
         false, emptySet(), { steering }, { if (it == "invalid") "please repair" else null },
         statuses::add, output::add)
 
+    @Test fun realToolRoundsExposePublicReportsAndResumeThinkingBeforeGenerating() {
+        loop.beginStep(false)
+        loop.tools(listOf(AgentToolCall("settings", AgentToolName.GET_SETTINGS)), "") {}
+        loop.beginStep(false)
+        loop.tools(listOf(AgentToolCall("overview", AgentToolName.GET_CURRENT_OVERVIEW)), "已核对设置，接下来查看当天的课程。") {}
+        loop.finish({}, { _, emit -> emit("核对完成"); "核对完成" }) { _, _ -> error("unexpected repair") }
+        assertEquals(listOf("正在思考", "正在思考", "正在生成结果"),
+            statuses.filter { it.phase == AgentItemPhase.WORKING }.map { it.text })
+        assertEquals(listOf(AgentItemPhase.WORKING, AgentItemPhase.RUNNING, AgentItemPhase.DONE,
+            AgentItemPhase.WORKING, AgentItemPhase.COMMENT, AgentItemPhase.RUNNING, AgentItemPhase.DONE,
+            AgentItemPhase.WORKING), statuses.map { it.phase })
+        assertEquals("已核对设置，接下来查看当天的课程。", statuses.single { it.phase == AgentItemPhase.COMMENT }.detail)
+        assertFalse(statuses.toString().contains("private result"))
+    }
+
     @Test fun newInstructionsInvalidateEvenIdenticalProposals() {
         val proposal = AgentToolCall("a", AgentToolName.PROPOSE_ACTIONS)
         steering = true

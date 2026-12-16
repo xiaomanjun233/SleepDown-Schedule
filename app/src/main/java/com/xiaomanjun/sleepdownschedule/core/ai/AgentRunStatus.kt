@@ -15,7 +15,10 @@ data class AgentRunStatus(
 @Serializable
 enum class AgentItemPhase { LEGACY, WORKING, COMMENT, RUNNING, DONE, RETRIEVED, FAILED, PREVIEW, STOPPED }
 
-/** The transport ticker is transient. A tool's terminal event replaces its own running row. */
+internal val AgentThinking = AgentRunStatus(AgentRunStatusIcon.THINKING, "正在思考", phase = AgentItemPhase.WORKING)
+internal val AgentGenerating = AgentRunStatus(AgentRunStatusIcon.THINKING, "正在生成结果", phase = AgentItemPhase.WORKING)
+
+/** A working phase is transient. A tool's terminal event replaces its own running row. */
 internal fun List<AgentRunStatus>.withAgentStatus(next: AgentRunStatus): List<AgentRunStatus> {
     val last = lastOrNull() ?: return listOf(next)
     if (last == next && next.phase != AgentItemPhase.RUNNING) return this

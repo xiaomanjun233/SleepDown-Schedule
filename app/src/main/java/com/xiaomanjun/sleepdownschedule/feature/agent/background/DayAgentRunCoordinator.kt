@@ -9,7 +9,7 @@ import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.ai.isFreeAiQuotaExceeded
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentFacts
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
-import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentGenerating
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.settledAgentTrace
@@ -184,15 +184,7 @@ internal object DayAgentRunCoordinator {
             }
         }
         fun record(status: AgentRunStatus) = update { it.copy(statuses = it.statuses.withAgentStatus(status)) }
-        interaction.onTransportPhase = phase@{ phase ->
-            val label = when (phase) {
-                AiImportHttpPhase.BODY_WRITE_START -> if (input.allImages.isEmpty()) "正在发送请求" else "正在上传图片"
-                AiImportHttpPhase.BODY_WRITE_END -> "等待模型响应"
-                AiImportHttpPhase.FIRST_EVENT, AiImportHttpPhase.BODY_READ_START -> "正在接收回复"
-                else -> return@phase
-            }
-            record(AgentRunStatus(AgentRunStatusIcon.THINKING, label, phase = AgentItemPhase.WORKING))
-        }
+        // A request can yield more tool calls. Only actual answer output starts the final phase.
         val buffer = StringBuilder()
         var lastPublish = 0L
         DayAgentRepository(context).sendMessage(
@@ -204,7 +196,11 @@ internal object DayAgentRunCoordinator {
                     val now = android.os.SystemClock.uptimeMillis()
                     if (now - lastPublish < 48L) state else {
                         lastPublish = now
-                        state.copy(streamingText = buffer.toString())
+                        state.copy(
+                            streamingText = buffer.toString(),
+                            statuses = if (state.streamingText.isEmpty()) state.statuses.withAgentStatus(AgentGenerating)
+                                else state.statuses
+                        )
                     }
                 }
             },
