@@ -1,6 +1,6 @@
 # AI 文件导入与服务能力
 
-运行框架与工作记录见[AI 运行框架](AGENT_HARNESS.md)。
+运行框架与工作记录见[AI 运行框架](AGENT_HARNESS.md)。共享模型、文件处理、请求传输和账号配置在 [feature/ai](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/ai/)。导入调度与草稿修改的职责见[跨功能流程](../architecture/PROJECT_STRUCTURE.md#其他跨功能流程)。
 
 ## 统一处理顺序
 

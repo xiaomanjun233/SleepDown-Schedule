@@ -66,7 +66,7 @@ app ──装配──> feature ──> domain/model
 - Home、周视图、Morph 与玻璃代码拆分时保持函数体、Modifier 顺序、几何和时间参数不变。
 - 每批变更使用独立回退点，并执行与风险相称的最小充分验证。
 
-## 当前落地结构（2026-12-15 核对）
+## 当前落地结构（2026-12-16 核对）
 
 ```text
 com/xiaomanjun/sleepdownschedule/
@@ -102,6 +102,7 @@ com/xiaomanjun/sleepdownschedule/
 │   ├── course/                      # 课程、冲突计算与片段合并计划
 │   ├── reminder/                    # 实时提醒载荷
 │   └── schedule/                    # 学期、周次、节次、时间规则
+│       ├── ScheduleDisplayCourses.kt # 日周视图与周组件的课程选择和作息投影
 │       └── CourseLessonPlan.kt      # 逐节时长、课间与开始时间覆盖的校验和生成
 ├── core/
 │   ├── {ai,analytics,identity,legal,lifecycle,performance,remoteconfig,wallpaper,web}/
@@ -131,10 +132,14 @@ com/xiaomanjun/sleepdownschedule/
 │   │   ├── autorefresh/             # 教务刷新与差异核对
 │   │   ├── manager/                 # 管理页面与静态周预览
 │   │   └── picker/                  # 选择器状态、覆盖层和快速设置
-│   ├── importing/                   # 导入、预览、文件处理和 AI 任务
+│   ├── ai/                          # 导入与今日助手共享的 AI 能力
+│   │   ├── {model,provider,ui}/    # 模型、配置、密钥和选择器
+│   │   └── {files,transport,chatgpt}/ # 文件、传输、账号授权与会话
+│   ├── draftrevision/               # 在用户确认前修改导入草稿
+│   ├── importing/                   # 导入、预览、校验和 AI 任务
 │   │   ├── web/                    # 教务 WebView、网址策略、网络记录与兼容处理
 │   │   ├── shiguang/               # 拾光仓库、脚本执行与桥接
-│   │   ├── chatgpt/                # 授权与会话
+│   │   ├── chatgpt/                # 保留已注册的 Android 登录服务入口
 │   │   └── {history,progress}/     # 历史记录与进度页面
 │   ├── conversation/                # 助理与 AI 导入共用的对话呈现
 │   ├── agent/                       # 助手呈现、卡片、对话、输入、消息
@@ -169,6 +174,8 @@ com/xiaomanjun/sleepdownschedule/
 | 场景 | 负责的入口 | 需要保持的约束 |
 | --- | --- | --- |
 | 读取课表 | `ScheduleRepository` 委托 `ScheduleQueries` | 首页订阅当前课表，多课表页按需订阅全部课表。通知和组件使用事务快照，指定 ID 的读取不能回退到其他课表。 |
+| 日周课表与周组件 | [ScheduleDisplayCourses](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/schedule/ScheduleDisplayCourses.kt)、[DayScheduleList](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/day/DayScheduleList.kt) | 补课从原教学周取课，按显示日期的作息计算。停课在首页保留灰色卡片，周组件过滤停课。单日和双日共用列表，按实际显示日期判断下课。 |
+| 课表设置与助手写入 | `ScheduleProfileTransactions`、`ScheduleSettingsTransactions`、`AgentPlanTransactions` | 档案、设置与助手操作分别持有事务。依赖当前课表的写入在同一事务内核对目标，单独指定课表的保存仍使用明确的 ID。 |
 | 编辑课程与作息 | `CourseTransactions`、`PeriodSchemeTransactions`、`ScheduleConfigMapping` | 课程及节次映射随作息变更在事务内完成。配置映射与数据库操作分离，显示用的时间投影不能直接覆盖原始课程。 |
 | 导入和教务刷新 | `ScheduleImportTransactions`、`domain/schedule/ScheduleRefreshReview.kt` | 手动覆盖在事务内核对目标。教务刷新只应用已核对的差异，写入前按现有作息校验新课和变更课程。保留原记录的课程不重新写入，提交凭据随课表一起保存。 |
 | 切换课表 | `app/ui/home/schedule/HomeSchedulePicker`、`feature/schedule/picker/SchedulePickerState` | 首页记录预览帧，选择器维护当前会话，翻页只改变预览。应用时才切换实际课表，取消时回到已应用课表。 |
@@ -177,6 +184,9 @@ com/xiaomanjun/sleepdownschedule/
 
 ## 其他跨功能流程
 
+- `feature/agent` 和 `feature/importing` 都可以使用 `feature/ai`，两者不能相互引用。应用层装配 `AiDraftReviser`，通过 `feature/draftrevision` 修改尚未确认的草稿。配置由 `AiProfilePreferences` 读写，备份映射与本机密钥加密分别归 `AiProviderBackup` 和 `AiApiKeyCipher`。
+- [AiImportTaskManager](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportTaskManager.kt) 负责发起、暂停、恢复和撤回。`AiImportRuns` 管理待启动任务、运行协程和消息队列。`AiImportWorkflow` 负责识别、有限修复和逐轮修改。`AiImportProgressReporter` 负责进度回调和通知。工作区的阶段选择与任务归属由 `AiEduImportProgressSession` 校验。
+- 今日助手的 `AgentActionParser` 读取操作草稿，`AgentActionValidation` 按课程和设置规则校验。向用户报告错误时使用原始操作序号。
 - `HomeImportHandoffState` 持有导入交接数据。首页负责关闭入口与揭示动画。课表管理、调休及教务登录的 Activity 通过 `ScheduleScreenViewModel` 与首页复用 `ScheduleActions`，保留各自的生命周期。
 - `feature/importing/web/EduWebUrls.kt` 管理教务网址规范化、来源匹配和登录地址判断。登录历史仍由 `EduLoginHistoryStore` 存储。后台抓取、待核对内容与确认流程归 `feature/schedule/autorefresh`。
 - `domain/agent/AgentPlanPreparation` 准备修改片段，Repository 在事务内校验和写入。`AgentSettingPlanExecutor` 处理确认后的偏好、回读和撤销。详见[助理运行链路](DAY_AGENT_RUNTIME.md)。
@@ -226,7 +236,7 @@ com/xiaomanjun/sleepdownschedule/
 | --- | --- |
 | `app/ui/ScheduleAppUi.kt` | 应用级 Compose 装配、共享状态与跨功能回调。首页绘制与弹层见上表。启动提示和调休回调归 `HomeLaunchPrompts`。课程编辑确认归 `HomeCourseEditConfirmation`，课表预览与切换归 `HomeSchedulePicker`。 |
 | `app/ui/home/navigation/HomePaneNavigation.kt`、`HomeSecondaryPane.kt` | 前者根据当前前台页面分发退出请求，后者在原有转场内装配课程管理、统一导入与设置。大屏设置内部和首页共用 `feature/settings/TabletSettingsExitState`，保存与放弃由对应编辑器决定。横屏课程编辑器等根页面完全隐藏后再释放，列表位置和课程选择单独保留。 |
-| `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态，保持这些状态及私有辅助函数在一起。周视图页面、卡片文字、卡片绘制与布局计算已分开。 |
+| `feature/home/week/WeekEditOverlayController.kt`、`feature/home/overlay` | 一个编辑或 Morph 会话共用进入、运动、保存和退出状态。周视图预览和松手保存都从 [WeekEditPlacement](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/week/WeekEditPlacement.kt) 计算目标节次、跨周落点和重叠顺序。 |
 | `feature/settings`、`feature/schedule/{manager,picker}` | 页面与共享设置控件已分开；课表编辑的保存交接与弹层会话保留在功能内。 |
 | `feature/importing`、`feature/agent/DayAgentConversationDialog.kt` | 对话框持有窗口、动效和导航。`feature/conversation` 共用工作记录与滚动跟随。`AgentDecisionLoop` 负责助理决策，`AiImportLoop` 负责导入候选，导入附件、确认和输入栏归 `feature/importing/progress` 下各自的组件。 |
 | `feature/widget/providers/WeekScheduleWidgetRenderer.kt` | 同一 RemoteViews 输出的像素布局与位图渲染保持在一起；Provider 入口、日组件和周组件 renderer 已分开。 |

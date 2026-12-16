@@ -38,7 +38,7 @@
 
 检查覆盖显式 import、全限定引用及根包 typealias 链。根包 `CourseScheduleApp` 归应用装配，`AppDatabase` 归数据层，通配导入只对实际出现的这些名字和别名建边。功能包通配 import 按声明建边。检查不解析根转发函数、字符串模板表达式、反射、一般未限定调用或外部模块内部引用，也不检测节点内部的类循环。根包兼容门面只承接已发布入口。
 
-Android 组件按需取得 `ScheduleDataOwner`、`ApplicationScopeOwner`、`WidgetAppearanceOwner` 或 `AiDraftReviser`。实例在应用层创建，具体功能不依赖 `CourseScheduleApp`。
+Android 组件按需取得 `ScheduleDataOwner`、`ApplicationScopeOwner`、`WidgetAppearanceOwner` 或 `AiDraftReviser`。实例在应用层创建，具体功能不依赖 `CourseScheduleApp`。架构检查禁止助手与导入直接相互依赖，也禁止 `feature/ai` 反向依赖其他功能。各入口见[跨功能流程](PROJECT_STRUCTURE.md#其他跨功能流程)。
 
 不把目录拆分当作性能提升的证据。性能结论需要同设备、同场景的启动、帧耗时、分配或采样数据。Compose 的业务状态按单向数据流组织，滚动、手势与动画状态保留在最近的使用者附近。
 

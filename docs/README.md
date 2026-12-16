@@ -19,6 +19,7 @@
 
 ## 排查记录
 
+- [课表与 AI 导入重构](reports/2026-12-16-refactor.md)记录日周课表的共用规则、导入历史回归、测试范围与本地回退方法。
 - [首页视觉拆分记录](reports/2026-12-15-home-visuals.md)列出首页的八个拆分阶段、恢复引用、回退验证及双外观验收路径。
 - [正式基线审计](reports/2026-12-14-sleepdown-audit.md)和[架构、COUI 渲染调查](reports/2026-12-14-architecture-and-coui-rendering.md)记录了原始问题，修复进度以[交接页](AI_HANDOFF.md)为准。
 - [稳定性与清理](reports/2026-12-15-stability.md)、[分层与双外观](reports/2026-12-15-architecture.md)、[助理与导入回合](reports/2026-12-15-agent-loop.md)分别记录对应阶段的实现和验收范围。
