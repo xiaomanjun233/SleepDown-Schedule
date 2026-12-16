@@ -1,134 +1,79 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
-import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.ui.settings.LiquidOptionTabs
-import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.configureEduImportSecurity
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.enableSystemCredentialAutofill
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
-import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.*
-import com.xiaomanjun.sleepdownschedule.glass.ui.*
-import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
-import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
+import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
+import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
+import com.xiaomanjun.sleepdownschedule.AiImportHistoryDetailActivity
+import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.extractAiImportTextPreview
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.prepareAiImportBatch
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.renderAiImportPreviewImages
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.importing.history.AiImportHistoryDetailActivityHost
 import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.StaticTransitionAnchorProvider
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorFrame
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
 import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
-import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
-import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.attachOpeningSourceSnapshotHandoff
+import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogCapsuleField
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogBody
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogFooter
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogHeader
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogHeading
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.extractAiImportTextPreview
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFile
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.prepareAiImportBatch
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.renderAiImportPreviewImages
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
 private fun formatAiImportFileSize(bytes: Int): String {
     return when {
@@ -148,40 +93,6 @@ data class AiImportHistoryBackgroundCapture(
     val rootLeftInWindow: Float,
     val rootTopInWindow: Float
 )
-
-private val WakeUpLabelledKey = Regex(
-    "分享口令(?:为)?\\s*[「“\\\"]?\\s*([A-Za-z0-9_-]{8,200})\\s*[」”\\\"]?",
-    setOf(RegexOption.IGNORE_CASE)
-)
-private val WakeUpBareKey = Regex("^[A-Za-z0-9_-]{8,200}$")
-private val StarLinkStructuredCode = Regex(
-    "(?:星链|StarLink|输入[:：])[^A-Za-z0-9-]*([A-Za-z0-9-]{5,20})",
-    setOf(RegexOption.IGNORE_CASE)
-)
-private val StarLinkBareCode = Regex("^[A-Za-z0-9-]{5,20}$")
-
-private data class ManualShiguangToolRequest(
-    val adapterId: String,
-    val label: String,
-    val input: String
-)
-
-private fun extractWakeUpShareKey(value: String): String? {
-    val text = value.trim()
-    if (text.isBlank()) return null
-    WakeUpLabelledKey.find(text)?.groupValues?.getOrNull(1)?.let { return it }
-    if (text.contains("wakeup", ignoreCase = true)) {
-        Regex("[A-Za-z0-9_-]{8,200}").findAll(text).lastOrNull()?.value?.let { return it }
-    }
-    return text.takeIf(WakeUpBareKey::matches)
-}
-
-private fun extractStarLinkShareCode(value: String): String? {
-    val text = value.trim()
-    if (text.isBlank()) return null
-    return StarLinkStructuredCode.find(text)?.groupValues?.getOrNull(1)
-        ?: text.takeIf(StarLinkBareCode::matches)
-}
 
 class InlineRegularImportHostState(
     val text: String,
@@ -235,9 +146,7 @@ fun NormalizedAiManualImportScreen(
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var aiParsing by remember { mutableStateOf(false) }
     var manualToolRequest by remember { mutableStateOf<ManualShiguangToolRequest?>(null) }
-    var manualToolWebView by remember { mutableStateOf<WebView?>(null) }
-    var manualToolBridge by remember { mutableStateOf<ShiguangBridgeHost?>(null) }
-    var manualBridgeInteraction by remember { mutableStateOf<EduBridgeInteractionRequest?>(null) }
+
     var showAiTokenRepairPrompt by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableIntStateOf(0) }
     var aiSettings by remember { mutableStateOf(AiImportSettingsStore.load(context)) }
@@ -300,104 +209,25 @@ fun NormalizedAiManualImportScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    fun releaseManualToolWebView() {
-        manualToolBridge?.close()
-        manualToolWebView?.let { released ->
-            released.uninstallShiguangRuntime()
-            released.releaseSleepDownWebView(clearResourceCache = false)
-        }
-        manualToolWebView = null
-        manualToolBridge = null
-        manualBridgeInteraction = null
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            manualToolBridge?.close()
-            manualToolWebView?.let { released ->
-                released.uninstallShiguangRuntime()
-                released.releaseSleepDownWebView(clearResourceCache = false)
-            }
-        }
-    }
-    LaunchedEffect(manualToolRequest) {
-        val request = manualToolRequest ?: return@LaunchedEffect
-        releaseManualToolWebView()
-        val adapter = ShiguangWarehouse.loadAdapters(context).firstOrNull {
-            it.school.id == "GLOBAL_TOOLS" && it.adapterId.equals(request.adapterId, ignoreCase = true)
-        }
-        if (adapter == null) {
+
+    ManualShareCodeImport(
+        request = manualToolRequest,
+        state = state,
+        backdrop = backdrop,
+        onMessage = { routeMessage = it },
+        onFailure = {
             aiParsing = false
             manualToolRequest = null
-            error = "未找到拾光 ${request.label} 官方适配器"
-            return@LaunchedEffect
+            error = it
+        },
+        onParsed = {
+            manualToolRequest = null
+            aiParsing = false
+            error = null
+            onParsed(it)
         }
-        val source = runCatching { ShiguangWarehouse.resolveScript(context, adapter) }
-            .getOrElse {
-                aiParsing = false
-                manualToolRequest = null
-                error = "拾光 ${request.label} 官方脚本读取失败：${it.message ?: "未知错误"}"
-                return@LaunchedEffect
-            }
-        lateinit var target: WebView
-        val bridge = ShiguangBridgeHost(
-            onDraft = { draft ->
-                if (manualToolWebView === target) releaseManualToolWebView()
-                manualToolRequest = null
-                aiParsing = false
-                error = null
-                routeMessage = "${request.label} 口令已解析，正在进入导入预览。"
-                onParsed(draft)
-            },
-            onMessage = { message ->
-                routeMessage = message
-                if (message.contains("失败") || message.contains("无效")) {
-                    error = message
-                    aiParsing = false
-                    manualToolRequest = null
-                    if (manualToolWebView === target) releaseManualToolWebView()
-                }
-            },
-            onInteractionRequest = { manualBridgeInteraction = it }
-        )
-        manualToolBridge = bridge
-        bridge.beginTask(
-            state.config,
-            state.periods,
-            initialPromptAnswer = request.input,
-            mergeOverlappingTimeSlots = request.adapterId.equals("WakeUp", ignoreCase = true)
-        )
-        var scriptStarted = false
-        target = WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            configureEduImportSecurity()
-            enableSystemCredentialAutofill()
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-            installShiguangRuntime(bridge)
-            bridge.bindWebView(this)
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                    super.onPageStarted(view, url, favicon)
-                    view.injectShiguangRuntime(desktopMode = false)
-                }
+    )
 
-                override fun onPageFinished(view: WebView, url: String?) {
-                    super.onPageFinished(view, url)
-                    view.injectShiguangRuntime(desktopMode = false)
-                    if (!scriptStarted) {
-                        scriptStarted = true
-                        view.evaluateJavascript(source, null)
-                    }
-                }
-            }
-        }
-        manualToolWebView = target
-        routeMessage = "正在使用拾光 ${request.label} 官方适配器读取口令…"
-        target.loadUrl(adapter.importUrl.ifBlank { "about:blank" })
-    }
     suspend fun showLocallyParsedFile(draft: ImportDraft, fileName: String) {
         if (inlinePreview == null) {
             aiParsing = false
@@ -670,28 +500,15 @@ fun NormalizedAiManualImportScreen(
                 }
                 return@onFailure
             }
-            val starLinkCode = extractStarLinkShareCode(jsonText)
-            if (starLinkCode != null) {
+
+            val request = manualShareCodeRequest(jsonText)
+            if (request != null) {
                 error = null
                 aiParsing = true
-                manualToolRequest = ManualShiguangToolRequest(
-                    adapterId = "StarLink",
-                    label = "星链",
-                    input = jsonText
-                )
+                manualToolRequest = request
                 return@onFailure
             }
-            val wakeUpKey = extractWakeUpShareKey(jsonText)
-            if (wakeUpKey != null) {
-                error = null
-                aiParsing = true
-                manualToolRequest = ManualShiguangToolRequest(
-                    adapterId = "WakeUp",
-                    label = "WakeUp",
-                    input = jsonText
-                )
-                return@onFailure
-            }
+
             val latestSettings = AiImportSettingsStore.load(context)
             aiSettings = latestSettings
             if (latestSettings.hasCredentialConfiguration() && jsonText.isNotBlank()) {
@@ -769,7 +586,7 @@ fun NormalizedAiManualImportScreen(
             // Plain bare codes can still be incomplete while typing. Only automatically
             // resolve an unambiguously tagged cloud or sharing code.
             if (CloudShortCode.extractCode(text) != null ||
-                WakeUpLabelledKey.containsMatchIn(text) || StarLinkStructuredCode.containsMatchIn(text)) {
+                isLabelledShareCode(text)) {
                 parseDraft()
             }
         }
@@ -944,25 +761,7 @@ fun NormalizedAiManualImportScreen(
             }
         }
     )
-    manualToolBridge?.let { bridge ->
-        EduBridgeInteractionDialog(
-            request = manualBridgeInteraction,
-            bridge = bridge,
-            state = state,
-            backdrop = backdrop,
-            onFinished = {
-                val completed = manualBridgeInteraction
-                manualBridgeInteraction = null
-                if (completed is EduBridgeInteractionRequest.Alert &&
-                    completed.title.contains("失败")) {
-                    error = completed.message
-                    aiParsing = false
-                    manualToolRequest = null
-                    releaseManualToolWebView()
-                }
-            }
-        )
-    }
+
     if (showAiTokenRepairPrompt) {
         LiquidAlertDialog(
             title = "口令格式不完整",
@@ -990,298 +789,4 @@ fun NormalizedAiManualImportScreen(
         backdrop = backdrop,
         config = state.config
     )
-}
-
-@Composable
-private fun AiManualImportDialogContent(
-    state: AppState,
-    backdrop: Backdrop?,
-    onCancel: () -> Unit,
-    selectedMode: Int,
-    onModeSelected: (Int) -> Unit,
-    aiSettings: AiImportSettings,
-    onRefreshSettings: () -> Unit,
-    jsonText: String,
-    onJsonTextChange: (String) -> Unit,
-    onCopyPrompt: () -> Unit,
-    onCleanText: () -> Unit,
-    selectedFileName: String?,
-    routeMessage: String?,
-    error: String?,
-    aiParsing: Boolean,
-    historyEntries: List<AiImportHistoryEntry>,
-    historySourceHidden: Boolean,
-    historyButtonModifier: Modifier = Modifier,
-    onHistoryButtonBoundsChanged: (Rect) -> Unit,
-    onOpenHistory: (Rect, android.view.View?) -> Unit,
-    onOpenHistoryEntry: (AiImportHistoryEntry, Rect) -> Unit,
-    onPrimaryAction: () -> Unit
-) {
-    val nativeHeading = LocalControlDialogHeading.current
-    val nativeChrome = nativeHeading != null
-    val nativeSurface = LocalControlDialogSurface.current
-    val materialForeground = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground.current
-        .takeUnless { it == ComposeColor.Unspecified }
-    // A home morph owns wallpaper contrast; standalone native dialogs follow the app theme.
-    val textColor = materialForeground
-        ?: if (nativeSurface) appPanelForegroundColor(state.config) else glassForegroundColor(state.config)
-    val dialogLightStyle = materialForeground?.let { it.luminance() < 0.5f }
-        ?: if (nativeSurface) !appUsesDarkTheme(state.config) else glassUsesLightStyle(state.config)
-    val windowSize = currentWindowSizeDp()
-    val safeInsets = WindowInsets.safeDrawing.asPaddingValues()
-    val safeHeight = (
-        windowSize.height -
-            safeInsets.calculateTopPadding() -
-            safeInsets.calculateBottomPadding() -
-            32.dp
-        ).coerceAtLeast(280.dp)
-    // All three modes share one stable middle-sized shell. Changing import mode now swaps only
-    // the inner content; the platform dialog and its expensive backdrop are never remeasured.
-    val panelHeight = minOf(safeHeight, 500.dp)
-    val mode = selectedMode
-    CompositionLocalProvider(LocalContentColor provides textColor) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .then(if (nativeChrome) Modifier.heightIn(max = com.itos.coui.dialog.CouiDialogDefaults.maxHeight) else Modifier.height(panelHeight))
-    ) {
-        if (nativeHeading != null) nativeHeading("口令/文件导入") else LiquidDialogHeader(
-            title = "口令/文件导入",
-            onDismiss = onCancel,
-            backdrop = backdrop,
-            config = state.config,
-            buttonBlurRadius = 4.dp,
-            buttonLightStyleOverride = dialogLightStyle,
-            onConfirm = onPrimaryAction
-        )
-        if (mode == 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedRectangle(22.dp))
-                    .background(ComposeColor.Black.copy(alpha = if (dialogLightStyle) 0.035f else 0.18f))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("ICS 本地导入", color = textColor, style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        "无需 API Key，不会调用 AI",
-                        color = textColor.copy(alpha = 0.62f),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedRectangle(22.dp))
-                    .background(ComposeColor.Black.copy(alpha = if (dialogLightStyle) 0.035f else 0.18f))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("当前 AI", color = textColor.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        "${aiSettings.profile.displayName} / ${aiSettings.profile.defaultModel}",
-                        color = textColor,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                DialogLiquidButton(
-                    backdrop,
-                    "刷新",
-                    onRefreshSettings,
-                    monochromeNeutral = true,
-                    lightStyleOverride = dialogLightStyle
-                )
-            }
-        }
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            LiquidOptionTabs(
-                selectedIndex = selectedMode,
-                labels = listOf("粘贴口令", "导入 ICS", "文件上传"),
-                backdrop = backdrop,
-                config = state.config,
-                width = maxWidth,
-                highContrast = true,
-                followAppTheme = false,
-                onSelected = onModeSelected
-            )
-        }
-        if (mode == 0) {
-            LiquidDialogBody {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DialogLiquidButton(
-                            backdrop,
-                            "复制提示词",
-                            onCopyPrompt,
-                            modifier = Modifier.weight(1f),
-                            monochromeNeutral = true,
-                            lightStyleOverride = dialogLightStyle
-                        )
-                        DialogLiquidButton(
-                            backdrop,
-                            "清理格式",
-                            onCleanText,
-                            modifier = Modifier.weight(1f),
-                            monochromeNeutral = true,
-                            lightStyleOverride = dialogLightStyle
-                        )
-                    }
-                    DialogCapsuleField(
-                        value = jsonText,
-                        onValueChange = onJsonTextChange,
-                        placeholder = "粘贴 SleepDown 课表口令/短口令、WakeUp/星链口令或 AI 返回内容",
-                        config = state.config,
-                        minLines = 5,
-                        cornerRadius = 16.dp,
-                        fieldTextColor = textColor,
-                        fieldLightStyleOverride = dialogLightStyle,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        } else {
-            LiquidDialogBody {
-                SleepDownLazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                if (mode == 1) {
-                                    "选择 .ics 日历文件，直接在本机解析课程时间与循环安排并进入预览。"
-                                } else {
-                                    "支持 PDF、图片、表格及常见文档格式；SleepDown 课表文件可免 AI 直接导入。"
-                                },
-                                color = textColor.copy(alpha = 0.86f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                lineHeight = 21.sp
-                            )
-                            selectedFileName?.let { Text("已选择：$it", color = textColor) }
-                            routeMessage?.let {
-                                Text(it, color = textColor.copy(alpha = 0.78f), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                    item {
-                        Text(
-                            "最近导入",
-                            modifier = Modifier.padding(top = 8.dp),
-                            color = textColor.copy(alpha = 0.72f),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    if (historyEntries.isEmpty()) {
-                        item {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(96.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "暂无导入记录",
-                                    color = textColor.copy(alpha = 0.50f),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    } else {
-                        items(historyEntries.take(3), key = { it.id }) { entry ->
-                            var entryBounds by remember(entry.id) { mutableStateOf(Rect.Zero) }
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedRectangle(18.dp))
-                                    .background(textColor.copy(alpha = 0.055f))
-                                    .onGloballyPositioned { entryBounds = it.boundsInWindow() }
-                                    .clickable(
-                                        enabled = true,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) {
-                                        if (entryBounds.width > 1f) onOpenHistoryEntry(entry, entryBounds)
-                                    }
-                            ) {
-                                AiImportHistoryRowContent(
-                                    entry = entry,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textColor = textColor
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        error?.let {
-            Text(
-                it,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        val historyAction: @Composable (Modifier) -> Unit = { historyModifier ->
-            var historyButtonBounds by remember { mutableStateOf(Rect.Zero) }
-            LiveTransitionButton(
-                modifier = historyModifier.onGloballyPositioned {
-                    historyButtonBounds = it.boundsInWindow()
-                    onHistoryButtonBoundsChanged(historyButtonBounds)
-                },
-                show = !historySourceHidden,
-            ) { sourceView ->
-                // Keep the real button in the layout while the native transition owns it: a
-                // placeholder of a different height would move the measured return bounds.
-                DialogLiquidButton(
-                    backdrop = backdrop,
-                    label = "导入历史",
-                    role = DialogButtonRole.Cancel,
-                    iconRes = R.drawable.ic_history,
-                    modifier = Modifier.fillMaxWidth().then(historyButtonModifier),
-                    destructiveFilled = !nativeChrome,
-                    monochromeNeutral = nativeChrome,
-                    height = if (nativeChrome) com.itos.coui.dialog.CouiDialogDefaults.buttonHeight else 40.dp,
-                    onClick = {
-                        if (!historySourceHidden && historyButtonBounds.width > 1f)
-                            onOpenHistory(historyButtonBounds, sourceView)
-                    }
-                )
-            }
-        }
-        val primaryLabel = when {
-            aiParsing -> "解析中..."
-            mode == 0 -> "解析并预览"
-            mode == 1 -> "选择 ICS 文件"
-            else -> "上传文件"
-        }
-        if (nativeChrome) {
-            historyAction(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
-            LiquidAlertActions(listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onCancel),
-                LiquidAlertAction(primaryLabel, LiquidAlertActionStyle.Primary, enabled = !aiParsing,
-                    dismissOnClick = false, onClick = onPrimaryAction)
-            ), backdrop, state.config)
-        } else LiquidDialogFooter {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                historyAction(Modifier.weight(1f))
-                DialogLiquidButton(backdrop = backdrop, label = primaryLabel, role = DialogButtonRole.Confirm,
-                    iconRes = R.drawable.ic_download, modifier = Modifier.weight(1f), onClick = onPrimaryAction)
-            }
-        }
-    }
-    }
 }
