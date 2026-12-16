@@ -31,6 +31,16 @@ class AgentPlanSafetyTest {
         assertTrue(parsed.displayText.contains("未执行任何修改"))
     }
 
+    @Test fun diagnosticsReferToTheOriginalActionIndexAfterAnEarlierFailure() {
+        val plan = parse("""[
+            {"type":"DELETE_COURSE","courseId":999,"scope":"ALL_WEEKS"},
+            {"type":"UPDATE_COURSE","courseId":42,"course":{"weeks":[1],"weekParity":"EVEN"}}
+        ]""")
+        assertTrue(plan.actions.isEmpty())
+        assertEquals(0, plan.validationErrors.single { it.field == "DELETE_COURSE" }.actionIndex)
+        assertEquals(1, plan.validationErrors.single { it.field == "course.weeks" }.actionIndex)
+    }
+
     @Test fun rootClearFieldsMatchesPromptAndKeepsOtherFields() {
         val changed = parse("""[{"type":"UPDATE_COURSE","courseId":42,"clearFields":["teacher","note"]}]""").actions.single().edited!!
         assertNull(changed.teacher)
