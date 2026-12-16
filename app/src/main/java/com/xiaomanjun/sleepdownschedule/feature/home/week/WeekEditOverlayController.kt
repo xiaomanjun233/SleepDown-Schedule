@@ -164,12 +164,13 @@ internal class WeekEditOverlayController(
             request = current.copy(destinationWeek = week, weekCourses = courses)
         }
     }
-    var awaitingCommit by mutableStateOf(false)
+    var handoff by mutableStateOf<WeekEditHandoff?>(null)
         private set
-    var committedTargetKey by mutableStateOf<String?>(null)
-        private set
-    var committedTargetWeek by mutableIntStateOf(0)
-        private set
+    val committedTargetKey get() = handoff?.key
+    val committedTargetWeek get() = handoff?.week ?: 0
+    private var liftAnimation: Job? = null
+    private var flightJob: Job? = null
+    private var transferJob: Job? = null
 
     private val overlayX = Animatable(0f)
     private val overlayY = Animatable(0f)
@@ -190,11 +191,6 @@ internal class WeekEditOverlayController(
     private var releaseFrameHeight by mutableFloatStateOf(0f)
     private var releaseFrameActive by mutableStateOf(false)
     private var directManipulation by mutableStateOf(false)
-    private var handoffRunning = false
-    private var landingFlightRunning = false
-    private var landingFlightComplete = false
-    private var commitTargetReady = false
-    private var realCardTargetMeasured = false
     private var realCardCenterInScrollContent = Offset.Zero
     private val landingRippleAnimation = Animatable(1f)
     private var landingRippleJob: Job? = null
@@ -263,68 +259,43 @@ internal class WeekEditOverlayController(
     val gridOffsetY: Float get() = offsetY + scrollCompensationY
     val gridScrollCompensationY: Float get() = scrollCompensationY
 
-    fun clear() {
+    private fun resetGesture(next: WeekEditOverlayRequest?) {
+        liftAnimation?.cancel()
+        flightJob?.cancel()
+        transferJob?.cancel()
         stopLandingRipple()
-        awaitingCommit = false
-        committedTargetKey = null
-        committedTargetWeek = 0
-        request = null
-        gestureActive = false
-        directManipulation = false
-        handoffRunning = false
-        landingFlightRunning = false
-        landingFlightComplete = false
-        commitTargetReady = false
-        realCardTargetMeasured = false
+        handoff = null
+        request = next
+        gestureActive = next != null
+        directManipulation = next != null
         realCardVisible = false
         scrollCompensationY = 0f
         autoScrollDirection = 0
-        dragPointerX = 0f
-        dragPointerY = 0f
         gestureTargetX = 0f
         gestureTargetY = 0f
-        gestureTargetHeight = 0f
+        gestureTargetHeight = next?.sourceBounds?.height ?: 0f
         releaseFrameX = 0f
         releaseFrameY = 0f
-        releaseFrameHeight = 0f
+        releaseFrameHeight = gestureTargetHeight
         releaseFrameActive = false
+        dragPointerX = next?.initialPointerPosition?.x ?: 0f
+        dragPointerY = next?.initialPointerPosition?.y ?: 0f
         tuckUnderHostCourse = null
         tuckUnderHostBounds = null
         tuckUnderHostWeek = 0
         tuckUnderOverlapCount = 0
+    }
+
+    fun clear() {
+        resetGesture(null)
         visibleCourseBounds.clear()
-        scope.launch { tuckUnderProgressAnim.snapTo(0f) }
+        scope.launch { if (request == null) tuckUnderProgressAnim.snapTo(0f) }
     }
 
     fun start(nextRequest: WeekEditOverlayRequest) {
-        stopLandingRipple()
+        resetGesture(nextRequest)
         rootOwnsMoveGesture = false
-        awaitingCommit = false
-        committedTargetKey = null
-        committedTargetWeek = 0
-        request = nextRequest
-        gestureActive = true
-        directManipulation = true
-        handoffRunning = false
-        landingFlightRunning = false
-        landingFlightComplete = false
-        commitTargetReady = false
-        realCardTargetMeasured = false
-        realCardVisible = false
-        gestureTargetX = 0f
-        gestureTargetY = 0f
-        gestureTargetHeight = nextRequest.sourceBounds.height
-        releaseFrameX = 0f
-        releaseFrameY = 0f
-        releaseFrameHeight = nextRequest.sourceBounds.height
-        releaseFrameActive = false
-        dragPointerX = nextRequest.initialPointerPosition.x
-        dragPointerY = nextRequest.initialPointerPosition.y
-        tuckUnderHostCourse = null
-        tuckUnderHostBounds = null
-        tuckUnderHostWeek = 0
-        tuckUnderOverlapCount = 0
-        scope.launch {
+        liftAnimation = scope.launch {
             tuckUnderProgressAnim.snapTo(0f)
             overlayX.snapTo(0f)
             overlayY.snapTo(0f)
@@ -333,8 +304,6 @@ internal class WeekEditOverlayController(
             overlayAlpha.snapTo(1f)
             overlayLift.snapTo(0f)
             overlayRotation.snapTo(0f)
-            scrollCompensationY = 0f
-            autoScrollDirection = 0
             launch {
                 overlayScale.animateTo(
                     WeekEditLiftedScale,
@@ -387,7 +356,7 @@ internal class WeekEditOverlayController(
     fun cancelGesture() {
         val activeRequest = request ?: return
         gestureActive = false
-        scope.launch {
+        flightJob = scope.launch {
             overlayX.snapTo(gestureTargetX)
             overlayY.snapTo(gestureTargetY)
             overlayHeight.snapTo(gestureTargetHeight)
@@ -419,7 +388,7 @@ internal class WeekEditOverlayController(
             scaleJob.join()
             liftJob.join()
             rotationJob.join()
-            clear()
+            if (request === activeRequest) clear()
         }
     }
 
@@ -429,6 +398,7 @@ internal class WeekEditOverlayController(
         onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit
     ): Boolean {
         val activeRequest = request ?: return false
+        if (!gestureActive || activeRequest.mode != WeekEditOverlayMode.Move) return false
         gestureActive = false
         val target = activeRequest.moveTarget(gestureTargetX, gestureTargetY + scrollCompensationY)
         val edited = activeRequest.course.copy(weekday = target.weekday, periods = target.periods,
@@ -456,9 +426,7 @@ internal class WeekEditOverlayController(
                 periodIndexes = activeRequest.periodIndexes,
                 week = activeRequest.destinationWeek
             )
-            committedTargetKey = edited.occurrenceOverrideKey()
-            committedTargetWeek = activeRequest.destinationWeek
-            awaitingCommit = true
+            handoff = WeekEditHandoff(edited.occurrenceOverrideKey(), activeRequest.destinationWeek, alreadySaved = false)
             beginLandingFlight(
                 targetX = targetX,
                 targetY = targetY,
@@ -471,10 +439,7 @@ internal class WeekEditOverlayController(
             onUpdateCourseSingleWeek(activeRequest.course, edited, activeRequest.editWeek)
         } else {
             // The original occurrence is already a real card, so it can take over immediately.
-            committedTargetKey = activeRequest.course.occurrenceOverrideKey()
-            committedTargetWeek = activeRequest.editWeek
-            awaitingCommit = false
-            commitTargetReady = true
+            handoff = WeekEditHandoff(activeRequest.course.occurrenceOverrideKey(), activeRequest.editWeek, alreadySaved = true)
             beginLandingFlight(
                 targetX = targetX,
                 targetY = targetY,
@@ -491,6 +456,7 @@ internal class WeekEditOverlayController(
         onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit
     ) {
         val activeRequest = request ?: return
+        if (!gestureActive || activeRequest.mode != WeekEditOverlayMode.Resize) return
         gestureActive = false
         val target = activeRequest.resizeTarget(gestureTargetHeight)
         val edited = activeRequest.course.copy(periods = target.periods)
@@ -512,9 +478,7 @@ internal class WeekEditOverlayController(
                 periodIndexes = activeRequest.periodIndexes,
                 week = activeRequest.editWeek
             )
-            committedTargetKey = edited.copy(weeks = listOf(activeRequest.editWeek)).occurrenceOverrideKey()
-            committedTargetWeek = activeRequest.editWeek
-            awaitingCommit = true
+            handoff = WeekEditHandoff(edited.copy(weeks = listOf(activeRequest.editWeek)).occurrenceOverrideKey(), activeRequest.editWeek, alreadySaved = false)
             beginLandingFlight(
                 targetX = 0f,
                 targetY = 0f,
@@ -526,10 +490,7 @@ internal class WeekEditOverlayController(
             )
             onUpdateCourseSingleWeek(activeRequest.course, edited, activeRequest.editWeek)
         } else {
-            committedTargetKey = activeRequest.course.occurrenceOverrideKey()
-            committedTargetWeek = activeRequest.editWeek
-            awaitingCommit = false
-            commitTargetReady = true
+            handoff = WeekEditHandoff(activeRequest.course.occurrenceOverrideKey(), activeRequest.editWeek, alreadySaved = true)
             beginLandingFlight(
                 targetX = 0f,
                 targetY = 0f,
@@ -539,19 +500,18 @@ internal class WeekEditOverlayController(
         }
     }
 
-    fun completeCommitHandoff() {
-        if (!awaitingCommit) return
-        awaitingCommit = false
-        commitTargetReady = true
-        maybeHandoffOverlayToRealCard()
+    fun completeCommitHandoff(target: WeekEditHandoff) {
+        if (target !== handoff) return
+        target.saved()
+        maybeHandoffOverlayToRealCard(target)
     }
 
-    fun onRealCardPositioned(centerInRoot: Offset) {
-        if (committedTargetKey == null || realCardVisible) return
+    fun onRealCardPositioned(target: WeekEditHandoff, centerInRoot: Offset) {
+        if (target !== handoff || realCardVisible) return
         realCardCenterInScrollContent = centerInRoot + Offset(0f, scrollState.value.toFloat())
-        if (realCardTargetMeasured) return
-        realCardTargetMeasured = true
-        maybeHandoffOverlayToRealCard()
+        if (target.measured) return
+        target.markMeasured()
+        maybeHandoffOverlayToRealCard(target)
     }
 
     private fun beginLandingFlight(
@@ -563,7 +523,7 @@ internal class WeekEditOverlayController(
         hostWeek: Int = 0,
         overlapCount: Int = 0
     ) {
-        if (landingFlightRunning || landingFlightComplete) return
+        val target = handoff ?: return
         val landedRequest = request ?: return
         val projectedCenter = Offset(
             landedRequest.sourceBounds.center.x + targetX,
@@ -583,7 +543,6 @@ internal class WeekEditOverlayController(
             tuckUnderOverlapCount = 0
         }
         val tuckMode = tuckUnderHostCourse != null && tuckUnderHostBounds != null
-        landingFlightRunning = true
         // Publish the exact release pose synchronously. Animatable.snapTo is suspendable, so
         // waiting to leave direct-manipulation mode inside the coroutine could leave one rendered
         // frame parked at its previous value before the landing spring became observable.
@@ -592,7 +551,7 @@ internal class WeekEditOverlayController(
         releaseFrameHeight = gestureTargetHeight
         releaseFrameActive = true
         directManipulation = false
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        flightJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             overlayX.snapTo(gestureTargetX)
             overlayY.snapTo(gestureTargetY)
             overlayHeight.snapTo(gestureTargetHeight)
@@ -603,7 +562,7 @@ internal class WeekEditOverlayController(
                 if (rippleStarted || request !== landedRequest) return
                 rippleStarted = true
                 startLandingRipple(WeekEditLandingRipple(
-                    centerInScrollContent = if (realCardTargetMeasured) realCardCenterInScrollContent else projectedCenter,
+                    centerInScrollContent = if (target.measured) realCardCenterInScrollContent else projectedCenter,
                     radiusPx = maxOf(landedRequest.gridColumnWidthPx * 3.8f, landedRequest.periodRowHeightPx * 3f),
                     week = landingWeek
                 ))
@@ -699,26 +658,17 @@ internal class WeekEditOverlayController(
                 liftJob.join()
                 scaleJob.join()
             }
-            landingFlightRunning = false
-            landingFlightComplete = true
-            maybeHandoffOverlayToRealCard()
+            target.landed()
+            maybeHandoffOverlayToRealCard(target)
         }
     }
 
-    private fun maybeHandoffOverlayToRealCard() {
-        if (commitTargetReady && landingFlightComplete && realCardTargetMeasured) {
-            handoffOverlayToRealCard()
-        }
-    }
-
-    private fun handoffOverlayToRealCard() {
-        if (handoffRunning || committedTargetKey == null) return
+    private fun maybeHandoffOverlayToRealCard(target: WeekEditHandoff) {
         val landedRequest = request ?: return
-        handoffRunning = true
+        if (target !== handoff || !target.claim()) return
         if (tuckUnderActive) {
             // Atomic synchronous handoff when tucking behind a host card prevents any frame gap
             // on the front host card or duplicate overlap badge flicker.
-            awaitingCommit = false
             realCardVisible = true
             request = null
             tuckUnderHostCourse = null
@@ -730,15 +680,13 @@ internal class WeekEditOverlayController(
             releaseFrameActive = false
             scrollCompensationY = 0f
             autoScrollDirection = 0
-            handoffRunning = false
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 overlayAlpha.snapTo(1f)
                 tuckUnderProgressAnim.snapTo(0f)
             }
             return
         }
-        scope.launch {
-            awaitingCommit = false
+        transferJob = scope.launch {
             // The overlay has already completed the full visible flight and rebound. Room only
             // transfers ownership in place and must never gate or restart the landing motion.
             realCardVisible = true
@@ -756,7 +704,6 @@ internal class WeekEditOverlayController(
             releaseFrameActive = false
             scrollCompensationY = 0f
             autoScrollDirection = 0
-            handoffRunning = false
             overlayAlpha.snapTo(1f)
         }
     }

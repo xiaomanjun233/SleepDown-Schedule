@@ -375,23 +375,14 @@ internal fun SinglePillWeekScheduleScreen(
     LaunchedEffect(weekEditOverlay, weekEditMode) {
         if (!weekEditMode) weekEditOverlay.clear()
     }
-    LaunchedEffect(
-        state.courses,
-        displayWeek,
-        weekEditOverlay.committedTargetKey,
-        weekEditOverlay.committedTargetWeek
-    ) {
-        if (weekEditCommitTargetPresent(
-                courses = state.courses,
-                targetKey = weekEditOverlay.committedTargetKey,
-                targetWeek = weekEditOverlay.committedTargetWeek
-            )
-        ) {
+    val handoff = weekEditOverlay.handoff
+    LaunchedEffect(state.courses, displayWeek, handoff) {
+        if (handoff != null && weekEditCommitTargetPresent(state.courses, handoff.key, handoff.week)) {
             // The target card reports its measured bounds through onGloballyPositioned. Waiting for
             // an unconditional extra frame here made the floating card settle, then visibly hover
             // while Room/Flow completed the handoff. Mark commit readiness immediately and let the
             // measured-target gate decide the exact ownership frame.
-            weekEditOverlay.completeCommitHandoff()
+            weekEditOverlay.completeCommitHandoff(handoff)
         }
     }
 

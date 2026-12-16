@@ -252,6 +252,7 @@ fun WeekCourseBlock(
             weekEditMotionState?.reportCourseBounds(editWeek, course.id, ownBoundsRef[0])
         }
     }
+    val targetHandoff = if (activeOverlayTargetKey != null) weekEditMotionState?.handoff else null
     val isOverlayTarget = activeOverlayTargetKey != null &&
         activeOverlayTargetWeek == editWeek &&
         activeOverlayTargetWeek in course.weeks &&
@@ -318,8 +319,8 @@ fun WeekCourseBlock(
             copyMotion?.reportSource(course, editWeek, bounds)
         }
         copyMotion?.reportTarget(course, editWeek)
-        if (isOverlayTarget) {
-            weekEditMotionState?.onRealCardPositioned(bounds.center)
+        if (isOverlayTarget && targetHandoff != null && targetHandoff.key == activeOverlayTargetKey && targetHandoff.week == editWeek) {
+            weekEditMotionState?.onRealCardPositioned(targetHandoff, bounds.center)
         }
         return bounds
     }
