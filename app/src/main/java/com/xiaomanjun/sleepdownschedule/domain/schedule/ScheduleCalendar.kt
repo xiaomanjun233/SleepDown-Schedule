@@ -32,7 +32,11 @@ fun coursesOutsideShortenedTerm(
     }
 }
 
-fun coursesForDate(state: AppState, date: LocalDate): List<CourseEntity> {
+fun coursesForDate(state: AppState, date: LocalDate): List<CourseEntity> =
+    projectedCoursesForDate(state, date).filterNot { it.isHiddenByPeriodAlignment() }
+
+/** Includes scheduled courses with no usable time so exports can report skipped rows. */
+internal fun projectedCoursesForDate(state: AppState, date: LocalDate): List<CourseEntity> {
     if (scheduleWeekForDateOrNull(state.config, date) == null) return emptyList()
     val teachingDate = teachingDateForSchedule(state.config, date) ?: return emptyList()
     val weekday = teachingDate.dayOfWeek.toChineseWeekday()
@@ -44,7 +48,6 @@ fun coursesForDate(state: AppState, date: LocalDate): List<CourseEntity> {
         .periods.ifEmpty { state.periods }
     return state.courses.filter { it.weekday == weekday && it.weeks.contains(currentWeek) && parityMatches(it.weekParity, currentWeek) }
         .map { projectCourseArrangement(it, state.config, dayPeriods, state.timetableCatalog, date) }
-        .filterNot { it.isHiddenByPeriodAlignment() }
         .sortedBy { courseStartTime(it, dayPeriods) ?: LocalTime.MAX }
 }
 
