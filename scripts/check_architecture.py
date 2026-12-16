@@ -99,9 +99,11 @@ def node(parts: list[str]) -> str | None:
     return ".".join(parts[:2]) if parts[0] == "feature" and len(parts) > 1 else parts[0]
 
 
-def home_group(parts: list[str]) -> str | None:
-    if parts[:3] == ["app", "ui", "home"] and len(parts) > 3:
-        return ".".join(parts[:4])
+def sibling_group(parts: list[str]) -> str | None:
+    """Track cycles between packages inside a host without mixing them into its feature graph."""
+    for scope in (["app", "ui", "home"], ["feature", "ai"]):
+        if parts[:len(scope)] == scope and len(parts) > len(scope):
+            return ".".join(parts[:len(scope) + 1])
     return None
 
 
@@ -122,7 +124,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
                 folders = list(parts[:-1])
                 owner = node(folders) or ROOT_TYPES.get(path.stem, "app")
                 source = code_only(path.read_text(encoding="utf-8"))
-                units.append((path.relative_to(root).as_posix(), owner, home_group(folders), source))
+                units.append((path.relative_to(root).as_posix(), owner, sibling_group(folders), source))
                 if len(parts) == 1:
                     for match in ROOT_ALIAS.finditer(source):
                         aliases[match[1]].add(match[2])
@@ -159,8 +161,8 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
             # Keep sibling cycles separate from the application graph. The host assembles
             # home groups and also supplies shared types (Screen, navigation helpers).
             if group:
-                sibling = home_group(reference.split("."))
-                if sibling and sibling != group:
+                sibling = sibling_group(reference.split("."))
+                if sibling and sibling != group and sibling.rsplit(".", 1)[0] == group.rsplit(".", 1)[0]:
                     dependencies.append(Dependency(path, source.count("\n", 0, offset) + 1, group, sibling))
             for target in targets(reference):
                 if target != owner:
@@ -168,10 +170,20 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
     return dependencies, len(units)
 
 
+def forbidden(edge: Dependency) -> bool:
+    if edge.target == "kyant.backdrop":
+        return True
+    if edge.source == "feature.ai" and edge.target.startswith("feature."):
+        return True
+    if (edge.source, edge.target) in {
+        ("feature.agent", "feature.importing"), ("feature.importing", "feature.agent")
+    }:
+        return True
+    return edge.target.split(".")[0] in FORBIDDEN.get(edge.source.split(".")[0], set())
+
+
 def forbidden_dependencies(dependencies: list[Dependency]) -> set[tuple[str, str]]:
-    return {(item.path, item.target) for item in dependencies
-        if item.target == "kyant.backdrop" or
-        item.target.split(".")[0] in FORBIDDEN.get(item.source.split(".")[0], set())}
+    return {(item.path, item.target) for item in dependencies if forbidden(item)}
 
 
 def cyclic_edges(dependencies: list[Dependency]) -> set[tuple[str, str]]:

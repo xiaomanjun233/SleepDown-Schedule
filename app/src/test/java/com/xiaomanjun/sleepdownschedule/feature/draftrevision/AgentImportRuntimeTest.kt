@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.agent
+package com.xiaomanjun.sleepdownschedule.feature.draftrevision
 
 import com.xiaomanjun.sleepdownschedule.model.*
 import org.junit.Assert.*

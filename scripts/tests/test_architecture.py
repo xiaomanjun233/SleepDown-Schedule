@@ -112,6 +112,36 @@ class ArchitectureTest(unittest.TestCase):
     def test_acyclic_feature_dependency_is_allowed(self):
         self.assertEqual([], architecture.assess([self.dependency("feature.one", "feature.two")]))
 
+    def test_assistant_and_importer_share_runtime_through_a_draft_adapter(self):
+        self.assertEqual([], architecture.assess([
+            self.dependency("feature.draftrevision", "feature.agent"),
+            self.dependency("feature.draftrevision", "feature.importing"),
+            self.dependency("feature.agent", "feature.ai"),
+            self.dependency("feature.importing", "feature.ai")]))
+        for source, target in (("agent", "importing"), ("importing", "agent"),
+                               ("ai", "agent"), ("ai", "importing"), ("ai", "draftrevision")):
+            with self.subTest(source=source, target=target):
+                self.assertTrue(architecture.assess([self.dependency("feature." + source, "feature." + target)]))
+
+    def test_ai_sibling_cycles_are_visible_without_linking_unrelated_home_groups(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace(".", "/")
+            for group in ("feature/ai/model", "feature/ai/transport", "app/ui/home/scene"):
+                (base / group).mkdir(parents=True)
+            ai = f"{architecture.PACKAGE}.feature.ai"
+            (base / "app/ui/home/scene/Host.kt").write_text(f"import {ai}.transport.*", encoding="utf-8")
+            (base / "feature/ai/transport/Request.kt").write_text(f"import {ai}.model.Options", encoding="utf-8")
+            dependencies = architecture.scan(root)[0]
+            self.assertEqual([], architecture.assess(dependencies))
+            self.assertNotIn(("app.ui.home.scene", "feature.ai.transport"),
+                             {(edge.source, edge.target) for edge in dependencies})
+            (base / "feature/ai/model/Options.kt").write_text(
+                f"val request: {ai}.transport.Request? = null", encoding="utf-8")
+            model, transport = "feature.ai.model", "feature.ai.transport"
+            self.assertEqual({(model, transport), (transport, model)},
+                             architecture.cyclic_edges(architecture.scan(root)[0]))
+
     def test_home_groups_allow_shared_host_types_but_detect_sibling_cycles(self):
         with TemporaryDirectory(dir=architecture.ROOT) as temporary:
             root = Path(temporary)

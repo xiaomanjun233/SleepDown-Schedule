@@ -86,7 +86,7 @@ class DayAgentService(
         settingsOverride: AiImportSettings? = null,
         taskBoundary: String? = null,
         answerConstraint: (String) -> String? = { null },
-        importWorkspace: AgentImportWorkspace? = null,
+        importWorkspace: AgentDraftSession? = null,
         imageAttachments: List<AgentImageAttachment> = emptyList(),
         sourceWorkspace: AiMaterialWorkspace? = null,
         quotaActionId: String? = null
@@ -129,7 +129,7 @@ class DayAgentService(
         settingsOverride: AiImportSettings? = null,
         taskBoundary: String? = null,
         answerConstraint: (String) -> String? = { null },
-        importWorkspace: AgentImportWorkspace? = null,
+        importWorkspace: AgentDraftSession? = null,
         sourceWorkspace: AiMaterialWorkspace? = null
     ): String = withContext(Dispatchers.IO) {
         require(facts.scheduleId > 0) { "当前课表尚未就绪" }

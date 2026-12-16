@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentImportWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.draftrevision.AgentImportWorkspace
 import com.xiaomanjun.sleepdownschedule.feature.agent.decodeAgentToolCall
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft

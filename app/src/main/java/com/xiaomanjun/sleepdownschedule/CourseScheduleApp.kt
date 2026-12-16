@@ -45,7 +45,7 @@ import com.itos.coui.effect.CouiShaderWarmup
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreService
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentRepository
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentImportRuntime
+import com.xiaomanjun.sleepdownschedule.feature.draftrevision.AgentImportRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiDraftReviser
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceRepository
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseBridge

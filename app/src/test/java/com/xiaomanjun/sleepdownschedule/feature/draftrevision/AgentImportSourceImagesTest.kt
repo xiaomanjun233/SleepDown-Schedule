@@ -1,7 +1,13 @@
-package com.xiaomanjun.sleepdownschedule.feature.agent
+package com.xiaomanjun.sleepdownschedule.feature.draftrevision
 
 import android.app.Application
 import com.sun.net.httpserver.HttpServer
+import com.xiaomanjun.sleepdownschedule.feature.agent.agentUserMessage
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderCapabilities
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleImportParser
@@ -18,11 +24,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderCapabilities
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)

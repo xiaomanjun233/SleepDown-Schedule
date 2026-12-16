@@ -1,10 +1,21 @@
-package com.xiaomanjun.sleepdownschedule.feature.agent
+package com.xiaomanjun.sleepdownschedule.feature.draftrevision
 
 import android.content.Context
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.scopedEditedCourse
 import com.xiaomanjun.sleepdownschedule.domain.agent.sourceWeekSet
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentService
+import com.xiaomanjun.sleepdownschedule.feature.agent.buildDayAgentFacts
+import com.xiaomanjun.sleepdownschedule.feature.agent.parseAgentActions
+import com.xiaomanjun.sleepdownschedule.feature.agent.reportAgentImportStatus
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportClarificationRequired
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportConversationTurn
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiScheduleImportResult
@@ -14,13 +25,6 @@ import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import java.time.LocalDate
-import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportClarificationRequired
-import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
-import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 
 /** Import is a draft workspace for the same Agent tools, scopes and local plan validator. */
 internal object AgentImportRuntime {

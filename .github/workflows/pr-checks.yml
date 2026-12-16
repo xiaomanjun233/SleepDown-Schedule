@@ -155,6 +155,7 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiMaterialLoopTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiManagedProtocolRegressionTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentImport*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.draftrevision.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolProtocolTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskLoopTest'
           --tests 'com.xiaomanjun.sleepdownschedule.core.ai.*Test'
