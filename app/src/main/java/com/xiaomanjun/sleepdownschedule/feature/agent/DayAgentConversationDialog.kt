@@ -112,10 +112,6 @@ import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.feature.agent.background.DayAgentRunCoordinator
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.encodeAgentImageAttachment
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePicker
@@ -157,10 +153,8 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.BackgroundOpenEasing
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 
 private data class HomeAssistantReturnFrame(
@@ -232,7 +226,9 @@ internal fun DayAgentConversationDialog(
     val freeChatQuotaBucket = if (isManagedFreeAi) effectiveFreeAiQuota?.bucket(FreeAiQuotaKind.CHAT) else null
     val runtimePickerState = rememberAiRuntimePickerState()
     val providerName = agentAiSettings.profile.displayName
-    val attachmentUploadEnabled = AiProviderPresets.supportsImageInput(agentAiSettings.profile)
+    val attachmentUploadEnabled = remember(agentAiSettings.profile) {
+        AiProviderPresets.supportsImageInput(agentAiSettings.profile)
+    }
     val actions = remember(state.config.id) {
         AgentConversationActions(dialogContext, state.config.id)
     }
@@ -509,24 +505,19 @@ internal fun DayAgentConversationDialog(
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetMultipleContents()
     ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        if (uris.isEmpty() || attachmentProcessing) return@rememberLauncherForActivityResult
+        val inputId = editingInputId
+        val previous = imageAttachments
         scope.launch {
             attachmentError = null
             attachmentProcessing = true
             try {
-                val files = loadAiImportFiles(dialogContext, uris)
-                require(imageAttachments.size + files.size <= MaxAiImportFiles) { "每组最多 $MaxAiImportFiles 张图片" }
-                val existingBytes = imageAttachments.sumOf {
-                    it.base64.length.toLong() / 4 * 3 - if (it.base64.endsWith("==")) 2 else if (it.base64.endsWith("=")) 1 else 0
+                val images = appendAgentImages(dialogContext, uris, previous)
+                // A queued message may have been edited, recalled or cleared during compression.
+                if (editingInputId == inputId && imageAttachments === previous &&
+                    AiProviderPresets.supportsImageInput(agentAiSettings.profile)) {
+                    imageAttachments = images
                 }
-                val selected = withContext(Dispatchers.IO) {
-                    files.map { file -> encodeAgentImageAttachment(file) }
-                }
-                val selectedBytes = selected.sumOf {
-                    it.base64.length.toLong() / 4 * 3 - if (it.base64.endsWith("==")) 2 else if (it.base64.endsWith("=")) 1 else 0
-                }
-                require(existingBytes + selectedBytes <= MaxAiImportBatchBytes) { "这组图片总大小不能超过 40MB，请分批发送" }
-                imageAttachments = imageAttachments + selected
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
