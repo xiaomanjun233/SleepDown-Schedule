@@ -96,7 +96,7 @@ internal fun AutoRefreshReviewHost(
     val review = presentation.review
     val visible = current != null && enabled && lifecycle == Lifecycle.State.RESUMED && deferredId != review.id
     if (visible) SideEffect { retained = current }
-    key(review.id) {
+    key(review.id, "weekly-review-v2") {
         val differences = remember(review) { review.differences }
         var selected by rememberSaveable(stateSaver = listSaver(
             save = { it.toList() }, restore = { it.toSet() },
@@ -182,7 +182,7 @@ internal fun AutoRefreshReviewHost(
                         }
                     }
                     itemsIndexed(differences, key = { index, _ -> index }) { index, change ->
-                        val before = change.before
+                        val before = change.displayedBefore
                         val after = change.after
                         val kind = when {
                             before == null -> ReviewChange.Added

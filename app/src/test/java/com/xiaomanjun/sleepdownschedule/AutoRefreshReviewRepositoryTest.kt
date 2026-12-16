@@ -67,6 +67,28 @@ class AutoRefreshReviewRepositoryTest {
         assertEquals(pending.beforeTerm.totalWeeks, db.configDao().getConfig(1)!!.totalWeeks)
     }
 
+    @Test fun acceptingTheLastWeekDoesNotDuplicateTheLessonOrRewriteEarlierWeeks() = runBlocking {
+        val regular = db.courseDao().getCourses(1).single().copy(weeks = (1..13).toList(), periods = listOf(1, 2, 3),
+            originalPeriodTimes = null)
+        db.courseDao().updateCourse(regular)
+        repository.addCourse(regular.copy(id = 0, weeks = listOf(14), periods = listOf(1), customColorArgb = 321))
+        val state = repository.scheduleSnapshot(1)
+        val shortId = state.courses.single { it.weeks == listOf(14) }.id
+        val remote = captureOriginalPeriodTimes(regular.copy(id = 0, weeks = (1..14).toList()), state.periods)
+        val profile = AutoRefreshScheduleProfile("test", "学校", "a", "入口", 1)
+        val pending = PendingScheduleRefresh.create(profile, state, listOf(remote), state.config)
+        assertEquals(1, pending.count)
+        val selection = mergeReviewedRefresh(pending.before, pending.differences, setOf(0))
+        repository.applyReviewedRefresh(1, pending.before, pending.timingKey, selection, null, pending.id)
+        val saved = db.courseDao().getCourses(1)
+        assertEquals(regular, saved.single { it.id == regular.id })
+        val last = saved.single { 14 in it.weeks }
+        assertEquals(shortId, last.id)
+        assertEquals(321L, last.customColorArgb)
+        assertEquals(regular.periods, last.periods)
+        assertEquals(0, pending.rebase(repository.scheduleSnapshot(1)).count)
+    }
+
     @Test fun retryAfterCommitOnlyCompletesBookkeeping() = runBlocking {
         val pending = review()
         val selection = mergeReviewedRefresh(pending.before, pending.differences, setOf(0))

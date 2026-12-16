@@ -57,7 +57,15 @@ internal data class RefreshTerm(val totalWeeks: Int, val startDate: String?) {
     }
 }
 
-internal data class RefreshDifference(val before: RefreshCourse?, val after: RefreshCourse?)
+internal data class RefreshDifference(
+    val before: RefreshCourse?,
+    val after: RefreshCourse?,
+    // Splitting one stored row: keep its unchanged weeks under its original ID.
+    val retainedWeeks: List<Int> = emptyList()
+) {
+    val displayedBefore: RefreshCourse? get() = if (retainedWeeks.isEmpty()) before
+        else before?.copy(weeks = requireNotNull(after).weeks)
+}
 
 /** A reviewed row can outlive the bells it was fetched against. Validate only incoming changes. */
 internal fun validateRefreshedCourse(
@@ -78,15 +86,57 @@ internal fun validateRefreshedCourse(
     }
 }
 
+/** Align a school row spanning several disjoint local week ranges before matching by slot.
+ * Keep local IDs and colors per range: a longer last lesson replaces only that week's short lesson.
+ * Overlapping lessons or partial coverage don't establish a unique correspondence. */
+private fun alignRefreshWeeks(
+    old: MutableList<RefreshCourse>,
+    fresh: MutableList<RefreshCourse>,
+    changes: MutableList<RefreshDifference>
+) {
+    fun identity(row: RefreshCourse) = listOf(row.name.trim(), row.weekday,
+        row.teacher.orEmpty().trim(), row.location.orEmpty().trim())
+    val local = old.groupBy(::identity)
+    val incoming = fresh.groupBy(::identity)
+    for ((key, rows) in local) {
+        val next = incoming[key] ?: continue
+        val merging = rows.size > 1 && next.size == 1
+        if (!merging && !(rows.size == 1 && next.size > 1)) continue
+        val whole = if (merging) next.single() else rows.single()
+        val parts = if (merging) rows else next
+        if (whole.parity != WeekParity.ALL.name || whole.periods.isEmpty() ||
+            parts.any { it.parity != whole.parity || it.weeks.isEmpty() || it.periods.none(whole.periods::contains) }) continue
+        val weeks = parts.flatMap { it.weeks }
+        if (weeks.size != weeks.toSet().size || weeks.toSet() != whole.weeks.toSet()) continue
+
+        val base = whole.contentKey()
+        val changed = parts.filter { it.contentKey().copy(weeks = base.weeks) != base }
+        if (changed.size > 1) continue
+        if (changed.isNotEmpty()) {
+            val exception = changed.single()
+            val slice = whole.copy(weeks = exception.weeks)
+            changes += if (merging) RefreshDifference(exception, slice)
+            else RefreshDifference(whole, exception, retainedWeeks = whole.weeks - exception.weeks.toSet())
+        }
+        old.removeAll(rows.toSet())
+        fresh.removeAll(next.toSet())
+    }
+}
+
 /** Match exact contents first, then only unambiguous pairs. Repeated lessons never pair arbitrarily. */
 internal fun refreshDifferences(before: List<RefreshCourse>, after: List<RefreshCourse>): List<RefreshDifference> {
-    val old = before.toMutableList()
-    val fresh = after.toMutableList()
-    before.forEach { course ->
-        val index = fresh.indexOfFirst { it.contentKey() == course.contentKey() }
-        if (index >= 0) { old.remove(course); fresh.removeAt(index) }
+    // Consume exact duplicates once. Avoid repeatedly sorting weeks and periods for every pair.
+    val available = mutableMapOf<RefreshCourse, ArrayDeque<Int>>()
+    after.forEachIndexed { index, row -> available.getOrPut(row.contentKey()) { ArrayDeque() }.addLast(index) }
+    val matched = BooleanArray(after.size)
+    val old = before.filterTo(mutableListOf()) { row ->
+        val match = available[row.contentKey()]?.removeFirstOrNull()
+        if (match != null) matched[match] = true
+        match == null
     }
+    val fresh = after.filterIndexedTo(mutableListOf()) { index, _ -> !matched[index] }
     val result = mutableListOf<RefreshDifference>()
+    alignRefreshWeeks(old, fresh, result)
     fun pairUnique(key: (RefreshCourse) -> Any) {
         val oldGroups = old.groupBy(key)
         val newGroups = fresh.groupBy(key)
@@ -109,12 +159,23 @@ internal fun mergeReviewedRefresh(
     before: List<RefreshCourse>, differences: List<RefreshDifference>, useIncoming: Set<Int>
 ): List<RefreshCourse> {
     require(useIncoming.all { it in differences.indices }) { "课表差异选择已失效，请重新核对" }
-    val replacedIds = differences.mapNotNull { it.before?.id }.toSet()
-    return before.filterNot { it.id in replacedIds } + differences.mapIndexedNotNull { index, change ->
-        if (index !in useIncoming) change.before else change.after?.copy(
-            id = change.before?.id ?: 0,
-            color = change.before?.color ?: change.after.color
-        )
+    if (useIncoming.isEmpty()) return before
+    val selected = differences.filterIndexed { index, _ -> index in useIncoming }
+    val replacedIds = selected.mapNotNull { it.before?.id }.toSet()
+    return buildList {
+        addAll(before.filterNot { it.id in replacedIds })
+        for (change in selected) {
+            val previous = change.before
+            if (change.retainedWeeks.isNotEmpty()) {
+                add(requireNotNull(previous).copy(weeks = change.retainedWeeks))
+            }
+            change.after?.let { row ->
+                add(row.copy(
+                    id = if (change.retainedWeeks.isEmpty()) previous?.id ?: 0 else 0,
+                    color = previous?.color ?: row.color
+                ))
+            }
+        }
     }
 }
 

@@ -55,6 +55,43 @@ class ScheduleRefreshReviewTest {
         assertNull(changes.single().after)
     }
 
+    @Test fun aLongerLastLessonIsOneChangeWithoutLosingEitherLocalIdentity() {
+        val regular = course(8).copy(weeks = (1..13).toList(), periods = listOf(12, 13, 14), color = 101)
+        val shorter = regular.copy(id = 9, weeks = listOf(14), periods = listOf(12), color = 202)
+        val old = listOf(regular, shorter)
+        val fetched = listOf(regular.copy(id = 0, weeks = (1..14).toList(), color = null))
+        val changes = refreshDifferences(old, fetched)
+        assertEquals(shorter, changes.single().displayedBefore)
+        assertEquals(listOf(14), changes.single().after!!.weeks)
+        assertEquals(old, mergeReviewedRefresh(old, changes, emptySet()))
+        val applied = mergeReviewedRefresh(old, changes, setOf(0))
+        assertEquals(listOf(regular, shorter.copy(periods = regular.periods)), applied)
+        assertTrue(refreshDifferences(applied, fetched).isEmpty())
+        assertTrue(refreshDifferences(fetched, applied).isEmpty())
+    }
+
+    @Test fun shorterLastLessonSplitsOnlyTheAffectedWeeksAndKeepsTheRest() {
+        val whole = course(7).copy(weeks = (1..14).toList(), color = 100)
+        val earlier = whole.copy(id = 0, weeks = (1..13).toList(), color = null)
+        val last = earlier.copy(weeks = listOf(14), periods = listOf(1))
+        val changes = refreshDifferences(listOf(whole), listOf(last, earlier))
+        assertEquals(last.weeks, changes.single().displayedBefore!!.weeks)
+        assertEquals(listOf(whole), mergeReviewedRefresh(listOf(whole), changes, emptySet()))
+        assertEquals(listOf(whole.copy(weeks = earlier.weeks), last.copy(color = 100)),
+            mergeReviewedRefresh(listOf(whole), changes, setOf(0)))
+    }
+
+    @Test fun ambiguousPartialOrUnrelatedLessonsAreNeverFolded() {
+        val whole = course(0).copy(weeks = listOf(1, 2, 3))
+        val first = course(3)
+        val last = course(4).copy(weeks = listOf(3), periods = listOf(1))
+        for (other in listOf(last.copy(weeks = listOf(2, 3)), last.copy(weeks = listOf(4)),
+            last.copy(teacher = "另一位老师"), last.copy(location = "302"), last.copy(periods = listOf(7)),
+            last.copy(parity = WeekParity.ODD.name))) {
+            assertEquals(2, refreshDifferences(listOf(first, other), listOf(whole)).size)
+        }
+    }
+
     @Test fun refreshChecksDateRulesOnEachTeachingWeekOnly() {
         val config = defaultConfig().copy(termStartDate = "2026-09-07", activeTimetableComboId = 10)
         val catalog = TimetableCatalog(

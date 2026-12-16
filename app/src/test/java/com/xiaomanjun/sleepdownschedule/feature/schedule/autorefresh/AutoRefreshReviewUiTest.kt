@@ -100,6 +100,24 @@ class AutoRefreshReviewUiTest {
         assertEquals(emptySet<Int>() to false, accepted)
     }
 
+    @Test fun mergedLastWeekShowsOneSelectableAdjustmentAndKeepsTheFullClockText() {
+        val full = pending.before.first().copy(weekday = 2, periods = listOf(12, 13, 14),
+            weeks = (1..13).toList(), periodTimes = "12,19:20-20:05;13,20:15-21:00;14,21:10-21:55")
+        val short = full.copy(id = 2, weeks = listOf(14), periods = listOf(12), periodTimes = "12,19:20-20:05")
+        pending = pending.copy(id = "week-14", before = listOf(full, short), beforeOriginalTimes = emptyMap(),
+            after = listOf(full.copy(id = 0, weeks = (1..14).toList())), afterTerm = pending.beforeTerm)
+        compose.runOnIdle { AutoRefreshReviewStore.save(compose.activity, pending) }
+        compose.onNodeWithText("1 项变更 · 已选 0 项").assertIsDisplayed()
+        compose.onAllNodesWithText("第14周").assertCountEquals(2)
+        compose.onNodeWithText("第12节 19:20–20:05").assertExists()
+        compose.onNodeWithText("第12–14节 19:20–21:55").assertExists()
+        compose.onNodeWithText("移除").assertDoesNotExist()
+        compose.onAllNodes(isToggleable()).assertCountEquals(1).onFirst().performClick()
+        compose.onNodeWithText("确认").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf(0) to false, accepted)
+    }
+
     @Test fun cancellationKeepsThePendingReviewWithoutSaving() {
         compose.onAllNodes(isToggleable()).onFirst().performClick()
         compose.onNodeWithText("取消").performClick()
