@@ -19,7 +19,6 @@ import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,13 +49,16 @@ class ScheduleViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), defaultConfig())
     private val mutableSnackbar = MutableStateFlow<String?>(null)
     val snackbar: StateFlow<String?> = mutableSnackbar.asStateFlow()
-    // Each schedule keeps one complete pending personalization snapshot. The signal is conflated,
-    // while the map preserves the latest snapshot for every schedule, so rapid edits never replay
-    // obsolete states or drop another field changed between two database writes.
-    private val personalizationSaveSignal = Channel<Unit>(Channel.CONFLATED)
-    private val personalizationSaveLock = Any()
-    private val pendingPersonalizationSnapshots = linkedMapOf<Int, ScheduleConfigEntity>()
     private val refreshCoordinator = (app as ScheduleRefreshOwner).scheduleRefresh
+    private val globalSettingsSaver = (app as GlobalSettingsSaveOwner).globalSettingsSaver
+    private val personalizationSaver = PersonalizationSaveCoordinator(
+        scope = viewModelScope,
+        persistSnapshot = repository::savePersonalizationSnapshot,
+        onWallpaperChanged = ::cleanupScheduleWallpaperFiles,
+        onFailure = { error ->
+            Log.w("ScheduleViewModel", "Personalization save failed after retries", error)
+        },
+    )
 
     private val scheduleActions = ScheduleActions(
         app, repository, viewModelScope, refreshCoordinator::request,
@@ -77,36 +79,18 @@ class ScheduleViewModel(
             }
         }
         viewModelScope.launch {
-            repository.ensureDefaults()
-            refreshCoordinator.request()
+            globalSettingsSaver.failures.collect { error ->
+                mutableSnackbar.value = error.message ?: "设置保存失败，请重试"
+            }
         }
         viewModelScope.launch {
-            for (ignored in personalizationSaveSignal) {
-                while (true) {
-                    val batch = synchronized(personalizationSaveLock) {
-                        if (pendingPersonalizationSnapshots.isEmpty()) {
-                            emptyList()
-                        } else {
-                            pendingPersonalizationSnapshots.values.toList().also {
-                                pendingPersonalizationSnapshots.clear()
-                            }
-                        }
-                    }
-                    if (batch.isEmpty()) break
-                    batch.forEach { snapshot ->
-                        try {
-                            if (repository.savePersonalizationSnapshot(snapshot)) {
-                                cleanupScheduleWallpaperFiles()
-                            }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Throwable) {
-                            Log.w("ScheduleViewModel", "Personalization save failed", error)
-                            mutableSnackbar.value = error.message ?: "个性化设置保存失败，请重试"
-                        }
-                    }
-                }
+            personalizationSaver.failures.collect { error ->
+                mutableSnackbar.value = error.message ?: "个性化设置保存失败，请重试"
             }
+        }
+        viewModelScope.launch {
+            repository.ensureDefaults()
+            refreshCoordinator.request()
         }
     }
 
@@ -294,18 +278,13 @@ class ScheduleViewModel(
     }
 
     fun savePersonalization(config: ScheduleConfigEntity) {
-        synchronized(personalizationSaveLock) {
-            pendingPersonalizationSnapshots[config.id] = config
-        }
-        personalizationSaveSignal.trySend(Unit)
+        personalizationSaver.enqueue(config)
     }
 
     fun savePersonalizationAndFinish(config: ScheduleConfigEntity, finish: () -> Unit) =
         viewModelScope.launch {
             try {
-                if (repository.savePersonalizationSnapshot(config)) {
-                    cleanupScheduleWallpaperFiles()
-                }
+                personalizationSaver.saveAndFlush(config)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
@@ -316,15 +295,15 @@ class ScheduleViewModel(
         }
 
     fun saveGeneralSettings(config: ScheduleConfigEntity) {
-        (app as CourseScheduleApp).enqueueGeneralSettingsSave(config)
+        globalSettingsSaver.enqueueGeneral(config)
     }
 
     fun saveHomeChromeBlurScale(value: Float) {
-        (app as CourseScheduleApp).enqueueHomeChromeBlurScaleSave(value)
+        globalSettingsSaver.enqueueHomeChromeBlurScale(value)
     }
 
     fun saveNotificationSettings(config: ScheduleConfigEntity) {
-        (app as CourseScheduleApp).enqueueNotificationSettingsSave(config)
+        globalSettingsSaver.enqueueNotification(config)
     }
 
     fun saveGlobalSettingsAndFinish(
@@ -333,8 +312,7 @@ class ScheduleViewModel(
     ) =
         viewModelScope.launch {
             try {
-                repository.saveGlobalSettings(config)
-                refreshCoordinator.request()
+                globalSettingsSaver.saveGlobalSettingsAndFlush(config)
                 onFinished(true)
             } catch (cancelled: CancellationException) {
                 throw cancelled

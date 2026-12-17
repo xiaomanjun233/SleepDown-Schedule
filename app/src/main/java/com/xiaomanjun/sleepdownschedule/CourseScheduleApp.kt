@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveCoordinator
+import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.refreshScheduleSurfaces
@@ -40,7 +42,6 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDate
@@ -61,7 +62,8 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
  * Database schema and repair details stay in the data layer; the Application only
  * controls process-scoped instances and Android lifecycle integration.
  */
-class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
+class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, GlobalSettingsSaveOwner,
+    ApplicationScopeOwner, WidgetAppearanceOwner,
     AiDraftReviser by AiDraftReviser(AgentImportRuntime::revise) {
 
     private val processExceptionHandler = CoroutineExceptionHandler { _, error ->
@@ -78,11 +80,26 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             onFailure = { Log.w("CourseScheduleApp", "Schedule surface refresh failed", it) }
         )
     }
-    private val globalSettingsSaveSignal = Channel<Unit>(Channel.CONFLATED)
-    private val globalSettingsSaveLock = Any()
-    private var pendingGeneralSettings: ScheduleConfigEntity? = null
-    private var pendingNotificationSettings: ScheduleConfigEntity? = null
-    private var pendingHomeChromeBlurScale: Float? = null
+    private val globalSettingsSaverLazy = lazy {
+        GlobalSettingsSaveCoordinator(
+            scope = applicationScope,
+            persistPatch = { patch ->
+                repository.saveGlobalSettingsPatches(
+                    generalSettings = patch.generalSettings,
+                    notificationSettings = patch.notificationSettings,
+                    homeChromeBlurScale = patch.homeChromeBlurScale
+                )
+            },
+            persistFullGlobal = { config ->
+                repository.saveGlobalSettings(config)
+            },
+            onSaved = scheduleRefresh::request,
+            onFailure = { error ->
+                Log.w("CourseScheduleApp", "Global settings save failed after retries", error)
+            }
+        )
+    }
+    override val globalSettingsSaver: GlobalSettingsSaveCoordinator by globalSettingsSaverLazy
 
     override fun onCreate() {
         super.onCreate()
@@ -139,6 +156,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             override fun onStart(owner: LifecycleOwner) {
                 com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.checkOnForeground(this@CourseScheduleApp)
                 setTaskExcludedFromRecents(false)
+                if (globalSettingsSaverLazy.isInitialized()) globalSettingsSaver.flushPending()
                 NotificationScheduler.requestRefresh(this@CourseScheduleApp)
             }
 
@@ -147,39 +165,12 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
                 // changed during an Activity return/theme handoff. Appearance changes record the
                 // desired alias immediately, then publish it only after the process is backgrounded.
                 AppIconManager.applyStoredMode(this@CourseScheduleApp)
+                if (globalSettingsSaverLazy.isInitialized()) globalSettingsSaver.flushPending()
                 if (hideFromRecentsEnabled) setTaskExcludedFromRecents(true)
             }
         })
         applicationScope.launch(Dispatchers.IO) {
             cleanupPersistedAppData()
-        }
-        applicationScope.launch(Dispatchers.IO) {
-            for (ignored in globalSettingsSaveSignal) {
-                while (true) {
-                    val next = synchronized(globalSettingsSaveLock) {
-                        val batch = Triple(
-                            pendingGeneralSettings,
-                            pendingNotificationSettings,
-                            pendingHomeChromeBlurScale
-                        )
-                        pendingGeneralSettings = null
-                        pendingNotificationSettings = null
-                        pendingHomeChromeBlurScale = null
-                        batch
-                    }
-                    if (next.first == null && next.second == null && next.third == null) break
-                    runCatching {
-                        repository.saveGlobalSettingsPatches(
-                            generalSettings = next.first,
-                            notificationSettings = next.second,
-                            homeChromeBlurScale = next.third
-                        )
-                        scheduleRefresh.request()
-                    }.onFailure { error ->
-                        Log.w("CourseScheduleApp", "Global settings save failed", error)
-                    }
-                }
-            }
         }
     }
 
@@ -272,24 +263,15 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
      * an older database write overtake a newer one.
      */
     internal fun enqueueGeneralSettingsSave(config: ScheduleConfigEntity) {
-        synchronized(globalSettingsSaveLock) {
-            pendingGeneralSettings = config
-        }
-        globalSettingsSaveSignal.trySend(Unit)
+        globalSettingsSaver.enqueueGeneral(config)
     }
 
     internal fun enqueueNotificationSettingsSave(config: ScheduleConfigEntity) {
-        synchronized(globalSettingsSaveLock) {
-            pendingNotificationSettings = config
-        }
-        globalSettingsSaveSignal.trySend(Unit)
+        globalSettingsSaver.enqueueNotification(config)
     }
 
     internal fun enqueueHomeChromeBlurScaleSave(value: Float) {
-        synchronized(globalSettingsSaveLock) {
-            pendingHomeChromeBlurScale = normalizedHomeChromeBlurScale(value)
-        }
-        globalSettingsSaveSignal.trySend(Unit)
+        globalSettingsSaver.enqueueHomeChromeBlurScale(value)
     }
 
     private companion object {
