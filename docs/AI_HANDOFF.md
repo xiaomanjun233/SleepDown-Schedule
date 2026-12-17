@@ -14,6 +14,16 @@
 
 - 从 `3b367ac0` 继续。用户指定 COUI-Kit 凝光与液态玻璃平级，要求测完清掉临时产物。保留各阶段 Git 恢复点，视觉由用户最终验收。
 
+## 2026-12-17 架构重构（状态可靠性、AI 导入状态机与职责解耦）
+
+- 从 `103280d3` 续做，在本地 `codex/sleepdown-stability` 分支分五阶段提交（`6800af62` → `fd951ee7`），未推送、开 PR、打包安装或发布。
+- **P0 设置保存可靠性**（`6800af62`）：新增 `GlobalSettingsSaveCoordinator`（`GlobalSettingsSaveOwner`）与 `PersonalizationSaveCoordinator`，替代 `CourseScheduleApp` 和 `ScheduleViewModel` 中失败即丢弃的队列循环；失败补丁按分区合并回待保存队列（不覆盖并发新编辑），带有限指数退避重试与前后台 `flushPending()` 恢复，`saveGlobalSettingsAndFlush` / `savePersonalizationAndFinish` 通过互斥锁串行化退出保存，持久失败通过 `failures` 流上报 UI。
+- **P0 AI 导入统一状态机**（`8761f6d4`）：新增可独立实例化的 `AiImportSessionMachine` 与聚合 `AiImportSessionState`，将 `AiEduImportProgressSession` 收敛为门面；`AiImportWorkflow` 与 `AiImportTaskManager` 改为显式状态转换（`pauseTask`、`requestClarification`、`failTask`、`completeTask`、`failCompletedHistorySave`），合并 `AiImportTaskManager` 槽位锁，并修复终止/暂停转换未清 `awaitingConfirmation` 的回调残留。
+- **P1 ViewModel 职责拆分**（`48c13693`）：从 `ScheduleViewModel` 拆出 `CourseMutationActions`、`AgentScheduleActions`、`ScheduleImportActions` 与 `LiveUpdatePreviewActions`，ViewModel 收敛为响应式状态与命令协调入口。
+- **P1 全局状态与配置切片解耦**（`e9057024`）：新增 `model/ScheduleStateSlices.kt`（`AppThemeSlice`、`GeneralSettingsSlice`、`NotificationSettingsSlice`、`ScheduleTermSlice`、`HomeChromeSlice`）与 `ScheduleViewModel` 聚焦 `StateFlow`；`MainActivity` 根节点改订阅 3 字段 `themeSlice` 且非引导页不再订阅 `allSchedulesState`，`AutoRefreshReviewHost` 改为仅订阅轻量 `scheduleProfiles`；消除全部 7 处 Activity/Host 对 `CourseScheduleApp` 的具体类强转。
+- **P2 首页与今日助手编排拆分**（`fd951ee7`）：从 `ScheduleAppUi.kt`（1,207 → 1,025 行）抽离 `HomePopupOrchestrator`、`HomeMenuAndEditorsOrchestrator` 与 `HomeModalOrchestrator`；从 `DayAgentConversationDialog.kt`（1,286 → 966 行）抽离 `DayAgentConversationController`、`DayAgentComposerBar` 与 `DayAgentConversationTranscript`。
+- **验证**：`scripts/check_architecture.py` 通过（890 个生产 Kotlin/Java 文件，0 违规依赖，0 循环边），检查器 26 项自测通过；`:agent-runtime:test`、`:app:compileGithubReleaseKotlin` 通过；新增 `SettingsSaveCoordinatorsTest`、`AiImportSessionMachineTest`、`LiveUpdatePreviewActionsTest`、`ScheduleStateSlicesTest`，并回归通过 `feature.importing.*`、`feature.agent.*`、`app.ui.home.*`、`feature.home.*`、`feature.schedule.*`、`feature.reminder.*`、`feature.settings.*` 与 `model.*` 单元测试。未构建/安装 Release APK，未实机测试。
+
 ## 2026-12-17 课表核对、Dock 和应用架构
 
 - 从 `beb7b5c3` 续做。用户要求一起梳理架构，核对页只修合并、保留时间滚动，并将课程和学期差异默认全选。追加修复加号和“今天”融球结束时的阴影闪动。结果见[回归报告](reports/2026-12-17-review-flow.md)。
