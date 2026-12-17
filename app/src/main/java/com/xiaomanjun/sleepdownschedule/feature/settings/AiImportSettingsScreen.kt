@@ -90,13 +90,16 @@ fun AiImportSettingsSection(
     val chatGptAuth by ChatGptAuthManager.state.collectAsStateWithLifecycle()
 
     val draft = controller.draft
+    val savedPresets = remember(controller.providerListRevision) {
+        controller.savedSelectablePresets()
+    }
     val pickerPresets = remember(
-        controller.providerListRevision,
+        savedPresets,
         draft.selectedProviderId,
         draft.customProviderName,
-        draft.saved
+        draft.saved.profile
     ) {
-        controller.selectablePresets()
+        controller.selectablePresetsWithPreview(savedPresets)
     }
     val officialModelCatalog = remember(draft.selectedProviderId, draft.baseUrl, draft.modelCatalogRevision) {
         controller.cachedOfficialCatalog()

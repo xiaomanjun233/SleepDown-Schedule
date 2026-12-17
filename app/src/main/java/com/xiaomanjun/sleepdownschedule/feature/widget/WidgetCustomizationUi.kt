@@ -170,23 +170,26 @@ fun WidgetCustomizationScreen(
         WidgetUpdates.refreshAsync(context, manager, type, installedIds(type))
     }
 
-    fun latestAppearance(type: WidgetAppearanceVariant, appWidgetId: Int): WidgetAppearanceEntity =
-        appearances.firstOrNull {
-            it.variant == type.key && it.appWidgetId == appWidgetId
-        } ?: WidgetAppearanceEntity.defaults(type, appWidgetId)
-
-    fun saveDefault(
+    fun applyLocalDefaultAppearance(
         type: WidgetAppearanceVariant,
         transform: (WidgetAppearanceEntity) -> WidgetAppearanceEntity
-    ) {
+    ): WidgetAppearanceEntity {
         val next = updateWidgetDefaultAppearance(
-            current = latestAppearance(type, WidgetDefaultAppearanceId),
+            current = widgetAppearanceForType(appearances, type, WidgetDefaultAppearanceId),
             type = type,
             transform = transform
         )
         appearances = appearances.filterNot {
             it.variant == next.variant && it.appWidgetId == next.appWidgetId
         } + next
+        return next
+    }
+
+    fun saveDefault(
+        type: WidgetAppearanceVariant,
+        transform: (WidgetAppearanceEntity) -> WidgetAppearanceEntity
+    ) {
+        val next = applyLocalDefaultAppearance(type, transform)
         scope.launch {
             repository.save(next)
             reload()
@@ -198,14 +201,7 @@ fun WidgetCustomizationScreen(
         type: WidgetAppearanceVariant,
         transform: (WidgetAppearanceEntity) -> WidgetAppearanceEntity
     ) {
-        val next = updateWidgetDefaultAppearance(
-            current = latestAppearance(type, WidgetDefaultAppearanceId),
-            type = type,
-            transform = transform
-        )
-        appearances = appearances.filterNot {
-            it.variant == next.variant && it.appWidgetId == next.appWidgetId
-        } + next
+        applyLocalDefaultAppearance(type, transform)
     }
 
     LaunchedEffect(Unit) {
@@ -256,85 +252,18 @@ fun WidgetCustomizationScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val cardWidth = if (adaptiveMetrics.isLargeScreen) {
-                            minOf(maxWidth, 392.dp)
-                        } else {
-                            maxWidth * 0.84f
-                        }
-                        HorizontalPager(
-                            state = pagerState,
-                            pageSize = PageSize.Fixed(cardWidth),
-                            contentPadding = PaddingValues(horizontal = (maxWidth - cardWidth) / 2),
-                            pageSpacing = 4.dp,
-                            beyondViewportPageCount = (widgetTypes.size - 1).coerceAtLeast(0),
-                            key = { page -> widgetTypes[page].key },
-                            modifier = Modifier.fillMaxWidth().height(252.dp)
-                        ) { page ->
-                            val type = widgetTypes[page]
-                            val appearance = widgetAppearanceForType(appearances, type)
-                            val relative = (page - pagerState.currentPage) - pagerState.currentPageOffsetFraction
-                            val offset = abs(relative).coerceAtMost(1f)
-                            val scale = 1f - offset * 0.07f
-                            Column(
-                                Modifier
-                                    .width(cardWidth)
-                                    .height(252.dp)
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                        alpha = 1f - offset * 0.08f
-                                    },
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                val placeholderSize = canonicalWidgetPreviewSize(type)
-                                val previewSlot = if (adaptiveMetrics.isLargeScreen) {
-                                    if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) {
-                                        Modifier.requiredSize(280.dp, 210.dp)
-                                    } else {
-                                        Modifier.requiredSize(
-                                            placeholderSize.widthDp.dp,
-                                            placeholderSize.heightDp.dp
-                                        )
-                                    }
-                                } else {
-                                    Modifier
-                                        .fillMaxWidth(
-                                            when (type) {
-                                                WidgetAppearanceVariant.COURSES_SQUARE -> 0.50f
-                                                WidgetAppearanceVariant.WEEK_SCHEDULE -> 0.83f
-                                                else -> 1f
-                                            }
-                                        )
-                                        .aspectRatio(type.canonicalAspect)
-                                }
-                                Box(previewSlot) {
-                                    WidgetRemoteViewsPreview(
-                                        type,
-                                        appearance,
-                                        state,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .drawWithContent {
-                                                if (!editorSourceHandedOff || page != pagerState.currentPage) {
-                                                    drawContent()
-                                                }
-                                            },
-                                        useParentSize = true,
-                                        onBoundsChanged = {
-                                            previewBounds[type] = it
-                                        },
-                                        onRemoteViewsReady = { widgetPreviews[type] = it },
-                                        captureForLight = lightRenderer != null && page == pagerState.currentPage,
-                                        onLightBitmap = { lightSnapshot = type.key to it }
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Text(type.displayName, style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
+                    WidgetPreviewCarousel(
+                        widgetTypes = widgetTypes,
+                        pagerState = pagerState,
+                        appearances = appearances,
+                        state = state,
+                        adaptiveMetrics = adaptiveMetrics,
+                        editorSourceHandedOff = editorSourceHandedOff,
+                        captureForLight = lightRenderer != null,
+                        onPreviewBoundsChanged = { type, bounds -> previewBounds[type] = bounds },
+                        onRemoteViewsReady = { type, views -> widgetPreviews[type] = views },
+                        onLightBitmap = { type, bitmap -> lightSnapshot = type.key to bitmap },
+                    )
                     ProjectPagerIndicator(
                         pagerState = pagerState,
                         pageCount = widgetTypes.size,
@@ -521,6 +450,98 @@ fun WidgetCustomizationScreen(
                     }
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun WidgetPreviewCarousel(
+    widgetTypes: List<WidgetAppearanceVariant>,
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    appearances: List<WidgetAppearanceEntity>,
+    state: AppState,
+    adaptiveMetrics: com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics,
+    editorSourceHandedOff: Boolean,
+    captureForLight: Boolean,
+    onPreviewBoundsChanged: (WidgetAppearanceVariant, Rect) -> Unit,
+    onRemoteViewsReady: (WidgetAppearanceVariant, RemoteViews) -> Unit,
+    onLightBitmap: (WidgetAppearanceVariant, Bitmap) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardWidth = if (adaptiveMetrics.isLargeScreen) {
+            minOf(maxWidth, 392.dp)
+        } else {
+            maxWidth * 0.84f
+        }
+        HorizontalPager(
+            state = pagerState,
+            pageSize = PageSize.Fixed(cardWidth),
+            contentPadding = PaddingValues(horizontal = (maxWidth - cardWidth) / 2),
+            pageSpacing = 4.dp,
+            beyondViewportPageCount = (widgetTypes.size - 1).coerceAtLeast(0),
+            key = { page -> widgetTypes[page].key },
+            modifier = Modifier.fillMaxWidth().height(252.dp)
+        ) { page ->
+            val type = widgetTypes[page]
+            val appearance = widgetAppearanceForType(appearances, type)
+            val relative = (page - pagerState.currentPage) - pagerState.currentPageOffsetFraction
+            val offset = abs(relative).coerceAtMost(1f)
+            val scale = 1f - offset * 0.07f
+            Column(
+                Modifier
+                    .width(cardWidth)
+                    .height(252.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - offset * 0.08f
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                val placeholderSize = canonicalWidgetPreviewSize(type)
+                val previewSlot = if (adaptiveMetrics.isLargeScreen) {
+                    if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) {
+                        Modifier.requiredSize(280.dp, 210.dp)
+                    } else {
+                        Modifier.requiredSize(
+                            placeholderSize.widthDp.dp,
+                            placeholderSize.heightDp.dp
+                        )
+                    }
+                } else {
+                    Modifier
+                        .fillMaxWidth(
+                            when (type) {
+                                WidgetAppearanceVariant.COURSES_SQUARE -> 0.50f
+                                WidgetAppearanceVariant.WEEK_SCHEDULE -> 0.83f
+                                else -> 1f
+                            }
+                        )
+                        .aspectRatio(type.canonicalAspect)
+                }
+                Box(previewSlot) {
+                    WidgetRemoteViewsPreview(
+                        type,
+                        appearance,
+                        state,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithContent {
+                                if (!editorSourceHandedOff || page != pagerState.currentPage) {
+                                    drawContent()
+                                }
+                            },
+                        useParentSize = true,
+                        onBoundsChanged = { onPreviewBoundsChanged(type, it) },
+                        onRemoteViewsReady = { onRemoteViewsReady(type, it) },
+                        captureForLight = captureForLight && page == pagerState.currentPage,
+                        onLightBitmap = { onLightBitmap(type, it) }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(type.displayName, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

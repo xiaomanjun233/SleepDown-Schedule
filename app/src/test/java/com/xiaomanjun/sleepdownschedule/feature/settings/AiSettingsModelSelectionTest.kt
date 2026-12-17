@@ -30,4 +30,24 @@ class AiSettingsModelSelectionTest {
         assertEquals(AiProviderPresets.supportsResponses(selection.profile), selection.supportsResponses)
         assertEquals(AiProviderPresets.reasoningEfforts(selection.profile), selection.reasoningOptions)
     }
+
+    @Test fun customProviderNamePreviewTransformsSavedListInMemoryWithoutMutatingOthers() {
+        val customPreset = AiProviderPresets.openAI.copy(
+            id = "custom_1",
+            displayName = "旧名称"
+        )
+        val saved = listOf(AiProviderPresets.openAI, customPreset)
+        val renamed = applyCustomProviderNamePreview(saved, "custom_1", customPreset, " 新名称 ")
+        assertEquals("新名称", renamed.first { it.id == "custom_1" }.displayName)
+        assertEquals(AiProviderPresets.openAI, renamed.first { it.id == AiProviderPresets.openAI.id })
+
+        val unsavedCustom = AiProviderPresets.openAI.copy(id = "custom_new", displayName = "自定义接口")
+        val appended = applyCustomProviderNamePreview(saved, "custom_new", unsavedCustom, "")
+        assertEquals("未命名自定义接口", appended.last().displayName)
+        assertEquals("custom_new", appended.last().id)
+
+        // Built-in provider returns the exact saved list instance unchanged.
+        val builtIn = applyCustomProviderNamePreview(saved, AiProviderPresets.openAI.id, AiProviderPresets.openAI, "ignored")
+        assertSame(saved, builtIn)
+    }
 }

@@ -55,6 +55,7 @@ internal class AiImportSettingsController(
         private set
     var chatGptSigningOut by mutableStateOf(false)
         private set
+    private var connectionTestToken = 0
 
     val selectedPreset: AiProviderProfile get() = draft.saved.profile
     val isCustomProvider: Boolean get() = AiProviderPresets.isCustomId(draft.selectedProviderId)
@@ -67,19 +68,24 @@ internal class AiImportSettingsController(
         get() = draft.selectedProviderId == AiProviderPresets.openAI.id &&
             !normalizedBaseUrl.equals("https://api.openai.com/v1", ignoreCase = true)
 
-    fun selectablePresets(): List<AiProviderProfile> {
-        val presets = AiImportSettingsStore.selectableProfiles(context)
-        if (!isCustomProvider) return presets
-        val customDisplayName = effectiveCustomProviderName.ifBlank { "未命名自定义接口" }
-        val updatedPresets = presets.map { preset ->
-            if (preset.id == draft.selectedProviderId) preset.copy(displayName = customDisplayName) else preset
-        }
-        return if (updatedPresets.any { it.id == draft.selectedProviderId }) {
-            updatedPresets
-        } else {
-            updatedPresets + selectedPreset.copy(displayName = customDisplayName)
-        }
-    }
+    fun savedSelectablePresets(): List<AiProviderProfile> =
+        AiImportSettingsStore.selectableProfiles(context)
+
+    fun selectablePresetsWithPreview(savedPresets: List<AiProviderProfile>): List<AiProviderProfile> =
+        applyCustomProviderNamePreview(
+            savedPresets = savedPresets,
+            selectedProviderId = draft.selectedProviderId,
+            selectedPreset = selectedPreset,
+            customDisplayName = effectiveCustomProviderName
+        )
+
+    private fun connectionTestFingerprint(targetDraft: AiProviderDraft): AiConnectionTestFingerprint =
+        AiConnectionTestFingerprint(
+            providerId = targetDraft.selectedProviderId,
+            baseUrl = normalizeAiBaseUrlForProvider(targetDraft.selectedProviderId, targetDraft.baseUrl),
+            model = targetDraft.model.trim(),
+            apiKey = targetDraft.effectiveKey,
+        )
 
     fun cachedOfficialCatalog(): List<AiModelOption> =
         AiProviderModelCatalog.cached(context, selectedPreset.copy(baseUrl = draft.baseUrl))
@@ -296,15 +302,25 @@ internal class AiImportSettingsController(
     fun testConnection(profile: AiProviderProfile) {
         val targetDraft = draft
         val nextKey = targetDraft.effectiveKey
+        val requestToken = ++connectionTestToken
+        val requestFingerprint = connectionTestFingerprint(targetDraft)
         targetDraft.testing = true
         targetDraft.testResult = "正在测试连接…"
         scope.launch {
             try {
-                testAiProviderConnection(AiImportSettings(profile, nextKey))
-                    .onSuccess { targetDraft.testResult = it }
-                    .onFailure { targetDraft.testResult = it.message ?: "连接测试失败" }
+                val result = testAiProviderConnection(AiImportSettings(profile, nextKey))
+                if (draft === targetDraft &&
+                    connectionTestToken == requestToken &&
+                    connectionTestFingerprint(targetDraft) == requestFingerprint
+                ) {
+                    result
+                        .onSuccess { targetDraft.testResult = it }
+                        .onFailure { targetDraft.testResult = it.message ?: "连接测试失败" }
+                }
             } finally {
-                targetDraft.testing = false
+                if (connectionTestToken == requestToken) {
+                    targetDraft.testing = false
+                }
             }
         }
     }
@@ -404,6 +420,31 @@ internal class AiImportSettingsController(
                 chatGptSigningOut = false
             }
         }
+    }
+}
+
+internal data class AiConnectionTestFingerprint(
+    val providerId: String,
+    val baseUrl: String,
+    val model: String,
+    val apiKey: String,
+)
+
+internal fun applyCustomProviderNamePreview(
+    savedPresets: List<AiProviderProfile>,
+    selectedProviderId: String,
+    selectedPreset: AiProviderProfile,
+    customDisplayName: String,
+): List<AiProviderProfile> {
+    if (!AiProviderPresets.isCustomId(selectedProviderId)) return savedPresets
+    val resolvedName = customDisplayName.trim().ifBlank { "未命名自定义接口" }
+    val updatedPresets = savedPresets.map { preset ->
+        if (preset.id == selectedProviderId) preset.copy(displayName = resolvedName) else preset
+    }
+    return if (updatedPresets.any { it.id == selectedProviderId }) {
+        updatedPresets
+    } else {
+        updatedPresets + selectedPreset.copy(displayName = resolvedName)
     }
 }
 

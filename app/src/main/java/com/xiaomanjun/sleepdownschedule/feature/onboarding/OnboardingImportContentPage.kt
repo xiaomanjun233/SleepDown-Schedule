@@ -61,6 +61,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWareh
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal data class OnboardingImportFooterState(
@@ -141,18 +142,20 @@ internal fun OnboardingImportContentPage(
         warehouseRefreshing = true
         if (manual) warehouseStatus = "正在更新高校适配列表…"
         scope.launch {
-            runCatching {
-                if (manual) ShiguangWarehouseUpdater.refresh(context)
+            try {
+                val result = if (manual) ShiguangWarehouseUpdater.refresh(context)
                 else ShiguangWarehouseUpdater.refreshIfStale(context)
-            }.onSuccess { result ->
                 if (result?.changed == true) warehouseGeneration += 1
                 if (manual) {
                     warehouseStatus = if (result?.changed == true) "高校适配列表已更新" else "已是最新高校适配列表"
                 }
-            }.onFailure { err ->
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
                 if (manual) warehouseStatus = "更新失败：${err.message ?: "请检查网络连接"}"
+            } finally {
+                warehouseRefreshing = false
             }
-            warehouseRefreshing = false
         }
     }
 
@@ -251,209 +254,23 @@ internal fun OnboardingImportContentPage(
 
                     val draft = parsedDraft
                     if (draft == null) {
-                        val groupFooter = host.message?.takeIf { it.isNotBlank() }
-                            ?: "粘贴口令后可点击底部「识别并预览」，标准分享口令会自动识别"
-                        CouiGroup(
-                            title = "口令或文本导入",
-                            footer = groupFooter,
-                            colors = pageColors,
-                            shape = OnboardingTokens.CardShape,
-                            topSpacing = 12.dp,
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            ) {
-                                BasicTextField(
-                                    value = host.text,
-                                    onValueChange = host.onTextChange,
-                                    enabled = host.enabled,
-                                    minLines = 4,
-                                    maxLines = 6,
-                                    textStyle = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(
-                                        color = pageColors.title,
-                                        fontWeight = FontWeight.Normal,
-                                    ),
-                                    cursorBrush = SolidColor(OnboardingTokens.AccentBlue),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .semantics { contentDescription = "课表口令输入框" },
-                                    decorationBox = { inner ->
-                                        Box {
-                                            if (host.text.isEmpty()) {
-                                                BasicText(
-                                                    text = "粘贴 SleepDown / WakeUp / 星链分享口令，或直接输入课程信息",
-                                                    style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(
-                                                        color = pageColors.summary.copy(alpha = 0.72f),
-                                                    ),
-                                                )
-                                            }
-                                            inner()
-                                        }
-                                    },
-                                )
-                            }
-                            CouiDivider(color = pageColors.divider)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.End),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (host.text.isNotBlank()) {
-                                    BasicText(
-                                        text = "清空",
-                                        style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
-                                            color = pageColors.summary,
-                                            fontWeight = FontWeight.Medium,
-                                        ),
-                                        modifier = Modifier
-                                            .clickable(enabled = host.enabled) { host.onTextChange("") }
-                                            .padding(vertical = 2.dp),
-                                    )
-                                }
-                                BasicText(
-                                    text = "从剪贴板粘贴",
-                                    style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
-                                        color = OnboardingTokens.AccentBlue,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    modifier = Modifier
-                                        .clickable(enabled = host.enabled) {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                            val clipText = cm?.primaryClip?.takeIf { it.itemCount > 0 }
-                                                ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                                            if (clipText.isNotBlank()) host.onTextChange(clipText)
-                                        }
-                                        .padding(vertical = 2.dp),
-                                )
-                            }
-                        }
-
-                        CouiGroup(
-                            title = "从文件导入",
-                            footer = "支持课表截图、PDF、Excel、JSON 与 ICS 日历文件",
-                            colors = pageColors,
-                            shape = OnboardingTokens.CardShape,
-                        ) {
-                            CouiItem(
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AttachFile,
-                                        contentDescription = null,
-                                        tint = OnboardingTokens.AccentBlue,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                },
-                                title = {
-                                    CouiText(
-                                        text = "选择本地课表文件",
-                                        kind = CouiTextKind.ItemTitle,
-                                        color = pageColors.title,
-                                    )
-                                },
-                                summary = {
-                                    CouiText(
-                                        text = host.selectedFileName ?: "本地提取或由 AI 智能整理课程、节次与周次",
-                                        kind = CouiTextKind.ItemSummary,
-                                        color = pageColors.summary,
-                                    )
-                                },
-                                trailing = {
-                                    Icon(
-                                        imageVector = CouiIcons.Next,
-                                        contentDescription = null,
-                                        tint = pageColors.summary.copy(alpha = 0.65f),
-                                        modifier = Modifier.size(width = 11.dp, height = 20.dp),
-                                    )
-                                },
-                                enabled = host.enabled,
-                                onClick = host.onUpload,
-                                dark = false,
-                                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            )
-                        }
+                        OnboardingRegularImportInputSection(
+                            host = host,
+                            context = context,
+                        )
                     } else {
-                        val previewFooter = saveError ?: buildString {
-                            if (draft.courses.size > 6) append("仅展示前 6 门，确认导入后将完整保存全部 ${draft.courses.size} 门课程")
-                            else append("核对无误后点击底部「确认导入」即可写入本地课表")
-                        }
-                        CouiGroup(
-                            title = "课表识别预览",
-                            footer = previewFooter,
-                            colors = pageColors,
-                            shape = OnboardingTokens.CardShape,
-                            topSpacing = 12.dp,
-                        ) {
-                            CouiItem(
-                                title = {
-                                    CouiText(
-                                        text = "共识别 ${draft.courses.size} 门课程",
-                                        kind = CouiTextKind.ItemTitle,
-                                        color = OnboardingTokens.AccentBlue,
-                                    )
-                                },
-                                summary = {
-                                    CouiText(
-                                        text = "${draft.periods.size} 节课作息 · 共 ${draft.config.totalWeeks} 周",
-                                        kind = CouiTextKind.ItemSummary,
-                                        color = pageColors.summary,
-                                    )
-                                },
-                                dark = false,
-                                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            )
-                            if (state.schedules.isNotEmpty()) {
-                                CouiDivider(color = pageColors.divider)
-                                OnboardingCouiSwitchItem(
-                                    title = "创建为新课表",
-                                    summary = if (createNewSchedule) "保留原有课表并新建一份课表" else "覆盖当前课表的课程与作息",
-                                    checked = createNewSchedule,
-                                    enabled = !submitting,
-                                    onCheckedChange = { createNewSchedule = it },
-                                )
-                            }
-                            draft.courses.take(6).forEach { course ->
-                                CouiDivider(color = pageColors.divider)
-                                CouiItem(
-                                    title = {
-                                        CouiText(
-                                            text = course.name.ifBlank { "未命名课程" },
-                                            kind = CouiTextKind.ItemTitle,
-                                            color = pageColors.title,
-                                        )
-                                    },
-                                    summary = {
-                                        CouiText(
-                                            text = formatOnboardingCoursePreviewSummary(course),
-                                            kind = CouiTextKind.ItemSummary,
-                                            color = pageColors.summary,
-                                        )
-                                    },
-                                    dark = false,
-                                    contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
-                                )
-                            }
-                            CouiDivider(color = pageColors.divider)
-                            CouiItem(
-                                title = {
-                                    CouiText(
-                                        text = "重新输入或换一种方式",
-                                        kind = CouiTextKind.ItemTitle,
-                                        color = pageColors.summary,
-                                    )
-                                },
-                                enabled = !submitting,
-                                onClick = {
-                                    parsedDraft = null
-                                    saveError = null
-                                },
-                                dark = false,
-                                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            )
-                        }
+                        OnboardingRegularImportPreviewSection(
+                            draft = draft,
+                            hasSchedules = state.schedules.isNotEmpty(),
+                            createNewSchedule = createNewSchedule,
+                            submitting = submitting,
+                            saveError = saveError,
+                            onCreateNewScheduleChange = { createNewSchedule = it },
+                            onResetDraft = {
+                                parsedDraft = null
+                                saveError = null
+                            },
+                        )
                     }
             }
             if (rehearsal != null) {
@@ -647,6 +464,226 @@ internal fun OnboardingImportContentPage(
                 adapterChoices = null
                 onLaunchEduAdapter(adapter)
             },
+        )
+    }
+}
+
+@Composable
+private fun OnboardingRegularImportInputSection(
+    host: InlineRegularImportHostState,
+    context: Context,
+) {
+    val pageColors = onboardingCouiPageColors()
+    val groupFooter = host.message?.takeIf { it.isNotBlank() }
+        ?: "粘贴口令后可点击底部「识别并预览」，标准分享口令会自动识别"
+    CouiGroup(
+        title = "口令或文本导入",
+        footer = groupFooter,
+        colors = pageColors,
+        shape = OnboardingTokens.CardShape,
+        topSpacing = 12.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        ) {
+            BasicTextField(
+                value = host.text,
+                onValueChange = host.onTextChange,
+                enabled = host.enabled,
+                minLines = 4,
+                maxLines = 6,
+                textStyle = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(
+                    color = pageColors.title,
+                    fontWeight = FontWeight.Normal,
+                ),
+                cursorBrush = SolidColor(OnboardingTokens.AccentBlue),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "课表口令输入框" },
+                decorationBox = { inner ->
+                    Box {
+                        if (host.text.isEmpty()) {
+                            BasicText(
+                                text = "粘贴 SleepDown / WakeUp / 星链分享口令，或直接输入课程信息",
+                                style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(
+                                    color = pageColors.summary.copy(alpha = 0.72f),
+                                ),
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
+        CouiDivider(color = pageColors.divider)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (host.text.isNotBlank()) {
+                BasicText(
+                    text = "清空",
+                    style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
+                        color = pageColors.summary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = Modifier
+                        .clickable(enabled = host.enabled) { host.onTextChange("") }
+                        .padding(vertical = 2.dp),
+                )
+            }
+            BasicText(
+                text = "从剪贴板粘贴",
+                style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
+                    color = OnboardingTokens.AccentBlue,
+                    fontWeight = FontWeight.Medium,
+                ),
+                modifier = Modifier
+                    .clickable(enabled = host.enabled) {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        val clipText = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        if (clipText.isNotBlank()) host.onTextChange(clipText)
+                    }
+                    .padding(vertical = 2.dp),
+            )
+        }
+    }
+
+    CouiGroup(
+        title = "从文件导入",
+        footer = "支持课表截图、PDF、Excel、JSON 与 ICS 日历文件",
+        colors = pageColors,
+        shape = OnboardingTokens.CardShape,
+    ) {
+        CouiItem(
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.AttachFile,
+                    contentDescription = null,
+                    tint = OnboardingTokens.AccentBlue,
+                    modifier = Modifier.size(22.dp),
+                )
+            },
+            title = {
+                CouiText(
+                    text = "选择本地课表文件",
+                    kind = CouiTextKind.ItemTitle,
+                    color = pageColors.title,
+                )
+            },
+            summary = {
+                CouiText(
+                    text = host.selectedFileName ?: "本地提取或由 AI 智能整理课程、节次与周次",
+                    kind = CouiTextKind.ItemSummary,
+                    color = pageColors.summary,
+                )
+            },
+            trailing = {
+                Icon(
+                    imageVector = CouiIcons.Next,
+                    contentDescription = null,
+                    tint = pageColors.summary.copy(alpha = 0.65f),
+                    modifier = Modifier.size(width = 11.dp, height = 20.dp),
+                )
+            },
+            enabled = host.enabled,
+            onClick = host.onUpload,
+            dark = false,
+            contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun OnboardingRegularImportPreviewSection(
+    draft: ImportDraft,
+    hasSchedules: Boolean,
+    createNewSchedule: Boolean,
+    submitting: Boolean,
+    saveError: String?,
+    onCreateNewScheduleChange: (Boolean) -> Unit,
+    onResetDraft: () -> Unit,
+) {
+    val pageColors = onboardingCouiPageColors()
+    val previewFooter = saveError ?: buildString {
+        if (draft.courses.size > 6) append("仅展示前 6 门，确认导入后将完整保存全部 ${draft.courses.size} 门课程")
+        else append("核对无误后点击底部「确认导入」即可写入本地课表")
+    }
+    CouiGroup(
+        title = "课表识别预览",
+        footer = previewFooter,
+        colors = pageColors,
+        shape = OnboardingTokens.CardShape,
+        topSpacing = 12.dp,
+    ) {
+        CouiItem(
+            title = {
+                CouiText(
+                    text = "共识别 ${draft.courses.size} 门课程",
+                    kind = CouiTextKind.ItemTitle,
+                    color = OnboardingTokens.AccentBlue,
+                )
+            },
+            summary = {
+                CouiText(
+                    text = "${draft.periods.size} 节课作息 · 共 ${draft.config.totalWeeks} 周",
+                    kind = CouiTextKind.ItemSummary,
+                    color = pageColors.summary,
+                )
+            },
+            dark = false,
+            contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        )
+        if (hasSchedules) {
+            CouiDivider(color = pageColors.divider)
+            OnboardingCouiSwitchItem(
+                title = "创建为新课表",
+                summary = if (createNewSchedule) "保留原有课表并新建一份课表" else "覆盖当前课表的课程与作息",
+                checked = createNewSchedule,
+                enabled = !submitting,
+                onCheckedChange = onCreateNewScheduleChange,
+            )
+        }
+        draft.courses.take(6).forEach { course ->
+            CouiDivider(color = pageColors.divider)
+            CouiItem(
+                title = {
+                    CouiText(
+                        text = course.name.ifBlank { "未命名课程" },
+                        kind = CouiTextKind.ItemTitle,
+                        color = pageColors.title,
+                    )
+                },
+                summary = {
+                    CouiText(
+                        text = formatOnboardingCoursePreviewSummary(course),
+                        kind = CouiTextKind.ItemSummary,
+                        color = pageColors.summary,
+                    )
+                },
+                dark = false,
+                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+            )
+        }
+        CouiDivider(color = pageColors.divider)
+        CouiItem(
+            title = {
+                CouiText(
+                    text = "重新输入或换一种方式",
+                    kind = CouiTextKind.ItemTitle,
+                    color = pageColors.summary,
+                )
+            },
+            enabled = !submitting,
+            onClick = onResetDraft,
+            dark = false,
+            contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
         )
     }
 }
