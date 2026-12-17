@@ -23,9 +23,16 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveOwne
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleActions
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
+import com.xiaomanjun.sleepdownschedule.model.AutoUpdateSettingsSlice
+import com.xiaomanjun.sleepdownschedule.model.GeneralSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.VisualEffectsSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
+import com.xiaomanjun.sleepdownschedule.model.applying
+import com.xiaomanjun.sleepdownschedule.model.toAutoUpdateSlice
+import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
+import com.xiaomanjun.sleepdownschedule.model.toVisualEffectsSlice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +66,18 @@ class ScheduleViewModel(
         .map { it.config.toThemeSlice() }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppThemeSlice())
+    val generalSettingsSlice: StateFlow<GeneralSettingsSlice> = state
+        .map { it.config.toGeneralSettingsSlice() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GeneralSettingsSlice())
+    val visualEffectsSlice: StateFlow<VisualEffectsSettingsSlice> = state
+        .map { it.config.toVisualEffectsSlice() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VisualEffectsSettingsSlice())
+    val autoUpdateSlice: StateFlow<AutoUpdateSettingsSlice> = state
+        .map { it.config.toAutoUpdateSlice() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AutoUpdateSettingsSlice())
     val scheduleProfiles: StateFlow<List<ScheduleProfileEntity>> = repository.scheduleProfiles
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -250,6 +269,16 @@ class ScheduleViewModel(
 
     fun saveGeneralSettings(config: ScheduleConfigEntity) {
         globalSettingsSaver.enqueueGeneral(config, baseline = state.value.config)
+    }
+
+    fun saveGeneralSettings(slice: GeneralSettingsSlice) {
+        val baseline = state.value.config
+        globalSettingsSaver.enqueueGeneral(baseline.applying(slice), baseline = baseline)
+    }
+
+    fun saveAutoCheckUpdates(enabled: Boolean) {
+        val baseline = state.value.config
+        globalSettingsSaver.enqueueGeneral(baseline.copy(autoCheckUpdates = enabled), baseline = baseline)
     }
 
     fun saveHomeChromeBlurScale(value: Float) {

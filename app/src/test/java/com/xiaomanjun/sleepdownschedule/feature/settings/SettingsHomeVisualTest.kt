@@ -17,6 +17,8 @@ import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.model.applying
+import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -88,7 +90,11 @@ class SettingsHomeVisualTest {
                     effectiveMode = VisualEffectMode.Glow)) {
                     com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold(
                         title = "通用设置", config = config, showBack = true) { _, source ->
-                        GeneralSettingsScreen(AppState(config = config), source, onUpdateConfig = { updated = it })
+                        GeneralSettingsScreen(
+                            slice = config.toGeneralSettingsSlice(),
+                            backdrop = source,
+                            onUpdateSlice = { updated = config.applying(it) },
+                        )
                     }
                 }
             }

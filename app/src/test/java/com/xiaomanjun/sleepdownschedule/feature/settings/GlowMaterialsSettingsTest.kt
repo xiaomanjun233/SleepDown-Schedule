@@ -36,6 +36,8 @@ import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreference
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
+import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
 import androidx.compose.ui.graphics.Color
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,7 +112,7 @@ class GlowMaterialsSettingsTest {
             ) {
                 CompositionLocalProvider(LocalCouiMaterialEnabled provides true) {
                     CouiSettingsPageScaffold(title = "质感视效", config = config, showBack = true) { _, backdrop ->
-                        GlowMaterialsSettingsScreen(state = AppState(config = config), backdrop = backdrop)
+                        GlowMaterialsSettingsScreen(theme = config.toThemeSlice(), backdrop = backdrop)
                     }
                 }
             }
@@ -154,9 +156,9 @@ class GlowMaterialsSettingsTest {
                 CompositionLocalProvider(LocalCouiMaterialEnabled provides true) {
                     CouiSettingsPageScaffold(title = "通用设置", config = config, showBack = true) { _, backdrop ->
                         GeneralSettingsScreen(
-                            state = AppState(config = config),
+                            slice = config.toGeneralSettingsSlice(),
                             backdrop = backdrop,
-                            onUpdateConfig = {},
+                            onUpdateSlice = {},
                             onOpenGlowMaterials = { openedGlow = true }
                         )
                     }

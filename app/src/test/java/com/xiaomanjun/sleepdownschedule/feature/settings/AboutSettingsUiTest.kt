@@ -32,6 +32,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.ChangelogSettings
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeReleaseInfo
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.model.toAutoUpdateSlice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,7 +84,11 @@ class AboutSettingsUiTest {
                             SettingsPage.About -> ColorOsAboutSettingsScreen(AppState(config = config), source, {}, {},
                                 onSoftwareUpdate = { page = SettingsPage.SoftwareUpdate })
                             SettingsPage.Changelog -> ChangelogSettingsScreen(AppState(config = config), source)
-                            SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(config, source, onUpdateConfig = {})
+                            SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(
+                                slice = config.toAutoUpdateSlice(),
+                                backdrop = source,
+                                onUpdateAutoCheck = {},
+                            )
                             else -> SoftwareUpdatePageContent("2.0", AppUpdateDialog.UpToDate("2.0"),
                                 {}, {}, {}, {}, onOpenVersionNotes = { notesOpens++; showingNotes = true },
                                 showVersionNotes = showingNotes)

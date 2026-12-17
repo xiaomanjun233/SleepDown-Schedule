@@ -61,7 +61,13 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.WideSoftwareUpdat
 import com.itos.coui.icons.CouiIcons
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCustomizationScreen
+import com.xiaomanjun.sleepdownschedule.model.GeneralSettingsSlice
+import com.xiaomanjun.sleepdownschedule.model.applying
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.toAutoUpdateSlice
+import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
+import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
+import com.xiaomanjun.sleepdownschedule.model.toVisualEffectsSlice
 
 @Composable
 internal fun SettingsScreen(
@@ -323,24 +329,32 @@ private fun SettingsPageContent(
     periodSchemeReturnRequest: Int = 0,
     onFeedbackBack: (() -> Unit)? = null,
 ) {
+    val latestConfig by rememberUpdatedState(state.config)
+    val latestPageConfig by rememberUpdatedState(pageState.config)
+    val onUpdateGeneralSlice = remember(onUpdateGeneralConfig) {
+        { slice: GeneralSettingsSlice -> onUpdateGeneralConfig(latestConfig.applying(slice)) }
+    }
+    val onUpdateAutoCheck = remember(onUpdateGeneralConfig) {
+        { enabled: Boolean -> onUpdateGeneralConfig(latestPageConfig.copy(autoCheckUpdates = enabled)) }
+    }
     when (page) {
         SettingsPage.Root -> SettingsRootScreen(pageState, backdrop, onPageChange = onPageChange)
         SettingsPage.General -> GeneralSettingsScreen(
-            state = state,
+            slice = state.config.toGeneralSettingsSlice(),
             backdrop = backdrop,
-            onUpdateConfig = onUpdateGeneralConfig,
+            onUpdateSlice = onUpdateGeneralSlice,
             onOpenLiquidGlass = { onPageChange(SettingsPage.LiquidGlass) },
             onOpenGlowMaterials = { onPageChange(SettingsPage.GlowMaterials) },
             exitCommitRequest = exitCommitRequest,
             onExitCommitFinished = onExitCommitFinished
         )
         SettingsPage.LiquidGlass -> VisualEffectsSettingsScreen(
-            state = state,
+            slice = state.config.toVisualEffectsSlice(),
             backdrop = backdrop,
             onUpdateBlurScale = onUpdateHomeChromeBlurScale
         )
         SettingsPage.GlowMaterials -> GlowMaterialsSettingsScreen(
-            state = state,
+            theme = state.config.toThemeSlice(),
             backdrop = backdrop,
         )
         SettingsPage.Widgets -> WidgetCustomizationScreen(
@@ -428,7 +442,11 @@ private fun SettingsPageContent(
         SettingsPage.Changelog -> ChangelogSettingsScreen(pageState, backdrop)
         SettingsPage.Feedback -> FeedbackScreen(pageState.config, onBack = onFeedbackBack)
         SettingsPage.SoftwareUpdate -> SoftwareUpdateSettingsScreen(pageState, backdrop, showUpdateNotes, onOpenUpdateNotes)
-        SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(pageState.config, backdrop, onUpdateGeneralConfig)
+        SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(
+            slice = pageState.config.toAutoUpdateSlice(),
+            backdrop = backdrop,
+            onUpdateAutoCheck = onUpdateAutoCheck,
+        )
 		SettingsPage.Donate -> DonateSettingsScreen(pageState, backdrop)
 		SettingsPage.PrivacyPolicy -> PrivacyPolicySettingsScreen(pageState, backdrop)
     }

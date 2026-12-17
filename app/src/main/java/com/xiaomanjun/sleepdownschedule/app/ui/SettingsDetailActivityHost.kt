@@ -89,6 +89,8 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.stableTimeSlotEditorSta
 import com.xiaomanjun.sleepdownschedule.feature.settings.PrivacyPolicySettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.ScheduleConfigScreen
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.toSettingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsRootScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
 import com.xiaomanjun.sleepdownschedule.feature.settings.VisualEffectsSettingsScreen
@@ -153,14 +155,37 @@ open class SettingsDetailActivityHost : ComponentActivity() {
             }
             val backupPreviewSource = externalBackupPreviewSource
                 ?: intent.getStringExtra(BackupPreviewUriExtra)?.toUri()
-            val stateFlow = if (customizeScheduleId != null || section == SettingsPage.ScheduleManager) {
-                viewModel.allSchedulesState
+            val isSliceOnlySection = customizeScheduleId == null && (
+                section == SettingsPage.General ||
+                    section == SettingsPage.LiquidGlass ||
+                    section == SettingsPage.GlowMaterials ||
+                    section == SettingsPage.AutoUpdate
+                )
+            val state = if (isSliceOnlySection) {
+                AppState()
             } else {
-                viewModel.state
+                val stateFlow = if (customizeScheduleId != null || section == SettingsPage.ScheduleManager) {
+                    viewModel.allSchedulesState
+                } else {
+                    viewModel.state
+                }
+                val liveState by stateFlow.collectAsStateWithLifecycle()
+                if (isTimeSlotEditor && customizeScheduleId != null) {
+                    stableTimeSlotEditorState(liveState, timeSlotInitialState, customizeScheduleId)
+                } else {
+                    liveState
+                }
             }
-            val liveState by stateFlow.collectAsStateWithLifecycle()
-            val state = if (isTimeSlotEditor && customizeScheduleId != null)
-                stableTimeSlotEditorState(liveState, timeSlotInitialState, customizeScheduleId) else liveState
+            val sliceTheme = if (isSliceOnlySection) {
+                viewModel.themeSlice.collectAsStateWithLifecycle().value
+            } else {
+                null
+            }
+            val visualEffectsSlice = if (isSliceOnlySection && section == SettingsPage.LiquidGlass) {
+                viewModel.visualEffectsSlice.collectAsStateWithLifecycle().value
+            } else {
+                null
+            }
             val isTimeSlotEditorTransition = remember {
                 intent.transitionRouteIdOrNull() == TransitionRouteId.SpecialCourseToEditor
             }
@@ -177,10 +202,15 @@ open class SettingsDetailActivityHost : ComponentActivity() {
             }
             val immersiveUpdate = section == SettingsPage.SoftwareUpdate && LocalConfiguration.current.screenWidthDp < 600
             var showingUpdateNotes by rememberSaveable(section) { mutableStateOf(false) }
-            val pageConfig = if (immersiveUpdate) state.config.copy(darkMode = true, followSystemDarkMode = false)
-                else state.config
-            CourseScheduleTheme(config = pageConfig) {
-                val darkWindowBackground = appUsesDarkTheme(pageConfig)
+            val pageConfig = when {
+                visualEffectsSlice != null -> visualEffectsSlice.toPreviewConfig()
+                sliceTheme != null -> sliceTheme.toSettingsVisualConfig()
+                immersiveUpdate -> state.config.copy(darkMode = true, followSystemDarkMode = false)
+                else -> state.config
+            }
+            val pageTheme = sliceTheme ?: pageConfig.toThemeSlice()
+            CourseScheduleTheme(theme = pageTheme) {
+                val darkWindowBackground = appUsesDarkTheme(pageTheme)
                 LaunchedEffect(darkWindowBackground, isAnchoredSettingsEntry) {
                     // Keep the Activity surface consistent with the Compose page while it is
                     // leaving the screen. Some Android 13/ColorOS back animations otherwise
@@ -312,9 +342,9 @@ open class SettingsDetailActivityHost : ComponentActivity() {
                 ) { backdrop ->
                     when (section) {
                         SettingsPage.General -> GeneralSettingsScreen(
-                            state = state,
+                            slice = viewModel.generalSettingsSlice.collectAsStateWithLifecycle().value,
                             backdrop = backdrop,
-                            onUpdateConfig = viewModel::saveGeneralSettings,
+                            onUpdateSlice = viewModel::saveGeneralSettings,
                             onOpenLiquidGlass = {
                                 ActivityTransitionCoordinator.openImmediate(
                                     this@SettingsDetailActivityHost,
@@ -333,12 +363,12 @@ open class SettingsDetailActivityHost : ComponentActivity() {
                             }
                         )
                         SettingsPage.LiquidGlass -> VisualEffectsSettingsScreen(
-                            state = state,
+                            slice = requireNotNull(visualEffectsSlice),
                             backdrop = backdrop,
                             onUpdateBlurScale = viewModel::saveHomeChromeBlurScale
                         )
                         SettingsPage.GlowMaterials -> GlowMaterialsSettingsScreen(
-                            state = state,
+                            theme = pageTheme,
                             backdrop = backdrop,
                         )
                         SettingsPage.Widgets -> WidgetCustomizationScreen(
@@ -459,7 +489,9 @@ open class SettingsDetailActivityHost : ComponentActivity() {
                             state, backdrop, showingUpdateNotes, onOpenVersionNotes = { showingUpdateNotes = true },
                         )
                         SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(
-                            state.config, backdrop, onUpdateConfig = viewModel::saveGeneralSettings
+                            slice = viewModel.autoUpdateSlice.collectAsStateWithLifecycle().value,
+                            backdrop = backdrop,
+                            onUpdateAutoCheck = viewModel::saveAutoCheckUpdates,
                         )
 						SettingsPage.Donate -> DonateSettingsScreen(state, backdrop)
 						SettingsPage.PrivacyPolicy -> PrivacyPolicySettingsScreen(state, backdrop)

@@ -37,12 +37,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.DefaultHomeChromeBlurScale
-import com.xiaomanjun.sleepdownschedule.DefaultWallpaperStyle
-import com.xiaomanjun.sleepdownschedule.DockAlignment
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.VisualEffectsSettingsSlice
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
@@ -115,7 +113,7 @@ private fun homeChromeBlurSliderFromScale(scale: Float): Float {
 
 @Composable
 fun VisualEffectsSettingsScreen(
-    state: AppState,
+    slice: VisualEffectsSettingsSlice,
     backdrop: Backdrop?,
     onUpdateBlurScale: (Float) -> Unit
 ) {
@@ -130,21 +128,16 @@ fun VisualEffectsSettingsScreen(
         }
         return
     }
-    var previewBlurScale by remember(state.config.id) {
-        mutableFloatStateOf(normalizedHomeChromeBlurScale(state.config.homeChromeBlurScale))
+    var previewBlurScale by remember(slice.scheduleId) {
+        mutableFloatStateOf(normalizedHomeChromeBlurScale(slice.homeChromeBlurScale))
     }
-    LaunchedEffect(state.config.homeChromeBlurScale) {
-        previewBlurScale = normalizedHomeChromeBlurScale(state.config.homeChromeBlurScale)
+    LaunchedEffect(slice.homeChromeBlurScale) {
+        previewBlurScale = normalizedHomeChromeBlurScale(slice.homeChromeBlurScale)
     }
 
     val topPadding = detailContentTopPadding()
-    val darkTheme = appUsesDarkTheme(state.config)
-    val previewConfig = state.config.copy(
-        wallpaperUri = null,
-        defaultWallpaperStyle = DefaultWallpaperStyle.NONE,
-        dockAlignment = DockAlignment.CENTER,
-        homeChromeBlurScale = previewBlurScale
-    )
+    val darkTheme = appUsesDarkTheme(slice.toThemeSlice())
+    val previewConfig = slice.toPreviewConfig(previewBlurScale)
 
     SleepDownSecondaryPageList(
         modifier = Modifier.fillMaxSize(),

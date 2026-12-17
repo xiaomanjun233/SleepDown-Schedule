@@ -16,9 +16,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
+import com.xiaomanjun.sleepdownschedule.model.toSettingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
@@ -26,19 +28,18 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import top.yukonga.miuix.kmp.squircle.squircleClip
 
 /** 凝光视效设置页，独立控制视觉模糊与流光轮廓。 */
 @Composable
 fun GlowMaterialsSettingsScreen(
-    state: AppState,
+    theme: AppThemeSlice,
     backdrop: Backdrop?,
 ) {
     val context = LocalContext.current
     val topPadding = detailContentTopPadding()
-    val visualConfig = settingsVisualConfig(state.config)
-    val darkTheme = appUsesDarkTheme(state.config)
+    val visualConfig = settingsVisualConfig(theme.toSettingsVisualConfig())
+    val darkTheme = appUsesDarkTheme(theme)
     val visualBlur = GlowMaterialPreferences.visualBlurEnabled
     val contourGlow = GlowMaterialPreferences.contourGlowEnabled
 

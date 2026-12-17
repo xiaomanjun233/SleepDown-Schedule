@@ -57,4 +57,42 @@ class ScheduleStateSlicesTest {
         val noChange = GlobalSettingsPatch.diffGlobal(base, base)
         assertTrue(noChange.isEmpty)
     }
+
+    @Test
+    fun settingsSlicesIgnoreUnrelatedConfigMutationsAndApplyCleanly() {
+        val base = defaultConfig(3).copy(
+            darkMode = false,
+            followSystemDarkMode = true,
+            defaultHomeMode = HomeStartMode.WEEK,
+            hideFromRecents = false,
+            homeChromeBlurScale = 1.25f,
+            autoCheckUpdates = true,
+            wallpaperUri = "content://wallpaper/keep",
+            notificationLeadMinutes = 15,
+            currentWeek = 4,
+        )
+        val unrelated = base.copy(
+            wallpaperUri = "content://wallpaper/other",
+            notificationLeadMinutes = 30,
+            currentWeek = 9,
+            cardAlpha = 0.65f,
+            hideEmptyWeekends = true,
+        )
+        assertEquals(base.toGeneralSettingsSlice(), unrelated.toGeneralSettingsSlice())
+        assertEquals(base.toVisualEffectsSlice(), unrelated.toVisualEffectsSlice())
+        assertEquals(base.toAutoUpdateSlice(), unrelated.toAutoUpdateSlice())
+
+        val updatedSlice = base.toGeneralSettingsSlice().copy(
+            darkMode = true,
+            followSystemDarkMode = false,
+            hideFromRecents = true,
+        )
+        val merged = base.applying(updatedSlice)
+        assertEquals(true, merged.darkMode)
+        assertEquals(false, merged.followSystemDarkMode)
+        assertEquals(true, merged.hideFromRecents)
+        assertEquals("content://wallpaper/keep", merged.wallpaperUri)
+        assertEquals(15, merged.notificationLeadMinutes)
+        assertEquals(1.25f, merged.homeChromeBlurScale, 0.0001f)
+    }
 }

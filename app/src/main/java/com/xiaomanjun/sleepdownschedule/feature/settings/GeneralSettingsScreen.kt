@@ -1,26 +1,27 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
+import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
+import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
+import com.xiaomanjun.sleepdownschedule.model.GeneralSettingsSlice
+import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
@@ -29,40 +30,33 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
-import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
-import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.withGeneralSettingsFrom
 
 @Composable
 fun GeneralSettingsScreen(
-    state: AppState,
+    slice: GeneralSettingsSlice,
     backdrop: Backdrop?,
-    onUpdateConfig: (ScheduleConfigEntity) -> Unit,
+    onUpdateSlice: (GeneralSettingsSlice) -> Unit,
     onOpenLiquidGlass: () -> Unit = {},
     onOpenGlowMaterials: () -> Unit = {},
     exitCommitRequest: Int = 0,
     onExitCommitFinished: (Boolean) -> Unit = {},
-    onCommitAndExit: ((ScheduleConfigEntity, (Boolean) -> Unit) -> Unit)? = null
+    onCommitAndExit: ((GeneralSettingsSlice, (Boolean) -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val topPadding = detailContentTopPadding()
     val effects = LocalVisualEffects.current
     val visualPreferences = remember(context) { VisualEffectsPreferences.get(context) }
-    var draft by remember(state.config.id) { mutableStateOf(state.config) }
-    var hasLocalEdits by remember(state.config.id) { mutableStateOf(false) }
-    var dayViewMode by remember(context, state.config.id) {
+    var draft by remember(slice.scheduleId) { mutableStateOf(slice) }
+    var hasLocalEdits by remember(slice.scheduleId) { mutableStateOf(false) }
+    var dayViewMode by remember(context, slice.scheduleId) {
         mutableStateOf(
             DayViewPreferences.mode(
                 context = context,
-                legacyTwoDay = state.config.defaultHomeMode == HomeStartMode.TWO_DAY
+                legacyTwoDay = slice.defaultHomeMode == HomeStartMode.TWO_DAY
             )
         )
     }
-    var weekViewStyle by remember(context, state.config.id) {
+    var weekViewStyle by remember(context, slice.scheduleId) {
         mutableStateOf(WeekViewPreferences.style(context))
     }
     var appIconMode by remember(context) {
@@ -71,31 +65,25 @@ fun GeneralSettingsScreen(
     var appIconStyle by remember(context) {
         mutableStateOf(AppIconManager.currentStyle(context))
     }
-    LaunchedEffect(state.config) {
+    LaunchedEffect(slice) {
         if (hasLocalEdits) {
-            val rebased = state.config.withGeneralSettingsFrom(draft)
-            draft = rebased
-            if (rebased == state.config) hasLocalEdits = false
+            if (draft == slice) hasLocalEdits = false
         } else {
-            draft = state.config
+            draft = slice
         }
     }
-    val visualConfig = settingsVisualConfig(draft)
-    fun applyChange(next: ScheduleConfigEntity) {
+    val visualConfig = settingsVisualConfig(draft.toVisualConfig())
+    fun applyChange(next: GeneralSettingsSlice) {
         draft = next
         hasLocalEdits = true
-        onUpdateConfig(state.config.withGeneralSettingsFrom(next))
+        onUpdateSlice(next)
     }
     LaunchedEffect(exitCommitRequest) {
         if (exitCommitRequest > 0) {
-            // Rebase the latest local taps onto the newest database row. This keeps a stale
-            // eager-save emission from rolling the UI back and preserves settings owned by
-            // other pages (for example notification options).
-            val latestDraft = state.config.withGeneralSettingsFrom(draft)
             if (onCommitAndExit != null) {
-                onCommitAndExit(latestDraft, onExitCommitFinished)
+                onCommitAndExit(draft, onExitCommitFinished)
             } else {
-                if (hasLocalEdits) onUpdateConfig(latestDraft)
+                if (hasLocalEdits) onUpdateSlice(draft)
                 onExitCommitFinished(true)
             }
         }
@@ -107,7 +95,7 @@ fun GeneralSettingsScreen(
         item(key = "general-appearance") {
             GlassPreferenceSection("外观") {
                 SettingsGroup(backdrop = backdrop, config = visualConfig, modifier = Modifier.fillMaxWidth()) {
-                    val effectiveDarkMode = appUsesDarkTheme(draft)
+                    val effectiveDarkMode = appUsesDarkTheme(draft.toThemeSlice())
                     SettingsThemeModeOptions(
                         darkMode = effectiveDarkMode,
                         defaultHomeMode = draft.defaultHomeMode,

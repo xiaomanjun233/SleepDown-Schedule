@@ -7,30 +7,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
+import com.xiaomanjun.sleepdownschedule.model.AutoUpdateSettingsSlice
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
 
 @Composable
 internal fun AutoUpdateSettingsScreen(
-    config: ScheduleConfigEntity,
+    slice: AutoUpdateSettingsSlice,
     backdrop: Backdrop?,
-    onUpdateConfig: (ScheduleConfigEntity) -> Unit,
+    onUpdateAutoCheck: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    var automaticCheck by remember(config.autoCheckUpdates) { mutableStateOf(config.autoCheckUpdates) }
+    var automaticCheck by remember(slice.autoCheckUpdates) { mutableStateOf(slice.autoCheckUpdates) }
     var includeBeta by remember(context) { mutableStateOf(GiteeAppUpdater.includesBeta(context)) }
     SleepDownSecondaryPageList(
         contentTopPadding = detailContentTopPadding(),
         contentBottomPadding = detailContentBottomPadding(),
     ) {
         item(key = "app-update-preferences") {
-            SettingsGroup(backdrop, config) {
+            SettingsGroup(backdrop, slice.toVisualConfig()) {
                 SettingsToggleRow(
                     title = "自动检查更新",
                     subtitle = "每天首次打开应用时自动检查新版本",
@@ -38,7 +38,7 @@ internal fun AutoUpdateSettingsScreen(
                     backdrop = backdrop,
                     onCheckedChange = {
                         automaticCheck = it
-                        onUpdateConfig(config.copy(autoCheckUpdates = it))
+                        onUpdateAutoCheck(it)
                     },
                 )
                 SettingsDivider()
