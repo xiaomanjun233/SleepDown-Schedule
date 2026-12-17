@@ -264,7 +264,7 @@ fun CourseScheduleAppUi(
         personalizationSession.selectSchedule(baseVisualState.config.id)
     }
     val personalizationConfig = personalizationSession.displayConfig
-    val pendingVisualState = baseVisualState.withPersonalizationConfig(personalizationConfig)
+    val pendingPersonalizationConfig = personalizationConfig?.takeIf { it.id == baseVisualState.config.id } ?: baseVisualState.config
     val scene = rememberHomeSceneSources()
     val homeWindow = remember { HomeWindowGeometry() }
     val detailCapture = rememberHomeDetailCapture(homeWindow)
@@ -691,7 +691,7 @@ fun CourseScheduleAppUi(
     val menuEditorsScope = HomeMenuEditorsScope(
         currentSchedule = currentSchedule,
         visualState = visualState,
-        pendingVisualState = pendingVisualState,
+        pendingPersonalizationConfig = pendingPersonalizationConfig,
         screen = screen,
         homeMode = homeMode,
         sidebarNavigationEnabled = sidebarNavigationEnabled,

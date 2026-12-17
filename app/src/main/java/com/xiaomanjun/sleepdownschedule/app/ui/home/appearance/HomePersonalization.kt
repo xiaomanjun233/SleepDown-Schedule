@@ -100,8 +100,7 @@ internal fun rememberHomeWeekRowHeight(
 @Composable
 internal fun HomePersonalization(
     panelModifier: Modifier,
-    phase: HomeAnchoredOverlayPhase,
-    pendingVisualState: AppState,
+    pendingConfig: ScheduleConfigEntity,
     config: ScheduleConfigEntity,
     backdrop: Backdrop?,
     homeMode: HomeMode,
@@ -114,8 +113,7 @@ internal fun HomePersonalization(
     PersonalizePanel(
         modifier = panelModifier.semantics { testTag = "benchmark_personalize_panel" },
         drawSurface = false,
-        rowEntranceActive = phase == HomeAnchoredOverlayPhase.Opening || phase == HomeAnchoredOverlayPhase.Open,
-        state = pendingVisualState,
+        config = pendingConfig,
         backdrop = backdrop,
         mode = homeMode,
         weekCardHeightScale = rowHeight.scale,

@@ -118,7 +118,7 @@ internal data class HomePopupScope(
 internal data class HomeMenuEditorsScope(
     val currentSchedule: State<AppState>,
     val visualState: AppState,
-    val pendingVisualState: AppState,
+    val pendingPersonalizationConfig: ScheduleConfigEntity,
     val screen: Screen,
     val homeMode: HomeMode,
     val sidebarNavigationEnabled: Boolean,
@@ -370,8 +370,7 @@ internal fun HomeMenuAndEditorsOrchestrator(
         personalizeContent = { panelModifier ->
             HomePersonalization(
                 panelModifier,
-                scope.menu.motion.phase,
-                scope.pendingVisualState,
+                scope.pendingPersonalizationConfig,
                 scope.visualState.config,
                 scope.overlays.anchored,
                 scope.homeMode,
