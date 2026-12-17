@@ -76,11 +76,12 @@ import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorFormData
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEditorScreen
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorDialogRect
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.rememberCourseEditorFormData
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.rememberCourseEditorHostSession
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseOverlayCardContent
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -480,25 +481,8 @@ internal fun CourseOverlapOverlay(
 
             val rootIntSize = androidx.compose.ui.unit.IntSize(constraints.maxWidth, constraints.maxHeight)
             val (editorWidthDp, editorHeightDp) = remember(rootIntSize, density, adaptiveMetrics, contentInsets, layoutDirection) {
-                with(density) {
-                    if (adaptiveMetrics.isLargeScreen) {
-                        val window = adaptiveMetrics.contentRectPx(rootIntSize, density.density)
-                        val leftEdge = window.left + contentInsets.calculateLeftPadding(layoutDirection).toPx()
-                        val rightEdge = (window.right - contentInsets.calculateRightPadding(layoutDirection).toPx())
-                            .coerceAtLeast(leftEdge + 1f)
-                        val topEdge = maxOf(window.top, (adaptiveMetrics.safeTop + contentInsets.calculateTopPadding()).toPx())
-                        val content = Rect(leftEdge, topEdge, rightEdge, window.bottom.coerceAtLeast(topEdge + 1f))
-                        val minW = minOf(600.dp.toPx(), content.width)
-                        val maxW = minOf(680.dp.toPx(), content.width).coerceAtLeast(minW)
-                        val maxH = minOf(content.height * 0.82f, 640.dp.toPx())
-                            .coerceAtLeast(minOf(content.height, 420.dp.toPx()))
-                        maxW.toDp() to maxH.toDp()
-                    } else {
-                        val maxW = minOf(constraints.maxWidth * 0.92f, 600.dp.toPx())
-                        val maxH = minOf(constraints.maxHeight * 0.82f, 600.dp.toPx())
-                        maxW.toDp() to maxH.toDp()
-                    }
-                }
+                val rect = courseEditorDialogRect(rootIntSize, density, adaptiveMetrics, contentInsets, layoutDirection)
+                with(density) { rect.width.toDp() to rect.height.toDp() }
             }
             val deckInteractive = controller.activeEditorEntry == null && editorReveal.value <= 0.01f
 
@@ -603,156 +587,21 @@ internal fun CourseOverlapOverlay(
 
             // Standard SleepDown center-dialog scale + fade overlay (no shared-element transition)
             retainedEditorEntry?.let { editorEntry ->
-                val editorTarget = remember(editorEntry, state.courses, state.config) {
-                    resolveEditorTarget(editorEntry)
-                }
-                if (editorTarget == null) {
-                    LaunchedEffect(editorEntry) { controller.closeEditor() }
-                } else {
-                    val formData = remember(state.config, state.periods, state.courses, state.timetableCatalog) {
-                        CourseEditorFormData(
-                            config = state.config,
-                            periods = state.periods,
-                            courses = state.courses,
-                            timetableCatalog = state.timetableCatalog
-                        )
-                    }
-                    val focusManager = LocalFocusManager.current
-                    val keyboard = LocalSoftwareKeyboardController.current
-                    var contentDismissHandler by remember(editorTarget.course.id, editorTarget.targetWeek) {
-                        mutableStateOf<(() -> Unit)?>(null)
-                    }
-                    val closeEditorSafely: () -> Unit = {
-                        if (controller.activeEditorEntry != null) {
-                            focusManager.clearFocus(force = true)
-                            keyboard?.hide()
-                            contentDismissHandler?.invoke() ?: controller.closeEditor()
-                        }
-                    }
-                    val editorShape = RoundedRectangle(32.dp)
-                    val editorFormBackdrop = rememberGlassLayerBackdrop(
-                        domain = GlassBackdropDomain.Content,
-                        providerId = "overlap-center-editor-shell"
-                    )
-                    val editorContentBackdrop = cardBackdrop ?: backdrop
-                    val editorTextColor = if (editorContentBackdrop != null) {
-                        LocalAdaptiveGlass.current.contentColor
-                    } else {
-                        glassForegroundColor(config)
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (controller.activeEditorEntry != null) {
-                                    Modifier.clickable(
-                                        indication = null,
-                                        interactionSource = remember { MutableInteractionSource() }
-                                    ) { closeEditorSafely() }
-                                } else {
-                                    Modifier
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = editorWidthDp, height = editorHeightDp)
-                                .graphicsLayer {
-                                    val p = editorReveal.value.coerceIn(0f, 1f)
-                                    transformOrigin = TransformOrigin.Center
-                                    val editorScale = 0.90f + 0.10f * p
-                                    scaleX = editorScale
-                                    scaleY = editorScale
-                                    alpha = (p * 1.25f).coerceIn(0f, 1f)
-                                    shape = editorShape
-                                    clip = true
-                                }
-                                .clickable(
-                                    indication = null,
-                                    interactionSource = remember { MutableInteractionSource() }
-                                ) {}
-                        ) {
-                            if (usesNativeMaterialMotion()) {
-                                val nativeCardMaterial =
-                                    com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardRenderer.current != null &&
-                                        com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy().denseMaterials
-                                CourseGlassCard(
-                                    backdrop = editorContentBackdrop,
-                                    config = config,
-                                    course = editorTarget.course,
-                                    muted = editorEntry.muted,
-                                    expandedOutlineLight = true,
-                                    followTouch = false,
-                                    nativeEdgeEffects = true,
-                                    nativeCaustic = false,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .glassBackdropProducer(editorFormBackdrop),
-                                    shape = editorShape,
-                                    blurOverride = if (nativeCardMaterial) null else 22f,
-                                    nativeBlurRadius = if (nativeCardMaterial) 22.dp else null
-                                ) {}
-                            } else {
-                                val base = if (editorEntry.muted) MutedCourseLightColor else courseCardBaseColor(config, editorTarget.course)
-                                val tintAlpha = courseGlassTintAlpha(config.cardAlpha, LocalGlassQuality.current, config.hasAnyWallpaper())
-                                MorphDialogSurface(
-                                    surfaceColor = base.copy(alpha = tintAlpha),
-                                    shape = editorShape,
-                                    modifier = Modifier.fillMaxSize(),
-                                    surfaceBackdrop = editorFormBackdrop,
-                                    bottomLitTint = true,
-                                    backdrop = editorContentBackdrop,
-                                    blurRadius = config.courseCardBlur.coerceIn(20f, 30f).dp * LocalGlassQuality.current
-                                ) {}
-                            }
-                            // Keep the scrolling form in a sibling container so its producer/consumer
-                            // hierarchy stays identical to CourseEditorContainerOverlayHost.
-                            val foregroundColor = if (!usesNativeMaterialMotion()) {
-                                glassForegroundColor(config)
-                            } else {
-                                editorTextColor
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(editorShape)
-                            ) {
-                                GlassMiuixSettingsTheme(settingsVisualConfig(config)) {
-                                    CompositionLocalProvider(
-                                        LocalContentColor provides foregroundColor,
-                                        LocalNativeMaterialForeground provides foregroundColor
-                                    ) {
-                                        NormalizedCourseEditorScreen(
-                                            formData = formData,
-                                            initialCourse = editorTarget.course,
-                                            contextMessage = editorTarget.contextMessage,
-                                            onCancel = {
-                                                focusManager.clearFocus(force = true)
-                                                keyboard?.hide()
-                                                controller.closeEditor()
-                                            },
-                                            onDismissHandlerChange = { contentDismissHandler = it },
-                                            onSave = {},
-                                            onSaveCourses = { onSaveCourse(emptyList(), it, editorTarget.targetWeek) },
-                                            onSaveGroup = { originals, edited ->
-                                                onSaveCourse(originals, edited, editorTarget.targetWeek)
-                                            },
-                                            onDelete = {},
-                                            onDeleteGroup = { courses ->
-                                                onDeleteCourse(courses, editorTarget.targetWeek)
-                                            },
-                                            backdrop = editorFormBackdrop,
-                                            pickerRenderInRootScaffold = true,
-                                            renderPagerIndicator = true
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                OverlapHostedCourseEditor(
+                    editorEntry = editorEntry,
+                    editorActive = controller.activeEditorEntry != null,
+                    editorRevealProgress = { editorReveal.value },
+                    state = state,
+                    config = config,
+                    editorWidthDp = editorWidthDp,
+                    editorHeightDp = editorHeightDp,
+                    backdrop = backdrop,
+                    cardBackdrop = cardBackdrop,
+                    resolveEditorTarget = resolveEditorTarget,
+                    onCloseEditor = controller::closeEditor,
+                    onSaveCourse = onSaveCourse,
+                    onDeleteCourse = onDeleteCourse,
+                )
             }
         } else {
             BackHandler(enabled = !isEditorHosted) {
@@ -850,6 +699,187 @@ internal fun CourseOverlapOverlay(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverlapHostedCourseEditor(
+    editorEntry: ScheduleOverlapEntry,
+    editorActive: Boolean,
+    editorRevealProgress: () -> Float,
+    state: AppState,
+    config: ScheduleConfigEntity,
+    editorWidthDp: Dp,
+    editorHeightDp: Dp,
+    backdrop: Backdrop?,
+    cardBackdrop: Backdrop?,
+    resolveEditorTarget: (ScheduleOverlapEntry) -> OverlapEditorTarget?,
+    onCloseEditor: () -> Unit,
+    onSaveCourse: (originals: List<CourseEntity>, edited: List<CourseEntity>, targetWeek: Int?) -> Unit,
+    onDeleteCourse: (courses: List<CourseEntity>, targetWeek: Int?) -> Unit,
+) {
+    val editorTarget = remember(editorEntry, state.courses, state.config) {
+        resolveEditorTarget(editorEntry)
+    }
+    if (editorTarget == null) {
+        LaunchedEffect(editorEntry) { onCloseEditor() }
+        return
+    }
+    val formData = rememberCourseEditorFormData(state)
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val hostSession = rememberCourseEditorHostSession(editorTarget.course.id, editorTarget.targetWeek)
+    val clearKeyboardAndFocus: () -> Unit = {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+    }
+    val closeEditorSafely: () -> Unit = {
+        if (editorActive) {
+            hostSession.requestDismiss(
+                onBeforeDismiss = clearKeyboardAndFocus,
+                onCloseDirectly = onCloseEditor,
+            )
+        }
+    }
+    val editorShape = RoundedRectangle(32.dp)
+    val editorFormBackdrop = rememberGlassLayerBackdrop(
+        domain = GlassBackdropDomain.Content,
+        providerId = "overlap-center-editor-shell"
+    )
+    val editorContentBackdrop = cardBackdrop ?: backdrop
+    val editorTextColor = if (editorContentBackdrop != null) {
+        LocalAdaptiveGlass.current.contentColor
+    } else {
+        glassForegroundColor(config)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (editorActive) {
+                    Modifier.clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { closeEditorSafely() }
+                } else {
+                    Modifier
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = editorWidthDp, height = editorHeightDp)
+                .graphicsLayer {
+                    val p = editorRevealProgress().coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin.Center
+                    val editorScale = 0.90f + 0.10f * p
+                    scaleX = editorScale
+                    scaleY = editorScale
+                    alpha = (p * 1.25f).coerceIn(0f, 1f)
+                    shape = editorShape
+                    clip = true
+                }
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) {}
+        ) {
+            if (usesNativeMaterialMotion()) {
+                val nativeCardMaterial =
+                    com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardRenderer.current != null &&
+                        com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy().denseMaterials
+                CourseGlassCard(
+                    backdrop = editorContentBackdrop,
+                    config = config,
+                    course = editorTarget.course,
+                    muted = editorEntry.muted,
+                    expandedOutlineLight = true,
+                    followTouch = false,
+                    nativeEdgeEffects = true,
+                    nativeCaustic = false,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBackdropProducer(editorFormBackdrop),
+                    shape = editorShape,
+                    blurOverride = if (nativeCardMaterial) null else 22f,
+                    nativeBlurRadius = if (nativeCardMaterial) 22.dp else null
+                ) {}
+            } else {
+                val base = if (editorEntry.muted) MutedCourseLightColor else courseCardBaseColor(config, editorTarget.course)
+                val tintAlpha = courseGlassTintAlpha(config.cardAlpha, LocalGlassQuality.current, config.hasAnyWallpaper())
+                MorphDialogSurface(
+                    surfaceColor = base.copy(alpha = tintAlpha),
+                    shape = editorShape,
+                    modifier = Modifier.fillMaxSize(),
+                    surfaceBackdrop = editorFormBackdrop,
+                    bottomLitTint = true,
+                    backdrop = editorContentBackdrop,
+                    blurRadius = config.courseCardBlur.coerceIn(20f, 30f).dp * LocalGlassQuality.current
+                ) {}
+            }
+            // Keep the scrolling form in a sibling container so its producer/consumer
+            // hierarchy stays identical to CourseEditorContainerOverlayHost.
+            val foregroundColor = if (!usesNativeMaterialMotion()) {
+                glassForegroundColor(config)
+            } else {
+                editorTextColor
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(editorShape)
+            ) {
+                GlassMiuixSettingsTheme(settingsVisualConfig(config)) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides foregroundColor,
+                        LocalNativeMaterialForeground provides foregroundColor
+                    ) {
+                        NormalizedCourseEditorScreen(
+                            formData = formData,
+                            initialCourse = editorTarget.course,
+                            contextMessage = editorTarget.contextMessage,
+                            onCancel = {
+                                clearKeyboardAndFocus()
+                                hostSession.dismissDirectly(onCloseEditor)
+                            },
+                            onDismissHandlerChange = hostSession::updateDismissHandler,
+                            onSave = {},
+                            onSaveCourses = { edited ->
+                                hostSession.submitSave(
+                                    originals = emptyList(),
+                                    edited = edited,
+                                    creating = false,
+                                    copyDraft = null,
+                                    sourceScheduleId = editorTarget.course.scheduleId,
+                                    targetWeek = editorTarget.targetWeek,
+                                    onSave = onSaveCourse,
+                                )
+                            },
+                            onSaveGroup = { originals, edited ->
+                                hostSession.submitSave(
+                                    originals = originals,
+                                    edited = edited,
+                                    creating = false,
+                                    copyDraft = null,
+                                    sourceScheduleId = editorTarget.course.scheduleId,
+                                    targetWeek = editorTarget.targetWeek,
+                                    onSave = onSaveCourse,
+                                )
+                            },
+                            onDelete = {},
+                            onDeleteGroup = { courses ->
+                                hostSession.submitDelete(courses, editorTarget.targetWeek, onDeleteCourse)
+                            },
+                            backdrop = editorFormBackdrop,
+                            pickerRenderInRootScaffold = true,
+                            renderPagerIndicator = true
+                        )
                     }
                 }
             }

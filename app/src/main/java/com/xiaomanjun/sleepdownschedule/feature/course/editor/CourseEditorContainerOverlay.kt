@@ -58,7 +58,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.morphDismissSwipe
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.WeekCourseAdditionCorner
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge
@@ -115,7 +114,6 @@ internal fun CourseEditorContainerOverlayHost(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var renderedRequest by remember { mutableStateOf<CourseEditorOverlayRequest?>(null) }
-    var copySaving by remember(request) { mutableStateOf(false) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var editorContentMounted by remember { mutableStateOf(false) }
     var editorContentLaidOut by remember { mutableStateOf(false) }
@@ -263,44 +261,31 @@ internal fun CourseEditorContainerOverlayHost(
     val overlayPhase = motionState.phase
     val isOverlayActive = overlayPhase != CourseEditorOverlayPhase.Idle
     val shownRequest = request ?: renderedRequest ?: return
-    val formData = remember(state.config, state.periods, state.courses, state.timetableCatalog) {
-        CourseEditorFormData(
-            config = state.config,
-            periods = state.periods,
-            courses = state.courses,
-            timetableCatalog = state.timetableCatalog
-        )
-    }
-    var contentDismissHandler by remember(shownRequest) { mutableStateOf<(() -> Unit)?>(null) }
-    val onDismissHandlerChange = remember(shownRequest) {
-        { handler: (() -> Unit)? -> contentDismissHandler = handler }
-    }
+    val formData = rememberCourseEditorFormData(state)
+    val hostSession = rememberCourseEditorHostSession(shownRequest)
+    val onDismissHandlerChange = remember(hostSession) { hostSession::updateDismissHandler }
     val dismissEditor = {
-        if (!copySaving) contentDismissHandler?.invoke() ?: onDismissRequest()
+        hostSession.requestDismiss(onCloseDirectly = onDismissRequest)
     }
-    val saveEditedCourse = remember(shownRequest, onSave, onCopy, onCreate) {
+    val saveEditedCourse = remember(hostSession, shownRequest, onSave, onCopy, onCreate) {
         { originals: List<CourseEntity>, edited: List<CourseEntity> ->
-            if (shownRequest.creating) {
-                if (!copySaving) {
-                    copySaving = true
-                    onCreate(edited.map { it.copy(id = 0, scheduleId = shownRequest.course.scheduleId) }) {
-                        success -> if (!success) copySaving = false
-                    }
-                }
-            } else if (shownRequest.copyDraft != null) {
-                if (!copySaving) {
-                    copySaving = true
-                    onCopy(edited.map { it.copy(id = 0, scheduleId = shownRequest.copyDraft.scheduleId) }) {
-                        success -> if (!success) copySaving = false
-                    }
-                }
-            } else {
-                onSave(originals, edited, shownRequest.targetWeek)
-            }
+            hostSession.submitSave(
+                originals = originals,
+                edited = edited,
+                creating = shownRequest.creating,
+                copyDraft = shownRequest.copyDraft,
+                sourceScheduleId = shownRequest.course.scheduleId,
+                targetWeek = shownRequest.targetWeek,
+                onSave = onSave,
+                onCreate = onCreate,
+                onCopy = onCopy,
+            )
         }
     }
-    val deleteEditedCourse = remember(shownRequest.targetWeek, onDelete) {
-        { courses: List<CourseEntity> -> onDelete(courses, shownRequest.targetWeek) }
+    val deleteEditedCourse = remember(hostSession, shownRequest.targetWeek, onDelete) {
+        { courses: List<CourseEntity> ->
+            hostSession.submitDelete(courses, shownRequest.targetWeek, onDelete)
+        }
     }
     BackHandler(enabled = isOverlayActive && request != null) {
         dismissEditor()
@@ -309,32 +294,7 @@ internal fun CourseEditorContainerOverlayHost(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val targetRect = remember(rootSize, density, adaptiveMetrics, contentInsets, layoutDirection) {
-        with(density) {
-            if (rootSize.width <= 0 || rootSize.height <= 0) {
-                Rect.Zero
-            } else if (adaptiveMetrics.isLargeScreen) {
-                val window = adaptiveMetrics.contentRectPx(rootSize, density.density)
-                val leftEdge = window.left + contentInsets.calculateLeftPadding(layoutDirection).toPx()
-                val rightEdge = (window.right - contentInsets.calculateRightPadding(layoutDirection).toPx())
-                    .coerceAtLeast(leftEdge + 1f)
-                val topEdge = maxOf(window.top, (adaptiveMetrics.safeTop + contentInsets.calculateTopPadding()).toPx())
-                val content = Rect(leftEdge, topEdge, rightEdge, window.bottom.coerceAtLeast(topEdge + 1f))
-                val minWidth = minOf(600.dp.toPx(), content.width)
-                val maxWidth = minOf(680.dp.toPx(), content.width).coerceAtLeast(minWidth)
-                val maxHeight = minOf(content.height * 0.82f, 640.dp.toPx()).coerceAtLeast(
-                    minOf(content.height, 420.dp.toPx())
-                )
-                val left = content.left + (content.width - maxWidth) / 2f
-                val top = content.top + (content.height - maxHeight) / 2f
-                Rect(left, top, left + maxWidth, top + maxHeight)
-            } else {
-                val maxWidth = minOf(rootSize.width * 0.92f, 600.dp.toPx())
-                val maxHeight = minOf(rootSize.height * 0.82f, 600.dp.toPx())
-                val left = (rootSize.width - maxWidth) / 2f
-                val top = (rootSize.height - maxHeight) / 2f
-                Rect(left, top, left + maxWidth, top + maxHeight)
-            }
-        }
+        courseEditorDialogRect(rootSize, density, adaptiveMetrics, contentInsets, layoutDirection)
     }
     if (targetRect == Rect.Zero) {
         Box(
@@ -692,7 +652,7 @@ internal fun CourseEditorContainerOverlayHost(
                             newCourseDraft = shownRequest.course.takeIf { shownRequest.creating },
                             contextMessage = shownRequest.contextMessage,
                             backdrop = editorFormBackdrop,
-                            onDismissRequest = { if (!copySaving) onDismissRequest() },
+                            onDismissRequest = { hostSession.dismissDirectly(onDismissRequest) },
                             onDismissHandlerChange = onDismissHandlerChange,
                             onSave = saveEditedCourse,
                             onDelete = deleteEditedCourse,

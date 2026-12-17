@@ -161,4 +161,61 @@ class CourseEditorSessionsTest {
         a.motion.phase = CourseEditorOverlayPhase.Disposing
         assertEquals(1, releases)
     }
+
+    @Test fun hostSessionGuardsDuplicateCreateCopyAndIsolatesStaleCallbacks() {
+        val firstSession = CourseEditorHostSession()
+        val course = request(10).course.copy(scheduleId = 2)
+        var createCalls = 0
+        var firstCallback: ((Boolean) -> Unit)? = null
+        var dismissed = 0
+
+        firstSession.submitSave(
+            originals = emptyList(),
+            edited = listOf(course),
+            creating = true,
+            copyDraft = null,
+            sourceScheduleId = 2,
+            targetWeek = 1,
+            onSave = { _, _, _ -> fail("create should not call onSave") },
+            onCreate = { courses, onResult ->
+                createCalls++
+                assertEquals(listOf(course.copy(id = 0, scheduleId = 2)), courses)
+                firstCallback = onResult
+            }
+        )
+        assertTrue(firstSession.saving)
+        assertEquals(1, createCalls)
+
+        // Duplicate save and dismiss while saving must be ignored.
+        firstSession.submitSave(
+            originals = emptyList(),
+            edited = listOf(course),
+            creating = true,
+            copyDraft = null,
+            sourceScheduleId = 2,
+            targetWeek = 1,
+            onSave = { _, _, _ -> },
+            onCreate = { _, _ -> createCalls++ }
+        )
+        firstSession.requestDismiss { dismissed++ }
+        firstSession.dismissDirectly { dismissed++ }
+        assertEquals(1, createCalls)
+        assertEquals(0, dismissed)
+
+        // A new editor session has independent saving state; stale callback from old session cannot touch it.
+        val secondSession = CourseEditorHostSession()
+        var handlerInvoked = 0
+        secondSession.updateDismissHandler { handlerInvoked++ }
+        firstCallback!!.invoke(false)
+        assertFalse(firstSession.saving)
+        assertFalse(secondSession.saving)
+
+        secondSession.requestDismiss { dismissed++ }
+        assertEquals(1, handlerInvoked)
+        assertEquals(0, dismissed)
+
+        secondSession.updateDismissHandler(null)
+        secondSession.requestDismiss { dismissed++ }
+        assertEquals(1, dismissed)
+    }
 }

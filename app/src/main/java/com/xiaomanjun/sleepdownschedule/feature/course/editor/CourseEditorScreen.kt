@@ -56,14 +56,7 @@ fun NormalizedCourseEditorScreen(
     contextMessage: String? = null,
     onDismissHandlerChange: (((() -> Unit)?) -> Unit)? = null
 ) {
-    val formData = remember(state.config, state.periods, state.courses, state.timetableCatalog) {
-        CourseEditorFormData(
-            config = state.config,
-            periods = state.periods,
-            courses = state.courses,
-            timetableCatalog = state.timetableCatalog
-        )
-    }
+    val formData = rememberCourseEditorFormData(state)
     NormalizedCourseEditorScreen(
         formData = formData,
         initialCourse = initialCourse,
