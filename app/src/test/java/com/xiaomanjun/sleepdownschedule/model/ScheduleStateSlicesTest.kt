@@ -2,6 +2,8 @@ package com.xiaomanjun.sleepdownschedule.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduleStateSlicesTest {
@@ -27,80 +29,32 @@ class ScheduleStateSlicesTest {
     }
 
     @Test
-    fun generalAndNotificationSlicesRoundTripWithoutMutatingOtherFields() {
+    fun globalSettingsPatchDiffsOnlyModifiedFieldsAndPreservesUntouchedSiblings() {
         val base = defaultConfig(2).copy(
+            notificationsEnabled = true,
+            notificationLeadMinutes = 10,
+            darkMode = false,
+            dockAlignment = DockAlignment.CENTER,
             wallpaperUri = "content://keep/me",
-            cardAlpha = 0.72f,
-            totalWeeks = 18,
-            currentWeek = 5,
         )
-        val updatedGeneral = GeneralSettingsSlice(
-            followSystemDarkMode = false,
-            darkMode = true,
-            dockAlignment = DockAlignment.RIGHT,
-            defaultWallpaperStyle = DefaultWallpaperStyle.KANBAN,
-            defaultHomeMode = HomeStartMode.DAY,
-            hideFromRecents = true,
-            autoCheckUpdates = false,
+        val leadPatch = GlobalSettingsPatch.diffNotification(
+            baseline = base,
+            updated = base.copy(notificationLeadMinutes = 15),
         )
-        val updatedNotifications = NotificationSettingsSlice(
-            notificationsEnabled = false,
-            notificationMode = NotificationMode.LIVE_UPDATE,
-            notificationLeadMinutes = 20,
-            liveUpdateChipTextMode = LiveUpdateChipTextMode.COUNTDOWN,
-            liveUpdateActionsEnabled = false,
-        )
+        assertEquals(15, leadPatch.notificationLeadMinutes)
+        assertNull(leadPatch.notificationsEnabled)
+        assertNull(leadPatch.notificationMode)
+        assertNull(leadPatch.liveUpdateActionsEnabled)
+        assertNull(leadPatch.liveUpdateChipTextMode)
 
-        val merged = base.applying(updatedGeneral).applying(updatedNotifications)
-        assertEquals(updatedGeneral, merged.toGeneralSettingsSlice())
-        assertEquals(updatedNotifications, merged.toNotificationSettingsSlice())
-        // Untouched schedule/personalization fields stay intact.
-        assertEquals(base.id, merged.id)
-        assertEquals(base.wallpaperUri, merged.wallpaperUri)
-        assertEquals(base.cardAlpha, merged.cardAlpha)
-        assertEquals(base.totalWeeks, merged.totalWeeks)
-        assertEquals(base.currentWeek, merged.currentWeek)
-    }
+        // Applying leadPatch onto a row where Agent disabled notifications keeps notificationsEnabled = false.
+        val afterAgentDisable = base.copy(notificationsEnabled = false)
+        val merged = afterAgentDisable.applying(leadPatch)
+        assertEquals(15, merged.notificationLeadMinutes)
+        assertEquals(false, merged.notificationsEnabled)
+        assertEquals("content://keep/me", merged.wallpaperUri)
 
-    @Test
-    fun termAndHomeChromeSlicesProjectAccurateValues() {
-        val config = defaultConfig(7).copy(
-            totalWeeks = 24,
-            currentWeek = 9,
-            termStartDate = "2026-09-01",
-            autoCurrentWeek = false,
-            termState = ScheduleTermState.ACTIVE,
-            weekStartsOnSunday = true,
-            homeTextLight = true,
-            homeChromeBlurScale = 2.5f,
-            dockAlignment = DockAlignment.LEFT,
-            defaultHomeMode = HomeStartMode.DAY,
-            hideEmptyWeekends = true,
-            showNonCurrentWeekCourses = true,
-        )
-
-        assertEquals(
-            ScheduleTermSlice(
-                scheduleId = 7,
-                totalWeeks = 24,
-                currentWeek = 9,
-                termStartDate = "2026-09-01",
-                autoCurrentWeek = false,
-                termState = ScheduleTermState.ACTIVE,
-                weekStartsOnSunday = true,
-            ),
-            config.toTermSlice()
-        )
-        assertEquals(
-            HomeChromeSlice(
-                homeTextLight = true,
-                homeChromeBlurScale = 2.5f,
-                dockAlignment = DockAlignment.LEFT,
-                defaultHomeMode = HomeStartMode.DAY,
-                hideEmptyWeekends = true,
-                showNonCurrentWeekCourses = true,
-            ),
-            config.toHomeChromeSlice()
-        )
+        val noChange = GlobalSettingsPatch.diffGlobal(base, base)
+        assertTrue(noChange.isEmpty)
     }
 }

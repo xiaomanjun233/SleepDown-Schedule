@@ -196,10 +196,15 @@ internal class HomeSchedulePicker(
                 frameTime = withFrameNanos { it }
             } while (frameTime - entryExitStartedAt < 120_000_000L)
             val currentId = state.config.id
+            val loadedSchedules = if (allSchedulesState.loaded) {
+                allSchedulesState
+            } else {
+                viewModel.allSchedulesState.first { it.loaded }
+            }
             pickerState.selectedScheduleId = currentId
             pickerState.orderIds.clear()
             pickerState.orderIds += currentId
-            pickerState.orderIds += allSchedulesState.schedules.map { it.id }.filter { it != currentId }
+            pickerState.orderIds += loadedSchedules.schedules.map { it.id }.filter { it != currentId }
             val prewarmed = pickerState.currentSnapshot
                 ?.takeIf { pickerState.currentSnapshotScheduleId == currentId && !viewport.value.isTabletLandscape }
             val recordedNow = if (prewarmed == null && frames.recordedScheduleId.get() == currentId) {
@@ -274,6 +279,7 @@ internal class HomeSchedulePicker(
 
     fun quickDraftFor(scheduleId: Int): QuickScheduleDraft {
         val config = latestAllSchedulesState.value.allConfigs.firstOrNull { it.id == scheduleId }
+            ?: latestActiveState.value.config.takeIf { it.id == scheduleId }
             ?: defaultConfig(scheduleId)
         val totalWeeks = config.totalWeeks.coerceIn(1, 60)
         val resolvedWeek = resolveScheduleCurrentWeek(

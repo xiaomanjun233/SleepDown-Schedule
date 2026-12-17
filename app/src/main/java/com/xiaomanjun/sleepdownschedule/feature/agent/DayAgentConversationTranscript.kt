@@ -34,17 +34,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.FloatingInputInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaBucket
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.feature.agent.background.DayAgentBackgroundRunState
@@ -60,30 +54,18 @@ import kotlinx.coroutines.launch
 internal fun ColumnScope.DayAgentConversationTranscript(
     dialogContext: Context,
     controller: DayAgentConversationController,
-    config: ScheduleConfigEntity,
+    style: DayAgentDialogStyle,
+    geometry: DayAgentDialogGeometry,
     facts: DayAgentFacts,
     messages: List<AgentMessageEntity>,
     visibleMessages: List<AgentMessageEntity>,
     backgroundRun: DayAgentBackgroundRunState,
-    streamingText: String,
     streamingAnswer: String,
     initialText: String,
     sourceVisual: DayAgentCardVisual,
     sourceActivityAccent: Color,
-    foreground: Color,
-    answerTextStyle: TextStyle,
-    backdrop: Backdrop?,
     freeChatQuotaBucket: FreeAiQuotaBucket?,
     conversationListState: LazyListState,
-    adaptiveMetrics: HomeAdaptiveMetrics,
-    inputInsets: FloatingInputInsets,
-    homePresentation: Boolean,
-    fullConversationLayout: Boolean,
-    anchoredTabletConversation: Boolean,
-    homeTopBarHeight: Dp,
-    homeInputHeight: Dp,
-    homeAnswerLimit: Dp,
-    pendingCapsulesHeightPx: Int,
     onHomeAnswerHeightChanged: (Int) -> Unit,
     onWeatherClick: (() -> Unit)?,
     onRecallUserMessage: (Long) -> Unit,
@@ -91,24 +73,30 @@ internal fun ColumnScope.DayAgentConversationTranscript(
     onDismissAnimated: ((() -> Unit)?) -> Unit,
 ) {
     val density = LocalDensity.current
-    val compactConversation = homePresentation && !fullConversationLayout
+    val compactConversation = style.homePresentation && !style.fullConversationLayout
     SleepDownLazyColumn(
         state = conversationListState,
-        modifier = if (homePresentation && !fullConversationLayout) {
-            Modifier.heightIn(max = homeAnswerLimit).onSizeChanged {
+        modifier = if (compactConversation) {
+            Modifier.heightIn(max = geometry.homeAnswerLimit).onSizeChanged {
                 onHomeAnswerHeightChanged(it.height)
             }
         } else {
             Modifier.weight(1f).followConversationBottom(conversationListState, startAtEnd = true)
         },
         contentPadding = PaddingValues(
-            top = if (homePresentation && fullConversationLayout) adaptiveMetrics.safeTop + homeTopBarHeight
-            else if (!homePresentation) 34.dp else 0.dp,
-            bottom = if (homePresentation && fullConversationLayout) {
-                inputInsets.bottom + homeInputHeight + with(density) { pendingCapsulesHeightPx.toDp() } + 24.dp
-            } else if (anchoredTabletConversation) {
-                58.dp + with(density) { pendingCapsulesHeightPx.toDp() }
-            } else if (homePresentation) {
+            top = if (style.homePresentation && style.fullConversationLayout) {
+                geometry.adaptiveMetrics.safeTop + geometry.homeTopBarHeight
+            } else if (!style.homePresentation) {
+                34.dp
+            } else {
+                0.dp
+            },
+            bottom = if (style.homePresentation && style.fullConversationLayout) {
+                geometry.inputInsets.bottom + geometry.homeInputHeight +
+                    with(density) { geometry.pendingCapsulesHeightPx.toDp() } + 24.dp
+            } else if (style.anchoredTabletConversation) {
+                58.dp + with(density) { geometry.pendingCapsulesHeightPx.toDp() }
+            } else if (style.homePresentation) {
                 4.dp
             } else {
                 16.dp
@@ -116,24 +104,26 @@ internal fun ColumnScope.DayAgentConversationTranscript(
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (messages.isEmpty() && streamingText.isBlank() && (!homePresentation || fullConversationLayout)) {
+        if (messages.isEmpty() && backgroundRun.streamingText.isBlank() &&
+            (!style.homePresentation || style.fullConversationLayout)
+        ) {
             item {
-                if (homePresentation) {
+                if (style.homePresentation) {
                     DayAgentCardVisualContent(
                         sourceVisual.copy(trailingStatus = sourceVisual.trailingStatus.takeIf { sourceVisual.weatherAlert }),
-                        foreground,
+                        style.foreground,
                         sourceActivityAccent,
                         onWeatherClick = onWeatherClick,
                         decorated = false
                     )
                 } else {
-                    AgentMarkdownText(initialText, foreground, MaterialTheme.typography.bodyMedium)
+                    AgentMarkdownText(initialText, style.foreground, MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         items(visibleMessages, key = { it.id }) { message ->
             if (message.role == "user") {
-                AgentUserMessage(message, dialogContext, foreground) {
+                AgentUserMessage(message, dialogContext, style.foreground) {
                     onRecallUserMessage(message.id)
                 }
             } else {
@@ -142,12 +132,12 @@ internal fun ColumnScope.DayAgentConversationTranscript(
                     facts = facts,
                     confirmationSnapshots = controller.confirmationSnapshots,
                     actions = controller.actions,
-                    config = config,
-                    backdrop = backdrop,
-                    foreground = foreground,
-                    answerTextStyle = answerTextStyle,
+                    config = style.config,
+                    backdrop = style.backdrop,
+                    foreground = style.foreground,
+                    answerTextStyle = style.answerTextStyle,
                     compactConversation = compactConversation,
-                    homePresentation = homePresentation,
+                    homePresentation = style.homePresentation,
                     onConfirm = { key, plan ->
                         val dispatch = {
                             controller.actions.execute(key, plan, messages, message.id, onAgentAction)
@@ -166,11 +156,11 @@ internal fun ColumnScope.DayAgentConversationTranscript(
             streamingAnswer = streamingAnswer,
             facts = facts,
             compact = compactConversation,
-            foreground = foreground,
-            answerTextStyle = answerTextStyle,
-            homePresentation = homePresentation,
-            backdrop = backdrop,
-            config = config,
+            foreground = style.foreground,
+            answerTextStyle = style.answerTextStyle,
+            homePresentation = style.homePresentation,
+            backdrop = style.backdrop,
+            config = style.config,
             attachmentError = controller.attachmentError,
             quota = freeChatQuotaBucket,
             onOpenSettings = {
@@ -185,31 +175,21 @@ internal fun ColumnScope.DayAgentConversationTranscript(
 internal fun BoxScope.DayAgentConversationAccessories(
     conversationListState: LazyListState,
     scope: CoroutineScope,
-    composerBackdrop: Backdrop?,
-    foreground: Color,
-    inputInsets: FloatingInputInsets,
-    homePresentation: Boolean,
-    fullConversationLayout: Boolean,
-    anchoredTabletConversation: Boolean,
-    homeFullScreen: Boolean,
-    homeHasReply: Boolean,
-    closing: Boolean,
-    homeInputHeight: Dp,
-    homeHandleHeight: Dp,
-    pendingCapsulesHeightPx: Int,
-    homeResponseProgress: () -> Float,
+    style: DayAgentDialogStyle,
+    geometry: DayAgentDialogGeometry,
+    motion: DayAgentDialogMotion,
     onExpandFullScreen: () -> Unit,
     onDismissAnimated: () -> Unit,
 ) {
     val density = LocalDensity.current
-    if ((!homePresentation || fullConversationLayout) && conversationListState.canScrollForward) {
-        val bottom = if (homePresentation) inputInsets.bottom + homeInputHeight + 16.dp
-        else if (anchoredTabletConversation) 64.dp else 12.dp
+    if ((!style.homePresentation || style.fullConversationLayout) && conversationListState.canScrollForward) {
+        val bottom = if (style.homePresentation) geometry.inputInsets.bottom + geometry.homeInputHeight + 16.dp
+        else if (style.anchoredTabletConversation) 64.dp else 12.dp
         DialogLiquidButton(
-            backdrop = composerBackdrop,
+            backdrop = style.composerBackdrop,
             label = "回到最新",
             modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = bottom + with(density) { pendingCapsulesHeightPx.toDp() }).size(44.dp),
+                .padding(bottom = bottom + with(density) { geometry.pendingCapsulesHeightPx.toDp() }).size(44.dp),
             height = 44.dp,
             horizontalPadding = 0.dp,
             monochromeNeutral = true,
@@ -218,22 +198,22 @@ internal fun BoxScope.DayAgentConversationAccessories(
             Icon(
                 painterResource(R.drawable.ic_arrow_back),
                 contentDescription = "回到最新",
-                tint = foreground,
+                tint = style.foreground,
                 modifier = Modifier.size(22.dp).rotate(-90f)
             )
         }
     }
-    if (homePresentation && !homeFullScreen && homeHasReply) {
+    if (style.homePresentation && !style.homeFullScreen && style.homeHasReply) {
         Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(homeHandleHeight)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(geometry.homeHandleHeight)
                 .graphicsLayer {
-                    alpha = homeResponseProgress().coerceIn(0f, 1f)
+                    alpha = motion.homeResponseProgress().coerceIn(0f, 1f)
                 }
                 .semantics {
                     contentDescription = "下拉进入全屏，上滑关闭 AI 助理"
                     customActions = listOf(CustomAccessibilityAction("关闭 AI 助理") { onDismissAnimated(); true })
                 }
-                .pointerInput(homeHasReply, closing) {
+                .pointerInput(style.homeHasReply, style.closing) {
                     var dragY = 0f
                     val dismissThreshold = 24.dp.toPx()
                     detectVerticalDragGestures(

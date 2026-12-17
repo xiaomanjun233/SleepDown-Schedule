@@ -49,11 +49,15 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.effect.CouiIdleWindowShaderWarmup
+import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuAndEditorsOrchestrator
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeModalOrchestrator
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeOverlayChrome
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeOverlayControllers
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeOverlayData
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePopupOrchestrator
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeDock
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeTopBarLayers
@@ -208,13 +212,28 @@ fun CourseScheduleAppUi(
     val currentSchedule = viewModel.state.collectAsStateWithLifecycle()
     val state by currentSchedule
     val scheduleProfiles by viewModel.scheduleProfiles.collectAsStateWithLifecycle()
-    val schedules = viewModel.allSchedulesState.collectAsStateWithLifecycle()
-    val allSchedulesState by schedules
-    val message by viewModel.snackbar.collectAsStateWithLifecycle()
     val pickerState = rememberSchedulePickerState()
     val pickerFrames = remember { HomePickerFrames() }
     val quickSettings = remember { HomeQuickSettings() }
     val importHandoff = remember { HomeImportHandoffState() }
+    var showScheduleEntryPill by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val dialogs = remember { HomeDialogState() }
+    val imports = remember(context, viewModel, importHandoff) {
+        HomeImportSubmission(context, viewModel, importHandoff) { dialogs.request = it }
+    }
+    val multiScheduleNeeded = pickerState.phase !is CustomizeUiState.Home ||
+        pickerFrames.previewScheduleId != null ||
+        quickSettings.draft != null ||
+        imports.pendingSetupId != null ||
+        showScheduleEntryPill
+    val schedules = if (multiScheduleNeeded) {
+        viewModel.allSchedulesState.collectAsStateWithLifecycle()
+    } else {
+        remember { mutableStateOf(AppState()) }
+    }
+    val allSchedulesState by schedules
+    val message by viewModel.snackbar.collectAsStateWithLifecycle()
     val dayAgentBackgroundMotionState = rememberDayAgentBackgroundMotionState()
     val dayAgentCountdownCinematic = remember { DayAgentCountdownCinematicState() }
     val dayAssistantPager = remember { DayAssistantPager() }
@@ -258,7 +277,6 @@ fun CourseScheduleAppUi(
             animate = !rootPageMotion.landscape || !rootPageMotion.moving)
     }
     val rootPageStateHolder = rememberSaveableStateHolder()
-    val dialogs = remember { HomeDialogState() }
     val aiHistorySelection by AiEduImportProgressSession.historySelection.collectAsStateWithLifecycle()
     val aiFinalImportRequest by AiEduImportProgressSession.finalImportRequest.collectAsStateWithLifecycle()
     LaunchedEffect(aiHistorySelection) {
@@ -318,7 +336,6 @@ fun CourseScheduleAppUi(
         )
     }
     val menuRequests = remember(menu) { HomeMenuRequests(menu) }
-    var showScheduleEntryPill by remember { mutableStateOf(false) }
     val landingCourse = courseEditorMotionState.closingCourseOverride
     val editingCourseIds = courseEditorSessions.mapNotNull { it.renderedCourseId }.toSet()
     val editingCourseId: Long? = if (landingCourse != null) {
@@ -402,7 +419,6 @@ fun CourseScheduleAppUi(
     var homeContentUnderTopBar by remember { mutableStateOf(false) }
     val rowHeight = rememberHomeWeekRowHeight(visualState, homeAdaptiveMetrics, windowContainerSize)
     val weekCardHeight = rowHeight.height
-    val context = LocalContext.current
     val dayViewMode = remember(screen, state.config.defaultHomeMode, context) {
         DayViewPreferences.mode(
             context = context,
@@ -415,9 +431,6 @@ fun CourseScheduleAppUi(
     val importRoute = rememberHomeImportRoute(panes, homeAdaptiveMetrics.isLargeScreen, appScope)
     BackHandler(enabled = panes.interceptsBack) {
         panes.onBack { context.findActivity()?.finish() }
-    }
-    val imports = remember(context, viewModel, importHandoff) {
-        HomeImportSubmission(context, viewModel, importHandoff) { dialogs.request = it }
     }
     LaunchedEffect(aiFinalImportRequest) {
         aiFinalImportRequest?.let { imports.accept(it, visualState, state) }
@@ -665,6 +678,61 @@ fun CourseScheduleAppUi(
         homeBackgroundOverlayActive || dialogs.visible || screen !is Screen.Home ||
             rootPageMotion.moving || homeModeMotion.moving
     }
+    val overlayData = HomeOverlayData(
+        currentSchedule = currentSchedule,
+        state = state,
+        visualState = visualState,
+        pendingVisualState = pendingVisualState,
+        agentVisualState = agentVisualState,
+        scheduleProfiles = scheduleProfiles,
+        latestAllSchedulesState = latestAllSchedulesState,
+        screen = screen,
+        homeMode = homeMode,
+        canUseHomeNavigation = canUseHomeNavigation,
+        canSelectWeekAddSlot = canSelectWeekAddSlot,
+        versionWelcomeVisible = versionWelcomeVisible,
+        homeBackgroundOverlayActive = homeBackgroundOverlayActive,
+        homeShowingAnotherDate = homeShowingAnotherDate,
+    )
+    val overlayChrome = HomeOverlayChrome(
+        scene = scene,
+        overlays = overlays,
+        homeWindow = homeWindow,
+        detailCapture = detailCapture,
+        homeMoreButtonReturnLayer = homeMoreButtonReturnLayer,
+        pageMotion = pageMotion,
+        adaptiveMetrics = homeAdaptiveMetrics,
+        sidebarState = homeSidebarState,
+        parallelPhoneNavigation = parallelPhoneNavigation,
+        glowSystemMenus = glowSystemMenus,
+        overflowActions = overflowActions,
+        rowHeight = rowHeight,
+    )
+    val overlayControllers = HomeOverlayControllers(
+        viewModel = viewModel,
+        appScope = appScope,
+        panes = panes,
+        tabs = tabs,
+        calendar = calendar,
+        menu = menu,
+        menuRequests = menuRequests,
+        editing = editing,
+        courseCopy = courseCopy,
+        dialogs = dialogs,
+        prompts = prompts,
+        picker = picker,
+        pickerState = pickerState,
+        quickSettings = quickSettings,
+        imports = imports,
+        importHandoff = importHandoff,
+        importRoute = importRoute,
+        personalizationSession = personalizationSession,
+        homeAssistant = homeAssistant,
+        dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
+        dayAgentCountdownCinematic = dayAgentCountdownCinematic,
+        dayAssistantPager = dayAssistantPager,
+        automaticUpdates = automaticUpdates,
+    )
     CompositionLocalProvider(
         LocalHomeAssistant provides homeAssistant,
         LocalPullGestureExclusions provides homeAssistant.pullExclusions,
@@ -725,41 +793,12 @@ fun CourseScheduleAppUi(
             }),
         popupHost = {
             HomePopupOrchestrator(
-                screen = screen,
-                homeMode = homeMode,
-                currentSchedule = currentSchedule,
-                state = state,
-                visualState = visualState,
-                agentVisualState = agentVisualState,
-                scene = scene,
-                overlays = overlays,
-                homeAdaptiveMetrics = homeAdaptiveMetrics,
-                homeSidebarState = homeSidebarState,
-                calendar = calendar,
-                homeShowingAnotherDate = homeShowingAnotherDate,
-                canUseHomeNavigation = canUseHomeNavigation,
-                canSelectWeekAddSlot = canSelectWeekAddSlot,
-                versionWelcomeVisible = versionWelcomeVisible,
-                homeBackgroundOverlayActive = homeBackgroundOverlayActive,
+                data = overlayData,
+                chrome = overlayChrome,
+                controllers = overlayControllers,
                 dockPlusBounds = { dockPlusBounds.value },
-                importRoute = importRoute,
-                homeAssistant = homeAssistant,
-                dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
-                dayAgentCountdownCinematic = dayAgentCountdownCinematic,
-                dayAssistantPager = dayAssistantPager,
                 assistantSurfaceAvailable = ::assistantSurfaceAvailable,
                 handleHomeAgentAction = handleHomeAgentAction,
-                courseCopy = courseCopy,
-                editing = editing,
-                quickSettings = quickSettings,
-                picker = picker,
-                pickerState = pickerState,
-                detailCapture = detailCapture,
-                latestAllSchedulesState = latestAllSchedulesState,
-                dialogs = dialogs,
-                menuRequests = menuRequests,
-                viewModel = viewModel,
-                appScope = appScope,
                 onRequestCourseEditScope = ::requestCourseEditScope,
                 onRequestCourseDeleteScope = ::requestCourseDeleteScope,
             )
@@ -943,44 +982,11 @@ fun CourseScheduleAppUi(
         } // end recorded page including native Dock
 
     HomeMenuAndEditorsOrchestrator(
-        currentSchedule = currentSchedule,
-        state = state,
-        visualState = visualState,
-        pendingVisualState = pendingVisualState,
-        screen = screen,
-        panes = panes,
-        tabs = tabs,
-        homeMode = homeMode,
-        onHomeModeChange = { homeMode = it },
-        pageMotion = pageMotion,
-        scene = scene,
-        overlays = overlays,
-        homeWindow = homeWindow,
-        detailCapture = detailCapture,
-        homeMoreButtonReturnLayer = homeMoreButtonReturnLayer,
-        homeAdaptiveMetrics = homeAdaptiveMetrics,
-        homeSidebarState = homeSidebarState,
-        parallelPhoneNavigation = parallelPhoneNavigation,
-        glowSystemMenus = glowSystemMenus,
-        overflowActions = overflowActions,
-        homeBackgroundOverlayActive = homeBackgroundOverlayActive,
-        homeAssistantVisible = homeAssistant.visible,
-        courseCopyActive = courseCopy.active,
-        dialogsVisible = dialogs.visible,
-        dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
-        menu = menu,
-        menuRequests = menuRequests,
-        editing = editing,
-        picker = picker,
-        pickerState = pickerState,
-        quickSettings = quickSettings,
-        importRoute = importRoute,
-        calendar = calendar,
-        rowHeight = rowHeight,
-        personalizationSession = personalizationSession,
+        data = overlayData,
+        chrome = overlayChrome,
+        controllers = overlayControllers,
         personalizationPreviewProgress = personalizationPreviewProgress,
-        viewModel = viewModel,
-        appScope = appScope,
+        onHomeModeChange = { homeMode = it },
         onTabBarBoundsChanged = { homeTabBarBounds.value = it },
         onShowScheduleEntryPill = { showScheduleEntryPill = true },
         onPickWallpaper = {
@@ -993,25 +999,9 @@ fun CourseScheduleAppUi(
 
     HomeModalOrchestrator(
         context = context,
-        state = state,
-        visualState = visualState,
-        scheduleProfiles = scheduleProfiles,
-        scene = scene,
-        overlays = overlays,
-        homeAdaptiveMetrics = homeAdaptiveMetrics,
-        canUseHomeNavigation = canUseHomeNavigation,
-        versionWelcomeVisible = versionWelcomeVisible,
-        prompts = prompts,
-        dialogs = dialogs,
-        menu = menu,
-        editing = editing,
-        quickSettings = quickSettings,
-        imports = imports,
-        importHandoff = importHandoff,
-        importRoute = importRoute,
-        calendar = calendar,
-        automaticUpdates = automaticUpdates,
-        viewModel = viewModel,
+        data = overlayData,
+        chrome = overlayChrome,
+        controllers = overlayControllers,
         onDeleteHomeCourses = ::deleteHomeCourses,
     )
 

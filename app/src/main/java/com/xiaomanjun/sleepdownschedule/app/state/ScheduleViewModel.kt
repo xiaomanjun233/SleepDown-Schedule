@@ -23,12 +23,8 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveOwne
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleActions
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
-import com.xiaomanjun.sleepdownschedule.model.GeneralSettingsSlice
-import com.xiaomanjun.sleepdownschedule.model.NotificationSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
-import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
-import com.xiaomanjun.sleepdownschedule.model.toNotificationSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -70,14 +66,6 @@ class ScheduleViewModel(
     val scheduleProfiles: StateFlow<List<ScheduleProfileEntity>> = repository.scheduleProfiles
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val generalSettingsSlice: StateFlow<GeneralSettingsSlice> = state
-        .map { it.config.toGeneralSettingsSlice() }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GeneralSettingsSlice())
-    val notificationSettingsSlice: StateFlow<NotificationSettingsSlice> = state
-        .map { it.config.toNotificationSettingsSlice() }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationSettingsSlice())
 
     private val mutableSnackbar = MutableStateFlow<String?>(null)
     val snackbar: StateFlow<String?> = mutableSnackbar.asStateFlow()

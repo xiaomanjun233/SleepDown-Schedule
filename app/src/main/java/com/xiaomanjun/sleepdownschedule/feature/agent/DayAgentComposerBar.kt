@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -26,6 +27,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -39,6 +41,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.FloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePicker
@@ -52,6 +55,51 @@ import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentSendLiquidButt
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import kotlin.math.roundToInt
 
+/** Visual styling and presentation mode shared across Day Agent conversation subcomponents. */
+@Stable
+internal data class DayAgentDialogStyle(
+    val config: ScheduleConfigEntity,
+    val foreground: Color,
+    val answerTextStyle: TextStyle,
+    val backdrop: Backdrop?,
+    val composerBackdrop: Backdrop?,
+    val agentInputBackdrop: Backdrop?,
+    val homePresentation: Boolean,
+    val compactHomeInput: Boolean,
+    val fullConversationLayout: Boolean,
+    val anchoredTabletConversation: Boolean,
+    val homeFullScreen: Boolean,
+    val homeHasReply: Boolean,
+    val closing: Boolean,
+)
+
+/** Computed layout dimensions shared between the Day Agent transcript and composer bar. */
+@Stable
+internal data class DayAgentDialogGeometry(
+    val adaptiveMetrics: HomeAdaptiveMetrics,
+    val inputInsets: FloatingInputInsets,
+    val windowWidth: Dp,
+    val answerWidth: Dp,
+    val targetRect: Rect,
+    val homeTopBarHeight: Dp,
+    val homeInputHeight: Dp,
+    val homeComposerWidth: Dp,
+    val homeAnswerLimit: Dp,
+    val homeHandleHeight: Dp,
+    val pendingCapsulesHeightPx: Int,
+)
+
+/** Frame-read animation progress and live geometry providers for the Day Agent shell. */
+@Stable
+internal class DayAgentDialogMotion(
+    val homeDropProgress: () -> Float,
+    val fullDropProgress: () -> Float,
+    val homeResponseProgress: () -> Float,
+    val expansionProgress: () -> Float,
+    val homeComposerTopPx: () -> Float,
+    val conversationGeometry: () -> Rect,
+)
+
 /**
  * Renders the floating liquid-glass composer capsule and its queued-input / attachment chips
  * for both compact top-assistant and full-page Day Agent presentations.
@@ -59,42 +107,21 @@ import kotlin.math.roundToInt
 @Composable
 internal fun BoxScope.DayAgentComposerBar(
     controller: DayAgentConversationController,
-    config: ScheduleConfigEntity,
+    style: DayAgentDialogStyle,
+    geometry: DayAgentDialogGeometry,
+    motion: DayAgentDialogMotion,
     facts: DayAgentFacts,
     messages: List<AgentMessageEntity>,
     queuedInputs: List<AgentMailbox.Input<AgentTaskInput>>,
     sending: Boolean,
     composerVisible: Boolean,
-    homePresentation: Boolean,
-    compactHomeInput: Boolean,
-    anchoredTabletConversation: Boolean,
-    homeHasReply: Boolean,
-    composerBackdrop: Backdrop?,
-    agentInputBackdrop: Backdrop?,
-    foreground: Color,
-    homeInputHeight: Dp,
-    homeComposerWidth: Dp,
-    windowWidth: Dp,
-    answerWidth: Dp,
-    targetRect: Rect,
-    inputInsets: FloatingInputInsets,
     focusRequester: FocusRequester,
     runtimePickerState: AiRuntimePickerState,
     homeInputInteraction: InteractiveHighlight,
     homeExpandGesture: Modifier,
     inputCapsuleBounds: Rect,
-    onInputCapsuleBoundsChanged: (Rect) -> Unit,
     textInputBounds: Rect,
-    onTextInputBoundsChanged: (Rect) -> Unit,
-    pendingCapsulesHeightPx: Int,
-    onPendingCapsulesHeightChanged: (Int) -> Unit,
-    onComposerTextHeightChanged: (Int) -> Unit,
-    homeDropProgress: () -> Float,
-    fullDropProgress: () -> Float,
-    homeResponseProgress: () -> Float,
-    expansionProgress: () -> Float,
-    homeComposerTopPx: () -> Float,
-    conversationGeometry: () -> Rect,
+    onBoundsChanged: (inputCapsule: Rect?, textInput: Rect?, pendingCapsulesHeight: Int?, composerTextHeight: Int?) -> Unit,
     hasImportFileAction: Boolean,
     onPickImage: () -> Unit,
     onPickImportFile: () -> Unit,
@@ -105,27 +132,27 @@ internal fun BoxScope.DayAgentComposerBar(
     val density = LocalDensity.current
     if (composerVisible) {
         AgentInputLiquidCapsule(
-            backdrop = composerBackdrop,
-            foreground = foreground,
-            config = config,
-            heightOverride = homeInputHeight.takeIf { homePresentation },
+            backdrop = style.composerBackdrop,
+            foreground = style.foreground,
+            config = style.config,
+            heightOverride = geometry.homeInputHeight.takeIf { style.homePresentation },
             expanded = false,
-            sharedInteractiveHighlight = if (compactHomeInput) homeInputInteraction else null,
-            surfaceVisibility = { if (homePresentation) fullDropProgress().coerceIn(0f, 1f) else 1f },
-            modifier = (if (homePresentation) {
-                Modifier.width(homeComposerWidth).offset {
+            sharedInteractiveHighlight = if (style.compactHomeInput) homeInputInteraction else null,
+            surfaceVisibility = { if (style.homePresentation) motion.fullDropProgress().coerceIn(0f, 1f) else 1f },
+            modifier = (if (style.homePresentation) {
+                Modifier.width(geometry.homeComposerWidth).offset {
                     IntOffset(
-                        ((windowWidth - homeComposerWidth).toPx() / 2f).roundToInt(),
-                        homeComposerTopPx().roundToInt()
+                        ((geometry.windowWidth - geometry.homeComposerWidth).toPx() / 2f).roundToInt(),
+                        motion.homeComposerTopPx().roundToInt()
                     )
-                }.then(if (compactHomeInput && !homeHasReply) homeExpandGesture else Modifier).graphicsLayer {
-                    alpha = ((homeDropProgress() - 0.35f) / 0.55f).coerceIn(0f, 1f)
-                    alpha *= 1f - homeResponseProgress().coerceIn(0f, 1f) *
-                        (1f - fullDropProgress().coerceIn(0f, 1f))
+                }.then(if (style.compactHomeInput && !style.homeHasReply) homeExpandGesture else Modifier).graphicsLayer {
+                    alpha = ((motion.homeDropProgress() - 0.35f) / 0.55f).coerceIn(0f, 1f)
+                    alpha *= 1f - motion.homeResponseProgress().coerceIn(0f, 1f) *
+                        (1f - motion.fullDropProgress().coerceIn(0f, 1f))
                 }.drawWithContent {
-                    val frame = conversationGeometry()
-                    val left = (windowWidth.toPx() - homeComposerWidth.toPx()) / 2f
-                    val top = homeComposerTopPx()
+                    val frame = motion.conversationGeometry()
+                    val left = (geometry.windowWidth.toPx() - geometry.homeComposerWidth.toPx()) / 2f
+                    val top = motion.homeComposerTopPx()
                     // The already laid-out input is revealed with the same moving shell.
                     clipRect(frame.left - left, frame.top - top, frame.right - left, frame.bottom - top) {
                         this@drawWithContent.drawContent()
@@ -134,25 +161,25 @@ internal fun BoxScope.DayAgentComposerBar(
             } else {
                 Modifier
                     .align(
-                        if (anchoredTabletConversation) Alignment.BottomStart
+                        if (style.anchoredTabletConversation) Alignment.BottomStart
                         else Alignment.BottomCenter
                     )
                     .then(
-                        if (anchoredTabletConversation) {
+                        if (style.anchoredTabletConversation) {
                             Modifier
-                                .offset(x = with(density) { targetRect.left.toDp() })
-                                .width(answerWidth)
+                                .offset(x = with(density) { geometry.targetRect.left.toDp() })
+                                .width(geometry.answerWidth)
                         } else {
                             Modifier.fillMaxWidth()
                         }
                     )
-                    .floatingInputPadding(inputInsets)
+                    .floatingInputPadding(geometry.inputInsets)
                     .padding(
-                        horizontal = if (anchoredTabletConversation) 0.dp else 14.dp,
+                        horizontal = if (style.anchoredTabletConversation) 0.dp else 14.dp,
                         vertical = 10.dp
                     )
                     .graphicsLayer {
-                        val p = expansionProgress()
+                        val p = motion.expansionProgress()
                         alpha = ((p - 0.12f) / 0.58f).coerceIn(0f, 1f)
                         val scale = 0.94f + 0.06f * p
                         scaleX = scale
@@ -160,7 +187,7 @@ internal fun BoxScope.DayAgentComposerBar(
                         translationY = 18.dp.toPx() * (1f - p)
                     }
             })
-                .onGloballyPositioned { onInputCapsuleBoundsChanged(it.boundsInRoot()) },
+                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot(), null, null, null) },
             shape = if (controller.imageAttachments.isEmpty()) {
                 RoundedRectangle(cornerRadius = 28.dp, style = RoundedCornerStyle.Continuous)
             } else {
@@ -168,24 +195,24 @@ internal fun BoxScope.DayAgentComposerBar(
             },
             tokens = GlassTokens.dialog(intensity = 1f).copy(
                 blur = 16.dp,
-                surfaceAlpha = if (homePresentation) 0.22f else if (appUsesDarkTheme(config)) 0.08f else 0.14f,
+                surfaceAlpha = if (style.homePresentation) 0.22f else if (appUsesDarkTheme(style.config)) 0.08f else 0.14f,
                 shadowAlpha = 0.06f
             ),
-            baseSurfaceColorOverride = if (homePresentation) Color.Black else Color.White,
+            baseSurfaceColorOverride = if (style.homePresentation) Color.Black else Color.White,
             interactionEnabledAt = { _: Size, localOffset: Offset ->
                 val rootOffset = Offset(
                     x = inputCapsuleBounds.left + localOffset.x,
                     y = inputCapsuleBounds.top + localOffset.y
                 )
-                compactHomeInput || !textInputBounds.contains(rootOffset)
+                style.compactHomeInput || !textInputBounds.contains(rootOffset)
             }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = if (compactHomeInput) 12.dp else 8.dp,
-                        end = if (compactHomeInput) 4.dp else 8.dp
+                        start = if (style.compactHomeInput) 12.dp else 8.dp,
+                        end = if (style.compactHomeInput) 4.dp else 8.dp
                     )
             ) {
                 Row(
@@ -195,21 +222,21 @@ internal fun BoxScope.DayAgentComposerBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (!compactHomeInput && (controller.attachmentUploadEnabled || hasImportFileAction)) {
+                    if (!style.compactHomeInput && (controller.attachmentUploadEnabled || hasImportFileAction)) {
                         AgentAttachmentPopup(
                             show = controller.attachmentMenuExpanded,
                             imagesEnabled = controller.attachmentUploadEnabled,
                             filesEnabled = hasImportFileAction,
-                            config = config,
-                            backdrop = agentInputBackdrop,
-                            foreground = foreground,
+                            config = style.config,
+                            backdrop = style.agentInputBackdrop,
+                            foreground = style.foreground,
                             onDismiss = { controller.attachmentMenuExpanded = false },
                             onToggle = { controller.attachmentMenuExpanded = !controller.attachmentMenuExpanded },
                             onImage = onPickImage,
                             onFile = onPickImportFile
                         )
                     }
-                    if (compactHomeInput && controller.homeResponseVisible) {
+                    if (style.compactHomeInput && controller.homeResponseVisible) {
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
@@ -217,7 +244,7 @@ internal fun BoxScope.DayAgentComposerBar(
                         ) {
                             Text(
                                 controller.homeSubmittedText,
-                                color = foreground,
+                                color = style.foreground,
                                 style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -226,7 +253,7 @@ internal fun BoxScope.DayAgentComposerBar(
                             val recallTargetId = messages.lastOrNull { it.role == "user" }?.id
                             AgentMessageActionBar(
                                 copyText = controller.homeSubmittedText,
-                                tint = foreground,
+                                tint = style.foreground,
                                 onRecall = recallTargetId?.let { id -> { onRecallUserMessage(id) } }
                             )
                         }
@@ -234,27 +261,27 @@ internal fun BoxScope.DayAgentComposerBar(
                         AgentComposerTextField(
                             inputState = controller.inputState,
                             focusRequester = focusRequester,
-                            foreground = foreground,
-                            onBoundsChanged = onTextInputBoundsChanged,
-                            multiline = homePresentation,
-                            onHeightChanged = onComposerTextHeightChanged,
+                            foreground = style.foreground,
+                            onBoundsChanged = { onBoundsChanged(null, it, null, null) },
+                            multiline = style.homePresentation,
+                            onHeightChanged = { onBoundsChanged(null, null, null, it) },
                             onSend = onSend,
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (!compactHomeInput) {
+                    if (!style.compactHomeInput) {
                         AiRuntimePicker(
                             state = runtimePickerState,
-                            config = config,
-                            backdrop = agentInputBackdrop,
+                            config = style.config,
+                            backdrop = style.agentInputBackdrop,
                             labelMaxWidth = 72.dp,
                             embedded = true,
-                            foregroundOverride = foreground,
+                            foregroundOverride = style.foreground,
                             onSettingsChanged = controller::updateAiSettings
                         )
                     }
                     val showStop = sending && controller.inputState.value.isBlank() && controller.imageAttachments.isEmpty()
-                    if (compactHomeInput) {
+                    if (style.compactHomeInput) {
                         AgentCapsuleSendButton(
                             sending = showStop,
                             enabled = !controller.attachmentProcessing &&
@@ -263,7 +290,7 @@ internal fun BoxScope.DayAgentComposerBar(
                         )
                     } else {
                         AgentSendLiquidButton(
-                            backdrop = agentInputBackdrop,
+                            backdrop = style.agentInputBackdrop,
                             sending = showStop,
                             onClick = onToggleSend
                         )
@@ -285,26 +312,26 @@ internal fun BoxScope.DayAgentComposerBar(
                     }
                 else -> null
             },
-            config = config,
-            backdrop = composerBackdrop,
-            foreground = foreground,
+            config = style.config,
+            backdrop = style.composerBackdrop,
+            foreground = style.foreground,
             onEdit = controller::editQueuedInput,
             onRemove = controller::removeQueuedInput,
             onRemoveAttachment = { controller.imageAttachments = emptyList() },
             onGuide = { next -> controller.guideQueuedInput(facts, next.id) },
-            modifier = (if (anchoredTabletConversation) Modifier.width(answerWidth) else Modifier.fillMaxWidth())
-                .onSizeChanged { onPendingCapsulesHeightChanged(it.height) }
+            modifier = (if (style.anchoredTabletConversation) Modifier.width(geometry.answerWidth) else Modifier.fillMaxWidth())
+                .onSizeChanged { onBoundsChanged(null, null, it.height, null) }
                 .offset {
                     IntOffset(
-                        if (anchoredTabletConversation) targetRect.left.roundToInt() else 0,
-                        (if (compactHomeInput) {
+                        if (style.anchoredTabletConversation) geometry.targetRect.left.roundToInt() else 0,
+                        (if (style.compactHomeInput) {
                             inputCapsuleBounds.bottom + 6.dp.toPx()
                         } else {
-                            inputCapsuleBounds.top - pendingCapsulesHeightPx - 6.dp.toPx()
+                            inputCapsuleBounds.top - geometry.pendingCapsulesHeightPx - 6.dp.toPx()
                         }).roundToInt().coerceAtLeast(0)
                     )
                 }
-                .graphicsLayer { alpha = ((expansionProgress() - 0.6f) / 0.4f).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = ((motion.expansionProgress() - 0.6f) / 0.4f).coerceIn(0f, 1f) }
         )
     }
 }

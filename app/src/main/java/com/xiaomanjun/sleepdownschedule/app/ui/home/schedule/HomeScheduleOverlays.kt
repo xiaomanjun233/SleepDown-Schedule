@@ -95,7 +95,9 @@ internal fun HomeQuickSettingsHost(
                 },
                 onSave = { draft, onSaved ->
                     val latest = latestAllSchedulesState.value
+                    val active = viewModel.state.value
                     val baseConfig = latest.allConfigs.firstOrNull { it.id == draft.scheduleId }
+                        ?: active.config.takeIf { it.id == draft.scheduleId }
                         ?: return@QuickScheduleSettingsSheets
                     val totalWeeks = draft.totalWeeks.coerceIn(1, 60)
                     val manualWeek = draft.currentWeek.coerceIn(1, totalWeeks)
@@ -109,6 +111,7 @@ internal fun HomeQuickSettingsHost(
                         weekStartsOnSunday = draft.weekStartsOnSunday
                     )
                     val periods = latest.allPeriods.filter { it.scheduleId == draft.scheduleId }
+                        .ifEmpty { active.periods.takeIf { active.config.id == draft.scheduleId }.orEmpty() }
                         .ifEmpty { defaultPeriods(draft.scheduleId) }
                     viewModel.saveConfigForSchedule(
                         draft.scheduleId,
