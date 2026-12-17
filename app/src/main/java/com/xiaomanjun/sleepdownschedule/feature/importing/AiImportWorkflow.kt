@@ -121,14 +121,12 @@ internal class AiImportWorkflow(
             finishFailure(error, "无法保存导入阶段")
             return
         }
-        val completed = reporter.update {
+        val completed = AiEduImportProgressSession.completeTask(taskId) {
             it.copy(
                 steps = it.steps + "完成",
                 liveSummary = "已整理出 ${preview.courses.size} 门课程，可以检查导入预览。",
                 assistantMessage = aiResult.routeMessage,
                 requestSent = true,
-                finished = true,
-                error = null
             )
         } ?: return
         val selected = completed.selectedImportDraft() ?: return
@@ -204,7 +202,7 @@ internal class AiImportWorkflow(
             finishFailure(error, "无法保存导入阶段")
             return null
         }
-        val completed = reporter.update {
+        val completed = AiEduImportProgressSession.completeTask(taskId) {
             it.copy(
                 steps = it.steps + "完成",
                 userPrompt = instruction,
@@ -215,8 +213,6 @@ internal class AiImportWorkflow(
                 liveSummary = result.reasoningOutput.ifBlank {
                     "本轮已按你的要求更新课表，并通过本地校验。"
                 },
-                finished = true,
-                error = null
             )
         } ?: return null
         val selected = completed.selectedImportDraft() ?: return null
@@ -234,10 +230,9 @@ internal class AiImportWorkflow(
             throw cancelled
         } catch (_: Exception) {
             val message = "导入历史保存失败，当前预览已保留，请检查设备存储空间。"
-            AiEduImportProgressSession.withCompletedTurn(completed) {
+            AiEduImportProgressSession.failCompletedHistorySave(completed, message) {
                 interaction.checkActive()
                 interaction.mailbox.pause()
-                AiEduImportProgressSession.update(completed.copy(error = message))
                 AiImportForegroundService.fail(context, taskId, message)
             }
             return false
@@ -308,14 +303,12 @@ internal class AiImportWorkflow(
     ) {
         if (error is CancellationException) throw error
         if (error is AiImportClarificationRequired) {
-            val waiting = reporter.update {
-                interaction.mailbox.pause()
-                it.copy(
-                    finished = true, awaitingUserInput = true, clarificationQuestions = error.questions,
-                    reasoningOutput = AiEduImportProgressSession.liveReasoning.value.text,
-                    liveSummary = clarificationSummary, error = null
-                )
-            }
+            val waiting = AiEduImportProgressSession.requestClarification(
+                taskId = taskId,
+                questions = error.questions,
+                summary = clarificationSummary,
+                onPaused = { interaction.mailbox.pause() }
+            )
             if (waiting != null) {
                 saveInterruptedImport(context, waiting)
                 AiImportForegroundService.finishRouting(context, taskId)
@@ -323,17 +316,14 @@ internal class AiImportWorkflow(
             return
         }
         val rawBody = error.aiRawResponseBody().orEmpty()
-        val updated = reporter.update { progress ->
-            interaction.mailbox.pause()
-            progress.copy(
-                steps = progress.steps + step,
-                liveSummary = error.message ?: step,
-                reasoningOutput = extractAiReasoningForDisplay(rawBody).ifBlank { progress.reasoningOutput },
-                aiOutput = sanitizeAiOutputForDisplay(rawBody).ifBlank { progress.aiOutput },
-                error = error.message ?: step,
-                finished = true
-            )
-        }
+        val updated = AiEduImportProgressSession.failTask(
+            taskId = taskId,
+            step = step,
+            message = error.message ?: step,
+            reasoningOutput = extractAiReasoningForDisplay(rawBody),
+            aiOutput = sanitizeAiOutputForDisplay(rawBody),
+            onPaused = { interaction.mailbox.pause() }
+        )
         if (updated != null) {
             saveInterruptedImport(context, updated)
             AiEduImportProgressSession.withCurrentTask(taskId) {

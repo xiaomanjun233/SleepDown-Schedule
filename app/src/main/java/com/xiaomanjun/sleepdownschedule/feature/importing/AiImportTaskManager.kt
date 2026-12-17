@@ -15,7 +15,6 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +29,7 @@ object AiImportTaskManager {
     const val EXTRA_TASK_ID = "ai_import_task_id"
 
     private val runs = AiImportRuns()
+    private val slotLock = Any()
     private data class RestartableImport(
         val taskId: String, val config: ScheduleConfigEntity, val settings: AiImportSettings,
         val interaction: AiImportInteraction, val request: RestartableAiImportRequest? = null,
@@ -38,11 +38,22 @@ object AiImportTaskManager {
         val quotaActionId: String = taskId,
         val lineageId: String = taskId
     )
-    private val restartable = AtomicReference<RestartableImport?>()
+    private var activeSlot: RestartableImport? = null
+    private var initialSlot: RestartableImport? = null
     private var restartableImport: RestartableImport?
-        get() = restartable.get()
-        set(value) = restartable.set(value)
-    @Volatile private var lastInitialImport: RestartableImport? = null
+        get() = synchronized(slotLock) { activeSlot }
+        set(value) = synchronized(slotLock) { activeSlot = value }
+    private var lastInitialImport: RestartableImport?
+        get() = synchronized(slotLock) { initialSlot }
+        set(value) = synchronized(slotLock) { initialSlot = value }
+
+    private fun releaseSlotIfMatching(taskId: String) {
+        synchronized(slotLock) {
+            if (activeSlot?.taskId == taskId) {
+                activeSlot = null
+            }
+        }
+    }
     private val emptyInputs = kotlinx.coroutines.flow.MutableStateFlow<List<AgentMailbox.Input<AgentTaskInput>>>(emptyList())
     internal fun observeInputs(taskId: String) = runs.mailbox(taskId)?.inputs ?: emptyInputs
     internal fun submitInput(taskId: String, input: AgentTaskInput,
@@ -119,14 +130,16 @@ object AiImportTaskManager {
             cancelForRecall(context, current.taskId)
         }
         if (ownsLiveTask && targetTurnIndex == 0 && !current.awaitingConfirmation) {
-            lastInitialImport?.let { retained ->
-                restartableImport = retained.copy(
-                    taskId = result.progress.taskId,
-                    lineageId = result.progress.checkpointLineageId.ifBlank { retained.lineageId }
-                )
+            synchronized(slotLock) {
+                initialSlot?.let { retained ->
+                    activeSlot = retained.copy(
+                        taskId = result.progress.taskId,
+                        lineageId = result.progress.checkpointLineageId.ifBlank { retained.lineageId }
+                    )
+                }
             }
         } else if (ownsLiveTask) {
-            restartable.getAndUpdate { it?.takeUnless { owner -> owner.taskId == current.taskId } }
+            releaseSlotIfMatching(current.taskId)
         }
         if (historicalEntryId == null) {
             AiEduImportProgressSession.update(result.progress)
@@ -182,12 +195,9 @@ object AiImportTaskManager {
         val current = AiEduImportProgressSession.progress.value?.takeIf { it.taskId == taskId }
             ?: return false
         if (!current.phase.active) return current.phase == AiImportPhase.WAITING_FOR_INPUT
-        val paused = update(taskId) { it.copy(
-            finished = true, awaitingUserInput = true, error = null,
-            reasoningOutput = AiEduImportProgressSession.liveReasoning.value.text,
-            liveSummary = "已停止当前解析。补充要求后可继续，已选材料会保留。"
-        ) } ?: return false
-        task.interaction.mailbox.pause()
+        val paused = AiEduImportProgressSession.pauseTask(taskId) {
+            task.interaction.mailbox.pause()
+        } ?: return false
         task.interaction.markCancelled()
         runs.cancel(taskId)
         val app = context.applicationContext
@@ -286,15 +296,23 @@ object AiImportTaskManager {
                         update(taskId) { it.copy(requestSent = true) }
                     }
                 }
-                update(taskId) { it.copy(aiOutput = decision, finished = true,
-                    liveSummary = "教务识别完成，正在准备导入方式。") }
+                AiEduImportProgressSession.completeTask(taskId) {
+                    it.copy(
+                        aiOutput = decision,
+                        liveSummary = "教务识别完成，正在准备导入方式。"
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 // Route failure can always return to the local text preview; do not retry or
                 // attach a server response that might echo page data to the routing history.
-                update(taskId) { it.copy(finished = true, aiOutput = "",
-                    liveSummary = "教务识别未完成，可继续使用页面文本解析。") }
+                AiEduImportProgressSession.completeTask(taskId) {
+                    it.copy(
+                        aiOutput = "",
+                        liveSummary = "教务识别未完成，可继续使用页面文本解析。"
+                    )
+                }
             } finally {
                 AiImportForegroundService.finishRouting(appContext, taskId)
             }
@@ -531,7 +549,7 @@ object AiImportTaskManager {
         execute: suspend AiImportWorkflow.() -> Unit
     ) {
         val workflow = AiImportWorkflow(context, taskId, interaction, settings) {
-            restartable.getAndUpdate { active -> active?.takeUnless { it.taskId == taskId } }
+            releaseSlotIfMatching(taskId)
         }
         enqueue(context, taskId, interaction.mailbox) {
             try {

@@ -3,9 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import com.xiaomanjun.sleepdownschedule.*
 
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
@@ -229,363 +227,159 @@ internal fun aiImportStepStatus(step: String, recordedPhase: AgentItemPhase? = n
 }
 
 /**
- * Process-local bridge between the import WebView/manual flow and its dedicated progress Activity.
+ * Process-local facade over [AiImportSessionMachine] bridging the import WebView/manual flow,
+ * background service, history store, and dedicated progress Activity.
  *
  * Actions are one-shot: choosing any confirmation path releases every captured callback before
  * invoking the selected one. Terminal progress also releases callbacks, preventing an Activity or
  * captured WebView from being retained after the task has finished.
  */
 object AiEduImportProgressSession {
-    private val lock = Any()
-    private val _progress = MutableStateFlow<AiEduImportProgress?>(null)
+    internal val machine = AiImportSessionMachine()
 
-    val progress: StateFlow<AiEduImportProgress?> = _progress.asStateFlow()
-    private var reasoningGeneration = 0L
-    private var checkpointGenerationClock = 0L
-    private val _liveReasoning = MutableStateFlow(AiImportLiveReasoning())
-    internal val liveReasoning: StateFlow<AiImportLiveReasoning> = _liveReasoning.asStateFlow()
+    internal val sessionState: StateFlow<AiImportSessionState> get() = machine.state
+    val progress: StateFlow<AiEduImportProgress?> get() = machine.progress
+    internal val liveReasoning: StateFlow<AiImportLiveReasoning> get() = machine.liveReasoning
+    val historySelection: StateFlow<ImportDraft?> get() = machine.historySelection
+    val previewDraft: StateFlow<ImportDraft?> get() = machine.previewDraft
+    internal val finalImportRequest: StateFlow<AiEduFinalImportRequest?> get() = machine.finalImportRequest
 
-    internal fun beginReasoning(taskId: String): (String) -> Unit = synchronized(lock) {
-        if (activeProgressLocked(taskId) == null) {
-            return@synchronized { _: String -> }
-        }
-        val generation = ++reasoningGeneration
-        _liveReasoning.value = AiImportLiveReasoning(taskId,
-            usage = _liveReasoning.value.takeIf { it.taskId == taskId }?.usage ?: com.xiaomanjun.sleepdownschedule.core.ai.AiUsageTotals(),
-            startedAtNanos = _liveReasoning.value.takeIf { it.taskId == taskId }?.startedAtNanos ?: System.nanoTime())
-        return@synchronized { text: String ->
-            synchronized(lock) {
-                val current = _progress.value
-                if (generation == reasoningGeneration && current?.taskId == taskId && current.phase.active) {
-                    _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, text = text,
-                        waitPhase = AiImportWaitPhase.MODEL_OUTPUT, activityAtNanos = System.nanoTime())
-                }
-            }
-        }
-    }
-    internal fun updateStream(taskId: String, nativeReasoning: Boolean, output: String,
-                              nowNanos: Long = System.nanoTime()) = synchronized(lock) {
-        if (activeProgressLocked(taskId) != null) {
-            _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, nativeReasoning = nativeReasoning,
-                courses = completeStreamingCourses(output), waitPhase = AiImportWaitPhase.MODEL_OUTPUT,
-                activityAtNanos = nowNanos)
-        }
-    }
-    internal fun updateActivity(taskId: String, activity: AiImportActivity) = synchronized(lock) {
-        if (activeProgressLocked(taskId) != null) {
-            // Presentation can be coalesced/delayed. It must not rewind the actual transport/tool clock.
-            _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, activity = activity)
-        }
-    }
+    internal fun beginReasoning(taskId: String): (String) -> Unit = machine.beginReasoning(taskId)
 
-    internal fun updateUsage(taskId: String, usage: com.xiaomanjun.sleepdownschedule.core.ai.AiRequestUsage) = synchronized(lock) {
-        if (activeProgressLocked(taskId) != null) {
-            _liveReasoning.value = _liveReasoning.value.copy(usage = _liveReasoning.value.usage.plus(usage))
-        }
-    }
-    internal fun updateWaitPhase(taskId: String, phase: AiImportWaitPhase,
-                                 nowNanos: Long = System.nanoTime()) = synchronized(lock) {
-        if (activeProgressLocked(taskId) != null) {
-            _liveReasoning.value = _liveReasoning.value.copy(taskId = taskId, waitPhase = phase,
-                activityAtNanos = nowNanos)
-        }
-    }
-    private val _historySelection = MutableStateFlow<ImportDraft?>(null)
-    val historySelection: StateFlow<ImportDraft?> = _historySelection.asStateFlow()
-    private val _previewDraft = MutableStateFlow<ImportDraft?>(null)
-    val previewDraft: StateFlow<ImportDraft?> = _previewDraft.asStateFlow()
-    private val _finalImportRequest = MutableStateFlow<AiEduFinalImportRequest?>(null)
-    internal val finalImportRequest: StateFlow<AiEduFinalImportRequest?> = _finalImportRequest.asStateFlow()
+    internal fun updateStream(
+        taskId: String,
+        nativeReasoning: Boolean,
+        output: String,
+        nowNanos: Long = System.nanoTime()
+    ) = machine.updateStream(taskId, nativeReasoning, output, nowNanos)
 
-    private var onConfirm: (() -> Unit)? = null
-    private var onSecondaryConfirm: (() -> Unit)? = null
-    private var onScreenMode: (() -> Unit)? = null
-    private var onCancel: (() -> Unit)? = null
+    internal fun updateActivity(taskId: String, activity: AiImportActivity) =
+        machine.updateActivity(taskId, activity)
 
-    fun update(progress: AiEduImportProgress?) {
-        synchronized(lock) {
-            val current = _progress.value
-            val next = if (progress != null && current != null && current.taskId == progress.taskId) {
-                val merged = if (progress.checkpointRevision > current.checkpointRevision ||
-                    progress.checkpointGeneration > current.checkpointGeneration
-                ) progress else progress.withCheckpointsFrom(current)
-                checkpointGenerationClock = maxOf(checkpointGenerationClock, merged.checkpointGeneration)
-                merged
-            } else {
-                progress?.let { incoming ->
-                    checkpointGenerationClock = maxOf(checkpointGenerationClock, incoming.checkpointGeneration)
-                    if (incoming.checkpoints.isNotEmpty() || incoming.checkpointGeneration > 0L) {
-                        incoming.copy(
-                            checkpoints = immutableCheckpoints(incoming.checkpoints.map { it.forTask(incoming.taskId) }),
-                            checkpointLineageId = incoming.checkpointLineageId.ifBlank { incoming.taskId }
-                        )
-                    } else {
-                        incoming.copy(
-                            checkpoints = emptyList(),
-                            selectedCheckpointId = null,
-                            checkpointSelectionLocked = false,
-                            checkpointNotice = null,
-                            checkpointRevision = 0,
-                            checkpointLineageId = incoming.checkpointLineageId.ifBlank { incoming.taskId },
-                            checkpointGeneration = 0
-                        )
-                    }
-                }
-            }
-            publishProgressLocked(next)
-            if (next?.selectedCheckpointId != null) restoreSelectedPreviewLocked()
-        }
-    }
+    internal fun updateUsage(
+        taskId: String,
+        usage: com.xiaomanjun.sleepdownschedule.core.ai.AiRequestUsage
+    ) = machine.updateUsage(taskId, usage)
+
+    internal fun updateWaitPhase(
+        taskId: String,
+        phase: AiImportWaitPhase,
+        nowNanos: Long = System.nanoTime()
+    ) = machine.updateWaitPhase(taskId, phase, nowNanos)
+
+    fun update(progress: AiEduImportProgress?) = machine.update(progress)
 
     /** A new attempt only inherits stages when its caller explicitly names their previous task. */
     fun beginTask(
         progress: AiEduImportProgress,
         baseDraft: ImportDraft? = null,
         preserveCheckpointsFromTaskId: String? = null
-    ) = synchronized(lock) {
-        require(progress.taskId.isNotBlank()) { "导入任务标识不能为空" }
-        val source = preserveCheckpointsFromTaskId?.let { taskId ->
-            // Explicitly supplied history is independent of the live task being replaced.
-            progress.takeIf { it.checkpoints.any { checkpoint -> checkpoint.taskId == taskId } }
-                ?: _progress.value?.takeIf { it.taskId == taskId }
-        }
-        checkpointGenerationClock = maxOf(checkpointGenerationClock, source?.checkpointGeneration ?: 0L) + 1
-        var next = progress.copy(
-            checkpoints = immutableCheckpoints(source?.checkpoints.orEmpty()
-                .filter { it.taskId == preserveCheckpointsFromTaskId }.map { it.forTask(progress.taskId, baseDraft?.config) }),
-            selectedCheckpointId = source?.selectedCheckpointId,
-            checkpointSelectionLocked = source?.checkpointSelectionLocked ?: false,
-            checkpointNotice = source?.checkpointNotice,
-            checkpointRevision = source?.checkpointRevision ?: 0,
-            checkpointLineageId = source?.checkpointLineageId?.ifBlank { preserveCheckpointsFromTaskId.orEmpty() }
-                ?: progress.taskId,
-            checkpointGeneration = checkpointGenerationClock
-        )
-        if (baseDraft != null) {
-            next = appendImportCheckpoint(next, baseDraft, "修改前课表", AiImportCheckpointKind.BASELINE)
-                .fold(onSuccess = { it.first }, onFailure = { next.copy(checkpointNotice = it.message) })
-        }
-        clearActionsLocked()
-        _previewDraft.value = null
-        _finalImportRequest.value = null
-        publishProgressLocked(boundedCheckpointProgress(next))
-        restoreSelectedPreviewLocked()
-    }
+    ) = machine.beginTask(progress, baseDraft, preserveCheckpointsFromTaskId)
 
-    private fun activeProgressLocked(taskId: String): AiEduImportProgress? =
-        _progress.value?.takeIf { it.taskId == taskId && it.phase.active }
+    internal fun pauseTask(
+        taskId: String,
+        summary: String = "已停止当前解析。补充要求后可继续，已选材料会保留。",
+        onPaused: () -> Unit = {}
+    ): AiEduImportProgress? = machine.pauseTask(taskId, summary, onPaused)
+
+    internal fun requestClarification(
+        taskId: String,
+        questions: List<String>,
+        summary: String,
+        onPaused: () -> Unit = {}
+    ): AiEduImportProgress? = machine.requestClarification(taskId, questions, summary, onPaused)
+
+    internal fun failTask(
+        taskId: String,
+        step: String,
+        message: String,
+        reasoningOutput: String = "",
+        aiOutput: String = "",
+        onPaused: () -> Unit = {}
+    ): AiEduImportProgress? = machine.failTask(taskId, step, message, reasoningOutput, aiOutput, onPaused)
+
+    internal fun completeTask(
+        taskId: String,
+        transform: (AiEduImportProgress) -> AiEduImportProgress
+    ): AiEduImportProgress? = machine.completeTask(taskId, transform)
+
+    internal fun failCompletedHistorySave(
+        completed: AiEduImportProgress,
+        message: String,
+        onLockedAction: () -> Unit
+    ): Boolean = machine.failCompletedHistorySave(completed, message, onLockedAction)
 
     /** Closing a turn and accepting the last message must be mutually exclusive. */
-    internal fun acceptActiveInput(taskId: String, submit: () -> Boolean): Boolean = synchronized(lock) {
-        activeProgressLocked(taskId) != null && submit()
-    }
+    internal fun acceptActiveInput(taskId: String, submit: () -> Boolean): Boolean =
+        machine.acceptActiveInput(taskId, submit)
 
     fun publishCheckpoint(
         taskId: String,
         draft: ImportDraft,
         label: String = "已校验结果",
         kind: AiImportCheckpointKind = AiImportCheckpointKind.AI
-    ): Result<AiImportCheckpoint> = synchronized(lock) {
-        val current = activeProgressLocked(taskId)
-            ?: return@synchronized Result.failure(IllegalStateException("导入任务已停止或已切换"))
-        appendImportCheckpoint(current, draft, label, kind).map { (next, checkpoint) ->
-            publishProgressLocked(next)
-            restoreSelectedPreviewLocked()
-            checkpoint
-        }.onFailure { publishProgressLocked(current.copy(checkpointNotice = it.message)) }
-    }
+    ): Result<AiImportCheckpoint> = machine.publishCheckpoint(taskId, draft, label, kind)
 
     /** Atomically gate small task-owned side effects against a replacement attempt. */
-    internal fun withCurrentTask(taskId: String, action: () -> Unit): Boolean = synchronized(lock) {
-        if (_progress.value?.taskId != taskId) return@synchronized false
-        action()
-        true
-    }
+    internal fun withCurrentTask(taskId: String, action: () -> Unit): Boolean =
+        machine.withCurrentTask(taskId, action)
 
-    internal fun reportHistoryFailure(progress: AiEduImportProgress) = synchronized(lock) {
-        if (_progress.value === progress) {
-            publishProgressLocked(progress.copy(checkpointNotice = "导入历史保存失败，当前预览已保留。"))
-        }
-    }
+    internal fun reportHistoryFailure(progress: AiEduImportProgress) =
+        machine.reportHistoryFailure(progress)
 
     /** A recall keeps the task ID but advances its generation. A late turn cannot reopen it. */
-    internal fun withCompletedTurn(completed: AiEduImportProgress, action: () -> Unit): Boolean = synchronized(lock) {
-        val current = _progress.value ?: return@synchronized false
-        if (current.taskId != completed.taskId || current.checkpointGeneration != completed.checkpointGeneration ||
-            current.phase != AiImportPhase.COMPLETED) return@synchronized false
-        action()
-        true
-    }
+    internal fun withCompletedTurn(completed: AiEduImportProgress, action: () -> Unit): Boolean =
+        machine.withCompletedTurn(completed, action)
 
     /** User history actions branch explicitly without changing a currently running workspace. */
-    internal fun forkHistoryCheckpointProgress(progress: AiEduImportProgress): AiEduImportProgress = synchronized(lock) {
-        val live = _progress.value?.takeIf { sameCheckpointLineage(it, progress) }
-        val taskId = "history-${UUID.randomUUID()}"
-        val checkpoints = (live?.checkpoints.orEmpty() + progress.checkpoints).distinctBy { it.id }
-            .map { it.forTask(taskId) }
-        require(checkpoints.size <= AiImportCheckpoint.MaxRetainedCount &&
-            checkpoints.sumOf { it.retainedBytes }.toLong() <= AiImportCheckpoint.MaxRetainedBytes) {
-            AiImportCheckpoint.LimitMessage
-        }
-        if (live != null && checkpoints.map { it.id }.toSet() != live.checkpoints.map { it.id }.toSet()) {
-            // Keep the shared immutable stages discoverable, without changing the live choice or run.
-            publishProgressLocked(live.copy(checkpoints = immutableCheckpoints(checkpoints.map { it.forTask(live.taskId) }),
-                checkpointRevision = live.checkpointRevision + 1))
-        }
-        checkpointGenerationClock = maxOf(checkpointGenerationClock, progress.checkpointGeneration,
-            live?.checkpointGeneration ?: 0L) + 1
-        progress.copy(taskId = taskId, checkpoints = immutableCheckpoints(checkpoints),
-            checkpointLineageId = progress.checkpointLineageId.ifBlank { progress.taskId.ifBlank { taskId } },
-            checkpointGeneration = checkpointGenerationClock)
-    }
+    internal fun forkHistoryCheckpointProgress(progress: AiEduImportProgress): AiEduImportProgress =
+        machine.forkHistoryCheckpointProgress(progress)
 
-    fun selectCheckpoint(taskId: String, checkpointId: String): Result<ImportDraft> = synchronized(lock) {
-        val current = _progress.value?.takeIf { it.taskId == taskId }
-            ?: return@synchronized Result.failure(IllegalStateException("导入任务已切换"))
-        val checkpoint = current.checkpoints.firstOrNull { it.id == checkpointId }
-            ?: return@synchronized Result.failure(IllegalArgumentException("未找到这个阶段"))
-        val base = checkpoint.restore().getOrElse { return@synchronized Result.failure(it) }.config
-        selectImportCheckpoint(current, checkpointId, base).map { (next, draft) ->
-            checkpointGenerationClock = maxOf(checkpointGenerationClock, next.checkpointGeneration) + 1
-            publishProgressLocked(next.copy(checkpointGeneration = checkpointGenerationClock))
-            _previewDraft.value = draft
-            draft
-        }
-    }
+    fun selectCheckpoint(taskId: String, checkpointId: String): Result<ImportDraft> =
+        machine.selectCheckpoint(taskId, checkpointId)
 
-    fun editCheckpointJson(taskId: String, checkpointId: String, json: String): Result<AiImportCheckpoint> = synchronized(lock) {
-        val current = _progress.value?.takeIf { it.taskId == taskId }
-            ?: return@synchronized Result.failure(IllegalStateException("导入任务已切换"))
-        val checkpoint = current.checkpoints.firstOrNull { it.id == checkpointId }
-            ?: return@synchronized Result.failure(IllegalArgumentException("未找到这个阶段"))
-        val base = checkpoint.restore().getOrElse { return@synchronized Result.failure(it) }.config
-        editImportCheckpoint(current, checkpointId, json, base).map { (next, edited) ->
-            checkpointGenerationClock = maxOf(checkpointGenerationClock, next.checkpointGeneration) + 1
-            publishProgressLocked(next.copy(checkpointGeneration = checkpointGenerationClock))
-            restoreSelectedPreviewLocked()
-            edited
-        }.onFailure { publishProgressLocked(current.copy(checkpointNotice = it.message)) }
-    }
+    fun editCheckpointJson(taskId: String, checkpointId: String, json: String): Result<AiImportCheckpoint> =
+        machine.editCheckpointJson(taskId, checkpointId, json)
 
     fun setActions(
         onConfirm: (() -> Unit)? = null,
         onSecondaryConfirm: (() -> Unit)? = null,
         onScreenMode: (() -> Unit)? = null,
         onCancel: (() -> Unit)? = null
-    ) {
-        synchronized(lock) {
-            this.onConfirm = onConfirm
-            this.onSecondaryConfirm = onSecondaryConfirm
-            this.onScreenMode = onScreenMode
-            this.onCancel = onCancel
-        }
-    }
+    ) = machine.setActions(onConfirm, onSecondaryConfirm, onScreenMode, onCancel)
 
     /** Publish a task update and its validated preview together, rejecting stopped/stale attempts. */
     internal fun updateActiveTask(
         taskId: String,
         preview: ImportDraft? = null,
         transform: (AiEduImportProgress) -> AiEduImportProgress
-    ): AiEduImportProgress? = synchronized(lock) {
-        val current = activeProgressLocked(taskId) ?: return@synchronized null
-        var next = transform(current).copy(taskId = taskId).withCheckpointsFrom(current)
-        if (preview != null) {
-            next = appendImportCheckpoint(next, preview, "完成结果", AiImportCheckpointKind.AI)
-                .fold(onSuccess = { it.first }, onFailure = { next.copy(checkpointNotice = it.message) })
-        }
-        publishProgressLocked(next)
-        if (preview != null) restoreSelectedPreviewLocked()
-        _progress.value
-    }
+    ): AiEduImportProgress? = machine.updateActiveTask(taskId, preview, transform)
 
-    fun clearActions() {
-        synchronized(lock) {
-            clearActionsLocked()
-        }
-    }
+    fun clearActions() = machine.clearActions()
 
-    fun confirm() = consumeAction { onConfirm }
+    fun confirm() = machine.confirm()
 
-    fun secondaryConfirm() = consumeAction { onSecondaryConfirm }
+    fun secondaryConfirm() = machine.secondaryConfirm()
 
-    fun useScreenMode() = consumeAction { onScreenMode }
+    fun useScreenMode() = machine.useScreenMode()
 
-    fun cancel() {
-        val action = synchronized(lock) {
-            val callback = onCancel
-            clearActionsLocked()
-            _progress.value?.takeIf { it.awaitingConfirmation }?.let { current ->
-                _previewDraft.value = null
-                update(current.copy(awaitingConfirmation = false, finished = true, returnToBrowser = true))
-            }
-            callback
-        }
-        action?.invoke()
-    }
+    fun cancel() = machine.cancel()
 
-    fun selectHistoryDraft(draft: ImportDraft) {
-        _historySelection.value = draft
-    }
+    fun selectHistoryDraft(draft: ImportDraft) = machine.selectHistoryDraft(draft)
 
-    fun consumeHistoryDraft() {
-        _historySelection.value = null
-    }
+    fun consumeHistoryDraft() = machine.consumeHistoryDraft()
 
-    fun setPreviewDraft(draft: ImportDraft?) {
-        synchronized(lock) {
-            val current = _progress.value
-            if (current?.selectedCheckpointId != null) {
-                restoreSelectedPreviewLocked()
-            } else {
-                _previewDraft.value = draft?.let { runCatching { ScheduleImportParser.validateEditedDraft(it) }.getOrNull() }
-            }
-        }
-    }
+    fun setPreviewDraft(draft: ImportDraft?) = machine.setPreviewDraft(draft)
 
-    internal fun requestFinalImport(draft: ImportDraft, createNewSchedule: Boolean, expectedScheduleId: Int, liveTaskId: String? = null) {
-        val verified = liveTaskId?.let { taskId ->
-            EduVerifiedScripts.current.value?.takeIf { it.proposal.taskId == taskId && it.matchesDraft(draft) }
-        }
-        _finalImportRequest.value = AiEduFinalImportRequest(draft, createNewSchedule, expectedScheduleId, verified)
-    }
+    internal fun requestFinalImport(
+        draft: ImportDraft,
+        createNewSchedule: Boolean,
+        expectedScheduleId: Int,
+        liveTaskId: String? = null
+    ) = machine.requestFinalImport(draft, createNewSchedule, expectedScheduleId, liveTaskId)
 
     internal fun claimFinalImportRequest(request: AiEduFinalImportRequest): Boolean =
-        _finalImportRequest.compareAndSet(request, null)
-
-
-    private fun consumeAction(selector: () -> (() -> Unit)?) {
-        val action = synchronized(lock) {
-            selector().also { clearActionsLocked() }
-        }
-        action?.invoke()
-    }
-
-    private fun clearActionsLocked() {
-        onConfirm = null
-        onSecondaryConfirm = null
-        onScreenMode = null
-        onCancel = null
-    }
-
-    private fun publishProgressLocked(next: AiEduImportProgress?) {
-        if (next?.taskId != _progress.value?.taskId || next == null) {
-            reasoningGeneration++
-            _liveReasoning.value = AiImportLiveReasoning(taskId = next?.taskId.orEmpty())
-            _previewDraft.value = null
-        }
-        _progress.value = next
-        if (next?.awaitingConfirmation == true && !next.requestSent && next.checkpoints.isEmpty()) {
-            _previewDraft.value = null
-        }
-        if (next == null || (next.finished && !next.awaitingConfirmation)) clearActionsLocked()
-    }
-
-    private fun restoreSelectedPreviewLocked() {
-        val current = _progress.value
-        _previewDraft.value = current?.checkpoints?.firstOrNull {
-            it.id == current.selectedCheckpointId && it.taskId == current.taskId
-        }?.restore()?.getOrNull()
-    }
+        machine.claimFinalImportRequest(request)
 }
 
 internal data class AiImportLiveReasoning(val taskId: String = "", val text: String = "",
@@ -594,12 +388,6 @@ internal data class AiImportLiveReasoning(val taskId: String = "", val text: Str
     val waitPhase: AiImportWaitPhase = AiImportWaitPhase.LOCAL_OPERATION,
     val startedAtNanos: Long = System.nanoTime(),
     val usage: com.xiaomanjun.sleepdownschedule.core.ai.AiUsageTotals = com.xiaomanjun.sleepdownschedule.core.ai.AiUsageTotals())
-
-private fun AiEduImportProgress.withCheckpointsFrom(source: AiEduImportProgress): AiEduImportProgress = copy(
-    checkpoints = source.checkpoints, selectedCheckpointId = source.selectedCheckpointId,
-    checkpointSelectionLocked = source.checkpointSelectionLocked, checkpointNotice = source.checkpointNotice,
-    checkpointRevision = source.checkpointRevision, checkpointLineageId = source.checkpointLineageId,
-    checkpointGeneration = source.checkpointGeneration)
 
 internal data class AiEduFinalImportRequest(
     val draft: ImportDraft,
