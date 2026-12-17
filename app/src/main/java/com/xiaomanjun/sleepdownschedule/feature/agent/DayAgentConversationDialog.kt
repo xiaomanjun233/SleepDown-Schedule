@@ -150,9 +150,7 @@ internal fun DayAgentConversationDialog(
     var inputCapsuleBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingCapsulesHeightPx by remember { mutableIntStateOf(0) }
     var textInputBounds by remember { mutableStateOf(Rect.Zero) }
-    var closing by remember { mutableStateOf(false) }
     val dialogContext = LocalContext.current
-    DayAgentHostWindowEffect(homePresentation)
 
     val backgroundRun by remember(state.config.id, facts.date) {
         DayAgentRunCoordinator.observe(state.config.id, facts.date)
@@ -179,39 +177,35 @@ internal fun DayAgentConversationDialog(
     val isManagedFreeAi = AiProviderPresets.isManagedFreeId(controller.agentAiSettings.profile.id)
     val freeChatQuotaBucket = if (isManagedFreeAi) effectiveFreeAiQuota?.bucket(FreeAiQuotaKind.CHAT) else null
     val runtimePickerState = rememberAiRuntimePickerState()
-    val expansion = remember { Animatable(0f) }
-    var sourceOverlayReady by remember { mutableStateOf(false) }
     val homeMotion = rememberTopAssistantMotion()
-    val homeReturnProgress = remember { Animatable(0f) }
-    var homeReturnFrame by remember { mutableStateOf<HomeAssistantReturnFrame?>(null) }
     val fullMotion = rememberTopAssistantMotion(if (homeInitiallyFullScreen) 1f else 0f)
-    var homeFullScreen by remember { mutableStateOf(homeInitiallyFullScreen) }
-    val fullConversationLayout by remember(fullMotion) {
-        derivedStateOf { fullMotion.drop.value >= 0.46f }
+    val presentation = remember(scope, homePresentation, homeInitiallyFullScreen, backgroundMotionState) {
+        DayAgentDialogPresentationState(
+            scope = scope,
+            homePresentation = homePresentation,
+            homeInitiallyFullScreen = homeInitiallyFullScreen,
+            homeMotion = homeMotion,
+            fullMotion = fullMotion,
+            backgroundMotionState = backgroundMotionState,
+        )
     }
-    var homeEntranceFinished by remember { mutableStateOf(false) }
-    var fullScreenMotionFinished by remember { mutableStateOf(homeInitiallyFullScreen) }
-    val homeResponseMotion = remember { Animatable(0f) }
-    var homeAnswerHeightPx by remember { mutableIntStateOf(0) }
-    val homeReplyHeight = remember { Animatable(0f) }
-    var fullPullDistance by remember { mutableFloatStateOf(0f) }
-    var fullPullArmed by remember { mutableStateOf(false) }
-    var fullPullHapticSent by remember { mutableStateOf(false) }
-    var fullPullReturnJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    LaunchedEffect(homeFullScreen) {
-        val expanding = homeFullScreen
-        fullScreenMotionFinished = false
+    LaunchedEffect(presentation.homeFullScreen) {
+        val expanding = presentation.homeFullScreen
+        presentation.fullScreenMotionFinished = false
         if (!expanding) controller.attachmentMenuExpanded = false
         val target = if (expanding) 1f else 0f
         if (fullMotion.drop.value != target || fullMotion.spread.value != target) {
             fullMotion.animateTo(target, overshoot = false)
         }
-        fullScreenMotionFinished = expanding
+        presentation.fullScreenMotionFinished = expanding
     }
     LaunchedEffect(controller.homeResponseVisible) {
         val target = if (controller.homeResponseVisible) 1f else 0f
-        homeResponseMotion.animateTo(target, topAssistantBezierSpec(homeResponseMotion.value, target, vertical = true))
+        presentation.homeResponseMotion.animateTo(
+            target,
+            topAssistantBezierSpec(presentation.homeResponseMotion.value, target, vertical = true),
+        )
     }
     val conversationListState = rememberLazyListState()
     val foreground = if (homePresentation) Color.White else LocalAdaptiveGlass.current.contentColor
@@ -243,7 +237,7 @@ internal fun DayAgentConversationDialog(
     val inputInsets = rememberFloatingInputInsets()
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val deviceCornerPx = deviceScreenCornerRadiusPx()
-    val compactHomeInput = homePresentation && !homeFullScreen
+    val compactHomeInput = presentation.compactHomeInput()
     val homeEdgeInset = 8.dp
     val homeExpandedWidth = if (adaptiveMetrics.isLargeScreen) windowWidth * 0.5f else windowWidth
     val homeWidth = if (adaptiveMetrics.isLargeScreen) homeExpandedWidth else windowWidth - homeEdgeInset * 2f
@@ -268,7 +262,7 @@ internal fun DayAgentConversationDialog(
     ).coerceAtLeast(1.dp)
     val homeHasReply = controller.homeResponseVisible
     // The compact result shows this answer; the full page retains the shared, complete history.
-    val visibleMessages = if (homePresentation && !fullConversationLayout) {
+    val visibleMessages = if (homePresentation && !presentation.fullConversationLayout) {
         remember(messages, controller.homeResponseStartId) {
             messages.drop(messages.indexOfLast { it.role == "user" } + 1)
                 .filter { it.role == "assistant" && it.id > controller.homeResponseStartId }
@@ -276,33 +270,28 @@ internal fun DayAgentConversationDialog(
     } else messages
     val homeReplyTarget = with(density) {
         if (homeHasReply) {
-            val answerHeight = homeAnswerHeightPx.toFloat()
-                .coerceIn(0f, homeAnswerLimit.toPx())
+            val answerHeight = presentation.homeAnswerHeightPx.toFloat().coerceIn(0f, homeAnswerLimit.toPx())
             (homeResponseTop.toPx() + answerHeight + homeHandleHeight.toPx() - homeCapsuleHeight.toPx()).coerceAtLeast(0f)
-        }
-        else 0f
+        } else 0f
     }
-    LaunchedEffect(homePresentation, homeReplyTarget, homeFullScreen) {
-        if (homePresentation && !homeFullScreen) homeReplyHeight.animateTo(
+    LaunchedEffect(homePresentation, homeReplyTarget, presentation.homeFullScreen) {
+        if (homePresentation && !presentation.homeFullScreen) presentation.homeReplyHeight.animateTo(
             homeReplyTarget, tween(150, easing = CubicBezierEasing(0.16f, 0.80f, 0.24f, 1f))
         )
     }
-    fun homeCompactRect() = with(density) {
-        val left = (windowWidth - homeWidth).toPx() / 2f
-        val replyHeight = homeReplyHeight.value.coerceIn(0f, homeAnswerLimit.toPx() + homeHandleHeight.toPx())
-        Rect(left, homeTop.toPx(), left + homeWidth.toPx(), (homeTop + homeCapsuleHeight).toPx() + replyHeight)
-    }
+    fun homeCompactRect() = presentation.homeCompactRect(
+        density, windowWidth, homeWidth, homeTop, homeCapsuleHeight, homeAnswerLimit, homeHandleHeight
+    )
     val homeFullRect = with(density) {
         val left = (windowWidth - homeExpandedWidth).toPx() / 2f
         Rect(left, 0f, left + homeExpandedWidth.toPx(), windowHeight.toPx())
     }
     // Reading width may remain compact on tablets; the material always covers the window.
     val homeMaterialFullRect = with(density) { Rect(0f, 0f, windowWidth.toPx(), windowHeight.toPx()) }
-    val homeFinalWidth = if (fullConversationLayout) homeExpandedWidth else homeWidth
-    val homeFullScreenSettled = homePresentation && homeFullScreen && !closing &&
-        homeEntranceFinished && fullScreenMotionFinished
+    val homeFinalWidth = if (presentation.fullConversationLayout) homeExpandedWidth else homeWidth
+    val homeFullScreenSettled = presentation.isHomeFullScreenSettled()
     // Text always measures in the final viewport; only the outside reveal changes each frame.
-    val homeFinalHeight = if (fullConversationLayout) windowHeight else maxOf(
+    val homeFinalHeight = if (presentation.fullConversationLayout) windowHeight else maxOf(
         homeCapsuleHeight, homeResponseTop + homeAnswerLimit + homeHandleHeight
     )
     val homeComposerWidth = minOf(homeExpandedWidth - 16.dp, homeWidth - 8.dp)
@@ -327,87 +316,20 @@ internal fun DayAgentConversationDialog(
             positionAnimationSpec = tween(260, easing = CubicBezierEasing(0.22f, 0.65f, 0.28f, 1f))
         )
     }
-    fun homeComposerTopPx(): Float = with(density) {
-        val p = fullMotion.drop.value.coerceIn(0f, 1f)
-        val compactY = homeInputTop.toPx()
-        val fullY = windowHeight.toPx() - inputInsets.bottomPx - 8.dp.toPx() - homeInputHeight.toPx()
-        compactY + (fullY - compactY) * p
-    }
-    fun dayShellShape(): Shape {
-        val sizeProgress = agentMorphSizeProgress(expansion.value.coerceIn(0f, 1f), closing)
-        val corner = agentSmoothStep(0.04f, 0.90f, sizeProgress)
-        val radius = sourceRadiusPx + (targetRadiusPx - sourceRadiusPx) * corner
-        return RoundedRectangle(with(density) { radius.toDp() })
-    }
-    fun daySourceAlpha(): Float {
-        val progress = expansion.value.coerceIn(0f, 1f)
-        return if (closing) 1f - agentSmoothStep(0.32f, 0.56f, progress)
-        else 1f - agentSmoothStep(0.10f, 0.38f, progress)
-    }
-    fun homeConversationAlpha(): Float {
-        val reveal = fullMotion.drop.value.coerceIn(0f, 1f)
-        // Each layout keeps its own wrapping. Switch history, padding and viewport while invisible.
-        return if (fullConversationLayout) agentSmoothStep(0.46f, 0.80f, reveal)
-        else (1f - agentSmoothStep(0.12f, 0.46f, reveal)) * homeResponseMotion.value.coerceIn(0f, 1f)
-    }
-    fun conversationGeometry(): Rect {
-        if (!homePresentation) {
-            val raw = expansion.value.coerceIn(0f, 1f)
-            return agentMorphGeometry(sourceRect, targetRect,
-                agentMorphPositionProgress(raw, closing), agentMorphSizeProgress(raw, closing),
-                with(density) { adaptiveMetrics.animationArc.toPx() })
-        }
-        homeReturnFrame?.let {
-            return topAssistantCameraReturnRect(it.contentBounds, homeCameraDock ?: sourceRect,
-                homeReturnProgress.value)
-        }
-        if (homeFullScreenSettled) return homeFullRect
-        val destination = topAssistantMorphRect(homeCompactRect(), homeFullRect, fullMotion.drop.value, fullMotion.spread.value)
-            .let { it.copy(bottom = it.bottom + fullPullDistance * (1f - fullMotion.drop.value.coerceIn(0f, 1f))) }
-        return topAssistantMorphRect(sourceRect, destination, homeMotion.drop.value, homeMotion.spread.value)
-    }
-    fun homeShellRadiusPx(): Float = with(density) {
-        if (homeFullScreenSettled) return@with 0f
-        val geometry = conversationGeometry()
-        val maxRadius = minOf(geometry.width, geometry.height) / 2f
-        homeReturnFrame?.let {
-            val round = agentSmoothStep(0.04f, 0.72f, homeReturnProgress.value)
-            return@with (it.cornerRadius + (maxRadius - it.cornerRadius) * round).coerceIn(0f, maxRadius)
-        }
-        val full = fullMotion.spread.value.coerceIn(0f, 1f)
-        val compactRadius = homeCapsuleHeight.toPx() / 2f
-        val targetRadius = compactRadius + (deviceCornerPx - compactRadius) * full
-        val originRadius = minOf(sourceRadiusPx, sourceRect.height / 2f)
-        val open = homeMotion.drop.value.coerceIn(0f, 1f)
-        (originRadius + (targetRadius - originRadius) * open)
-            .coerceAtMost(maxRadius)
-    }
+    fun homeComposerTopPx(): Float = presentation.homeComposerTopPx(
+        density, homeInputTop, windowHeight, inputInsets, homeInputHeight
+    )
+    fun dayShellShape(): Shape = presentation.dayShellShape(density, sourceRadiusPx, targetRadiusPx)
+    fun conversationGeometry(): Rect = presentation.conversationGeometry(
+        density, adaptiveMetrics, sourceRect, targetRect, homeCameraDock, homeCompactRect(), homeFullRect
+    )
+    fun homeShellRadiusPx(): Float = presentation.homeShellRadiusPx(
+        density, conversationGeometry(), homeCapsuleHeight, deviceCornerPx, sourceRadiusPx, sourceRect
+    )
     fun homeShellShape(): Shape = RoundedRectangle(with(density) { homeShellRadiusPx().toDp() })
-    fun settleFullPull(commit: Boolean) {
-        if (commit && fullPullArmed) {
-            keyboard?.hide()
-            homeFullScreen = true
-        }
-        fullPullArmed = false
-        fullPullReturnJob?.cancel()
-        fullPullReturnJob = scope.launch {
-            androidx.compose.animation.core.AnimationState(fullPullDistance).animateTo(
-                0f, tween(320, easing = CubicBezierEasing(0.20f, 0.72f, 0.26f, 1f))
-            ) { fullPullDistance = value }
-        }
-    }
-    fun homeMaterialBounds(): Rect {
-        homeReturnFrame?.let {
-            return topAssistantCameraReturnRect(it.materialBounds, homeCameraDock ?: sourceRect,
-                homeReturnProgress.value)
-        }
-        if (homeFullScreenSettled) return homeMaterialFullRect
-        val destination = topAssistantMorphRect(homeCompactRect(), homeMaterialFullRect,
-            fullMotion.drop.value, fullMotion.spread.value).let {
-            it.copy(bottom = it.bottom + fullPullDistance * (1f - fullMotion.drop.value.coerceIn(0f, 1f)))
-        }
-        return topAssistantMorphRect(sourceRect, destination, homeMotion.drop.value, homeMotion.spread.value)
-    }
+    fun homeMaterialBounds(): Rect = presentation.homeMaterialBounds(
+        sourceRect, homeCameraDock, homeCompactRect(), homeMaterialFullRect
+    )
     val homeGeometry = rememberUpdatedState<() -> GlassTransitionGeometry> {
         GlassTransitionGeometry(homeMaterialBounds(), homeShellRadiusPx().coerceAtLeast(0f))
     }
@@ -421,118 +343,44 @@ internal fun DayAgentConversationDialog(
     val homeFinishedBackdrop = rememberGlassCombinedBackdrop(homeSurfaceBackdrop, agentCardContentBackdrop)
     val composerBackdrop = if (homePresentation) homeFinishedBackdrop else agentInputBackdrop
     val homeExpandGesture = Modifier.assistantPullGesture(
-        enabled = homePresentation && !homeFullScreen && !closing,
+        enabled = homePresentation && !presentation.homeFullScreen && !presentation.closing,
         canStart = { position ->
-            val handleTop = conversationGeometry().height - with(density) { homeHandleHeight.toPx() }
-            // The rightmost send/stop control owns a gesture that starts on it.
-            val onSend = !homeHasReply && position.x >= with(density) { (homeComposerWidth - 56.dp).toPx() }
-            !onSend && (!homeHasReply || position.y >= handleTop || (!conversationListState.canScrollBackward &&
-                position.y > with(density) { homeResponseTop.toPx() }))
+            presentation.canStartPullToExpand(
+                position = position,
+                density = density,
+                geometryHeight = conversationGeometry().height,
+                homeHandleHeight = homeHandleHeight,
+                homeComposerWidth = homeComposerWidth,
+                homeResponseTop = homeResponseTop,
+                homeHasReply = homeHasReply,
+                canScrollBackward = conversationListState.canScrollBackward,
+            )
         },
-        onStart = { fullPullReturnJob?.cancel(); fullPullHapticSent = false },
-        onDistance = {
-            fullPullDistance = assistantPullDistance(it, with(density) { 100.dp.toPx() })
-            val crossed = fullPullDistance >= with(density) { 48.dp.toPx() }
-            if (crossed && !fullPullHapticSent) {
-                fullPullHapticSent = true
-                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-            }
-            fullPullArmed = crossed
-        },
-        onRelease = ::settleFullPull
+        onStart = presentation::onPullStart,
+        onDistance = { presentation.onPullDistance(it, density, haptic) },
+        onRelease = { commit -> presentation.settleFullPull(commit) { keyboard?.hide() } }
     )
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetMultipleContents()
     ) { uris ->
         controller.handlePickedImages(uris)
     }
-    DisposableEffect(state.config.id, facts.date) {
-        DayAgentRunCoordinator.setConversationVisible(
-            state.config.id,
-            facts.date,
-            true
-        )
-        onDispose {
-            DayAgentRunCoordinator.setConversationVisible(
-                state.config.id,
-                facts.date,
-                false
-            )
-        }
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        DayAgentRunCoordinator.setConversationVisible(
-            state.config.id,
-            facts.date,
-            true
-        )
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        DayAgentRunCoordinator.setConversationVisible(
-            state.config.id,
-            facts.date,
-            false
-        )
-        if (!closing) {
-            scope.launch {
-                expansion.snapTo(1f)
-                if (!anchoredTabletConversation && !homePresentation) {
-                    backgroundMotionState.progress.snapTo(1f)
-                    backgroundMotionState.backgroundZoom.snapTo(DayAgentBackgroundZoomRestScale)
-                }
-            }
-        }
-    }
+    DayAgentDialogLifecycleBridge(
+        scheduleId = state.config.id,
+        date = facts.date,
+        homePresentation = homePresentation,
+        anchoredTabletConversation = anchoredTabletConversation,
+        presentation = presentation,
+    )
     fun dismissAnimated(afterDismiss: (() -> Unit)? = null) {
-        if (closing) return
-        if (homePresentation) {
-            homeReturnFrame = HomeAssistantReturnFrame(conversationGeometry(), homeMaterialBounds(), homeShellRadiusPx())
-        }
-        closing = true
-        keyboard?.hide()
-        // Give the host a closing hook, but keep the real source card hidden until the overlay
-        // has fully returned. Showing it here creates a second stationary card under the Morph.
-        onPrepareDismiss()
-        scope.launch {
-            coroutineScope {
-                launch {
-                    if (homePresentation) {
-                        launch { homeReturnProgress.animateTopAssistantCameraReturn() }
-                        expansion.animateTo(0f, tween(260))
-                    } else expansion.animateTo(
-                        0f,
-                        tween(AgentMorphCloseDurationMillis, easing = LinearEasing)
-                    )
-                }
-                if (!anchoredTabletConversation && !homePresentation) {
-                    launch {
-                        backgroundMotionState.progress.animateTo(
-                            0f,
-                            tween(BACKGROUND_EXIT_DURATION, easing = BackgroundExitEasing)
-                        )
-                    }
-                }
-                // Mirror the open: the background keeps easing back after the card has
-                // collapsed, so closing reads as the home surface settling home rather
-                // than snapping with the card.
-                if (!anchoredTabletConversation && !homePresentation) {
-                    launch {
-                        backgroundMotionState.backgroundZoom.animateTo(
-                            1f,
-                            tween(
-                                DayAgentBackgroundZoomCloseDurationMillis,
-                                easing = CubicBezierEasing(0.16f, 0.84f, 0.24f, 1.0f)
-                            )
-                        )
-                    }
-                }
-            }
-            onDismiss()
-            // Page-opening Agent actions are dispatched only after the source card has handed
-            // ownership back to Home. Dispatching them at button-down left the Agent card alive
-            // underneath the destination Activity/overlay for one transition.
-            afterDismiss?.invoke()
-        }
+        presentation.dismissAnimated(
+            anchoredTabletConversation = anchoredTabletConversation,
+            captureReturnFrame = { HomeAssistantReturnFrame(conversationGeometry(), homeMaterialBounds(), homeShellRadiusPx()) },
+            hideKeyboard = { keyboard?.hide() },
+            onPrepareDismiss = onPrepareDismiss,
+            onDismiss = onDismiss,
+            afterDismiss = afterDismiss,
+        )
     }
 
     val importFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -588,11 +436,11 @@ internal fun DayAgentConversationDialog(
         agentInputBackdrop = agentInputBackdrop,
         homePresentation = homePresentation,
         compactHomeInput = compactHomeInput,
-        fullConversationLayout = fullConversationLayout,
+        fullConversationLayout = presentation.fullConversationLayout,
         anchoredTabletConversation = anchoredTabletConversation,
-        homeFullScreen = homeFullScreen,
+        homeFullScreen = presentation.homeFullScreen,
         homeHasReply = homeHasReply,
-        closing = closing,
+        closing = presentation.closing,
     )
     val dialogGeometry = DayAgentDialogGeometry(
         adaptiveMetrics = adaptiveMetrics,
@@ -610,8 +458,8 @@ internal fun DayAgentConversationDialog(
     val dialogMotion = DayAgentDialogMotion(
         homeDropProgress = { homeMotion.drop.value },
         fullDropProgress = { fullMotion.drop.value },
-        homeResponseProgress = { homeResponseMotion.value },
-        expansionProgress = { expansion.value },
+        homeResponseProgress = { presentation.homeResponseMotion.value },
+        expansionProgress = { presentation.expansion.value },
         homeComposerTopPx = ::homeComposerTopPx,
         conversationGeometry = ::conversationGeometry,
     )
@@ -626,7 +474,7 @@ internal fun DayAgentConversationDialog(
           BackHandler {
               if (homePresentation && controller.attachmentMenuExpanded) controller.attachmentMenuExpanded = false
               else if (homePresentation && imeBottomPx > 0) keyboard?.hide()
-              else if (homePresentation && homeFullScreen) homeFullScreen = false
+              else if (homePresentation && presentation.homeFullScreen) presentation.homeFullScreen = false
               else dismissAnimated()
           }
           Box(Modifier.fillMaxSize().then(inputInsets.viewportModifier)) {
@@ -646,7 +494,7 @@ internal fun DayAgentConversationDialog(
                 TopAssistantSurface(
                     backdrop, state.config, androidx.compose.ui.graphics.RectangleShape,
                     useGlowMaterial = true,
-                    nativeFollowLightIntensityScale = if (controller.homeResponseVisible && !homeFullScreen) 0.45f else 1f,
+                    nativeFollowLightIntensityScale = if (controller.homeResponseVisible && !presentation.homeFullScreen) 0.45f else 1f,
                     // The window-sized shell is already blurred. Keep its full-screen
                     // capture at half resolution, with the radius in screen pixels.
                     backdropSampleScale = 0.5f,
@@ -654,10 +502,10 @@ internal fun DayAgentConversationDialog(
                     morphAllocation = homeSurfaceAllocation.takeUnless { homeFullScreenSettled },
                     shapeProvider = if (homeFullScreenSettled) null else ::homeShellShape,
                     edgeEffectsEnabled = !homeFullScreenSettled,
-                    refractionEnabled = !closing && !homeFullScreen && !fullMotion.drop.isRunning,
+                    refractionEnabled = !presentation.closing && !presentation.homeFullScreen && !fullMotion.drop.isRunning,
                     surfaceFrame = {
                         ((homeInputTop - homeTop) * (1f - fullMotion.drop.value.coerceIn(0f, 1f))) to
-                            (0.04f + 0.40f * (1f - homeResponseMotion.value.coerceIn(0f, 1f)) *
+                            (0.04f + 0.40f * (1f - presentation.homeResponseMotion.value.coerceIn(0f, 1f)) *
                                 (1f - fullMotion.drop.value.coerceIn(0f, 1f)))
                     },
                     interactiveHighlight = homeInputInteraction.takeIf { compactHomeInput && !controller.homeResponseVisible }
@@ -672,16 +520,16 @@ internal fun DayAgentConversationDialog(
                     .assistantMorphBounds(::conversationGeometry)
                     .then(homeExpandGesture)
                      .graphicsLayer {
-                         val raw = expansion.value.coerceIn(0f, 1f)
-                         val sizeProgress = agentMorphSizeProgress(raw, closing)
+                         val raw = presentation.expansion.value.coerceIn(0f, 1f)
+                         val sizeProgress = agentMorphSizeProgress(raw, presentation.closing)
                           alpha = when {
                               anchoredTabletConversation -> agentSmoothStep(0.08f, 0.26f, sizeProgress)
-                              !homePresentation && !sourceOverlayReady -> 0f
+                              !homePresentation && !presentation.sourceOverlayReady -> 0f
                               else -> 1f
                           }
                           shape = if (homePresentation) homeShellShape() else dayShellShape()
                          clip = !homeFullScreenSettled &&
-                             (!homePresentation || controller.homeResponseVisible || homeFullScreen || homeMotion.drop.isRunning)
+                             (!homePresentation || controller.homeResponseVisible || presentation.homeFullScreen || homeMotion.drop.isRunning)
                      }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -700,12 +548,12 @@ internal fun DayAgentConversationDialog(
                         sourceCornerRadius = sourceCornerRadius,
                         shape = ::dayShellShape,
                         sourceTokens = sourceGlassTokens,
-                        expansion = expansion.asState()
+                        expansion = presentation.expansion.asState()
                     ) {
                         if (!anchoredTabletConversation) {
                             // Draw the compact accent in the shell's live bounds throughout the handoff.
                             Box(Modifier.fillMaxSize()
-                                .graphicsLayer { alpha = daySourceAlpha() }
+                                .graphicsLayer { alpha = presentation.daySourceAlpha() }
                                 .dayAgentCardSurface(sourceVisual, sourceActivityAccent, RectangleShape,
                                     LocalNativeMaterialSurfaceActive.current))
                         }
@@ -723,8 +571,8 @@ internal fun DayAgentConversationDialog(
                                 with(density) { sourceRect.height.toDp() }
                             )
                             .graphicsLayer {
-                                val raw = expansion.value.coerceIn(0f, 1f)
-                                 alpha = daySourceAlpha()
+                                val raw = presentation.expansion.value.coerceIn(0f, 1f)
+                                 alpha = presentation.daySourceAlpha()
                                 val blurPx = 5.dp.toPx() * agentSmoothStep(0f, 0.56f, raw)
                                 compositingStrategy = CompositingStrategy.Offscreen
                                 renderEffect = if (blurPx > 0.01f) {
@@ -733,13 +581,13 @@ internal fun DayAgentConversationDialog(
                             }
                     )
                 }
-                  if (!homePresentation || controller.homeResponseVisible || fullConversationLayout) Column(
+                  if (!homePresentation || controller.homeResponseVisible || presentation.fullConversationLayout) Column(
                       Modifier
                           .then(if (homePresentation) Modifier.fixedAssistantContentSize(homeFinalWidth, homeFinalHeight)
                               else Modifier.fixedAssistantContentSize(answerWidth, answerMaxHeight))
                           .graphicsLayer {
-                              val raw = expansion.value.coerceIn(0f, 1f)
-                              alpha = if (closing) {
+                              val raw = presentation.expansion.value.coerceIn(0f, 1f)
+                              alpha = if (presentation.closing) {
                                   // Crossfade to the final compact card while the Dialog is still
                                   // the uppermost window. At the real-card handoff (0.32), no
                                   // clipped conversation content remains.
@@ -747,7 +595,7 @@ internal fun DayAgentConversationDialog(
                               } else {
                                   agentSmoothStep(0.10f, 0.38f, raw)
                               }
-                              if (homePresentation) alpha *= homeConversationAlpha()
+                              if (homePresentation) alpha *= presentation.homeConversationAlpha()
                               val blurPx = 5.dp.toPx() * (
                                   1f - agentSmoothStep(0.38f, 0.92f, raw)
                               )
@@ -759,14 +607,14 @@ internal fun DayAgentConversationDialog(
                           .padding(
                               start = if (homePresentation) 22.dp else 16.dp,
                               top = if (homePresentation) {
-                                  if (fullConversationLayout) 0.dp else homeResponseTop
+                                  if (presentation.fullConversationLayout) 0.dp else homeResponseTop
                               } else 16.dp,
                               end = if (homePresentation) 22.dp else 16.dp,
-                              bottom = if (homePresentation && fullConversationLayout)
+                              bottom = if (homePresentation && presentation.fullConversationLayout)
                                   0.dp
                                   else if (homePresentation) homeHandleHeight else 0.dp
                           ),
-                     verticalArrangement = Arrangement.spacedBy(if (homePresentation && !fullConversationLayout) 0.dp else 10.dp)
+                     verticalArrangement = Arrangement.spacedBy(if (homePresentation && !presentation.fullConversationLayout) 0.dp else 10.dp)
                   ) {
                       DayAgentConversationTranscript(
                           dialogContext = dialogContext,
@@ -783,7 +631,7 @@ internal fun DayAgentConversationDialog(
                           sourceActivityAccent = sourceActivityAccent,
                           freeChatQuotaBucket = freeChatQuotaBucket,
                           conversationListState = conversationListState,
-                          onHomeAnswerHeightChanged = { homeAnswerHeightPx = it },
+                          onHomeAnswerHeightChanged = { presentation.homeAnswerHeightPx = it },
                           onWeatherClick = onWeatherClick,
                           onRecallUserMessage = ::recallUserMessage,
                           onAgentAction = onAgentAction,
@@ -796,79 +644,38 @@ internal fun DayAgentConversationDialog(
                     style = dialogStyle,
                     geometry = dialogGeometry,
                     motion = dialogMotion,
-                    onExpandFullScreen = { keyboard?.hide(); homeFullScreen = true },
+                    onExpandFullScreen = { keyboard?.hide(); presentation.homeFullScreen = true },
                     onDismissAnimated = { dismissAnimated() },
                 )
             }
 
               // Later siblings sample the finished card, never the wallpaper or themselves.
-              if (!homePresentation || homeFullScreen) Box(
-                  Modifier.offset {
-                      val frame = conversationGeometry()
-                      IntOffset(frame.left.roundToInt(), frame.top.roundToInt())
-                  }.assistantMorphBounds(::conversationGeometry).graphicsLayer {
-                      shape = if (homePresentation) homeShellShape() else RoundedCornerShape(32.dp)
-                      clip = !homeFullScreenSettled
-                      alpha = if (homePresentation) fullMotion.drop.value.coerceIn(0f, 1f) *
-                          (if (closing) 1f - agentSmoothStep(0.06f, 0.45f, homeReturnProgress.value)
-                            else homeMotion.drop.value.coerceIn(0f, 1f))
-                          else agentSmoothStep(0.38f, 0.92f, expansion.value)
-                  }
-              ) {
-                  ProgressiveBackdropBlur(
-                      backdrop = if (homePresentation) homeFinishedBackdrop else agentCardContentBackdrop,
-                      modifier = if (homePresentation) Modifier.align(Alignment.BottomCenter) else Modifier,
-                      tintColor = if (homePresentation) Color.Black else sourceForeground,
-                      height = if (homePresentation)
-                          inputInsets.bottom +
-                              homeInputHeight + 72.dp else 52.dp,
-                      blurRadius = 9.dp,
-                      tintIntensity = 0f,
-                      direction = if (homePresentation) ProgressiveBlurDirection.BottomToTop
-                          else ProgressiveBlurDirection.TopToBottom,
-                      topMaskFadeStart = 0.20f,
-                      radiusFadeStart = 0.10f,
-                      fallbackTintStops = listOf(0f to Color.Black.copy(alpha = 0.10f), 1f to Color.Transparent)
+              if (!homePresentation || presentation.homeFullScreen) {
+                  DayAgentTopChromeOverlay(
+                      config = state.config,
+                      homePresentation = homePresentation,
+                      homeFullScreenSettled = homeFullScreenSettled,
+                      foreground = foreground,
+                      sourceForeground = sourceForeground,
+                      providerName = controller.providerName,
+                      adaptiveMetrics = adaptiveMetrics,
+                      inputInsets = inputInsets,
+                      homeInputHeight = homeInputHeight,
+                      homeTopBarHeight = homeTopBarHeight,
+                      homeWindowButtonSize = homeWindowButtonSize,
+                      homeFinishedBackdrop = homeFinishedBackdrop,
+                      agentCardContentBackdrop = agentCardContentBackdrop,
+                      presentation = presentation,
+                      conversationGeometry = ::conversationGeometry,
+                      homeShellShape = ::homeShellShape,
+                      onCollapseFullScreen = { keyboard?.hide(); presentation.homeFullScreen = false },
                   )
-                  if (homePresentation) {
-                      Box(
-                          Modifier.align(Alignment.TopEnd).padding(
-                              top = adaptiveMetrics.safeTop + (homeTopBarHeight - 48.dp) / 2f,
-                              end = SleepDownDesignTokens.SecondaryPage.HorizontalPadding - (48.dp - homeWindowButtonSize) / 2f
-                          )
-                      ) {
-                          AgentWindowIconButton(
-                              backdrop = homeFinishedBackdrop, config = state.config, collapse = true,
-                              onClick = { keyboard?.hide(); homeFullScreen = false }
-                          )
-                      }
-                  }
-                  else Row(
-                      Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                      verticalAlignment = Alignment.CenterVertically
-                  ) {
-                      Row(
-                          modifier = Modifier.weight(1f),
-                          horizontalArrangement = Arrangement.spacedBy(6.dp),
-                          verticalAlignment = Alignment.CenterVertically
-                      ) {
-                          Icon(
-                              imageVector = CouiIcons.Filled.AI,
-                              contentDescription = null,
-                              modifier = Modifier.size(18.dp),
-                              tint = Color.Unspecified
-                          )
-                          Text("AI 助理", color = foreground, fontWeight = FontWeight.SemiBold)
-                      }
-                      Text(controller.providerName, color = foreground.copy(alpha = 0.58f), style = MaterialTheme.typography.labelSmall)
-                  }
               }
 
-
-              val composerVisible by remember(homePresentation, controller.homeResponseVisible, homeFullScreen) { derivedStateOf {
-                  !homePresentation || !controller.homeResponseVisible || homeFullScreen ||
-                      homeResponseMotion.isRunning || fullMotion.drop.isRunning ||
-                      homeResponseMotion.value < 1f || fullMotion.drop.value > 0.001f
+              val composerVisible by remember(homePresentation, controller.homeResponseVisible, presentation.homeFullScreen) { derivedStateOf {
+                  !homePresentation || !controller.homeResponseVisible || presentation.homeFullScreen ||
+                      presentation.homeResponseMotion.isRunning || fullMotion.drop.isRunning ||
+                      presentation.homeResponseMotion.value < 1f || fullMotion.drop.value > 0.001f
               } }
               DayAgentComposerBar(
                   controller = controller,
@@ -900,64 +707,24 @@ internal fun DayAgentConversationDialog(
                   onRecallUserMessage = ::recallUserMessage,
               )
                 }
-          LaunchedEffect(closing) {
-               if (closing) return@LaunchedEffect
-              backgroundMotionState.progress.snapTo(0f)
-              backgroundMotionState.backgroundZoom.snapTo(1f)
-               // Lay out the overlay at the source bounds and swap both owners in one frame.
-              withFrameNanos { }
-              onOverlayReady()
-               sourceOverlayReady = true
-              withFrameNanos { }
-              coroutineScope {
-                 launch {
-                     if (homePresentation) {
-                         launch {
-                             homeMotion.animateTo(1f, overshoot = !homeInitiallyFullScreen)
-                             homeEntranceFinished = true
-                         }
-                         expansion.animateTo(1f, tween(320))
-                     } else expansion.animateTo(
-                          1f,
-                          tween(AgentMorphOpenDurationMillis, easing = LinearEasing)
-                     )
-                 }
-                  if (!anchoredTabletConversation && !homePresentation) {
-                      launch {
-                          backgroundMotionState.progress.animateTo(
-                              1f,
-                              tween(BACKGROUND_OPEN_DURATION, easing = BackgroundOpenEasing)
-                          )
-                      }
-                  }
-                 // The background depth trails the card on a longer ease-out so it keeps
-                 // receding after the card has opened — the inertial pull on the home surface.
-                  if (!anchoredTabletConversation && !homePresentation) {
-                      launch {
-                          backgroundMotionState.backgroundZoom.animateTo(
-                              DayAgentBackgroundZoomRestScale,
-                              tween(
-                                  DayAgentBackgroundZoomOpenDurationMillis,
-                                  easing = CubicBezierEasing(0.16f, 0.84f, 0.24f, 1.0f)
-                              )
-                          )
-                      }
-                  }
-             }
-              if (closing) return@LaunchedEffect
-              if (!homePresentation || (!controller.homeResponseVisible && !homeFullScreen)) {
-                 focusRequester.requestFocus()
-                 keyboard?.show()
-             }
-             initialQuestion?.takeIf { it.isNotBlank() }?.let(::send)
-         }
-       LaunchedEffect(messages.size, streamingText.length, runStatuses, error, fullConversationLayout) {
-           if (!homePresentation || fullConversationLayout) return@LaunchedEffect
-           withFrameNanos { }
-           val lastIndex = conversationListState.layoutInfo.totalItemsCount - 1
-           if (lastIndex >= 0) {
-               conversationListState.scrollToItem(lastIndex, Int.MAX_VALUE)
-           }
+          LaunchedEffect(presentation.closing) {
+              if (presentation.closing) return@LaunchedEffect
+              presentation.runEntrance(anchoredTabletConversation, onOverlayReady)
+              if (presentation.closing) return@LaunchedEffect
+              if (!homePresentation || (!controller.homeResponseVisible && !presentation.homeFullScreen)) {
+                  focusRequester.requestFocus()
+                  keyboard?.show()
+              }
+              initialQuestion?.takeIf { it.isNotBlank() }?.let(::send)
+          }
+        LaunchedEffect(messages.size, streamingText.length, runStatuses, error, presentation.fullConversationLayout) {
+            if (!homePresentation || presentation.fullConversationLayout) return@LaunchedEffect
+            withFrameNanos { }
+            val lastIndex = conversationListState.layoutInfo.totalItemsCount - 1
+            if (lastIndex >= 0) {
+                conversationListState.scrollToItem(lastIndex, Int.MAX_VALUE)
+            }
+        }
        }
           }
       }
