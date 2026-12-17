@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +100,51 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+@Stable
+internal class SchedulePickerRenameSession {
+    var scheduleId by mutableStateOf<Int?>(null)
+        private set
+    var draft by mutableStateOf("")
+        private set
+
+    val active: Boolean
+        get() = scheduleId != null
+
+    fun start(profile: ScheduleProfileEntity) {
+        scheduleId = profile.id
+        draft = profile.name
+    }
+
+    fun updateDraft(input: String) {
+        draft = input.take(24)
+    }
+
+    fun cancel() {
+        scheduleId = null
+        draft = ""
+    }
+
+    fun commit(onRename: (Int, String) -> Unit) {
+        val id = scheduleId ?: return
+        val name = draft.trim()
+        if (name.isNotEmpty()) onRename(id, name)
+        cancel()
+    }
+}
+
+@Stable
+internal class SchedulePickerPagingSession {
+    var animatedTargetScheduleId by mutableStateOf<Int?>(null)
+
+    fun requestAnimatedTarget(scheduleId: Int) {
+        animatedTargetScheduleId = scheduleId
+    }
+
+    fun clearAnimatedTarget() {
+        animatedTargetScheduleId = null
+    }
+}
+
 /** One state machine owns every gesture lock and transition in the picker chain. */
 
 @Composable
@@ -133,11 +179,12 @@ fun SchedulePickerOverlay(
     val visualConfig = visualProfile?.id
         ?.let { id -> allState.allConfigs.firstOrNull { it.id == id } ?: defaultConfig(id) }
         ?: selectedConfig
-    val scope = rememberCoroutineScope()
     val managerBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.PickerScene,
         providerId = "schedule-picker-manager"
     )
+    val renameSession = remember { SchedulePickerRenameSession() }
+    val pagingSession = remember { SchedulePickerPagingSession() }
     var deleteConfirmTarget by remember { mutableStateOf<ScheduleProfileEntity?>(null) }
     var showShareOptions by remember { mutableStateOf(false) }
     var targetCardBounds by remember { mutableStateOf<Rect?>(null) }
@@ -150,13 +197,13 @@ fun SchedulePickerOverlay(
     // is also what keeps it from lingering while the stack is swiped.
     val renameFocusRequester = remember { FocusRequester() }
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
-    val renameEditing = pickerState.renamingScheduleId != null
+    val renameEditing = renameSession.active
     val phaseInputEnabled = !pickerState.interactionsLocked
     val pagerInputEnabled = phaseInputEnabled && pickerState.deletingScheduleId == null && !renameEditing
     val glowSettled = cardGlowEnabled &&
         pagerInputEnabled &&
         !pagerState.isScrollInProgress &&
-        pickerState.animatedTargetScheduleId == null &&
+        pagingSession.animatedTargetScheduleId == null &&
         orderedProfiles.getOrNull(pagerState.settledPage)?.id == selectedId &&
         pickerState.phase is CustomizeUiState.Picker
     val glowAnimation = rememberCardLightAnimation(glowSettled, selectedId)
@@ -170,20 +217,8 @@ fun SchedulePickerOverlay(
         sheen
     } else null
 
-    fun cancelRename() {
-        pickerState.renamingScheduleId = null
-        pickerState.renameDraft = ""
-    }
-
-    fun commitRename() {
-        val id = pickerState.renamingScheduleId ?: return
-        val name = pickerState.renameDraft.trim()
-        if (name.isNotEmpty()) onRename(id, name)
-        cancelRename()
-    }
-
-    LaunchedEffect(pickerState.renamingScheduleId) {
-        if (pickerState.renamingScheduleId != null) {
+    LaunchedEffect(renameSession.scheduleId) {
+        if (renameSession.active) {
             withFrameNanos { }
             withFrameNanos { }
             renameFocusRequester.requestFocus()
@@ -191,39 +226,14 @@ fun SchedulePickerOverlay(
         }
     }
 
-    fun cancelDeleteReveal(): Boolean {
-        if (pickerState.deletingScheduleId == null) return false
-        pickerState.deletingScheduleId = null
-        pickerState.deleteReveal = 0f
-        return true
-    }
-
-    LaunchedEffect(pagerState, pagerInputEnabled, orderedProfiles) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { page ->
-                if (pagerInputEnabled) orderedProfiles.getOrNull(page)?.id?.let(onPageSelected)
-            }
-    }
-    LaunchedEffect(selectedId, orderedProfiles.map { it.id }, pickerState.animatedTargetScheduleId) {
-        val targetPage = orderedProfiles.indexOfFirst { it.id == selectedId }
-        if (targetPage >= 0 && targetPage != pagerState.currentPage) {
-            if (pickerState.animatedTargetScheduleId == selectedId) {
-                pagerState.animateScrollToPage(
-                    targetPage,
-                    animationSpec = tween(
-                        durationMillis = 520,
-                        easing = CubicBezierEasing(0.2f, 0.72f, 0.2f, 1f)
-                    )
-                )
-                pickerState.animatedTargetScheduleId = null
-            } else {
-                pagerState.scrollToPage(targetPage)
-            }
-        } else if (targetPage >= 0 && pickerState.animatedTargetScheduleId == selectedId) {
-            pickerState.animatedTargetScheduleId = null
-        }
-    }
+    SchedulePickerPagerSync(
+        pagerState = pagerState,
+        orderedProfiles = orderedProfiles,
+        selectedId = selectedId,
+        pagerInputEnabled = pagerInputEnabled,
+        pagingSession = pagingSession,
+        onPageSelected = onPageSelected,
+    )
 
     // Keep the picker in the Activity's root composition. A platform Popup is a separate window:
     // the MIUIX sheet was consequently inserted below it, became invisible, and still consumed
@@ -280,7 +290,7 @@ fun SchedulePickerOverlay(
                 .pointerInput(phaseInputEnabled, pickerState.deletingScheduleId) {
                     detectTapGestures(onTap = {
                         if (pickerState.phase is CustomizeUiState.Picker) {
-                            cancelDeleteReveal()
+                            pickerState.clearDeleteReveal()
                         }
                     })
                 }
@@ -326,13 +336,13 @@ fun SchedulePickerOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PickerHeaderButton("取消", phaseInputEnabled, managerBackdrop, visualConfig) {
-                    if (renameEditing) cancelRename() else if (!cancelDeleteReveal()) onClose()
+                    if (renameEditing) renameSession.cancel() else if (!pickerState.clearDeleteReveal()) onClose()
                 }
                 Spacer(Modifier.weight(1f))
                 if (renameEditing) {
                     BasicTextField(
-                        value = pickerState.renameDraft,
-                        onValueChange = { pickerState.renameDraft = it.take(24) },
+                        value = renameSession.draft,
+                        onValueChange = renameSession::updateDraft,
                         singleLine = true,
                         textStyle = MaterialTheme.typography.titleLarge.copy(
                             color = Color.White,
@@ -341,7 +351,7 @@ fun SchedulePickerOverlay(
                         ),
                         cursorBrush = SolidColor(Color.White),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { commitRename() }),
+                        keyboardActions = KeyboardActions(onDone = { renameSession.commit(onRename) }),
                         modifier = Modifier.width(150.dp).focusRequester(renameFocusRequester)
                     )
                 } else {
@@ -351,10 +361,7 @@ fun SchedulePickerOverlay(
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable(enabled = pagerInputEnabled) {
-                            visualProfile?.let {
-                                pickerState.renamingScheduleId = it.id
-                                pickerState.renameDraft = it.name
-                            }
+                            visualProfile?.let(renameSession::start)
                         }
                     )
                 }
@@ -365,7 +372,7 @@ fun SchedulePickerOverlay(
                     backdrop = managerBackdrop,
                     config = visualConfig,
                     primary = true
-                ) { if (renameEditing) commitRename() else onApply(selectedId) }
+                ) { if (renameEditing) renameSession.commit(onRename) else onApply(selectedId) }
             }
 
             BoxWithConstraints(
@@ -464,15 +471,14 @@ fun SchedulePickerOverlay(
                                         if (page == pagerState.currentPage && profile.id == selectedId) {
                                             onApply(profile.id)
                                         } else {
-                                            pickerState.animatedTargetScheduleId = profile.id
+                                            pagingSession.requestAnimatedTarget(profile.id)
                                             onPageSelected(profile.id)
                                         }
                                     }
                                 },
                                 onLongPress = {
                                     if (pagerInputEnabled && orderedProfiles.size > 1) {
-                                        pickerState.deletingScheduleId = profile.id
-                                        pickerState.deleteReveal = 1f
+                                        pickerState.startDeleteReveal(profile.id)
                                     }
                                 },
                                 onDeleteReveal = { pickerState.deleteReveal = it },
@@ -638,30 +644,98 @@ fun SchedulePickerOverlay(
 
     }
 
+    SchedulePickerActionDialogs(
+        deleteConfirmTarget = deleteConfirmTarget,
+        showShareOptions = showShareOptions,
+        selectedId = selectedId,
+        allConfigs = allState.allConfigs,
+        dialogBackdrop = dialogBackdrop,
+        onDismissDelete = { deleteConfirmTarget = null },
+        onConfirmDelete = { profileId ->
+            deleteConfirmTarget = null
+            onDeleteRequest(profileId)
+        },
+        onDismissShare = { showShareOptions = false },
+        onSelectShare = { shareType ->
+            showShareOptions = false
+            onShare(selectedId, shareType)
+        },
+    )
+}
+
+@Composable
+private fun SchedulePickerPagerSync(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    orderedProfiles: List<ScheduleProfileEntity>,
+    selectedId: Int,
+    pagerInputEnabled: Boolean,
+    pagingSession: SchedulePickerPagingSession,
+    onPageSelected: (Int) -> Unit,
+) {
+    LaunchedEffect(pagerState, pagerInputEnabled, orderedProfiles) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (pagerInputEnabled) orderedProfiles.getOrNull(page)?.id?.let(onPageSelected)
+            }
+    }
+    LaunchedEffect(selectedId, orderedProfiles.map { it.id }, pagingSession.animatedTargetScheduleId) {
+        val targetPage = orderedProfiles.indexOfFirst { it.id == selectedId }
+        if (targetPage >= 0 && targetPage != pagerState.currentPage) {
+            if (pagingSession.animatedTargetScheduleId == selectedId) {
+                pagerState.animateScrollToPage(
+                    targetPage,
+                    animationSpec = tween(
+                        durationMillis = 520,
+                        easing = CubicBezierEasing(0.2f, 0.72f, 0.2f, 1f)
+                    )
+                )
+                pagingSession.clearAnimatedTarget()
+            } else {
+                pagerState.scrollToPage(targetPage)
+            }
+        } else if (targetPage >= 0 && pagingSession.animatedTargetScheduleId == selectedId) {
+            pagingSession.clearAnimatedTarget()
+        }
+    }
+}
+
+@Composable
+private fun SchedulePickerActionDialogs(
+    deleteConfirmTarget: ScheduleProfileEntity?,
+    showShareOptions: Boolean,
+    selectedId: Int,
+    allConfigs: List<ScheduleConfigEntity>,
+    dialogBackdrop: Backdrop?,
+    onDismissDelete: () -> Unit,
+    onConfirmDelete: (Int) -> Unit,
+    onDismissShare: () -> Unit,
+    onSelectShare: (ScheduleShareType) -> Unit,
+) {
     deleteConfirmTarget?.let { profile ->
         LiquidAlertDialog(
             title = "删除课表",
             message = "确定要删除「${profile.name}」吗？该课表内的课程会一起删除。",
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { deleteConfirmTarget = null },
+                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismissDelete),
                 LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive) {
-                    deleteConfirmTarget = null
-                    onDeleteRequest(profile.id)
+                    onConfirmDelete(profile.id)
                 }
             ),
-            config = allState.allConfigs.firstOrNull { it.id == profile.id } ?: defaultConfig(profile.id),
-            onDismissRequest = { deleteConfirmTarget = null }
+            config = allConfigs.firstOrNull { it.id == profile.id } ?: defaultConfig(profile.id),
+            onDismissRequest = onDismissDelete
         )
     }
-    val shareConfig = allState.allConfigs.firstOrNull { it.id == selectedId } ?: defaultConfig(selectedId)
+    val shareConfig = allConfigs.firstOrNull { it.id == selectedId } ?: defaultConfig(selectedId)
     SleepDownPickerDialog(
         show = showShareOptions,
         title = "分享课表",
-        onDismissRequest = { showShareOptions = false },
+        onDismissRequest = onDismissShare,
         config = shareConfig,
         contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         scrollableContent = true,
-        contentSpacing = 12.dp) {
+        contentSpacing = 12.dp
+    ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickSheetLiquidAction(
                 label = "分享短口令",
@@ -672,8 +746,7 @@ fun SchedulePickerOverlay(
                 primary = true,
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                showShareOptions = false
-                onShare(selectedId, ScheduleShareType.SHORT_CODE)
+                onSelectShare(ScheduleShareType.SHORT_CODE)
             }
             QuickSheetLiquidAction(
                 label = "分享 JSON 文件",
@@ -683,8 +756,7 @@ fun SchedulePickerOverlay(
                 modifier = Modifier.fillMaxWidth(),
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                showShareOptions = false
-                onShare(selectedId, ScheduleShareType.JSON)
+                onSelectShare(ScheduleShareType.JSON)
             }
             QuickSheetLiquidAction(
                 label = "分享 ICS 文件",
@@ -694,8 +766,7 @@ fun SchedulePickerOverlay(
                 modifier = Modifier.fillMaxWidth(),
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                showShareOptions = false
-                onShare(selectedId, ScheduleShareType.ICS)
+                onSelectShare(ScheduleShareType.ICS)
             }
             QuickSheetLiquidAction(
                 label = "取消",
@@ -703,10 +774,9 @@ fun SchedulePickerOverlay(
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
-                height = SleepDownDesignTokens.CenteredDialog.ActionHeight
-            ) {
-                showShareOptions = false
-            }
+                height = SleepDownDesignTokens.CenteredDialog.ActionHeight,
+                onClick = onDismissShare
+            )
         }
     }
 }

@@ -420,8 +420,7 @@ internal class HomeSchedulePicker(
                 viewModel.deleteSchedule(scheduleId)
                 val nextId = pickerState.orderIds.getOrNull(deletedIndex.coerceAtMost(pickerState.orderIds.lastIndex))
                     ?: pickerState.orderIds.firstOrNull()
-                pickerState.deletingScheduleId = null
-                pickerState.deleteReveal = 0f
+                pickerState.clearDeleteReveal()
                 pickerState.deleteScale = 1f
                 pickerState.deleteAlpha = 1f
                 pickerState.phase = CustomizeUiState.Picker

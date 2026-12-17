@@ -45,16 +45,25 @@ class SchedulePickerState {
     var deleteReveal by mutableFloatStateOf(0f)
     var deleteScale by mutableFloatStateOf(1f)
     var deleteAlpha by mutableFloatStateOf(1f)
-    var animatedTargetScheduleId by mutableStateOf<Int?>(null)
     var preparingExit by mutableStateOf(false)
-    var renamingScheduleId by mutableStateOf<Int?>(null)
-    var renameDraft by mutableStateOf("")
 
     val overlayVisible: Boolean
         get() = phase !is CustomizeUiState.Home && phase !is CustomizeUiState.ShowingEntryButton
 
     val interactionsLocked: Boolean
         get() = phase !is CustomizeUiState.Picker
+
+    fun startDeleteReveal(scheduleId: Int) {
+        deletingScheduleId = scheduleId
+        deleteReveal = 1f
+    }
+
+    fun clearDeleteReveal(): Boolean {
+        if (deletingScheduleId == null) return false
+        deletingScheduleId = null
+        deleteReveal = 0f
+        return true
+    }
 
     fun reset() {
         phase = CustomizeUiState.Home
@@ -66,10 +75,7 @@ class SchedulePickerState {
         deleteReveal = 0f
         deleteScale = 1f
         deleteAlpha = 1f
-        animatedTargetScheduleId = null
         preparingExit = false
-        renamingScheduleId = null
-        renameDraft = ""
         orderIds.clear()
     }
 }

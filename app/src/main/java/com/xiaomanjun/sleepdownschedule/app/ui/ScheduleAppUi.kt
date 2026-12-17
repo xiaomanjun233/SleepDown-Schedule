@@ -576,10 +576,7 @@ fun CourseScheduleAppUi(
 
     val latestPickerBackAction by rememberUpdatedState(newValue = {
         if (pickerState.phase is CustomizeUiState.Picker) {
-            if (pickerState.deletingScheduleId != null) {
-                pickerState.deletingScheduleId = null
-                pickerState.deleteReveal = 0f
-            } else {
+            if (!pickerState.clearDeleteReveal()) {
                 // System Back is deliberately identical to the visible Cancel action.
                 picker.exitPicker(apply = false)
             }

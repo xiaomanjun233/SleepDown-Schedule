@@ -350,11 +350,10 @@ private fun QuickScheduleSettingsSheetSession(
                 }
                 if (!suppressDetailedButton) LiveTransitionButton(Modifier.fillMaxWidth().then(if (LocalControlDialogSurface.current)
                     Modifier.padding(horizontal = com.itos.coui.dialog.CouiDialogDefaults.buttonEdgePadding) else Modifier)) { sourceView ->
-                    if (backdrop != null) LiquidButton(
-                        onClick = {
-                            val raw = latestDraft() ?: return@LiquidButton
-                            val anchor = detailButtonAnchor ?: return@LiquidButton
-                            if (saving || detailLaunching) return@LiquidButton
+                    val openDetailedSettings: () -> Unit = {
+                        val raw = latestDraft()
+                        val anchor = detailButtonAnchor
+                        if (raw != null && anchor != null && !saving && !detailLaunching) {
                             val total = totalWeeksText.toIntOrNull()?.coerceIn(1, 60) ?: raw.totalWeeks
                             val current = currentWeekText.toIntOrNull()?.coerceIn(1, total)
                                 ?: raw.currentWeek.coerceIn(1, total)
@@ -368,7 +367,10 @@ private fun QuickScheduleSettingsSheetSession(
                                     afterSaved()
                                 }
                             }
-                        },
+                        }
+                    }
+                    if (backdrop != null) LiquidButton(
+                        onClick = openDetailedSettings,
                         backdrop = backdrop,
                         enabled = !saving && !detailLaunching,
                         preserveMaterialWhenDisabled = true,
@@ -402,25 +404,7 @@ private fun QuickScheduleSettingsSheetSession(
                                 if (appUsesDarkTheme(config)) Color(0xFF30343D)
                                 else Color(0xFFE8ECF3)
                             )
-                            .clickable(enabled = !saving && !detailLaunching) {
-                                val raw = latestDraft() ?: return@clickable
-                                val anchor = detailButtonAnchor ?: return@clickable
-                                if (saving || detailLaunching) return@clickable
-                                val total = totalWeeksText.toIntOrNull()?.coerceIn(1, 60) ?: raw.totalWeeks
-                                val current = totalWeeksText.toIntOrNull()?.let {
-                                    currentWeekText.toIntOrNull()?.coerceIn(1, total)
-                                } ?: raw.currentWeek.coerceIn(1, total)
-                                val updated = raw.copy(totalWeeks = total, currentWeek = current)
-                                detailLaunching = true
-                                onDetailedSettings(updated.scheduleId, anchor::resolve, sourceWindow, sourceView) { afterSaved ->
-                                    saving = true
-                                    onSave(updated) {
-                                        saving = false
-                                        detailLaunching = false
-                                        afterSaved()
-                                    }
-                                }
-                            },
+                            .clickable(enabled = !saving && !detailLaunching, onClick = openDetailedSettings),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("详细设置", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
