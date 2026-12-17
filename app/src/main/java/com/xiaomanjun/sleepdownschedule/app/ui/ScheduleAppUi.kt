@@ -194,6 +194,18 @@ import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal fun homeNeedsAllSchedulesSubscription(
+    inHomePhase: Boolean,
+    previewScheduleId: Int?,
+    hasQuickSettingsDraft: Boolean,
+    pendingSetupId: Int?,
+    showScheduleEntryPill: Boolean,
+): Boolean = !inHomePhase ||
+    previewScheduleId != null ||
+    hasQuickSettingsDraft ||
+    pendingSetupId != null ||
+    showScheduleEntryPill
+
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun CourseScheduleAppUi(
@@ -222,11 +234,13 @@ fun CourseScheduleAppUi(
     val imports = remember(context, viewModel, importHandoff) {
         HomeImportSubmission(context, viewModel, importHandoff) { dialogs.request = it }
     }
-    val multiScheduleNeeded = pickerState.phase !is CustomizeUiState.Home ||
-        pickerFrames.previewScheduleId != null ||
-        quickSettings.draft != null ||
-        imports.pendingSetupId != null ||
-        showScheduleEntryPill
+    val multiScheduleNeeded = homeNeedsAllSchedulesSubscription(
+        inHomePhase = pickerState.phase is CustomizeUiState.Home,
+        previewScheduleId = pickerFrames.previewScheduleId,
+        hasQuickSettingsDraft = quickSettings.draft != null,
+        pendingSetupId = imports.pendingSetupId,
+        showScheduleEntryPill = showScheduleEntryPill,
+    )
     val schedules = if (multiScheduleNeeded) {
         viewModel.allSchedulesState.collectAsStateWithLifecycle()
     } else {
