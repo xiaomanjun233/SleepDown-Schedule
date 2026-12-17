@@ -46,6 +46,9 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeTopBarScrollReporter
 import com.xiaomanjun.sleepdownschedule.feature.home.week.SinglePillWeekScheduleScreen
+import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekScheduleBackdrops
+import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekScheduleEditCallbacks
+import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekScheduleHostCallbacks
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import java.time.LocalDate
@@ -213,26 +216,32 @@ internal fun HomeScreen(
                             cardHeight = effectiveWeekCardHeight,
                             cardColor = cardColor,
                             textColor = textColor,
-                            backdrop = backdrop,
-                            floatingCourseBackdrop = floatingCourseBackdrop,
-                            headerBackdrop = weekHeaderBackdrop,
-                            onSwipeWeek = onSwipeWeek,
-                            onWeekHeaderPreview = onWeekHeaderPreview,
-                            onWeekJumpSettled = onWeekJumpSettled,
-                            onRenderedCardCountChanged = { onRenderedCardCountChanged(HomeMode.Week, it) },
-                            onContentUnderTopBarChange = reportContentUnderTopBar,
-                            style = weekViewStyle,
-                            weekEditMode = weekEditMode,
-                            onEnterWeekEditMode = { weekEditMode = true },
-                            onUpdateCourseSingleWeek = onUpdateCourseSingleWeek,
-                            conflictFocusCourseId = conflictFocusCourseId,
-                            conflictFocusCourseKey = conflictFocusCourseKey,
-                            onResolveCourseConflict = onResolveCourseConflict,
-                            onDeleteCourseSingleWeek = onDeleteCourseSingleWeek,
-                            onBlankLongPress = latestScheduleLongPress,
-                            onCourseClick = { course, week, sourceBounds ->
-                                onCourseClick(course, week, sourceBounds)
-                            }
+                            backdrops = WeekScheduleBackdrops(
+                                backdrop = backdrop,
+                                floatingCourseBackdrop = floatingCourseBackdrop,
+                                headerBackdrop = weekHeaderBackdrop
+                            ),
+                            hostCallbacks = WeekScheduleHostCallbacks(
+                                onSwipeWeek = onSwipeWeek,
+                                onContentUnderTopBarChange = reportContentUnderTopBar,
+                                onWeekHeaderPreview = onWeekHeaderPreview,
+                                onWeekJumpSettled = onWeekJumpSettled,
+                                onRenderedCardCountChanged = { onRenderedCardCountChanged(HomeMode.Week, it) },
+                                onBlankLongPress = latestScheduleLongPress,
+                                onCourseClick = { course, week, sourceBounds ->
+                                    onCourseClick(course, week, sourceBounds)
+                                }
+                            ),
+                            editCallbacks = WeekScheduleEditCallbacks(
+                                weekEditMode = weekEditMode,
+                                conflictFocusCourseId = conflictFocusCourseId,
+                                conflictFocusCourseKey = conflictFocusCourseKey,
+                                onEnterWeekEditMode = { weekEditMode = true },
+                                onUpdateCourseSingleWeek = onUpdateCourseSingleWeek,
+                                onResolveCourseConflict = onResolveCourseConflict,
+                                onDeleteCourseSingleWeek = onDeleteCourseSingleWeek
+                            ),
+                            style = weekViewStyle
                         )
                     }
                 }

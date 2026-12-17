@@ -107,42 +107,24 @@ internal fun WeekCourseColumnsLayer(
     modifier: Modifier = Modifier,
     courses: List<CourseEntity>,
     referenceCourses: List<CourseEntity> = emptyList(),
-    onRenderedCardCountChanged: ((Int) -> Unit)? = null,
     weekdays: List<Int>,
     periods: List<PeriodEntity>,
     cardHeight: Dp,
     cardColor: ComposeColor,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    weekMotionDirection: Int,
-    outgoing: Boolean,
-    layerOffset: Animatable<Float, AnimationVector1D>,
-    gestureOffset: () -> Float = { 0f },
-    editMode: Boolean = false,
-    editWeek: Int = 1,
-    allWeekCourses: List<CourseEntity> = emptyList(),
+    motion: WeekLayerMotion,
+    editState: WeekGridEditState = WeekGridEditState(),
+    editActions: WeekGridEditActions = WeekGridEditActions(),
     editScrollState: ScrollState? = null,
-    onEnterEditMode: () -> Unit = {},
-    onUpdateSingleWeekCourse: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
-    conflictFocusCourseId: Long? = null,
-    conflictFocusCourseKey: String? = null,
-    onResolveCourseConflict: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
-    onDeleteSingleWeekCourse: (CourseEntity) -> Unit = {},
-    activeOverlayCourseId: Long? = null,
-    activeOverlayTargetKey: String? = null,
-    activeOverlayTargetWeek: Int = 0,
-    onStartWeekEditOverlay: (WeekEditOverlayRequest) -> Unit = {},
-    onDragWeekEditOverlay: (Offset) -> Unit = {},
-    onFinishMoveOverlay: (Velocity) -> Unit = {},
-    onFinishResizeOverlay: (Velocity) -> Unit = {},
-    onCancelWeekEditOverlay: () -> Unit = {},
-    canSelectAddSlot: Boolean = false,
-    onBlankLongPress: () -> Unit = {},
-    railClockDay: Int? = null,
-    railClockPeriods: List<PeriodEntity> = emptyList(),
-    railClockCourseId: Long? = null,
-    onCourseClick: (CourseEntity, Rect?) -> Unit
+    railClock: WeekRailClockSpec = WeekRailClockSpec(),
+    onRenderedCardCountChanged: ((Int) -> Unit)? = null
 ) {
+    val editMode = editState.editMode
+    val editWeek = editState.editWeek
+    val outgoing = motion.outgoing
+    val layerOffset = motion.layerOffset
+    val gestureOffset = motion.gestureOffset
     val density = LocalDensity.current
     val editActivation = animateFloatAsState(
         targetValue = if (editMode) 1f else 0f,
@@ -152,7 +134,7 @@ internal fun WeekCourseColumnsLayer(
     val flightRegistry = LocalCourseEditorFlightRegistry.current
     val courseCopy = LocalCourseCopy.current
     val addition = LocalWeekCourseAddition.current
-    val additionEnabled = canSelectAddSlot && addition != null && courseCopy?.active != true
+    val additionEnabled = editState.canSelectAddSlot && addition != null && courseCopy?.active != true
     val copyHaptic = LocalHapticFeedback.current
     val copyPicking = courseCopy?.phase == CourseCopyPhase.Selecting && !outgoing
     val selectCopyPosition: (Offset) -> Unit = { point ->
@@ -187,8 +169,8 @@ internal fun WeekCourseColumnsLayer(
             periods.size, cardHeight.value, visibleWeekdays = weekdays, periods = periods,
             clockIntervals = (courses + referenceCourses).flatMap { com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments(it,periods) }.map { it.start to it.end })
     }
-    val railClockGrid = remember(timeGrid, railClockPeriods) {
-        railClockPeriods.takeIf { it.isNotEmpty() }?.let(timeGrid::withLessonClocks)
+    val railClockGrid = remember(timeGrid, railClock.periods) {
+        railClock.periods.takeIf { it.isNotEmpty() }?.let(timeGrid::withLessonClocks)
     }
     val timeLabelStyle = weekCourseTimeLabelStyle()
     val timeLabelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -207,24 +189,24 @@ internal fun WeekCourseColumnsLayer(
         }
     }
     val renderedSegmentsByDay = remember(
-        conflictGroupsByDay, weekdays, periods, conflictFocusCourseId, conflictFocusCourseKey
+        conflictGroupsByDay, weekdays, periods, editState.conflictFocusCourseId, editState.conflictFocusCourseKey
     ) {
         weekdays.associateWith { day ->
             renderedWeekSegments(
                 weekday = day,
                 periods = periods,
                 conflictGroups = conflictGroupsByDay.getValue(day),
-                conflictFocusCourseId = conflictFocusCourseId,
-                conflictFocusCourseKey = conflictFocusCourseKey
+                conflictFocusCourseId = editState.conflictFocusCourseId,
+                conflictFocusCourseKey = editState.conflictFocusCourseKey
             )
         }
     }
     val cardBoundsByDay = remember(renderedSegmentsByDay, periods, cardHeight, timeGrid,
-        railClockDay, railClockGrid, railClockCourseId, timeLabelHeight) {
+        railClock.day, railClockGrid, railClock.courseId, timeLabelHeight) {
         renderedSegmentsByDay.mapValues { (day, segments) ->
             segments.map { rendered ->
                 val segment = rendered.segment
-                val rail = railClockGrid.takeIf { day == railClockDay && segment.course.id == railClockCourseId }
+                val rail = railClockGrid.takeIf { day == railClock.day && segment.course.id == railClock.courseId }
                 weekCardVerticalBounds(segment, periods, cardHeight, rail ?: timeGrid,
                     timeLabelHeight + WeekCustomTimeLabelGap, useRailClocks = rail != null)
             }
@@ -301,7 +283,7 @@ internal fun WeekCourseColumnsLayer(
         }
         addition?.select(target)
     }
-    val latestBlankLongPress by rememberUpdatedState(onBlankLongPress)
+    val latestBlankLongPress by rememberUpdatedState(editActions.onBlankLongPress)
     // Count presentation cards only for animation, never for reminders or course statistics.
     // Adjacent retained weeks must not overwrite the current page's animation policy.
     if (onRenderedCardCountChanged != null) SideEffect {
@@ -349,10 +331,10 @@ internal fun WeekCourseColumnsLayer(
     var draggingCourseId by remember { mutableStateOf<Long?>(null) }
     // The pager path supplies a zero offset. Keeping a full-grid layer at rest clips the
     // outermost columns' glass differently from the cards in the middle.
-    val gridMoving = layerOffset.isRunning || layerOffset.value != 0f || gestureOffset() != 0f
+    val gridMoving = layerOffset?.isRunning == true || (layerOffset?.value ?: 0f) != 0f || gestureOffset() != 0f
     val gridMotionModifier = if (gridMoving) Modifier.graphicsLayer {
         clip = false
-        translationX = layerOffset.value + gestureOffset()
+        translationX = (layerOffset?.value ?: 0f) + gestureOffset()
     } else Modifier
     BoxWithConstraints(
         modifier = modifier
@@ -438,6 +420,18 @@ internal fun WeekCourseColumnsLayer(
                 }
             }
         }
+        val gridMetrics = WeekGridMetrics(
+            periods = periods,
+            cardHeight = cardHeight,
+            cardColor = cardColor,
+            emptyBackground = ComposeColor.Transparent,
+            timeGrid = timeGrid,
+            timeLabelHeight = timeLabelHeight,
+            gridColumnWidth = dayColumnWidth,
+            periodRowHeight = cardHeight,
+            weekdayCount = weekdays.size
+        )
+        val columnMotion = motion.copy(layerTravel = travel)
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEachIndexed { columnIndex, day ->
                 val shortcutPivotX = courseShortcutPivot(columnIndex, weekdays.size, layoutDirection)
@@ -445,7 +439,8 @@ internal fun WeekCourseColumnsLayer(
                 val adjustedDay = dayAdjustment != null
                 // Days off keep their regular cards on screen, greyed and read-only.
                 val cancelledDay = adjustedDay && dayAdjustment.sourceDate == null
-                val enterDayEditMode = { if (!adjustedDay) onEnterEditMode() }
+                val dayEditActions = if (adjustedDay) editActions.copy(onEnterEditMode = {}) else editActions
+                val dayEditState = if (adjustedDay && editState.editMode) editState.copy(editMode = false) else editState
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -457,55 +452,29 @@ internal fun WeekCourseColumnsLayer(
                 ) {
                     val fullDayPlaceholder = cancelledDay && dayAdjustment?.allDayPlaceholder == true
                     WeekDayColumn(
-                        renderedSegments = if (fullDayPlaceholder) emptyList() else renderedSegmentsByDay[day].orEmpty(),
-                        visibleCardBounds = if (fullDayPlaceholder) emptyList() else cardBoundsByDay[day].orEmpty(),
-                        referenceCards = referencesByDay[day].orEmpty(),
-                        holidayLabel = if (fullDayPlaceholder) dayAdjustment?.label.orEmpty().ifBlank { "假期" } else null,
-                        tailCardOrder = tailCardOrder,
-                        tailColumnFraction = tailColumnOrder[day],
-                        periods = periods,
-                        cardHeight = cardHeight,
-                        cardColor = cardColor,
-                        emptyBackground = ComposeColor.Transparent,
-                        timeGrid = timeGrid,
-                        timeLabelHeight = timeLabelHeight,
+                        column = WeekDayColumnData(
+                            dayIndex = day,
+                            renderedSegments = if (fullDayPlaceholder) emptyList() else renderedSegmentsByDay[day].orEmpty(),
+                            visibleCardBounds = if (fullDayPlaceholder) emptyList() else cardBoundsByDay[day].orEmpty(),
+                            referenceCards = referencesByDay[day].orEmpty(),
+                            holidayLabel = if (fullDayPlaceholder) dayAdjustment?.label.orEmpty().ifBlank { "假期" } else null,
+                            tailCardOrder = tailCardOrder,
+                            tailColumnFraction = tailColumnOrder[day],
+                            shortcutPivotX = shortcutPivotX,
+                            editingAllowed = !adjustedDay,
+                            muted = cancelledDay
+                        ),
+                        grid = gridMetrics,
                         backdrop = backdrop,
                         config = config,
-                        weekMotionDirection = weekMotionDirection,
-                        weekMotionOutgoing = outgoing,
-                        dayIndex = day,
-                        shortcutPivotX = shortcutPivotX,
-                        gridColumnWidth = dayColumnWidth,
-                        periodRowHeight = cardHeight,
-                        layerOffset = layerOffset,
-                        layerTravel = travel,
-                        editMode = editMode && !adjustedDay,
+                        motion = columnMotion,
+                        editState = dayEditState,
                         editActivation = editActivation,
-                        editingAllowed = !adjustedDay,
-                        muted = cancelledDay,
-                        editWeek = editWeek,
-                        allWeekCourses = allWeekCourses,
-                        weekdayCount = weekdays.size,
-                        onEnterEditMode = enterDayEditMode,
-                        onUpdateSingleWeekCourse = onUpdateSingleWeekCourse,
-                        conflictFocusCourseId = conflictFocusCourseId,
-                        conflictFocusCourseKey = conflictFocusCourseKey,
-                        onResolveCourseConflict = onResolveCourseConflict,
-                        onDeleteSingleWeekCourse = onDeleteSingleWeekCourse,
-                        onCourseClick = onCourseClick,
-                        onDragStateChanged = { dayIndex, courseId ->
-                            draggingDayIndex = dayIndex
+                        editActions = dayEditActions,
+                        onDragStateChanged = { dragDayIndex, courseId ->
+                            draggingDayIndex = dragDayIndex
                             draggingCourseId = courseId
-                        },
-                        draggingCourseId = draggingCourseId,
-                        activeOverlayCourseId = activeOverlayCourseId,
-                        activeOverlayTargetKey = activeOverlayTargetKey,
-                        activeOverlayTargetWeek = activeOverlayTargetWeek,
-                        onStartWeekEditOverlay = onStartWeekEditOverlay,
-                        onDragWeekEditOverlay = onDragWeekEditOverlay,
-                        onFinishMoveOverlay = onFinishMoveOverlay,
-                        onFinishResizeOverlay = onFinishResizeOverlay,
-                        onCancelWeekEditOverlay = onCancelWeekEditOverlay
+                        }
                     )
                 }
             }

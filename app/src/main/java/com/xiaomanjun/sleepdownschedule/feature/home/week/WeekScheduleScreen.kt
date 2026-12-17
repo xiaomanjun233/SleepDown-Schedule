@@ -1,91 +1,69 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
-import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.WeekDockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
-import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
-import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
-import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
+import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
-import com.xiaomanjun.sleepdownschedule.feature.home.TrackHomeWallpaperTextMotion
-import com.xiaomanjun.sleepdownschedule.feature.home.weekDayTimeline
+import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleDisplayWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
+import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
+import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedTimeSlotCourses
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset
+import com.xiaomanjun.sleepdownschedule.domain.schedule.teachingDateForSchedule
+import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
+import com.xiaomanjun.sleepdownschedule.feature.home.TrackHomeWallpaperTextMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowClip
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowViewport
-import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberWeekTime
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekTimelineRowHeightDp
+import com.xiaomanjun.sleepdownschedule.feature.home.weekDayTimeline
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
-import kotlin.math.abs
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 @Composable
 internal fun SinglePillWeekScheduleScreen(
@@ -96,32 +74,13 @@ internal fun SinglePillWeekScheduleScreen(
     cardHeight: Dp,
     cardColor: ComposeColor,
     textColor: ComposeColor,
-    backdrop: Backdrop?,
-    floatingCourseBackdrop: Backdrop? = backdrop,
-    headerBackdrop: Backdrop? = backdrop,
-    onSwipeWeek: (Int) -> Unit,
-    onContentUnderTopBarChange: (Boolean) -> Unit,
-    onWeekHeaderPreview: (Int?) -> Unit = {},
-    onWeekJumpSettled: (Int) -> Unit = {},
-    onRenderedCardCountChanged: (Int) -> Unit = {},
-    style: WeekViewStyle = WeekViewStyle.BOUNDLESS,
-    weekEditMode: Boolean = false,
-    onEnterWeekEditMode: () -> Unit = {},
-    onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
-    conflictFocusCourseId: Long? = null,
-    conflictFocusCourseKey: String? = null,
-    onResolveCourseConflict: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
-    onDeleteCourseSingleWeek: (CourseEntity, Int) -> Unit = { _, _ -> },
-    onBlankLongPress: () -> Unit = {},
-    onCourseClick: (CourseEntity, Int, Rect?) -> Unit
+    backdrops: WeekScheduleBackdrops,
+    hostCallbacks: WeekScheduleHostCallbacks,
+    editCallbacks: WeekScheduleEditCallbacks = WeekScheduleEditCallbacks(),
+    style: WeekViewStyle = WeekViewStyle.BOUNDLESS
 ) {
-    // Keep the period rail and the weekday grid on one shared horizontal geometry. The phone
-    // rail used to be 52dp, which left little breathing room around HH:mm labels and made the
-    // course columns look slightly left-heavy. The wider rail moves the complete card grid as a
-    // unit while the header below derives its leading slot from the exact same boundary. In
-    // boundless mode the rail is narrowed so the period/time header shifts left, the left
-    // clearance to the grid shrinks, and the freed width flows into every course column equally.
     val boundless = style == WeekViewStyle.BOUNDLESS
+    val weekEditMode = editCallbacks.weekEditMode
     val scrollState = rememberScrollState()
     val weekAddition = LocalWeekCourseAddition.current
     val weekEditOverlay = rememberWeekEditOverlayController(scrollState = scrollState, scheduleId = state.config.id)
@@ -140,27 +99,19 @@ internal fun SinglePillWeekScheduleScreen(
     fun scheduleForWeek(week: Int) = weekCache.getOrPut(week) { scheduleDisplayWeek(state, week, today) }
     fun openOccurrence(course: CourseEntity, week: Int, bounds: Rect?) {
         val original = state.courses.firstOrNull { it.id == course.id } ?: course
-        val date = scheduleWeekStartDate(state.config, week, today).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(state.config, course.weekday))
-        val source = com.xiaomanjun.sleepdownschedule.domain.schedule.teachingDateForSchedule(state.config, date)
-        val sourceWeek = source?.let { com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate(state.config, it, today) } ?: week
-        onCourseClick(original, sourceWeek, bounds)
+        val date = scheduleWeekStartDate(state.config, week, today).plusDays(scheduleWeekdayOffset(state.config, course.weekday))
+        val source = teachingDateForSchedule(state.config, date)
+        val sourceWeek = source?.let { adjustedTeachingWeekForDate(state.config, it, today) } ?: week
+        hostCallbacks.onCourseClick(original, sourceWeek, bounds)
     }
     val currentOpenOccurrence = rememberUpdatedState<(CourseEntity, Int, Rect?) -> Unit>(::openOccurrence)
-    val (displayBaseline, weekBuckets) = scheduleForWeek(displayWeek)
+    val (displayBaseline, _) = scheduleForWeek(displayWeek)
     var weekJump by remember { mutableStateOf<AdjacentWeekJump?>(null) }
-    val visibleCourses = weekBuckets.visibleCourses
     val showingCurrentWeek = !today.isBefore(weekStart) && today.isBefore(weekStart.plusWeeks(1))
     val activePeriodIndex = if (showingCurrentWeek) todayTimeline.activePeriodIndex
         else currentTimelinePeriod(displayBaseline, now)?.periodIndex
     val hasAdjustmentBadges = remember(state.config.scheduleAdjustmentsJson) {
-        com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(state.config.scheduleAdjustmentsJson).isNotEmpty()
-    }
-    val supplementaryHeight = 0.dp
-    val weekdays = weekEditOverlay.request?.let { it.weekdays.ifEmpty { (1..it.weekdayCount).toList() } } ?: remember(weekBuckets, state.courses, state.config, displayWeek) {
-        weekPresentationWeekdays(weekBuckets, state.courses, state.config, displayWeek)
-    }
-    val periodIndexes = remember(displayBaseline) {
-        displayBaseline.map { it.periodIndex }
+        decodeScheduleAdjustments(state.config.scheduleAdjustmentsJson).isNotEmpty()
     }
     var programmaticPage by remember { mutableIntStateOf(-1) }
     val density = LocalDensity.current
@@ -168,50 +119,28 @@ internal fun SinglePillWeekScheduleScreen(
     fun gridForWeek(week: Int) = gridCache.getOrPut(week) {
         val (weekPeriods, buckets) = scheduleForWeek(week)
         val days = weekPresentationWeekdays(buckets, state.courses, state.config, week)
-        val intervals = buckets.visibleCourses.flatMap { com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments(it, weekPeriods) }
-            .map { it.start to it.end }
-        weekTimeSlotGrid(runCatching { com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedTimeSlotCourses(state.config.timeSlotCoursesJson, weekPeriods) }.getOrDefault(emptyList()),
+        val intervals = buckets.visibleCourses.flatMap { courseTimeSegments(it, weekPeriods) }.map { it.start to it.end }
+        weekTimeSlotGrid(
+            runCatching { resolvedTimeSlotCourses(state.config.timeSlotCoursesJson, weekPeriods) }.getOrDefault(emptyList()),
             weekPeriods.size, cardHeight.value, 40f * density.fontScale.coerceAtLeast(1f), days,
-            weekPeriods, intervals, week)
+            weekPeriods, intervals, week
+        )
     }
     val timeGrid = gridForWeek(displayWeek)
-    val screenWidth = adaptiveMetrics.contentWidth
-    val topSpacerHeight = adaptiveMetrics.weekTopSpacerHeight
-    val horizontalContentStartPadding = if (adaptiveMetrics.isLargeScreen) {
-        adaptiveMetrics.tabletContentMargin
-    } else {
-        0.dp
-    }
-    val horizontalContentEndPadding = if (adaptiveMetrics.isLargeScreen) {
-        adaptiveMetrics.tabletContentMargin
-    } else {
-        0.dp
-    }
+    val horizontalContentPadding = if (adaptiveMetrics.isLargeScreen) adaptiveMetrics.tabletContentMargin else 0.dp
     val weekGridEndPadding = when {
         adaptiveMetrics.isLargeScreen -> if (hasAdjustmentBadges) 4.dp else 0.dp
         boundless -> BoundlessWeekGridEndPadding
         else -> 8.dp
     }
-    val weekHeaderOuterHorizontalPadding = 4.dp
-    val weekHeaderLeadingSlotWidth =
-        (rowHeaderWidth - weekHeaderOuterHorizontalPadding).coerceAtLeast(0.dp)
-    val weekHeaderLabelsEndPadding =
-        (weekGridEndPadding - weekHeaderOuterHorizontalPadding).coerceAtLeast(0.dp)
-    // Boundless header geometry. Both values must stay in sync with their upstream sources:
-    // AppTopBar in ScheduleAppUi.kt is statusBarsPadding + 66dp, and the week header row keeps
-    // the same 46dp height as the normal-mode pill.
-    val boundlessAppTopBarHeight = 66.dp
-    val boundlessHeaderOffset =
-        adaptiveMetrics.safeTop + boundlessAppTopBarHeight + BoundlessWeekHeaderRowHeight
+    // Boundless header geometry stays in sync with AppTopBar (statusBarsPadding + 66dp) + 46dp header row.
+    val boundlessHeaderOffset = adaptiveMetrics.safeTop + 66.dp + BoundlessWeekHeaderRowHeight
     val pagerState = rememberPagerState(
         initialPage = (displayWeek - 1).coerceAtLeast(0),
         pageCount = { state.config.totalWeeks.coerceAtLeast(1) }
     )
     val latestDisplayWeek by rememberUpdatedState(displayWeek)
-    val latestReturnRequest by rememberUpdatedState(returnToCurrentWeekRequest)
-    val latestSwipeWeek by rememberUpdatedState(onSwipeWeek)
-    val latestWeekHeaderPreview by rememberUpdatedState(onWeekHeaderPreview)
-    val latestWeekJumpSettled by rememberUpdatedState(onWeekJumpSettled)
+    val latestSwipeWeek by rememberUpdatedState(hostCallbacks.onSwipeWeek)
     val weekTail = rememberWeekPageTailMotion(pagerState)
     val homeSwitching = LocalHomeTextContrastFrozen.current
     val weekHeaderPreview = remember(pagerState) {
@@ -220,84 +149,25 @@ internal fun SinglePillWeekScheduleScreen(
             if (programmaticPage < 0) pagerState.currentPage.coerceIn(0, pagerState.pageCount - 1) + 1 else null
         }
     }
-    LaunchedEffect(pagerState) {
-        try {
-            snapshotFlow { weekHeaderPreview.value }.collect { latestWeekHeaderPreview(it) }
-        } finally {
-            latestWeekHeaderPreview(null)
-        }
-    }
-    LaunchedEffect(pagerState, state.config.totalWeeks) {
-        // Publish user swipes only after settling. Programmatic changes already own displayWeek.
-        snapshotFlow {
-            if (!pagerState.isScrollInProgress && programmaticPage < 0) pagerState.settledPage else null
-        }.distinctUntilChanged().collect { page ->
-            if (page != null) {
-                val settledWeek = (page + 1).coerceIn(1, state.config.totalWeeks.coerceAtLeast(1))
-                if (settledWeek != latestDisplayWeek) latestSwipeWeek(settledWeek - latestDisplayWeek)
-            }
-        }
-    }
-    LaunchedEffect(pagerState, state.config.totalWeeks) {
-        // Finish the currently visible pair, then consume the newest request. Intermediate rapid
-        // clicks never become a queue of pages, and the settled observer cannot undo a pending jump.
-        var handledReturnRequest = latestReturnRequest
-        snapshotFlow { latestDisplayWeek to latestReturnRequest }.collect {
-            fun targetPage() = (latestDisplayWeek - 1).coerceIn(0, pagerState.pageCount - 1)
-            var moved = false
-            try {
-                while (pagerState.settledPage != targetPage() ||
-                    kotlin.math.abs(pagerState.currentPageOffsetFraction) > 0.00001f) {
-                    moved = true
-                    val target = targetPage()
-                    programmaticPage = target
-                    weekTail.leadFromTop()
-                    val source = pagerState.currentPage
-                    if (source != target) {
-                        val jump = AdjacentWeekJump(source, target)
-                        weekJump = jump
-                        // Relocate the SAME visible week beside the destination before moving.
-                        // requestScrollToPage bypasses key-based position retention for this rebase.
-                        pagerState.requestScrollToPage(jump.sourceSlot)
-                        weekTail.snapTo(jump.sourceSlot.toFloat())
-                        // The destination is adjacent but still outside the tail's visible range.
-                        // Mount and record its glass before the leading group starts moving.
-                        androidx.compose.runtime.withFrameNanos { }
-                        androidx.compose.runtime.withFrameNanos { }
-                    }
-                    pagerState.animateScrollToPage(
-                        target,
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 350f)
-                    )
-                    weekTail.awaitSettled()
-                    // The substituted source is now completely offscreen, including its tail.
-                    weekJump = null
-                }
-            } finally {
-                weekJump?.let { interrupted ->
-                    val visiblePage = interrupted.logicalPage(pagerState.currentPage)
-                        .coerceIn(0, pagerState.pageCount - 1)
-                    weekJump = null
-                    pagerState.requestScrollToPage(visiblePage)
-                    weekTail.snapTo(visiblePage.toFloat())
-                }
-                programmaticPage = -1
-            }
-            if (moved || handledReturnRequest != latestReturnRequest) {
-                handledReturnRequest = latestReturnRequest
-                // Let the substituted page leave composition and draw once before recording
-                // a new chrome/glass scene for the destination week.
-                androidx.compose.runtime.withFrameNanos { }
-                androidx.compose.runtime.withFrameNanos { }
-                latestWeekJumpSettled(pagerState.settledPage + 1)
-            }
-        }
-    }
-    val contentUnderTopBar by remember {
-        derivedStateOf { scrollState.value > 0 }
-    }
-    LaunchedEffect(contentUnderTopBar, onContentUnderTopBarChange) {
-        onContentUnderTopBarChange(contentUnderTopBar)
+    WeekSchedulePagerEffects(
+        pagerState = pagerState,
+        totalWeeks = state.config.totalWeeks,
+        displayWeek = displayWeek,
+        returnToCurrentWeekRequest = returnToCurrentWeekRequest,
+        weekTail = weekTail,
+        weekHeaderPreview = weekHeaderPreview,
+        programmaticPage = { programmaticPage },
+        onProgrammaticPageChange = { programmaticPage = it },
+        weekJump = { weekJump },
+        onWeekJumpChange = { weekJump = it },
+        onSwipeWeek = hostCallbacks.onSwipeWeek,
+        onWeekHeaderPreview = hostCallbacks.onWeekHeaderPreview,
+        onWeekJumpSettled = hostCallbacks.onWeekJumpSettled
+    )
+
+    val contentUnderTopBar by remember { derivedStateOf { scrollState.value > 0 } }
+    LaunchedEffect(contentUnderTopBar, hostCallbacks.onContentUnderTopBarChange) {
+        hostCallbacks.onContentUnderTopBarChange(contentUnderTopBar)
     }
     val overlayHostBounds = remember { mutableStateOf<Rect?>(null) }
     val stationaryCoursesBackdrop = rememberGlassLayerBackdrop(
@@ -309,96 +179,45 @@ internal fun SinglePillWeekScheduleScreen(
     val needsStationaryCoursesBackdrop = weekEditOverlay.request != null ||
         (weekEditMode && weekEditOverlay.landingRipple == null)
     stationaryCoursesBackdrop.graphicsLayer.compositingStrategy =
-        if (needsStationaryCoursesBackdrop) androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
-        else androidx.compose.ui.graphics.layer.CompositingStrategy.Auto
-    val floatingSamplingBase = floatingCourseBackdrop ?: backdrop
+        if (needsStationaryCoursesBackdrop) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    val floatingSamplingBase = backdrops.floatingCourseBackdrop ?: backdrops.backdrop
     val liftedCourseBackdrop = if (floatingSamplingBase != null) {
         rememberGlassCombinedBackdrop(floatingSamplingBase, stationaryCoursesBackdrop)
-    } else {
-        null
-    }
+    } else null
     val overlayScreenHeightPx = with(density) { adaptiveMetrics.screenHeight.toPx() }
     val overlayEdgePx = with(density) { if (adaptiveMetrics.isLargeScreen) 64.dp.toPx() else 88.dp.toPx() }
-    val latestState by rememberUpdatedState(state)
-    val latestWeekCourses by rememberUpdatedState<(Int) -> List<CourseEntity>>({ scheduleForWeek(it).buckets.visibleCourses })
-    val pageEdgePx = with(density) { 28.dp.toPx() }
-    val pageDragThresholdPx = with(density) { 12.dp.toPx() }
-    LaunchedEffect(weekEditOverlay, pagerState, pageEdgePx) {
-        snapshotFlow {
-            val request = weekEditOverlay.request
-            if (request == null || !weekEditOverlay.gestureActive || !weekEditOverlay.rootOwnsMoveGesture ||
-                request.mode != WeekEditOverlayMode.Move ||
-                abs(weekEditOverlay.offsetX) + abs(weekEditOverlay.offsetY) < pageDragThresholdPx) 0
-            else {
-                val left = request.sourceBounds.left - request.columnFor(request.dayIndex) * request.gridColumnWidthPx
-                weekDragEdgeDirection(weekEditOverlay.pointerPosition.x, left,
-                    left + request.weekdayCount * request.gridColumnWidthPx, pageEdgePx,
-                    request.destinationWeek, latestState.config.totalWeeks)
-            }
-        }.distinctUntilChanged().collectLatest { direction ->
-            if (direction == 0) return@collectLatest
-            var dwell = 450L
-            while (true) {
-                delay(dwell)
-                val request = weekEditOverlay.request ?: break
-                if (!weekEditOverlay.gestureActive) break
-                if (pagerState.isScrollInProgress || programmaticPage >= 0) continue
-                val target = (request.destinationWeek + direction).coerceIn(1, latestState.config.totalWeeks)
-                if (target == request.destinationWeek) break
-                weekEditOverlay.moveToWeek(target, latestWeekCourses(target))
-                latestSwipeWeek(target - latestDisplayWeek)
-                dwell = 650L
-            }
-        }
-    }
+    val dragPaddingPx = with(density) { 4.dp.toPx() }
+
     // Keep the edit chrome's shadows and exit scale outside the pager's cross-axis clip.
     var retainEditControlOverflow by remember { mutableStateOf(weekEditMode) }
-    LaunchedEffect(weekEditMode) {
-        if (weekEditMode) {
-            retainEditControlOverflow = true
-        } else {
-            delay(150)
-            retainEditControlOverflow = false
-        }
-    }
+    WeekScheduleEditEffects(
+        state = state,
+        displayWeek = displayWeek,
+        weekEditMode = weekEditMode,
+        weekEditOverlay = weekEditOverlay,
+        pagerState = pagerState,
+        scrollState = scrollState,
+        weekAddition = weekAddition,
+        programmaticPage = { programmaticPage },
+        coursesForWeek = { scheduleForWeek(it).buckets.visibleCourses },
+        onSwipeWeek = hostCallbacks.onSwipeWeek,
+        onRetainEditOverflowChange = { retainEditControlOverflow = it }
+    )
+
     // Include the glass shadow and entrance overshoot, with extra room below the last row.
     // Adjustment badges sit on the lower corner. Keep bottom overflow stable across weeks
     // without adding badge space above the first row.
-    val courseTopOverflow = when {
-        retainEditControlOverflow -> 24.dp
-        else -> 0.dp
-    }
+    val courseTopOverflow = if (retainEditControlOverflow) 24.dp else 0.dp
     val editControlBottomOverflow = when {
         retainEditControlOverflow -> 40.dp
         hasAdjustmentBadges -> 24.dp
         else -> 0.dp
     }
-    LaunchedEffect(weekEditOverlay, weekEditMode) {
-        if (!weekEditMode) weekEditOverlay.clear()
-    }
-    val handoff = weekEditOverlay.handoff
-    LaunchedEffect(state.courses, displayWeek, handoff) {
-        if (handoff != null && weekEditCommitTargetPresent(state.courses, handoff.key, handoff.week)) {
-            // The target card reports its measured bounds through onGloballyPositioned. Waiting for
-            // an unconditional extra frame here made the floating card settle, then visibly hover
-            // while Room/Flow completed the handoff. Mark commit readiness immediately and let the
-            // measured-target gate decide the exact ownership frame.
-            weekEditOverlay.completeCommitHandoff(handoff)
-        }
-    }
-
     val pageTextFrozen = remember(homeSwitching, weekTail, scrollState) {
         derivedStateOf { homeSwitching.value || scrollState.isScrollInProgress || weekTail.moving }
     }
-    TrackHomeWallpaperTextMotion {
-        scrollState.isScrollInProgress || weekTail.moving
-    }
-    LaunchedEffect(weekAddition, scrollState, pagerState, weekEditMode) {
-        if (weekAddition == null) return@LaunchedEffect
-        if (weekEditMode) weekAddition.clear()
-        else snapshotFlow { scrollState.isScrollInProgress || pagerState.isScrollInProgress }
-            .collect { if (it) weekAddition.clear() }
-    }
+    TrackHomeWallpaperTextMotion { scrollState.isScrollInProgress || weekTail.moving }
+
     CompositionLocalProvider(
         LocalWeekTimeSlotGrid provides timeGrid,
         LocalWeekEditMotionState provides weekEditOverlay,
@@ -406,354 +225,219 @@ internal fun SinglePillWeekScheduleScreen(
         LocalHomeTextContrastFrozen provides pageTextFrozen,
         LocalCourseTextMotionFrozen provides pageTextFrozen
     ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { clip = false }
-            .weekTailTouchAnchor(weekTail)
-            .weekMoveGestureHost(weekEditOverlay,
-                onDrag = { weekEditOverlay.drag(it, overlayScreenHeightPx, overlayEdgePx, with(density) { 4.dp.toPx() }) },
-                onFinish = { velocity ->
-                    val request = weekEditOverlay.request
-                    val saved = weekEditOverlay.finishMove(velocity,
-                        canMoveToWeekday = { day ->
-                            com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(state.config,
-                                scheduleWeekStartDate(state.config, request?.destinationWeek ?: displayWeek)
-                                    .plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(state.config, day))) == null
-                        }, onUpdateCourseSingleWeek = onUpdateCourseSingleWeek)
-                    if (!saved && request != null && request.destinationWeek != request.editWeek) {
-                        latestSwipeWeek(request.editWeek - latestDisplayWeek)
-                    }
-                },
-                onCancel = {
-                    val source = weekEditOverlay.request?.editWeek
-                    weekEditOverlay.cancelGesture()
-                    if (source != null && source != latestDisplayWeek) latestSwipeWeek(source - latestDisplayWeek)
-                })
-            .onGloballyPositioned { overlayHostBounds.value = it.boundsInRoot() }
-    ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .homeSidebarOverflowViewport()
-            .pageVerticalScroll(
-                state = scrollState,
-                enabled = !(weekEditOverlay.gestureActive && weekEditOverlay.request?.mode == WeekEditOverlayMode.Resize)
-            )
-    ) {
-        Column(
-            modifier = Modifier.padding(
-                start = horizontalContentStartPadding + LocalHomePagerStartOverflow.current,
-                end = horizontalContentEndPadding
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { clip = false }
+                .weekTailTouchAnchor(weekTail)
+                .weekScheduleMoveGestureHost(
+                    weekEditOverlay = weekEditOverlay,
+                    config = state.config,
+                    displayWeek = displayWeek,
+                    latestDisplayWeek = { latestDisplayWeek },
+                    latestSwipeWeek = { latestSwipeWeek(it) },
+                    overlayScreenHeightPx = overlayScreenHeightPx,
+                    overlayEdgePx = overlayEdgePx,
+                    dragPaddingPx = dragPaddingPx,
+                    onUpdateCourseSingleWeek = editCallbacks.onUpdateCourseSingleWeek
+                )
+                .onGloballyPositioned { overlayHostBounds.value = it.boundsInRoot() }
         ) {
-            if (boundless) {
-                // Courses start right below the fixed header and travel behind it (and the app
-                // bar) when the user scrolls up.
-                Spacer(Modifier.height(boundlessHeaderOffset))
-            } else {
-                Spacer(Modifier.height(topSpacerHeight))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .homeSwitchGroup(0f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .homeSidebarOverflowViewport()
+                    .pageVerticalScroll(
+                        state = scrollState,
+                        enabled = !(weekEditOverlay.gestureActive && weekEditOverlay.request?.mode == WeekEditOverlayMode.Resize)
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.padding(
+                        start = horizontalContentPadding + LocalHomePagerStartOverflow.current,
+                        end = horizontalContentPadding
+                    )
                 ) {
-                    WeekSwitchButton(-1, state.config, headerBackdrop, enabled = displayWeek > 1) { onSwipeWeek(-1) }
-                    WeekHeaderCrossfade(
-                        target = scheduleWeekStartDate(state.config, weekHeaderPreview.value ?: displayWeek, today),
-                        modifier = Modifier.padding(horizontal = 10.dp)
-                    ) { start ->
-                        val end = start.plusDays(6)
-                        HomeReadableText(
-                            text = "${start.monthValue}/${start.dayOfMonth}–${end.monthValue}/${end.dayOfMonth}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            color = textColor
+                    if (boundless) {
+                        // Courses start right below the fixed header and travel behind it (and the app
+                        // bar) when the user scrolls up.
+                        Spacer(Modifier.height(boundlessHeaderOffset))
+                    } else {
+                        WeekScheduleHeaderBar(
+                            config = state.config,
+                            courses = state.courses,
+                            displayWeek = displayWeek,
+                            previewWeek = weekHeaderPreview.value,
+                            today = today,
+                            topSpacerHeight = adaptiveMetrics.weekTopSpacerHeight,
+                            rowHeaderWidth = rowHeaderWidth,
+                            weekGridEndPadding = weekGridEndPadding,
+                            textColor = textColor,
+                            headerBackdrop = backdrops.headerBackdrop,
+                            onSwipeWeek = hostCallbacks.onSwipeWeek
                         )
                     }
-                    WeekSwitchButton(1, state.config, headerBackdrop, enabled = displayWeek < state.config.totalWeeks) { onSwipeWeek(1) }
-                }
-            }
-
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (!boundless) {
                     Box(
                         modifier = Modifier
-                            .height(46.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = weekHeaderOuterHorizontalPadding, vertical = 4.dp)
-                            .homeSwitchGroup(0f),
-                        contentAlignment = Alignment.Center
+                            .height(timeGrid.totalHeight.dp + editControlBottomOverflow)
+                            .then(if (retainEditControlOverflow || hasAdjustmentBadges) Modifier else Modifier.homeSidebarOverflowClip())
                     ) {
-                        WeekHeaderPill(headerBackdrop, state.config, selected = false) {
-                            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier.width(weekHeaderLeadingSlotWidth).fillMaxHeight(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "节次",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = textColor,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                                WeekdayHeaderLabels(
-                                    displayWeek = weekHeaderPreview.value ?: displayWeek,
-                                    courses = state.courses,
-                                    config = state.config,
-                                    today = today,
-                                    textColor = textColor,
-                                    endPadding = weekHeaderLabelsEndPadding,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(timeGrid.totalHeight.dp + supplementaryHeight + editControlBottomOverflow)
-                        .then(if (retainEditControlOverflow || hasAdjustmentBadges) Modifier else Modifier.homeSidebarOverflowClip())
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(rowHeaderWidth)
-                            .fillMaxHeight()
-                            .zIndex(2f)
-                    ) {
-                        // When the row is too short to render the full period-number plus
-                        // two-time-line stack without clipping, keep only the period number.
-                        val showTimeColumn =
-                            cardHeight.value >= minimumWeekTimelineRowHeightDp(density.fontScale)
-                        displayBaseline.forEachIndexed { rowIndex, period ->
-                            if (rowIndex in timeGrid.collapsedRows) return@forEachIndexed
-                            val displayedPeriod = if (showingCurrentWeek) todayTimeline.periods.firstOrNull { it.periodIndex == period.periodIndex } ?: period else period
-                            Box(
-                                modifier = Modifier
-                                    .offset(y = timeGrid.rowTops[rowIndex].dp)
-                                    .height(cardHeight)
-                                    .fillMaxWidth()
-                                    .homeSwitchGroup(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    val isCurrent = activePeriodIndex == period.periodIndex
-                                    val isSpecialCurrent = showingCurrentWeek && isCurrent && todayTimeline.exceptionalActivePeriod
-                                    Box(
-                                        modifier = if (isCurrent) Modifier
-                                            .background(
-                                                ComposeColor(if (isSpecialCurrent) 0xFFFFC247 else 0xFF0A84FF),
-                                                RoundedRectangle(5.dp)
-                                            )
-                                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                                        else Modifier,
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isCurrent) {
-                                            Text(
-                                                period.periodIndex.toString(),
-                                                fontSize = 13.sp,
-                                                lineHeight = 15.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                textAlign = TextAlign.Center,
-                                                color = ComposeColor.White
-                                            )
-                                        } else {
-                                            HomeReadableText(
-                                                period.periodIndex.toString(),
-                                                fontSize = 13.sp,
-                                                lineHeight = 15.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                textAlign = TextAlign.Center,
-                                                color = textColor
-                                            )
-                                        }
-                                    }
-                                    if (showTimeColumn) {
-                                        HomeReadableText(
-                                            displayedPeriod.startTime,
-                                            fontSize = 10.sp,
-                                            lineHeight = 11.sp,
-                                            fontWeight = FontWeight.Normal,
-                                            textAlign = TextAlign.Center,
-                                            color = textColor.copy(alpha = 0.86f)
-                                        )
-                                        HomeReadableText(
-                                            displayedPeriod.endTime,
-                                            fontSize = 10.sp,
-                                            lineHeight = 11.sp,
-                                            fontWeight = FontWeight.Normal,
-                                            textAlign = TextAlign.Center,
-                                            color = textColor.copy(alpha = 0.86f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (showTimeColumn) timeGrid.clockBands.forEach { band ->
-                            Column(Modifier.offset(y = band.top.dp).height(band.height.dp).fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                HomeReadableText(band.start.toString(), fontSize = 9.sp, lineHeight = 11.sp, color = textColor)
-                                HomeReadableText(band.end.toString(), fontSize = 9.sp, lineHeight = 11.sp, color = textColor.copy(alpha = 0.86f))
-                            }
-                        }
-                        timeGrid.bands.filter { !it.inGrid }.forEach { band ->
-                            Column(Modifier.offset(y = band.top.dp).height(band.height.dp).fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                HomeReadableText(band.slot.startTime, fontSize = 10.sp, lineHeight = 12.sp, color = textColor)
-                                HomeReadableText(band.slot.endTime, fontSize = 10.sp, lineHeight = 12.sp, color = textColor.copy(alpha = 0.86f))
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (needsStationaryCoursesBackdrop) {
-                                    // Keep this display list independent of the moving sibling.
-                                    // Scroll, a week change or any changed card still redraws it.
-                                    Modifier.graphicsLayer().glassBackdropProducer(stationaryCoursesBackdrop)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                    ) {
-                        val pagerZeroOffset = remember { Animatable(0f) }
-                        HorizontalPager(
-                            state = pagerState,
-                            contentPadding = PaddingValues(start = LocalHomePagerStartOverflow.current),
+                        WeekPeriodTimeRail(
+                            rowHeaderWidth = rowHeaderWidth,
+                            cardHeight = cardHeight,
+                            displayBaseline = displayBaseline,
+                            timeGrid = timeGrid,
+                            showingCurrentWeek = showingCurrentWeek,
+                            todayTimeline = todayTimeline,
+                            activePeriodIndex = activePeriodIndex,
+                            textColor = textColor
+                        )
+                        Box(
                             modifier = Modifier
-                                .offset(y = -courseTopOverflow)
-                                .fillMaxWidth()
-                                .homeSidebarOverflowViewport()
-                                // The parent reserves the bottom gutter. Allow the pager's extra
-                                // top gutter to extend above it without compressing the last row.
-                                .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                                .height(timeGrid.totalHeight.dp + supplementaryHeight + courseTopOverflow + editControlBottomOverflow),
-                            userScrollEnabled = !weekEditOwnsPager && programmaticPage < 0,
-                            // Keep the pager topology stable while a home overlay opens/closes.
-                            // Disposing the adjacent week at the exact frame Personalization
-                            // starts, then rebuilding it on close, competes with the full-screen
-                            // glass/background layers and is visible as a week-only hitch.
-                            beyondViewportPageCount = 1,
-                            key = { weekJump?.logicalPage(it) ?: it }
-                        ) { page ->
-                            val pageWeek = (weekJump?.logicalPage(page) ?: page) + 1
-                            val (pagePeriods, pageBuckets) = scheduleForWeek(pageWeek)
-                            val pageCourses = pageBuckets.visibleCourses
-                            val pageWeekdays = weekEditOverlay.request?.let { it.weekdays.ifEmpty { (1..it.weekdayCount).toList() } } ?: remember(pageBuckets, state.courses, state.config, pageWeek) {
-                                weekPresentationWeekdays(pageBuckets, state.courses, state.config, pageWeek)
+                                .fillMaxSize()
+                                .then(
+                                    if (needsStationaryCoursesBackdrop) {
+                                        // Keep this display list independent of the moving sibling.
+                                        // Scroll, a week change or any changed card still redraws it.
+                                        Modifier.graphicsLayer().glassBackdropProducer(stationaryCoursesBackdrop)
+                                    } else Modifier
+                                )
+                        ) {
+                            val pagerZeroOffset = remember { Animatable(0f) }
+                            val pagerMotion = remember(pagerZeroOffset) {
+                                WeekLayerMotion(direction = 0, outgoing = false, layerOffset = pagerZeroOffset)
                             }
-                            val isActivePage = programmaticPage < 0 && pageWeek == displayWeek && pagerState.settledPage == page
-                            val openPageOccurrence = remember(pageWeek) {
-                                { course: CourseEntity, bounds: Rect? ->
-                                    currentOpenOccurrence.value(course, pageWeek, bounds)
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(start = LocalHomePagerStartOverflow.current),
+                                modifier = Modifier
+                                    .offset(y = -courseTopOverflow)
+                                    .fillMaxWidth()
+                                    .homeSidebarOverflowViewport()
+                                    // The parent reserves the bottom gutter. Allow the pager's extra
+                                    // top gutter to extend above it without compressing the last row.
+                                    .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                                    .height(timeGrid.totalHeight.dp + courseTopOverflow + editControlBottomOverflow),
+                                userScrollEnabled = !weekEditOwnsPager && programmaticPage < 0,
+                                // Keep the pager topology stable while a home overlay opens/closes.
+                                beyondViewportPageCount = 1,
+                                key = { weekJump?.logicalPage(it) ?: it }
+                            ) { page ->
+                                val pageWeek = (weekJump?.logicalPage(page) ?: page) + 1
+                                val (pagePeriods, pageBuckets) = scheduleForWeek(pageWeek)
+                                val pageCourses = pageBuckets.visibleCourses
+                                val pageWeekdays = weekEditOverlay.request?.let { it.weekdays.ifEmpty { (1..it.weekdayCount).toList() } }
+                                    ?: remember(pageBuckets, state.courses, state.config, pageWeek) {
+                                        weekPresentationWeekdays(pageBuckets, state.courses, state.config, pageWeek)
+                                    }
+                                val isActivePage = programmaticPage < 0 && pageWeek == displayWeek && pagerState.settledPage == page
+                                val openPageOccurrence = remember(pageWeek) {
+                                    { course: CourseEntity, bounds: Rect? ->
+                                        currentOpenOccurrence.value(course, pageWeek, bounds)
+                                    }
                                 }
-                            }
-                            val pageCardCount = remember(pageWeek) { mutableIntStateOf(0) }
-                            WeekPageSamplingScope(weekTail, page, homeSwitching, weekJump) {
-                            CompositionLocalProvider(LocalWeekTimeSlotGrid provides gridForWeek(pageWeek)) {
-                            WeekCourseColumnsLayer(
-                                modifier = Modifier.padding(
-                                    start = rowHeaderWidth,
-                                    top = courseTopOverflow,
-                                    bottom = editControlBottomOverflow,
-                                    end = weekGridEndPadding
-                                ),
-                                courses = pageCourses,
-                                referenceCourses = state.courses,
-                                onRenderedCardCountChanged = { count ->
-                                    pageCardCount.intValue = count
-                                    if (pageWeek == displayWeek) onRenderedCardCountChanged(count)
-                                },
-                                weekdays = pageWeekdays,
-                                periods = pagePeriods,
-                                railClockDay = today.dayOfWeek.value.takeIf { pageWeek == todayWeek },
-                                railClockPeriods = todayTimeline.periods.takeIf {
-                                    pageWeek == todayWeek && todayTimeline.exceptionalActivePeriod
-                                }.orEmpty(),
-                                railClockCourseId = todayTimeline.activeCourseId,
-                                cardHeight = cardHeight,
-                                cardColor = cardColor,
-                                backdrop = backdrop,
-                                config = state.config,
-                                weekMotionDirection = 0,
-                                outgoing = false,
-                                layerOffset = pagerZeroOffset,
-                                editMode = weekEditMode && isActivePage,
-                                editWeek = pageWeek,
-                                allWeekCourses = pageCourses,
-                                editScrollState = scrollState,
-                                onEnterEditMode = onEnterWeekEditMode,
-                                onUpdateSingleWeekCourse = { original, edited ->
-                                    onUpdateCourseSingleWeek(original, edited, pageWeek)
-                                },
-                                conflictFocusCourseId = conflictFocusCourseId,
-                                conflictFocusCourseKey = conflictFocusCourseKey,
-                                onResolveCourseConflict = { original, moved ->
-                                    onResolveCourseConflict(original, moved, pageWeek)
-                                },
-                                onDeleteSingleWeekCourse = { course ->
-                                    onDeleteCourseSingleWeek(course, pageWeek)
-                                },
-                                activeOverlayCourseId = weekEditOverlay.request?.takeIf { it.editWeek == pageWeek }?.course?.id,
-                                activeOverlayTargetKey = weekEditOverlay.committedTargetKey,
-                                activeOverlayTargetWeek = weekEditOverlay.committedTargetWeek,
-                                onStartWeekEditOverlay = weekEditOverlay::start,
-                                onDragWeekEditOverlay = { delta ->
-                                    weekEditOverlay.drag(delta, overlayScreenHeightPx, overlayEdgePx, with(density) { 4.dp.toPx() })
-                                },
-                                onFinishMoveOverlay = { velocity ->
-                                    weekEditOverlay.finishMove(
-                                        velocity = velocity,
-                                        canMoveToWeekday = { day ->
-                                            com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(state.config,
-                                                scheduleWeekStartDate(state.config, pageWeek).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(state.config, day))) == null
-                                        },
-                                        onUpdateCourseSingleWeek = onUpdateCourseSingleWeek
-                                    )
-                                },
-                                onFinishResizeOverlay = { velocity ->
-                                    weekEditOverlay.finishResize(
-                                        velocity = velocity,
-                                        resizePaddingPx = with(density) { 4.dp.toPx() },
-                                        onUpdateCourseSingleWeek = onUpdateCourseSingleWeek
-                                    )
-                                },
-                                onCancelWeekEditOverlay = weekEditOverlay::cancelGesture,
-                                canSelectAddSlot = isActivePage && !weekEditMode &&
-                                    !pagerState.isScrollInProgress && !scrollState.isScrollInProgress,
-                                onBlankLongPress = onBlankLongPress,
-                                onCourseClick = openPageOccurrence
-                            )
-                            }
+                                val pageCardCount = remember(pageWeek) { mutableIntStateOf(0) }
+                                WeekPageSamplingScope(weekTail, page, homeSwitching, weekJump) {
+                                    CompositionLocalProvider(LocalWeekTimeSlotGrid provides gridForWeek(pageWeek)) {
+                                        WeekCourseColumnsLayer(
+                                            modifier = Modifier.padding(
+                                                start = rowHeaderWidth,
+                                                top = courseTopOverflow,
+                                                bottom = editControlBottomOverflow,
+                                                end = weekGridEndPadding
+                                            ),
+                                            courses = pageCourses,
+                                            referenceCourses = state.courses,
+                                            weekdays = pageWeekdays,
+                                            periods = pagePeriods,
+                                            cardHeight = cardHeight,
+                                            cardColor = cardColor,
+                                            backdrop = backdrops.backdrop,
+                                            config = state.config,
+                                            motion = pagerMotion,
+                                            editState = WeekGridEditState(
+                                                editMode = weekEditMode && isActivePage,
+                                                editWeek = pageWeek,
+                                                allWeekCourses = pageCourses,
+                                                conflictFocusCourseId = editCallbacks.conflictFocusCourseId,
+                                                conflictFocusCourseKey = editCallbacks.conflictFocusCourseKey,
+                                                activeOverlayCourseId = weekEditOverlay.request?.takeIf { it.editWeek == pageWeek }?.course?.id,
+                                                activeOverlayTargetKey = weekEditOverlay.committedTargetKey,
+                                                activeOverlayTargetWeek = weekEditOverlay.committedTargetWeek,
+                                                canSelectAddSlot = isActivePage && !weekEditMode &&
+                                                    !pagerState.isScrollInProgress && !scrollState.isScrollInProgress
+                                            ),
+                                            editActions = WeekGridEditActions(
+                                                onEnterEditMode = editCallbacks.onEnterWeekEditMode,
+                                                onUpdateSingleWeekCourse = { original, edited ->
+                                                    editCallbacks.onUpdateCourseSingleWeek(original, edited, pageWeek)
+                                                },
+                                                onResolveCourseConflict = { original, moved ->
+                                                    editCallbacks.onResolveCourseConflict(original, moved, pageWeek)
+                                                },
+                                                onDeleteSingleWeekCourse = { course ->
+                                                    editCallbacks.onDeleteCourseSingleWeek(course, pageWeek)
+                                                },
+                                                onStartWeekEditOverlay = weekEditOverlay::start,
+                                                onDragWeekEditOverlay = { delta ->
+                                                    weekEditOverlay.drag(delta, overlayScreenHeightPx, overlayEdgePx, dragPaddingPx)
+                                                },
+                                                onFinishMoveOverlay = { velocity ->
+                                                    weekEditOverlay.finishMove(
+                                                        velocity = velocity,
+                                                        canMoveToWeekday = { day ->
+                                                            scheduleAdjustmentForDate(
+                                                                state.config,
+                                                                scheduleWeekStartDate(state.config, pageWeek)
+                                                                    .plusDays(scheduleWeekdayOffset(state.config, day))
+                                                            ) == null
+                                                        },
+                                                        onUpdateCourseSingleWeek = editCallbacks.onUpdateCourseSingleWeek
+                                                    )
+                                                },
+                                                onFinishResizeOverlay = { velocity ->
+                                                    weekEditOverlay.finishResize(
+                                                        velocity = velocity,
+                                                        resizePaddingPx = dragPaddingPx,
+                                                        onUpdateCourseSingleWeek = editCallbacks.onUpdateCourseSingleWeek
+                                                    )
+                                                },
+                                                onCancelWeekEditOverlay = weekEditOverlay::cancelGesture,
+                                                onBlankLongPress = hostCallbacks.onBlankLongPress,
+                                                onCourseClick = openPageOccurrence
+                                            ),
+                                            editScrollState = scrollState,
+                                            railClock = WeekRailClockSpec(
+                                                day = today.dayOfWeek.value.takeIf { pageWeek == todayWeek },
+                                                periods = todayTimeline.periods.takeIf {
+                                                    pageWeek == todayWeek && todayTimeline.exceptionalActivePeriod
+                                                }.orEmpty(),
+                                                courseId = todayTimeline.activeCourseId
+                                            ),
+                                            onRenderedCardCountChanged = { count ->
+                                                pageCardCount.intValue = count
+                                                if (pageWeek == displayWeek) hostCallbacks.onRenderedCardCountChanged(count)
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
+                    Spacer(
+                        Modifier.height(
+                            (if (adaptiveMetrics.usesSidebar) 24.dp else WeekDockScrollPadding) + adaptiveMetrics.safeBottom
+                        )
+                    )
                 }
             }
-            Spacer(Modifier.height(
-                (if (adaptiveMetrics.usesSidebar) 24.dp else WeekDockScrollPadding) + adaptiveMetrics.safeBottom
-            ))
+            WeekEditOverlayHost(
+                motion = weekEditOverlay,
+                hostBounds = overlayHostBounds,
+                backdrop = liftedCourseBackdrop ?: floatingSamplingBase,
+                config = state.config
+            )
         }
-    }
-        WeekEditOverlayHost(
-            motion = weekEditOverlay,
-            hostBounds = overlayHostBounds,
-            backdrop = liftedCourseBackdrop ?: floatingSamplingBase,
-            config = state.config
-        )
-    }
     }
 }

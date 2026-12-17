@@ -75,11 +75,23 @@ class CourseShortcutMaterialTest {
                     LocalHomeMaterialControls provides controls) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.offset(40.dp, 160.dp).size(90.dp, 120.dp)) {
-                            WeekCourseBlock(course, listOf(PeriodEntity(1, "08:00", "08:45")),
-                                height = 120.dp, topInGrid = 2.dp, cardColor = Color.Blue, backdrop = null,
+                            WeekCourseBlock(
+                                course = course,
+                                periods = listOf(PeriodEntity(1, "08:00", "08:45")),
+                                geometry = com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseCardGeometry(
+                                    height = 120.dp,
+                                    topInGrid = 2.dp,
+                                    shortcutPivotX = 1f,
+                                    gridColumnWidth = 90.dp
+                                ),
+                                cardColor = Color.Blue,
+                                backdrop = null,
+                                config = config,
                                 editActivation = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
-                                config = config, shortcutPivotX = 1f, gridColumnWidth = 90.dp,
-                                onCourseClick = { _, _ -> })
+                                editActions = com.xiaomanjun.sleepdownschedule.feature.home.week.WeekGridEditActions(
+                                    onCourseClick = { _, _ -> }
+                                )
+                            )
                         }
                         CompositionLocalProvider(LocalShortcutFixtureOwner provides "lifted") {
                             CourseShortcutOverlay(controller, config, null, null,
