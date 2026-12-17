@@ -228,13 +228,6 @@ class ScheduleRepository(database: AppDatabase) {
     suspend fun saveGlobalSettingsPatch(patch: GlobalSettingsPatch) =
         settings.saveGlobalSettingsPatch(patch)
 
-    suspend fun saveGlobalSettingsPatches(
-        generalSettings: ScheduleConfigEntity?,
-        notificationSettings: ScheduleConfigEntity?,
-        homeChromeBlurScale: Float? = null
-    ) =
-        settings.saveGlobalSettingsPatches(generalSettings, notificationSettings, homeChromeBlurScale)
-
     suspend fun createSchedule(name: String, publicSchemeId: Long? = null): Int =
         profiles.createSchedule(name, publicSchemeId)
 

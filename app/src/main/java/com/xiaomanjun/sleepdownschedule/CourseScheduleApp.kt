@@ -267,23 +267,6 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         WidgetAppearanceRepository(this, database)
     }
 
-    /**
-     * Persists the newest non-structural settings snapshot in process scope. This survives a
-     * predictive-back Activity teardown and coalesces rapid slider/toggle changes without letting
-     * an older database write overtake a newer one.
-     */
-    internal fun enqueueGeneralSettingsSave(config: ScheduleConfigEntity) {
-        globalSettingsSaver.enqueueGeneral(config)
-    }
-
-    internal fun enqueueNotificationSettingsSave(config: ScheduleConfigEntity) {
-        globalSettingsSaver.enqueueNotification(config)
-    }
-
-    internal fun enqueueHomeChromeBlurScaleSave(value: Float) {
-        globalSettingsSaver.enqueueHomeChromeBlurScale(value)
-    }
-
     private companion object {
         const val TRANSIENT_CACHE_MAX_AGE_MILLIS = 24L * 60L * 60L * 1_000L
     }

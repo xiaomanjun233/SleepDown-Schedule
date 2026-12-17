@@ -19,15 +19,12 @@ internal class ScheduleActions(
     private val onMessage: (String) -> Unit = {}
 ) {
     fun createSchedule(name: String = "新课表", activate: Boolean = true, onCreated: ((Int) -> Unit)? = null) = scope.launch {
-        val scheduleId = repository.createSchedule(name)
-        if (activate) repository.activateSchedule(scheduleId)
-        requestRefresh()
+        val scheduleId = createScheduleProfile(name, activate)
         onCreated?.invoke(scheduleId)
     }
 
     fun activateSchedule(scheduleId: Int, finish: (() -> Unit)? = null) = scope.launch {
-        repository.activateSchedule(scheduleId)
-        requestRefresh()
+        activateScheduleProfile(scheduleId)
         finish?.invoke()
     }
 
@@ -36,7 +33,36 @@ internal class ScheduleActions(
     }
 
     fun deleteSchedule(scheduleId: Int) = scope.launch {
+        deleteScheduleProfile(scheduleId)
+    }
+
+    internal suspend fun createScheduleProfile(
+        name: String,
+        activate: Boolean,
+        verify: suspend (Int) -> Unit = {},
+    ): Int {
+        val scheduleId = repository.createSchedule(name)
+        if (activate) repository.activateSchedule(scheduleId)
+        verify(scheduleId)
+        requestRefresh()
+        return scheduleId
+    }
+
+    internal suspend fun activateScheduleProfile(
+        scheduleId: Int,
+        verify: suspend () -> Unit = {},
+    ) {
+        repository.activateSchedule(scheduleId)
+        verify()
+        requestRefresh()
+    }
+
+    internal suspend fun deleteScheduleProfile(
+        scheduleId: Int,
+        verify: suspend () -> Unit = {},
+    ) {
         repository.deleteSchedule(scheduleId)
+        verify()
         withContext(Dispatchers.IO) {
             cleanupUnreferencedScheduleWallpapers(context, repository.referencedWallpaperUris())
         }

@@ -11,9 +11,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeTimeSlotCourses
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedTimeSlotCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withChangesFrom
-import com.xiaomanjun.sleepdownschedule.domain.schedule.withGeneralSettingsFrom
-import com.xiaomanjun.sleepdownschedule.domain.schedule.withHomeChromeBlurScale
-import com.xiaomanjun.sleepdownschedule.domain.schedule.withNotificationSettingsFrom
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withPersonalizationFrom
 import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
@@ -120,27 +117,6 @@ internal class ScheduleSettingsTransactions(
     suspend fun saveGlobalSettingsPatch(patch: GlobalSettingsPatch) {
         require(!patch.isEmpty) { "至少需要一个 global settings 字段变更" }
         saveGlobalSettingsWith { base -> base.applying(patch) }
-    }
-
-    suspend fun saveGlobalSettingsPatches(
-        generalSettings: ScheduleConfigEntity?,
-        notificationSettings: ScheduleConfigEntity?,
-        homeChromeBlurScale: Float? = null
-    ) {
-        require(
-            generalSettings != null ||
-                notificationSettings != null ||
-                homeChromeBlurScale != null
-        ) {
-            "至少需要一组 global settings patch"
-        }
-        saveGlobalSettingsWith { base ->
-            var merged = base
-            generalSettings?.let { merged = merged.withGeneralSettingsFrom(it) }
-            notificationSettings?.let { merged = merged.withNotificationSettingsFrom(it) }
-            homeChromeBlurScale?.let { merged = merged.withHomeChromeBlurScale(it) }
-            merged
-        }
     }
 
     private suspend fun saveGlobalSettingsWith(

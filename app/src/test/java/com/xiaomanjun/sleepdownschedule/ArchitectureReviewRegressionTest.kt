@@ -52,7 +52,7 @@ class ArchitectureReviewRegressionTest {
             val repo = ScheduleRepository(db)
             repo.ensureDefaults()
             val start = repo.snapshot().config.copy(notificationsEnabled = true, notificationLeadMinutes = 10)
-            repo.saveGlobalSettingsPatches(null, start)
+            repo.saveGlobalSettingsPatch(GlobalSettingsPatch.fromNotification(start))
             val failing = AtomicBoolean(true)
             val retriesDone = CompletableDeferred<Unit>()
             val saver = GlobalSettingsSaveCoordinator(

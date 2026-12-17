@@ -11,9 +11,9 @@ import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleRepository
-import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentScheduleActions
+import com.xiaomanjun.sleepdownschedule.feature.agent.AgentScheduleProfileOps
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentSettingPlanExecutor
 import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleImportActions
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreviewActions
@@ -55,10 +55,6 @@ class ScheduleViewModel(
         SharingStarted.WhileSubscribed(5000),
         AppState()
     )
-    val themeConfig: StateFlow<ScheduleConfigEntity> = state
-        .map { it.config }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), defaultConfig())
     val themeSlice: StateFlow<AppThemeSlice> = state
         .map { it.config.toThemeSlice() }
         .distinctUntilChanged()
@@ -85,8 +81,24 @@ class ScheduleViewModel(
         onMessage = { mutableSnackbar.value = it },
     )
     private val agentScheduleActions = AgentScheduleActions(
-        context = app,
         repository = repository,
+        profileOps = object : AgentScheduleProfileOps {
+            override suspend fun createScheduleProfile(
+                name: String,
+                activate: Boolean,
+                verify: suspend (Int) -> Unit,
+            ): Int = scheduleActions.createScheduleProfile(name, activate, verify)
+
+            override suspend fun activateScheduleProfile(
+                scheduleId: Int,
+                verify: suspend () -> Unit,
+            ) = scheduleActions.activateScheduleProfile(scheduleId, verify)
+
+            override suspend fun deleteScheduleProfile(
+                scheduleId: Int,
+                verify: suspend () -> Unit,
+            ) = scheduleActions.deleteScheduleProfile(scheduleId, verify)
+        },
         scope = viewModelScope,
         requestRefresh = refreshCoordinator::request,
         onMessage = { mutableSnackbar.value = it },
@@ -246,22 +258,6 @@ class ScheduleViewModel(
 
     fun saveNotificationSettings(config: ScheduleConfigEntity) {
         globalSettingsSaver.enqueueNotification(config, baseline = state.value.config)
-    }
-
-    fun saveGlobalSettingsAndFinish(
-        config: ScheduleConfigEntity,
-        onFinished: (Boolean) -> Unit,
-    ) = viewModelScope.launch {
-        try {
-            globalSettingsSaver.saveGlobalSettingsAndFlush(config)
-            onFinished(true)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            Log.w("ScheduleViewModel", "Global settings exit save failed", error)
-            mutableSnackbar.value = error.message ?: "设置保存失败，请重试"
-            onFinished(false)
-        }
     }
 
     fun createSchedule(

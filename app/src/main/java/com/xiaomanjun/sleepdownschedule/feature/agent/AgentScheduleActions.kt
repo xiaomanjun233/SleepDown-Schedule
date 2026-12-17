@@ -1,25 +1,33 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import android.content.Context
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.cleanupUnreferencedScheduleWallpapers
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+
+/**
+ * Shared profile lifecycle hooks wired from the app assembly layer so Agent profile commands
+ * reuse the exact same create/activate/delete + wallpaper-cleanup + refresh pipeline as the UI
+ * without introducing a `feature.agent -> feature.schedule` dependency cycle.
+ */
+internal interface AgentScheduleProfileOps {
+    suspend fun createScheduleProfile(name: String, activate: Boolean, verify: suspend (Int) -> Unit): Int
+    suspend fun activateScheduleProfile(scheduleId: Int, verify: suspend () -> Unit)
+    suspend fun deleteScheduleProfile(scheduleId: Int, verify: suspend () -> Unit)
+}
 
 /**
  * Agent-facing course plan and schedule profile actions with post-write readback verification.
- * Creating a schedule deliberately does not switch to it so subsequent facts still belong to the
- * timetable the user was inspecting.
+ * Schedule profile mutations delegate through [AgentScheduleProfileOps] so wallpaper cleanup and
+ * refresh choreography live in one place; creating a schedule deliberately does not switch to it
+ * so subsequent facts still belong to the timetable the user was inspecting.
  */
 internal class AgentScheduleActions(
-    private val context: Context,
     private val repository: ScheduleRepository,
+    private val profileOps: AgentScheduleProfileOps,
     private val scope: CoroutineScope,
     private val requestRefresh: () -> Unit,
     private val onMessage: (String) -> Unit,
@@ -54,11 +62,11 @@ internal class AgentScheduleActions(
         onResult: (AgentPlanExecutionResult) -> Unit,
     ) = scope.launch {
         val error = runCatching {
-            val createdId = repository.createSchedule(name)
-            check(repository.snapshot().schedules.any { it.id == createdId && it.name == name.trim().take(30) }) {
-                "创建后的课表未通过回读校验"
+            profileOps.createScheduleProfile(name = name, activate = false) { createdId ->
+                check(repository.snapshot().schedules.any { it.id == createdId && it.name == name.trim().take(30) }) {
+                    "创建后的课表未通过回读校验"
+                }
             }
-            requestRefresh()
         }.exceptionOrNull()
         onResult(
             AgentPlanExecutionResult(
@@ -79,9 +87,9 @@ internal class AgentScheduleActions(
         onResult: (AgentPlanExecutionResult) -> Unit,
     ) = scope.launch {
         val error = runCatching {
-            repository.activateSchedule(scheduleId)
-            check(repository.snapshot().config.id == scheduleId) { "切换后的课表未通过回读校验" }
-            requestRefresh()
+            profileOps.activateScheduleProfile(scheduleId) {
+                check(repository.snapshot().config.id == scheduleId) { "切换后的课表未通过回读校验" }
+            }
         }.exceptionOrNull()
         onResult(
             AgentPlanExecutionResult(
@@ -109,12 +117,9 @@ internal class AgentScheduleActions(
             return@launch
         }
         val error = runCatching {
-            repository.deleteSchedule(scheduleId)
-            check(repository.snapshot().schedules.none { it.id == scheduleId }) { "删除后的课表未通过回读校验" }
-            withContext(Dispatchers.IO) {
-                cleanupUnreferencedScheduleWallpapers(context, repository.referencedWallpaperUris())
+            profileOps.deleteScheduleProfile(scheduleId) {
+                check(repository.snapshot().schedules.none { it.id == scheduleId }) { "删除后的课表未通过回读校验" }
             }
-            requestRefresh()
         }.exceptionOrNull()
         onResult(
             AgentPlanExecutionResult(
