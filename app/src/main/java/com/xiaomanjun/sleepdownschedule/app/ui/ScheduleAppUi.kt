@@ -1,9 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -50,35 +47,26 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.effect.CouiIdleWindowShaderWarmup
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
-import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
-import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuAndEditorsOrchestrator
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeModalOrchestrator
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePopupOrchestrator
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeDock
-import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomePersonalization
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeTopBarLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeWallpaperLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.rememberHomeAppearance
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.rememberHomeCourseColors
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.rememberHomeWallpaperSampling
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.rememberHomeWeekRowHeight
-import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditConfirmation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditing
-import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditors
-import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCoursePopups
-import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuRequests
-import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuActions
-import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuDestination
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeImportSubmission
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSecondaryPane
-import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSidebarHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeTabNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.SharedCalendarEffect
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.homeAgentActions
@@ -87,7 +75,6 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberDockImpor
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeDockSelection
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeImportRoute
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomePaneNavigation
-import com.xiaomanjun.sleepdownschedule.app.ui.home.page.Dialogs
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeDialogState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeNotice
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomePageScaffold
@@ -110,7 +97,6 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.rememberHomeSceneSourc
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.trackHomeScene
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomePickerViewport
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettings
-import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettingsHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeScheduleManager
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeSchedulePicker
 import com.xiaomanjun.sleepdownschedule.backdrop.LocalCourseBackdropViewport
@@ -145,28 +131,19 @@ import com.xiaomanjun.sleepdownschedule.domain.course.conflictWeeksForAddedCours
 import com.xiaomanjun.sleepdownschedule.domain.schedule.previewCourseEdits
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
-import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantHost
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantStage
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantState
-import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOverlay
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalDayAgentCountdownCinematic
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
 import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.agent.weekAssistantPull
-import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeJumpWeekDialog
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
-import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
-import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseDeleteDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPager
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
@@ -186,19 +163,14 @@ import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.BindCourseContext
 import com.xiaomanjun.sleepdownschedule.feature.home.withPersonalizationConfig
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
-import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
-import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewHost
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.rememberSchedulePickerState
-import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
-import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
 import com.xiaomanjun.sleepdownschedule.feature.update.AutomaticAppUpdateCheck
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSceneState
@@ -208,15 +180,12 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalHomeWallpaperLightStyle
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
-import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.model.toHomeMode
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.isLandscapeMenuWindow
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.DetailActivityFloatingOverlayHost
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -513,7 +482,6 @@ fun CourseScheduleAppUi(
     val assistantPullOffset = remember(homeAssistant) {
         { if (homeAssistant.pullingHome) homeAssistant.pullPixels else 0f }
     }
-    val weekAssistantConversation = homeAssistant.stage == HomeAssistantStage.Conversation
     fun assistantSurfaceAvailable() = !homeAssistant.editing && !homeBackgroundOverlayActive &&
         !courseCopy.active && dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
         pickerState.phase is CustomizeUiState.Home && dayAgentBackgroundMotionState.progress.value < 0.001f
@@ -756,82 +724,45 @@ fun CourseScheduleAppUi(
                 Modifier.centeredDialogSceneProducer(scene.centeredDialog)
             }),
         popupHost = {
-            Box(Modifier.fillMaxSize()) {
-                HomeReturnDateButton(
-                    visible = homeShowingAnotherDate && canUseHomeNavigation && !importRoute.dockOpening,
-                    contentLabel = if (homeMode == HomeMode.Day) "回到今天" else "回到本周",
-                    plusBounds = { dockPlusBounds.value },
-                    hasPhoneDock = !homeAdaptiveMetrics.isLargeScreen,
-                    safeBottom = homeAdaptiveMetrics.safeBottom,
-                    backdrop = scene.chrome,
-                    onReturn = if (homeMode == HomeMode.Day) calendar::returnToToday else calendar::returnToCurrentWeek
-                )
-                WeekCourseAddPreview(
-                    selection = weekCourseAddition,
-                    interactive = canSelectWeekAddSlot && courseEditorRequest == null,
-                    config = visualState.config,
-                    backdrop = scene.courseWallpaper,
-                    onConfirm = { target ->
-                        if (canSelectWeekAddSlot && target === weekCourseAddition.target &&
-                            target.scheduleId == state.config.id && target.week == calendar.week &&
-                            state.periods.any { it.periodIndex == target.period }) {
-                            editing.open(
-                                homeMode = homeMode,
-                                course = CourseEntity(
-                                    name = "", teacher = null, location = null, weekday = target.weekday,
-                                    periods = listOf(target.period), weeks = listOf(target.week),
-                                    weekParity = WeekParity.ALL, note = null, scheduleId = target.scheduleId
-                                ),
-                                targetWeek = target.week,
-                                sourceBounds = target.bounds,
-                                sourceHandoff = CourseEditorSourceHandoff(
-                                    backgroundDepth = 0f, awaitReady = {},
-                                    release = { weekCourseAddition.handOffToEditor(target) }
-                                ),
-                                creating = true
-                            )
-                        }
-                    }
-                )
-                HomeAssistantHost(
-                    controller = homeAssistant,
-                    state = state,
-                    available = screen is Screen.Home && homeMode == HomeMode.Week && state.loaded,
-                    remindersAllowed = !versionWelcomeVisible && homeMode == HomeMode.Week && assistantSurfaceAvailable(),
-                    backdrop = if (weekAssistantConversation) overlays.weekAssistant else scene.centeredDialog,
-                    backgroundMotion = dayAgentBackgroundMotionState,
-                    onAgentAction = handleHomeAgentAction,
-                    onImportFile = { uris -> importRoute.open(files = uris) }
-                )
-                HomeCoursePopups(
-                    currentSchedule, visualState, scene, overlays, homeAdaptiveMetrics, homeSidebarState,
-                    courseCopy, editing,
-                    onEdit = { source, handoff ->
-                        editing.open(source.course, source.week, source.bounds, homeMode, sourceHandoff = handoff)
-                    },
-                    onSave = ::requestCourseEditScope,
-                    onDelete = ::requestCourseDeleteScope
-                )
-                HomeQuickSettingsHost(
-                    settings = quickSettings, config = state.config, picker = picker, pickerState = pickerState,
-                    pickerSceneBackdrop = scene.picker, chromeBackdrop = scene.chrome,
-                    capture = detailCapture, latestAllSchedulesState = latestAllSchedulesState,
-                    viewModel = viewModel, appScope = appScope
-                )
-
-                HomeCountdownCinematicOverlay(
-                    effect = dayAgentCountdownCinematic,
-                    state = agentVisualState,
-                    available = screen is Screen.Home && visualState.loaded &&
-                        !homeAssistant.visible && !homeBackgroundOverlayActive &&
-                        !courseCopy.active && dialogs.rendered == null &&
-                        !menuRequests.jumpWeekMounted &&
-                        pickerState.phase is CustomizeUiState.Home,
-                    fromDayCard = homeMode == HomeMode.Day &&
-                        calendar.date == calendar.today && dayAssistantPager.settled,
-                    modifier = Modifier.fillMaxSize().zIndex(300f)
-                )
-            }
+            HomePopupOrchestrator(
+                screen = screen,
+                homeMode = homeMode,
+                currentSchedule = currentSchedule,
+                state = state,
+                visualState = visualState,
+                agentVisualState = agentVisualState,
+                scene = scene,
+                overlays = overlays,
+                homeAdaptiveMetrics = homeAdaptiveMetrics,
+                homeSidebarState = homeSidebarState,
+                calendar = calendar,
+                homeShowingAnotherDate = homeShowingAnotherDate,
+                canUseHomeNavigation = canUseHomeNavigation,
+                canSelectWeekAddSlot = canSelectWeekAddSlot,
+                versionWelcomeVisible = versionWelcomeVisible,
+                homeBackgroundOverlayActive = homeBackgroundOverlayActive,
+                dockPlusBounds = { dockPlusBounds.value },
+                importRoute = importRoute,
+                homeAssistant = homeAssistant,
+                dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
+                dayAgentCountdownCinematic = dayAgentCountdownCinematic,
+                dayAssistantPager = dayAssistantPager,
+                assistantSurfaceAvailable = ::assistantSurfaceAvailable,
+                handleHomeAgentAction = handleHomeAgentAction,
+                courseCopy = courseCopy,
+                editing = editing,
+                quickSettings = quickSettings,
+                picker = picker,
+                pickerState = pickerState,
+                detailCapture = detailCapture,
+                latestAllSchedulesState = latestAllSchedulesState,
+                dialogs = dialogs,
+                menuRequests = menuRequests,
+                viewModel = viewModel,
+                appScope = appScope,
+                onRequestCourseEditScope = ::requestCourseEditScope,
+                onRequestCourseDeleteScope = ::requestCourseDeleteScope,
+            )
         },
         containerColor = ComposeColor.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -1011,192 +942,78 @@ fun CourseScheduleAppUi(
             )
         } // end recorded page including native Dock
 
-    val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
-        menu, homeWindow, detailCapture, homeMoreButtonReturnLayer,
-        homeAdaptiveMetrics, parallelPhoneNavigation, appScope
-    )
-    val menuActions = rememberHomeMenuActions(
-        currentSchedule, homeAdaptiveMetrics, panes, menuRequests, latestOpenHomeActivityDestination,
-        parallelPhoneNavigation, glowSystemMenus, overflowActions,
-        openUnifiedImportPage = { importRoute.open() }
-    )
-
-    HomeSidebarHost(
-        tabs, pageMotion, homeAdaptiveMetrics, scene,
-        config = if (screen is Screen.Config) settingsVisualConfig(state.config) else visualState.config,
-        pickerState = pickerState, picker = picker, scope = appScope,
-        navigationEnabled = !rootPageMotion.moving && !homeModeMotion.moving && !panes.busy &&
-            !homeBackgroundOverlayActive && !homeAssistant.visible &&
-            courseShortcuts.request == null && !courseOverlapPreview.visible && !courseCopy.active && !dialogs.visible && quickSettings.draft == null &&
-            courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
-            (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
-            dayAgentBackgroundMotionState.progress.value < 0.001f,
+    HomeMenuAndEditorsOrchestrator(
+        currentSchedule = currentSchedule,
+        state = state,
+        visualState = visualState,
+        pendingVisualState = pendingVisualState,
+        screen = screen,
+        panes = panes,
+        tabs = tabs,
+        homeMode = homeMode,
+        onHomeModeChange = { homeMode = it },
+        pageMotion = pageMotion,
+        scene = scene,
+        overlays = overlays,
+        homeWindow = homeWindow,
+        detailCapture = detailCapture,
+        homeMoreButtonReturnLayer = homeMoreButtonReturnLayer,
+        homeAdaptiveMetrics = homeAdaptiveMetrics,
+        homeSidebarState = homeSidebarState,
+        parallelPhoneNavigation = parallelPhoneNavigation,
+        glowSystemMenus = glowSystemMenus,
+        overflowActions = overflowActions,
+        homeBackgroundOverlayActive = homeBackgroundOverlayActive,
+        homeAssistantVisible = homeAssistant.visible,
+        courseCopyActive = courseCopy.active,
+        dialogsVisible = dialogs.visible,
+        dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
+        menu = menu,
+        menuRequests = menuRequests,
+        editing = editing,
+        picker = picker,
+        pickerState = pickerState,
+        quickSettings = quickSettings,
+        importRoute = importRoute,
+        calendar = calendar,
+        rowHeight = rowHeight,
+        personalizationSession = personalizationSession,
+        personalizationPreviewProgress = personalizationPreviewProgress,
+        viewModel = viewModel,
+        appScope = appScope,
         onTabBarBoundsChanged = { homeTabBarBounds.value = it },
-        onJumpWeek = menuRequests::jumpWeek,
-        onOpenCourses = menuActions.openCourses
-    )
-
-    menuRequests.Deliver(
-        screen = { screen },
-        scheduleId = state.config.id,
-        onQuickSettings = { quickSettings.show(picker.quickDraftFor(state.config.id)) },
-        onScheduleManager = {
-            if (pickerState.phase is CustomizeUiState.Home) {
-                pickerState.phase = CustomizeUiState.ShowingEntryButton
-                showScheduleEntryPill = true
-                picker.prewarmCurrentScheduleSnapshot()
-                picker.enterCustomizePage()
-            }
-        }
-    )
-
-    HomeMenuLayers(
-        menu, screen, state.config, overlays.anchored, menuActions.overflow, parallelPhoneNavigation,
-        homeMode, { homeMode = it }, homeAdaptiveMetrics, { awaitHomeBackgroundFrame() },
-        personalizationPreviewProgress,
-        personalizeContent = { panelModifier ->
-            HomePersonalization(
-                panelModifier, menu.motion.phase, pendingVisualState, visualState.config, overlays.anchored,
-                homeMode, rowHeight, personalizationSession, personalizationPreviewProgress,
-                onPickWallpaper = {
-                    wallpaperLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
-                onSave = { viewModel.savePersonalization(it) }
-            )
+        onShowScheduleEntryPill = { showScheduleEntryPill = true },
+        onPickWallpaper = {
+            wallpaperLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
-        jumpWeek = {
-            if (menuRequests.jumpWeekMounted) {
-                HomeJumpWeekDialog(
-                    show = menuRequests.jumpWeekVisible,
-                    initialWeek = calendar.week,
-                    totalWeeks = visualState.config.totalWeeks,
-                    backdrop = overlays.dialog,
-                    config = visualState.config,
-                    onDismissRequest = menuRequests::dismissJumpWeek,
-                    onDismissFinished = { targetWeek ->
-                        menuRequests.finishJumpWeek()
-                        targetWeek?.let { requestedWeek ->
-                            val totalWeeks = visualState.config.totalWeeks
-                            appScope.launch {
-                                tabs.jumpToWeek(requestedWeek, totalWeeks) { calendar.week = it }
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    )
-    HomeCourseEditors(
-        currentSchedule, editing, overlays,
-        homeAdaptiveMetrics, homeSidebarState, weekCardHeight, viewModel, appScope,
-        displayWeek = { calendar.week }, onDisplayWeekChange = { calendar.week = it },
-        dayMode = { homeMode != HomeMode.Week }, awaitHomeBackgroundFrame = { awaitHomeBackgroundFrame() },
-        onSave = ::requestCourseEditScope,
-        onDelete = ::requestCourseDeleteScope
+        awaitHomeBackgroundFrame = { awaitHomeBackgroundFrame() },
+        onRequestCourseEditScope = ::requestCourseEditScope,
+        onRequestCourseDeleteScope = ::requestCourseDeleteScope,
     )
 
-    WebDavRestorePrompt(
-        state.config, scene.chrome,
-        canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && dialogs.request == null &&
-            imports.scriptPrompt == null && courseEditorRequest == null && menu.request == null
-    ) {
-        context.startActivity(Intent(context, SettingsDetailActivity::class.java)
-            .putExtra(SettingsDetailPageExtra, SettingsPage.WebDav.name))
-    }
-
-    prompts.Dialogs(state.config) {
-        if (!versionWelcomeVisible && !prompts.showAiOffer && dialogs.request == null &&
-            imports.pendingSetupId == null && quickSettings.draft == null && !prompts.remotePending) {
-            imports.ScriptPrompt(state.config)
-        }
-    }
-
-    (dialogs.rendered as? HomeDialog.EditWallpaper)?.let { dialog ->
-        WallpaperEditorOverlay(
-            uri = dialog.uri,
-            entrySnapshot = dialog.entrySnapshot,
-            config = visualState.config,
-            backdrop = scene.chrome,
-            visible = dialogs.visible,
-            adaptiveMetrics = homeAdaptiveMetrics,
-            onCancel = { dialogs.dismiss() },
-            onApply = { nextConfig ->
-                viewModel.savePersonalization(nextConfig)
-                dialogs.dismiss()
-            },
-            modifier = Modifier.zIndex(280f)
-        )
-    }
-
-    GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
-        AutoRefreshReviewHost(
-            config = state.config,
-            schedules = scheduleProfiles,
-            enabled = canUseHomeNavigation && !versionWelcomeVisible && !prompts.showAiOffer &&
-                !prompts.remotePending &&
-                prompts.holiday == null && automaticUpdates.dialog == null
-        )
-    }
-
-    when (val dialog = dialogs.rendered) {
-        null, is HomeDialog.EditWallpaper -> Unit
-        is HomeDialog.ConfirmImport -> {
-            ImportPreviewPage(draft = dialog.draft, config = state.config, visible = dialogs.visible,
-                submitting = importHandoff.submitting, errorMessage = dialog.errorMessage,
-                onContentMountedChanged = importHandoff::onPreviewMountedChanged,
-                onBack = {
-                    imports.dismissPreview()
-                    dialogs.dismiss()
-                    if (dialog.returnToImport) importRoute.open()
-                },
-                onDraftChanged = { dialogs.request = dialog.copy(draft = it, errorMessage = null) },
-                onConfirm = { createNew -> imports.confirm(dialog, createNew, visualState, state) })
-        }
-        is HomeDialog.ApplyCourseEdit -> {
-            HomeCourseEditConfirmation(dialog, state, dialogs.visible, viewModel, dialogs::dismiss) { destination ->
-                if (dialogs.request === dialog) {
-                    dialogs.dismiss()
-                    editing.close()
-                    if (destination != null) calendar.week = destination
-                }
-            }
-        }
-        is HomeDialog.ApplyCourseDelete -> {
-            ApplyCourseDeleteDialog(
-                course = dialog.course,
-                backdrop = overlays.dialog,
-                config = state.config,
-                targetWeek = dialog.targetWeek,
-                onSingle = {
-                    deleteHomeCourses(listOf(dialog.course), dialog.targetWeek)
-                },
-                onAll = {
-                    deleteHomeCourses(dialog.allOccurrences, null)
-                },
-                onCancel = dialogs::dismiss
-            )
-        }
-    }
-
-        fun openReleasePage(url: String) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "未找到可打开此链接的浏览器", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        if (prompts.allowLocalPrompts) AppUpdateDialogHost(
-            session = automaticUpdates,
-            backdrop = scene.chrome,
-            config = state.config,
-            onRetry = { automaticUpdates.checkForUpdate(markDailyCheck = false) },
-            onOpenRelease = { release -> openReleasePage(release.releaseUrl) },
-            onOpenBackup = {
-                automaticUpdates.dismiss()
-                openReleasePage(SleepDownReleasesUrl)
-            }
-        )
+    HomeModalOrchestrator(
+        context = context,
+        state = state,
+        visualState = visualState,
+        scheduleProfiles = scheduleProfiles,
+        scene = scene,
+        overlays = overlays,
+        homeAdaptiveMetrics = homeAdaptiveMetrics,
+        canUseHomeNavigation = canUseHomeNavigation,
+        versionWelcomeVisible = versionWelcomeVisible,
+        prompts = prompts,
+        dialogs = dialogs,
+        menu = menu,
+        editing = editing,
+        quickSettings = quickSettings,
+        imports = imports,
+        importHandoff = importHandoff,
+        importRoute = importRoute,
+        calendar = calendar,
+        automaticUpdates = automaticUpdates,
+        viewModel = viewModel,
+        onDeleteHomeCourses = ::deleteHomeCourses,
+    )
 
     }
     }
