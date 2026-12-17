@@ -111,7 +111,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
     dependencies = []
     units = []
     aliases = defaultdict(set)
-    source_sets = (path for module in ("app", "agent-runtime") for path in (root / module / "src").glob("*"))
+    source_sets = (path for module in ("app", "agent-runtime", "schedule-domain") for path in (root / module / "src").glob("*"))
     for source_set in sorted(source_sets):
         if source_set.name.lower().startswith(("test", "androidtest")):
             continue

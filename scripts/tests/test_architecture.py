@@ -12,7 +12,12 @@ import check_architecture as architecture
 class ArchitectureTest(unittest.TestCase):
     def test_android_scope_includes_vendored_renderers(self):
         scope = runpy.run_path(str(Path(__file__).resolve().parents[2] / ".github/scripts/pr_scope.py"))
-        for path in ("third_party/coui-kit/src/main/Kit.kt", "third_party/kyant-backdrop/build.gradle.kts", "agent-runtime/src/main/kotlin/Run.kt"):
+        for path in (
+            "third_party/coui-kit/src/main/Kit.kt",
+            "third_party/kyant-backdrop/build.gradle.kts",
+            "agent-runtime/src/main/kotlin/Run.kt",
+            "schedule-domain/src/main/kotlin/ScheduleDateRules.kt",
+        ):
             self.assertTrue(scope["android_change"](path))
         self.assertFalse(scope["android_change"]("docs/README.md"))
 
@@ -26,6 +31,18 @@ class ArchitectureTest(unittest.TestCase):
             dependencies, checked = architecture.scan(root)
             self.assertEqual(1, checked)
             self.assertTrue(architecture.assess(dependencies))
+
+    def test_schedule_domain_module_enforces_domain_boundaries_on_production_sources_only(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            for source in ("main", "test"):
+                package = root / "schedule-domain/src" / source / "kotlin" / architecture.PACKAGE.replace(".", "/") / "domain/schedule"
+                package.mkdir(parents=True)
+                (package / "Rules.kt").write_text(f"import {architecture.PACKAGE}.data.repository.BadRepo", encoding="utf-8")
+            dependencies, checked = architecture.scan(root)
+            self.assertEqual(1, checked)
+            errors = architecture.assess(dependencies)
+            self.assertTrue(any("domain -> data" in error for error in errors))
 
     def scan_alias_fixture(self, references):
         with TemporaryDirectory(dir=architecture.ROOT) as temporary:

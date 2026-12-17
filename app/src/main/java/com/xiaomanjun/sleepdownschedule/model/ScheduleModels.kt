@@ -7,7 +7,6 @@ import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.PrimaryKey
 
-enum class WeekParity { ALL, ODD, EVEN }
 enum class NotificationMode { STANDARD, LIVE_UPDATE }
 enum class DefaultWallpaperStyle { KANBAN, NONE }
 enum class DockAlignment { LEFT, CENTER, RIGHT }
@@ -15,7 +14,6 @@ enum class HomeStartMode { DAY, TWO_DAY, WEEK }
 enum class LiveUpdateChipTextMode { LOCATION, COUNTDOWN, SHORT, NORMAL }
 enum class PeriodSchemeMode { MANUAL, AUTO_MATCH }
 enum class PeriodAlignmentMode { INDEX, TIME }
-enum class ScheduleTermState { MANUAL, UPCOMING, ACTIVE, ENDED, INVALID }
 enum class CourseCardColorMode { SOLID, GRADIENT, COLORFUL }
 enum class WeekCardTextAlignment { START, CENTER, END }
 // CENTERED/TOP_DOWN retain the old horizontal alignment when reading existing data.

@@ -65,7 +65,7 @@ jobs:
         run: bash ./gradlew compileGithubReleaseKotlin -Psleepdown.miuixSourcePath="$GITHUB_WORKSPACE/.ci/miuix" -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
       - name: Compile instrumentation tests and run focused unit tests
         run: >-
-          bash ./gradlew :agent-runtime:test :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
+          bash ./gradlew :agent-runtime:test :schedule-domain:test :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
           --tests 'com.xiaomanjun.sleepdownschedule.core.web.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.core.identity.AppIdentityTest'
           --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.*Test'
@@ -113,6 +113,11 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapperTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ImportDraftCompatibilityTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.ArchitectureReviewRegressionTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.RuntimeOverheadRegressionTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.SettingsSaveCoordinatorsTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSessionMachineTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.model.ScheduleStateSlicesTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CourseQuietHoursTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemeLibraryTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTopologyMappingTest'

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
+import com.xiaomanjun.sleepdownschedule.model.CoursePeriodTime
 import java.time.LocalTime
 
 data class CourseLessonDuration(
@@ -28,7 +29,10 @@ fun buildCourseLessonTimes(
         require(begin in 0..1438 && end in 1..1439) { "第 ${index + 1} 节超出当天时间范围" }
         previousEnd = end
         cursor = end + lesson.breakMinutes
-        CoursePeriodTime(periodIndices[index], LocalTime.of(begin / 60, begin % 60),
-            LocalTime.of(end / 60, end % 60))
+        CoursePeriodTime(
+            periodIndices[index],
+            LocalTime.of(begin / 60, begin % 60),
+            LocalTime.of(end / 60, end % 60),
+        )
     }
 }
