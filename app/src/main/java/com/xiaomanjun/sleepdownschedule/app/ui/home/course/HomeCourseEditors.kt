@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeOverlayBackdrops
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorContainerOverlayHost
@@ -34,12 +33,13 @@ internal fun HomeCourseEditors(
     homeAdaptiveMetrics: HomeAdaptiveMetrics,
     homeSidebarState: HomeSidebarState,
     weekCardHeight: Float,
-    viewModel: ScheduleViewModel,
     appScope: CoroutineScope,
     displayWeek: () -> Int,
     onDisplayWeekChange: (Int) -> Unit,
     dayMode: () -> Boolean,
     awaitHomeBackgroundFrame: suspend () -> Unit,
+    onAddCourses: (courses: List<CourseEntity>, scheduleId: Int, onResult: (Boolean) -> Unit) -> Unit,
+    onCopyCourses: (courses: List<CourseEntity>, onResult: (Boolean) -> Unit) -> Unit,
     onSave: (List<CourseEntity>, List<CourseEntity>, Int?) -> Unit,
     onDelete: (List<CourseEntity>, Int?) -> Unit
 ) {
@@ -73,7 +73,7 @@ internal fun HomeCourseEditors(
                         if (source?.creating != true || first == null) {
                             onResult(false)
                         } else {
-                            viewModel.addCourses(courses, source.course.scheduleId) { success ->
+                            onAddCourses(courses, source.course.scheduleId) { success ->
                                 onResult(success)
                                 if (success && editorSession.request === source) {
                                     editing.addition.clear()
@@ -84,7 +84,7 @@ internal fun HomeCourseEditors(
                     },
                     onCopy = { courses, onResult ->
                         val sourceRequest = editorSession.request
-                        viewModel.copyCourses(courses) { success ->
+                        onCopyCourses(courses) { success ->
                             onResult(success)
                             if (success && editorSession.request === sourceRequest) {
                                 val destination = courses.first()

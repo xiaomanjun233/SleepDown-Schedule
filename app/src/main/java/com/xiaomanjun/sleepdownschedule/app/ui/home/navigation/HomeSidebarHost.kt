@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Rect
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
-import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeSchedulePicker
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebar
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
@@ -27,18 +26,17 @@ internal fun HomeSidebarHost(
     scene: HomeSceneSources,
     config: ScheduleConfigEntity,
     pickerState: SchedulePickerState,
-    picker: HomeSchedulePicker,
     scope: CoroutineScope,
     navigationEnabled: Boolean,
     onTabBarBoundsChanged: (Rect?) -> Unit,
     onJumpWeek: () -> Unit,
-    onOpenCourses: () -> Unit
+    onOpenCourses: () -> Unit,
+    onEnterScheduleManager: () -> Unit,
+    onExitScheduleManager: (onFinished: () -> Unit) -> Unit,
 ) {
     val panes = tabs.panes
     fun request(action: () -> Unit) {
-        tabs.requestSidebarAction(pickerState, { done ->
-            picker.exitPicker(apply = false, onFinished = done)
-        }, action)
+        tabs.requestSidebarAction(pickerState, onExitScheduleManager, action)
     }
 
     fun afterHomeTransition(action: suspend () -> Unit) {
@@ -76,7 +74,7 @@ internal fun HomeSidebarHost(
                         HomeSidebarDestination.Schedules -> afterHomeTransition {
                             // Do not capture the picker until Home has had a frame at rest.
                             withFrameNanos { }
-                            if (panes.screen is Screen.Home) picker.enterCustomizePage()
+                            if (panes.screen is Screen.Home) onEnterScheduleManager()
                         }
                     }
                 }

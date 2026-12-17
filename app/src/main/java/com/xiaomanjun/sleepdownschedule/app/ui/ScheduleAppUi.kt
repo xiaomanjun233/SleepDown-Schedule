@@ -102,6 +102,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomePickerViewport
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettings
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeScheduleManager
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeSchedulePicker
+import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.saveQuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.backdrop.LocalCourseBackdropViewport
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberDockUnderlay
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
@@ -141,6 +142,7 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
 import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.agent.weekAssistantPull
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
@@ -650,48 +652,52 @@ fun CourseScheduleAppUi(
         homeBackgroundOverlayActive || dialogs.visible || screen !is Screen.Home ||
             rootPageMotion.moving || homeModeMotion.moving
     }
+    val sidebarNavigationEnabled = !pageMotion.root.moving && !pageMotion.mode.moving && !panes.busy &&
+        !homeBackgroundOverlayActive && !homeAssistant.visible &&
+        editing.shortcuts.request == null && !editing.overlap.visible &&
+        !courseCopy.active && !dialogs.visible &&
+        quickSettings.draft == null &&
+        courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
+        (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
+        dayAgentBackgroundMotionState.progress.value < 0.001f
     val popupScope = HomePopupScope(
         currentSchedule = currentSchedule,
-        state = state,
         visualState = visualState,
         agentVisualState = agentVisualState,
-        latestAllSchedulesState = latestAllSchedulesState,
-        screen = screen,
         homeMode = homeMode,
-        canUseHomeNavigation = canUseHomeNavigation,
+        showReturnDateButton = homeShowingAnotherDate && canUseHomeNavigation && !importRoute.dockOpening,
         canSelectWeekAddSlot = canSelectWeekAddSlot,
-        versionWelcomeVisible = versionWelcomeVisible,
-        homeBackgroundOverlayActive = homeBackgroundOverlayActive,
-        homeShowingAnotherDate = homeShowingAnotherDate,
+        weekAssistantAvailable = screen is Screen.Home && homeMode == HomeMode.Week && state.loaded,
+        weekAssistantRemindersAllowed = !versionWelcomeVisible && homeMode == HomeMode.Week && assistantSurfaceAvailable(),
+        countdownCinematicAvailable = screen is Screen.Home && visualState.loaded &&
+            !homeAssistant.visible && !homeBackgroundOverlayActive &&
+            !courseCopy.active && dialogs.rendered == null &&
+            !menuRequests.jumpWeekMounted &&
+            pickerState.phase is CustomizeUiState.Home,
+        countdownFromDayCard = homeMode == HomeMode.Day &&
+            calendar.date == calendar.today && dayAssistantPager.settled,
         scene = scene,
         overlays = overlays,
         detailCapture = detailCapture,
         adaptiveMetrics = homeAdaptiveMetrics,
         sidebarState = homeSidebarState,
-        viewModel = viewModel,
         appScope = appScope,
         calendar = calendar,
         editing = editing,
         courseCopy = courseCopy,
-        dialogs = dialogs,
-        menuRequests = menuRequests,
-        picker = picker,
         pickerState = pickerState,
         quickSettings = quickSettings,
-        importRoute = importRoute,
         homeAssistant = homeAssistant,
         dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
         dayAgentCountdownCinematic = dayAgentCountdownCinematic,
-        dayAssistantPager = dayAssistantPager,
     )
     val menuEditorsScope = HomeMenuEditorsScope(
         currentSchedule = currentSchedule,
-        state = state,
         visualState = visualState,
         pendingVisualState = pendingVisualState,
         screen = screen,
         homeMode = homeMode,
-        homeBackgroundOverlayActive = homeBackgroundOverlayActive,
+        sidebarNavigationEnabled = sidebarNavigationEnabled,
         scene = scene,
         overlays = overlays,
         homeWindow = homeWindow,
@@ -699,28 +705,18 @@ fun CourseScheduleAppUi(
         homeMoreButtonReturnLayer = homeMoreButtonReturnLayer,
         pageMotion = pageMotion,
         adaptiveMetrics = homeAdaptiveMetrics,
-        sidebarState = homeSidebarState,
         parallelPhoneNavigation = parallelPhoneNavigation,
         glowSystemMenus = glowSystemMenus,
         overflowActions = overflowActions,
         rowHeight = rowHeight,
-        viewModel = viewModel,
         appScope = appScope,
-        panes = panes,
         tabs = tabs,
         calendar = calendar,
         menu = menu,
         menuRequests = menuRequests,
         editing = editing,
-        courseCopy = courseCopy,
-        dialogs = dialogs,
-        picker = picker,
         pickerState = pickerState,
-        quickSettings = quickSettings,
-        importRoute = importRoute,
         personalizationSession = personalizationSession,
-        homeAssistant = homeAssistant,
-        dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
     )
     val modalScope = HomeModalScope(
         state = state,
@@ -807,8 +803,19 @@ fun CourseScheduleAppUi(
             HomePopupOrchestrator(
                 scope = popupScope,
                 dockPlusBounds = { dockPlusBounds.value },
-                assistantSurfaceAvailable = ::assistantSurfaceAvailable,
                 handleHomeAgentAction = handleHomeAgentAction,
+                readQuickSettingsDraft = picker::quickDraftFor,
+                onReturnToScheduleManager = picker::enterCustomizePage,
+                onSaveQuickSettings = { draft, onSaved ->
+                    saveQuickScheduleDraft(
+                        draft = draft,
+                        latestAllSchedules = latestAllSchedulesState.value,
+                        latestActive = viewModel.state.value,
+                        saveConfigForSchedule = viewModel::saveConfigForSchedule,
+                        onSaved = onSaved,
+                    )
+                },
+                onImportFiles = { uris -> importRoute.open(files = uris) },
                 onRequestCourseEditScope = ::requestCourseEditScope,
                 onRequestCourseDeleteScope = ::requestCourseDeleteScope,
             )
@@ -850,7 +857,7 @@ fun CourseScheduleAppUi(
                     config = visualState.config, picker = picker, pickerState = pickerState,
                     settings = quickSettings, homeSidebarState = homeSidebarState,
                     pickerSceneBackdrop = scene.picker, chromeBackdrop = scene.chrome,
-                    schedules = schedules, viewModel = viewModel, appScope = appScope
+                    schedules = schedules, onRenameSchedule = viewModel::renameSchedule, appScope = appScope
                 )
             }
         ) {
@@ -996,11 +1003,25 @@ fun CourseScheduleAppUi(
         personalizationPreviewProgress = personalizationPreviewProgress,
         onHomeModeChange = { homeMode = it },
         onTabBarBoundsChanged = { homeTabBarBounds.value = it },
-        onShowScheduleEntryPill = { showScheduleEntryPill = true },
+        onOpenImport = { importRoute.open() },
+        onOpenQuickSettings = { quickSettings.show(picker.quickDraftFor(state.config.id)) },
+        onOpenScheduleManager = {
+            if (pickerState.phase is CustomizeUiState.Home) {
+                pickerState.phase = CustomizeUiState.ShowingEntryButton
+                showScheduleEntryPill = true
+                picker.prewarmCurrentScheduleSnapshot()
+                picker.enterCustomizePage()
+            }
+        },
+        onEnterScheduleManager = picker::enterCustomizePage,
+        onExitScheduleManager = { done -> picker.exitPicker(apply = false, onFinished = done) },
         onPickWallpaper = {
             wallpaperLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
+        onSavePersonalization = viewModel::savePersonalization,
         awaitHomeBackgroundFrame = { awaitHomeBackgroundFrame() },
+        onAddCourses = { courses, scheduleId, onResult -> viewModel.addCourses(courses, scheduleId, onResult) },
+        onCopyCourses = { courses, onResult -> viewModel.copyCourses(courses, onResult) },
         onRequestCourseEditScope = ::requestCourseEditScope,
         onRequestCourseDeleteScope = ::requestCourseDeleteScope,
     )

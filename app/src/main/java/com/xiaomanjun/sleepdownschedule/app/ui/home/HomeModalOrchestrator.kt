@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.app.ui.home
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +21,6 @@ import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomePersonalization
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeWeekRowHeight
@@ -33,9 +33,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuRequests
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuActions
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuDestination
-import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeImportRoute
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeImportSubmission
-import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomePaneNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSidebarHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeTabNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.Dialogs
@@ -49,7 +47,6 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeWindowGeometry
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettings
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettingsHost
-import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeSchedulePicker
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
@@ -60,7 +57,6 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantStage
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantState
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOverlay
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
@@ -69,13 +65,12 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.WallpaperEditorOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.day.ApplyCourseDeleteDialog
-import com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPager
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewHost
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
+import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerState
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
@@ -89,53 +84,44 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Focused inputs consumed only by [HomePopupOrchestrator]. */
+/** Focused read-only inputs consumed by [HomePopupOrchestrator] (no ViewModel or picker controller). */
 @Stable
-internal class HomePopupScope(
+internal data class HomePopupScope(
     val currentSchedule: State<AppState>,
-    val state: AppState,
     val visualState: AppState,
     val agentVisualState: AppState,
-    val latestAllSchedulesState: State<AppState>,
-    val screen: Screen,
     val homeMode: HomeMode,
-    val canUseHomeNavigation: Boolean,
+    val showReturnDateButton: Boolean,
     val canSelectWeekAddSlot: Boolean,
-    val versionWelcomeVisible: Boolean,
-    val homeBackgroundOverlayActive: Boolean,
-    val homeShowingAnotherDate: Boolean,
+    val weekAssistantAvailable: Boolean,
+    val weekAssistantRemindersAllowed: Boolean,
+    val countdownCinematicAvailable: Boolean,
+    val countdownFromDayCard: Boolean,
     val scene: HomeSceneSources,
     val overlays: HomeOverlayBackdrops,
     val detailCapture: HomeDetailCapture,
     val adaptiveMetrics: HomeAdaptiveMetrics,
     val sidebarState: HomeSidebarState,
-    val viewModel: ScheduleViewModel,
     val appScope: CoroutineScope,
     val calendar: HomeCalendar,
     val editing: HomeCourseEditing,
     val courseCopy: CourseCopyController,
-    val dialogs: HomeDialogState,
-    val menuRequests: HomeMenuRequests,
-    val picker: HomeSchedulePicker,
     val pickerState: SchedulePickerState,
     val quickSettings: HomeQuickSettings,
-    val importRoute: HomeImportRoute,
     val homeAssistant: HomeAssistantState,
     val dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
     val dayAgentCountdownCinematic: DayAgentCountdownCinematicState,
-    val dayAssistantPager: DayAssistantPager,
 )
 
-/** Focused inputs consumed only by [HomeMenuAndEditorsOrchestrator]. */
+/** Focused read-only inputs consumed by [HomeMenuAndEditorsOrchestrator] (no ViewModel or picker controller). */
 @Stable
-internal class HomeMenuEditorsScope(
+internal data class HomeMenuEditorsScope(
     val currentSchedule: State<AppState>,
-    val state: AppState,
     val visualState: AppState,
     val pendingVisualState: AppState,
     val screen: Screen,
     val homeMode: HomeMode,
-    val homeBackgroundOverlayActive: Boolean,
+    val sidebarNavigationEnabled: Boolean,
     val scene: HomeSceneSources,
     val overlays: HomeOverlayBackdrops,
     val homeWindow: HomeWindowGeometry,
@@ -143,33 +129,23 @@ internal class HomeMenuEditorsScope(
     val homeMoreButtonReturnLayer: GraphicsLayer,
     val pageMotion: HomePageMotion,
     val adaptiveMetrics: HomeAdaptiveMetrics,
-    val sidebarState: HomeSidebarState,
     val parallelPhoneNavigation: Boolean,
     val glowSystemMenus: Boolean,
     val overflowActions: MutableState<List<AddMenuAction>>,
     val rowHeight: HomeWeekRowHeight,
-    val viewModel: ScheduleViewModel,
     val appScope: CoroutineScope,
-    val panes: HomePaneNavigation,
     val tabs: HomeTabNavigation,
     val calendar: HomeCalendar,
     val menu: HomeMenuState,
     val menuRequests: HomeMenuRequests,
     val editing: HomeCourseEditing,
-    val courseCopy: CourseCopyController,
-    val dialogs: HomeDialogState,
-    val picker: HomeSchedulePicker,
     val pickerState: SchedulePickerState,
-    val quickSettings: HomeQuickSettings,
-    val importRoute: HomeImportRoute,
     val personalizationSession: PersonalizationSession,
-    val homeAssistant: HomeAssistantState,
-    val dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
 )
 
 /** Focused inputs consumed only by [HomeModalOrchestrator] (no ViewModel or scene-recorder handle). */
 @Stable
-internal class HomeModalScope(
+internal data class HomeModalScope(
     val state: AppState,
     val visualState: AppState,
     val scheduleProfiles: List<ScheduleProfileEntity>,
@@ -207,16 +183,20 @@ internal class HomeModalScope(
 internal fun HomePopupOrchestrator(
     scope: HomePopupScope,
     dockPlusBounds: () -> Rect,
-    assistantSurfaceAvailable: () -> Boolean,
     handleHomeAgentAction: AgentActionHandler,
+    readQuickSettingsDraft: (Int) -> QuickScheduleDraft,
+    onReturnToScheduleManager: () -> Unit,
+    onSaveQuickSettings: (QuickScheduleDraft, () -> Unit) -> Unit,
+    onImportFiles: (List<Uri>) -> Unit,
     onRequestCourseEditScope: (List<CourseEntity>, List<CourseEntity>, Int?) -> Unit,
     onRequestCourseDeleteScope: (List<CourseEntity>, Int?) -> Unit,
 ) {
+    val state = scope.currentSchedule.value
     val weekAssistantConversation = scope.homeAssistant.stage == HomeAssistantStage.Conversation
     val courseEditorRequest = scope.editing.registry.active.request
     Box(Modifier.fillMaxSize()) {
         HomeReturnDateButton(
-            visible = scope.homeShowingAnotherDate && scope.canUseHomeNavigation && !scope.importRoute.dockOpening,
+            visible = scope.showReturnDateButton,
             contentLabel = if (scope.homeMode == HomeMode.Day) "回到今天" else "回到本周",
             plusBounds = dockPlusBounds,
             hasPhoneDock = !scope.adaptiveMetrics.isLargeScreen,
@@ -232,8 +212,8 @@ internal fun HomePopupOrchestrator(
             backdrop = scope.scene.courseWallpaper,
             onConfirm = { target ->
                 if (scope.canSelectWeekAddSlot && target === scope.editing.addition.target &&
-                    target.scheduleId == scope.state.config.id && target.week == scope.calendar.week &&
-                    scope.state.periods.any { it.periodIndex == target.period }
+                    target.scheduleId == state.config.id && target.week == scope.calendar.week &&
+                    state.periods.any { it.periodIndex == target.period }
                 ) {
                     scope.editing.open(
                         homeMode = scope.homeMode,
@@ -262,13 +242,13 @@ internal fun HomePopupOrchestrator(
         )
         HomeAssistantHost(
             controller = scope.homeAssistant,
-            state = scope.state,
-            available = scope.screen is Screen.Home && scope.homeMode == HomeMode.Week && scope.state.loaded,
-            remindersAllowed = !scope.versionWelcomeVisible && scope.homeMode == HomeMode.Week && assistantSurfaceAvailable(),
+            state = state,
+            available = scope.weekAssistantAvailable,
+            remindersAllowed = scope.weekAssistantRemindersAllowed,
             backdrop = if (weekAssistantConversation) scope.overlays.weekAssistant else scope.scene.centeredDialog,
             backgroundMotion = scope.dayAgentBackgroundMotionState,
             onAgentAction = handleHomeAgentAction,
-            onImportFile = { uris -> scope.importRoute.open(files = uris) }
+            onImportFile = onImportFiles
         )
         HomeCoursePopups(
             scope.currentSchedule,
@@ -287,26 +267,21 @@ internal fun HomePopupOrchestrator(
         )
         HomeQuickSettingsHost(
             settings = scope.quickSettings,
-            config = scope.state.config,
-            picker = scope.picker,
+            config = state.config,
             pickerState = scope.pickerState,
             pickerSceneBackdrop = scope.scene.picker,
             chromeBackdrop = scope.scene.chrome,
             capture = scope.detailCapture,
-            latestAllSchedulesState = scope.latestAllSchedulesState,
-            viewModel = scope.viewModel,
+            readSavedDraft = readQuickSettingsDraft,
+            onReturnToManager = onReturnToScheduleManager,
+            onSaveQuickSettings = onSaveQuickSettings,
             appScope = scope.appScope
         )
         HomeCountdownCinematicOverlay(
             effect = scope.dayAgentCountdownCinematic,
             state = scope.agentVisualState,
-            available = scope.screen is Screen.Home && scope.visualState.loaded &&
-                !scope.homeAssistant.visible && !scope.homeBackgroundOverlayActive &&
-                !scope.courseCopy.active && scope.dialogs.rendered == null &&
-                !scope.menuRequests.jumpWeekMounted &&
-                scope.pickerState.phase is CustomizeUiState.Home,
-            fromDayCard = scope.homeMode == HomeMode.Day &&
-                scope.calendar.date == scope.calendar.today && scope.dayAssistantPager.settled,
+            available = scope.countdownCinematicAvailable,
+            fromDayCard = scope.countdownFromDayCard,
             modifier = Modifier.fillMaxSize().zIndex(300f)
         )
     }
@@ -322,16 +297,20 @@ internal fun HomeMenuAndEditorsOrchestrator(
     personalizationPreviewProgress: Float,
     onHomeModeChange: (HomeMode) -> Unit,
     onTabBarBoundsChanged: (Rect?) -> Unit,
-    onShowScheduleEntryPill: () -> Unit,
+    onOpenImport: () -> Unit,
+    onOpenQuickSettings: () -> Unit,
+    onOpenScheduleManager: () -> Unit,
+    onEnterScheduleManager: () -> Unit,
+    onExitScheduleManager: (onFinished: () -> Unit) -> Unit,
     onPickWallpaper: () -> Unit,
+    onSavePersonalization: (ScheduleConfigEntity) -> Unit,
     awaitHomeBackgroundFrame: suspend () -> Unit,
+    onAddCourses: (courses: List<CourseEntity>, scheduleId: Int, onResult: (Boolean) -> Unit) -> Unit,
+    onCopyCourses: (courses: List<CourseEntity>, onResult: (Boolean) -> Unit) -> Unit,
     onRequestCourseEditScope: (List<CourseEntity>, List<CourseEntity>, Int?) -> Unit,
     onRequestCourseDeleteScope: (List<CourseEntity>, Int?) -> Unit,
 ) {
-    val activeCourseEditorSession = scope.editing.registry.active
-    val courseEditorRequest = activeCourseEditorSession.request
-    val courseEditorOverlayPhase = activeCourseEditorSession.motion.phase
-
+    val activeConfig = scope.currentSchedule.value.config
     val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
         scope.menu,
         scope.homeWindow,
@@ -344,13 +323,13 @@ internal fun HomeMenuAndEditorsOrchestrator(
     val menuActions = rememberHomeMenuActions(
         scope.currentSchedule,
         scope.adaptiveMetrics,
-        scope.panes,
+        scope.tabs.panes,
         scope.menuRequests,
         latestOpenHomeActivityDestination,
         scope.parallelPhoneNavigation,
         scope.glowSystemMenus,
         scope.overflowActions,
-        openUnifiedImportPage = { scope.importRoute.open() }
+        openUnifiedImportPage = onOpenImport
     )
 
     HomeSidebarHost(
@@ -358,41 +337,28 @@ internal fun HomeMenuAndEditorsOrchestrator(
         scope.pageMotion,
         scope.adaptiveMetrics,
         scope.scene,
-        config = if (scope.screen is Screen.Config) settingsVisualConfig(scope.state.config) else scope.visualState.config,
+        config = if (scope.screen is Screen.Config) settingsVisualConfig(activeConfig) else scope.visualState.config,
         pickerState = scope.pickerState,
-        picker = scope.picker,
         scope = scope.appScope,
-        navigationEnabled = !scope.pageMotion.root.moving && !scope.pageMotion.mode.moving && !scope.panes.busy &&
-            !scope.homeBackgroundOverlayActive && !scope.homeAssistant.visible &&
-            scope.editing.shortcuts.request == null && !scope.editing.overlap.visible &&
-            !scope.courseCopy.active && !scope.dialogs.visible &&
-            scope.quickSettings.draft == null &&
-            courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
-            (!scope.pickerState.overlayVisible || scope.pickerState.phase is CustomizeUiState.Picker) &&
-            scope.dayAgentBackgroundMotionState.progress.value < 0.001f,
+        navigationEnabled = scope.sidebarNavigationEnabled,
         onTabBarBoundsChanged = onTabBarBoundsChanged,
         onJumpWeek = scope.menuRequests::jumpWeek,
-        onOpenCourses = menuActions.openCourses
+        onOpenCourses = menuActions.openCourses,
+        onEnterScheduleManager = onEnterScheduleManager,
+        onExitScheduleManager = onExitScheduleManager
     )
 
     scope.menuRequests.Deliver(
         screen = { scope.screen },
-        scheduleId = scope.state.config.id,
-        onQuickSettings = { scope.quickSettings.show(scope.picker.quickDraftFor(scope.state.config.id)) },
-        onScheduleManager = {
-            if (scope.pickerState.phase is CustomizeUiState.Home) {
-                scope.pickerState.phase = CustomizeUiState.ShowingEntryButton
-                onShowScheduleEntryPill()
-                scope.picker.prewarmCurrentScheduleSnapshot()
-                scope.picker.enterCustomizePage()
-            }
-        }
+        scheduleId = activeConfig.id,
+        onQuickSettings = onOpenQuickSettings,
+        onScheduleManager = onOpenScheduleManager
     )
 
     HomeMenuLayers(
         scope.menu,
         scope.screen,
-        scope.state.config,
+        activeConfig,
         scope.overlays.anchored,
         menuActions.overflow,
         scope.parallelPhoneNavigation,
@@ -413,7 +379,7 @@ internal fun HomeMenuAndEditorsOrchestrator(
                 scope.personalizationSession,
                 personalizationPreviewProgress,
                 onPickWallpaper = onPickWallpaper,
-                onSave = { scope.viewModel.savePersonalization(it) }
+                onSave = onSavePersonalization
             )
         },
         jumpWeek = {
@@ -446,14 +412,15 @@ internal fun HomeMenuAndEditorsOrchestrator(
         scope.editing,
         scope.overlays,
         scope.adaptiveMetrics,
-        scope.sidebarState,
+        scope.pageMotion.sidebar,
         scope.rowHeight.height,
-        scope.viewModel,
         scope.appScope,
         displayWeek = { scope.calendar.week },
         onDisplayWeekChange = { scope.calendar.week = it },
         dayMode = { scope.homeMode != HomeMode.Week },
         awaitHomeBackgroundFrame = awaitHomeBackgroundFrame,
+        onAddCourses = onAddCourses,
+        onCopyCourses = onCopyCourses,
         onSave = onRequestCourseEditScope,
         onDelete = onRequestCourseDeleteScope
     )

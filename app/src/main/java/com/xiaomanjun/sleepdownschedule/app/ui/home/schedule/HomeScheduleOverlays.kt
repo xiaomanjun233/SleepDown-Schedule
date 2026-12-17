@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeDetailCapture
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.defaultConfig
@@ -31,6 +30,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerOv
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerState
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
@@ -48,17 +48,51 @@ internal class HomeQuickSettings {
     }
 }
 
+internal fun saveQuickScheduleDraft(
+    draft: QuickScheduleDraft,
+    latestAllSchedules: AppState,
+    latestActive: AppState,
+    saveConfigForSchedule: (Int, ScheduleConfigEntity, List<PeriodEntity>, () -> Unit) -> Unit,
+    onSaved: () -> Unit,
+) {
+    val baseConfig = latestAllSchedules.allConfigs.firstOrNull { it.id == draft.scheduleId }
+        ?: latestActive.config.takeIf { it.id == draft.scheduleId }
+        ?: return
+    val totalWeeks = draft.totalWeeks.coerceIn(1, 60)
+    val manualWeek = draft.currentWeek.coerceIn(1, totalWeeks)
+    val datedConfig = baseConfig.copy(
+        totalWeeks = totalWeeks,
+        currentWeek = manualWeek,
+        termStartDate = draft.termStartDate.ifBlank { null },
+        autoCurrentWeek = draft.autoCurrentWeek,
+        hideEmptyWeekends = draft.hideEmptyWeekends,
+        showNonCurrentWeekCourses = draft.showNonCurrentWeekCourses,
+        weekStartsOnSunday = draft.weekStartsOnSunday
+    )
+    val periods = latestAllSchedules.allPeriods.filter { it.scheduleId == draft.scheduleId }
+        .ifEmpty { latestActive.periods.takeIf { latestActive.config.id == draft.scheduleId }.orEmpty() }
+        .ifEmpty { defaultPeriods(draft.scheduleId) }
+    saveConfigForSchedule(
+        draft.scheduleId,
+        // The automatic display week is derived at runtime. Persist the
+        // selected fallback instead of writing a clamped pre-term week 1.
+        datedConfig.copy(currentWeek = manualWeek),
+        periods,
+        onSaved
+    )
+}
+
 @Composable
 internal fun HomeQuickSettingsHost(
     settings: HomeQuickSettings,
     config: ScheduleConfigEntity,
-    picker: HomeSchedulePicker,
     pickerState: SchedulePickerState,
     pickerSceneBackdrop: LayerBackdrop,
     chromeBackdrop: Backdrop,
     capture: HomeDetailCapture,
-    latestAllSchedulesState: State<AppState>,
-    viewModel: ScheduleViewModel,
+    readSavedDraft: (Int) -> QuickScheduleDraft,
+    onReturnToManager: () -> Unit,
+    onSaveQuickSettings: (QuickScheduleDraft, () -> Unit) -> Unit,
     appScope: CoroutineScope
 ) {
     val context = LocalContext.current
@@ -74,7 +108,7 @@ internal fun HomeQuickSettingsHost(
             // A fresh, local sheet host is a sibling of every page producer.
             QuickScheduleSettingsSheets(
                 draft = settings.draft,
-                savedDraft = settings.draft?.let { picker.quickDraftFor(it.scheduleId) },
+                savedDraft = settings.draft?.let { readSavedDraft(it.scheduleId) },
                 config = config,
                 // The home/chrome producers are siblings below the sheet, so this remains a real
                 // liquid backdrop without ever recording the dialog that consumes it. In particular,
@@ -90,38 +124,10 @@ internal fun HomeQuickSettingsHost(
                     if (settings.returnToManager && !pickerState.overlayVisible) {
                         settings.returnToManager = false
                         pickerState.phase = CustomizeUiState.Home
-                        picker.enterCustomizePage()
+                        onReturnToManager()
                     }
                 },
-                onSave = { draft, onSaved ->
-                    val latest = latestAllSchedulesState.value
-                    val active = viewModel.state.value
-                    val baseConfig = latest.allConfigs.firstOrNull { it.id == draft.scheduleId }
-                        ?: active.config.takeIf { it.id == draft.scheduleId }
-                        ?: return@QuickScheduleSettingsSheets
-                    val totalWeeks = draft.totalWeeks.coerceIn(1, 60)
-                    val manualWeek = draft.currentWeek.coerceIn(1, totalWeeks)
-                    val datedConfig = baseConfig.copy(
-                        totalWeeks = totalWeeks,
-                        currentWeek = manualWeek,
-                        termStartDate = draft.termStartDate.ifBlank { null },
-                        autoCurrentWeek = draft.autoCurrentWeek,
-                        hideEmptyWeekends = draft.hideEmptyWeekends,
-                        showNonCurrentWeekCourses = draft.showNonCurrentWeekCourses,
-                        weekStartsOnSunday = draft.weekStartsOnSunday
-                    )
-                    val periods = latest.allPeriods.filter { it.scheduleId == draft.scheduleId }
-                        .ifEmpty { active.periods.takeIf { active.config.id == draft.scheduleId }.orEmpty() }
-                        .ifEmpty { defaultPeriods(draft.scheduleId) }
-                    viewModel.saveConfigForSchedule(
-                        draft.scheduleId,
-                        // The automatic display week is derived at runtime. Persist the
-                        // selected fallback instead of writing a clamped pre-term week 1.
-                        datedConfig.copy(currentWeek = manualWeek),
-                        periods,
-                        onSaved
-                    )
-                },
+                onSave = onSaveQuickSettings,
                 onDetailedSettings = { scheduleId, resolveSourceBounds, sourceWindow, sourceView, saveBeforeOpening ->
                     val activity = context.findActivity() ?: return@QuickScheduleSettingsSheets
                     capture.openSettings(
@@ -146,7 +152,7 @@ internal fun BoxScope.HomeScheduleManager(
     pickerSceneBackdrop: LayerBackdrop,
     chromeBackdrop: Backdrop,
     schedules: State<AppState>,
-    viewModel: ScheduleViewModel,
+    onRenameSchedule: (Int, String) -> Unit,
     appScope: CoroutineScope
 ) {
     val context = LocalContext.current
@@ -202,7 +208,7 @@ internal fun BoxScope.HomeScheduleManager(
                 settings.show(picker.quickDraftFor(scheduleId))
             }
         },
-        onRename = viewModel::renameSchedule,
+        onRename = onRenameSchedule,
         onDeleteRequest = picker::delete,
         // Capture the complete manager (cards, title, indicators and actions) in a producer
         // that does not contain the later quick-settings sheet consumer.
