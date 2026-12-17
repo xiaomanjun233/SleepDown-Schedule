@@ -92,8 +92,8 @@ class VersionWelcomeActivity : ComponentActivity() {
                 prepareFirstLaunch = VersionWelcomeEntry.preparesFirstLaunch(intent),
                 initialConfig = if (schedulesState.loaded) schedulesState.config else com.xiaomanjun.sleepdownschedule.model.defaultConfig(),
                 hasExistingCourses = schedulesState.loaded && schedulesState.allCourses.isNotEmpty(),
-                onSaveGeneralConfig = globalSettingsSaver::enqueueGeneral,
-                onSaveNotificationConfig = globalSettingsSaver::enqueueNotification,
+                onSaveGeneralConfig = { globalSettingsSaver.enqueueGeneral(it, baseline = schedulesState.config) },
+                onSaveNotificationConfig = { globalSettingsSaver.enqueueNotification(it, baseline = schedulesState.config) },
             )
         }
     }

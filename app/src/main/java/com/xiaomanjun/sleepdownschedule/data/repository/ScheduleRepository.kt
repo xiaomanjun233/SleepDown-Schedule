@@ -14,6 +14,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRoutines
 import com.xiaomanjun.sleepdownschedule.domain.schedule.TimeSlotCourse
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
@@ -223,6 +224,9 @@ class ScheduleRepository(database: AppDatabase) {
 
     suspend fun saveGlobalSettings(config: ScheduleConfigEntity) =
         settings.saveGlobalSettings(config)
+
+    suspend fun saveGlobalSettingsPatch(patch: GlobalSettingsPatch) =
+        settings.saveGlobalSettingsPatch(patch)
 
     suspend fun saveGlobalSettingsPatches(
         generalSettings: ScheduleConfigEntity?,

@@ -18,6 +18,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+interface PersonalizationSaveOwner {
+    val personalizationSaver: PersonalizationSaveCoordinator
+}
+
 /**
  * Serializes per-schedule personalization snapshots without losing edits when a write fails.
  * Each schedule retains its newest pending snapshot; failed writes are restored only if no newer

@@ -11,7 +11,6 @@ import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleRepository
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.cleanupUnreferencedScheduleWallpapers
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentScheduleActions
@@ -20,7 +19,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleImportActions
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreviewActions
 import com.xiaomanjun.sleepdownschedule.feature.schedule.CourseMutationActions
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
-import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveCoordinator
+import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleActions
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
@@ -32,7 +31,6 @@ import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.toNotificationSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,7 +40,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * UI entry-point ViewModel that exposes reactive timetable state and delegates business commands
@@ -87,14 +84,7 @@ class ScheduleViewModel(
 
     private val refreshCoordinator = (app as ScheduleRefreshOwner).scheduleRefresh
     private val globalSettingsSaver = (app as GlobalSettingsSaveOwner).globalSettingsSaver
-    private val personalizationSaver = PersonalizationSaveCoordinator(
-        scope = viewModelScope,
-        persistSnapshot = repository::savePersonalizationSnapshot,
-        onWallpaperChanged = ::cleanupScheduleWallpaperFiles,
-        onFailure = { error ->
-            Log.w("ScheduleViewModel", "Personalization save failed after retries", error)
-        },
-    )
+    private val personalizationSaver = (app as PersonalizationSaveOwner).personalizationSaver
 
     private val courseActions = CourseMutationActions(
         repository = repository,
@@ -118,6 +108,7 @@ class ScheduleViewModel(
         repository = repository,
         scope = viewModelScope,
         requestRefresh = refreshCoordinator::request,
+        onGlobalSettingsCommitted = globalSettingsSaver::clearOverriddenFields,
     )
     private val importActions = ScheduleImportActions(
         context = app,
@@ -258,7 +249,7 @@ class ScheduleViewModel(
         }
 
     fun saveGeneralSettings(config: ScheduleConfigEntity) {
-        globalSettingsSaver.enqueueGeneral(config)
+        globalSettingsSaver.enqueueGeneral(config, baseline = state.value.config)
     }
 
     fun saveHomeChromeBlurScale(value: Float) {
@@ -266,7 +257,7 @@ class ScheduleViewModel(
     }
 
     fun saveNotificationSettings(config: ScheduleConfigEntity) {
-        globalSettingsSaver.enqueueNotification(config)
+        globalSettingsSaver.enqueueNotification(config, baseline = state.value.config)
     }
 
     fun saveGlobalSettingsAndFinish(
@@ -336,10 +327,6 @@ class ScheduleViewModel(
     }
 
     fun refreshNotificationsAfterSave() = refreshCoordinator.request()
-
-    private suspend fun cleanupScheduleWallpaperFiles() = withContext(Dispatchers.IO) {
-        cleanupUnreferencedScheduleWallpapers(app, repository.referencedWallpaperUris())
-    }
 }
 
 class ScheduleViewModelFactory(

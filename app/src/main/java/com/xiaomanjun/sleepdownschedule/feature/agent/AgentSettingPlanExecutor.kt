@@ -14,6 +14,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveSchemeTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.totalPeriodCount
 import com.xiaomanjun.sleepdownschedule.domain.schedule.validateResolvedPeriodTimes
 import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
@@ -35,7 +36,8 @@ internal class AgentSettingPlanExecutor(
     private val app: Application,
     private val repository: ScheduleRepository,
     private val scope: CoroutineScope,
-    private val requestRefresh: () -> Unit
+    private val onGlobalSettingsCommitted: (GlobalSettingsPatch) -> Unit = {},
+    private val requestRefresh: () -> Unit,
 ) {
     fun execute(
         actions: List<AgentValidatedAction>,
@@ -291,6 +293,7 @@ internal class AgentSettingPlanExecutor(
         val appliedPreferences = preferences()
         val appliedDecision = decision()
         val appliedIcons = icons()
+        onGlobalSettingsCommitted(GlobalSettingsPatch.diffGlobal(before.config, actual.config))
         requestRefresh()
         onResult(
             AgentPlanExecutionResult(
@@ -306,6 +309,9 @@ internal class AgentSettingPlanExecutor(
                             }
                             repository.restoreAgentSettingPlan(requireNotNull(committed), before, beforeSchemes, beforeName)
                             restorePreferences()
+                            onGlobalSettingsCommitted(
+                                GlobalSettingsPatch.diffGlobal(requireNotNull(committed).config, before.config)
+                            )
                             requestRefresh()
                         }.exceptionOrNull()
                         val restored = restoreError == null

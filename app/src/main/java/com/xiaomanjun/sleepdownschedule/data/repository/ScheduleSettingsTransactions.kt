@@ -15,8 +15,10 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.withGeneralSettingsFrom
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withHomeChromeBlurScale
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withNotificationSettingsFrom
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withPersonalizationFrom
+import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.applying
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 /** Merge only the fields owned by a settings page into the latest stored configuration. */
@@ -113,6 +115,11 @@ internal class ScheduleSettingsTransactions(
 
     suspend fun saveGlobalSettings(config: ScheduleConfigEntity) {
         saveGlobalSettingsWith { base -> base.withGlobalSettingsFrom(config) }
+    }
+
+    suspend fun saveGlobalSettingsPatch(patch: GlobalSettingsPatch) {
+        require(!patch.isEmpty) { "至少需要一个 global settings 字段变更" }
+        saveGlobalSettingsWith { base -> base.applying(patch) }
     }
 
     suspend fun saveGlobalSettingsPatches(

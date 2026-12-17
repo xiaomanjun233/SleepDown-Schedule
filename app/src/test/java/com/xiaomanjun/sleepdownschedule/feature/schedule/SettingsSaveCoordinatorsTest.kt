@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.DockAlignment
+import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
@@ -16,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -32,7 +34,6 @@ class SettingsSaveCoordinatorsTest {
             val savedPatches = CopyOnWriteArrayList<GlobalSettingsPatch>()
             val savedCount = AtomicInteger()
             val retryDelays = CopyOnWriteArrayList<Long>()
-            val finished = CompletableDeferred<Unit>()
 
             val firstWriteStarted = CompletableDeferred<Unit>()
             val releaseFirstWrite = CompletableDeferred<Unit>()
@@ -47,7 +48,6 @@ class SettingsSaveCoordinatorsTest {
                         throw IOException("SQLite busy")
                     }
                     savedPatches += patch
-                    finished.complete(Unit)
                 },
                 persistFullGlobal = {},
                 onSaved = { savedCount.incrementAndGet() },
@@ -55,28 +55,33 @@ class SettingsSaveCoordinatorsTest {
                 waitMillis = { retryDelays += it },
             )
 
-            val initialGeneral = defaultConfig().copy(darkMode = true, dockAlignment = DockAlignment.LEFT)
-            val initialNotification = defaultConfig().copy(
+            val baseline = defaultConfig()
+            val initialNotification = baseline.copy(
                 notificationsEnabled = false,
                 notificationMode = NotificationMode.LIVE_UPDATE,
                 notificationLeadMinutes = 15,
             )
-            val newerGeneral = defaultConfig().copy(darkMode = false, dockAlignment = DockAlignment.RIGHT)
+            val initialGeneral = baseline.copy(darkMode = true, dockAlignment = DockAlignment.LEFT)
+            val newerGeneral = baseline.copy(darkMode = false, dockAlignment = DockAlignment.RIGHT)
 
-            coordinator.enqueueNotification(initialNotification)
+            coordinator.enqueueNotification(initialNotification, baseline = baseline)
             withTimeout(5_000) { firstWriteStarted.await() }
-            // While the notification write is in flight and about to fail, a newer general edit arrives.
-            coordinator.enqueueGeneral(initialGeneral)
-            coordinator.enqueueGeneral(newerGeneral)
+            // While the notification write is in flight and about to fail, newer general edits arrive.
+            coordinator.enqueueGeneral(initialGeneral, baseline = baseline)
+            coordinator.enqueueGeneral(newerGeneral, baseline = baseline)
             releaseFirstWrite.complete(Unit)
 
-            withTimeout(5_000) { finished.await() }
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
             assertEquals(listOf(10L), retryDelays)
             assertEquals(1, savedPatches.size)
             val persisted = savedPatches.single()
-            // The retried batch keeps the unpersisted notification edit AND the newest general edit.
-            assertEquals(initialNotification, persisted.notificationSettings)
-            assertEquals(newerGeneral, persisted.generalSettings)
+            // The retried batch keeps the unpersisted notification edits AND the newest general edits.
+            assertEquals(false, persisted.notificationsEnabled)
+            assertEquals(NotificationMode.LIVE_UPDATE, persisted.notificationMode)
+            assertEquals(15, persisted.notificationLeadMinutes)
+            assertEquals(false, persisted.darkMode)
+            assertEquals(DockAlignment.RIGHT, persisted.dockAlignment)
+            assertNull(persisted.hideFromRecents)
             assertEquals(1, savedCount.get())
             assertFalse(coordinator.hasPendingChanges.value)
         } finally {
@@ -93,7 +98,6 @@ class SettingsSaveCoordinatorsTest {
             val savedPatches = CopyOnWriteArrayList<GlobalSettingsPatch>()
             val reportedErrors = CopyOnWriteArrayList<Throwable>()
             val exhausted = CompletableDeferred<Unit>()
-            val recovered = CompletableDeferred<Unit>()
 
             val coordinator = GlobalSettingsSaveCoordinator(
                 scope = scope,
@@ -103,7 +107,6 @@ class SettingsSaveCoordinatorsTest {
                         throw IOException("disk full")
                     }
                     savedPatches += patch
-                    recovered.complete(Unit)
                 },
                 persistFullGlobal = {},
                 onFailure = { error ->
@@ -122,21 +125,62 @@ class SettingsSaveCoordinatorsTest {
             coordinator.enqueueHomeChromeBlurScale(blur)
             withTimeout(5_000) { exhausted.await() }
 
-            // 1 initial attempt + 2 retries = 3 total attempts, patch is still retained!
             assertEquals(3, attempts.get())
             assertEquals(1, reportedErrors.size)
             assertTrue(coordinator.hasPendingChanges.value)
             assertEquals("disk full", withTimeout(5_000) { firstEmittedFailure.await().message })
             failureCollector.cancel()
 
-            // Once storage recovers, flushPending persists the retained value.
             shouldFail.set(0)
             coordinator.flushPending()
-            withTimeout(5_000) { recovered.await() }
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
 
             assertEquals(1, savedPatches.size)
             assertEquals(blur, savedPatches.single().homeChromeBlurScale)
             assertFalse(coordinator.hasPendingChanges.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun clearOverriddenFieldsDropsStalePendingFieldsCommittedExternally() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val shouldFail = AtomicInteger(1)
+            val savedPatches = CopyOnWriteArrayList<GlobalSettingsPatch>()
+            val exhausted = CompletableDeferred<Unit>()
+
+            val coordinator = GlobalSettingsSaveCoordinator(
+                scope = scope,
+                persistPatch = { patch ->
+                    if (shouldFail.get() == 1) throw IOException("temporary error")
+                    savedPatches += patch
+                },
+                persistFullGlobal = {},
+                onFailure = { exhausted.complete(Unit) },
+                retryDelaysMillis = emptyList(),
+                waitMillis = {},
+            )
+
+            val baseline = defaultConfig().copy(notificationsEnabled = true, notificationLeadMinutes = 10)
+            coordinator.enqueueNotification(
+                baseline.copy(notificationsEnabled = false, notificationLeadMinutes = 20),
+                baseline = baseline,
+            )
+            withTimeout(5_000) { exhausted.await() }
+            assertTrue(coordinator.hasPendingChanges.value)
+
+            // Agent later commits notificationsEnabled = true directly; stale notificationsEnabled is cleared,
+            // while untouched notificationLeadMinutes = 20 remains queued for flush.
+            coordinator.clearOverriddenFields(GlobalSettingsPatch(notificationsEnabled = true))
+            shouldFail.set(0)
+            coordinator.flushPending()
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
+
+            assertEquals(1, savedPatches.size)
+            assertNull(savedPatches.single().notificationsEnabled)
+            assertEquals(20, savedPatches.single().notificationLeadMinutes)
         } finally {
             scope.cancel()
         }
@@ -176,7 +220,6 @@ class SettingsSaveCoordinatorsTest {
                     exitDone.complete(Unit)
                 }
             }
-            // Wait briefly and release the in-flight patch write so mutex serialization is verified.
             Thread.sleep(30)
             releasePatch.complete(Unit)
             withTimeout(5_000) { exitDone.await() }
@@ -198,7 +241,6 @@ class SettingsSaveCoordinatorsTest {
             val wallpaperCleanups = AtomicInteger()
             val firstWriteStarted = CompletableDeferred<Unit>()
             val releaseFirstWrite = CompletableDeferred<Unit>()
-            val done = CompletableDeferred<Unit>()
 
             val coordinator = PersonalizationSaveCoordinator(
                 scope = scope,
@@ -209,7 +251,6 @@ class SettingsSaveCoordinatorsTest {
                         throw IOException("transient db lock")
                     }
                     persisted += config
-                    if (persisted.size == 2) done.complete(Unit)
                     config.wallpaperUri != null
                 },
                 onWallpaperChanged = { wallpaperCleanups.incrementAndGet() },
@@ -227,9 +268,8 @@ class SettingsSaveCoordinatorsTest {
             coordinator.enqueue(s2)
             releaseFirstWrite.complete(Unit)
 
-            withTimeout(5_000) { done.await() }
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
             assertEquals(setOf(s1New, s2), persisted.toSet())
-            // Wallpaper cleanup ran once (for s1New, not for s2).
             assertEquals(1, wallpaperCleanups.get())
             assertFalse(coordinator.hasPendingChanges.value)
         } finally {
@@ -243,14 +283,12 @@ class SettingsSaveCoordinatorsTest {
         try {
             val shouldFail = AtomicInteger(1)
             val persisted = CopyOnWriteArrayList<ScheduleConfigEntity>()
-            val recovered = CompletableDeferred<Unit>()
 
             val coordinator = PersonalizationSaveCoordinator(
                 scope = scope,
                 persistSnapshot = { config ->
                     if (shouldFail.get() == 1) throw IOException("storage error")
                     persisted += config
-                    recovered.complete(Unit)
                     false
                 },
                 retryDelaysMillis = emptyList(),
@@ -264,7 +302,7 @@ class SettingsSaveCoordinatorsTest {
 
             shouldFail.set(0)
             coordinator.flushPending()
-            withTimeout(5_000) { recovered.await() }
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
             assertEquals(listOf(draft), persisted)
             assertFalse(coordinator.hasPendingChanges.value)
         } finally {

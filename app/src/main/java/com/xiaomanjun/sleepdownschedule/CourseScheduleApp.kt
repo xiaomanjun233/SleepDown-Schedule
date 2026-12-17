@@ -2,6 +2,8 @@ package com.xiaomanjun.sleepdownschedule
 
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
+import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveCoordinator
+import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.refreshScheduleSurfaces
@@ -63,7 +65,7 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
  * controls process-scoped instances and Android lifecycle integration.
  */
 class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, GlobalSettingsSaveOwner,
-    ApplicationScopeOwner, WidgetAppearanceOwner,
+    PersonalizationSaveOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
     AiDraftReviser by AiDraftReviser(AgentImportRuntime::revise) {
 
     private val processExceptionHandler = CoroutineExceptionHandler { _, error ->
@@ -83,16 +85,8 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
     private val globalSettingsSaverLazy = lazy {
         GlobalSettingsSaveCoordinator(
             scope = applicationScope,
-            persistPatch = { patch ->
-                repository.saveGlobalSettingsPatches(
-                    generalSettings = patch.generalSettings,
-                    notificationSettings = patch.notificationSettings,
-                    homeChromeBlurScale = patch.homeChromeBlurScale
-                )
-            },
-            persistFullGlobal = { config ->
-                repository.saveGlobalSettings(config)
-            },
+            persistPatch = repository::saveGlobalSettingsPatch,
+            persistFullGlobal = repository::saveGlobalSettings,
             onSaved = scheduleRefresh::request,
             onFailure = { error ->
                 Log.w("CourseScheduleApp", "Global settings save failed after retries", error)
@@ -100,6 +94,20 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         )
     }
     override val globalSettingsSaver: GlobalSettingsSaveCoordinator by globalSettingsSaverLazy
+
+    private val personalizationSaverLazy = lazy {
+        PersonalizationSaveCoordinator(
+            scope = applicationScope,
+            persistSnapshot = repository::savePersonalizationSnapshot,
+            onWallpaperChanged = {
+                cleanupUnreferencedScheduleWallpapers(this, repository.referencedWallpaperUris())
+            },
+            onFailure = { error ->
+                Log.w("CourseScheduleApp", "Personalization save failed after retries", error)
+            }
+        )
+    }
+    override val personalizationSaver: PersonalizationSaveCoordinator by personalizationSaverLazy
 
     override fun onCreate() {
         super.onCreate()
@@ -157,6 +165,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
                 com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.checkOnForeground(this@CourseScheduleApp)
                 setTaskExcludedFromRecents(false)
                 if (globalSettingsSaverLazy.isInitialized()) globalSettingsSaver.flushPending()
+                if (personalizationSaverLazy.isInitialized()) personalizationSaver.flushPending()
                 NotificationScheduler.requestRefresh(this@CourseScheduleApp)
             }
 
@@ -166,6 +175,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
                 // desired alias immediately, then publish it only after the process is backgrounded.
                 AppIconManager.applyStoredMode(this@CourseScheduleApp)
                 if (globalSettingsSaverLazy.isInitialized()) globalSettingsSaver.flushPending()
+                if (personalizationSaverLazy.isInitialized()) personalizationSaver.flushPending()
                 if (hideFromRecentsEnabled) setTaskExcludedFromRecents(true)
             }
         })
