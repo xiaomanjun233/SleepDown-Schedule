@@ -471,35 +471,158 @@ internal fun AiEduImportConversationPane(
                 }
             }
         ) { backdrop ->
-            Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .glassBackdropProducer(conversationContentBackdrop)
-                ) {
-                    SleepDownLazyColumn(
-                        state = listState,
-                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 840.dp).fillMaxSize()
-                            .followConversationBottom(listState),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = detailContentTopPadding() + 10.dp,
-                            bottom = with(LocalDensity.current) { composerHeightPx.toDp() } + 18.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+            AiEduImportMessageList(
+                listState = listState,
+                current = current,
+                config = config,
+                backdrop = backdrop,
+                contentBackdrop = conversationContentBackdrop,
+                textColor = textColor,
+                composerHeightPx = composerHeightPx,
+                archivedPreviews = archivedPreviews,
+                reportGroups = reportGroups,
+                showLiveStatus = showLiveStatus,
+                previewSourceHidden = previewSourceHidden,
+                canRestartInitial = canRestartInitial,
+                canRestartLiveInitial = controller.canRestartInitial(current, historicalMode = false),
+                usingManagedFreeAi = usingManagedFreeAi,
+                freeAiQuotaState = freeAiQuotaState,
+                latestDraft = latestDraft,
+                currentPreview = currentPreview,
+                scriptForCurrentPreview = scriptForCurrentPreview,
+                scriptSaveState = scriptSaveState,
+                autoUploadEduAdapter = autoUploadEduAdapter,
+                onPreviewAttachment = { previewAttachment = it },
+                onRecallTurn = ::handleRecallTurn,
+                onRequestImport = ::requestImport,
+                onScreenModeRequested = onScreenModeRequested,
+                onScrollToLatest = { conversationScope.launch { listState.scrollToConversationEnd() } },
+            )
+        }
+        // A full-page sibling of the scaffold, like the school search dock. Keep it within the
+        // page recorder so history and attachment transitions still include the input.
+                AiEduImportComposerDock(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = 840.dp)
+                        .onSizeChanged { composerHeightPx = it.height }
+                        .floatingInputPadding(inputInsets),
+                    current = current,
+                    controller = controller,
+                    config = config,
+                    backdrop = conversationContentBackdrop,
+                    textColor = textColor,
+                    showLiveStatus = showLiveStatus,
+                    ownsLiveTask = ownsLiveTask,
+                    canAttach = canAttach,
+                    queuedInputs = queuedInputs,
+                    runtimePickerState = runtimePickerState,
+                    composerFocusRequester = composerFocusRequester,
+                    onAddAttachment = { attachmentPicker.launch(arrayOf("*/*")) },
+                    onRevisionStarted = { ownedRevisionTaskId = it },
+                    onSend = {
+                        controller.send(
+                            current = current,
+                            ownsLiveTask = ownsLiveTask,
+                            historicalMode = historicalMode,
+                            latestDraft = latestDraft,
+                            previewDraft = previewDraft,
+                            historicalEntryId = historicalEntryId,
+                            updateProgress = ::updateProgress,
+                            onRevisionStarted = { ownedRevisionTaskId = it },
+                        )
+                    },
+                )
+                // The composer is a full-page sibling of the scaffold, so its cascading menus fall
+                // back to the process-wide popup registry. Without a root host in this Activity the
+                // model picker toggles `expanded` but nothing ever renders the popup.
+                MiuixPopupHost()
+            }
+        }
+        AiEduImportHostOverlays(
+            context = context,
+            currentTaskId = current.taskId.takeIf { ownsLiveTask },
+            config = config,
+            conversationContentBackdrop = conversationContentBackdrop,
+            composerHeightPx = composerHeightPx,
+            scriptForCurrentPreview = scriptForCurrentPreview,
+            saveProposal = saveProposal,
+            latestDraft = latestDraft,
+            scriptSaveState = scriptSaveState,
+            previewAttachment = previewAttachment,
+            rootSize = rootSize,
+            textColor = textColor,
+            previewBackdrop = previewBackdrop,
+            previewBackgroundZoom = previewBackgroundZoom,
+            onPreviewSourceHandoff = { previewSourceHidden = true },
+            onPreviewClosed = {
+                previewAttachment = null
+                previewSourceHidden = false
+            },
+        )
+    }
+}
+}
+
+@Composable
+private fun AiEduImportMessageList(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    current: AiEduImportProgress,
+    config: ScheduleConfigEntity,
+    backdrop: Backdrop?,
+    contentBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
+    textColor: Color,
+    composerHeightPx: Int,
+    archivedPreviews: List<String?>,
+    reportGroups: List<Pair<Int, List<com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport>>>,
+    showLiveStatus: Boolean,
+    previewSourceHidden: Boolean,
+    canRestartInitial: Boolean,
+    canRestartLiveInitial: Boolean,
+    usingManagedFreeAi: Boolean,
+    freeAiQuotaState: com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaState?,
+    latestDraft: ImportDraft?,
+    currentPreview: ImportDraft?,
+    scriptForCurrentPreview: com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript?,
+    scriptSaveState: com.xiaomanjun.sleepdownschedule.feature.importing.EduScriptSaveState?,
+    autoUploadEduAdapter: Boolean,
+    onPreviewAttachment: (AiEduAttachmentPreviewRequest) -> Unit,
+    onRecallTurn: (Int) -> Unit,
+    onRequestImport: (ImportDraft, Boolean) -> Unit,
+    onScreenModeRequested: () -> Unit,
+    onScrollToLatest: () -> Unit,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .glassBackdropProducer(contentBackdrop)
+        ) {
+            SleepDownLazyColumn(
+                state = listState,
+                modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 840.dp).fillMaxSize()
+                    .followConversationBottom(listState),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = detailContentTopPadding() + 10.dp,
+                    bottom = with(density) { composerHeightPx.toDp() } + 18.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 current.conversationTurns.forEachIndexed { index, turn ->
                     item(key = "conversation-turn-$index") {
-                        val recallTurn = if (index > 0 || (canRestartInitial && controller.canRestartInitial(current, historicalMode = false))) {
-                            { handleRecallTurn(index) }
+                        val recallTurn = if (index > 0 || (canRestartInitial && canRestartLiveInitial)) {
+                            { onRecallTurn(index) }
                         } else null
                         AiEduUserMessage(
                             progress = current.copy(userPrompt = turn.userPrompt),
                             textColor = textColor, config = config, backdrop = backdrop,
                             includeAttachment = index == 0,
                             showAttachment = !previewSourceHidden,
-                            onPreview = { previewAttachment = it },
+                            onPreview = onPreviewAttachment,
                             onRecall = recallTurn
                         )
                     }
@@ -516,8 +639,8 @@ internal fun AiEduImportConversationPane(
                             restored.fold(onSuccess = { draft ->
                                 AiEduInlineImportPreview(draft, textColor, config, backdrop,
                                     modifier = Modifier.semantics { contentDescription = "第${index + 1}轮导入预览" },
-                                    onCreateNew = { requestImport(draft, true) },
-                                    onOverwrite = { requestImport(draft, false) })
+                                    onCreateNew = { onRequestImport(draft, true) },
+                                    onOverwrite = { onRequestImport(draft, false) })
                             }, onFailure = {
                                 Text("此轮课表无法恢复：${it.message.orEmpty()}", color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyMedium)
@@ -528,9 +651,9 @@ internal fun AiEduImportConversationPane(
                 item(key = "current-user-message") {
                     val currentTurnIndex = current.conversationTurns.size
                     val recallCurrent = if (!current.awaitingConfirmation &&
-                        (currentTurnIndex > 0 || controller.canRestartInitial(current, historicalMode = false))
+                        (currentTurnIndex > 0 || canRestartLiveInitial)
                     ) {
-                        { handleRecallTurn(currentTurnIndex) }
+                        { onRecallTurn(currentTurnIndex) }
                     } else null
                     AiEduUserMessage(
                         progress = current,
@@ -539,7 +662,7 @@ internal fun AiEduImportConversationPane(
                         backdrop = backdrop,
                         showAttachment = !previewSourceHidden,
                         includeAttachment = current.conversationTurns.isEmpty(),
-                        onPreview = { previewAttachment = it },
+                        onPreview = onPreviewAttachment,
                         onRecall = recallCurrent
                     )
                 }
@@ -623,9 +746,11 @@ internal fun AiEduImportConversationPane(
                     current.assistantMessage.isBlank() && current.liveSummary.isNotBlank()) item(key = "recovery-notice") {
                     Text(current.liveSummary, color = LocalAiImportTextColors.current.secondary, style = AiImportTextStyles.Progress)
                 }
-                current.checkpointNotice?.let { notice -> item(key = "checkpoint-notice") {
-                    Text(notice, color = MaterialTheme.colorScheme.error, style = AiImportTextStyles.Secondary)
-                } }
+                current.checkpointNotice?.let { notice ->
+                    item(key = "checkpoint-notice") {
+                        Text(notice, color = MaterialTheme.colorScheme.error, style = AiImportTextStyles.Secondary)
+                    }
+                }
                 currentPreview?.let { draft ->
                     item(key = "current-preview") {
                         AiEduInlineImportPreview(
@@ -634,12 +759,8 @@ internal fun AiEduImportConversationPane(
                             config = config,
                             backdrop = backdrop,
                             modifier = Modifier.semantics { contentDescription = "第${current.conversationTurns.size + 1}轮导入预览" },
-                            onCreateNew = {
-                                requestImport(draft, true)
-                            },
-                            onOverwrite = {
-                                requestImport(draft, false)
-                            },
+                            onCreateNew = { onRequestImport(draft, true) },
+                            onOverwrite = { onRequestImport(draft, false) },
                             scriptSaveLabel = scriptSaveState?.let {
                                 when {
                                     it.uploaded -> "已保存并上传"
@@ -658,129 +779,167 @@ internal fun AiEduImportConversationPane(
                         )
                     }
                 }
-                    }
-                }
+            }
+        }
 
-                if (listState.canScrollForward) {
-                    DialogLiquidButton(
-                        backdrop = backdrop, label = "回到最新",
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = with(density) { composerHeightPx.toDp() } + 12.dp).size(44.dp).softBlurEnter(),
-                        height = 44.dp, horizontalPadding = 0.dp, monochromeNeutral = true,
-                        onClick = {
-                            conversationScope.launch { listState.scrollToConversationEnd() }
-                        }) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "回到最新",
-                            tint = textColor, modifier = Modifier.size(22.dp).rotate(-90f))
-                    }
-                }
-            }
-        }
-        // A full-page sibling of the scaffold, like the school search dock. Keep it within the
-        // page recorder so history and attachment transitions still include the input.
-                Column(Modifier.align(Alignment.BottomCenter)
-                    .widthIn(max = 840.dp)
-                    .onSizeChanged { composerHeightPx = it.height }.floatingInputPadding(inputInsets)) {
-                AnimatedVisibility(showLiveStatus, modifier = Modifier.align(Alignment.CenterHorizontally),
-                    enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.Bottom, clip = false),
-                    exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 420f), shrinkTowards = Alignment.Bottom, clip = false) + fadeOut(tween(160))) {
-                    AiImportStatusCapsule(current.taskId, config, conversationContentBackdrop,
-                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                }
-                controller.attachmentError?.let { message ->
-                    Text(message, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                AgentInputCapsules(
-                    inputs = queuedInputs,
-                    attachment = when {
-                        controller.attachmentReading -> "正在读取附件…"
-                        controller.supplementalFiles.isNotEmpty() -> controller.supplementalFiles.joinToString("、") { it.displayName }
-                        !current.requestSent && (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()) -> "已附加课表资料"
-                        else -> null
-                    },
-                    config = config, backdrop = conversationContentBackdrop, foreground = textColor,
-                    onRemoveAttachment = if (controller.supplementalFiles.isNotEmpty() && !controller.attachmentReading)
-                        controller::clearAttachments else null,
-                    onEdit = controller::startEditingQueuedInput,
-                    onRemove = { controller.removeQueuedInput(current.taskId, it) },
-                    onGuide = { next ->
-                        controller.guideQueuedInput(current, next.id) { ownedRevisionTaskId = it }
-                    })
-                AiEduConversationComposer(
-                    value = controller.conversationInput,
-                    sending = controller.conversationSending || current.phase == AiImportPhase.RUNNING,
-                    canInterrupt = controller.canInterrupt(ownsLiveTask, current.taskId),
-                    awaitingUserInput = current.awaitingUserInput,
-                    onStop = { controller.pause(current.taskId) },
-                    config = config,
-                    backdrop = conversationContentBackdrop,
-                    runtimePickerState = runtimePickerState,
-                    textColor = textColor,
-                    attachmentVisible = !current.requestSent &&
-                        (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()),
-                    hasSupplementalFiles = controller.supplementalFiles.isNotEmpty(),
-                    onAddAttachment = if (canAttach && !controller.attachmentReading)
-                        ({ attachmentPicker.launch(arrayOf("*/*")) }) else null,
-                    focusRequester = composerFocusRequester,
-                    modifier = Modifier,
-                    onValueChange = { controller.conversationInput = it.take(6_000) },
-                    onSend = {
-                        controller.send(
-                            current = current,
-                            ownsLiveTask = ownsLiveTask,
-                            historicalMode = historicalMode,
-                            latestDraft = latestDraft,
-                            previewDraft = previewDraft,
-                            historicalEntryId = historicalEntryId,
-                            updateProgress = ::updateProgress,
-                            onRevisionStarted = { ownedRevisionTaskId = it },
-                        )
-                    }
+        if (listState.canScrollForward) {
+            DialogLiquidButton(
+                backdrop = backdrop,
+                label = "回到最新",
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = with(density) { composerHeightPx.toDp() } + 12.dp).size(44.dp).softBlurEnter(),
+                height = 44.dp,
+                horizontalPadding = 0.dp,
+                monochromeNeutral = true,
+                onClick = onScrollToLatest
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = "回到最新",
+                    tint = textColor,
+                    modifier = Modifier.size(22.dp).rotate(-90f)
                 )
-                }
-                // The composer is a full-page sibling of the scaffold, so its cascading menus fall
-                // back to the process-wide popup registry. Without a root host in this Activity the
-                // model picker toggles `expanded` but nothing ever renders the popup.
-                MiuixPopupHost()
             }
-        }
-        AiEduBrowserWindow(current.taskId.takeIf { ownsLiveTask }, config, conversationContentBackdrop,
-            Modifier.fillMaxSize().padding(top = detailContentTopPadding() + 4.dp,
-                bottom = with(density) { composerHeightPx.toDp() } + 8.dp))
-        val verified = scriptForCurrentPreview
-        saveProposal?.takeIf { verified?.proposal?.id == it.id && latestDraft != null }?.let { proposal ->
-            if (verified != null && scriptSaveState != null && !scriptSaveState.saving && !scriptSaveState.uploaded) {
-                androidx.compose.runtime.key(proposal.id) {
-                    EduScriptSaveDialog(
-                        initialName = scriptSaveState.savedName ?: proposal.name,
-                        config = config,
-                        onDismiss = { EduAdapterSaveProposals.clear(proposal.id) },
-                        onConfirm = { school ->
-                            EduAdapterSaveProposals.clear(proposal.id)
-                            AiEduScriptUploader.saveAndUploadInBackground(context, verified, school)
-                        }
-                    )
-                }
-            }
-        }
-        previewAttachment?.let { request ->
-            AiEduAttachmentMorphOverlay(
-                request = request,
-                rootSize = rootSize,
-                textColor = textColor,
-                config = config,
-                backdrop = previewBackdrop,
-                backgroundZoom = previewBackgroundZoom,
-                onSourceHandoff = { previewSourceHidden = true },
-                onClosed = {
-                    previewAttachment = null
-                    previewSourceHidden = false
-                }
-            )
         }
     }
 }
+
+@Composable
+private fun AiEduImportComposerDock(
+    modifier: Modifier,
+    current: AiEduImportProgress,
+    controller: AiEduImportProgressController,
+    config: ScheduleConfigEntity,
+    backdrop: Backdrop?,
+    textColor: Color,
+    showLiveStatus: Boolean,
+    ownsLiveTask: Boolean,
+    canAttach: Boolean,
+    queuedInputs: List<com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Input<com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput>>,
+    runtimePickerState: com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePickerState,
+    composerFocusRequester: FocusRequester,
+    onAddAttachment: () -> Unit,
+    onRevisionStarted: (String) -> Unit,
+    onSend: () -> Unit,
+) {
+    Column(modifier = modifier) {
+        AnimatedVisibility(
+            showLiveStatus,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.Bottom, clip = false),
+            exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 420f), shrinkTowards = Alignment.Bottom, clip = false) + fadeOut(tween(160))
+        ) {
+            AiImportStatusCapsule(
+                current.taskId, config, backdrop,
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+        controller.attachmentError?.let { message ->
+            Text(
+                message,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        AgentInputCapsules(
+            inputs = queuedInputs,
+            attachment = when {
+                controller.attachmentReading -> "正在读取附件…"
+                controller.supplementalFiles.isNotEmpty() -> controller.supplementalFiles.joinToString("、") { it.displayName }
+                !current.requestSent && (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()) -> "已附加课表资料"
+                else -> null
+            },
+            config = config,
+            backdrop = backdrop,
+            foreground = textColor,
+            onRemoveAttachment = if (controller.supplementalFiles.isNotEmpty() && !controller.attachmentReading)
+                controller::clearAttachments else null,
+            onEdit = controller::startEditingQueuedInput,
+            onRemove = { controller.removeQueuedInput(current.taskId, it) },
+            onGuide = { next ->
+                controller.guideQueuedInput(current, next.id, onRevisionStarted)
+            }
+        )
+        AiEduConversationComposer(
+            value = controller.conversationInput,
+            sending = controller.conversationSending || current.phase == AiImportPhase.RUNNING,
+            canInterrupt = controller.canInterrupt(ownsLiveTask, current.taskId),
+            awaitingUserInput = current.awaitingUserInput,
+            onStop = { controller.pause(current.taskId) },
+            config = config,
+            backdrop = backdrop,
+            runtimePickerState = runtimePickerState,
+            textColor = textColor,
+            attachmentVisible = !current.requestSent &&
+                (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()),
+            hasSupplementalFiles = controller.supplementalFiles.isNotEmpty(),
+            onAddAttachment = if (canAttach && !controller.attachmentReading) onAddAttachment else null,
+            focusRequester = composerFocusRequester,
+            modifier = Modifier,
+            onValueChange = { controller.conversationInput = it.take(6_000) },
+            onSend = onSend
+        )
+    }
+}
+
+@Composable
+private fun AiEduImportHostOverlays(
+    context: android.content.Context,
+    currentTaskId: String?,
+    config: ScheduleConfigEntity,
+    conversationContentBackdrop: Backdrop?,
+    composerHeightPx: Int,
+    scriptForCurrentPreview: com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript?,
+    saveProposal: com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSaveProposal?,
+    latestDraft: ImportDraft?,
+    scriptSaveState: com.xiaomanjun.sleepdownschedule.feature.importing.EduScriptSaveState?,
+    previewAttachment: AiEduAttachmentPreviewRequest?,
+    rootSize: IntSize,
+    textColor: Color,
+    previewBackdrop: Backdrop?,
+    previewBackgroundZoom: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    onPreviewSourceHandoff: () -> Unit,
+    onPreviewClosed: () -> Unit,
+) {
+    val density = LocalDensity.current
+    AiEduBrowserWindow(
+        currentTaskId,
+        config,
+        conversationContentBackdrop,
+        Modifier.fillMaxSize().padding(
+            top = detailContentTopPadding() + 4.dp,
+            bottom = with(density) { composerHeightPx.toDp() } + 8.dp
+        )
+    )
+    val verified = scriptForCurrentPreview
+    saveProposal?.takeIf { verified?.proposal?.id == it.id && latestDraft != null }?.let { proposal ->
+        if (verified != null && scriptSaveState != null && !scriptSaveState.saving && !scriptSaveState.uploaded) {
+            androidx.compose.runtime.key(proposal.id) {
+                EduScriptSaveDialog(
+                    initialName = scriptSaveState.savedName ?: proposal.name,
+                    config = config,
+                    onDismiss = { EduAdapterSaveProposals.clear(proposal.id) },
+                    onConfirm = { school ->
+                        EduAdapterSaveProposals.clear(proposal.id)
+                        AiEduScriptUploader.saveAndUploadInBackground(context, verified, school)
+                    }
+                )
+            }
+        }
+    }
+    previewAttachment?.let { request ->
+        AiEduAttachmentMorphOverlay(
+            request = request,
+            rootSize = rootSize,
+            textColor = textColor,
+            config = config,
+            backdrop = previewBackdrop,
+            backgroundZoom = previewBackgroundZoom,
+            onSourceHandoff = onPreviewSourceHandoff,
+            onClosed = onPreviewClosed
+        )
+    }
 }
 
 @Composable

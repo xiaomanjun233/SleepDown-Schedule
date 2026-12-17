@@ -325,11 +325,22 @@ internal fun HomeAssistantHost(
                     repository.observeMessages(state.config.id, date)
                 }.collectAsStateWithLifecycle(emptyList())
                 DayAgentConversationDialog(
-                    state, backdrop, facts, messages, repository, presentation.initialText, null,
-                    controller.sourceBounds ?: anchor,
-                    with(density) { (screenCornerPx - edgeInset.toPx()).coerceAtLeast(16.dp.toPx()).toDp() },
-                    presentation.visual, Color.White, presentation.accent,
-                    GlassTokens.dialog(), backgroundMotion,
+                    config = state.config,
+                    backdrop = backdrop,
+                    facts = facts,
+                    messages = messages,
+                    repository = repository,
+                    initialText = presentation.initialText,
+                    initialQuestion = null,
+                    source = DayAgentDialogSourceAppearance(
+                        bounds = controller.sourceBounds ?: anchor,
+                        cornerRadius = with(density) { (screenCornerPx - edgeInset.toPx()).coerceAtLeast(16.dp.toPx()).toDp() },
+                        visual = presentation.visual,
+                        foreground = Color.White,
+                        activityAccent = presentation.accent,
+                        glassTokens = GlassTokens.dialog(),
+                    ),
+                    backgroundMotionState = backgroundMotion,
                     onAgentAction = onAgentAction,
                     onOverlayReady = { controller.reminderHidden = true },
                     onPrepareDismiss = { controller.closing = true },

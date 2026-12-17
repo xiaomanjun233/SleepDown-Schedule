@@ -317,19 +317,21 @@ fun TodayAgentCard(
     val frozenDialogSourceBounds = dialogSourceBounds
     if (dialogOpen && hasApiKey && frozenDialogSourceBounds != null) {
         DayAgentConversationDialog(
-            state = state,
+            config = state.config,
             backdrop = backdrop,
             facts = facts,
             messages = messages,
             repository = repository,
             initialText = conversationInitialText,
             initialQuestion = pendingQuestion,
-            sourceBounds = frozenDialogSourceBounds,
-            sourceCornerRadius = if (collapsed) 26.dp else 28.dp,
-            sourceVisual = cardVisual,
-            sourceForeground = foreground,
-            sourceActivityAccent = activityAccent,
-            sourceGlassTokens = cardTokens,
+            source = DayAgentDialogSourceAppearance(
+                bounds = frozenDialogSourceBounds,
+                cornerRadius = if (collapsed) 26.dp else 28.dp,
+                visual = cardVisual,
+                foreground = foreground,
+                activityAccent = activityAccent,
+                glassTokens = cardTokens,
+            ),
             backgroundMotionState = backgroundMotionState,
             onAgentAction = onAgentAction,
             onImportFile = onImportFile,

@@ -31,7 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -70,7 +72,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.utils.InteractiveHighlight
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
@@ -118,21 +120,45 @@ internal data class HomeAssistantReturnFrame(
     val cornerRadius: Float,
 )
 
+@Immutable
+internal data class DayAgentDialogSourceAppearance(
+    val bounds: Rect,
+    val cornerRadius: Dp,
+    val visual: DayAgentCardVisual,
+    val foreground: Color,
+    val activityAccent: Color,
+    val glassTokens: GlassTokens,
+)
+
+@Stable
+private class DayAgentDialogComposerBoundsState {
+    var inputCapsuleBounds by mutableStateOf(Rect.Zero)
+    var pendingCapsulesHeightPx by mutableIntStateOf(0)
+    var textInputBounds by mutableStateOf(Rect.Zero)
+    var composerTextHeightPx by mutableIntStateOf(0)
+
+    fun update(capsule: Rect?, text: Rect?, capsulesHeight: Int?, composerHeight: Int?) {
+        if (capsule != null) inputCapsuleBounds = capsule
+        if (text != null) textInputBounds = text
+        if (capsulesHeight != null) pendingCapsulesHeightPx = capsulesHeight
+        if (composerHeight != null) composerTextHeightPx = composerHeight
+    }
+
+    fun clearPendingCapsulesHeight() {
+        pendingCapsulesHeightPx = 0
+    }
+}
+
 @Composable
 internal fun DayAgentConversationDialog(
-    state: AppState,
+    config: ScheduleConfigEntity,
     backdrop: Backdrop?,
     facts: DayAgentFacts,
     messages: List<AgentMessageEntity>,
     repository: DayAgentRepository,
     initialText: String,
     initialQuestion: String?,
-    sourceBounds: Rect,
-    sourceCornerRadius: Dp,
-    sourceVisual: DayAgentCardVisual,
-    sourceForeground: Color,
-    sourceActivityAccent: Color,
-    sourceGlassTokens: GlassTokens,
+    source: DayAgentDialogSourceAppearance,
     backgroundMotionState: DayAgentBackgroundMotionState,
     onAgentAction: AgentActionHandler,
     onOverlayReady: () -> Unit,
@@ -147,22 +173,20 @@ internal fun DayAgentConversationDialog(
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var inputCapsuleBounds by remember { mutableStateOf(Rect.Zero) }
-    var pendingCapsulesHeightPx by remember { mutableIntStateOf(0) }
-    var textInputBounds by remember { mutableStateOf(Rect.Zero) }
+    val composerBounds = remember { DayAgentDialogComposerBoundsState() }
     val dialogContext = LocalContext.current
 
-    val backgroundRun by remember(state.config.id, facts.date) {
-        DayAgentRunCoordinator.observe(state.config.id, facts.date)
+    val backgroundRun by remember(config.id, facts.date) {
+        DayAgentRunCoordinator.observe(config.id, facts.date)
     }.collectAsStateWithLifecycle()
     val streamingText = backgroundRun.streamingText
     val sending = backgroundRun.running
-    val queuedInputs by remember(state.config.id, facts.date) {
-        DayAgentRunCoordinator.observeInputs(state.config.id, facts.date)
+    val queuedInputs by remember(config.id, facts.date) {
+        DayAgentRunCoordinator.observeInputs(config.id, facts.date)
     }.collectAsStateWithLifecycle()
     val controller = rememberDayAgentConversationController(
         context = dialogContext,
-        scheduleId = state.config.id,
+        scheduleId = config.id,
         date = facts.date,
         repository = repository,
         scope = scope,
@@ -190,23 +214,6 @@ internal fun DayAgentConversationDialog(
         )
     }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    LaunchedEffect(presentation.homeFullScreen) {
-        val expanding = presentation.homeFullScreen
-        presentation.fullScreenMotionFinished = false
-        if (!expanding) controller.attachmentMenuExpanded = false
-        val target = if (expanding) 1f else 0f
-        if (fullMotion.drop.value != target || fullMotion.spread.value != target) {
-            fullMotion.animateTo(target, overshoot = false)
-        }
-        presentation.fullScreenMotionFinished = expanding
-    }
-    LaunchedEffect(controller.homeResponseVisible) {
-        val target = if (controller.homeResponseVisible) 1f else 0f
-        presentation.homeResponseMotion.animateTo(
-            target,
-            topAssistantBezierSpec(presentation.homeResponseMotion.value, target, vertical = true),
-        )
-    }
     val conversationListState = rememberLazyListState()
     val foreground = if (homePresentation) Color.White else LocalAdaptiveGlass.current.contentColor
     val answerTextStyle = if (homePresentation) MaterialTheme.typography.bodyLarge.copy(
@@ -226,7 +233,7 @@ internal fun DayAgentConversationDialog(
     val adaptiveMetrics = if (homePresentation) liveAdaptiveMetrics else remember { liveAdaptiveMetrics }
     val windowWidth = adaptiveMetrics.screenWidth
     val windowHeight = adaptiveMetrics.screenHeight
-    val layout = rememberDayAgentDialogLayout(adaptiveMetrics, sourceBounds, sourceCornerRadius, homePresentation)
+    val layout = rememberDayAgentDialogLayout(adaptiveMetrics, source.bounds, source.cornerRadius, homePresentation)
     val anchoredTabletConversation = layout.anchoredTabletConversation
     val sourceRect = layout.sourceRect
     val targetRect = layout.targetRect
@@ -243,8 +250,7 @@ internal fun DayAgentConversationDialog(
     val homeWidth = if (adaptiveMetrics.isLargeScreen) homeExpandedWidth else windowWidth - homeEdgeInset * 2f
     // Concentric with the display corners: equal top/side spacing, lens inside the black cap.
     val homeTop = homeEdgeInset
-    var composerTextHeightPx by remember { mutableIntStateOf(0) }
-    val composerTextHeight = with(density) { composerTextHeightPx.toDp() }
+    val composerTextHeight = with(density) { composerBounds.composerTextHeightPx.toDp() }
     val homeInputTargetHeight = maxOf(56.dp, composerTextHeight + 24.dp)
     val homeInputHeight by animateDpAsState(homeInputTargetHeight,
         tween(180, easing = CubicBezierEasing(0.20f, 0.72f, 0.26f, 1f)), label = "agent-composer-height")
@@ -273,11 +279,6 @@ internal fun DayAgentConversationDialog(
             val answerHeight = presentation.homeAnswerHeightPx.toFloat().coerceIn(0f, homeAnswerLimit.toPx())
             (homeResponseTop.toPx() + answerHeight + homeHandleHeight.toPx() - homeCapsuleHeight.toPx()).coerceAtLeast(0f)
         } else 0f
-    }
-    LaunchedEffect(homePresentation, homeReplyTarget, presentation.homeFullScreen) {
-        if (homePresentation && !presentation.homeFullScreen) presentation.homeReplyHeight.animateTo(
-            homeReplyTarget, tween(150, easing = CubicBezierEasing(0.16f, 0.80f, 0.24f, 1f))
-        )
     }
     fun homeCompactRect() = presentation.homeCompactRect(
         density, windowWidth, homeWidth, homeTop, homeCapsuleHeight, homeAnswerLimit, homeHandleHeight
@@ -366,7 +367,7 @@ internal fun DayAgentConversationDialog(
         controller.handlePickedImages(uris)
     }
     DayAgentDialogLifecycleBridge(
-        scheduleId = state.config.id,
+        scheduleId = config.id,
         date = facts.date,
         homePresentation = homePresentation,
         anchoredTabletConversation = anchoredTabletConversation,
@@ -425,10 +426,12 @@ internal fun DayAgentConversationDialog(
 
     val overlayVisible = remember { mutableStateOf(true) }
     LaunchedEffect(queuedInputs.isEmpty(), controller.imageAttachments.isEmpty()) {
-        if (queuedInputs.isEmpty() && controller.imageAttachments.isEmpty()) pendingCapsulesHeightPx = 0
+        if (queuedInputs.isEmpty() && controller.imageAttachments.isEmpty()) {
+            composerBounds.clearPendingCapsulesHeight()
+        }
     }
     val dialogStyle = DayAgentDialogStyle(
-        config = state.config,
+        config = config,
         foreground = foreground,
         answerTextStyle = answerTextStyle,
         backdrop = backdrop,
@@ -453,7 +456,7 @@ internal fun DayAgentConversationDialog(
         homeComposerWidth = homeComposerWidth,
         homeAnswerLimit = homeAnswerLimit,
         homeHandleHeight = homeHandleHeight,
-        pendingCapsulesHeightPx = pendingCapsulesHeightPx,
+        pendingCapsulesHeightPx = composerBounds.pendingCapsulesHeightPx,
     )
     val dialogMotion = DayAgentDialogMotion(
         homeDropProgress = { homeMotion.drop.value },
@@ -492,7 +495,7 @@ internal fun DayAgentConversationDialog(
                     .glassBackdropProducer(homeSurfaceBackdrop)
             ) {
                 TopAssistantSurface(
-                    backdrop, state.config, androidx.compose.ui.graphics.RectangleShape,
+                    backdrop, config, androidx.compose.ui.graphics.RectangleShape,
                     useGlowMaterial = true,
                     nativeFollowLightIntensityScale = if (controller.homeResponseVisible && !presentation.homeFullScreen) 0.45f else 1f,
                     // The window-sized shell is already blurred. Keep its full-screen
@@ -543,27 +546,27 @@ internal fun DayAgentConversationDialog(
                 if (!homePresentation) {
                     DayAgentDialogMaterial(
                         backdrop = backdrop,
-                        config = state.config,
+                        config = config,
                         modifier = Modifier.matchParentSize(),
-                        sourceCornerRadius = sourceCornerRadius,
+                        sourceCornerRadius = source.cornerRadius,
                         shape = ::dayShellShape,
-                        sourceTokens = sourceGlassTokens,
+                        sourceTokens = source.glassTokens,
                         expansion = presentation.expansion.asState()
                     ) {
                         if (!anchoredTabletConversation) {
                             // Draw the compact accent in the shell's live bounds throughout the handoff.
                             Box(Modifier.fillMaxSize()
                                 .graphicsLayer { alpha = presentation.daySourceAlpha() }
-                                .dayAgentCardSurface(sourceVisual, sourceActivityAccent, RectangleShape,
+                                .dayAgentCardSurface(source.visual, source.activityAccent, RectangleShape,
                                     LocalNativeMaterialSurfaceActive.current))
                         }
                     }
                 }
                 if (!homePresentation && !anchoredTabletConversation) {
                     DayAgentCardVisualContent(
-                        visual = sourceVisual,
-                        foreground = sourceForeground,
-                        activityAccent = sourceActivityAccent,
+                        visual = source.visual,
+                        foreground = source.foreground,
+                        activityAccent = source.activityAccent,
                         drawSurface = false,
                         modifier = Modifier
                             .fixedAssistantContentSize(
@@ -627,8 +630,8 @@ internal fun DayAgentConversationDialog(
                           backgroundRun = backgroundRun,
                           streamingAnswer = streamingParts.answer,
                           initialText = initialText,
-                          sourceVisual = sourceVisual,
-                          sourceActivityAccent = sourceActivityAccent,
+                          sourceVisual = source.visual,
+                          sourceActivityAccent = source.activityAccent,
                           freeChatQuotaBucket = freeChatQuotaBucket,
                           conversationListState = conversationListState,
                           onHomeAnswerHeightChanged = { presentation.homeAnswerHeightPx = it },
@@ -652,11 +655,11 @@ internal fun DayAgentConversationDialog(
               // Later siblings sample the finished card, never the wallpaper or themselves.
               if (!homePresentation || presentation.homeFullScreen) {
                   DayAgentTopChromeOverlay(
-                      config = state.config,
+                      config = config,
                       homePresentation = homePresentation,
                       homeFullScreenSettled = homeFullScreenSettled,
                       foreground = foreground,
-                      sourceForeground = sourceForeground,
+                      sourceForeground = source.foreground,
                       providerName = controller.providerName,
                       adaptiveMetrics = adaptiveMetrics,
                       inputInsets = inputInsets,
@@ -691,14 +694,9 @@ internal fun DayAgentConversationDialog(
                   runtimePickerState = runtimePickerState,
                   homeInputInteraction = homeInputInteraction,
                   homeExpandGesture = homeExpandGesture,
-                  inputCapsuleBounds = inputCapsuleBounds,
-                  textInputBounds = textInputBounds,
-                  onBoundsChanged = { capsule, text, capsulesHeight, composerHeight ->
-                      if (capsule != null) inputCapsuleBounds = capsule
-                      if (text != null) textInputBounds = text
-                      if (capsulesHeight != null) pendingCapsulesHeightPx = capsulesHeight
-                      if (composerHeight != null) composerTextHeightPx = composerHeight
-                  },
+                  inputCapsuleBounds = composerBounds.inputCapsuleBounds,
+                  textInputBounds = composerBounds.textInputBounds,
+                  onBoundsChanged = composerBounds::update,
                   hasImportFileAction = onImportFile != null,
                   onPickImage = { imagePicker.launch("image/*") },
                   onPickImportFile = { importFilePicker.launch(arrayOf("*/*")) },
@@ -707,24 +705,88 @@ internal fun DayAgentConversationDialog(
                   onRecallUserMessage = ::recallUserMessage,
               )
                 }
-          LaunchedEffect(presentation.closing) {
-              if (presentation.closing) return@LaunchedEffect
-              presentation.runEntrance(anchoredTabletConversation, onOverlayReady)
-              if (presentation.closing) return@LaunchedEffect
-              if (!homePresentation || (!controller.homeResponseVisible && !presentation.homeFullScreen)) {
-                  focusRequester.requestFocus()
-                  keyboard?.show()
-              }
-              initialQuestion?.takeIf { it.isNotBlank() }?.let(::send)
-          }
-        LaunchedEffect(messages.size, streamingText.length, runStatuses, error, presentation.fullConversationLayout) {
-            if (!homePresentation || presentation.fullConversationLayout) return@LaunchedEffect
-            withFrameNanos { }
-            val lastIndex = conversationListState.layoutInfo.totalItemsCount - 1
-            if (lastIndex >= 0) {
-                conversationListState.scrollToItem(lastIndex, Int.MAX_VALUE)
-            }
-        }
+          DayAgentDialogMotionAndFocusEffects(
+              homePresentation = homePresentation,
+              anchoredTabletConversation = anchoredTabletConversation,
+              presentation = presentation,
+              controller = controller,
+              fullMotion = fullMotion,
+              homeReplyTarget = homeReplyTarget,
+              focusRequester = focusRequester,
+              keyboard = keyboard,
+              initialQuestion = initialQuestion,
+              conversationListState = conversationListState,
+              messageCount = messages.size,
+              streamingTextLength = streamingText.length,
+              runStatuses = runStatuses,
+              error = error,
+              onOverlayReady = onOverlayReady,
+              onSendInitialQuestion = ::send,
+          )
        }
           }
       }
+
+@Composable
+private fun DayAgentDialogMotionAndFocusEffects(
+    homePresentation: Boolean,
+    anchoredTabletConversation: Boolean,
+    presentation: DayAgentDialogPresentationState,
+    controller: DayAgentConversationController,
+    fullMotion: com.xiaomanjun.sleepdownschedule.glass.ui.TopAssistantMotion,
+    homeReplyTarget: Float,
+    focusRequester: FocusRequester,
+    keyboard: androidx.compose.ui.platform.SoftwareKeyboardController?,
+    initialQuestion: String?,
+    conversationListState: androidx.compose.foundation.lazy.LazyListState,
+    messageCount: Int,
+    streamingTextLength: Int,
+    runStatuses: List<com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus>,
+    error: String?,
+    onOverlayReady: () -> Unit,
+    onSendInitialQuestion: (String) -> Unit,
+) {
+    LaunchedEffect(presentation.homeFullScreen) {
+        val expanding = presentation.homeFullScreen
+        presentation.fullScreenMotionFinished = false
+        if (!expanding) controller.attachmentMenuExpanded = false
+        val target = if (expanding) 1f else 0f
+        if (fullMotion.drop.value != target || fullMotion.spread.value != target) {
+            fullMotion.animateTo(target, overshoot = false)
+        }
+        presentation.fullScreenMotionFinished = expanding
+    }
+    LaunchedEffect(controller.homeResponseVisible) {
+        val target = if (controller.homeResponseVisible) 1f else 0f
+        presentation.homeResponseMotion.animateTo(
+            target,
+            topAssistantBezierSpec(presentation.homeResponseMotion.value, target, vertical = true),
+        )
+    }
+    LaunchedEffect(homePresentation, homeReplyTarget, presentation.homeFullScreen) {
+        if (homePresentation && !presentation.homeFullScreen) {
+            presentation.homeReplyHeight.animateTo(
+                homeReplyTarget,
+                tween(150, easing = CubicBezierEasing(0.16f, 0.80f, 0.24f, 1f)),
+            )
+        }
+    }
+    LaunchedEffect(presentation.closing) {
+        if (presentation.closing) return@LaunchedEffect
+        presentation.runEntrance(anchoredTabletConversation, onOverlayReady)
+        if (presentation.closing) return@LaunchedEffect
+        if (!homePresentation || (!controller.homeResponseVisible && !presentation.homeFullScreen)) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+        initialQuestion?.takeIf { it.isNotBlank() }?.let(onSendInitialQuestion)
+    }
+    LaunchedEffect(messageCount, streamingTextLength, runStatuses, error, presentation.fullConversationLayout) {
+        if (!homePresentation || presentation.fullConversationLayout) return@LaunchedEffect
+        withFrameNanos { }
+        val lastIndex = conversationListState.layoutInfo.totalItemsCount - 1
+        if (lastIndex >= 0) {
+            conversationListState.scrollToItem(lastIndex, Int.MAX_VALUE)
+        }
+    }
+}
