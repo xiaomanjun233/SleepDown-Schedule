@@ -130,22 +130,14 @@ fun NormalizedAiManualImportScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val backgroundPermissionGate = rememberAiImportBackgroundPermissionGate()
-    var jsonText by remember { mutableStateOf("") }
+    val controller = remember(context, scope) { AiManualImportController(context, scope) }
+    val inlineMode = inlinePreview != null
     LaunchedEffect(initialText) {
         initialText?.let {
-            jsonText = it
+            controller.jsonText = it
             onInitialTextConsumed()
         }
     }
-    var error by remember { mutableStateOf<String?>(null) }
-    var routeMessage by remember { mutableStateOf<String?>(null) }
-    var selectedFileName by remember { mutableStateOf<String?>(null) }
-    var aiParsing by remember { mutableStateOf(false) }
-    var manualToolRequest by remember { mutableStateOf<ManualShiguangToolRequest?>(null) }
-
-    var showAiTokenRepairPrompt by remember { mutableStateOf(false) }
-    var selectedMode by remember { mutableIntStateOf(0) }
-    var aiSettings by remember { mutableStateOf(AiImportSettingsStore.load(context)) }
     var historySourceHidden by remember { mutableStateOf(false) }
     var historyButtonBounds by remember { mutableStateOf(Rect.Zero) }
     // The dialog is a sibling of the home content layer, so cropping the page frame at the
@@ -189,9 +181,7 @@ fun NormalizedAiManualImportScreen(
     val taskProgress by AiEduImportProgressSession.progress.collectAsStateWithLifecycle()
     LaunchedEffect(taskProgress?.taskId, taskProgress?.finished) {
         val completed = taskProgress?.takeIf { it.taskId.isNotBlank() && it.finished } ?: return@LaunchedEffect
-        aiParsing = false
-        routeMessage = completed.liveSummary.ifBlank { completed.steps.lastOrNull().orEmpty() }
-        error = completed.error
+        controller.applyCompletedTaskProgress(completed)
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -207,405 +197,61 @@ fun NormalizedAiManualImportScreen(
     }
 
     ManualShareCodeImport(
-        request = manualToolRequest,
+        request = controller.manualToolRequest,
         state = state,
         backdrop = backdrop,
-        onMessage = { routeMessage = it },
-        onFailure = {
-            aiParsing = false
-            manualToolRequest = null
-            error = it
-        },
-        onParsed = {
-            manualToolRequest = null
-            aiParsing = false
-            error = null
-            onParsed(it)
-        }
+        onMessage = { controller.routeMessage = it },
+        onFailure = controller::onManualShareCodeFailure,
+        onParsed = { controller.onManualShareCodeParsed(it, onParsed) }
     )
 
-    suspend fun showLocallyParsedFile(draft: ImportDraft, fileName: String) {
-        if (inlinePreview == null) {
-            aiParsing = false
-            onParsed(draft)
-            return
-        }
-        val progress = ensureImportCheckpoint(
-            AiEduImportProgress(
-                routeLabel = "文件导入",
-                steps = listOf("已在本机读取并校验课表"),
-                attachmentTitle = fileName,
-                userPrompt = "导入这份课表",
-                liveSummary = "已读取 ${draft.courses.size} 门课程，可先核对或让 AI 修改。",
-                requestSent = true,
-                finished = true
-            ),
-            draft
-        )
-        if (progress.checkpoints.isEmpty()) {
-            aiParsing = false
-            onParsed(draft)
-            return
-        }
-        val historySaved = withContext(Dispatchers.IO) {
-            try {
-                AiImportHistoryStore.record(context, draft, progress)
-                true
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                false
-            }
-        }
-        aiParsing = false
-        // A new task must explicitly carry its validated checkpoint into the session.
-        AiEduImportProgressSession.beginTask(
-            progress = if (historySaved) progress else progress.copy(checkpointNotice = "课表已读取，历史记录保存失败"),
-            preserveCheckpointsFromTaskId = progress.taskId
-        )
-        context.openRegisteredActivity(
-            TransitionRouteId.ImportToAiProgress,
-            Intent(context, AiEduImportProgressActivity::class.java)
-                .putExtra(AiImportTaskManager.EXTRA_TASK_ID, progress.taskId)
-        )
-    }
-    fun prepareImportFile(uri: Uri) {
-        val settings = AiImportSettingsStore.load(context)
-        aiSettings = settings
-        selectedFileName = null
-        routeMessage = null
-        error = null
-        aiParsing = true
-        scope.launch {
-            loadAiImportFile(context, uri)
-                .onSuccess fileLoaded@{ file ->
-                    selectedFileName = file.displayName
-                    if (file.isIcs) {
-                        val parsed = IcsScheduleCodec.parse(file.bytes, state.config)
-                        if (parsed.isSuccess) {
-                            showLocallyParsedFile(parsed.getOrThrow(), file.displayName)
-                            return@fileLoaded
-                        }
-                        if (IcsScheduleCodec.isSleepDown(file.bytes)) {
-                            error = parsed.exceptionOrNull()?.message ?: "SleepDown 日历内容不完整"
-                            aiParsing = false
-                            return@fileLoaded
-                        }
-                        // Complex external calendars use the existing file confirmation flow;
-                        // no model request is sent until the user confirms there.
-                    }
-                    if (file.isJson) {
-                        val localJson = withContext(Dispatchers.Default) {
-                            runCatching {
-                                val text = file.bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
-                                if (!CanonicalScheduleJson.isCanonical(text)) null
-                                else ScheduleImportParser.parseStoredDraft(text, state.config).getOrThrow()
-                            }
-                        }
-                        val localDraft = localJson.getOrNull()
-                        if (localDraft != null) {
-                            showLocallyParsedFile(localDraft, file.displayName)
-                            return@fileLoaded
-                        }
-                        if (localJson.isFailure) {
-                            error = localJson.exceptionOrNull()?.message ?: "SleepDown JSON 解析失败"
-                            aiParsing = false
-                            return@fileLoaded
-                        }
-                        // Other JSON files still use the AI text-extraction path below.
-                    }
-                    val localTextPreviewResult = withContext(Dispatchers.Default) {
-                        runCatching { extractAiImportTextPreview(file, context) }
-                    }
-                    if ((file.isLocalTextDocument || file.isIcs) && localTextPreviewResult.isFailure) {
-                        error = localTextPreviewResult.exceptionOrNull()?.message ?: "文件文字提取失败"
-                        aiParsing = false
-                        return@fileLoaded
-                    }
-                    val localTextPreview = localTextPreviewResult.getOrNull()
-                    val fileSummary = buildString {
-                        appendLine("文件名：${file.displayName}")
-                        appendLine("类型：${file.mimeType}")
-                        appendLine("大小：${formatAiImportFileSize(file.bytes.size)}")
-                        if (file.isIcs) appendLine("本地无法完整整理此日历，需核对重复规则并推导节次；请确认后交给 AI。")
-                        if (localTextPreview != null) {
-                            appendLine("本地读取：${localTextPreview.formatLabel}")
-                            appendLine()
-                            appendLine("本地提取预览：")
-                            append(localTextPreview.text.take(60_000))
-                        }
-                    }
-                    val previewResult = withContext(Dispatchers.Default) {
-                        runCatching { renderAiImportPreviewImages(context, file) }
-                    }
-                    if (file.isPdf && localTextPreview == null && previewResult.isFailure) {
-                        error = previewResult.exceptionOrNull()?.message ?: "PDF 页面读取失败"
-                        aiParsing = false
-                        return@fileLoaded
-                    }
-                    val previewImages = previewResult.getOrDefault(emptyList())
-                    if (previewImages.isNotEmpty() && !AiProviderPresets.supportsImageInput(settings.profile)) {
-                        error = if (settings.profile.id == AiProviderPresets.deepSeek.id) {
-                            "当前 DeepSeek 模型只接收文字。请在 AI 设置中选择 V4.1 Flash，或改用带文字的 PDF/XLSX/CSV。"
-                        } else {
-                            "当前模型不支持图片输入，请换视觉模型，或上传可提取文字的 PDF/XLSX/CSV。"
-                        }
-                        aiParsing = false
-                        return@fileLoaded
-                    }
-                    routeMessage = when {
-                        localTextPreview != null -> "已在本机提取文字；确认后只发送文字，不上传原文件。"
-                        file.isPdf -> "PDF 会在本机按页处理，AI 可读取页面并裁切放大细节；确认后才会发送所需内容。"
-                        file.isImage -> "图片已在本机压缩暂存；确认后才会发送给视觉模型。"
-                        else -> "文件已在本机暂存；确认后才会发送给 AI。"
-                    }
-                    AiEduImportProgressSession.beginConfirmation(
-                        progress = AiEduImportProgress(
-                            routeLabel = "口令/文件导入",
-                            steps = listOf("已读取文件，等待确认"),
-                            userPrompt = "帮我按规则导入这份课表",
-                            attachmentTitle = file.displayName,
-                            pageText = fileSummary,
-                            screenshotPreviews = previewImages,
-                            awaitingConfirmation = true,
-                            confirmActionLabel = "确认发送并解析",
-                            cancelActionLabel = "取消"
-                        ),
-                        onConfirm = {
-                            aiParsing = true
-                            routeMessage = "正在使用 ${settings.profile.displayName} 解析 ${file.displayName}..."
-                            val initial = checkNotNull(AiEduImportProgressSession.progress.value).copy(
-                                steps = listOf("已读取文件", "已确认发送"),
-                                requestPreview = "服务商：${settings.profile.displayName}\n模型：${settings.profile.defaultModel}\n文件：${file.displayName}"
-                            )
-                            AiImportTaskManager.startFileImport(
-                                context = context,
-                                file = file,
-                                settings = settings,
-                                scheduleConfig = state.config,
-                                initialProgress = initial
-                            )
-                        },
-                        onCancel = {
-                            aiParsing = false
-                            routeMessage = "已取消，文件没有发送给 AI。"
-                        }
-                    )
-                    context.openRegisteredActivity(
-                        TransitionRouteId.ImportToAiProgress,
-                        Intent(context, AiEduImportProgressActivity::class.java)
-                    )
-                }
-                .onFailure {
-                    error = it.message ?: "文件读取失败"
-                    aiParsing = false
-                    AiEduImportProgressSession.update(
-                        AiEduImportProgress(
-                            routeLabel = "口令/文件导入",
-                            steps = listOf("准备读取文件", "文件读取失败"),
-                            requestPreview = "服务商：${settings.profile.displayName}\n模型：${settings.profile.defaultModel}",
-                            error = it.message ?: "文件读取失败",
-                            finished = true
-                        )
-                    )
-                }
-        }
-    }
-    fun prepareImportFiles(uris: List<Uri>) {
-        val selected = uris.distinct()
-        if (selected.isEmpty()) return
-        if (selected.size == 1) { prepareImportFile(selected.single()); return }
-        val settings = AiImportSettingsStore.load(context)
-        aiSettings = settings
-        error = null
-        routeMessage = null
-        aiParsing = true
-        scope.launch {
-            runCatching {
-                val files = loadAiImportFiles(context, selected)
-                val prepared = prepareAiImportBatch(context, files)
-                require(prepared.images.isEmpty() || AiProviderPresets.supportsImageInput(settings.profile)) {
-                    "这组文件包含图片，请先选择支持图片输入的模型"
-                }
-                selectedFileName = "${files.size} 个文件"
-                val initial = AiEduImportProgress(routeLabel = "文件导入", steps = listOf("已读取 ${files.size} 个文件，等待确认"),
-                    userPrompt = "综合这些文件，核对并导入完整课表", attachmentTitle = files.joinToString("、") { it.displayName },
-                    pageText = prepared.text, screenshotPreviews = prepared.images, awaitingConfirmation = true,
-                    confirmActionLabel = "确认发送并解析", cancelActionLabel = "取消")
-                AiEduImportProgressSession.beginConfirmation(
-                    progress = initial,
-                    onConfirm = {
-                        AiImportTaskManager.startFilesImport(
-                            context,
-                            files,
-                            settings,
-                            state.config,
-                            checkNotNull(AiEduImportProgressSession.progress.value)
-                                .copy(steps = listOf("已确认发送 ${files.size} 个文件"))
-                        )
-                    },
-                    onCancel = { aiParsing = false; routeMessage = "已取消，文件没有发送给 AI。" }
-                )
-                context.openRegisteredActivity(TransitionRouteId.ImportToAiProgress, Intent(context, AiEduImportProgressActivity::class.java))
-            }.onFailure { error = it.message ?: "文件读取失败"; aiParsing = false }
-        }
-    }
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        prepareImportFiles(uris)
+        controller.prepareImportFiles(uris, state.config, inlineMode, onParsed)
     }
     val icsFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(::prepareImportFile)
+        uri?.let { controller.prepareImportFile(it, state.config, inlineMode, onParsed) }
     }
     LaunchedEffect(initialFileUri, initialFileUris) {
         (listOfNotNull(initialFileUri) + initialFileUris).distinct().takeIf { it.isNotEmpty() }?.let { uris ->
             onInitialFileConsumed()
-            prepareImportFiles(uris)
+            controller.prepareImportFiles(uris, state.config, inlineMode, onParsed)
         }
     }
-    fun parseDraft() {
-        if (aiParsing) return
-        val result = ScheduleImportParser.parse(jsonText, state.config, state.periods)
-        result.onSuccess {
-            error = null
-            onParsed(it)
-        }.onFailure { localError ->
-            val shortCode = CloudShortCode.extractCode(jsonText)
-            if (shortCode != null) {
-                if (aiParsing) return@onFailure
-                error = null
-                routeMessage = "正在从云端获取短口令课表…"
-                aiParsing = true
-                scope.launch {
-                    runCatching {
-                        withContext(Dispatchers.IO) { CloudShortCode.resolve(shortCode) }
-                    }.onSuccess { payload ->
-                        runCatching {
-                            withContext(Dispatchers.Default) {
-                                ScheduleImportParser.parse(payload, state.config, state.periods).getOrThrow()
-                            }
-                        }.onSuccess { draft ->
-                            aiParsing = false
-                            routeMessage = null
-                            error = null
-                            onParsed(draft)
-                        }.onFailure { parseError ->
-                            aiParsing = false
-                            routeMessage = null
-                            error = parseError.message ?: "短口令课表解析失败"
-                        }
-                    }.onFailure { networkError ->
-                        aiParsing = false
-                        routeMessage = null
-                        error = networkError.message ?: "短口令获取失败"
-                    }
-                }
-                return@onFailure
-            }
-
-            val request = manualShareCodeRequest(jsonText)
-            if (request != null) {
-                error = null
-                aiParsing = true
-                manualToolRequest = request
-                return@onFailure
-            }
-
-            val latestSettings = AiImportSettingsStore.load(context)
-            aiSettings = latestSettings
-            if (latestSettings.hasCredentialConfiguration() && jsonText.isNotBlank()) {
-                error = null
-                showAiTokenRepairPrompt = true
-            } else {
-                error = localError.message ?: "口令解析失败"
-            }
-        }
-    }
-    fun repairTokenWithAi() {
-        if (aiParsing) return
-        val settings = AiImportSettingsStore.load(context)
-        aiSettings = settings
-        showAiTokenRepairPrompt = false
-        aiParsing = true
-        routeMessage = "课表口令已暂存，确认后才会发送给 AI。"
-        AiEduImportProgressSession.beginConfirmation(
-            progress = AiEduImportProgress(
-                routeLabel = "口令/文件导入",
-                steps = listOf("本地口令校验未通过", "已暂存，等待确认"),
-                userPrompt = "帮我按规则整理并导入这份课表",
-                attachmentTitle = "课表口令文本",
-                pageText = jsonText.take(40_000),
-                awaitingConfirmation = true,
-                confirmActionLabel = "确认发送并解析",
-                cancelActionLabel = "取消"
-            ),
-            onConfirm = {
-                routeMessage = "正在使用 ${settings.profile.displayName} 整理课表口令..."
-                val repairInput = buildString {
-                    appendLine("下面是一个格式不完整或不规范的 SleepDown 课程表口令。")
-                    appendLine("请理解其中的课程信息，严格按照 SleepDown 课表导入协议整理并只返回可导入结果。")
-                    appendLine()
-                    append(jsonText)
-                }
-                val initial = checkNotNull(AiEduImportProgressSession.progress.value).copy(
-                    steps = listOf("本地口令校验未通过", "已确认发送"),
-                    requestPreview = "服务商：${settings.profile.displayName}\n模型：${settings.profile.defaultModel}\n输入：用户粘贴的非标准课表口令"
-                )
-                AiImportTaskManager.startTextImport(
-                    context = context,
-                    text = repairInput,
-                    sourceName = "手动粘贴的非标准课表口令",
-                    settings = settings,
-                    scheduleConfig = state.config,
-                    initialProgress = initial
-                )
-            },
-            onCancel = {
-                aiParsing = false
-                routeMessage = "已取消，课表口令没有发送给 AI。"
-            }
-        )
-        context.openRegisteredActivity(
-            TransitionRouteId.ImportToAiProgress,
-            Intent(context, AiEduImportProgressActivity::class.java)
-        )
-    }
-    LaunchedEffect(inlinePreview != null, jsonText, state.loaded) {
-        if (inlinePreview == null || inlineHasPreview || !state.loaded || jsonText.isBlank() || aiParsing) {
+    LaunchedEffect(inlineMode, controller.jsonText, state.loaded) {
+        if (!inlineMode || inlineHasPreview || !state.loaded || controller.jsonText.isBlank() || controller.aiParsing) {
             return@LaunchedEffect
         }
         delay(300)
-        val text = jsonText
+        val text = controller.jsonText
         val local = withContext(Dispatchers.Default) { ScheduleImportParser.parse(text, state.config, state.periods) }
-        if (aiParsing || jsonText != text) return@LaunchedEffect
+        if (controller.aiParsing || controller.jsonText != text) return@LaunchedEffect
         local.onSuccess {
-            error = null
+            controller.error = null
             onParsed(it)
         }.onFailure {
             // Plain bare codes can still be incomplete while typing. Only automatically
             // resolve an unambiguously tagged cloud or sharing code.
             if (CloudShortCode.extractCode(text) != null ||
                 isLabelledShareCode(text)) {
-                parseDraft()
+                controller.parseDraft(state.config, state.periods, onParsed)
             }
         }
     }
     if (inlineFormOverride != null && inlinePreview != null) {
         inlineFormOverride(
             InlineRegularImportHostState(
-                text = jsonText,
+                text = controller.jsonText,
                 onTextChange = {
-                    jsonText = it
-                    error = null
-                    routeMessage = null
+                    controller.updateText(it)
                     onInlineTextChange(it)
                 },
-                enabled = state.loaded && !aiParsing && !inlineSubmitting,
-                resolving = aiParsing,
+                enabled = state.loaded && !controller.aiParsing && !inlineSubmitting,
+                resolving = controller.aiParsing,
                 hasPreview = inlineHasPreview,
-                message = error ?: routeMessage,
-                hasError = error != null,
-                selectedFileName = selectedFileName,
-                onParse = ::parseDraft,
+                message = controller.error ?: controller.routeMessage,
+                hasError = controller.error != null,
+                selectedFileName = controller.selectedFileName,
+                onParse = { controller.parseDraft(state.config, state.periods, onParsed) },
                 onUpload = {
                     backgroundPermissionGate.continueWithPermissionTip { fileLauncher.launch(arrayOf("*/*")) }
                 },
@@ -615,19 +261,17 @@ fun NormalizedAiManualImportScreen(
     } else if (inlinePreview != null) {
         InlineRegularImportForm(
             config = state.config,
-            text = jsonText,
+            text = controller.jsonText,
             onTextChange = {
-                jsonText = it
-                error = null
-                routeMessage = null
+                controller.updateText(it)
                 onInlineTextChange(it)
             },
-            enabled = state.loaded && !aiParsing && !inlineSubmitting,
-            resolving = aiParsing,
+            enabled = state.loaded && !controller.aiParsing && !inlineSubmitting,
+            resolving = controller.aiParsing,
             hasPreview = inlineHasPreview,
-            message = error ?: routeMessage,
-            hasError = error != null,
-            onParse = ::parseDraft,
+            message = controller.error ?: controller.routeMessage,
+            hasError = controller.error != null,
+            onParse = { controller.parseDraft(state.config, state.periods, onParsed) },
             onUpload = {
                 backgroundPermissionGate.continueWithPermissionTip { fileLauncher.launch(arrayOf("*/*")) }
             },
@@ -638,24 +282,24 @@ fun NormalizedAiManualImportScreen(
         state = state,
         backdrop = backdrop,
         onCancel = onCancel,
-        selectedMode = selectedMode,
+        selectedMode = controller.selectedMode,
         onModeSelected = {
-            selectedMode = it
-            error = null
+            controller.selectedMode = it
+            controller.error = null
         },
-        aiSettings = aiSettings,
-        onRefreshSettings = { aiSettings = AiImportSettingsStore.load(context) },
-        jsonText = jsonText,
-        onJsonTextChange = { jsonText = it },
+        aiSettings = controller.aiSettings,
+        onRefreshSettings = { controller.aiSettings = AiImportSettingsStore.load(context) },
+        jsonText = controller.jsonText,
+        onJsonTextChange = { controller.jsonText = it },
         onCopyPrompt = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("SleepDown 课表口令提示词", SchedulePromptBuilder.buildTokenPrompt()))
         },
-        onCleanText = { jsonText = ScheduleImportParser.cleanMarkdown(jsonText) },
-        selectedFileName = selectedFileName,
-        routeMessage = routeMessage,
-        error = error,
-        aiParsing = aiParsing,
+        onCleanText = { controller.jsonText = ScheduleImportParser.cleanMarkdown(controller.jsonText) },
+        selectedFileName = controller.selectedFileName,
+        routeMessage = controller.routeMessage,
+        error = controller.error,
+        aiParsing = controller.aiParsing,
         historyEntries = historyEntries,
         historySourceHidden = historySourceHidden,
         historyButtonModifier = historyButtonRecordModifier,
@@ -744,12 +388,12 @@ fun NormalizedAiManualImportScreen(
             }
         },
         onPrimaryAction = {
-            when (selectedMode) {
-                0 -> parseDraft()
+            when (controller.selectedMode) {
+                0 -> controller.parseDraft(state.config, state.periods, onParsed)
                 1 -> icsFileLauncher.launch(
                     arrayOf("text/calendar", "application/ics", "application/octet-stream")
                 )
-                else -> if (!aiParsing) {
+                else -> if (!controller.aiParsing) {
                     backgroundPermissionGate.continueWithPermissionTip {
                         // Some document providers report office files as application/octet-stream;
                         // validate the real extension/MIME after selection instead of hiding them here.
@@ -760,26 +404,28 @@ fun NormalizedAiManualImportScreen(
         }
     )
 
-    if (showAiTokenRepairPrompt) {
+    if (controller.showAiTokenRepairPrompt) {
         LiquidAlertDialog(
             title = "口令格式不完整",
-            message = "本地校验无法识别这段口令。是否使用当前配置的 ${aiSettings.profile.displayName} 整理课程信息后再次导入？",
+            message = "本地校验无法识别这段口令。是否使用当前配置的 ${controller.aiSettings.profile.displayName} 整理课程信息后再次导入？",
             actions = listOf(
                 LiquidAlertAction(
                     "取消",
                     LiquidAlertActionStyle.Cancel,
-                    onClick = { showAiTokenRepairPrompt = false }
+                    onClick = { controller.showAiTokenRepairPrompt = false }
                 ),
                 LiquidAlertAction(
                     "交给 AI 整理",
                     LiquidAlertActionStyle.Primary,
                     onClick = {
-                        backgroundPermissionGate.continueWithPermissionTip(::repairTokenWithAi)
+                        backgroundPermissionGate.continueWithPermissionTip {
+                            controller.repairTokenWithAi(state.config)
+                        }
                     }
                 )
             ),
             config = state.config,
-            onDismissRequest = { showAiTokenRepairPrompt = false }
+            onDismissRequest = { controller.showAiTokenRepairPrompt = false }
         )
     }
     AiImportBackgroundPermissionTip(

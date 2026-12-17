@@ -301,21 +301,23 @@ internal fun AiEduImportConversationPane(
     fun updateProgress(next: AiEduImportProgress) {
         if (historicalMode) localProgress = next else AiEduImportProgressSession.update(next)
     }
-    var importSubmitting by remember(current.taskId) { mutableStateOf(false) }
+    val conversationScope = rememberCoroutineScope()
+    val controller = remember(context, conversationScope) {
+        AiEduImportProgressController(context, conversationScope)
+    }
+    controller.bindTask(current.taskId, current.finished)
     fun requestImport(draft: ImportDraft, createNewSchedule: Boolean) {
-        // Stop the same attempt before handing the immutable selection to existing confirmation.
-        // A notification for an old task must never import another task's preview.
-        if (!historicalMode && ownedRevisionProgress == null && sessionProgress == null) return
-        if (importSubmitting) return
-        importSubmitting = true
-        if (AiEduImportProgressSession.progress.value?.let { it.taskId == current.taskId && !it.finished } == true) {
-            AiImportTaskManager.pauseImport(context, current.taskId)
-        }
-        onImportRequested?.invoke(draft, createNewSchedule)
-            ?: AiEduImportProgressSession.requestFinalImport(
-                draft, createNewSchedule, config.id, current.taskId.takeIf { ownsLiveTask && !historicalMode }
-            )
-        onImportSubmitted()
+        controller.requestImport(
+            draft = draft,
+            createNewSchedule = createNewSchedule,
+            current = current,
+            historicalMode = historicalMode,
+            ownsLiveTask = ownsLiveTask,
+            hasActiveSession = ownedRevisionProgress != null || sessionProgress != null,
+            scheduleId = config.id,
+            onImportRequested = onImportRequested,
+            onImportSubmitted = onImportSubmitted,
+        )
     }
     val listState = rememberLazyListState()
     val inputInsets = rememberFloatingInputInsets()
@@ -348,90 +350,35 @@ internal fun AiEduImportConversationPane(
         rootPositionOnScreen = { rootPositionOnScreen },
         rootSize = { rootSize }
     )
-    val conversationScope = rememberCoroutineScope()
     val composerFocusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var conversationInput by remember { mutableStateOf("") }
-    var pendingInitialRestart by remember(current.taskId) { mutableStateOf(false) }
-    var supplementalFiles by remember { mutableStateOf<List<AiImportFile>>(emptyList()) }
-    var attachmentReading by remember { mutableStateOf(false) }
-    var attachmentError by remember { mutableStateOf<String?>(null) }
-    val canAttach = ownsLiveTask && AiImportTaskManager.canSupplementFiles(current.taskId) &&
-        !current.awaitingConfirmation && (!current.finished || selectedWorkspaceDraft == null)
+    val canAttach = controller.canAttach(ownsLiveTask, current, selectedWorkspaceDraft != null)
     val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty() || !canAttach || attachmentReading) return@rememberLauncherForActivityResult
-        attachmentReading = true
-        attachmentError = null
-        conversationScope.launch {
-            try {
-                val selected = loadAiImportFiles(context, uris)
-                val combined = (supplementalFiles + selected).distinctBy(AiImportFile::uri)
-                require(combined.size <= MaxAiImportFiles && combined.sumOf { it.sizeBytes.toLong() } <= MaxAiImportBatchBytes) {
-                    "这组附件最多 20 个、合计 40 MB，请移除部分文件再选择"
-                }
-                supplementalFiles = combined
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                attachmentError = error.message ?: "读取附件失败，请重新选择"
-            } finally {
-                attachmentReading = false
-            }
-        }
+        controller.addAttachments(uris, canAttach)
     }
-    val queuedInputs by remember(current.taskId) { AiImportTaskManager.observeInputs(current.taskId) }.collectAsStateWithLifecycle()
-    var editingInputId by remember(current.taskId) { mutableStateOf<String?>(null) }
-    fun clearComposer() {
-        conversationInput = ""
-        supplementalFiles = emptyList()
-        attachmentError = null
-        editingInputId = null
-    }
-    fun submitPending(
-        mode: com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode,
-        prompt: String = conversationInput.trim()
-    ) {
-        if (prompt.isBlank() && supplementalFiles.isEmpty()) return
-        val input = AgentTaskInput(prompt, files = supplementalFiles)
-        val accepted = editingInputId?.let { AiImportTaskManager.replaceInput(current.taskId, it, input) }
-            ?: if (supplementalFiles.isEmpty()) AiImportTaskManager.submitInput(current.taskId, input, mode)
-            else AiImportTaskManager.submitSupplementalFiles(current.taskId, input)
-        if (accepted) clearComposer()
-        else {
-            val message = if (editingInputId != null) "该候选已开始处理，修改保留在输入框中"
-                else if (AiImportTaskManager.observeInputs(current.taskId).value.size >= 16) "最多保留 16 条候选，请先处理或删除，输入内容已保留"
-                else "任务状态已变化，输入内容已保留，请重新发送"
-            editingInputId = null
-            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-    val canRestartInitial = !current.awaitingConfirmation && (
-        historicalMode || AiImportTaskManager.canRestartInitial(current.taskId, current.checkpointLineageId)
-    )
-    var conversationSending by remember { mutableStateOf(false) }
+    val queuedInputs by remember(current.taskId) { controller.observeInputs(current.taskId) }.collectAsStateWithLifecycle()
+    val canRestartInitial = controller.canRestartInitial(current, historicalMode)
     var composerHeightPx by remember { mutableStateOf(0) }
     fun handleRecallTurn(targetTurnIndex: Int) {
-        val result = AiImportTaskManager.recallToTurn(
-            context = context,
+        controller.handleRecallTurn(
             current = current,
             targetTurnIndex = targetTurnIndex,
             config = config,
-            historicalEntryId = historicalEntryId.takeIf { historicalMode }
-        ) ?: return
-        if (historicalMode) {
-            localProgress = result.progress
-            localPreviewDraft = result.restoredDraft
-            ownedRevisionTaskId = null
-        }
-        pendingInitialRestart = targetTurnIndex == 0 && !current.awaitingConfirmation
-        editingInputId = null
-        conversationSending = false
-        conversationInput = result.recalledPrompt
-        conversationScope.launch {
-            withFrameNanos { }
-            composerFocusRequester.requestFocus()
-            keyboard?.show()
-        }
+            historicalMode = historicalMode,
+            historicalEntryId = historicalEntryId,
+            onHistoricalRecalled = { nextProgress, restoredDraft ->
+                localProgress = nextProgress
+                localPreviewDraft = restoredDraft
+                ownedRevisionTaskId = null
+            },
+            onFocusComposer = {
+                conversationScope.launch {
+                    withFrameNanos { }
+                    composerFocusRequester.requestFocus()
+                    keyboard?.show()
+                }
+            }
+        )
     }
     val runtimePickerState = rememberAiRuntimePickerState()
     var historySourceHidden by remember { mutableStateOf(false) }
@@ -449,11 +396,6 @@ internal fun AiEduImportConversationPane(
             localProgress = completed
             selectedWorkspaceDraft?.let { localPreviewDraft = it }
             ownedRevisionTaskId = null
-        }
-    }
-    LaunchedEffect(current.taskId, current.finished) {
-        if (current.finished) {
-            conversationSending = false
         }
     }
     BackHandler(enabled = current.awaitingConfirmation) {
@@ -510,53 +452,18 @@ internal fun AiEduImportConversationPane(
                             if (!historyOpening) {
                                 historyOpening = true
                                 conversationScope.launch {
-                                    var releaseCover: (() -> Unit)? = null
-                                    var sessionOwnsSource = false
-                                    try {
-                                        val activity = context as? ComponentActivity ?: return@launch
-                                        val bounds = sourceView?.liveTransitionBoundsInActivity(activity)
-                                            ?: historyButtonBounds.takeUnless { it.isEmpty } ?: sourceBounds
-                                        val anchor = TransitionAnchorFrame(bounds, minOf(bounds.width, bounds.height) / 2f, bitmap = null)
-                                        fun returnAnchor(frame: TransitionAnchorFrame) = TransitionAnchorProvider {
-                                            val current = sourceView?.liveTransitionBoundsInActivity(activity, coveredWindow = true)
-                                                ?: historyButtonBounds
-                                            frame.copy(boundsInWindow = current).takeIf { it.hasBounds }
-                                        }
-                                        val result = ActivityTransitionCoordinator.open(
-                                            activity, TransitionRouteId.AiProgressToHistory,
-                                            Intent(context, AiImportHistoryActivity::class.java),
-                                            TransitionPayload(
-                                                openingAnchor = anchor,
-                                                returnAnchorProvider = returnAnchor(anchor),
-                                                backgroundColor = conversationPageColor.toArgb(),
-                                                onOpeningSourceHandoff = { releaseCover?.invoke() },
-                                                onSourceReleased = { historySourceHidden = false; historyOpening = false },
-                                                openingSourceView = sourceView
-                                            ),
-                                            prepareLegacy = { pending ->
-                                                withFrameNanos { }
-                                                val captured = anchor.copy(bitmap = captureGlassWindowRegion(activity.window, bounds))
-                                                releaseCover = activity.attachOpeningSourceSnapshotHandoff(captured)
-                                                val background = if (releaseCover != null) {
-                                                    historySourceHidden = true
-                                                    historySnapshotRequested.set(true)
-                                                    historySnapshotRequestVersion += 1
-                                                    withFrameNanos { }
-                                                    withFrameNanos { }
-                                                    runCatching { historySnapshotLayer.toImageBitmap().asAndroidBitmap() }.getOrNull()
-                                                } else null
-                                                pending.copy(openingAnchor = captured, returnAnchorProvider = returnAnchor(captured),
-                                                    backgroundBitmap = background)
-                                            }
-                                        )
-                                        sessionOwnsSource = result !is TransitionLaunchResult.Failed
-                                    } finally {
-                                        if (!sessionOwnsSource) {
-                                            releaseCover?.invoke()
-                                            historySourceHidden = false
-                                            historyOpening = false
-                                        }
-                                    }
+                                    launchAiImportHistoryTransition(
+                                        context = context,
+                                        sourceBounds = sourceBounds,
+                                        sourceView = sourceView,
+                                        historyButtonBounds = { historyButtonBounds },
+                                        conversationPageColor = conversationPageColor,
+                                        historySnapshotLayer = historySnapshotLayer,
+                                        historySnapshotRequested = historySnapshotRequested,
+                                        onRequestSnapshot = { historySnapshotRequestVersion += 1 },
+                                        onSourceHiddenChange = { historySourceHidden = it },
+                                        onOpeningChange = { historyOpening = it },
+                                    )
                                 }
                             }
                         }
@@ -584,7 +491,7 @@ internal fun AiEduImportConversationPane(
                     ) {
                 current.conversationTurns.forEachIndexed { index, turn ->
                     item(key = "conversation-turn-$index") {
-                        val recallTurn = if (index > 0 || (canRestartInitial && AiImportTaskManager.canRestartInitial(current.taskId, current.checkpointLineageId))) {
+                        val recallTurn = if (index > 0 || (canRestartInitial && controller.canRestartInitial(current, historicalMode = false))) {
                             { handleRecallTurn(index) }
                         } else null
                         AiEduUserMessage(
@@ -621,7 +528,7 @@ internal fun AiEduImportConversationPane(
                 item(key = "current-user-message") {
                     val currentTurnIndex = current.conversationTurns.size
                     val recallCurrent = if (!current.awaitingConfirmation &&
-                        (currentTurnIndex > 0 || AiImportTaskManager.canRestartInitial(current.taskId, current.checkpointLineageId))
+                        (currentTurnIndex > 0 || controller.canRestartInitial(current, historicalMode = false))
                     ) {
                         { handleRecallTurn(currentTurnIndex) }
                     } else null
@@ -780,104 +687,55 @@ internal fun AiEduImportConversationPane(
                     AiImportStatusCapsule(current.taskId, config, conversationContentBackdrop,
                         Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 }
-                attachmentError?.let { message ->
+                controller.attachmentError?.let { message ->
                     Text(message, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 AgentInputCapsules(
                     inputs = queuedInputs,
                     attachment = when {
-                        attachmentReading -> "正在读取附件…"
-                        supplementalFiles.isNotEmpty() -> supplementalFiles.joinToString("、") { it.displayName }
+                        controller.attachmentReading -> "正在读取附件…"
+                        controller.supplementalFiles.isNotEmpty() -> controller.supplementalFiles.joinToString("、") { it.displayName }
                         !current.requestSent && (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()) -> "已附加课表资料"
                         else -> null
                     },
                     config = config, backdrop = conversationContentBackdrop, foreground = textColor,
-                    onRemoveAttachment = if (supplementalFiles.isNotEmpty() && !attachmentReading)
-                        ({ supplementalFiles = emptyList(); attachmentError = null }) else null,
-                    onEdit = { editingInputId = it.id; conversationInput = it.value.text; supplementalFiles = it.value.files },
-                    onRemove = { AiImportTaskManager.removeInput(current.taskId, it); if (editingInputId == it) editingInputId = null },
+                    onRemoveAttachment = if (controller.supplementalFiles.isNotEmpty() && !controller.attachmentReading)
+                        controller::clearAttachments else null,
+                    onEdit = controller::startEditingQueuedInput,
+                    onRemove = { controller.removeQueuedInput(current.taskId, it) },
                     onGuide = { next ->
-                        if (!current.finished) AiImportTaskManager.steerInput(current.taskId, next.id)
-                        else AiImportTaskManager.continueQueuedInput(context, current.taskId, next.id)
-                            ?.let { ownedRevisionTaskId = it }
+                        controller.guideQueuedInput(current, next.id) { ownedRevisionTaskId = it }
                     })
                 AiEduConversationComposer(
-                    value = conversationInput,
-                    sending = conversationSending || current.phase == AiImportPhase.RUNNING,
-                    canInterrupt = ownsLiveTask && AiImportTaskManager.canInterrupt(current.taskId),
+                    value = controller.conversationInput,
+                    sending = controller.conversationSending || current.phase == AiImportPhase.RUNNING,
+                    canInterrupt = controller.canInterrupt(ownsLiveTask, current.taskId),
                     awaitingUserInput = current.awaitingUserInput,
-                    onStop = { AiImportTaskManager.pauseImport(context, current.taskId) },
+                    onStop = { controller.pause(current.taskId) },
                     config = config,
                     backdrop = conversationContentBackdrop,
                     runtimePickerState = runtimePickerState,
                     textColor = textColor,
                     attachmentVisible = !current.requestSent &&
                         (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()),
-                    hasSupplementalFiles = supplementalFiles.isNotEmpty(),
-                    onAddAttachment = if (canAttach && !attachmentReading)
+                    hasSupplementalFiles = controller.supplementalFiles.isNotEmpty(),
+                    onAddAttachment = if (canAttach && !controller.attachmentReading)
                         ({ attachmentPicker.launch(arrayOf("*/*")) }) else null,
                     focusRequester = composerFocusRequester,
                     modifier = Modifier,
-                    onValueChange = { conversationInput = it.take(6_000) },
-                    onSend = send@{
-                        if (attachmentReading) return@send
-                        val prompt = conversationInput.trim().ifBlank {
-                            when {
-                                supplementalFiles.isNotEmpty() -> "请核对补充的材料。"
-                                current.awaitingConfirmation -> current.userPrompt
-                                else -> return@send
-                            }
-                        }
-                        if (editingInputId != null) {
-                            submitPending(com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.QUEUE, prompt)
-                            return@send
-                        }
-                        if (pendingInitialRestart) {
-                            val restarted = AiImportTaskManager.restartInitialImport(context, current, prompt)
-                            if (restarted != null) {
-                                ownedRevisionTaskId = restarted
-                                pendingInitialRestart = false
-                                clearComposer()
-                                return@send
-                            }
-                        }
-                        if (current.awaitingConfirmation) {
-                            conversationInput = ""
-                            if (historicalMode) {
-                                updateProgress(current.copy(userPrompt = prompt))
-                                AiEduImportProgressSession.confirm()
-                            } else {
-                                AiEduImportProgressSession.confirmWithPrompt(current.taskId, prompt)
-                            }
-                        } else if (ownsLiveTask && !current.finished) {
-                            submitPending(com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.QUEUE, prompt)
-                        } else if (ownsLiveTask && AiImportTaskManager.canInterrupt(current.taskId)) {
-                            ownedRevisionTaskId = AiImportTaskManager.continueImport(context, current.taskId, prompt, supplementalFiles)
-                            if (ownedRevisionTaskId != null) clearComposer()
-                            else if (supplementalFiles.isNotEmpty()) attachmentError = "当前无法继续解析，已保留所选附件"
-                        } else {
-                            if (supplementalFiles.isNotEmpty()) {
-                                attachmentError = "原教务任务已结束，请重新打开教务页面导入"
-                                return@send
-                            }
-                            if (conversationSending || !current.finished) return@send
-                            val baseDraft = latestDraft ?: previewDraft ?: return@send
-                            conversationInput = ""
-                            conversationSending = true
-                            val settings = AiImportSettingsStore.loadForRuntime(context)
-                                ?: AiImportSettingsStore.load(context)
-                            ownedRevisionTaskId = AiImportTaskManager.startRevision(
-                                context = context,
-                                baseDraft = baseDraft,
-                                instruction = prompt,
-                                baseProgress = if (latestDraft != null) current.copy(
-                                    selectedCheckpointId = current.checkpoints.lastOrNull()?.id,
-                                    checkpointSelectionLocked = false) else current,
-                                settings = settings,
-                                historicalEntryId = historicalEntryId
-                            )
-                        }
+                    onValueChange = { controller.conversationInput = it.take(6_000) },
+                    onSend = {
+                        controller.send(
+                            current = current,
+                            ownsLiveTask = ownsLiveTask,
+                            historicalMode = historicalMode,
+                            latestDraft = latestDraft,
+                            previewDraft = previewDraft,
+                            historicalEntryId = historicalEntryId,
+                            updateProgress = ::updateProgress,
+                            onRevisionStarted = { ownedRevisionTaskId = it },
+                        )
                     }
                 )
                 }

@@ -390,335 +390,48 @@ private fun EduImportBrowserScreen(
         return true
     }
 
-    fun configureEduWebView(target: WebView, isPopup: Boolean) {
-        val cookies = target.eduImportCookieManager(standaloneImport, browserProfileName)
-        target.apply webView@ {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            // Keep Nexio's normal window renderer. The Compose sampling boundary below isolates
-            // Chromium from repeated backdrop replay without forcing a second WebView layer.
-            setLayerType(android.view.View.LAYER_TYPE_NONE, null)
-            val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-            var downX = 0f
-            var downY = 0f
-            var watchSwipe = false
-            setOnTouchListener { _, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        windows[this]?.compat?.onUserInteraction()
-                        downX = event.x
-                        downY = event.y
-                        watchSwipe = true
-                    }
-                    MotionEvent.ACTION_MOVE -> if (watchSwipe) {
-                        val dy = kotlin.math.abs(event.y - downY)
-                        if (dy > touchSlop && dy > kotlin.math.abs(event.x - downX)) {
-                            importGuideExpanded = false
-                            dockHistoryExpanded = false
-                            watchSwipe = false
-                        }
-                    }
-                    MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> watchSwipe = false
-                }
-                false
+    val webViewHost = EduWebViewHost(
+        context = context,
+        adapter = adapter,
+        standaloneImport = standaloneImport,
+        browserProfileName = browserProfileName,
+        getDesktopMode = { desktopMode },
+        getAiParsing = { aiParsing },
+        hasPrimaryAction = primaryAction != null,
+        getCurrentPrimaryAction = { currentPrimaryAction },
+        getDisplayedUrl = { displayedUrl },
+        getLoginEntryUrl = { loginEntryUrl },
+        windows = windows,
+        bridge = bridge,
+        onDismissTransientOverlays = {
+            importGuideExpanded = false
+            dockHistoryExpanded = false
+        },
+        scheduleWebTopEdgeSample = ::scheduleWebTopEdgeSample,
+        handleExternalNavigation = ::handleExternalNavigation,
+        onAddressChanged = { url ->
+            addressText = url
+            onUrlChange(url)
+        },
+        onClearAddress = { addressText = "" },
+        onMessage = onMessage,
+        updateNavigationState = ::updateNavigationState,
+        onShowImportGuideIfHidden = {
+            if (!importGuideVisible) {
+                importGuideVisible = true
+                importGuideExpanded = true
             }
-            setOnScrollChangeListener { _, _, _, _, _ -> scheduleWebTopEdgeSample() }
-            addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-                if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
-                    scheduleWebTopEdgeSample()
-                }
-            }
-            settings.databaseEnabled = true
-            val nativeRequestedWithStripped = configureEduImportSecurity()
-            enableSystemCredentialAutofill()
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            // Keep target="_blank" and window.open inside the active WebView (matching Nexio) so
-            // multi-hop CAS / OAuth portals never lose context or block nested popups.
-            settings.setSupportMultipleWindows(false)
-            // Match Shiguang: legacy HTTPS teaching pages may load their JS loader over HTTP.
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            isHorizontalScrollBarEnabled = true
-            isVerticalScrollBarEnabled = true
-            overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            val compatDelegate = WebCompatDelegate(
-                webView = this,
-                cookies = cookies,
-                desktop = desktopMode,
-                onMessage = onMessage,
-                nativeRequestedWithStripped = nativeRequestedWithStripped
-            )
-            Log.i(
-                "EduNav",
-                "config isPopup=$isPopup desktop=$desktopMode nativeStripped=$nativeRequestedWithStripped ai=${adapter.isAiEduImportTool()}"
-            )
-            val window = windows.register(this, compatDelegate, isPopup)
-            cookies.apply {
-                setAcceptCookie(true)
-                setAcceptThirdPartyCookies(this@webView, true)
-            }
-            if (primaryAction == null) {
-                window.installRecorder()
-                // WebView exposes native interfaces on the next document. Only an active
-                // adapter run installs the JS facade and has a valid execution token.
-                installShiguangRuntime(bridge)
-            }
-            webViewClient = object : WebViewClient() {
-                private var mainFrameFailed: Boolean = false
-
-                @Deprecated("Deprecated in Java")
-                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                    val uri = url?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                        ?: return false
-                    return handleExternalNavigation(uri)
-                }
-
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean {
-                    val reqUrl = request.url.toString()
-                    Log.i(
-                        "EduNav",
-                        "override ${eduWebLogUrl(reqUrl)} redirect=${request.isRedirect} gesture=${request.hasGesture()} main=${request.isForMainFrame} cookies=[${eduWebCookieNamesSummary(cookies, reqUrl)}]"
-                    )
-                    return handleExternalNavigation(request.url)
-                }
-
-                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                    if (windows[view] !== window) return
-                    mainFrameFailed = false
-                    Log.i("EduNav", "start ${eduWebLogUrl(url)}")
-                    compatDelegate.onPageStarted()
-                    if (view != null && aiParsing) window.recordPageStart()
-                    val visiblePage = windows.pageStarted(view, window)
-                    if (visiblePage) {
-                        if (!url.isNullOrBlank() && normalizeEduUrl(url).isNotBlank()) {
-                            addressText = url
-                            onUrlChange(url)
-                        }
-                        if (bridge.running.value) {
-                            bridge.finishExecution()
-                            onMessage("页面已跳转，请加载完成后重新导入")
-                        } else {
-                            onMessage("")
-                        }
-                    }
-                    if (visiblePage) updateNavigationState(view)
-                    if (visiblePage && view != null) currentPrimaryAction?.onPageStarted?.invoke(view, url)
-                    super.onPageStarted(view, url, favicon)
-                }
-
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    super.onPageFinished(view, url)
-                    if (windows[view] !== window) return
-                    val authErrTitle = !EduLoginHistoryStore.shouldRememberPage(url.orEmpty(), view?.title)
-                    Log.i(
-                        "EduNav",
-                        "finish ${eduWebLogUrl(url)} authErrTitle=$authErrTitle cookies=[${eduWebCookieNamesSummary(cookies, url)}]"
-                    )
-                    compatDelegate.onPageFinished(url)
-                    scheduleWebTopEdgeSample()
-                    val visiblePage = windows.isVisible(view, window)
-                    if (visiblePage) updateNavigationState(view)
-                    val pageUri = runCatching { Uri.parse(url) }.getOrNull()
-                    if (
-                        visiblePage &&
-                        !importGuideVisible &&
-                        pageUri?.scheme?.lowercase(Locale.ROOT) in setOf("http", "https") &&
-                        !pageUri?.host.isNullOrBlank()
-                    ) {
-                        importGuideVisible = true
-                        importGuideExpanded = true
-                    }
-                    if (visiblePage && !url.isNullOrBlank()) {
-                        addressText = url
-                        onUrlChange(url)
-                        if (!mainFrameFailed) {
-                            EduLoginHistoryStore.remember(
-                                context,
-                                adapter,
-                                url,
-                                view?.title
-                            )
-                            loginHistory = EduLoginHistoryStore.load(context)
-                        }
-                        cookies.flush()
-                    }
-                    if (visiblePage && view != null) currentPrimaryAction?.onPageFinished?.invoke(view, url)
-                }
-
-                override fun onPageCommitVisible(view: WebView?, url: String?) {
-                    super.onPageCommitVisible(view, url)
-                    if (windows.isVisible(view, window)) scheduleWebTopEdgeSample()
-                }
-
-                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-                    super.doUpdateVisitedHistory(view, url, isReload)
-                    val visiblePage = windows.isVisible(view, window)
-                    // Token-based portals can leave their login route without reloading the document.
-                    if (visiblePage && view?.progress == 100) {
-                        currentPrimaryAction?.onPageFinished?.invoke(view, url)
-                    }
-                }
-
-                override fun shouldInterceptRequest(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): WebResourceResponse? {
-                    // Record POST too, including requests consumed by the Shiguang bridge.
-                    request?.let(compatDelegate::recordRequest)
-                    if (request?.isForMainFrame == true) {
-                        val reqUrl = request.url.toString()
-                        val hasXrw = request.requestHeaders.keys.any { it.equals("X-Requested-With", ignoreCase = true) }
-                        val ua = request.requestHeaders.webHeader("User-Agent").orEmpty()
-                        val referer = request.requestHeaders.webHeader("Referer")
-                        Log.i(
-                            "EduNav",
-                            "main ${request.method} ${eduWebLogUrl(reqUrl)} redirect=${request.isRedirect} hasXrw=$hasXrw " +
-                                "dest=${request.requestHeaders.webHeader("Sec-Fetch-Dest")} " +
-                                "site=${request.requestHeaders.webHeader("Sec-Fetch-Site")} " +
-                                "uaWv=${ua.contains(" wv")} ref=${eduWebLogUrl(referer)} " +
-                                "cookies=[${eduWebCookieNamesSummary(cookies, reqUrl)}]"
-                        )
-                    } else if (request != null) {
-                        val hasXrw = request.requestHeaders.keys.any { it.equals("X-Requested-With", ignoreCase = true) }
-                        if (hasXrw) {
-                            Log.w(
-                                "EduNav",
-                                "xrw ${request.method} ${eduWebLogUrl(request.url.toString())} " +
-                                    "dest=${request.requestHeaders.webHeader("Sec-Fetch-Dest")} " +
-                                    "site=${request.requestHeaders.webHeader("Sec-Fetch-Site")}"
-                            )
-                        }
-                    }
-                    return request?.let(window::intercept)
-                        ?: super.shouldInterceptRequest(view, request)
-                }
-
-                override fun onReceivedError(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                    error: WebResourceError?
-                ) {
-                    super.onReceivedError(view, request, error)
-                    if (!windows.isVisible(view, window)) return
-                    if (request?.isForMainFrame == true) {
-                        mainFrameFailed = true
-                        onMessage("页面加载失败：${error?.description ?: "网络连接异常"}")
-                    }
-                }
-
-                override fun onReceivedHttpError(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                    errorResponse: WebResourceResponse?
-                ) {
-                    super.onReceivedHttpError(view, request, errorResponse)
-                    if (windows[view] !== window) return
-                    if (request != null && errorResponse != null) {
-                        compatDelegate.onHttpError(request, errorResponse.statusCode)
-                    }
-                    if (
-                        request?.isForMainFrame == false &&
-                        request.url.path?.endsWith(".js", ignoreCase = true) == true
-                    ) {
-                        Log.w(
-                            "EduWebView",
-                            "JS resource HTTP ${errorResponse?.statusCode ?: "unknown"}: host=${request.url.host}"
-                        )
-                    }
-                    if (request?.isForMainFrame == true) {
-                        val code = errorResponse?.statusCode
-                        Log.i(
-                            "EduNav",
-                            "http status=${code ?: "unknown"} ${eduWebLogUrl(request.url?.toString())} " +
-                                "mime=${errorResponse?.mimeType} enc=${errorResponse?.encoding} " +
-                                "headers=${errorResponse?.responseHeaders?.keys} " +
-                                "location=${eduWebLogUrl(errorResponse?.responseHeaders?.webHeader("Location"))}"
-                        )
-                        if ((code ?: 0) >= 400) mainFrameFailed = true
-                        // Ruishu WAF challenges intentionally respond 412 before JS redirects.
-                        if (code != 412) {
-                            Log.w(
-                                "EduWebView",
-                                "Main frame HTTP ${code ?: "unknown"}: host=${eduWebOrigin(request.url?.toString())}"
-                            )
-                            onMessage("页面返回 HTTP ${code ?: "错误"}")
-                        }
-                    }
-                }
-
-                @SuppressLint("WebViewClientOnReceivedSslError")
-                override fun onReceivedSslError(
-                    view: WebView?,
-                    handler: SslErrorHandler?,
-                    error: SslError?
-                ) {
-                    // University intranets/portals often lack complete intermediate CA chains.
-                    Log.w(
-                        "EduWebView",
-                        "Proceeding past SSL error=${error?.primaryError} host=${eduWebOrigin(error?.url)}"
-                    )
-                    handler?.proceed()
-                }
-
-                override fun onRenderProcessGone(
-                    view: WebView?,
-                    detail: RenderProcessGoneDetail?
-                ): Boolean {
-                    if (!windows.rendererGone(view, window, displayedUrl, loginEntryUrl)) return true
-                    bridge.finishExecution()
-                    bridge.bindWebView(null)
-                    updateNavigationState(null)
-                    if (windows.restoreUrl.isNullOrBlank()) addressText = ""
-                    onMessage(
-                        if (detail?.didCrash() == true) "网页渲染器异常，已恢复当前页面"
-                        else "网页渲染器已被系统回收，正在恢复"
-                    )
-                    return true
-                }
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                    consoleMessage?.let { message ->
-                        compatDelegate.onConsoleMessage(message)
-                        Log.d(
-                            "EduWebView",
-                            "console=${message.messageLevel()} host=${eduWebOrigin(message.sourceId())} line=${message.lineNumber()}"
-                        )
-                    }
-                    return super.onConsoleMessage(consoleMessage)
-                }
-
-                override fun onCreateWindow(
-                    view: WebView?,
-                    isDialog: Boolean,
-                    isUserGesture: Boolean,
-                    resultMsg: Message?
-                ): Boolean {
-                    if (isPopup || windows[view] !== window) return false
-                    val message = resultMsg ?: return false
-                    val transport = message.obj as? WebView.WebViewTransport ?: return false
-                    closePopupWebView()
-                    val child = WebView(context)
-                    configureEduWebView(child, isPopup = true)
-                    transport.webView = child
-                    message.sendToTarget()
-                    return true
-                }
-
-                override fun onCloseWindow(window: WebView?) {
-                    if (window != null && window === windows.popup) closePopupWebView()
-                }
-            }
-            enableSleepDownDownloads(cookies)
-        }
-    }
+        },
+        onRememberLoginHistory = { url, title ->
+            EduLoginHistoryStore.remember(context, adapter, url, title)
+            loginHistory = EduLoginHistoryStore.load(context)
+        },
+        closePopupWebView = ::closePopupWebView,
+    )
 
     fun createEduWebView(context: Context): WebView {
         return WebView(context).apply {
-            configureEduWebView(this, isPopup = false)
+            configureEduWebView(this, isPopup = false, host = webViewHost)
             bridge.bindWebView(this)
             updateNavigationState(this)
             val initialUrl = windows.restoreUrl ?: normalizedUrl
