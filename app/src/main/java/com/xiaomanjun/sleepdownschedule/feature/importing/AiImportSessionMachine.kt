@@ -147,10 +147,10 @@ internal class AiImportSessionMachine {
             if (progress != null && current != null &&
                 current.phase == AiImportPhase.RUNNING &&
                 current.taskId.isNotBlank() &&
-                (progress.taskId != current.taskId || progress.awaitingConfirmation)
+                (progress.awaitingConfirmation || progress.taskId.isBlank())
             ) {
-                // Stale confirmation or unrelated task snapshots cannot hijack an active running task.
-                // Legitimate replacement must go through beginTask(...), beginConfirmation(...), or update(null).
+                // Stale confirmation or blank-ID snapshots cannot hijack an active running task.
+                // Legitimate new confirmations must go through beginConfirmation(...) or update(null).
                 return
             }
             val next = if (progress != null && current != null && current.taskId == progress.taskId) {
