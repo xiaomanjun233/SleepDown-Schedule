@@ -48,7 +48,7 @@ internal fun WeekDayColumn(
     editState: WeekGridEditState,
     editActivation: State<Float>,
     editActions: WeekGridEditActions,
-    onDragStateChanged: (dayIndex: Int?, courseId: Long?) -> Unit = { _, _ -> }
+    onDragStateChanged: (dayIndex: Int?) -> Unit = {}
 ) {
     val periodIndexes = remember(grid.periods) { grid.periods.map { it.periodIndex } }
     val dayIndex = column.dayIndex

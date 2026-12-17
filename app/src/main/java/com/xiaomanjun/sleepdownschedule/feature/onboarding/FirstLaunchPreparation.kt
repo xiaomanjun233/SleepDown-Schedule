@@ -78,7 +78,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.dayHomeFullBlurHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewMode
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeDateTitle
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeScreen
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain

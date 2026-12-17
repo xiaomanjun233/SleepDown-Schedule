@@ -370,12 +370,6 @@ internal fun SinglePillWeekScheduleScreen(
                                             ),
                                             editActions = WeekGridEditActions(
                                                 onEnterEditMode = editCallbacks.onEnterWeekEditMode,
-                                                onUpdateSingleWeekCourse = { original, edited ->
-                                                    editCallbacks.onUpdateCourseSingleWeek(original, edited, pageWeek)
-                                                },
-                                                onResolveCourseConflict = { original, moved ->
-                                                    editCallbacks.onResolveCourseConflict(original, moved, pageWeek)
-                                                },
                                                 onDeleteSingleWeekCourse = { course ->
                                                     editCallbacks.onDeleteCourseSingleWeek(course, pageWeek)
                                                 },

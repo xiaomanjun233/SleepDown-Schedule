@@ -47,8 +47,6 @@ data class WeekGridEditState(
 @Immutable
 data class WeekGridEditActions(
     val onEnterEditMode: () -> Unit = {},
-    val onUpdateSingleWeekCourse: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
-    val onResolveCourseConflict: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
     val onDeleteSingleWeekCourse: (CourseEntity) -> Unit = {},
     val onStartWeekEditOverlay: (WeekEditOverlayRequest) -> Unit = {},
     val onDragWeekEditOverlay: (Offset) -> Unit = {},
@@ -134,6 +132,5 @@ internal data class WeekScheduleEditCallbacks(
     val conflictFocusCourseKey: String? = null,
     val onEnterWeekEditMode: () -> Unit = {},
     val onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
-    val onResolveCourseConflict: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
     val onDeleteCourseSingleWeek: (CourseEntity, Int) -> Unit = { _, _ -> }
 )

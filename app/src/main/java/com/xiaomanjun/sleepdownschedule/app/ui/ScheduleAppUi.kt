@@ -152,7 +152,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.RetainedHomeValue
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomeWallpaperTextAreas
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPager
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeScreen
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarContentInset
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayKind

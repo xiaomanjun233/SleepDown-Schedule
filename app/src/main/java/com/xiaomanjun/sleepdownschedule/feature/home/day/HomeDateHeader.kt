@@ -60,7 +60,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGes
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderMotionSpec
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderText
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekHeaderWeather
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderWeather
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassLens
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
@@ -121,7 +121,7 @@ internal fun HomeDateTitle(
                 enter = fadeIn(HomeHeaderMotionSpec),
                 exit = fadeOut(HomeHeaderMotionSpec)
             ) {
-                WeekHeaderWeather(color.copy(alpha = 0.68f))
+                HomeHeaderWeather(color.copy(alpha = 0.68f))
             }
         }
         title.HomeTitleLine(HomeTitleFrame::dateLabel, blur, 5.dp) { text ->

@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.home.day
+package com.xiaomanjun.sleepdownschedule.feature.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -37,14 +37,12 @@ import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchMotion
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
+import com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPager
+import com.xiaomanjun.sleepdownschedule.feature.home.day.DayScheduleScreen
+import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewMode
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeTopBarScrollReporter
 import com.xiaomanjun.sleepdownschedule.feature.home.week.SinglePillWeekScheduleScreen
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekScheduleBackdrops
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekScheduleEditCallbacks
@@ -86,7 +84,6 @@ internal fun HomeScreen(
     onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
     conflictFocusCourseId: Long? = null,
     conflictFocusCourseKey: String? = null,
-    onResolveCourseConflict: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
     onDeleteCourseSingleWeek: (CourseEntity, Int) -> Unit = { _, _ -> },
     onScheduleLongPress: () -> Unit = {},
     weekEditInteractionEnabled: Boolean = true,
@@ -238,7 +235,6 @@ internal fun HomeScreen(
                                 conflictFocusCourseKey = conflictFocusCourseKey,
                                 onEnterWeekEditMode = { weekEditMode = true },
                                 onUpdateCourseSingleWeek = onUpdateCourseSingleWeek,
-                                onResolveCourseConflict = onResolveCourseConflict,
                                 onDeleteCourseSingleWeek = onDeleteCourseSingleWeek
                             ),
                             style = weekViewStyle

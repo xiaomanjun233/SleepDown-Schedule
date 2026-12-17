@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.home.week
+package com.xiaomanjun.sleepdownschedule.feature.home
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -31,13 +31,12 @@ import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentWeatherRepository
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentWeatherStore
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-internal fun WeekHeaderWeather(color: Color) {
+internal fun HomeHeaderWeather(color: Color) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val frozen = LocalHomeBackgroundFrozen.current.value

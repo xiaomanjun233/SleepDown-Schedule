@@ -21,7 +21,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewS
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewMode
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeScreen
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeScreen
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
 import com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact
 import com.xiaomanjun.sleepdownschedule.model.AppState

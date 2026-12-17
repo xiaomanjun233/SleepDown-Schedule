@@ -136,7 +136,7 @@ fun WeekCourseBlock(
     editingAllowed: Boolean = true,
     /** A cancelled occurrence uses neutral light; clicking still edits its original course. */
     muted: Boolean = false,
-    onDragStateChanged: (dayIndex: Int?, courseId: Long?) -> Unit = { _, _ -> }
+    onDragStateChanged: (dayIndex: Int?) -> Unit = {}
 ) {
     val editWeek = editState.editWeek
     val editMode = editState.editMode
@@ -269,7 +269,7 @@ fun WeekCourseBlock(
     val resizeHandleInputEnabled = editMode && !customTimeLocked && !bodyDragging &&
         (activeOverlayCourseId == null || (handleDragging && activeOverlayCourseId == course.id))
     LaunchedEffect(liftedVisualActive) {
-        if (liftedVisualActive) onDragStateChanged(dayIndex, course.id) else onDragStateChanged(null, null)
+        onDragStateChanged(if (liftedVisualActive) dayIndex else null)
     }
 
     val shortcuts = LocalCourseShortcuts.current

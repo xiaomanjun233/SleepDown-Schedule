@@ -328,7 +328,6 @@ internal fun WeekCourseColumnsLayer(
         }.toMap()
     }
     var draggingDayIndex by remember { mutableStateOf<Int?>(null) }
-    var draggingCourseId by remember { mutableStateOf<Long?>(null) }
     // The pager path supplies a zero offset. Keeping a full-grid layer at rest clips the
     // outermost columns' glass differently from the cards in the middle.
     val gridMoving = layerOffset?.isRunning == true || (layerOffset?.value ?: 0f) != 0f || gestureOffset() != 0f
@@ -471,9 +470,8 @@ internal fun WeekCourseColumnsLayer(
                         editState = dayEditState,
                         editActivation = editActivation,
                         editActions = dayEditActions,
-                        onDragStateChanged = { dragDayIndex, courseId ->
+                        onDragStateChanged = { dragDayIndex ->
                             draggingDayIndex = dragDayIndex
-                            draggingCourseId = courseId
                         }
                     )
                 }
