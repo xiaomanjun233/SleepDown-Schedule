@@ -9,7 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaGate
-import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaSnapshot
+import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaState
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptModel
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
@@ -275,7 +275,7 @@ internal class AiImportSettingsController(
         }
     }
 
-    fun refreshFreeQuotaSnapshot(effectiveQuota: FreeAiQuotaSnapshot?, force: Boolean = false) {
+    fun refreshFreeQuotaSnapshot(effectiveQuota: FreeAiQuotaState?, force: Boolean = false) {
         if (!isManagedFreeProvider || freeQuotaRefreshing) return
         if (!force && effectiveQuota?.syncedFromServer == true) return
         freeQuotaRefreshing = true

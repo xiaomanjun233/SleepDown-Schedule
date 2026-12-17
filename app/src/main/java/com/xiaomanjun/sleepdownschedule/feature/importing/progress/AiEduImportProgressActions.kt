@@ -20,15 +20,16 @@ import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
 import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
-import com.xiaomanjun.sleepdownschedule.feature.ai.config.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiImportFile
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportPhase
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportTaskManager
+import com.xiaomanjun.sleepdownschedule.glass.captureGlassWindowRegion
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
@@ -38,7 +39,6 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.attachOpeningSourceSnapshotHandoff
-import com.xiaomanjun.sleepdownschedule.transition.captureGlassWindowRegion
 import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -79,7 +79,7 @@ internal class AiEduImportProgressController(
         }
     }
 
-    fun observeInputs(taskId: String): StateFlow<List<AgentMailbox.Queued<AgentTaskInput>>> =
+    fun observeInputs(taskId: String): StateFlow<List<AgentMailbox.Input<AgentTaskInput>>> =
         AiImportTaskManager.observeInputs(taskId)
 
     fun canAttach(ownsLiveTask: Boolean, current: AiEduImportProgress, hasSelectedDraft: Boolean): Boolean =
@@ -137,7 +137,7 @@ internal class AiEduImportProgressController(
         }
     }
 
-    fun startEditingQueuedInput(item: AgentMailbox.Queued<AgentTaskInput>) {
+    fun startEditingQueuedInput(item: AgentMailbox.Input<AgentTaskInput>) {
         editingInputId = item.id
         conversationInput = item.value.text
         supplementalFiles = item.value.files

@@ -16,7 +16,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.buildCanonicalSchedule
 import com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodec
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorDraft
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.toCourses
-import com.xiaomanjun.sleepdownschedule.feature.home.week.weekDayTimeline
+import com.xiaomanjun.sleepdownschedule.feature.home.weekDayTimeline
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first

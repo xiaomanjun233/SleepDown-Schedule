@@ -71,7 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun formatAiImportFileSize(bytes: Int): String {
+internal fun formatAiImportFileSize(bytes: Int): String {
     return when {
         bytes >= 1024 * 1024 -> "%.1f MB".format(Locale.US, bytes / 1024f / 1024f)
         bytes >= 1024 -> "%.1f KB".format(Locale.US, bytes / 1024f)

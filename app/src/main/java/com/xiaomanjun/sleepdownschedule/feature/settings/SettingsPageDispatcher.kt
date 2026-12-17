@@ -243,7 +243,7 @@ internal fun SharedSettingsPageContent(
         SettingsPage.SoftwareUpdate -> SoftwareUpdateSettingsScreen(
             state = pageState,
             backdrop = backdrop,
-            showingVersionNotes = actions.showUpdateNotes,
+            showVersionNotes = actions.showUpdateNotes,
             onOpenVersionNotes = actions.onOpenUpdateNotes
         )
         SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(

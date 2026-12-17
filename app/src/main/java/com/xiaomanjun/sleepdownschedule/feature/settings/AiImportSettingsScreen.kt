@@ -29,7 +29,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.controls.conicQuotaRingColor
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsFloatingActionArea
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
-import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaSnapshot
+import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaState
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
@@ -270,7 +270,7 @@ private fun LazyListScope.aiManagedFreeProviderItem(
     backdrop: Backdrop?,
     controller: AiImportSettingsController,
     remoteConfigState: RemoteConfigState,
-    effectiveFreeAiQuota: FreeAiQuotaSnapshot?,
+    effectiveFreeAiQuota: FreeAiQuotaState?,
     reasoningOptions: List<AiReasoningEffort>,
     effectiveReasoningEffort: AiReasoningEffort,
     onRefreshAll: () -> Unit
@@ -561,7 +561,7 @@ private fun AiSettingsDialogs(
                 LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) {
                     controller.showDeleteProviderConfirm = false
                 },
-                LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive, controller::confirmDeleteCustomProvider)
+                LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive, onClick = controller::confirmDeleteCustomProvider)
             ),
             config = config,
             onDismissRequest = { controller.showDeleteProviderConfirm = false }
@@ -576,7 +576,7 @@ private fun AiSettingsDialogs(
                 LiquidAlertAction("保持开启", LiquidAlertActionStyle.Cancel) {
                     controller.showDisableAutoUploadDialog = false
                 },
-                LiquidAlertAction("确认关闭", LiquidAlertActionStyle.Destructive, controller::confirmDisableAutoUploadEduAdapter)
+                LiquidAlertAction("确认关闭", LiquidAlertActionStyle.Destructive, onClick = controller::confirmDisableAutoUploadEduAdapter)
             ),
             config = config,
             onDismissRequest = { controller.showDisableAutoUploadDialog = false }
@@ -591,7 +591,7 @@ private fun AiSettingsDialogs(
                 LiquidAlertAction("暂不开启", LiquidAlertActionStyle.Cancel) {
                     controller.showFreeAiRequiresUploadDialog = false
                 },
-                LiquidAlertAction("开启并启用免费 AI", LiquidAlertActionStyle.Primary, controller::confirmEnableFreeAiWithAutoUpload)
+                LiquidAlertAction("开启并启用免费 AI", LiquidAlertActionStyle.Primary, onClick = controller::confirmEnableFreeAiWithAutoUpload)
             ),
             config = config,
             onDismissRequest = { controller.showFreeAiRequiresUploadDialog = false }

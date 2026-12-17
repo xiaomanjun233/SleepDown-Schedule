@@ -15,6 +15,7 @@ import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeWallpaperTextAreas
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomeWallpaperTextAreas
+import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeWallpaperLightStyle
 import com.xiaomanjun.sleepdownschedule.feature.home.wallpaperLightStyleForTextAreas
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import org.junit.Assert.assertEquals

@@ -9,14 +9,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
-import com.xiaomanjun.sleepdownschedule.feature.ai.config.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.extractAiImportTextPreview
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.formatAiImportFileSize
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFile
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.prepareAiImportBatch
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.renderAiImportPreviewImages
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity

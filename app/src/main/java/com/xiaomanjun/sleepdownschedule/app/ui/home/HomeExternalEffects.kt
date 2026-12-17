@@ -22,7 +22,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeResumeEffect
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
-import com.xiaomanjun.sleepdownschedule.hideFromRecentsEnabled
+import com.xiaomanjun.sleepdownschedule.app.ui.hideFromRecentsEnabled
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import kotlinx.coroutines.delay
 

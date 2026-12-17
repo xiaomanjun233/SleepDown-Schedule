@@ -21,16 +21,17 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import com.xiaomanjun.sleepdownschedule.core.web.WebCompatDelegate
-import com.xiaomanjun.sleepdownschedule.core.web.configureEduImportSecurity
-import com.xiaomanjun.sleepdownschedule.core.web.eduWebCookieNamesSummary
-import com.xiaomanjun.sleepdownschedule.core.web.eduWebLogUrl
-import com.xiaomanjun.sleepdownschedule.core.web.eduWebOrigin
-import com.xiaomanjun.sleepdownschedule.core.web.enableSystemCredentialAutofill
-import com.xiaomanjun.sleepdownschedule.core.web.webHeader
-import com.xiaomanjun.sleepdownschedule.feature.importing.edu.EduBrowserWindows
-import com.xiaomanjun.sleepdownschedule.feature.importing.edu.eduImportCookieManager
-import com.xiaomanjun.sleepdownschedule.feature.importing.edu.enableSleepDownDownloads
+import com.xiaomanjun.sleepdownschedule.core.web.enableSleepDownDownloads
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebCompatDelegate
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.configureEduImportSecurity
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduImportCookieManager
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebLogUrl
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebOrigin
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.enableSystemCredentialAutofill
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.normalizeEduUrl
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.webHeader
 import java.util.Locale
 import kotlin.math.abs
 
@@ -40,9 +41,9 @@ import kotlin.math.abs
  */
 internal class EduWebViewHost(
     val context: Context,
-    val adapter: EduSchoolAdapter,
+    val adapter: EduAdapter,
     val standaloneImport: Boolean,
-    val browserProfileName: String,
+    val browserProfileName: String?,
     val getDesktopMode: () -> Boolean,
     val getAiParsing: () -> Boolean,
     val hasPrimaryAction: Boolean,
@@ -50,7 +51,7 @@ internal class EduWebViewHost(
     val getDisplayedUrl: () -> String,
     val getLoginEntryUrl: () -> String,
     val windows: EduBrowserWindows,
-    val bridge: ShiguangBridge,
+    val bridge: ShiguangBridgeHost,
     val onDismissTransientOverlays: () -> Unit,
     val scheduleWebTopEdgeSample: () -> Unit,
     val handleExternalNavigation: (Uri) -> Boolean,

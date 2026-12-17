@@ -159,7 +159,7 @@ internal fun WeekScheduleEditEffects(
     weekEditOverlay: WeekEditOverlayController,
     pagerState: PagerState,
     scrollState: ScrollState,
-    weekAddition: WeekCourseAdditionController?,
+    weekAddition: WeekCourseAddition?,
     programmaticPage: () -> Int,
     coursesForWeek: (Int) -> List<CourseEntity>,
     onSwipeWeek: (Int) -> Unit,
@@ -235,6 +235,7 @@ internal fun WeekScheduleEditEffects(
     }
 }
 
+@Composable
 internal fun Modifier.weekScheduleMoveGestureHost(
     weekEditOverlay: WeekEditOverlayController,
     config: ScheduleConfigEntity,
@@ -246,7 +247,7 @@ internal fun Modifier.weekScheduleMoveGestureHost(
     dragPaddingPx: Float,
     onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit
 ): Modifier = weekMoveGestureHost(
-    motion = weekEditOverlay,
+    controller = weekEditOverlay,
     onDrag = { weekEditOverlay.drag(it, overlayScreenHeightPx, overlayEdgePx, dragPaddingPx) },
     onFinish = { velocity ->
         val request = weekEditOverlay.request

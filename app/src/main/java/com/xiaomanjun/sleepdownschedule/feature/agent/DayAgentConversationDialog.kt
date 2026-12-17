@@ -112,7 +112,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 
-private data class HomeAssistantReturnFrame(
+internal data class HomeAssistantReturnFrame(
     val contentBounds: Rect,
     val materialBounds: Rect,
     val cornerRadius: Float,
@@ -728,4 +728,3 @@ internal fun DayAgentConversationDialog(
        }
           }
       }
- }

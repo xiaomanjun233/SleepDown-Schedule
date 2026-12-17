@@ -672,7 +672,7 @@ private fun EduImportBrowserScreen(
     }
 }
 
-private fun eduWebCookieNamesSummary(cookies: CookieManager, url: String?): String {
+internal fun eduWebCookieNamesSummary(cookies: CookieManager, url: String?): String {
     val target = url?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
         ?: return ""
     val raw = runCatching { cookies.getCookie(target) }.getOrNull().orEmpty()
