@@ -1,6 +1,6 @@
 # 当前工作交接
 
-更新于 2026-12-17。接手先读[协作约定](../AGENTS.md)，核对 `git status -sb`、`git log -5 --oneline` 和 `git worktree list`。指南按[文档索引](README.md)查找。
+更新于 2026-12-18。接手先读[协作约定](../AGENTS.md)，核对 `git status -sb`、`git log -5 --oneline` 和 `git worktree list`。指南按[文档索引](README.md)查找。
 
 ## 目标和范围
 
@@ -13,6 +13,42 @@
 - 用户反馈上轮重构后未发现视觉变化，要求继续拆分，并把目录整理到按功能容易查找。本轮从 `a91c2647` 继续，保留 Android 固定目录、组件身份与数据库结构。各阶段可按顺序回退，最终视觉验收仍由用户进行。
 
 - 从 `3b367ac0` 继续。用户指定 COUI-Kit 凝光与液态玻璃平级，要求测完清掉临时产物。保留各阶段 Git 恢复点，视觉由用户最终验收。
+
+## 2026-12-18 UI 过度耦合治理与底层问题调查（本轮完成）
+
+- 按[UI 解耦清单与底层问题记录](reports/2026-12-18-ui-decoupling.md)在本地 `codex/sleepdown-stability` 分支基于 `c271f183` 完成三批共 8 个独立可回滚提交（`af115dce` → `e8db20ce`），仅本地提交，未推送、开 PR、合并、打包安装或发布。
+- **第一批（首页弹层、宿主与编辑会话）**（`af115dce`、`07695f66`）：`HomePopupScope`（32 → 24 字段）、`HomeMenuEditorsScope`（36 → 25 字段）和 `HomeModalScope` 改为 `@Stable data class`；彻底清除 `HomePopupScope`、`HomeMenuEditorsScope`、`HomeQuickSettingsHost`、`HomeScheduleManager`、`HomeCourseEditors`、`HomeSidebarHost` 对 `ScheduleViewModel`（及间接持有它的 `HomeSchedulePicker`）的依赖；新增 `CourseEditorHostSession.kt` 统一 `courseEditorDialogRect`、`rememberCourseEditorFormData` 与 `CourseEditorHostSession`（新建/复制保存锁、退出确认桥接与跨会话旧回调隔离），并从 `CourseOverlapOverlay` 抽离 `OverlapHostedCourseEditor`（730 → 578 行）。
+- **第二批（日周视图、多课表与个性化）**（`9cf2d65d`、`155a5bda`、`bb4e2fc7`）：将 `HomeScreen.kt` 与 `HomeHeaderWeather.kt` 上移至 `feature/home`，`feature.home.day` ↔ `feature.home.week` 双向跨包导入清零；清理 `WeekGridEditActions` / `WeekScheduleEditCallbacks` / `HomeScreen` 中无下游读取的 `onUpdateSingleWeekCourse`、`onResolveCourseConflict` 及 `WeekCourseLayout` 只写 `draggingCourseId`；`SchedulePickerOverlay` 分离 `SchedulePickerRenameSession`、`SchedulePickerPagingSession`、`SchedulePickerPagerSync`、`SchedulePickerActionDialogs`（608 → 514 行），`SchedulePickerState` 统一 `startDeleteReveal`/`clearDeleteReveal`；`QuickScheduleSettings` 两套外观共用同一 `openDetailedSettings` 决定；`PersonalizePanel` 从 `AppState` 收窄为 `ScheduleConfigEntity`，拆出 `PersonalizeColorEditorState`、`PersonalizeSliderTouchOwner` 与 5 个设置分组（785 → 126 行）。
+- **第三批（今日助手、导入面板、AI 设置及其他页面）**（`b5f8dc80`、`0867b6f6`、`e8db20ce`）：`DayAgentConversationDialog` 从 `AppState` 收窄为 `ScheduleConfigEntity`，参数 23 → 18，独立 `DayAgentDialogComposerBoundsState` 与 `DayAgentDialogMotionAndFocusEffects`；`AiEduImportConversationPane` 拆出 `AiEduImportMessageList`（复用同一 `conversationContentBackdrop` producer）、`AiEduImportComposerDock`、`AiEduImportHostOverlays`（568 → 349 行）；`AiImportSettingsScreen` / `AiImportSettingsController` 分离已存服务商列表读取与自定义名称内存预览（输入名称 0 次 Store 读取），并为 `testConnection` 增加 `connectionTestToken` + `AiConnectionTestFingerprint` 防旧结果覆盖；`WidgetCustomizationUi` 去重 `latestAppearance` 与默认外观本地更新并抽离 `WidgetPreviewCarousel`；`OnboardingImportContentPage` 修正 `CancellationException` 传播并拆分输入/预览段（575 → 391 行）；`PeriodSchemeEditorUi` 核对确认全部 4 个退出入口均已统一走 `requestExit()`，保持不变。
+- **底层问题调查**：已完成 4 项暂存底层问题的调用路径、根因与建议整理并更新至[UI 解耦清单与底层问题记录](reports/2026-12-18-ui-decoupling.md#底层问题阶段性调查本阶段不改底层保留风险等级)。下一步建议按风险顺序优先修复 P0（AI 导入待确认身份）、P1（快速设置失败恢复与字段级保存）及 `ConfirmScheduleUi` 双流聚合订阅。
+- **验证**：`py -3 scripts/check_architecture.py --self-test`（27 项）与架构检查（908 个生产文件，0 违规，0 循环边）通过；7 个生产提交均独立通过 `:app:compileGithubReleaseKotlin`；分 3 批执行 25 个定向单元测试套件（含新增的 `CourseEditorHostSession` 与自定义服务商预览测试）全部通过。未构建/安装 Release APK，未做真机实测与截图对照。
+
+## 2026-12-18 当前优先级调整
+
+- 用户要求先记录问题并准备简短提示词，下一阶段优先清理 UI 过度耦合。按[UI 解耦清单与底层问题记录](reports/2026-12-18-ui-decoupling.md)推进，先首页弹层和课程编辑，再日周视图、多课表与个性化，最后核对其他页面。此顺序取代下方复核时的实施建议。
+- 复杂底层问题先了解调用路径、证据和验证办法。AI 确认串用已复现，快速设置保存风险仍需验证，均未修复。当前仍在 `c271f183`，本次只整理文档与交接，未改应用代码。
+
+## 2026-12-18 Neon 重构后复核与计划
+
+- 用户要求评估现状与下一步。仍在本地 `codex/sleepdown-stability` 的 `c271f183`。详见[重构复核、复现用例与实施顺序](reports/2026-12-18-post-neon-review.md)。本次只更新文档，未开始实施或进行远端操作。
+- 以 Git 快照和 Kotlin PSI 复算，10 个入口 6,772 → 4,177 行，≥500 行外层函数 18 → 13。下方历史记录的首页根函数起点有误，同口径为 819 → 817 行。三组弹层各有 32、36、21 个字段，前两组仍持有 `ScheduleViewModel`。最后一次编译修复跨五条链路，未逐个验证中间提交的独立回退。
+- 建议先修 AI 导入的待确认请求身份。新旧状态机均复现默认空 ID 下 A 的迟到确认触发 B 回调，未发送真实文件。随后验证快速设置保存失败、目标失效和并发改动作息，再收窄首页编辑与弹层依赖。后续修复仍待用户安排。
+- 架构检查 907 个生产文件、27 项检查器自测通过。Release Kotlin 和两个 JVM 测试任务离线核对成功（`UP-TO-DATE`）。重新运行应用定向测试 14 类 97 项全过，独立复现实验另计。未打包安装或实机测试。
+
+## 2026-12-17 五条热点链路二次拆解与耦合治理（按评估报告落地）
+
+- 基于 `5b3d6f95` 与 [重构评估与建议](reports/2026-12-17-refactor-assessment.md)，在本地 `codex/sleepdown-stability` 分支完成 7 个独立可回滚提交（`0a91d211` → `c271f183`），未推送、开 PR、合并、打包安装或发布。
+- **链路 1（首页根与弹层边界）**（`0a91d211`）：将 `HomeReadability.kt`、`HomeTextContrast.kt`、`WeekCourseBell.kt` → `HomeDayTimeline.kt` 上移至 `feature.home`，消除 `feature/home/week` → `feature/home/day` 跨包引用（降至 0）；从 `CourseScheduleAppUi` 拆出 `HomeCourseDeletion.kt` 与 `HomeExternalEffects.kt`（1,025 → 817 行）；`HomeModalOrchestrator.kt` 改用按需窄 Scope（`HomePopupScope`、`HomeMenuEditorsScope`、`HomeModalScope`），`HomeCourseEditConfirmation` 改接提交回调。
+- **链路 2（AI 导入状态机、手动导入与教务浏览器）**（`46aeb561`、`34c3fcfa`）：`AiImportSessionMachine` 的 24 处手工 `syncAggregateStateLocked()` 收拢为单一 `withLockedState` `try/finally`；抽离 `core/ui/interaction/WindowPixelCopy.kt` 与 `EduPageDomHelpersJs` 消除两处整段重复；拆出 `AiEduImportProgressActions.kt`（710 → 568 行）、`AiManualImportController.kt`（683 → 329 行）与 `EduBrowserWebViewSetup.kt`（764 → 485 行，移除 325 行内联 `configureEduWebView`）。
+- **链路 3（今日助手弹层）**（`1ddae065`）：抽离 `DayAgentDialogPresentationState.kt`（几何形态、下拉展开手势、开关 Morph、`DayAgentDialogLifecycleBridge`、`DayAgentTopChromeOverlay`），`DayAgentConversationDialog` 从 843 行降至 609 行。
+- **链路 4（周视图透传收敛与手势/渲染分层）**（`01a53b5b`）：新增 `WeekGridInteractionContracts.kt`、`WeekCourseBlockGestures.kt`、`WeekCourseBlockVisuals.kt`、`WeekScheduleChromeAndEffects.kt`；`SinglePillWeekScheduleScreen`（669 行 / 26 参 → 375 行 / 11 参）、`WeekCourseColumnsLayer`（38 参 → 15 参）、`WeekDayColumn`（46 参 → 9 参）、`WeekCourseBlock`（681 行 / 43 参 → 388 行 / 14 参）。
+- **链路 5（设置双宿主分发统一与 AI 设置控制器）**（`8af2c2c0`、`c271f183`）：新增 `SettingsPageDispatcher.kt` 统一 `SettingsDetailActivityHost`（`onCreate` 454 → 28 行）与 `SettingsScreen`（删除 27 参重复 `SettingsPageContent`）的 24 页分发，保留 4 个切片页按需订阅及调休/反馈/特殊课/课表编辑宿主差异；新增 `AiImportSettingsController.kt` 承接全部存储与带草稿身份保护的异步请求，`AiImportSettingsSection` 从 721 行 / 20 处直接 Store 调用降至 189 行 / 0 处。
+- **验证**：`scripts/check_architecture.py` 通过（907 个生产文件，0 违规依赖，0 循环边），27 项检查器自测通过；`:agent-runtime:test`、`:schedule-domain:test`、`:app:compileGithubReleaseKotlin` 通过；`:app:testGithubDebugUnitTest` 分 4 批运行全部 23 个指定测试套件（Home 6 套件、AI/教务 4 套件、今日助手/周视图 6 套件、设置/性能 7 套件）全部通过。未构建/安装 Release APK，未做真机实测与真实教务登录验证。
+
+## 2026-12-17 重构盘点（仅统计）
+
+- 用户要求先评估和统计。以本地 `codex/sleepdown-stability` 的 `5b3d6f95` 为快照，见[重构评估与建议](reports/2026-12-17-refactor-assessment.md)和[91 个文件复查表](reports/2026-12-17-refactor-inventory.md)。相对正式版，千行文件从 25 个降至 2 个，至少 500 行的外层函数从 19 个降至 18 个。首批建议按首页、AI 导入与教务、今日助手、周视图、设置处理 10 个入口。
+- 架构检查覆盖 894 个生产文件，违规依赖及循环边均为 0，检查器 27 项自测通过。本轮只更新统计与交接文档，未开始拆分、构建、安装或推送。后续建议不代表新增实施授权。
 
 ## 2026-12-17 架构重构（状态可靠性、AI 导入状态机、切片接入与 `:schedule-domain` 拆分）
 
