@@ -51,7 +51,7 @@ import com.itos.coui.icons.CouiIcons
 import com.itos.coui.theme.CouiTheme
 import com.kyant.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
@@ -140,9 +140,9 @@ open class SettingsDetailActivityHost : ComponentActivity() {
         }
         val useEntrySnapshot = intent.getBooleanExtra(ScheduleEntrySnapshotExtra, false)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
             val viewModel: ScheduleViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository)
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
             val section = if (externalBackupPreviewSource != null) {
                 SettingsPage.BackupPreview

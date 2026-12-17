@@ -19,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.ImportDraftSource
@@ -49,9 +49,9 @@ open class EduImportActivityHost : ComponentActivity() {
         enableEdgeToEdge()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
             val viewModel: ScheduleViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository)
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
             val state by viewModel.state.collectAsStateWithLifecycle()
             val adapter = remember { eduAdapterFromIntentKey(intent.getStringExtra(EduAdapterExtra)) }
@@ -60,7 +60,7 @@ open class EduImportActivityHost : ComponentActivity() {
             }
             val retainedSession = remember(adapter) {
                 if (adapter != null && refreshRequest) {
-                    AutoRefreshScheduleStore.load(app)?.takeIf {
+                    AutoRefreshScheduleStore.load(application)?.takeIf {
                         val binding = intent.getStringExtra(AutoRefreshWebSession.BindingExtra)
                         it.bindingId != null && it.adapterId == adapter.adapterId &&
                             (if (binding != null) it.bindingId == binding else it.schoolId == adapter.school.id)
@@ -122,13 +122,13 @@ open class EduImportActivityHost : ComponentActivity() {
                                         submitting = true
                                         scope.launch {
                                             try {
-                                                val result = AutoRefreshScheduleCoordinator.reviewBrowserRefresh(app, retainedSession, draft)
-                                                android.widget.Toast.makeText(app, result, android.widget.Toast.LENGTH_SHORT).show()
+                                                val result = AutoRefreshScheduleCoordinator.reviewBrowserRefresh(application, retainedSession, draft)
+                                                android.widget.Toast.makeText(application, result, android.widget.Toast.LENGTH_SHORT).show()
                                                 returnToScheduleHome()
                                             } catch (cancelled: CancellationException) {
                                                 throw cancelled
                                             } catch (error: Exception) {
-                                                android.widget.Toast.makeText(app, error.message ?: "课表比较失败，请重试",
+                                                android.widget.Toast.makeText(application, error.message ?: "课表比较失败，请重试",
                                                     android.widget.Toast.LENGTH_LONG).show()
                                             } finally {
                                                 submitting = false

@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xiaomanjun.sleepdownschedule.app.state.*
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.core.performance.*
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
@@ -43,9 +44,9 @@ open class CourseManagementDetailActivity : ComponentActivity() {
         stateHandoffToken = intent.courseManagementInitialStateTokenOrNull()
         val initialState = CourseManagementStateHandoffStore.get(stateHandoffToken)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
             val viewModel: ScheduleViewModel = viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository)
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
             val liveState by viewModel.state.collectAsStateWithLifecycle()
             val state = stableCourseManagementState(liveState, initialState)

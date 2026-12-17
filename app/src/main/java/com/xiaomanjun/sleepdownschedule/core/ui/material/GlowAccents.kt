@@ -33,10 +33,14 @@ private const val MonetCutoffExcitedProportion = 0.01
 
 /** One small source decode per wallpaper; all Activities and native dialogs share the result. */
 @Composable
-internal fun rememberWallpaperThemeAccent(config: ScheduleConfigEntity, dark: Boolean): Int {
+internal fun rememberWallpaperThemeAccent(config: ScheduleConfigEntity, dark: Boolean): Int =
+    rememberWallpaperThemeAccent(config.wallpaperUri, dark)
+
+@Composable
+internal fun rememberWallpaperThemeAccent(wallpaperUri: String?, dark: Boolean): Int {
     if (!LocalPersonalizedAccentEnabled.current) return DefaultThemeAccent
     val host = LocalContext.current.applicationContext
-    val uri = config.wallpaperUri?.takeIf { it.isNotBlank() } ?: return DefaultThemeAccent
+    val uri = wallpaperUri?.takeIf { it.isNotBlank() } ?: return DefaultThemeAccent
     val seed by produceState(themeAccentCache.get(uri) ?: DefaultThemeAccent, uri) {
         value = withContext(Dispatchers.IO) {
             themeAccentMutex.withLock {

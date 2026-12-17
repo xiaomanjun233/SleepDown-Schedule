@@ -20,7 +20,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
+import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
 import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.OpenOnboardingImportExtra
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
@@ -63,14 +64,15 @@ class VersionWelcomeActivity : ComponentActivity() {
         val restoredId = savedInstanceState?.getString(OpeningSessionState)?.let(::TransitionSessionId)
         TransitionPayloadStore.session(restoredId)?.let(::waitForHome)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
+            val globalSettingsSaver = (application as GlobalSettingsSaveOwner).globalSettingsSaver
             val viewModel: ScheduleViewModel = viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository),
+                factory = ScheduleViewModelFactory(application, dataOwner.repository),
             )
-            LaunchedEffect(app) {
-                withContext(Dispatchers.IO) { app.repository.ensureDefaults() }
+            LaunchedEffect(dataOwner) {
+                withContext(Dispatchers.IO) { dataOwner.repository.ensureDefaults() }
             }
-            val schedulesState by app.repository.allSchedulesState.collectAsStateWithLifecycle(initialValue = AppState())
+            val schedulesState by dataOwner.repository.allSchedulesState.collectAsStateWithLifecycle(initialValue = AppState())
             val welcomeMode = VersionWelcomeEntry.modeForIntent(intent)
             VersionWelcomeScreen(
                 opening = opening,
@@ -90,8 +92,8 @@ class VersionWelcomeActivity : ComponentActivity() {
                 prepareFirstLaunch = VersionWelcomeEntry.preparesFirstLaunch(intent),
                 initialConfig = if (schedulesState.loaded) schedulesState.config else com.xiaomanjun.sleepdownschedule.model.defaultConfig(),
                 hasExistingCourses = schedulesState.loaded && schedulesState.allCourses.isNotEmpty(),
-                onSaveGeneralConfig = app::enqueueGeneralSettingsSave,
-                onSaveNotificationConfig = app::enqueueNotificationSettingsSave,
+                onSaveGeneralConfig = globalSettingsSaver::enqueueGeneral,
+                onSaveNotificationConfig = globalSettingsSaver::enqueueNotification,
             )
         }
     }

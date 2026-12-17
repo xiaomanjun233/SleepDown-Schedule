@@ -238,6 +238,7 @@ fun CourseScheduleAppUi(
 ) {
     val currentSchedule = viewModel.state.collectAsStateWithLifecycle()
     val state by currentSchedule
+    val scheduleProfiles by viewModel.scheduleProfiles.collectAsStateWithLifecycle()
     val schedules = viewModel.allSchedulesState.collectAsStateWithLifecycle()
     val allSchedulesState by schedules
     val message by viewModel.snackbar.collectAsStateWithLifecycle()
@@ -1130,7 +1131,7 @@ fun CourseScheduleAppUi(
     GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
         AutoRefreshReviewHost(
             config = state.config,
-            schedules = allSchedulesState.schedules,
+            schedules = scheduleProfiles,
             enabled = canUseHomeNavigation && !versionWelcomeVisible && !prompts.showAiOffer &&
                 !prompts.remotePending &&
                 prompts.holiday == null && automaticUpdates.dialog == null

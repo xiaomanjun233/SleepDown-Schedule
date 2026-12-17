@@ -54,7 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.EduImportActivity
 import com.xiaomanjun.sleepdownschedule.ImportDraft
@@ -131,9 +131,9 @@ open class EduSchoolSelectActivityHost : ComponentActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         val unifiedImport = intent.getBooleanExtra(UnifiedImportExtra, false)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
             val viewModel: ScheduleViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository)
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
             val state by viewModel.state.collectAsStateWithLifecycle()
             val form: UnifiedImportFormState = androidx.lifecycle.viewmodel.compose.viewModel()

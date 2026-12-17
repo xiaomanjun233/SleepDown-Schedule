@@ -46,6 +46,10 @@ import com.xiaomanjun.sleepdownschedule.app.ui.*
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
+import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
+import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
+import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
 import com.xiaomanjun.sleepdownschedule.app.entrypoints.VersionWelcomeActivity
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeEntry
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
@@ -121,13 +125,12 @@ class MainActivity : ComponentActivity() {
             }
         }.also(contentRoot.viewTreeObserver::addOnPreDrawListener)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
+            val globalSettingsSaver = (application as GlobalSettingsSaveOwner).globalSettingsSaver
             val viewModel: ScheduleViewModel = viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository)
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
-            val config by viewModel.themeConfig.collectAsStateWithLifecycle()
-            val allSchedulesState by viewModel.allSchedulesState.collectAsStateWithLifecycle()
-            val hasExistingCourses = allSchedulesState.allCourses.isNotEmpty()
+            val themeSlice by viewModel.themeSlice.collectAsStateWithLifecycle()
             val externalIcsUri by pendingExternalIcsUriFlow.collectAsStateWithLifecycle()
             val requestedScheduleWeek by pendingScheduleWeek.collectAsStateWithLifecycle()
             val openOnboardingImport by pendingOnboardingImport.collectAsStateWithLifecycle()
@@ -141,10 +144,15 @@ class MainActivity : ComponentActivity() {
             var homeExitFreezeActive by remember { mutableStateOf(false) }
             var welcomeEffectsVisible by remember { mutableStateOf(inlineWelcomeVisible) }
             var statusBarsHiddenByWelcome by remember { mutableStateOf(false) }
+            val welcomeSchedulesState = if (inlineWelcomeVisible || homeExitFreezeActive) {
+                viewModel.allSchedulesState.collectAsStateWithLifecycle().value
+            } else {
+                null
+            }
             val welcomeState = welcomeSession?.state?.collectAsStateWithLifecycle()?.value
             val nativeWelcomeOpening = welcomeState != null && !welcomeState.terminal && welcomeState != TransitionSessionState.Open
             val welcomeOpening = nativeWelcomeOpening || inlineWelcomeVisible
-            val darkTheme = appUsesDarkTheme(config)
+            val darkTheme = appUsesDarkTheme(themeSlice)
             LaunchedEffect(inlineWelcomeVisible) {
                 if (inlineWelcomeVisible) {
                     welcomeEffectsVisible = true
@@ -168,10 +176,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            CourseScheduleTheme(config = config) {
+            CourseScheduleTheme(theme = themeSlice) {
                 val visualMode = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.effectiveMode
-                val homeRevealSnapshotKey = remember(homeReady, config, allSchedulesState, visualMode) {
-                    listOf(homeReady, config, allSchedulesState, visualMode)
+                val homeRevealSnapshotKey = remember(homeReady, themeSlice, welcomeSchedulesState, visualMode) {
+                    listOf(homeReady, themeSlice, welcomeSchedulesState, visualMode)
                 }
                 LaunchedEffect(homeRevealSnapshotKey, inlineWelcomeVisible) {
                     if (inlineWelcomeVisible && !homeRevealActive.get()) {
@@ -254,29 +262,32 @@ class MainActivity : ComponentActivity() {
                     handleSystemBack = false,
                 ) { timetable() } else timetable()
                 BackHandler(enabled = nativeWelcomeOpening) { }
-                if (inlineWelcomeVisible) InlineVersionWelcome(
-                    activity = this@MainActivity,
-                    homeReady = homeReady && (!useOffscreenHomeReveal || homeRevealLayerReady),
-                    homeRevealLayer = homeRevealLayer.takeIf { useOffscreenHomeReveal && homeRevealLayerReady },
-                    state = allSchedulesState,
-                    viewModel = viewModel,
-                    mode = inlineWelcomeMode,
-                    prepareFirstLaunch = prepareFirstLaunch,
-                    initialConfig = config,
-                    hasExistingCourses = hasExistingCourses,
-                    onSaveGeneralConfig = app::enqueueGeneralSettingsSave,
-                    onSaveNotificationConfig = app::enqueueNotificationSettingsSave,
-                    onPrepareHome = { prepareInlineHome = true },
-                    onPrepareHomeReveal = { prepareHomeReveal = it },
-                    onRevealActiveChanged = { active -> homeRevealActive.set(active) },
-                    onLightBackground = { lightWelcomeNavigation = it },
-                    onFinished = { openImport ->
-                        VersionWelcomeEntry.markSeen(this@MainActivity)
-                        homeRevealActive.set(false)
-                        inlineWelcomeVisible = false
-                        if (openImport) pendingOnboardingImport.value = true
-                    },
-                )
+                if (inlineWelcomeVisible) {
+                    val welcomeSchedules = welcomeSchedulesState ?: AppState()
+                    InlineVersionWelcome(
+                        activity = this@MainActivity,
+                        homeReady = homeReady && (!useOffscreenHomeReveal || homeRevealLayerReady),
+                        homeRevealLayer = homeRevealLayer.takeIf { useOffscreenHomeReveal && homeRevealLayerReady },
+                        state = welcomeSchedules,
+                        viewModel = viewModel,
+                        mode = inlineWelcomeMode,
+                        prepareFirstLaunch = prepareFirstLaunch,
+                        initialConfig = welcomeSchedules.config,
+                        hasExistingCourses = welcomeSchedules.allCourses.isNotEmpty(),
+                        onSaveGeneralConfig = globalSettingsSaver::enqueueGeneral,
+                        onSaveNotificationConfig = globalSettingsSaver::enqueueNotification,
+                        onPrepareHome = { prepareInlineHome = true },
+                        onPrepareHomeReveal = { prepareHomeReveal = it },
+                        onRevealActiveChanged = { active -> homeRevealActive.set(active) },
+                        onLightBackground = { lightWelcomeNavigation = it },
+                        onFinished = { openImport ->
+                            VersionWelcomeEntry.markSeen(this@MainActivity)
+                            homeRevealActive.set(false)
+                            inlineWelcomeVisible = false
+                            if (openImport) pendingOnboardingImport.value = true
+                        },
+                    )
+                }
             }
             if (Build.VERSION.SDK_INT >= 35) {
                 LaunchedEffect(inlineWelcomeVisible) {
@@ -414,27 +425,35 @@ fun CourseScheduleTheme(
     config: ScheduleConfigEntity = defaultConfig(),
     content: @Composable () -> Unit
 ) {
+    CourseScheduleTheme(theme = config.toThemeSlice(), content = content)
+}
+
+@Composable
+fun CourseScheduleTheme(
+    theme: AppThemeSlice,
+    content: @Composable () -> Unit
+) {
     com.xiaomanjun.sleepdownschedule.platform.coloros.ColorOsStatusBarScrollToTop()
     com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualEffects {
-        CourseScheduleThemeContent(config, content)
+        CourseScheduleThemeContent(theme, content)
     }
 }
 
 @Composable
 private fun CourseScheduleThemeContent(
-    config: ScheduleConfigEntity,
+    theme: AppThemeSlice,
     content: @Composable () -> Unit
 ) {
-    val darkTheme = appUsesDarkTheme(config)
+    val darkTheme = appUsesDarkTheme(theme)
     val view = LocalView.current
-    LaunchedEffect(config.followSystemDarkMode, darkTheme, view.context) {
+    LaunchedEffect(theme.followSystemDarkMode, darkTheme, view.context) {
         // Changing launcher aliases during the settings-to-home handoff can make ColorOS/Oplus
         // remove the visible task. Record the desired appearance here; CourseScheduleApp applies
         // the alias only after the whole process enters the background.
         if (view.context is MainActivity) {
             AppIconManager.syncAppearance(
                 context = view.context.applicationContext,
-                followsSystemDarkMode = config.followSystemDarkMode,
+                followsSystemDarkMode = theme.followSystemDarkMode,
                 darkTheme = darkTheme
             )
         }
@@ -465,7 +484,7 @@ private fun CourseScheduleThemeContent(
         }
     }
     val glow = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
-    val blue = if (glow) Color(com.xiaomanjun.sleepdownschedule.core.ui.material.rememberWallpaperThemeAccent(config, darkTheme))
+    val blue = if (glow) Color(com.xiaomanjun.sleepdownschedule.core.ui.material.rememberWallpaperThemeAccent(theme.wallpaperUri, darkTheme))
         else Color(0xFF007AFF)
     val blueContainer = if (glow) androidx.compose.ui.graphics.lerp(blue, Color.White, 0.84f) else Color(0xFFD6E9FF)
     val darkBlueContainer = if (glow) androidx.compose.ui.graphics.lerp(blue, Color.Black, 0.55f) else Color(0xFF003A66)
