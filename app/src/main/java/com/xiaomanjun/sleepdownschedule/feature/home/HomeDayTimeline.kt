@@ -1,8 +1,7 @@
-package com.xiaomanjun.sleepdownschedule.feature.home.week
+package com.xiaomanjun.sleepdownschedule.feature.home
 
-import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
-import com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTime
+import com.xiaomanjun.sleepdownschedule.model.*
 import java.time.LocalDate
 import java.time.LocalTime
 

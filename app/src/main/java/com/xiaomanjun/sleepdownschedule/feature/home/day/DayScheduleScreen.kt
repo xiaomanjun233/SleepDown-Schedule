@@ -52,7 +52,8 @@ import com.xiaomanjun.sleepdownschedule.feature.home.dayItemOverlapsTopBar
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowViewport
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberDayPageTime
-import com.xiaomanjun.sleepdownschedule.feature.home.week.weekDayTimeline
+import com.xiaomanjun.sleepdownschedule.feature.home.TrackHomeWallpaperTextMotion
+import com.xiaomanjun.sleepdownschedule.feature.home.weekDayTimeline
 import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit

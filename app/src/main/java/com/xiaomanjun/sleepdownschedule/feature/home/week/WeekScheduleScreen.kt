@@ -65,8 +65,9 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNul
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeReadableText
-import com.xiaomanjun.sleepdownschedule.feature.home.day.TrackHomeWallpaperTextMotion
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
+import com.xiaomanjun.sleepdownschedule.feature.home.TrackHomeWallpaperTextMotion
+import com.xiaomanjun.sleepdownschedule.feature.home.weekDayTimeline
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowClip

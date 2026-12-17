@@ -31,7 +31,7 @@ import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentWeatherRepository
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentWeatherStore
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeReadableText
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin

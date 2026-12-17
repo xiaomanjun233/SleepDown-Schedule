@@ -17,6 +17,7 @@ import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
@@ -88,15 +89,13 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Live timetable and navigation snapshots shared across home overlay orchestrators. */
+/** Focused inputs consumed only by [HomePopupOrchestrator]. */
 @Stable
-internal data class HomeOverlayData(
+internal class HomePopupScope(
     val currentSchedule: State<AppState>,
     val state: AppState,
     val visualState: AppState,
-    val pendingVisualState: AppState,
     val agentVisualState: AppState,
-    val scheduleProfiles: List<ScheduleProfileEntity>,
     val latestAllSchedulesState: State<AppState>,
     val screen: Screen,
     val homeMode: HomeMode,
@@ -105,11 +104,38 @@ internal data class HomeOverlayData(
     val versionWelcomeVisible: Boolean,
     val homeBackgroundOverlayActive: Boolean,
     val homeShowingAnotherDate: Boolean,
+    val scene: HomeSceneSources,
+    val overlays: HomeOverlayBackdrops,
+    val detailCapture: HomeDetailCapture,
+    val adaptiveMetrics: HomeAdaptiveMetrics,
+    val sidebarState: HomeSidebarState,
+    val viewModel: ScheduleViewModel,
+    val appScope: CoroutineScope,
+    val calendar: HomeCalendar,
+    val editing: HomeCourseEditing,
+    val courseCopy: CourseCopyController,
+    val dialogs: HomeDialogState,
+    val menuRequests: HomeMenuRequests,
+    val picker: HomeSchedulePicker,
+    val pickerState: SchedulePickerState,
+    val quickSettings: HomeQuickSettings,
+    val importRoute: HomeImportRoute,
+    val homeAssistant: HomeAssistantState,
+    val dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
+    val dayAgentCountdownCinematic: DayAgentCountdownCinematicState,
+    val dayAssistantPager: DayAssistantPager,
 )
 
-/** Scene layers, geometry, and chrome configuration shared across home overlay orchestrators. */
+/** Focused inputs consumed only by [HomeMenuAndEditorsOrchestrator]. */
 @Stable
-internal data class HomeOverlayChrome(
+internal class HomeMenuEditorsScope(
+    val currentSchedule: State<AppState>,
+    val state: AppState,
+    val visualState: AppState,
+    val pendingVisualState: AppState,
+    val screen: Screen,
+    val homeMode: HomeMode,
+    val homeBackgroundOverlayActive: Boolean,
     val scene: HomeSceneSources,
     val overlays: HomeOverlayBackdrops,
     val homeWindow: HomeWindowGeometry,
@@ -122,11 +148,6 @@ internal data class HomeOverlayChrome(
     val glowSystemMenus: Boolean,
     val overflowActions: MutableState<List<AddMenuAction>>,
     val rowHeight: HomeWeekRowHeight,
-)
-
-/** Stateful feature controllers assembled once by Home and shared with overlay hosts. */
-@Stable
-internal data class HomeOverlayControllers(
     val viewModel: ScheduleViewModel,
     val appScope: CoroutineScope,
     val panes: HomePaneNavigation,
@@ -137,19 +158,45 @@ internal data class HomeOverlayControllers(
     val editing: HomeCourseEditing,
     val courseCopy: CourseCopyController,
     val dialogs: HomeDialogState,
-    val prompts: HomeLaunchPrompts,
     val picker: HomeSchedulePicker,
     val pickerState: SchedulePickerState,
     val quickSettings: HomeQuickSettings,
-    val imports: HomeImportSubmission,
-    val importHandoff: HomeImportHandoffState,
     val importRoute: HomeImportRoute,
     val personalizationSession: PersonalizationSession,
     val homeAssistant: HomeAssistantState,
     val dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
-    val dayAgentCountdownCinematic: DayAgentCountdownCinematicState,
-    val dayAssistantPager: DayAssistantPager,
+)
+
+/** Focused inputs consumed only by [HomeModalOrchestrator] (no ViewModel or scene-recorder handle). */
+@Stable
+internal class HomeModalScope(
+    val state: AppState,
+    val visualState: AppState,
+    val scheduleProfiles: List<ScheduleProfileEntity>,
+    val canUseHomeNavigation: Boolean,
+    val versionWelcomeVisible: Boolean,
+    val chromeBackdrop: com.kyant.backdrop.Backdrop,
+    val dialogBackdrop: com.kyant.backdrop.Backdrop,
+    val adaptiveMetrics: HomeAdaptiveMetrics,
+    val hasActiveCourseEditor: Boolean,
+    val hasActiveMenuRequest: Boolean,
+    val hasQuickSettingsDraft: Boolean,
+    val dialogs: HomeDialogState,
+    val prompts: HomeLaunchPrompts,
+    val imports: HomeImportSubmission,
+    val importHandoff: HomeImportHandoffState,
     val automaticUpdates: AppUpdateSession,
+    val onOpenImport: () -> Unit,
+    val onCloseEditing: () -> Unit,
+    val onSelectDisplayWeek: (Int) -> Unit,
+    val onSavePersonalization: (ScheduleConfigEntity) -> Unit,
+    val onApplyCourseEdit: (
+        originals: List<CourseEntity>,
+        edited: List<CourseEntity>,
+        sourceWeek: Int?,
+        destinationWeek: Int?,
+        onFinished: (Boolean) -> Unit,
+    ) -> Unit,
 )
 
 /**
@@ -158,40 +205,38 @@ internal data class HomeOverlayControllers(
  */
 @Composable
 internal fun HomePopupOrchestrator(
-    data: HomeOverlayData,
-    chrome: HomeOverlayChrome,
-    controllers: HomeOverlayControllers,
+    scope: HomePopupScope,
     dockPlusBounds: () -> Rect,
     assistantSurfaceAvailable: () -> Boolean,
     handleHomeAgentAction: AgentActionHandler,
     onRequestCourseEditScope: (List<CourseEntity>, List<CourseEntity>, Int?) -> Unit,
     onRequestCourseDeleteScope: (List<CourseEntity>, Int?) -> Unit,
 ) {
-    val weekAssistantConversation = controllers.homeAssistant.stage == HomeAssistantStage.Conversation
-    val courseEditorRequest = controllers.editing.registry.active.request
+    val weekAssistantConversation = scope.homeAssistant.stage == HomeAssistantStage.Conversation
+    val courseEditorRequest = scope.editing.registry.active.request
     Box(Modifier.fillMaxSize()) {
         HomeReturnDateButton(
-            visible = data.homeShowingAnotherDate && data.canUseHomeNavigation && !controllers.importRoute.dockOpening,
-            contentLabel = if (data.homeMode == HomeMode.Day) "回到今天" else "回到本周",
+            visible = scope.homeShowingAnotherDate && scope.canUseHomeNavigation && !scope.importRoute.dockOpening,
+            contentLabel = if (scope.homeMode == HomeMode.Day) "回到今天" else "回到本周",
             plusBounds = dockPlusBounds,
-            hasPhoneDock = !chrome.adaptiveMetrics.isLargeScreen,
-            safeBottom = chrome.adaptiveMetrics.safeBottom,
-            backdrop = chrome.scene.chrome,
-            onReturn = if (data.homeMode == HomeMode.Day) controllers.calendar::returnToToday
-            else controllers.calendar::returnToCurrentWeek
+            hasPhoneDock = !scope.adaptiveMetrics.isLargeScreen,
+            safeBottom = scope.adaptiveMetrics.safeBottom,
+            backdrop = scope.scene.chrome,
+            onReturn = if (scope.homeMode == HomeMode.Day) scope.calendar::returnToToday
+            else scope.calendar::returnToCurrentWeek
         )
         WeekCourseAddPreview(
-            selection = controllers.editing.addition,
-            interactive = data.canSelectWeekAddSlot && courseEditorRequest == null,
-            config = data.visualState.config,
-            backdrop = chrome.scene.courseWallpaper,
+            selection = scope.editing.addition,
+            interactive = scope.canSelectWeekAddSlot && courseEditorRequest == null,
+            config = scope.visualState.config,
+            backdrop = scope.scene.courseWallpaper,
             onConfirm = { target ->
-                if (data.canSelectWeekAddSlot && target === controllers.editing.addition.target &&
-                    target.scheduleId == data.state.config.id && target.week == controllers.calendar.week &&
-                    data.state.periods.any { it.periodIndex == target.period }
+                if (scope.canSelectWeekAddSlot && target === scope.editing.addition.target &&
+                    target.scheduleId == scope.state.config.id && target.week == scope.calendar.week &&
+                    scope.state.periods.any { it.periodIndex == target.period }
                 ) {
-                    controllers.editing.open(
-                        homeMode = data.homeMode,
+                    scope.editing.open(
+                        homeMode = scope.homeMode,
                         course = CourseEntity(
                             name = "",
                             teacher = null,
@@ -208,7 +253,7 @@ internal fun HomePopupOrchestrator(
                         sourceHandoff = CourseEditorSourceHandoff(
                             backgroundDepth = 0f,
                             awaitReady = {},
-                            release = { controllers.editing.addition.handOffToEditor(target) }
+                            release = { scope.editing.addition.handOffToEditor(target) }
                         ),
                         creating = true
                     )
@@ -216,52 +261,52 @@ internal fun HomePopupOrchestrator(
             }
         )
         HomeAssistantHost(
-            controller = controllers.homeAssistant,
-            state = data.state,
-            available = data.screen is Screen.Home && data.homeMode == HomeMode.Week && data.state.loaded,
-            remindersAllowed = !data.versionWelcomeVisible && data.homeMode == HomeMode.Week && assistantSurfaceAvailable(),
-            backdrop = if (weekAssistantConversation) chrome.overlays.weekAssistant else chrome.scene.centeredDialog,
-            backgroundMotion = controllers.dayAgentBackgroundMotionState,
+            controller = scope.homeAssistant,
+            state = scope.state,
+            available = scope.screen is Screen.Home && scope.homeMode == HomeMode.Week && scope.state.loaded,
+            remindersAllowed = !scope.versionWelcomeVisible && scope.homeMode == HomeMode.Week && assistantSurfaceAvailable(),
+            backdrop = if (weekAssistantConversation) scope.overlays.weekAssistant else scope.scene.centeredDialog,
+            backgroundMotion = scope.dayAgentBackgroundMotionState,
             onAgentAction = handleHomeAgentAction,
-            onImportFile = { uris -> controllers.importRoute.open(files = uris) }
+            onImportFile = { uris -> scope.importRoute.open(files = uris) }
         )
         HomeCoursePopups(
-            data.currentSchedule,
-            data.visualState,
-            chrome.scene,
-            chrome.overlays,
-            chrome.adaptiveMetrics,
-            chrome.sidebarState,
-            controllers.courseCopy,
-            controllers.editing,
+            scope.currentSchedule,
+            scope.visualState,
+            scope.scene,
+            scope.overlays,
+            scope.adaptiveMetrics,
+            scope.sidebarState,
+            scope.courseCopy,
+            scope.editing,
             onEdit = { source, handoff ->
-                controllers.editing.open(source.course, source.week, source.bounds, data.homeMode, sourceHandoff = handoff)
+                scope.editing.open(source.course, source.week, source.bounds, scope.homeMode, sourceHandoff = handoff)
             },
             onSave = onRequestCourseEditScope,
             onDelete = onRequestCourseDeleteScope
         )
         HomeQuickSettingsHost(
-            settings = controllers.quickSettings,
-            config = data.state.config,
-            picker = controllers.picker,
-            pickerState = controllers.pickerState,
-            pickerSceneBackdrop = chrome.scene.picker,
-            chromeBackdrop = chrome.scene.chrome,
-            capture = chrome.detailCapture,
-            latestAllSchedulesState = data.latestAllSchedulesState,
-            viewModel = controllers.viewModel,
-            appScope = controllers.appScope
+            settings = scope.quickSettings,
+            config = scope.state.config,
+            picker = scope.picker,
+            pickerState = scope.pickerState,
+            pickerSceneBackdrop = scope.scene.picker,
+            chromeBackdrop = scope.scene.chrome,
+            capture = scope.detailCapture,
+            latestAllSchedulesState = scope.latestAllSchedulesState,
+            viewModel = scope.viewModel,
+            appScope = scope.appScope
         )
         HomeCountdownCinematicOverlay(
-            effect = controllers.dayAgentCountdownCinematic,
-            state = data.agentVisualState,
-            available = data.screen is Screen.Home && data.visualState.loaded &&
-                !controllers.homeAssistant.visible && !data.homeBackgroundOverlayActive &&
-                !controllers.courseCopy.active && controllers.dialogs.rendered == null &&
-                !controllers.menuRequests.jumpWeekMounted &&
-                controllers.pickerState.phase is CustomizeUiState.Home,
-            fromDayCard = data.homeMode == HomeMode.Day &&
-                controllers.calendar.date == controllers.calendar.today && controllers.dayAssistantPager.settled,
+            effect = scope.dayAgentCountdownCinematic,
+            state = scope.agentVisualState,
+            available = scope.screen is Screen.Home && scope.visualState.loaded &&
+                !scope.homeAssistant.visible && !scope.homeBackgroundOverlayActive &&
+                !scope.courseCopy.active && scope.dialogs.rendered == null &&
+                !scope.menuRequests.jumpWeekMounted &&
+                scope.pickerState.phase is CustomizeUiState.Home,
+            fromDayCard = scope.homeMode == HomeMode.Day &&
+                scope.calendar.date == scope.calendar.today && scope.dayAssistantPager.settled,
             modifier = Modifier.fillMaxSize().zIndex(300f)
         )
     }
@@ -273,9 +318,7 @@ internal fun HomePopupOrchestrator(
  */
 @Composable
 internal fun HomeMenuAndEditorsOrchestrator(
-    data: HomeOverlayData,
-    chrome: HomeOverlayChrome,
-    controllers: HomeOverlayControllers,
+    scope: HomeMenuEditorsScope,
     personalizationPreviewProgress: Float,
     onHomeModeChange: (HomeMode) -> Unit,
     onTabBarBoundsChanged: (Rect?) -> Unit,
@@ -285,110 +328,110 @@ internal fun HomeMenuAndEditorsOrchestrator(
     onRequestCourseEditScope: (List<CourseEntity>, List<CourseEntity>, Int?) -> Unit,
     onRequestCourseDeleteScope: (List<CourseEntity>, Int?) -> Unit,
 ) {
-    val activeCourseEditorSession = controllers.editing.registry.active
+    val activeCourseEditorSession = scope.editing.registry.active
     val courseEditorRequest = activeCourseEditorSession.request
     val courseEditorOverlayPhase = activeCourseEditorSession.motion.phase
 
     val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
-        controllers.menu,
-        chrome.homeWindow,
-        chrome.detailCapture,
-        chrome.homeMoreButtonReturnLayer,
-        chrome.adaptiveMetrics,
-        chrome.parallelPhoneNavigation,
-        controllers.appScope
+        scope.menu,
+        scope.homeWindow,
+        scope.detailCapture,
+        scope.homeMoreButtonReturnLayer,
+        scope.adaptiveMetrics,
+        scope.parallelPhoneNavigation,
+        scope.appScope
     )
     val menuActions = rememberHomeMenuActions(
-        data.currentSchedule,
-        chrome.adaptiveMetrics,
-        controllers.panes,
-        controllers.menuRequests,
+        scope.currentSchedule,
+        scope.adaptiveMetrics,
+        scope.panes,
+        scope.menuRequests,
         latestOpenHomeActivityDestination,
-        chrome.parallelPhoneNavigation,
-        chrome.glowSystemMenus,
-        chrome.overflowActions,
-        openUnifiedImportPage = { controllers.importRoute.open() }
+        scope.parallelPhoneNavigation,
+        scope.glowSystemMenus,
+        scope.overflowActions,
+        openUnifiedImportPage = { scope.importRoute.open() }
     )
 
     HomeSidebarHost(
-        controllers.tabs,
-        chrome.pageMotion,
-        chrome.adaptiveMetrics,
-        chrome.scene,
-        config = if (data.screen is Screen.Config) settingsVisualConfig(data.state.config) else data.visualState.config,
-        pickerState = controllers.pickerState,
-        picker = controllers.picker,
-        scope = controllers.appScope,
-        navigationEnabled = !chrome.pageMotion.root.moving && !chrome.pageMotion.mode.moving && !controllers.panes.busy &&
-            !data.homeBackgroundOverlayActive && !controllers.homeAssistant.visible &&
-            controllers.editing.shortcuts.request == null && !controllers.editing.overlap.visible &&
-            !controllers.courseCopy.active && !controllers.dialogs.visible &&
-            controllers.quickSettings.draft == null &&
+        scope.tabs,
+        scope.pageMotion,
+        scope.adaptiveMetrics,
+        scope.scene,
+        config = if (scope.screen is Screen.Config) settingsVisualConfig(scope.state.config) else scope.visualState.config,
+        pickerState = scope.pickerState,
+        picker = scope.picker,
+        scope = scope.appScope,
+        navigationEnabled = !scope.pageMotion.root.moving && !scope.pageMotion.mode.moving && !scope.panes.busy &&
+            !scope.homeBackgroundOverlayActive && !scope.homeAssistant.visible &&
+            scope.editing.shortcuts.request == null && !scope.editing.overlap.visible &&
+            !scope.courseCopy.active && !scope.dialogs.visible &&
+            scope.quickSettings.draft == null &&
             courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
-            (!controllers.pickerState.overlayVisible || controllers.pickerState.phase is CustomizeUiState.Picker) &&
-            controllers.dayAgentBackgroundMotionState.progress.value < 0.001f,
+            (!scope.pickerState.overlayVisible || scope.pickerState.phase is CustomizeUiState.Picker) &&
+            scope.dayAgentBackgroundMotionState.progress.value < 0.001f,
         onTabBarBoundsChanged = onTabBarBoundsChanged,
-        onJumpWeek = controllers.menuRequests::jumpWeek,
+        onJumpWeek = scope.menuRequests::jumpWeek,
         onOpenCourses = menuActions.openCourses
     )
 
-    controllers.menuRequests.Deliver(
-        screen = { data.screen },
-        scheduleId = data.state.config.id,
-        onQuickSettings = { controllers.quickSettings.show(controllers.picker.quickDraftFor(data.state.config.id)) },
+    scope.menuRequests.Deliver(
+        screen = { scope.screen },
+        scheduleId = scope.state.config.id,
+        onQuickSettings = { scope.quickSettings.show(scope.picker.quickDraftFor(scope.state.config.id)) },
         onScheduleManager = {
-            if (controllers.pickerState.phase is CustomizeUiState.Home) {
-                controllers.pickerState.phase = CustomizeUiState.ShowingEntryButton
+            if (scope.pickerState.phase is CustomizeUiState.Home) {
+                scope.pickerState.phase = CustomizeUiState.ShowingEntryButton
                 onShowScheduleEntryPill()
-                controllers.picker.prewarmCurrentScheduleSnapshot()
-                controllers.picker.enterCustomizePage()
+                scope.picker.prewarmCurrentScheduleSnapshot()
+                scope.picker.enterCustomizePage()
             }
         }
     )
 
     HomeMenuLayers(
-        controllers.menu,
-        data.screen,
-        data.state.config,
-        chrome.overlays.anchored,
+        scope.menu,
+        scope.screen,
+        scope.state.config,
+        scope.overlays.anchored,
         menuActions.overflow,
-        chrome.parallelPhoneNavigation,
-        data.homeMode,
+        scope.parallelPhoneNavigation,
+        scope.homeMode,
         onHomeModeChange,
-        chrome.adaptiveMetrics,
+        scope.adaptiveMetrics,
         awaitHomeBackgroundFrame,
         personalizationPreviewProgress,
         personalizeContent = { panelModifier ->
             HomePersonalization(
                 panelModifier,
-                controllers.menu.motion.phase,
-                data.pendingVisualState,
-                data.visualState.config,
-                chrome.overlays.anchored,
-                data.homeMode,
-                chrome.rowHeight,
-                controllers.personalizationSession,
+                scope.menu.motion.phase,
+                scope.pendingVisualState,
+                scope.visualState.config,
+                scope.overlays.anchored,
+                scope.homeMode,
+                scope.rowHeight,
+                scope.personalizationSession,
                 personalizationPreviewProgress,
                 onPickWallpaper = onPickWallpaper,
-                onSave = { controllers.viewModel.savePersonalization(it) }
+                onSave = { scope.viewModel.savePersonalization(it) }
             )
         },
         jumpWeek = {
-            if (controllers.menuRequests.jumpWeekMounted) {
+            if (scope.menuRequests.jumpWeekMounted) {
                 HomeJumpWeekDialog(
-                    show = controllers.menuRequests.jumpWeekVisible,
-                    initialWeek = controllers.calendar.week,
-                    totalWeeks = data.visualState.config.totalWeeks,
-                    backdrop = chrome.overlays.dialog,
-                    config = data.visualState.config,
-                    onDismissRequest = controllers.menuRequests::dismissJumpWeek,
+                    show = scope.menuRequests.jumpWeekVisible,
+                    initialWeek = scope.calendar.week,
+                    totalWeeks = scope.visualState.config.totalWeeks,
+                    backdrop = scope.overlays.dialog,
+                    config = scope.visualState.config,
+                    onDismissRequest = scope.menuRequests::dismissJumpWeek,
                     onDismissFinished = { targetWeek ->
-                        controllers.menuRequests.finishJumpWeek()
+                        scope.menuRequests.finishJumpWeek()
                         targetWeek?.let { requestedWeek ->
-                            val totalWeeks = data.visualState.config.totalWeeks
-                            controllers.appScope.launch {
-                                controllers.tabs.jumpToWeek(requestedWeek, totalWeeks) {
-                                    controllers.calendar.week = it
+                            val totalWeeks = scope.visualState.config.totalWeeks
+                            scope.appScope.launch {
+                                scope.tabs.jumpToWeek(requestedWeek, totalWeeks) {
+                                    scope.calendar.week = it
                                 }
                             }
                         }
@@ -399,17 +442,17 @@ internal fun HomeMenuAndEditorsOrchestrator(
     )
 
     HomeCourseEditors(
-        data.currentSchedule,
-        controllers.editing,
-        chrome.overlays,
-        chrome.adaptiveMetrics,
-        chrome.sidebarState,
-        chrome.rowHeight.height,
-        controllers.viewModel,
-        controllers.appScope,
-        displayWeek = { controllers.calendar.week },
-        onDisplayWeekChange = { controllers.calendar.week = it },
-        dayMode = { data.homeMode != HomeMode.Week },
+        scope.currentSchedule,
+        scope.editing,
+        scope.overlays,
+        scope.adaptiveMetrics,
+        scope.sidebarState,
+        scope.rowHeight.height,
+        scope.viewModel,
+        scope.appScope,
+        displayWeek = { scope.calendar.week },
+        onDisplayWeekChange = { scope.calendar.week = it },
+        dayMode = { scope.homeMode != HomeMode.Week },
         awaitHomeBackgroundFrame = awaitHomeBackgroundFrame,
         onSave = onRequestCourseEditScope,
         onDelete = onRequestCourseDeleteScope
@@ -423,20 +466,17 @@ internal fun HomeMenuAndEditorsOrchestrator(
 @Composable
 internal fun HomeModalOrchestrator(
     context: Context,
-    data: HomeOverlayData,
-    chrome: HomeOverlayChrome,
-    controllers: HomeOverlayControllers,
+    scope: HomeModalScope,
     onDeleteHomeCourses: (List<CourseEntity>, Int?) -> Unit,
 ) {
-    val courseEditorRequest = controllers.editing.registry.active.request
-    val prompts = controllers.prompts
-    val dialogs = controllers.dialogs
+    val prompts = scope.prompts
+    val dialogs = scope.dialogs
 
     WebDavRestorePrompt(
-        data.state.config,
-        chrome.scene.chrome,
+        scope.state.config,
+        scope.chromeBackdrop,
         canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && dialogs.request == null &&
-            controllers.imports.scriptPrompt == null && courseEditorRequest == null && controllers.menu.request == null
+            scope.imports.scriptPrompt == null && !scope.hasActiveCourseEditor && !scope.hasActiveMenuRequest
     ) {
         context.startActivity(
             Intent(context, SettingsDetailActivity::class.java)
@@ -444,11 +484,11 @@ internal fun HomeModalOrchestrator(
         )
     }
 
-    prompts.Dialogs(data.state.config) {
-        if (!data.versionWelcomeVisible && !prompts.showAiOffer && dialogs.request == null &&
-            controllers.imports.pendingSetupId == null && controllers.quickSettings.draft == null && !prompts.remotePending
+    prompts.Dialogs(scope.state.config) {
+        if (!scope.versionWelcomeVisible && !prompts.showAiOffer && dialogs.request == null &&
+            scope.imports.pendingSetupId == null && !scope.hasQuickSettingsDraft && !prompts.remotePending
         ) {
-            controllers.imports.ScriptPrompt(data.state.config)
+            scope.imports.ScriptPrompt(scope.state.config)
         }
     }
 
@@ -456,26 +496,26 @@ internal fun HomeModalOrchestrator(
         WallpaperEditorOverlay(
             uri = dialog.uri,
             entrySnapshot = dialog.entrySnapshot,
-            config = data.visualState.config,
-            backdrop = chrome.scene.chrome,
+            config = scope.visualState.config,
+            backdrop = scope.chromeBackdrop,
             visible = dialogs.visible,
-            adaptiveMetrics = chrome.adaptiveMetrics,
+            adaptiveMetrics = scope.adaptiveMetrics,
             onCancel = { dialogs.dismiss() },
             onApply = { nextConfig ->
-                controllers.viewModel.savePersonalization(nextConfig)
+                scope.onSavePersonalization(nextConfig)
                 dialogs.dismiss()
             },
             modifier = Modifier.zIndex(280f)
         )
     }
 
-    GlassMiuixSettingsTheme(settingsVisualConfig(data.state.config)) {
+    GlassMiuixSettingsTheme(settingsVisualConfig(scope.state.config)) {
         AutoRefreshReviewHost(
-            config = data.state.config,
-            schedules = data.scheduleProfiles,
-            enabled = data.canUseHomeNavigation && !data.versionWelcomeVisible && !prompts.showAiOffer &&
+            config = scope.state.config,
+            schedules = scope.scheduleProfiles,
+            enabled = scope.canUseHomeNavigation && !scope.versionWelcomeVisible && !prompts.showAiOffer &&
                 !prompts.remotePending &&
-                prompts.holiday == null && controllers.automaticUpdates.dialog == null
+                prompts.holiday == null && scope.automaticUpdates.dialog == null
         )
     }
 
@@ -484,34 +524,40 @@ internal fun HomeModalOrchestrator(
         is HomeDialog.ConfirmImport -> {
             ImportPreviewPage(
                 draft = dialog.draft,
-                config = data.state.config,
+                config = scope.state.config,
                 visible = dialogs.visible,
-                submitting = controllers.importHandoff.submitting,
+                submitting = scope.importHandoff.submitting,
                 errorMessage = dialog.errorMessage,
-                onContentMountedChanged = controllers.importHandoff::onPreviewMountedChanged,
+                onContentMountedChanged = scope.importHandoff::onPreviewMountedChanged,
                 onBack = {
-                    controllers.imports.dismissPreview()
+                    scope.imports.dismissPreview()
                     dialogs.dismiss()
-                    if (dialog.returnToImport) controllers.importRoute.open()
+                    if (dialog.returnToImport) scope.onOpenImport()
                 },
                 onDraftChanged = { dialogs.request = dialog.copy(draft = it, errorMessage = null) },
-                onConfirm = { createNew -> controllers.imports.confirm(dialog, createNew, data.visualState, data.state) }
+                onConfirm = { createNew -> scope.imports.confirm(dialog, createNew, scope.visualState, scope.state) }
             )
         }
         is HomeDialog.ApplyCourseEdit -> {
-            HomeCourseEditConfirmation(dialog, data.state, dialogs.visible, controllers.viewModel, dialogs::dismiss) { destination ->
+            HomeCourseEditConfirmation(
+                dialog = dialog,
+                state = scope.state,
+                visible = dialogs.visible,
+                onApplyCourseEdit = scope.onApplyCourseEdit,
+                onCancel = dialogs::dismiss,
+            ) { destination ->
                 if (dialogs.request === dialog) {
                     dialogs.dismiss()
-                    controllers.editing.close()
-                    if (destination != null) controllers.calendar.week = destination
+                    scope.onCloseEditing()
+                    if (destination != null) scope.onSelectDisplayWeek(destination)
                 }
             }
         }
         is HomeDialog.ApplyCourseDelete -> {
             ApplyCourseDeleteDialog(
                 course = dialog.course,
-                backdrop = chrome.overlays.dialog,
-                config = data.state.config,
+                backdrop = scope.dialogBackdrop,
+                config = scope.state.config,
                 targetWeek = dialog.targetWeek,
                 onSingle = {
                     onDeleteHomeCourses(listOf(dialog.course), dialog.targetWeek)
@@ -526,13 +572,13 @@ internal fun HomeModalOrchestrator(
 
     if (prompts.allowLocalPrompts) {
         AppUpdateDialogHost(
-            session = controllers.automaticUpdates,
-            backdrop = chrome.scene.chrome,
-            config = data.state.config,
-            onRetry = { controllers.automaticUpdates.checkForUpdate(markDailyCheck = false) },
+            session = scope.automaticUpdates,
+            backdrop = scope.chromeBackdrop,
+            config = scope.state.config,
+            onRetry = { scope.automaticUpdates.checkForUpdate(markDailyCheck = false) },
             onOpenRelease = { release -> openExternalReleaseUrl(context, release.releaseUrl) },
             onOpenBackup = {
-                controllers.automaticUpdates.dismiss()
+                scope.automaticUpdates.dismiss()
                 openExternalReleaseUrl(context, SleepDownReleasesUrl)
             }
         )

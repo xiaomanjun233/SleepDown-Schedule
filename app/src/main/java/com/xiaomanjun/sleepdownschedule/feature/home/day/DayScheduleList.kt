@@ -29,6 +29,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.courseStartTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayDay
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.glass.ui.BlueStatusGlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill

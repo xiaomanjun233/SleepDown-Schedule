@@ -67,7 +67,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.text.AutoFitSingleLineText
 import com.xiaomanjun.sleepdownschedule.feature.home.homeHeaderBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.homeHeaderTextLayer
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeReadableText
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
 import com.xiaomanjun.sleepdownschedule.domain.schedule.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.glass.ui.BlueStatusGlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill

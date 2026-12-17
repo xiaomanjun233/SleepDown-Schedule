@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.home.day
+package com.xiaomanjun.sleepdownschedule.feature.home
 
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -19,15 +19,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import com.xiaomanjun.sleepdownschedule.core.ui.text.softTextShadowStrength
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPreviewOrientation
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.sampleVisibleWallpaperColors
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPreviewOrientation
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.wallpaperCropState
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import kotlin.math.pow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 internal class HomeWallpaperTextAreas {
     val bounds = mutableStateMapOf<Any, Rect>()

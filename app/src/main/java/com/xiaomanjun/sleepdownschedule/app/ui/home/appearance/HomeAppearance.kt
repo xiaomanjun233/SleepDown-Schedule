@@ -23,9 +23,9 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWallpaperBlu
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeWallpaperTextAreas
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeStatusBarWallpaperLuminance
-import com.xiaomanjun.sleepdownschedule.feature.home.day.rememberHomeWallpaperLightStyle
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeWallpaperTextAreas
+import com.xiaomanjun.sleepdownschedule.feature.home.homeStatusBarWallpaperLuminance
+import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeWallpaperLightStyle
 import com.xiaomanjun.sleepdownschedule.glass.ui.AdaptiveGlassState
 import com.xiaomanjun.sleepdownschedule.glass.ui.rememberFallbackAdaptiveGlassState
 import com.xiaomanjun.sleepdownschedule.model.AppState

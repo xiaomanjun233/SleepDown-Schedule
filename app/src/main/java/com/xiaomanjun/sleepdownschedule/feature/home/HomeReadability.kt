@@ -1,16 +1,8 @@
-package com.xiaomanjun.sleepdownschedule.feature.home.day
+package com.xiaomanjun.sleepdownschedule.feature.home
 
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.sampleVisibleWallpaperColors
-import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -40,16 +32,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.get
-import com.kyant.backdrop.shadow.Shadow
-import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.sampleVisibleWallpaperColors
+import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
 import kotlin.math.ceil
 import kotlin.math.pow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.map
 
 private fun sampleVisibleWallpaperLuminances(
     context: HomeReadabilityContext,
