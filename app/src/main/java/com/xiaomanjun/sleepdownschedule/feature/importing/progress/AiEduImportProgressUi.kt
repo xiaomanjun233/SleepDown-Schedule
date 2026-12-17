@@ -229,7 +229,8 @@ internal fun AiEduImportConversationPane(
 ) {
     AiImportConversationTheme(config) {
     val context = LocalContext.current
-    val observedSessionProgress by AiEduImportProgressSession.progress.collectAsStateWithLifecycle()
+    val sessionState by AiEduImportProgressSession.sessionState.collectAsStateWithLifecycle()
+    val observedSessionProgress = sessionState.progress
     val historicalMode = historicalProgress != null && historicalDraft != null
     var localProgress by remember(historicalProgress, historicalDraft) {
         mutableStateOf(if (historicalProgress != null && historicalDraft != null)
@@ -843,8 +844,12 @@ internal fun AiEduImportConversationPane(
                         }
                         if (current.awaitingConfirmation) {
                             conversationInput = ""
-                            updateProgress(current.copy(userPrompt = prompt))
-                            AiEduImportProgressSession.confirm()
+                            if (historicalMode) {
+                                updateProgress(current.copy(userPrompt = prompt))
+                                AiEduImportProgressSession.confirm()
+                            } else {
+                                AiEduImportProgressSession.confirmWithPrompt(current.taskId, prompt)
+                            }
                         } else if (ownsLiveTask && !current.finished) {
                             submitPending(com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.QUEUE, prompt)
                         } else if (ownsLiveTask && AiImportTaskManager.canInterrupt(current.taskId)) {

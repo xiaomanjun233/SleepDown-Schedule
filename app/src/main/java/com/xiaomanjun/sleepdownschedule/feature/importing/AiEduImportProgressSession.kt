@@ -276,6 +276,20 @@ object AiEduImportProgressSession {
         preserveCheckpointsFromTaskId: String? = null
     ) = machine.beginTask(progress, baseDraft, preserveCheckpointsFromTaskId)
 
+    internal fun beginConfirmation(
+        progress: AiEduImportProgress,
+        onConfirm: (() -> Unit)? = null,
+        onSecondaryConfirm: (() -> Unit)? = null,
+        onScreenMode: (() -> Unit)? = null,
+        onCancel: (() -> Unit)? = null,
+    ) = machine.beginConfirmation(progress, onConfirm, onSecondaryConfirm, onScreenMode, onCancel)
+
+    internal fun confirmWithPrompt(expectedTaskId: String, prompt: String): Boolean =
+        machine.confirmWithPrompt(expectedTaskId, prompt)
+
+    internal fun applyRecall(expectedTaskId: String, recalled: AiEduImportProgress): Boolean =
+        machine.applyRecall(expectedTaskId, recalled)
+
     internal fun pauseTask(
         taskId: String,
         summary: String = "已停止当前解析。补充要求后可继续，已选材料会保留。",

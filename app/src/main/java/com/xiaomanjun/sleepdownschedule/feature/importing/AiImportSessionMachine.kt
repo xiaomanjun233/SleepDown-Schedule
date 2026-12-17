@@ -144,6 +144,15 @@ internal class AiImportSessionMachine {
     fun update(progress: AiEduImportProgress?) {
         synchronized(lock) {
             val current = _progress.value
+            if (progress != null && current != null &&
+                current.phase == AiImportPhase.RUNNING &&
+                current.taskId.isNotBlank() &&
+                (progress.taskId != current.taskId || progress.awaitingConfirmation)
+            ) {
+                // Stale confirmation or unrelated task snapshots cannot hijack an active running task.
+                // Legitimate replacement must go through beginTask(...), beginConfirmation(...), or update(null).
+                return
+            }
             val next = if (progress != null && current != null && current.taskId == progress.taskId) {
                 val merged = if (progress.checkpointRevision > current.checkpointRevision ||
                     progress.checkpointGeneration > current.checkpointGeneration
@@ -216,57 +225,124 @@ internal class AiImportSessionMachine {
         syncAggregateStateLocked()
     }
 
+    /** Explicitly starts a new confirmation session and binds its one-shot actions atomically. */
+    fun beginConfirmation(
+        progress: AiEduImportProgress,
+        onConfirm: (() -> Unit)? = null,
+        onSecondaryConfirm: (() -> Unit)? = null,
+        onScreenMode: (() -> Unit)? = null,
+        onCancel: (() -> Unit)? = null,
+    ) = synchronized(lock) {
+        clearActionsLocked()
+        val incoming = progress.copy(
+            awaitingConfirmation = true,
+            finished = false,
+            error = null,
+            checkpoints = emptyList(),
+            selectedCheckpointId = null,
+            checkpointSelectionLocked = false,
+            checkpointNotice = null,
+            checkpointRevision = 0,
+            checkpointLineageId = progress.checkpointLineageId.ifBlank { progress.taskId },
+            checkpointGeneration = 0,
+        )
+        publishProgressLocked(incoming)
+        this.onConfirm = onConfirm
+        this.onSecondaryConfirm = onSecondaryConfirm
+        this.onScreenMode = onScreenMode
+        this.onCancel = onCancel
+        syncAggregateStateLocked()
+    }
+
+    /**
+     * Atomically verifies confirmation ownership, updates the prompt, consumes the one-shot confirm
+     * callback, and invokes it outside the state lock so replaying a stale UI snapshot is a no-op.
+     */
+    fun confirmWithPrompt(expectedTaskId: String, prompt: String): Boolean {
+        val action = synchronized(lock) {
+            val current = _progress.value
+            if (current == null || !current.awaitingConfirmation || current.taskId != expectedTaskId) {
+                return@synchronized null
+            }
+            val callback = onConfirm ?: return@synchronized null
+            clearActionsLocked()
+            publishProgressLocked(current.copy(userPrompt = prompt))
+            syncAggregateStateLocked()
+            callback
+        } ?: return false
+        action.invoke()
+        return true
+    }
+
+    /** Applies a recalled turn snapshot atomically, advancing the checkpoint generation clock. */
+    fun applyRecall(expectedTaskId: String, recalled: AiEduImportProgress): Boolean = synchronized(lock) {
+        val current = _progress.value ?: return@synchronized false
+        if (current.taskId != expectedTaskId) return@synchronized false
+        checkpointGenerationClock = maxOf(checkpointGenerationClock, recalled.checkpointGeneration)
+        publishProgressLocked(recalled)
+        if (recalled.selectedCheckpointId != null) restoreSelectedPreviewLocked()
+        syncAggregateStateLocked()
+        true
+    }
+
     /**
      * Explicit transition: RUNNING/CONFIRMING -> WAITING_FOR_INPUT (user pause).
-     * Captures live reasoning text atomically under the session lock.
+     * Captures live reasoning text and commits state BEFORE invoking [onPaused] so side-effect
+     * exceptions cannot undo the state transition.
      */
     fun pauseTask(
         taskId: String,
         summary: String = "已停止当前解析。补充要求后可继续，已选材料会保留。",
         onPaused: () -> Unit = {}
-    ): AiEduImportProgress? = synchronized(lock) {
-        val current = activeProgressLocked(taskId) ?: return@synchronized null
-        val paused = current.copy(
-            finished = true,
-            awaitingConfirmation = false,
-            awaitingUserInput = true,
-            error = null,
-            reasoningOutput = _liveReasoning.value.text,
-            liveSummary = summary
-        ).withCheckpointsFrom(current)
-        publishProgressLocked(paused)
+    ): AiEduImportProgress? {
+        val paused = synchronized(lock) {
+            val current = activeProgressLocked(taskId) ?: return null
+            val next = current.copy(
+                finished = true,
+                awaitingConfirmation = false,
+                awaitingUserInput = true,
+                error = null,
+                reasoningOutput = _liveReasoning.value.text,
+                liveSummary = summary
+            ).withCheckpointsFrom(current)
+            publishProgressLocked(next)
+            syncAggregateStateLocked()
+            _progress.value
+        } ?: return null
         onPaused()
-        syncAggregateStateLocked()
-        _progress.value
+        return paused
     }
 
     /**
      * Explicit transition: RUNNING -> WAITING_FOR_INPUT (model clarification requested).
-     * Pauses mailbox inside the same atomic lock so no late input races with phase closure.
+     * Commits state before invoking [onPaused] so external exceptions cannot hide the waiting state.
      */
     fun requestClarification(
         taskId: String,
         questions: List<String>,
         summary: String,
         onPaused: () -> Unit = {}
-    ): AiEduImportProgress? = synchronized(lock) {
-        val current = activeProgressLocked(taskId) ?: return@synchronized null
+    ): AiEduImportProgress? {
+        val waiting = synchronized(lock) {
+            val current = activeProgressLocked(taskId) ?: return null
+            val next = current.copy(
+                finished = true,
+                awaitingConfirmation = false,
+                awaitingUserInput = true,
+                clarificationQuestions = questions,
+                reasoningOutput = _liveReasoning.value.text,
+                liveSummary = summary,
+                error = null
+            ).withCheckpointsFrom(current)
+            publishProgressLocked(next)
+            syncAggregateStateLocked()
+            _progress.value
+        } ?: return null
         onPaused()
-        val waiting = current.copy(
-            finished = true,
-            awaitingConfirmation = false,
-            awaitingUserInput = true,
-            clarificationQuestions = questions,
-            reasoningOutput = _liveReasoning.value.text,
-            liveSummary = summary,
-            error = null
-        ).withCheckpointsFrom(current)
-        publishProgressLocked(waiting)
-        syncAggregateStateLocked()
-        _progress.value
+        return waiting
     }
 
-    /** Explicit transition: active task -> FAILED. */
+    /** Explicit transition: active task -> FAILED. State commits before [onPaused] runs. */
     fun failTask(
         taskId: String,
         step: String,
@@ -274,21 +350,24 @@ internal class AiImportSessionMachine {
         reasoningOutput: String = "",
         aiOutput: String = "",
         onPaused: () -> Unit = {}
-    ): AiEduImportProgress? = synchronized(lock) {
-        val current = activeProgressLocked(taskId) ?: return@synchronized null
+    ): AiEduImportProgress? {
+        val failed = synchronized(lock) {
+            val current = activeProgressLocked(taskId) ?: return null
+            val next = current.copy(
+                steps = current.steps + step,
+                liveSummary = message,
+                reasoningOutput = reasoningOutput.ifBlank { current.reasoningOutput },
+                aiOutput = aiOutput.ifBlank { current.aiOutput },
+                error = message,
+                awaitingConfirmation = false,
+                finished = true
+            ).withCheckpointsFrom(current)
+            publishProgressLocked(next)
+            syncAggregateStateLocked()
+            _progress.value
+        } ?: return null
         onPaused()
-        val failed = current.copy(
-            steps = current.steps + step,
-            liveSummary = message,
-            reasoningOutput = reasoningOutput.ifBlank { current.reasoningOutput },
-            aiOutput = aiOutput.ifBlank { current.aiOutput },
-            error = message,
-            awaitingConfirmation = false,
-            finished = true
-        ).withCheckpointsFrom(current)
-        publishProgressLocked(failed)
-        syncAggregateStateLocked()
-        _progress.value
+        return failed
     }
 
     /** Explicit transition: active task -> COMPLETED. */
@@ -308,19 +387,26 @@ internal class AiImportSessionMachine {
     /**
      * Explicit transition: COMPLETED -> FAILED when history persistence fails after preview
      * publication, preserving the published preview and any queued user input.
+     *
+     * State is committed BEFORE invoking [onLockedAction] so external notification or service
+     * exceptions can never leave the session falsely reporting COMPLETED.
      */
     fun failCompletedHistorySave(
         completed: AiEduImportProgress,
         message: String,
         onLockedAction: () -> Unit
-    ): Boolean = synchronized(lock) {
-        if (!matchesCompletedTurnLocked(completed)) return@synchronized false
+    ): Boolean {
+        val transitioned = synchronized(lock) {
+            if (!matchesCompletedTurnLocked(completed)) return@synchronized false
+            val failed = completed.copy(error = message, awaitingConfirmation = false)
+            publishProgressLocked(failed)
+            if (failed.selectedCheckpointId != null) restoreSelectedPreviewLocked()
+            syncAggregateStateLocked()
+            true
+        }
+        if (!transitioned) return false
         onLockedAction()
-        val failed = completed.copy(error = message)
-        publishProgressLocked(failed)
-        if (failed.selectedCheckpointId != null) restoreSelectedPreviewLocked()
-        syncAggregateStateLocked()
-        true
+        return true
     }
 
     /** Closing a turn and accepting the last message must be mutually exclusive. */

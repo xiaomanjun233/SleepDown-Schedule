@@ -230,10 +230,12 @@ internal class AiImportWorkflow(
             throw cancelled
         } catch (_: Exception) {
             val message = "导入历史保存失败，当前预览已保留，请检查设备存储空间。"
-            AiEduImportProgressSession.failCompletedHistorySave(completed, message) {
-                interaction.checkActive()
+            interaction.checkActive()
+            val failed = AiEduImportProgressSession.failCompletedHistorySave(completed, message) {
                 interaction.mailbox.pause()
-                AiImportForegroundService.fail(context, taskId, message)
+            }
+            if (failed) {
+                runCatching { AiImportForegroundService.fail(context, taskId, message) }
             }
             return false
         }

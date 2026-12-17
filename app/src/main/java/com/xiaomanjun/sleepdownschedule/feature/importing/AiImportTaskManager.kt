@@ -142,7 +142,7 @@ object AiImportTaskManager {
             releaseSlotIfMatching(current.taskId)
         }
         if (historicalEntryId == null) {
-            AiEduImportProgressSession.update(result.progress)
+            AiEduImportProgressSession.applyRecall(current.taskId, result.progress)
         }
         val restored = result.restoredDraft
         if (restored != null) {
@@ -284,11 +284,15 @@ object AiImportTaskManager {
         lastInitialImport = null
         cancelPreviousAttempt(appContext)
         val taskId = UUID.randomUUID().toString()
-        AiEduImportProgressSession.clearActions()
-        AiEduImportProgressSession.setPreviewDraft(null)
-        AiEduImportProgressSession.update(initialProgress.copy(taskId = taskId,
-            awaitingConfirmation = false, finished = false, error = null,
-            liveSummary = "正在判断可用的通用教务工具。"))
+        AiEduImportProgressSession.beginTask(
+            initialProgress.copy(
+                taskId = taskId,
+                awaitingConfirmation = false,
+                finished = false,
+                error = null,
+                liveSummary = "正在判断可用的通用教务工具。"
+            )
+        )
         enqueue(appContext, taskId) {
             try {
                 val decision = requestAiEduRouting(fingerprint, settings) { phase ->

@@ -359,9 +359,8 @@ fun NormalizedAiManualImportScreen(
                         file.isImage -> "图片已在本机压缩暂存；确认后才会发送给视觉模型。"
                         else -> "文件已在本机暂存；确认后才会发送给 AI。"
                     }
-                    AiEduImportProgressSession.clearActions()
-                    AiEduImportProgressSession.update(
-                        AiEduImportProgress(
+                    AiEduImportProgressSession.beginConfirmation(
+                        progress = AiEduImportProgress(
                             routeLabel = "口令/文件导入",
                             steps = listOf("已读取文件，等待确认"),
                             userPrompt = "帮我按规则导入这份课表",
@@ -371,9 +370,7 @@ fun NormalizedAiManualImportScreen(
                             awaitingConfirmation = true,
                             confirmActionLabel = "确认发送并解析",
                             cancelActionLabel = "取消"
-                        )
-                    )
-                    AiEduImportProgressSession.setActions(
+                        ),
                         onConfirm = {
                             aiParsing = true
                             routeMessage = "正在使用 ${settings.profile.displayName} 解析 ${file.displayName}..."
@@ -435,12 +432,20 @@ fun NormalizedAiManualImportScreen(
                     userPrompt = "综合这些文件，核对并导入完整课表", attachmentTitle = files.joinToString("、") { it.displayName },
                     pageText = prepared.text, screenshotPreviews = prepared.images, awaitingConfirmation = true,
                     confirmActionLabel = "确认发送并解析", cancelActionLabel = "取消")
-                AiEduImportProgressSession.clearActions()
-                AiEduImportProgressSession.update(initial)
-                AiEduImportProgressSession.setActions(onConfirm = {
-                    AiImportTaskManager.startFilesImport(context, files, settings, state.config,
-                        checkNotNull(AiEduImportProgressSession.progress.value).copy(steps = listOf("已确认发送 ${files.size} 个文件")))
-                }, onCancel = { aiParsing = false; routeMessage = "已取消，文件没有发送给 AI。" })
+                AiEduImportProgressSession.beginConfirmation(
+                    progress = initial,
+                    onConfirm = {
+                        AiImportTaskManager.startFilesImport(
+                            context,
+                            files,
+                            settings,
+                            state.config,
+                            checkNotNull(AiEduImportProgressSession.progress.value)
+                                .copy(steps = listOf("已确认发送 ${files.size} 个文件"))
+                        )
+                    },
+                    onCancel = { aiParsing = false; routeMessage = "已取消，文件没有发送给 AI。" }
+                )
                 context.openRegisteredActivity(TransitionRouteId.ImportToAiProgress, Intent(context, AiEduImportProgressActivity::class.java))
             }.onFailure { error = it.message ?: "文件读取失败"; aiParsing = false }
         }
@@ -522,9 +527,8 @@ fun NormalizedAiManualImportScreen(
         showAiTokenRepairPrompt = false
         aiParsing = true
         routeMessage = "课表口令已暂存，确认后才会发送给 AI。"
-        AiEduImportProgressSession.clearActions()
-        AiEduImportProgressSession.update(
-            AiEduImportProgress(
+        AiEduImportProgressSession.beginConfirmation(
+            progress = AiEduImportProgress(
                 routeLabel = "口令/文件导入",
                 steps = listOf("本地口令校验未通过", "已暂存，等待确认"),
                 userPrompt = "帮我按规则整理并导入这份课表",
@@ -533,9 +537,7 @@ fun NormalizedAiManualImportScreen(
                 awaitingConfirmation = true,
                 confirmActionLabel = "确认发送并解析",
                 cancelActionLabel = "取消"
-            )
-        )
-        AiEduImportProgressSession.setActions(
+            ),
             onConfirm = {
                 routeMessage = "正在使用 ${settings.profile.displayName} 整理课表口令..."
                 val repairInput = buildString {
