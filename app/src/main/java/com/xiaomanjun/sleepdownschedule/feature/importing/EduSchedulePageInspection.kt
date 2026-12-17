@@ -13,35 +13,7 @@ internal fun WebView.inspectEduSchedulePage(onIssue: (String) -> Unit) {
 
 private val AiEduPageExtractScript = """
 (function () {
-  var seen = [];
-  function pushUnique(list, value) {
-    value = (value || "").replace(/\s+/g, " ").trim();
-    if (!value || value.length < 2) return;
-    var key = value.slice(0, 500);
-    if (seen.indexOf(key) >= 0) return;
-    seen.push(key);
-    list.push(value);
-  }
-  function textOf(node) {
-    if (!node) return "";
-    return (node.innerText || node.textContent || "").replace(/\s+/g, " ").trim();
-  }
-  function collectShadowText(root, depth) {
-    if (!root || depth > 3) return "";
-    var parts = [];
-    try {
-      Array.prototype.slice.call(root.querySelectorAll("*")).slice(0, 500).forEach(function (node) {
-        if (node.shadowRoot) {
-          pushUnique(parts, textOf(node.shadowRoot));
-          var nested = collectShadowText(node.shadowRoot, depth + 1);
-          if (nested) pushUnique(parts, nested);
-        }
-      });
-    } catch (e) {
-      pushUnique(parts, "Shadow DOM read failed: " + (e && e.message ? e.message : e));
-    }
-    return parts.join("\n");
-  }
+$EduPageDomHelpersJs
   function tableText(table, index) {
     var rows = Array.prototype.slice.call(table.querySelectorAll("tr")).slice(0, 160);
     var body = rows.map(function (row) {

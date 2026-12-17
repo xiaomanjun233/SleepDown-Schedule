@@ -20,13 +20,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.copyWindowRectBitmap
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.redactAiUrl
 
-private val EduPageDeepExtractScript = """
-(function () {
+internal const val EduPageDomHelpersJs = """
   var seen = [];
   function pushUnique(list, value) {
     value = (value || "").replace(/\s+/g, " ").trim();
@@ -40,6 +40,27 @@ private val EduPageDeepExtractScript = """
     if (!node) return "";
     return (node.innerText || node.textContent || "").replace(/\s+/g, " ").trim();
   }
+  function collectShadowText(root, depth) {
+    if (!root || depth > 3) return "";
+    var parts = [];
+    try {
+      Array.prototype.slice.call(root.querySelectorAll("*")).slice(0, 500).forEach(function (node) {
+        if (node.shadowRoot) {
+          pushUnique(parts, textOf(node.shadowRoot));
+          var nested = collectShadowText(node.shadowRoot, depth + 1);
+          if (nested) pushUnique(parts, nested);
+        }
+      });
+    } catch (e) {
+      pushUnique(parts, "Shadow DOM read failed: " + (e && e.message ? e.message : e));
+    }
+    return parts.join("\n");
+  }
+"""
+
+private val EduPageDeepExtractScript = """
+(function () {
+$EduPageDomHelpersJs
   function tableText(table, index) {
     var rows = Array.prototype.slice.call(table.querySelectorAll("tr")).slice(0, 180);
     var body = rows.map(function (row) {
@@ -86,22 +107,6 @@ private val EduPageDeepExtractScript = """
     var signalScore = signals.reduce(function (sum, key) { return sum + (text.indexOf(key) >= 0 ? 1 : 0); }, 0);
     var structureScore = node.querySelectorAll ? node.querySelectorAll("tr,td,th,[role='row'],[role='gridcell']").length : 0;
     return signalScore * 20 + Math.min(structureScore, 200);
-  }
-  function collectShadowText(root, depth) {
-    if (!root || depth > 3) return "";
-    var parts = [];
-    try {
-      Array.prototype.slice.call(root.querySelectorAll("*")).slice(0, 500).forEach(function (node) {
-        if (node.shadowRoot) {
-          pushUnique(parts, textOf(node.shadowRoot));
-          var nested = collectShadowText(node.shadowRoot, depth + 1);
-          if (nested) pushUnique(parts, nested);
-        }
-      });
-    } catch (e) {
-      pushUnique(parts, "Shadow DOM read failed: " + (e && e.message ? e.message : e));
-    }
-    return parts.join("\n");
   }
   var tables = Array.prototype.slice.call(document.querySelectorAll("table"))
     .slice(0, 64)
@@ -321,31 +326,7 @@ private suspend fun captureWebViewPixels(webView: WebView): Bitmap? {
         location[0] + webView.width,
         location[1] + webView.height
     )
-    if (sourceRect.width() <= 0 || sourceRect.height() <= 0) return null
-    val bitmap = createBitmap(sourceRect.width(), sourceRect.height())
-    return suspendCancellableCoroutine { continuation ->
-        runCatching {
-            PixelCopy.request(
-                window,
-                sourceRect,
-                bitmap,
-                { result ->
-                    if (!continuation.isActive) {
-                        bitmap.recycle()
-                    } else if (result == PixelCopy.SUCCESS) {
-                        continuation.resume(bitmap)
-                    } else {
-                        bitmap.recycle()
-                        continuation.resume(null)
-                    }
-                },
-                Handler(Looper.getMainLooper())
-            )
-        }.onFailure {
-            bitmap.recycle()
-            if (continuation.isActive) continuation.resume(null)
-        }
-    }
+    return copyWindowRectBitmap(window, sourceRect)
 }
 
 private fun captureWebViewByDraw(webView: WebView): Bitmap? {

@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import kotlin.coroutines.resume
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.copyWindowRectBitmap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -91,32 +92,8 @@ internal suspend fun captureDetailMorphWindowSnapshot(
     return DetailMorphWindowSnapshot(bitmap, Offset(left.toFloat(), top.toFloat()))
 }
 
-private suspend fun copyDetailWindow(window: android.view.Window, sourceRect: android.graphics.Rect): Bitmap? {
-    val bitmap = Bitmap.createBitmap(sourceRect.width(), sourceRect.height(), Bitmap.Config.ARGB_8888)
-    return suspendCancellableCoroutine { continuation ->
-        runCatching {
-            PixelCopy.request(
-                window,
-                sourceRect,
-                bitmap,
-                { result ->
-                    if (!continuation.isActive) {
-                        bitmap.recycle()
-                    } else if (result == PixelCopy.SUCCESS) {
-                        continuation.resume(bitmap)
-                    } else {
-                        bitmap.recycle()
-                        continuation.resume(null)
-                    }
-                },
-                Handler(Looper.getMainLooper())
-            )
-        }.onFailure {
-            bitmap.recycle()
-            if (continuation.isActive) continuation.resume(null)
-        }
-    }
-}
+private suspend fun copyDetailWindow(window: android.view.Window, sourceRect: android.graphics.Rect): Bitmap? =
+    copyWindowRectBitmap(window, sourceRect)
 
 internal fun Bitmap.cropToAnchoredBounds(bounds: Rect): Bitmap? = runCatching {
     val left = bounds.left.roundToInt().coerceIn(0, width - 1)
