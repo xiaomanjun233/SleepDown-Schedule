@@ -51,6 +51,7 @@ import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.animateScrollToTop
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.listViewportInput
@@ -83,7 +84,6 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.CourseManagementCardShap
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogRenderInRootScaffold
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
@@ -100,10 +100,11 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPrefe
 @Composable
 internal fun TimeSlotCoursesSettingsRow(config: ScheduleConfigEntity, onOpen: () -> Unit) {
     val decoded = remember(config.timeSlotCoursesJson) { runCatching { decodeTimeSlotCourses(config.timeSlotCoursesJson) } }
-    SettingsNavigationRow("特殊课程",
+    val context = LocalContext.current
+    SettingsNavigationRow(context.getString(R.string.time_slot_title),
         decoded.fold(
-            onSuccess = { if (it.isEmpty()) "设置早读、午休、晚自修等时间段" else "${it.size} 个时间段 · 添加、编辑和删除" },
-            onFailure = { "数据无法读取，点此查看" }
+            onSuccess = { if (it.isEmpty()) context.getString(R.string.time_slot_empty_summary) else context.getString(R.string.time_slot_count_summary, it.size) },
+            onFailure = { context.getString(R.string.time_slot_decode_failed) }
         ), onClick = onOpen)
 }
 
@@ -157,11 +158,11 @@ fun TimeSlotCourseManagementScreen(
                         if (original == null) currentCourses.size < MaxTimeSlotCourses
                             else currentCourses.any { it.id == original.id }
                     }, sourceView = sourceView, onSourceReleased = { launching = null })
-                if (result is TransitionLaunchResult.Failed) error = "暂时无法打开特殊课程，请稍后重试"
+                if (result is TransitionLaunchResult.Failed) error = context.getString(R.string.time_slot_open_failed)
             } catch (failure: Exception) {
                 launching = null
                 if (failure is CancellationException) throw failure
-                error = failure.message ?: "特殊课程页面打开失败"
+                error = failure.message ?: context.getString(R.string.time_slot_page_failed)
             }
         }
     }
@@ -187,7 +188,7 @@ fun TimeSlotCourseManagementScreen(
             overscrollEffect = null,
         ) {
             item(key = "description", span = StaggeredGridItemSpan.FullLine) {
-                Text("可安排早读、午休和晚自修等固定时间，不参与课程提醒。",
+                Text(context.getString(R.string.time_slot_hint),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(courses, key = { "slot:${it.id}" }) { slot ->
@@ -196,12 +197,12 @@ fun TimeSlotCourseManagementScreen(
                     TimeSlotCourseCard(resolved, selection, launching == null, dark) { open(slot, sourceView) }
                 }
             }
-            val problem = decoded.exceptionOrNull()?.let { "特殊课程数据无法读取，原数据已保留：${it.message}" } ?: error
+            val problem = decoded.exceptionOrNull()?.let { context.getString(R.string.time_slot_decode_error, it.message.orEmpty()) } ?: error
             if (problem != null) item(key = "error", span = StaggeredGridItemSpan.FullLine) {
                 Text(problem, color = MaterialTheme.colorScheme.error)
             }
             if (courses.size >= MaxTimeSlotCourses) item(key = "limit", span = StaggeredGridItemSpan.FullLine) {
-                Text("最多添加 $MaxTimeSlotCourses 个时间段", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(context.getString(R.string.time_slot_limit, MaxTimeSlotCourses), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -212,10 +213,10 @@ fun TimeSlotCourseManagementScreen(
                 if (Build.VERSION.SDK_INT >= 34 && LocalVisualEffects.current.usesCouiControls && canAdd) {
                     Fab(backdrop = rememberCouiGlassBackdrop(bodyBackdrop), onClick = onAdd, dark = dark,
                         material = CouiFabDefaults.translucentMaterial(primary, dark)) {
-                        Icon(Icons.Rounded.Add, "添加特殊课程", Modifier.size(24.dp), tint = Color.White)
+                        Icon(Icons.Rounded.Add, context.getString(R.string.time_slot_add_description), Modifier.size(24.dp), tint = Color.White)
                     }
                 } else {
-                    SleepDownFloatingAddButton(bodyBackdrop, "添加特殊课程", onAdd,
+                    SleepDownFloatingAddButton(bodyBackdrop, context.getString(R.string.time_slot_add_description), onAdd,
                         primary.copy(alpha = .76f), blurRadius = 8.dp, enabled = canAdd, buttonSize = 56.dp)
                 }
             }
@@ -225,8 +226,8 @@ fun TimeSlotCourseManagementScreen(
             cards = remember(courses) { courses.associateBy(TimeSlotCourse::id) },
             config = config,
             backdrop = bodyBackdrop,
-            confirmationTitle = "删除特殊课程？",
-            confirmationMessage = { count -> "将从此课表删除 ${count} 个特殊课程。" },
+            confirmationTitle = context.getString(R.string.time_slot_delete_title),
+            confirmationMessage = { count -> context.getString(R.string.time_slot_delete_message, count) },
             onDelete = { repository.deleteTimeSlotCourses(state.config.id, it) }
         )
     }
@@ -240,6 +241,7 @@ private fun TimeSlotCourseCard(
     dark: Boolean,
     onOpen: () -> Unit,
 ) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val foreground = colors.onSurface
     Column(
@@ -259,7 +261,7 @@ private fun TimeSlotCourseCard(
         TimeSlotCourseCardInfo(Icons.Outlined.Schedule, "${slot.startTime}–${slot.endTime}", foreground)
         TimeSlotCourseCardInfo(Icons.Outlined.CalendarToday, timeSlotWeekdaySummary(slot.weekdays), foreground)
         val placement = if (slot.displayMode == TimeSlotDisplayMode.INDEPENDENT)
-            timeSlotAnchorLabel(slot.afterPeriod) else "智能显示"
+            timeSlotAnchorLabel(slot.afterPeriod) else context.getString(R.string.time_slot_smart)
         TimeSlotCourseCardInfo(Icons.Outlined.ViewAgenda, placement, foreground)
         if (slot.location.isNotBlank()) TimeSlotCourseCardInfo(CouiIcons.Filled.Location, slot.location, foreground)
     }
@@ -307,7 +309,7 @@ fun TimeSlotCourseEditorScreen(
                         onExitCommitFinished(true)
                     } catch (failure: Exception) {
                         if (failure is CancellationException) throw failure
-                        error = failure.message ?: "特殊课程保存失败"
+                        error = failure.message ?: context.getString(R.string.time_slot_save_failed)
                     } finally { saving = false }
                 }
             }
@@ -322,6 +324,7 @@ private fun TimeSlotCourseEditor(
     onSaveEnabledChange: (Boolean) -> Unit,
     onClose: () -> Unit, onSave: (TimeSlotCourse?) -> Unit
 ) {
+    val context = LocalContext.current
     val defaultEnd = remember(periods) {
         ((periods.minByOrNull { it.periodIndex }?.startTime?.let(::parseTimeSlotTime)
             ?: LocalTime.of(8, 0)).toSecondOfDay() / 60 - 10).coerceAtLeast(1)
@@ -359,7 +362,7 @@ private fun TimeSlotCourseEditor(
     val selectedPeriods = remember(indicesText) { indicesText.split(',').filter(String::isNotBlank).map(String::toInt) }
     val availablePeriods = remember(periods) { periods.map { it.periodIndex }.distinct().sorted() }
     val positions = remember(start, end, periods) { allowedTimeSlotAnchors(start, end, periods) }
-    val positionError = if (positions.isEmpty()) "所选时间段没有匹配的位置，请检查作息" else null
+    val positionError = if (positions.isEmpty()) context.getString(R.string.time_slot_adjust_period) else null
     val canSaveFromToolbar = original == null && !saving && name.isNotBlank() && anchor in positions
     SideEffect { onSaveEnabledChange(canSaveFromToolbar) }
     LaunchedEffect(positions) {
@@ -385,7 +388,7 @@ private fun TimeSlotCourseEditor(
         }
     }
     fun submit() {
-        if (anchor !in positions) { error = positionError ?: "请重新选择显示位置"; return }
+        if (anchor !in positions) { error = positionError ?: context.getString(R.string.time_slot_choose_position); return }
         val updated = TimeSlotCourse(id, name.trim(), start, end, anchor, weekdays, selectedPeriods,
             lessonTimes.takeIf(String::isNotBlank), displayMode, location.trim(), note.trim(), startWeek,
             endWeek.takeUnless { original?.endWeek == null && it == config.totalWeeks })
@@ -406,9 +409,9 @@ private fun TimeSlotCourseEditor(
         error = null
     }
     val timeLabel = when {
-        lessonTimes.isNotBlank() -> "${selectedPeriods.size} 课时 · $start–$end"
-        selectedPeriods.isNotEmpty() -> (if (selectedPeriods.size == 1) "第${selectedPeriods.first()}节" else
-            "第${selectedPeriods.first()}–${selectedPeriods.last()}节") + " · $start–$end"
+        lessonTimes.isNotBlank() -> context.getString(R.string.time_slot_hours, selectedPeriods.size, start, end)
+        selectedPeriods.size == 1 -> context.getString(R.string.time_slot_single_period, selectedPeriods.first(), start, end)
+        selectedPeriods.isNotEmpty() -> context.getString(R.string.time_slot_period_range, selectedPeriods.first(), selectedPeriods.last(), start, end)
         else -> "$start–$end"
     }
     val pageColor = settingsPageBackground(config)
@@ -436,21 +439,21 @@ private fun TimeSlotCourseEditor(
                 Text(formError, Modifier.padding(horizontal = 8.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.error)
             }
             item(key = "identity") {
-                GlassPreferenceSection("基本信息") {
+                GlassPreferenceSection(context.getString(R.string.time_slot_basic)) {
                     SettingsGroup(backdrop, config, Modifier.fillMaxWidth()) {
-                        SettingsTextFieldRow("名称", name, { name = it.take(MaxTimeSlotNameLength); error = null },
-                            enabled = !saving, placeholder = "如晚自修")
+                        SettingsTextFieldRow(context.getString(R.string.time_slot_name), name, { name = it.take(MaxTimeSlotNameLength); error = null },
+                            enabled = !saving, placeholder = context.getString(R.string.time_slot_name_placeholder))
                         SettingsDivider()
-                        SettingsTextFieldRow("地点", location, { location = it.take(200) }, enabled = !saving, placeholder = "可选")
+                        SettingsTextFieldRow(context.getString(R.string.time_slot_location), location, { location = it.take(200) }, enabled = !saving, placeholder = context.getString(R.string.time_slot_optional))
                         SettingsDivider()
-                        SettingsTextFieldRow("备注", note, { note = it.take(2000) }, enabled = !saving, placeholder = "可选")
+                        SettingsTextFieldRow(context.getString(R.string.time_slot_note), note, { note = it.take(2000) }, enabled = !saving, placeholder = context.getString(R.string.time_slot_optional))
                     }
                 }
             }
             item(key = "timing") {
-                GlassPreferenceSection("时间安排") {
+                GlassPreferenceSection(context.getString(R.string.time_slot_schedule)) {
                     SettingsGroup(backdrop, config, Modifier.fillMaxWidth()) {
-                        SettingsPickerValueRow("时间段", timeLabel, enabled = !saving && availablePeriods.isNotEmpty(),
+                        SettingsPickerValueRow(context.getString(R.string.time_slot_period), timeLabel, enabled = !saving && availablePeriods.isNotEmpty(),
                             valueBelowTitle = true, onClick = {
                             val suggested = selectedPeriods.ifEmpty {
                                 courseAnchorPeriodsForTimeRange(LocalTime.parse(start), LocalTime.parse(end), periods)
@@ -459,7 +462,7 @@ private fun TimeSlotCourseEditor(
                             val last = (suggested.lastOrNull()?.let(availablePeriods::indexOf) ?: first).coerceAtLeast(first)
                             val usesPeriods = selectedPeriods.isNotEmpty() && lessonTimes.isBlank()
                             picker = CourseEditorPickerRequest.Period(
-                                title = "选择时间段", labels = availablePeriods.map { "第${it}节" },
+                                title = context.getString(R.string.time_slot_choose_period), labels = availablePeriods.map { context.getString(R.string.course_period_item, it) },
                                 startIndex = first, endIndex = last, endIndexUpperBound = availablePeriods.lastIndex,
                                 customStartTime = start.takeUnless { usesPeriods }, customEndTime = end.takeUnless { usesPeriods },
                                 regularStartTime = start, regularEndTime = end,
@@ -485,19 +488,19 @@ private fun TimeSlotCourseEditor(
                             pickerVisible = true
                         })
                         SettingsDivider()
-                        SettingsPickerValueRow("显示星期", timeSlotWeekdaySummary(weekdays), valueBelowTitle = true,
+                        SettingsPickerValueRow(context.getString(R.string.time_slot_weekday), timeSlotWeekdaySummary(weekdays), valueBelowTitle = true,
                             enabled = !saving, onClick = {
                             val days = if (config.weekStartsOnSunday) listOf(7, 1, 2, 3, 4, 5, 6) else (1..7).toList()
-                            picker = CourseEditorPickerRequest.Grid("选择显示星期", days.map { "周${WeekdayLabels[it - 1]}" },
+                            picker = CourseEditorPickerRequest.Grid(context.getString(R.string.time_slot_choose_weekday), days.map { context.getString(R.string.calendar_weekday, it) },
                                 days.indices.filterTo(linkedSetOf()) { days[it] in weekdays }, 7) { selected ->
                                 daysMask = selected.fold(0) { mask, index -> mask or (1 shl (days[index] - 1)) }; error = null
                             }
                             pickerVisible = true
                         })
                         SettingsDivider()
-                        SettingsPickerValueRow("有效周次", "第${startWeek}周至第${endWeek}周", enabled = !saving, onClick = {
+                        SettingsPickerValueRow(context.getString(R.string.time_slot_weeks), "${startWeek}–${endWeek}", enabled = !saving, onClick = {
                             val lastWeek = maxOf(config.totalWeeks, startWeek, endWeek)
-                            picker = CourseEditorPickerRequest.Wheel("选择有效周次", (1..lastWeek).map { "第${it}周" },
+                            picker = CourseEditorPickerRequest.Wheel(context.getString(R.string.time_slot_choose_weeks), (1..lastWeek).map { context.getString(R.string.course_week_item, it) },
                                 startIndex = startWeek - 1, endIndex = endWeek - 1) { from, to ->
                                 startWeek = from + 1
                                 endWeek = (to ?: from) + 1
@@ -508,21 +511,21 @@ private fun TimeSlotCourseEditor(
                 }
             }
             item(key = "appearance") {
-                GlassPreferenceSection("课表显示") {
+                GlassPreferenceSection(context.getString(R.string.time_slot_schedule_display)) {
                     SettingsGroup(backdrop, config, Modifier.fillMaxWidth()) {
                         val description = if (displayMode == TimeSlotDisplayMode.INDEPENDENT)
-                            "在所选节次边界独立显示。"
-                        else "占用所选节次。有正式课程时优先显示正式课程。"
-                        SleepDownLiquidDropdownPreference(items = listOf("独立显示", "智能显示"),
+                            context.getString(R.string.time_slot_independent_summary)
+                        else context.getString(R.string.time_slot_smart_summary)
+                        SleepDownLiquidDropdownPreference(items = listOf(context.getString(R.string.time_slot_independent), context.getString(R.string.time_slot_smart)),
                             selectedIndex = SelectableTimeSlotDisplayModes.indexOf(displayMode).takeIf { it >= 0 } ?: 1,
-                            title = "显示模式", summary = description,
+                            title = context.getString(R.string.time_slot_display_mode), summary = description,
                             backdrop = popupBackdrop, config = config, enabled = !saving,
                             onSelectedIndexChange = { modeName = SelectableTimeSlotDisplayModes[it].name })
                         if (displayMode == TimeSlotDisplayMode.INDEPENDENT) {
                             SettingsDivider()
-                            SettingsPickerValueRow("显示位置", if (positions.isEmpty()) "请调整时间段" else timeSlotAnchorLabel(anchor),
+                            SettingsPickerValueRow(context.getString(R.string.time_slot_display_position), if (positions.isEmpty()) context.getString(R.string.time_slot_adjust_period) else timeSlotAnchorLabel(anchor),
                                 enabled = !saving && positions.isNotEmpty(), onClick = {
-                                picker = CourseEditorPickerRequest.Wheel("选择显示位置", positions.map(::timeSlotAnchorLabel),
+                                picker = CourseEditorPickerRequest.Wheel(context.getString(R.string.time_slot_choose_position), positions.map(::timeSlotAnchorLabel),
                                     positions.indexOf(anchor).coerceAtLeast(0)) { index, _ -> anchor = positions[index] }
                                 pickerVisible = true
                             })
@@ -537,27 +540,24 @@ private fun TimeSlotCourseEditor(
                 formError?.let { message ->
                     Text(message, Modifier.padding(horizontal = 6.dp), color = MaterialTheme.colorScheme.error)
                 }
-                SettingsActionButton(if (saving) "保存中…" else "保存", bodyBackdrop, ::submit,
+                SettingsActionButton(if (saving) context.getString(R.string.time_slot_saving) else context.getString(R.string.time_slot_save), bodyBackdrop, ::submit,
                     modifier = Modifier.fillMaxWidth(), glowing = true, enabled = !saving && positions.isNotEmpty())
             }
         }
     }
     picker?.let { request ->
         CourseEditorPickerOverlay(pickerVisible, request, popupBackdrop, config,
-            renderInRootScaffold = LocalCenteredDialogRenderInRootScaffold.current,
             onDismiss = { pickerVisible = false }, onDismissFinished = { picker = null })
     }
-    if (showExit) LiquidAlertDialog("保存特殊课程？", "保存后立即更新当前课表的占位。",
+    if (showExit) LiquidAlertDialog(context.getString(R.string.time_slot_save_title), context.getString(R.string.time_slot_save_message),
         listOf(
-            LiquidAlertAction("保存", LiquidAlertActionStyle.Primary, enabled = !saving && positions.isNotEmpty()) { submit() },
-            LiquidAlertAction("放弃修改", LiquidAlertActionStyle.Destructive, enabled = !saving) { onClose() },
-            LiquidAlertAction("继续编辑", LiquidAlertActionStyle.Cancel) { showExit = false }
+            LiquidAlertAction(context.getString(R.string.time_slot_save), LiquidAlertActionStyle.Primary, enabled = !saving && positions.isNotEmpty()) { submit() },
+            LiquidAlertAction(context.getString(R.string.time_slot_discard), LiquidAlertActionStyle.Destructive, enabled = !saving) { onClose() },
+            LiquidAlertAction(context.getString(R.string.time_slot_continue_editing), LiquidAlertActionStyle.Cancel) { showExit = false }
         ), config, onDismissRequest = { showExit = false })
-    if (showDelete) LiquidAlertDialog("删除特殊课程？", "“${original?.name}”的占位将被移除。",
+    if (showDelete) LiquidAlertDialog(context.getString(R.string.time_slot_delete_title), context.getString(R.string.time_slot_delete_placeholder, original?.name.orEmpty()),
         listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showDelete = false },
-            LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive, enabled = !saving) { showDelete = false; onSave(null) }
+            LiquidAlertAction(context.getString(R.string.time_slot_cancel), LiquidAlertActionStyle.Cancel) { showDelete = false },
+            LiquidAlertAction(context.getString(R.string.settings_detail_delete), LiquidAlertActionStyle.Destructive, enabled = !saving) { showDelete = false; onSave(null) }
         ), config, onDismissRequest = { showDelete = false })
 }
-
-private val WeekdayLabels = listOf("一", "二", "三", "四", "五", "六", "日")

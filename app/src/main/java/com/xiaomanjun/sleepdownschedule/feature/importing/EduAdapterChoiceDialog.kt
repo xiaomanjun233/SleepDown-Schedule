@@ -3,7 +3,9 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
@@ -19,12 +21,12 @@ internal fun EduAdapterChoiceDialog(
     onSelect: (EduAdapter) -> Unit
 ) {
     LiquidAlertDialog(
-        title = "发现可用教务适配",
-        message = "本机已有 ${choices.size} 个匹配当前教务的适配，可直接抓取且不消耗 AI 额度。",
+        title = stringResource(R.string.import_adapter_choice_title),
+        message = stringResource(R.string.import_adapter_choice_message, choices.size),
         actions = listOf(
-            LiquidAlertAction(label = "取消", style = LiquidAlertActionStyle.Cancel,
+            LiquidAlertAction(label = stringResource(R.string.action_cancel), style = LiquidAlertActionStyle.Cancel,
                 onClick = onDismiss),
-            LiquidAlertAction(label = "改用 AI 导入", style = LiquidAlertActionStyle.Secondary,
+            LiquidAlertAction(label = stringResource(R.string.import_adapter_use_ai), style = LiquidAlertActionStyle.Secondary,
                 onClick = {
                     onDismiss()
                     onUseAi()
@@ -36,17 +38,17 @@ internal fun EduAdapterChoiceDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 choices.forEach { selected ->
                     val sourceLabel = when {
-                        selected.isSelfUseAdapter() -> "本地 · 我的适配"
-                        selected.isAiDockAdapter() -> "AI 生成适配" +
+                        selected.isSelfUseAdapter() -> stringResource(R.string.import_adapter_source_local)
+                        selected.isAiDockAdapter() -> stringResource(R.string.import_adapter_source_ai) +
                             selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
-                        else -> "拾光适配资源" +
+                        else -> stringResource(R.string.import_adapter_source_shiguang) +
                             selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
                     }
                     LiquidDialogChoiceCard(
                         title = selected.displayName,
                         selected = false,
                         config = config,
-                        badgeText = if (selected.isAiDockAdapter()) "AI 生成" else null,
+                        badgeText = if (selected.isAiDockAdapter()) stringResource(R.string.import_badge_ai_generated) else null,
                         description = sourceLabel,
                         onClick = { onDismiss(); onSelect(selected) }
                     )

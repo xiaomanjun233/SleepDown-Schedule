@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = TabletSettingsNavigationTest.TestApp::class,
-    qualifiers = "w1200dp-h840dp-land-mdpi")
+    qualifiers = "zh-rCN-w1200dp-h840dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TabletSettingsNavigationTest {
     class TestApp : Application(), ScheduleDataOwner {

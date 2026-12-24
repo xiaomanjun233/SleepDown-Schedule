@@ -2,8 +2,10 @@ package com.xiaomanjun.sleepdownschedule.feature.settings.experimental
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,7 +84,7 @@ internal fun ColorOSCourseSettingsSection(
 
     fun installComponent(apk: File) {
         runCatching { GiteeAppUpdater.launchInstaller(context, apk) }
-            .onFailure { componentError = it.message ?: "无法打开安装页面" }
+            .onFailure { componentError = it.message ?: context.getString(R.string.exp_component_open_installer_failed) }
     }
 
     val installPermissionLauncher = rememberLauncherForActivityResult(
@@ -106,7 +108,7 @@ internal fun ColorOSCourseSettingsSection(
                         when (result) {
                             is CourseComponentDownloadCheck.Install -> {
                                 downloadedComponent = result.apk
-                                componentStatus = "发现课程组件 ${result.versionName}，请完成安装。"
+                                componentStatus = context.getString(R.string.exp_component_found_install, result.versionName)
                                 if (GiteeAppUpdater.canRequestPackageInstalls(context)) {
                                     installComponent(result.apk)
                                 } else {
@@ -116,14 +118,18 @@ internal fun ColorOSCourseSettingsSection(
                             is CourseComponentDownloadCheck.NoUpdate -> {
                                 downloadedComponent = null
                                 componentStatus = if (result.downloadedIsOlder) {
-                                    "已安装 ${result.installedVersionName}，高于可下载的 ${result.downloadedVersionName}"
+                                    context.getString(
+                                        R.string.exp_component_newer_installed,
+                                        result.installedVersionName,
+                                        result.downloadedVersionName
+                                    )
                                 } else {
-                                    "已是最新组件版本 ${result.installedVersionName}"
+                                    context.getString(R.string.exp_component_up_to_date, result.installedVersionName)
                                 }
                             }
                         }
                     },
-                    onFailure = { componentError = it.message ?: "课程组件下载失败" }
+                    onFailure = { componentError = it.message ?: context.getString(R.string.exp_component_download_failed) }
                 )
             } finally {
                 checkingComponent = false
@@ -131,39 +137,51 @@ internal fun ColorOSCourseSettingsSection(
         }
     }
 
+    val resources = context.resources
     val current = diagnostics
     val isHonor = current?.device?.isHonor ?: ColorOSCourseExperiment.deviceStatus().isHonor
     val supportedDevice = current?.device?.isColorOSFamily
         ?: ColorOSCourseExperiment.deviceStatus().isColorOSFamily
     val wakeUpConflict = current?.officialWakeUpConflict == true
     val proxyReady = current?.let { it.proxyIsSleepDown && it.proxyVersionSupported } == true
-    val vendorName = if (isHonor) "YOYO 建议" else "流体云"
+    val vendorName = stringResource(if (isHonor) R.string.exp_vendor_yoyo else R.string.exp_vendor_fluid_cloud)
     val componentSummary = current?.let {
         when {
-            proxyReady -> "已安装 · ${it.proxyVersionName}"
-            it.proxyIsSleepDown -> "需要更新 · ${it.proxyVersionName}"
-            wakeUpConflict -> "与已安装的 WakeUp 课程表冲突"
-            else -> "未安装"
+            proxyReady -> stringResource(R.string.exp_component_installed, it.proxyVersionName)
+            it.proxyIsSleepDown -> stringResource(R.string.exp_component_needs_update, it.proxyVersionName)
+            wakeUpConflict -> stringResource(R.string.exp_component_wakeup_conflict)
+            else -> stringResource(R.string.exp_component_not_installed)
         }
-    } ?: "检测中…"
+    } ?: stringResource(R.string.exp_checking)
     val syncSummary = when {
-        current == null -> "检测中…"
-        !current.proxyProviderAccessible -> "组件未连接"
-        !current.exportValid -> "课表读取异常"
-        current.lastSystemQueryAt > 0 -> "系统最近读取 ${current.lastSystemQueryAt.toDisplayTime()}"
-        else -> "等待系统读取"
+        current == null -> stringResource(R.string.exp_checking)
+        !current.proxyProviderAccessible -> stringResource(R.string.exp_component_not_connected)
+        !current.exportValid -> stringResource(R.string.exp_component_export_error)
+        current.lastSystemQueryAt > 0 -> stringResource(
+            R.string.exp_component_last_system_query,
+            current.lastSystemQueryAt.toDisplayTime(resources)
+        )
+        else -> stringResource(R.string.exp_component_waiting_query)
     }
     val componentActionSubtitle = when {
         checkingComponent && componentDownloadState is UpdateDownloadState.Downloading ->
-            componentDownloadState.progressPercent?.let { "正在下载：$it%" } ?: "正在下载…"
-        checkingComponent -> "正在检查课程组件版本…"
+            componentDownloadState.progressPercent?.let { stringResource(R.string.exp_component_downloading_percent, it) }
+                ?: stringResource(R.string.exp_component_downloading)
+        checkingComponent -> stringResource(R.string.exp_component_checking_version)
         componentStatus != null -> componentStatus.orEmpty()
-        componentDownloadState is UpdateDownloadState.Failed -> "下载失败，点击重试"
+        componentDownloadState is UpdateDownloadState.Failed -> stringResource(R.string.exp_component_download_failed_retry)
         else -> componentSummary
     }
     val componentActionButton = when (val state = componentDownloadState) {
-        is UpdateDownloadState.Downloading -> state.progressPercent?.let { "$it%" } ?: "下载中"
-        else -> if (checkingComponent) "检查中" else if (proxyReady) "检查更新" else "下载安装"
+        is UpdateDownloadState.Downloading -> state.progressPercent?.let { "$it%" }
+            ?: stringResource(R.string.exp_component_btn_downloading)
+        else -> stringResource(
+            when {
+                checkingComponent -> R.string.exp_component_btn_checking
+                proxyReady -> R.string.about_check_update
+                else -> R.string.exp_component_btn_download_install
+            }
+        )
     }
 
     GlassPreferenceSection(vendorName) {
@@ -174,7 +192,7 @@ internal fun ColorOSCourseSettingsSection(
         ) {
             if (!wakeUpConflict && supportedDevice) {
                 SettingsActionRow(
-                    title = "课程组件",
+                    title = stringResource(R.string.exp_component_title),
                     subtitle = componentActionSubtitle,
                     buttonText = componentActionButton,
                     iconRes = R.drawable.ic_download,
@@ -182,14 +200,17 @@ internal fun ColorOSCourseSettingsSection(
                     onClick = ::downloadOrInstallComponent
                 )
             } else {
-                SettingsValueRow("课程组件", if (wakeUpConflict) componentSummary else "当前设备不支持")
+                SettingsValueRow(
+                    stringResource(R.string.exp_component_title),
+                    if (wakeUpConflict) componentSummary else stringResource(R.string.exp_component_unsupported)
+                )
             }
             if (current?.proxyIsSleepDown == true) {
                 SettingsDivider()
                 SettingsActionRow(
-                    title = "重新同步",
+                    title = stringResource(R.string.exp_resync_title),
                     subtitle = syncSummary,
-                    buttonText = "同步",
+                    buttonText = stringResource(R.string.exp_resync_btn),
                     iconRes = R.drawable.ic_refresh,
                     backdrop = backdrop,
                     onClick = {
@@ -199,7 +220,7 @@ internal fun ColorOSCourseSettingsSection(
                 )
             }
             SettingsDivider()
-            SettingsNavigationRow("教程与诊断", onClick = {
+            SettingsNavigationRow(stringResource(R.string.exp_help_title), onClick = {
                 showHelp = true
                 reload()
             })
@@ -214,76 +235,82 @@ internal fun ColorOSCourseSettingsSection(
         onDismiss = { showHelp = false },
     ) { sheetBackdrop ->
         item("tutorial") {
-            GlassPreferenceSection("使用教程") {
+            GlassPreferenceSection(stringResource(R.string.exp_tutorial_section)) {
                 SettingsGroup(sheetBackdrop, state.config) {
                     SettingsInfoRow(
-                        title = "配置$vendorName",
-                        body = (if (isHonor) {
-                            "安装课程组件后，在系统的 YOYO 建议和通知设置中允许课程提醒。"
-                        } else {
-                            "安装课程组件后，在系统设置中打开流体云总开关。"
-                        }) + "为「WakeUp课程表」开启自启动、关联启动和后台运行，再回到通知设置同步课表。"
+                        title = stringResource(R.string.exp_configure_vendor, vendorName),
+                        body = stringResource(
+                            if (isHonor) R.string.exp_configure_honor_body
+                            else R.string.exp_configure_coloros_body
+                        )
                     )
                     if (current?.proxyIsSleepDown == true) {
                         SettingsDivider()
-                        SettingsNavigationRow("组件启动权限", onClick = { openCourseComponentSettings(context, startup = true) })
+                        SettingsNavigationRow(stringResource(R.string.exp_component_startup_perm), onClick = { openCourseComponentSettings(context, startup = true) })
                         SettingsDivider()
-                        SettingsNavigationRow("组件后台运行", onClick = { openCourseComponentSettings(context, startup = false) })
+                        SettingsNavigationRow(stringResource(R.string.exp_component_bg_run), onClick = { openCourseComponentSettings(context, startup = false) })
                     }
                     SettingsDivider()
                     SettingsInfoRow(
-                        "后台运行",
-                        "课程组件会缓存最近同步的课表。如果更新不及时，请在系统设置中允许组件自启动和后台运行；彻底关闭本应用后，需重新打开并同步一次。" +
-                            (if (isHonor) "部分荣耀机型还会校验组件签名。" else "")
+                        stringResource(R.string.exp_bg_run_title),
+                        stringResource(if (isHonor) R.string.exp_bg_run_body_honor else R.string.exp_bg_run_body)
                     )
                     if (ColorOSCourseExperiment.allowsParallelLiveUpdate(context)) {
                         SettingsDivider()
                         SettingsInfoRow(
-                            "同时使用实时活动",
-                            if (isHonor) "当前同时启用 YOYO 建议与实时活动通知。"
-                            else "流体云负责课前提醒，实时活动负责课中、课间与次日课程提醒。"
+                            stringResource(R.string.exp_parallel_live_title),
+                            stringResource(if (isHonor) R.string.exp_parallel_live_honor else R.string.exp_parallel_live_coloros)
                         )
                     }
                     SettingsDivider()
                     SettingsInfoRow(
-                        "测试课程",
-                        "点击通知设置底部的测试按钮后回到桌面，约 1～2 分钟内会弹出预览卡片（模拟 20 分钟后开课、持续 5 分钟）。测试结束后可点击「删除测试课程」移除。"
+                        stringResource(R.string.exp_test_course_title),
+                        stringResource(R.string.exp_test_course_body)
                     )
                 }
             }
         }
         item("diagnostics") {
-            GlassPreferenceSection("当前诊断") {
+            GlassPreferenceSection(stringResource(R.string.exp_diagnostics_section)) {
                 SettingsGroup(sheetBackdrop, state.config) {
                     if (current == null) {
-                        SettingsValueRow("检查状态", "检测中…")
+                        SettingsValueRow(stringResource(R.string.exp_diag_status), stringResource(R.string.exp_checking))
                     } else {
-                        SettingsValueRow("设备", "${current.device.manufacturer} ${current.device.brand}")
+                        SettingsValueRow(stringResource(R.string.exp_diag_device), "${current.device.manufacturer} ${current.device.brand}")
                         SettingsDivider()
-                        val support = if (supportedDevice) "支持" else "不支持"
+                        val support = stringResource(if (supportedDevice) R.string.exp_diag_supported else R.string.exp_diag_unsupported)
                         val systemVersion = current.device.colorOSVersion?.let { " · $it" }.orEmpty()
-                        SettingsValueRow("系统支持", support + systemVersion)
+                        SettingsValueRow(stringResource(R.string.exp_diag_system_support), support + systemVersion)
                         SettingsDivider()
-                        SettingsValueRow("课程组件", componentSummary)
+                        SettingsValueRow(stringResource(R.string.exp_component_title), componentSummary)
                         SettingsDivider()
-                        SettingsValueRow("组件连接", if (current.proxyProviderAccessible) "正常" else "未连接")
+                        SettingsValueRow(
+                            stringResource(R.string.exp_diag_connection),
+                            stringResource(if (current.proxyProviderAccessible) R.string.exp_diag_ok else R.string.exp_diag_disconnected)
+                        )
                         SettingsDivider()
-                        SettingsValueRow("课程读取", if (current.exportValid) {
-                            "正常 · 今天 ${current.todayCourseCount} 门，明天 ${current.tomorrowCourseCount} 门"
-                        } else "异常")
+                        SettingsValueRow(
+                            stringResource(R.string.exp_diag_course_read),
+                            if (current.exportValid) {
+                                stringResource(R.string.exp_diag_course_read_ok, current.todayCourseCount, current.tomorrowCourseCount)
+                            } else stringResource(R.string.exp_diag_error)
+                        )
                         SettingsDivider()
-                        SettingsValueRow("最近同步", current.lastRefreshAt.toDisplayTime())
+                        SettingsValueRow(stringResource(R.string.exp_diag_last_sync), current.lastRefreshAt.toDisplayTime(resources))
                         SettingsDivider()
-                        SettingsValueRow("系统读取", if (current.lastSystemQueryAt > 0) {
-                            current.lastSystemQueryAt.toDisplayTime()
-                        } else "等待系统读取")
+                        SettingsValueRow(
+                            stringResource(R.string.exp_diag_system_read),
+                            if (current.lastSystemQueryAt > 0) {
+                                current.lastSystemQueryAt.toDisplayTime(resources)
+                            } else stringResource(R.string.exp_component_waiting_query)
+                        )
                         if (current.lastSystemQueryPath.isNotBlank()) {
                             SettingsDivider()
-                            SettingsValueRow("读取项目", current.lastSystemQueryPath)
+                            SettingsValueRow(stringResource(R.string.exp_diag_read_path), current.lastSystemQueryPath)
                         }
                         current.error?.let { error ->
                             SettingsDivider()
-                            SettingsInfoRow("异常详情", error)
+                            SettingsInfoRow(stringResource(R.string.exp_diag_error_detail), error)
                         }
                     }
                 }
@@ -293,10 +320,10 @@ internal fun ColorOSCourseSettingsSection(
 
     componentError?.let { message ->
         LiquidAlertDialog(
-            title = "课程组件检查失败",
+            title = stringResource(R.string.exp_component_check_failed_title),
             message = message,
             actions = listOf(
-                LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(stringResource(R.string.ui_got_it), LiquidAlertActionStyle.Primary) {
                     componentError = null
                 }
             ),
@@ -326,8 +353,8 @@ private fun openCourseComponentSettings(context: Context, startup: Boolean) {
     )
 }
 
-private fun Long?.toDisplayTime(): String {
-    val timestamp = this?.takeIf { it > 0 } ?: return "无"
+private fun Long?.toDisplayTime(resources: Resources): String {
+    val timestamp = this?.takeIf { it > 0 } ?: return resources.getString(R.string.exp_none)
     return Instant.ofEpochMilli(timestamp)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"))

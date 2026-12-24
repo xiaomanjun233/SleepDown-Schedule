@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ import com.itos.coui.icons.CouiIcons
 import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
 import com.xiaomanjun.sleepdownschedule.NotificationMode
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.ConicGlowProgressRing
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
@@ -407,14 +409,15 @@ fun SettingsPickerValueRow(
     compact: Boolean = false,
     valueBelowTitle: Boolean = false
 ) {
+    val strings = LocalContext.current.resources
     if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
         SettingsArrowPreference(
             title = title,
-            summary = value.ifBlank { "未设置" }.takeIf { valueBelowTitle },
+            summary = value.ifBlank { strings.getString(R.string.settings_value_unset) }.takeIf { valueBelowTitle },
             endActions = {
                 if (!valueBelowTitle) {
                     Text(
-                        value.ifBlank { "未设置" },
+                        value.ifBlank { strings.getString(R.string.settings_value_unset) },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -436,7 +439,7 @@ fun SettingsPickerValueRow(
             .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-            Text(value.ifBlank { "未设置" }, style = MaterialTheme.typography.bodySmall,
+            Text(value.ifBlank { strings.getString(R.string.settings_value_unset) }, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
@@ -458,7 +461,7 @@ fun SettingsPickerValueRow(
                 .weight(1f)
                 .offset(y = 1.dp)
         )
-        Text(value.ifBlank { "未设置" }, modifier = Modifier.offset(y = 1.dp).widthIn(min = 88.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1)
+        Text(value.ifBlank { strings.getString(R.string.settings_value_unset) }, modifier = Modifier.offset(y = 1.dp).widthIn(min = 88.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1)
     }
 }
 
@@ -578,12 +581,13 @@ private fun GlassMiuixInteractivePreference(
 
 @Composable
 fun SettingsChoiceRow(title: String, selected: NotificationMode, backdrop: Backdrop?, config: ScheduleConfigEntity, onSelected: (NotificationMode) -> Unit) {
+    val strings = LocalContext.current.resources
     val modes = NotificationMode.entries
     SleepDownLiquidDropdownPreference(
         items = modes.map {
             when (it) {
-                NotificationMode.STANDARD -> "普通通知"
-                NotificationMode.LIVE_UPDATE -> "实时活动"
+                NotificationMode.STANDARD -> strings.getString(R.string.settings_notification_standard)
+                NotificationMode.LIVE_UPDATE -> strings.getString(R.string.settings_notification_live)
             }
         },
         selectedIndex = modes.indexOf(selected).coerceAtLeast(0),
@@ -605,12 +609,17 @@ fun SettingsLiveUpdateChipTextRow(
     config: ScheduleConfigEntity,
     onSelected: (LiveUpdateChipTextMode) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val options = listOf(
         LiveUpdateChipTextMode.LOCATION,
         LiveUpdateChipTextMode.COUNTDOWN,
         LiveUpdateChipTextMode.NORMAL
     )
-    val labels = listOf("地点", "倒计时", "课程名称")
+    val labels = listOf(
+        strings.getString(R.string.settings_live_chip_location),
+        strings.getString(R.string.settings_live_chip_countdown),
+        strings.getString(R.string.settings_live_chip_course)
+    )
     // SHORT was removed from the settings surface. Treat old saved rows as the new course-name
     // mode so opening this page never appears to select an invisible option.
     val visibleSelected = if (selected == LiveUpdateChipTextMode.SHORT) {
@@ -621,7 +630,7 @@ fun SettingsLiveUpdateChipTextRow(
     SleepDownLiquidDropdownPreference(
         items = labels,
         selectedIndex = options.indexOf(visibleSelected).coerceAtLeast(0),
-        title = "岛上缩略态",
+        title = strings.getString(R.string.settings_live_chip_title),
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),

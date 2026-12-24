@@ -33,11 +33,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,32 +63,24 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.liquidButtonVisualTransform
 import com.kyant.backdrop.catalog.utils.InteractiveHighlight
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMenuSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.material.homeMaterialNeutralTint
 import com.xiaomanjun.sleepdownschedule.feature.home.*
-import com.xiaomanjun.sleepdownschedule.glass.premultipliedGlassTint
-import com.xiaomanjun.sleepdownschedule.glass.sleepDownDropletGlass
+import com.xiaomanjun.sleepdownschedule.glass.liquidMenuGlass
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.transition.legacy.*
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -105,13 +103,13 @@ internal fun HomeAnchoredMorphOverlayHost(
     awaitOpeningGate: suspend () -> Unit = {},
     onDismissRequest: () -> Unit,
     onAddMenuBoundsChanged: (Rect) -> Unit = {},
-    onSourceFollowThrough: (Rect) -> Unit = {},
     suppressClose: Boolean = false,
     onSilentDisposed: () -> Unit = {},
     personalizePreviewProgress: Float = 0f,
     sourceContent: @Composable BoxScope.(HomeAnchoredOverlayKind, Modifier) -> Unit,
     personalizeContent: @Composable (Modifier) -> Unit
 ) {
+    val useGlow = LocalVisualEffects.current.usesGlowMaterials
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var renderedRequest by remember { mutableStateOf<HomeAnchoredOverlayRequest?>(null) }
@@ -136,6 +134,7 @@ internal fun HomeAnchoredMorphOverlayHost(
                 panelLayout = layout
                 renderedRequest = request
                 addMenuSurfacePrepared.set(false)
+                motionState.menuMotion = if (useGlow) HomeMenuMotion.Glow else HomeMenuMotion.Liquid
                 motionState.renderedKind = request.kind
                 motionState.phase = HomeAnchoredOverlayPhase.Preparing
                 motionState.progress.snapTo(0f)
@@ -161,7 +160,7 @@ internal fun HomeAnchoredMorphOverlayHost(
             coroutineScope {
                 launch {
                     motionState.retarget.animate(motionState.progress, 1f,
-                        if (personalizing) AnchoredPanelMotion.OpenDurationMillis else HomeAddMenuMorphOpenDurationMillis,
+                        if (personalizing) AnchoredPanelMotion.OpenDurationMillis else motionState.menuMotion.openMillis,
                         continuation = motionState.curveContinuity.takeUnless { personalizing })
                 }
                 if (personalizing && !adaptiveMetrics.isLargeScreen) {
@@ -196,7 +195,7 @@ internal fun HomeAnchoredMorphOverlayHost(
                 coroutineScope {
                     launch {
                         motionState.retarget.animate(motionState.progress, 0f,
-                            if (personalizing) AnchoredPanelMotion.CloseDurationMillis else HomeAddMenuMorphCloseDurationMillis,
+                            if (personalizing) AnchoredPanelMotion.CloseDurationMillis else motionState.menuMotion.closeMillis,
                             easing = if (personalizing) AnchoredPanelMotion.CloseEasing else LinearEasing,
                             continuation = motionState.curveContinuity.takeUnless { personalizing })
                     }
@@ -238,8 +237,7 @@ internal fun HomeAnchoredMorphOverlayHost(
         if (rootSize.width <= 0 || rootSize.height <= 0) return@Box
 
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val actionItemHeight = if (shown.fromDock) 40.dp * density.fontScale.coerceAtLeast(1f)
-            else HomeAddMenuActionItemHeightDp.dp
+        val actionItemHeight = HomeAddMenuActionItemHeightDp.dp
         val targetCorner = HomeAddMenuTargetCornerDp * density.density
         val targetRect = remember(
             shown.kind,
@@ -249,7 +247,6 @@ internal fun HomeAnchoredMorphOverlayHost(
             addActions.size,
             adaptiveMetrics,
             showModeSwitch,
-            shown.fromDock,
             actionItemHeight
         ) {
             when (shown.kind) {
@@ -260,7 +257,6 @@ internal fun HomeAnchoredMorphOverlayHost(
                     actionCount = addActions.size,
                     adaptiveMetrics = adaptiveMetrics,
                     showModeSwitch = showModeSwitch,
-                    aboveSource = shown.fromDock,
                     actionItemHeightDp = actionItemHeight.value
                 )
                 HomeAnchoredOverlayKind.Personalize -> homePersonalizeTargetRect(
@@ -299,9 +295,10 @@ internal fun HomeAnchoredMorphOverlayHost(
         }
         // Personalize is handled above, so this branch is the Add menu. Keep all animation-tick
         // reads inside derived state and deferred modifier lambdas instead of recomposing the host.
-        DisposableEffect(shown.sourceBoundsInRoot, targetRect, motionState, density, targetCorner) {
+        val menuMotion = motionState.menuMotion
+        DisposableEffect(shown.sourceBoundsInRoot, targetRect, motionState, density, targetCorner, menuMotion) {
             val sampler: (Float, Boolean) -> FloatArray = { p, closing ->
-                homeDropletFrame(shown.sourceBoundsInRoot, targetRect, p, closing,
+                menuMotion.frame(shown.sourceBoundsInRoot, targetRect, p, closing,
                     density.density, targetCorner).curveValues()
             }
             motionState.curveContinuity.bind(sampler) { current, closing ->
@@ -309,16 +306,16 @@ internal fun HomeAnchoredMorphOverlayHost(
                 val from = if (closing) shown.sourceBoundsInRoot else captured
                 val to = if (closing) captured else targetRect
                 val frames: (Float) -> FloatArray = { p ->
-                    homeDropletFrame(from, to, p, closing, density.density,
+                    menuMotion.frame(from, to, p, closing, density.density,
                         if (closing) current[4] else targetCorner).curveValues()
                 }
                 frames
             }
             onDispose { motionState.curveContinuity.unbind(sampler) }
         }
-        val dropFrame = remember(shown.sourceBoundsInRoot, targetRect, motionState, density, targetCorner) {
+        val dropFrame = remember(shown.sourceBoundsInRoot, targetRect, motionState, density, targetCorner, menuMotion) {
             derivedStateOf {
-                homeDropletFrame(
+                menuMotion.frame(
                     source = shown.sourceBoundsInRoot,
                     target = targetRect,
                     progress = motionState.progress.value,
@@ -338,9 +335,6 @@ internal fun HomeAnchoredMorphOverlayHost(
                 expansionProgress = motionState.progress.value, pathProgress = motionState.progress.value
             )
         } }
-        // The reversible clock owns the full return, including its final pixels. Handing a
-        // partial tail to another spring would leave that spring running after a re-open.
-        val sourceHandedOff = false
         val shape = remember(dropFrame) {
             com.xiaomanjun.sleepdownschedule.glass.GlassDropletContentShape { dropFrame.value.glass }
         }
@@ -356,8 +350,12 @@ internal fun HomeAnchoredMorphOverlayHost(
         }
         val sourcePressedScale = shown.sourcePressedScale.coerceIn(1f, 1.16f)
         val menuInteractionScope = rememberCoroutineScope()
+        val latestMenuOpen = rememberUpdatedState(motionState.phase == HomeAnchoredOverlayPhase.Open)
         val menuInteraction = remember(menuInteractionScope) {
-            InteractiveHighlight(animationScope = menuInteractionScope)
+            InteractiveHighlight(
+                animationScope = menuInteractionScope,
+                acceptsGesture = { _, _ -> latestMenuOpen.value }
+            )
         }
         val maxContentBlurPx = with(density) { 5.dp.toPx() }
         var outsideDragHighlightedIndex by remember(shown.kind) { mutableIntStateOf(-1) }
@@ -407,6 +405,7 @@ internal fun HomeAnchoredMorphOverlayHost(
                     requireUnconsumed = false,
                     pass = PointerEventPass.Initial
                 )
+                down.consume()
                 val downPosition = down.position
                 var lastPosition = downPosition
                 var enteredMenu = false
@@ -415,6 +414,7 @@ internal fun HomeAnchoredMorphOverlayHost(
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        change.consume()
                         lastPosition = change.position
                         val inside = targetMenuPosition(lastPosition) != null
                         enteredMenu = enteredMenu || inside
@@ -482,18 +482,7 @@ internal fun HomeAnchoredMorphOverlayHost(
                 } finally { cancel.recycle() }
             }
         }
-        val movingDroplet = backdrop != null && motionState.phase != HomeAnchoredOverlayPhase.Open
-        val preparingCloseSurface by remember(motionState) {
-            derivedStateOf { motionState.phase == HomeAnchoredOverlayPhase.Closing && motionState.progress.value >= 0.999f }
-        }
-        val sourceLightGlass = com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass.current.lightGlass
-        val sourceTint = if (shown.fromDock) com.xiaomanjun.sleepdownschedule.feature.home.homeDockImportButtonGlassColor(sourceLightGlass)
-            else (if (sourceLightGlass) HomeLightGlassSurfaceColor else Color(0xFF121212))
-                .copy(alpha = homeChromeGlassSurfaceAlpha(sourceLightGlass))
-        var nativeMovingSurface = false
-        if (movingDroplet || nativeMenuSurface != null) {
-            val nativeRenderer = nativeMenuSurface
-            nativeMovingSurface = nativeRenderer?.invoke(
+        val nativeMovingSurface = nativeMenuSurface?.invoke(
                 NativeMenuSurfaceRequest(
                 com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest(
                     modifier = Modifier.offset {
@@ -511,7 +500,6 @@ internal fun HomeAnchoredMorphOverlayHost(
                         clip = true
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                         alpha = when {
-                            sourceHandedOff -> 0f
                             motionState.phase == HomeAnchoredOverlayPhase.Preparing -> 0.001f
                             else -> 1f - dropFrame.value.sourceAlpha
                         }
@@ -523,44 +511,25 @@ internal fun HomeAnchoredMorphOverlayHost(
                 ), neutral = LocalHomeMaterialStyle.current?.weatherMaterial == true,
                     touchSource = nativeMenuTouch, motion = nativeMenuMotion)
             ) {} == true
-            if (!nativeMovingSurface && movingDroplet) {
-            val margin = with(density) { 18.dp.toPx() }
-            val source = shown.sourceBoundsInRoot
-            val envelope = Rect(min(source.left, targetRect.left) - margin, min(source.top, targetRect.top) - margin,
-                max(source.right, targetRect.right) + margin, max(source.bottom, targetRect.bottom) + margin)
-            val origin = Offset(-envelope.left, -envelope.top)
-            val tint = LocalHomeMaterialStyle.current?.let {
-                com.xiaomanjun.sleepdownschedule.core.ui.material.homeMaterialNeutralTint(it.dark)
-            } ?: (if (glassUsesLightStyle(config)) HomeLightGlassSurfaceColor else Color(0xFF050505))
-                .copy(alpha = if (glassUsesLightStyle(config)) 0.28f else 0.40f)
-            Box(Modifier.offset { IntOffset(envelope.left.roundToInt(), envelope.top.roundToInt()) }
-                .requiredSize(with(density) { envelope.width.toDp() }, with(density) { envelope.height.toDp() })
-                .graphicsLayer {
-                    alpha = when {
-                        sourceHandedOff -> 0f
-                        motionState.phase == HomeAnchoredOverlayPhase.Preparing || preparingCloseSurface -> 0.001f
-                        else -> 1f - dropFrame.value.sourceAlpha
-                    }
-                }
-                .sleepDownDropletGlass(requireNotNull(backdrop), {
-                    dropFrame.value.glass.let { it.copy(drop = it.drop.translate(origin)) }
-                }, tint, 8.dp, debugLabel = "HomeThreeDotDroplet",
-                    dropColor = {
-                        premultipliedGlassTint(sourceTint, tint, dropFrame.value.menuBlend)
-                    }, motionBlurPx = { dropFrame.value.motionBlur },
-                    baseBlurRadiusPx = {
-                        with(density) {
-                            lerp(homeChromeBlur(if (shown.fromDock) 1.3.dp else HomeHeaderGlassBlur, config).toPx(),
-                                8.dp.toPx(), dropFrame.value.menuBlend)
-                        }
-                    },
-                    lensHeightPx = { with(density) { lerp((if (shown.fromDock) 10.dp else 12.dp).toPx(),
-                        12.dp.toPx(), dropFrame.value.menuBlend) } },
-                    lensAmountPx = { with(density) { lerp((if (shown.fromDock) 40.dp else 24.dp).toPx(),
-                        24.dp.toPx(), dropFrame.value.menuBlend) } })
-                .drawWithContent { drawContent(); addMenuSurfacePrepared.set(true) })
-            }
-        }
+        val liquidSurface = !nativeMovingSurface && backdrop != null
+        val menuDark = !LocalAdaptiveGlass.current.lightGlass
+        val menuSpotlightInteractive = !nativeMovingSurface &&
+            !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance &&
+            (motionState.phase == HomeAnchoredOverlayPhase.Opening || motionState.phase == HomeAnchoredOverlayPhase.Open)
+        val (menuSpotlightInput, drawMenuSpotlight) = rememberCouiSpotlight(
+            interactive = menuSpotlightInteractive,
+            preset = SpotlightPreset.TranslucentLarge1,
+            dark = menuDark,
+            intensity = if (menuDark) 0.22f else 0.85f,
+            blendMode = if (menuDark) BlendMode.Plus else BlendMode.Overlay,
+        )
+        val menuSurface = if (liquidSurface) {
+            Modifier.liquidMenuGlass(
+                backdrop = requireNotNull(backdrop), shape = shape,
+                geometry = { dropFrame.value.glass }, blend = { dropFrame.value.menuBlend },
+                dark = menuDark, sourceBlur = homeChromeBlur(LiquidChrome.blur, config)
+            ).drawWithContent { drawContent(); addMenuSurfacePrepared.set(true) }
+        } else Modifier
 
         Box(
             modifier = Modifier
@@ -571,11 +540,20 @@ internal fun HomeAnchoredMorphOverlayHost(
                         current.top.roundToInt()
                     )
                 }
+                .then(if (nativeMovingSurface) Modifier else Modifier
+                    .liquidButtonVisualTransform(menuInteraction, pressExpansion = 0.dp, dragExpansion = 20.dp)
+                    .then(menuInteraction.gestureModifier))
+                .then(menuSurface)
+                .then(if (drawMenuSpotlight != null) Modifier.drawWithCache {
+                    val lightClip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+                    onDrawWithContent {
+                        drawContent()
+                        clipPath(lightClip) { drawMenuSpotlight.invoke(this) }
+                    }
+                } else Modifier)
+                .then(menuSpotlightInput)
                 .graphicsLayer {
-                    // The moving shell owns clipping only while geometry is changing. At Open the
-                    // static Kyant surface below owns its real 34dp outline, so highlight and shadow
-                    // remain free to render outside the fill without exposing a stale dynamic shape.
-                    clip = homeAddMenuShellClipEnabled(motionState.phase)
+                    clip = !liquidSurface && homeAddMenuShellClipEnabled(motionState.phase)
                     this.shape = shape
                     if (nativeMovingSurface && motionState.phase == HomeAnchoredOverlayPhase.Open)
                         nativeMenuMotion.applyTo(this)
@@ -585,9 +563,6 @@ internal fun HomeAnchoredMorphOverlayHost(
                     if (nativeMovingSurface && motionState.phase == HomeAnchoredOverlayPhase.Open)
                         nativeMenuMotion.onTouch?.invoke(event)
                 }
-                .then(if (movingDroplet || nativeMovingSurface) Modifier else Modifier
-                    .liquidButtonVisualTransform(menuInteraction, pressExpansion = 0.dp, dragExpansion = 20.dp)
-                    .then(menuInteraction.gestureModifier))
                 .layout { measurable, _ ->
                     // Measure the heavy glass subtree once at its final target size. The animated
                     // shell changes its reported size and clips the child around the shell center.
@@ -623,14 +598,14 @@ internal fun HomeAnchoredMorphOverlayHost(
                 },
                 surfaceAlphaProvider = { geometry.value.surfaceAlpha },
                 contentAlphaProvider = { geometry.value.contentAlpha },
+                contentScaleProvider = { dropFrame.value.contentScale },
+                contentOffsetProvider = { dropFrame.value.contentOffset },
                 contentBlurRadiusPxProvider = {
                     dropFrame.value.motionBlur
                 },
                 externalHighlightedIndex = outsideDragHighlightedIndex,
                 retainSurface = true,
-                // Keep one native surface attached through Open and Close. Replacing it with
-                // the retained panel at the endpoint restarted blur and changed its layer.
-                externalSurface = nativeMovingSurface || (movingDroplet && !preparingCloseSurface),
+                externalSurface = nativeMovingSurface || liquidSurface,
                 warmupSurface = motionState.phase == HomeAnchoredOverlayPhase.Preparing,
                 onSurfaceDrawn = { addMenuSurfacePrepared.set(true) },
                 interactive = motionState.phase == HomeAnchoredOverlayPhase.Opening ||
@@ -652,11 +627,10 @@ internal fun HomeAnchoredMorphOverlayHost(
                     )
                     .graphicsLayer {
                         val current = geometry.value
-                        alpha = if (sourceHandedOff) 0f else current.sourceAlpha
+                        alpha = current.sourceAlpha
                         scaleX = current.sourceScale
                         scaleY = current.sourceScale
-                        compositingStrategy = CompositingStrategy.Offscreen
-                        val sourceContentBlurPx = if (motionState.phase == HomeAnchoredOverlayPhase.Closing) {
+                        val sourceContentBlurPx = if (alpha <= .001f) 0f else if (motionState.phase == HomeAnchoredOverlayPhase.Closing) {
                             maxContentBlurPx * (1f - current.sourceAlpha)
                         } else maxContentBlurPx * homeMorphSmoothStep(0f, 0.34f, current.pathProgress)
                         renderEffect = if (sourceContentBlurPx > 0.01f) {

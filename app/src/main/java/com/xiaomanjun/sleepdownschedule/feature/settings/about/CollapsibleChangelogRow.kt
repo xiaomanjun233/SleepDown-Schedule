@@ -156,7 +156,10 @@ internal fun CollapsibleChangelogRow(version: String, body: String) {
                 }
                 Icon(
                     painter = painterResource(R.drawable.ic_chevron_left),
-                    contentDescription = if (expanded) "折叠 $version" else "展开 $version",
+                    contentDescription = androidx.compose.ui.res.stringResource(
+                        if (expanded) R.string.changelog_collapse_desc else R.string.changelog_expand_desc,
+                        version
+                    ),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp).graphicsLayer(rotationZ = arrowRotation),
                 )

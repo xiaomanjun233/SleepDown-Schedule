@@ -1,5 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -22,9 +26,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,7 +119,6 @@ import com.itos.coui.switch.Switch
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.text.rememberCouiTextStyle
-import com.itos.coui.theme.CouiColor
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import com.itos.coui.topappbar.TopAppBarButton
@@ -126,6 +127,7 @@ import kotlinx.coroutines.flow.first
 
 internal enum class OnboardingStep {
     Welcome,
+    Language,
     Agreement,
     Features,
     StyleSetup,
@@ -568,6 +570,7 @@ private fun OnboardingBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
     val scheme = CouiTheme.colorSchemeFor(false)
     if (Build.VERSION.SDK_INT >= 34 && topBarBackdrop != null) {
         val density = LocalDensity.current.density
@@ -587,7 +590,7 @@ private fun OnboardingBackButton(
         ) {
             Icon(
                 imageVector = CouiIcons.Back,
-                contentDescription = "返回上一步",
+                contentDescription = strings.getString(R.string.guide_back),
                 tint = scheme.onSurface,
                 modifier = Modifier.size(22.dp),
             )
@@ -612,7 +615,7 @@ private fun OnboardingBackButton(
         ) {
             Icon(
                 imageVector = CouiIcons.Back,
-                contentDescription = "返回上一步",
+                contentDescription = strings.getString(R.string.guide_back),
                 tint = scheme.onSurface,
                 modifier = Modifier.size(22.dp),
             )
@@ -679,10 +682,11 @@ private fun OnboardingStepHeroIcon(
         label = "onboarding-hero-icon",
     ) { current ->
         val couiHeroIcon = when (current) {
+            OnboardingStep.Language -> ImageVector.vectorResource(R.drawable.ic_onboarding_language)
             OnboardingStep.ServiceSetup -> CouiIcons.Filled.Bell
             OnboardingStep.AiSetup -> CouiIcons.Filled.AI
             OnboardingStep.PermissionSetup -> CouiIcons.Filled.Lock
-            OnboardingStep.ImportContent -> CouiIcons.Filled.BookOpen
+            OnboardingStep.ImportContent -> ImageVector.vectorResource(R.drawable.ic_onboarding_import_content)
             else -> null
         }
         if (couiHeroIcon != null) {
@@ -690,7 +694,7 @@ private fun OnboardingStepHeroIcon(
                 Icon(
                     imageVector = couiHeroIcon,
                     contentDescription = null,
-                    tint = OnboardingTokens.AccentBlue,
+                    tint = if (current == OnboardingStep.Language) Color.Unspecified else OnboardingTokens.AccentBlue,
                     modifier = Modifier.size(48.dp),
                 )
             }
@@ -867,7 +871,7 @@ private fun OnboardingStepHeroIcon(
                     )
                 }
 
-                OnboardingStep.Welcome, OnboardingStep.Ready -> Unit
+                OnboardingStep.Welcome, OnboardingStep.Language, OnboardingStep.Ready -> Unit
             }
         }
     }

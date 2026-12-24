@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AiImportHistorySwipeRowTest {
     @get:Rule val compose = createComposeRule()

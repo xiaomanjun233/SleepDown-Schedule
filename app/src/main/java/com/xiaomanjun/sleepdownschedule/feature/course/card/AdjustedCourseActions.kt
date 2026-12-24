@@ -14,12 +14,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -46,14 +47,19 @@ internal fun Modifier.courseBadgeCornerAnchor(corner: Dp): Modifier = layout { m
 }
 
 @Composable
-internal fun CourseAdjustmentBadge(label: String, backdrop: Backdrop?, config: ScheduleConfigEntity, modifier: Modifier = Modifier) {
+internal fun CourseAdjustmentBadge(label: String, config: ScheduleConfigEntity, modifier: Modifier = Modifier) {
+    val displayLabel = when (label) {
+        "停" -> stringResource(R.string.home_adjustment_off)
+        "补" -> stringResource(R.string.home_adjustment_makeup)
+        else -> label
+    }
     val native = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer.current
     if (native?.invoke(com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest(
             modifier = modifier, shape = Capsule(), dark = !glassUsesLightStyle(config), followTouch = false
         )) {
             Box(Modifier.sizeIn(minWidth = 16.dp, minHeight = 16.dp).padding(horizontal = 2.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
+                Text(displayLabel, fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
                     color = if (glassUsesLightStyle(config)) Color.Black else Color.White)
             }
         } == true) return
@@ -64,7 +70,7 @@ internal fun CourseAdjustmentBadge(label: String, backdrop: Backdrop?, config: S
         androidx.compose.ui.graphics.lerp(tint, Color.White, 0.26f), tint
     )), Capsule()).border(0.5.dp, Color.White.copy(alpha = 0.38f), Capsule())) {
         Box(Modifier.sizeIn(minWidth = 16.dp, minHeight = 16.dp).padding(horizontal = 2.dp, vertical = 1.dp), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
+            Text(displayLabel, fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF352C1D))
         }
     }

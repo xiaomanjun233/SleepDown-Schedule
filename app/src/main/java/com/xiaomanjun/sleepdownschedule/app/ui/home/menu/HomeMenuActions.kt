@@ -41,6 +41,7 @@ internal fun rememberHomeMenuActions(
     overflowActions: MutableState<List<AddMenuAction>>,
     openUnifiedImportPage: () -> Unit
 ): HomeMenuActions {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val state by currentSchedule
     val latestOpenCourseManagement = rememberUpdatedState<() -> Unit> {
@@ -63,19 +64,19 @@ internal fun rememberHomeMenuActions(
     }
     val homeAddActions = remember(requests) {
         listOf(
-            AddMenuAction(R.drawable.ic_ai_import, "导入课表") {
+            AddMenuAction(R.drawable.ic_ai_import, strings.getString(R.string.home_import)) {
                 latestOpenImport.value()
             },
-            AddMenuAction(R.drawable.ic_courses, "课程管理") {
+            AddMenuAction(R.drawable.ic_courses, strings.getString(R.string.home_courses)) {
                 latestOpenCourseManagement.value()
             },
-            AddMenuAction(R.drawable.ic_material_event, "跳转周数") {
+            AddMenuAction(R.drawable.ic_material_event, strings.getString(R.string.home_jump)) {
                 requests.jumpWeek()
             },
-            AddMenuAction(R.drawable.ic_settings, "课表设置") {
+            AddMenuAction(R.drawable.ic_settings, strings.getString(R.string.settings_schedule)) {
                 requests.quickSettings()
             },
-            AddMenuAction(R.drawable.ic_schedule_layers, "多课表管理") {
+            AddMenuAction(R.drawable.ic_schedule_layers, strings.getString(R.string.home_schedules)) {
                 requests.scheduleManager()
             }
         )
@@ -84,14 +85,13 @@ internal fun rememberHomeMenuActions(
     val latestNativeCourseManagement = rememberUpdatedState<() -> Unit> {
         val activity = context.findActivity()
         if (activity != null && !activity.isFinishing) {
-            // NativeOverflowMenu invokes this only after COUI has finished retracting its window.
             ActivityTransitionCoordinator.openImmediate(activity, TransitionRouteId.HomeMenuToCourseManagement,
                 Intent(context, ColorOsCourseManagementActivity::class.java)
                     .putCourseManagementInitialState(state))
         }
     }
     val nativeOverflowActions = remember(homeAddActions) {
-        listOf(AddMenuAction(R.drawable.ic_courses, "课程管理") { latestNativeCourseManagement.value() }) +
+        listOf(AddMenuAction(R.drawable.ic_courses, strings.getString(R.string.home_courses)) { latestNativeCourseManagement.value() }) +
             homeAddActions.takeLast(3)
     }
     val legacyOverflowActions = remember(homeAddActions, parallelPhoneNavigation) {

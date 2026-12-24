@@ -453,11 +453,36 @@ private class DrawBackdropNode(
         }
 
         exportedBackdrop?.graphicsLayer?.let { layer ->
+            val sampledLayer = graphicsLayer
             recordLayer(layer) {
-                onDrawBehind?.invoke(this)
-                drawBackdropLayer()
-                onDrawSurface?.invoke(this)
-                onDrawFront?.invoke(this)
+                if (clipMaterial) {
+                    drawContext.canvas.save()
+                    when (val current = checkNotNull(outline)) {
+                        is Outline.Rounded -> drawContext.canvas.clipPath(drawClipPath)
+                        is Outline.Generic -> drawContext.canvas.clipPath(current.path)
+                        is Outline.Rectangle -> drawContext.canvas.clipRect(current.rect)
+                    }
+                }
+                try {
+                    drawSurfaceCallback(onDrawBehind)
+                    if (sampledLayer != null) {
+                        val canvas = drawContext.canvas
+                        canvas.save()
+                        try {
+                            canvas.scale(1f / sampleScale, 1f / sampleScale)
+                            canvas.translate(-padding, -padding)
+                            drawLayer(sampledLayer)
+                        } finally {
+                            canvas.restore()
+                        }
+                    } else {
+                        drawBackdropLayer()
+                    }
+                    drawSurfaceCallback(onDrawSurface)
+                    drawSurfaceCallback(onDrawFront)
+                } finally {
+                    if (clipMaterial) drawContext.canvas.restore()
+                }
             }
         }
     }

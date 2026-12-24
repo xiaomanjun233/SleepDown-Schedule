@@ -107,25 +107,6 @@ class CourseConflictResolutionTest {
     }
 
     @Test
-    fun `nearest move prefers same day adjacent free periods`() {
-        val selected = course(1, periods = listOf(2, 3), weeks = listOf(1))
-        val blockers = listOf(
-            course(2, periods = listOf(2, 3), weeks = listOf(1))
-        )
-
-        val moved = nearestAvailableCourseMove(
-            course = selected,
-            week = 1,
-            courses = blockers,
-            periodIndexes = (1..6).toList(),
-            weekdayCount = 5
-        )
-
-        assertEquals(1, moved?.weekday)
-        assertEquals(listOf(4, 5), moved?.periods)
-    }
-
-    @Test
     fun `conflict predicate requires same schedule day week and period`() {
         val first = course(1, periods = listOf(2, 3), weeks = listOf(1))
         assertTrue(first.conflictsWith(course(2, periods = listOf(3, 4), weeks = listOf(1)), 1))

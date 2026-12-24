@@ -175,7 +175,6 @@ internal fun WeekDayColumn(
                         cardOrderFraction = column.tailCardOrder[glassCandidateId],
                         columnOrderFraction = column.tailColumnFraction
                     ),
-                    cardColor = grid.cardColor,
                     backdrop = backdrop,
                     config = config,
                     editActivation = editActivation,

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.card
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +24,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.text.courseTextColorForPage
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.parityLabel
+import com.xiaomanjun.sleepdownschedule.WeekParity
 
 @Composable
 internal fun homeCourseTextColor(
@@ -56,6 +58,7 @@ internal fun DayCourseCardTextContent(
     config: ScheduleConfigEntity,
     muted: Boolean = false
 ) {
+    val strings = LocalContext.current.resources
     val coloredText = !muted && config.courseCardColoredTextEnabled
     val renderedTextColor = homeCourseTextColor(config, course, textColor, muted)
     val coloredWeight = if (coloredText) FontWeight.Bold else null
@@ -72,7 +75,7 @@ internal fun DayCourseCardTextContent(
         CourseCardText(course.name, style = titleStyle, color = renderedTextColor, coloredText = coloredText, fontWeight = coloredWeight)
         if (showTime) {
             CourseCardText(
-                courseHomeTimeDetail(course, periods),
+                strings.courseHomeTimeDetail(course, periods),
                 coloredText = coloredText,
                 style = bodyStyle,
                 color = renderedTextColor.copy(alpha = 0.86f),
@@ -80,14 +83,19 @@ internal fun DayCourseCardTextContent(
             )
         }
         if (!course.location.isNullOrBlank()) {
-            CourseCardText("地点：" + course.location, style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
+            CourseCardText(strings.getString(R.string.course_room_label, course.location), style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
         }
         if (!course.teacher.isNullOrBlank()) {
-            CourseCardText("教师：" + course.teacher, style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
+            CourseCardText(strings.getString(R.string.course_teacher_label, course.teacher), style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
         }
         if (showWeeks) {
             CourseCardText(
-                "周次：" + course.weeks.joinToString(",") + " · " + parityLabel(course.weekParity),
+                strings.getString(R.string.course_weeks_label, course.weeks.joinToString(","),
+                    strings.getString(when (course.weekParity) {
+                        WeekParity.ALL -> R.string.course_every
+                        WeekParity.ODD -> R.string.course_odd
+                        WeekParity.EVEN -> R.string.course_even
+                    })),
                 coloredText = coloredText,
                 style = bodyStyle,
                 color = renderedTextColor.copy(alpha = 0.86f),
@@ -95,7 +103,7 @@ internal fun DayCourseCardTextContent(
             )
         }
         if (!course.note.isNullOrBlank()) {
-            CourseCardText("备注：" + course.note, style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = coloredWeight)
+            CourseCardText(strings.getString(R.string.course_note_label, course.note), style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = coloredWeight)
         }
     }
 }
@@ -109,13 +117,14 @@ internal fun DayCourseCardContent(
     tabletFontScale: Float,
     config: ScheduleConfigEntity,
     muted: Boolean,
-    adjustmentLabel: String?
+    adjustmentLabel: String?,
+    modifier: Modifier = Modifier
 ) {
     val badgeInset = if (adjustmentLabel != null) {
         (courseBadgeContentInset(with(LocalDensity.current) { courseAdjustmentBadgeHeight() }, DayCourseCardCornerRadius) - 16.dp)
             .coerceAtLeast(0.dp)
     } else 0.dp
-    Box(Modifier.padding(bottom = badgeInset)) {
+    Box(modifier.padding(bottom = badgeInset)) {
         DayCourseCardTextContent(
             course = course, periods = periods, showTime = showTime, showWeeks = showWeeks,
             textColor = homeForegroundColor(config), tabletFontScale = tabletFontScale,
@@ -124,9 +133,9 @@ internal fun DayCourseCardContent(
     }
 }
 
-private fun courseHomeTimeDetail(course: CourseEntity, periods: List<PeriodEntity>): String =
+private fun android.content.res.Resources.courseHomeTimeDetail(course: CourseEntity, periods: List<PeriodEntity>): String =
     if (course.hasCustomTime()) {
         courseTimeLabel(course, periods)
     } else {
-        courseTimeLabel(course, periods) + " · 第 " + course.periods.joinToString(",") + " 节"
+        getString(R.string.course_time_period, courseTimeLabel(course, periods), course.periods.joinToString(","))
     }

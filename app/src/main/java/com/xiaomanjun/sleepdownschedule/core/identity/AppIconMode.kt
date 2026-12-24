@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.core.identity
 
+import com.xiaomanjun.sleepdownschedule.R
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -7,16 +8,16 @@ import android.content.res.Configuration
 import androidx.core.content.edit
 import com.xiaomanjun.sleepdownschedule.model.AppIconPreferencesSnapshot
 
-enum class AppIconMode(val label: String) {
-    LIGHT("浅色"),
-    DARK("深色"),
-    FOLLOW_DARK_MODE("跟随")
+enum class AppIconMode(@androidx.annotation.StringRes val labelRes: Int) {
+    LIGHT(R.string.option_light),
+    DARK(R.string.option_dark),
+    FOLLOW_DARK_MODE(R.string.option_follow)
 }
 
 /** 应用图标风格：简约（原默认）与看板娘。 */
-enum class AppIconStyle(val label: String) {
-    MINIMAL("简约"),
-    KANBAN("看板娘")
+enum class AppIconStyle(@androidx.annotation.StringRes val labelRes: Int) {
+    MINIMAL(R.string.option_minimal),
+    KANBAN(R.string.option_character)
 }
 
 internal enum class LauncherAlias(val classSuffix: String) {

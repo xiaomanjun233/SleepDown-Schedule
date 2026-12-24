@@ -18,7 +18,6 @@ internal data class AiImportSessionState(
     val progress: AiEduImportProgress? = null,
     val liveReasoning: AiImportLiveReasoning = AiImportLiveReasoning(),
     val previewDraft: ImportDraft? = null,
-    val historySelection: ImportDraft? = null,
     val finalImportRequest: AiEduFinalImportRequest? = null,
 ) {
     val phase: AiImportPhase? get() = progress?.phase
@@ -44,8 +43,6 @@ internal class AiImportSessionMachine {
     private val _liveReasoning = MutableStateFlow(AiImportLiveReasoning())
     val liveReasoning: StateFlow<AiImportLiveReasoning> = _liveReasoning.asStateFlow()
 
-    private val _historySelection = MutableStateFlow<ImportDraft?>(null)
-    val historySelection: StateFlow<ImportDraft?> = _historySelection.asStateFlow()
 
     private val _previewDraft = MutableStateFlow<ImportDraft?>(null)
     val previewDraft: StateFlow<ImportDraft?> = _previewDraft.asStateFlow()
@@ -56,9 +53,7 @@ internal class AiImportSessionMachine {
     private var reasoningGeneration = 0L
     private var checkpointGenerationClock = 0L
 
-    private var onConfirm: (() -> Unit)? = null
-    private var onSecondaryConfirm: (() -> Unit)? = null
-    private var onScreenMode: (() -> Unit)? = null
+    private var onConfirm: ((AiEduImportProgress) -> Unit)? = null
     private var onCancel: (() -> Unit)? = null
 
     fun beginReasoning(taskId: String): (String) -> Unit = withLockedState {
@@ -133,6 +128,7 @@ internal class AiImportSessionMachine {
 
     fun update(progress: AiEduImportProgress?) = withLockedState {
         val current = _progress.value
+        if (progress?.awaitingConfirmation == true && progress.taskId != current?.taskId) return@withLockedState
         if (progress != null && current != null &&
             current.phase == AiImportPhase.RUNNING &&
             current.taskId.isNotBlank() &&
@@ -214,13 +210,13 @@ internal class AiImportSessionMachine {
     /** Explicitly starts a new confirmation session and binds its one-shot actions atomically. */
     fun beginConfirmation(
         progress: AiEduImportProgress,
-        onConfirm: (() -> Unit)? = null,
-        onSecondaryConfirm: (() -> Unit)? = null,
-        onScreenMode: (() -> Unit)? = null,
+        onConfirm: (AiEduImportProgress) -> Unit,
         onCancel: (() -> Unit)? = null,
-    ) = withLockedState {
+    ): String = withLockedState {
+        val id = java.util.UUID.randomUUID().toString()
         clearActionsLocked()
         val incoming = progress.copy(
+            taskId = id,
             awaitingConfirmation = true,
             finished = false,
             error = null,
@@ -229,32 +225,29 @@ internal class AiImportSessionMachine {
             checkpointSelectionLocked = false,
             checkpointNotice = null,
             checkpointRevision = 0,
-            checkpointLineageId = progress.checkpointLineageId.ifBlank { progress.taskId },
+            checkpointLineageId = id,
             checkpointGeneration = 0,
         )
         publishProgressLocked(incoming)
         this.onConfirm = onConfirm
-        this.onSecondaryConfirm = onSecondaryConfirm
-        this.onScreenMode = onScreenMode
         this.onCancel = onCancel
+        id
     }
 
     /**
      * Atomically verifies confirmation ownership, updates the prompt, consumes the one-shot confirm
      * callback, and invokes it outside the state lock so replaying a stale UI snapshot is a no-op.
      */
-    fun confirmWithPrompt(expectedTaskId: String, prompt: String): Boolean {
-        val action = withLockedState {
-            val current = _progress.value
-            if (current == null || !current.awaitingConfirmation || current.taskId != expectedTaskId) {
-                return@withLockedState null
-            }
+    fun confirmWithPrompt(expectedTaskId: String, prompt: String? = null): Boolean {
+        val (action, snapshot) = withLockedState {
+            val current = pendingConfirmation(expectedTaskId) ?: return@withLockedState null
             val callback = onConfirm ?: return@withLockedState null
             clearActionsLocked()
-            publishProgressLocked(current.copy(userPrompt = prompt))
-            callback
+            val confirmed = current.copy(userPrompt = prompt ?: current.userPrompt)
+            publishProgressLocked(confirmed)
+            callback to confirmed
         } ?: return false
-        action.invoke()
+        action(snapshot)
         return true
     }
 
@@ -494,20 +487,6 @@ internal class AiImportSessionMachine {
             }
         }
 
-    fun setActions(
-        onConfirm: (() -> Unit)? = null,
-        onSecondaryConfirm: (() -> Unit)? = null,
-        onScreenMode: (() -> Unit)? = null,
-        onCancel: (() -> Unit)? = null
-    ) {
-        synchronized(lock) {
-            this.onConfirm = onConfirm
-            this.onSecondaryConfirm = onSecondaryConfirm
-            this.onScreenMode = onScreenMode
-            this.onCancel = onCancel
-        }
-    }
-
     /** Publish a task update and its validated preview together, rejecting stopped/stale attempts. */
     fun updateActiveTask(
         taskId: String,
@@ -525,61 +504,35 @@ internal class AiImportSessionMachine {
         _progress.value
     }
 
-    fun clearActions() {
-        synchronized(lock) {
-            clearActionsLocked()
-        }
+    private fun pendingConfirmation(id: String) = _progress.value?.takeIf {
+        id.isNotBlank() && it.taskId == id && it.awaitingConfirmation && onConfirm != null
     }
 
-    fun confirm() = consumeAction { onConfirm }
-
-    fun secondaryConfirm() = consumeAction { onSecondaryConfirm }
-
-    fun useScreenMode() = consumeAction { onScreenMode }
-
-    fun cancel() {
+    fun cancel(expectedTaskId: String): Boolean {
         val action = withLockedState {
+            val current = pendingConfirmation(expectedTaskId) ?: return false
             val callback = onCancel
             clearActionsLocked()
-            _progress.value?.takeIf { it.awaitingConfirmation }?.let { current ->
-                _previewDraft.value = null
-                publishProgressLocked(current.copy(awaitingConfirmation = false, finished = true, returnToBrowser = true))
-            }
+            _previewDraft.value = null
+            publishProgressLocked(current.copy(awaitingConfirmation = false, finished = true, returnToBrowser = true))
             callback
         }
         action?.invoke()
-    }
-
-    fun selectHistoryDraft(draft: ImportDraft) = withLockedState {
-        _historySelection.value = draft
-    }
-
-    fun consumeHistoryDraft() = withLockedState {
-        _historySelection.value = null
-    }
-
-    fun setPreviewDraft(draft: ImportDraft?) = withLockedState {
-        val current = _progress.value
-        if (current?.selectedCheckpointId != null) {
-            restoreSelectedPreviewLocked()
-        } else {
-            _previewDraft.value = draft?.let {
-                runCatching { ScheduleImportParser.validateEditedDraft(it) }.getOrNull()
-            }
-        }
+        return true
     }
 
     fun requestFinalImport(
         draft: ImportDraft,
         createNewSchedule: Boolean,
         expectedScheduleId: Int,
-        liveTaskId: String? = null
+        liveTaskId: String? = null,
+        sourceProgress: AiEduImportProgress? = null
     ) {
         val verified = liveTaskId?.let { taskId ->
             EduVerifiedScripts.current.value?.takeIf { it.proposal.taskId == taskId && it.matchesDraft(draft) }
         }
         withLockedState {
-            _finalImportRequest.value = AiEduFinalImportRequest(draft, createNewSchedule, expectedScheduleId, verified)
+            _finalImportRequest.value = AiEduFinalImportRequest(draft, createNewSchedule, expectedScheduleId, verified, sourceProgress)
         }
     }
 
@@ -605,17 +558,8 @@ internal class AiImportSessionMachine {
             current.phase == AiImportPhase.COMPLETED
     }
 
-    private fun consumeAction(selector: () -> (() -> Unit)?) {
-        val action = synchronized(lock) {
-            selector().also { clearActionsLocked() }
-        }
-        action?.invoke()
-    }
-
     private fun clearActionsLocked() {
         onConfirm = null
-        onSecondaryConfirm = null
-        onScreenMode = null
         onCancel = null
     }
 
@@ -629,7 +573,7 @@ internal class AiImportSessionMachine {
         if (next?.awaitingConfirmation == true && !next.requestSent && next.checkpoints.isEmpty()) {
             _previewDraft.value = null
         }
-        if (next == null || (next.finished && !next.awaitingConfirmation)) clearActionsLocked()
+        if (next?.awaitingConfirmation != true) clearActionsLocked()
     }
 
     private fun restoreSelectedPreviewLocked() {
@@ -644,7 +588,6 @@ internal class AiImportSessionMachine {
             progress = _progress.value,
             liveReasoning = _liveReasoning.value,
             previewDraft = _previewDraft.value,
-            historySelection = _historySelection.value,
             finalImportRequest = _finalImportRequest.value,
         )
     }

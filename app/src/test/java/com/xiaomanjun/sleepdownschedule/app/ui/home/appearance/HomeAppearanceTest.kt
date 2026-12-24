@@ -6,16 +6,15 @@ import org.junit.Test
 
 class HomeAppearanceTest {
     @Test
-    fun brightnessDragKeepsPreviousIconColorBetweenThresholds() {
-        assertTrue(homeStatusBarIconPolarity(0.46f, darkIcons = true, darkTheme = true))
-        assertFalse(homeStatusBarIconPolarity(0.459f, darkIcons = true, darkTheme = false))
-        assertFalse(homeStatusBarIconPolarity(0.559f, darkIcons = false, darkTheme = false))
-        assertTrue(homeStatusBarIconPolarity(0.56f, darkIcons = false, darkTheme = true))
+    fun homeStatusBarFollowsPageInversionColor() {
+        assertTrue(resolveHomeStatusBarDarkIcons(isHome = true, assistantVisible = false, pageDarkIcons = true, darkTheme = true))
+        assertFalse(resolveHomeStatusBarDarkIcons(isHome = true, assistantVisible = false, pageDarkIcons = false, darkTheme = false))
     }
 
     @Test
-    fun missingSampleUsesThemeRegardlessOfLastWallpaper() {
-        assertFalse(homeStatusBarIconPolarity(null, darkIcons = true, darkTheme = true))
-        assertTrue(homeStatusBarIconPolarity(null, darkIcons = false, darkTheme = false))
+    fun assistantAndSecondaryScreensOverridePageInversion() {
+        assertFalse(resolveHomeStatusBarDarkIcons(isHome = true, assistantVisible = true, pageDarkIcons = true, darkTheme = false))
+        assertFalse(resolveHomeStatusBarDarkIcons(isHome = false, assistantVisible = false, pageDarkIcons = true, darkTheme = true))
+        assertTrue(resolveHomeStatusBarDarkIcons(isHome = false, assistantVisible = false, pageDarkIcons = false, darkTheme = false))
     }
 }

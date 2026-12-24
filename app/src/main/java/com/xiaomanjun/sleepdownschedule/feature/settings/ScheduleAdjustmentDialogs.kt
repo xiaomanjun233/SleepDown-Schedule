@@ -15,7 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.xiaomanjun.sleepdownschedule.R
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
@@ -47,26 +50,26 @@ private enum class AdjustmentPickerPage { Details, TargetDate, SourceDate }
 internal fun HolidayYearDialog(
     show: Boolean,
     initialYear: Int,
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onFetch: (Int) -> Unit,
 ) {
     var year by remember { mutableIntStateOf(initialYear) }
+    val resources = LocalContext.current.resources
     SleepDownPickerDialog(
         show = show,
-        title = "获取节假日与调休",
-        message = "选择要获取的年份。",
+        title = stringResource(R.string.adjustments_fetch),
+        message = stringResource(R.string.adjustments_year_dialog_message),
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
         config = config,
         actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismiss),
-            LiquidAlertAction("获取", LiquidAlertActionStyle.Primary) { onFetch(year) },
+            LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel, onClick = onDismiss),
+            LiquidAlertAction(stringResource(R.string.adjustments_fetch_action), LiquidAlertActionStyle.Primary) { onFetch(year) },
         ),
     ) {
-        PeriodQuickSingleWheel(year, { year = it }, 2000..2100, { "${it} 年" })
+        PeriodQuickSingleWheel(year, { year = it }, 2000..2100, { resources.getString(R.string.adjustments_year_wheel, it) })
     }
 }
 
@@ -98,11 +101,13 @@ internal fun AdjustmentEditorDialog(
     val form = page == AdjustmentPickerPage.Details
     SleepDownPickerDialog(
         show = show,
-        title = when (page) {
-            AdjustmentPickerPage.Details -> if (draft.originalDate == null) "新增调休日" else "编辑调休安排"
-            AdjustmentPickerPage.TargetDate -> "调休日期"
-            AdjustmentPickerPage.SourceDate -> "原课程日期"
-        },
+        title = stringResource(
+            when (page) {
+                AdjustmentPickerPage.Details -> if (draft.originalDate == null) R.string.adjustments_add else R.string.adjustments_edit_title
+                AdjustmentPickerPage.TargetDate -> R.string.adjustments_target_date
+                AdjustmentPickerPage.SourceDate -> R.string.adjustments_source_date
+            }
+        ),
         onDismissRequest = { if (!saving) { if (form) onCancel() else backToForm() } },
         onDismissFinished = onDismissFinished,
         config = config,
@@ -111,10 +116,10 @@ internal fun AdjustmentEditorDialog(
         scrollableContent = true,
         smoothContentResize = true,
         actions = listOf(
-            LiquidAlertAction(if (form) "取消" else "返回", LiquidAlertActionStyle.Cancel, enabled = !saving) {
+            LiquidAlertAction(stringResource(if (form) R.string.ui_cancel else R.string.ui_back), LiquidAlertActionStyle.Cancel, enabled = !saving) {
                 if (form) onCancel() else backToForm()
             },
-            LiquidAlertAction(if (form) "确定" else "选用日期", LiquidAlertActionStyle.Primary, enabled = !saving) {
+            LiquidAlertAction(stringResource(if (form) R.string.ui_confirm else R.string.adjustments_use_date), LiquidAlertActionStyle.Primary, enabled = !saving) {
                 if (form) onSave() else {
                     val date = selectedDate.toString()
                     onDraftChange(if (page == AdjustmentPickerPage.TargetDate) draft.copy(date = date)
@@ -129,7 +134,10 @@ internal fun AdjustmentEditorDialog(
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         LiquidOptionTabs(
                             selectedIndex = if (draft.rest) 0 else 1,
-                            labels = listOf("停课", "补课"),
+                            labels = listOf(
+                                stringResource(R.string.adjustments_type_rest),
+                                stringResource(R.string.adjustments_type_makeup)
+                            ),
                             backdrop = backdrop,
                             config = config,
                             width = maxWidth,
@@ -138,20 +146,24 @@ internal fun AdjustmentEditorDialog(
                         )
                     }
                     SettingsGroup(backdrop = null, config = config, topSpacing = 0.dp) {
-                        SettingsPickerValueRow("调休日期", adjustmentDateLabel(targetDate),
+                        SettingsPickerValueRow(stringResource(R.string.adjustments_target_date), adjustmentDateLabel(targetDate),
                             onClick = { openDate(AdjustmentPickerPage.TargetDate) }, enabled = !saving)
                         if (draft.rest) {
-                            SettingsToggleRow("全天占位", "无课也显示全天假期卡",
+                            SettingsToggleRow(
+                                stringResource(R.string.adjustments_all_day_placeholder),
+                                stringResource(R.string.adjustments_all_day_placeholder_summary),
                                 draft.allDayPlaceholder, backdrop, enabled = !saving) {
                                 onDraftChange(draft.copy(allDayPlaceholder = it))
                             }
                         } else {
                             val source = parseScheduleDate(draft.source)
-                            SettingsPickerValueRow("原课程日期", source?.let(::adjustmentDateLabel) ?: "请选择",
+                            SettingsPickerValueRow(
+                                stringResource(R.string.adjustments_source_date),
+                                source?.let(::adjustmentDateLabel) ?: stringResource(R.string.adjustments_please_select),
                                 onClick = { openDate(AdjustmentPickerPage.SourceDate) }, enabled = !saving)
                             if (source != null) {
                                 SettingsDivider()
-                                SettingsInfoRow("补课预览", coursePreview(draft.source))
+                                SettingsInfoRow(stringResource(R.string.adjustments_makeup_preview), coursePreview(draft.source))
                             }
                         }
                     }

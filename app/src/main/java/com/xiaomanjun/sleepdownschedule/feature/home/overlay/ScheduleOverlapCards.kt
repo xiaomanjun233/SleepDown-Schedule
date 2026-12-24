@@ -38,12 +38,8 @@ import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassLensAmount
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassLensHeight
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeLabel
@@ -51,6 +47,8 @@ import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadg
 import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnchor
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeCourseTextColor
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
@@ -60,11 +58,10 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 internal fun CourseOverlapBadge(
     count: Int,
     cardCorner: Dp,
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     modifier: Modifier = Modifier
 ) {
-    val label = "${count}门"
+    val label = stringResource(R.string.home_overlap_badge, count)
     val outerCorner = cardCorner.coerceAtLeast(0.dp)
     val innerCorner = if (cardCorner <= 4.dp) cardCorner else 5.dp
     val shape = remember(outerCorner, innerCorner) {
@@ -136,6 +133,7 @@ internal fun OverlapCloseButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val closeDescription = stringResource(R.string.home_overlap_close_desc)
     val lightGlass = LocalAdaptiveGlass.current.lightGlass
     val native = LocalNativeMaterialSurfaceRenderer.current
     val contentTint = if (lightGlass) Color.Black.copy(alpha = 0.85f) else Color.White
@@ -151,7 +149,7 @@ internal fun OverlapCloseButton(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "关闭重叠课程预览",
+                    contentDescription = closeDescription,
                     tint = contentTint,
                     modifier = Modifier.size(20.dp)
                 )
@@ -160,28 +158,25 @@ internal fun OverlapCloseButton(
     ) {
         return
     }
-    val baseSurfaceColor = if (lightGlass) HomeLightGlassSurfaceColor else Color(0xFF121212)
-    val buttonSurfaceColor = baseSurfaceColor.copy(alpha = homeChromeGlassSurfaceAlpha(lightGlass))
     if (backdrop != null) {
         LiquidButton(
             onClick = onClick,
             backdrop = backdrop,
             modifier = modifier,
             height = 40.dp,
-            surfaceColor = buttonSurfaceColor,
+            surfaceColor = LiquidChrome.fill(lightGlass),
             contentPadding = PaddingValues(0.dp),
-            blurRadius = homeChromeBlur(HomeHeaderGlassBlur, config),
-            lensHeight = HomeHeaderGlassLensHeight,
-            lensAmount = HomeHeaderGlassLensAmount,
+            blurRadius = homeChromeBlur(LiquidChrome.blur, config),
+            lensHeight = LiquidChrome.lensHeight,
+            lensAmount = LiquidChrome.lensAmount,
             chromaticAberration = false,
             shadowEnabled = lightGlass,
-            shadowStyle = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LightTopBarButtonShadow,
-            pressExpansion = 3.dp
+            shadowStyle = LiquidChrome.buttonShadow
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "关闭重叠课程预览",
+                    contentDescription = closeDescription,
                     tint = LocalAdaptiveGlass.current.contentColor,
                     modifier = Modifier.size(20.dp)
                 )
@@ -197,7 +192,7 @@ internal fun OverlapCloseButton(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "关闭重叠课程预览",
+                    contentDescription = closeDescription,
                     tint = contentTint,
                     modifier = Modifier.size(20.dp)
                 )
@@ -234,7 +229,6 @@ internal fun ExpandedOverlapCard(
             entry = entry,
             periods = periods,
             config = config,
-            backdrop = cardBackdrop,
             cardWidth = cardWidth,
             cardHeight = cardHeight,
             cardCorner = cornerRadius
@@ -247,7 +241,6 @@ internal fun ExpandedOverlapCardBody(
     entry: ScheduleOverlapEntry,
     periods: List<PeriodEntity>,
     config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
     cardWidth: Dp,
     cardHeight: Dp,
     cardCorner: Dp,
@@ -325,7 +318,6 @@ internal fun ExpandedOverlapCardBody(
         entry.adjustmentLabel?.let { label ->
             CourseAdjustmentBadge(
                 label = label,
-                backdrop = backdrop,
                 config = config,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

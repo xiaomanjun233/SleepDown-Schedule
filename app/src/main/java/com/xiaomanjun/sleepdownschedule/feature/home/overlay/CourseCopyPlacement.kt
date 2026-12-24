@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
 
+import android.content.res.Resources
 import androidx.compose.animation.core.Animatable
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
@@ -107,8 +109,14 @@ internal fun courseCopyBounds(
 internal class CourseCopyController(
     private val scope: CoroutineScope,
     private val validate: (CourseEntity) -> String?,
+    private val resources: Resources? = null,
     private val save: (CourseEntity, (Boolean) -> Unit) -> Unit
 ) {
+    private val tapTargetMessage get() = resources?.getString(R.string.home_copy_tap_target) ?: "点击目标位置复制课程"
+    private val tapAgainMessage get() = resources?.getString(R.string.home_copy_tap_again) ?: "再点一次，确认复制"
+    private val savingMessage get() = resources?.getString(R.string.home_copy_saving) ?: "正在复制课程"
+    private val failedRetryMessage get() = resources?.getString(R.string.home_copy_failed_retry) ?: "复制失败，请再点一次"
+
     var source by mutableStateOf<CourseShortcutRequest?>(null)
         private set
     var draft by mutableStateOf<CourseEntity?>(null)
@@ -117,7 +125,7 @@ internal class CourseCopyController(
         private set
     var phase by mutableStateOf(CourseCopyPhase.Idle)
         private set
-    var message by mutableStateOf("点击目标位置复制课程")
+    var message by mutableStateOf(tapTargetMessage)
         private set
     var landed by mutableStateOf(false)
         private set
@@ -153,13 +161,13 @@ internal class CourseCopyController(
         measuredTarget = false
         rippleCenter = null
         sourceBounds.clear()
-        message = "点击目标位置复制课程"
+        message = tapTargetMessage
     }
 
     fun clearSelection() {
         if (phase != CourseCopyPhase.Selecting) return
         target = null
-        message = "点击目标位置复制课程"
+        message = tapTargetMessage
     }
 
     fun reject(reason: String): CourseCopyTap {
@@ -173,17 +181,17 @@ internal class CourseCopyController(
         val previous = target
         target = value
         if (previous?.course != value.course || previous.week != value.week) {
-            message = "再点一次，确认复制"
+            message = tapAgainMessage
             return CourseCopyTap.Selected
         }
         phase = CourseCopyPhase.Saving
-        message = "正在复制课程"
+        message = savingMessage
         val token = session
         save(value.course) { success ->
             if (token == session) {
                 if (success) fly(value, token) else {
                     phase = CourseCopyPhase.Selecting
-                    message = "复制失败，请再点一次"
+                    message = failedRetryMessage
                 }
             }
         }

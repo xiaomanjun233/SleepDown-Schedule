@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -31,7 +33,7 @@ internal fun SettingsNumberPicker(value: Int, onValueChange: (Int) -> Unit,
     if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
         Box(modifier.fillMaxWidth().padding(vertical = CouiPickerDefaults.padding), contentAlignment = Alignment.Center) {
         WheelPicker(modifier = Modifier.width(120.dp).height(CouiPickerDefaults.height), value = value.coerceIn(range),
-            onValueChange = onValueChange, valueRange = range, label = "选择${label(value)}", formatter = label,
+            onValueChange = onValueChange, valueRange = range, label = stringResource(R.string.ui_select_value, label(value)), formatter = label,
             dark = MaterialTheme.colorScheme.background.luminance() < .5f,
             enabled = enabled, wrap = wrapAround, verticalFading = true)
         }

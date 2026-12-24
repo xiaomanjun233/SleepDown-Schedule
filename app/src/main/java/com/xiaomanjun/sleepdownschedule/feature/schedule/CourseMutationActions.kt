@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule
 
+import android.content.res.Resources
 import android.util.Log
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
@@ -14,7 +16,11 @@ internal class CourseMutationActions(
     private val scope: CoroutineScope,
     private val requestRefresh: () -> Unit,
     private val onMessage: (String) -> Unit,
+    private val resources: Resources? = null,
 ) {
+    private fun updatedLabel() = resources?.getString(R.string.schedule_course_updated) ?: "课程已更新"
+    private fun deletedLabel() = resources?.getString(R.string.schedule_course_deleted) ?: "课程已删除"
+    private fun opFailedLabel() = resources?.getString(R.string.schedule_course_op_failed) ?: "课程操作失败，请重试"
     fun addCourse(course: CourseEntity) = launchMutation {
         repository.addCourse(course)
     }
@@ -42,7 +48,7 @@ internal class CourseMutationActions(
         destinationWeek: Int?,
         onFinished: (Boolean) -> Unit,
     ) = launchMutation(
-        successMessage = if (sourceWeek == null) "课程已更新" else null,
+        successMessage = if (sourceWeek == null) updatedLabel() else null,
         onSuccess = { onFinished(true) },
         onFailure = { onFinished(false) },
     ) {
@@ -62,7 +68,7 @@ internal class CourseMutationActions(
         originals: List<CourseEntity>,
         replacements: List<CourseEntity>,
         onSuccess: () -> Unit,
-    ) = launchMutation("课程已更新", onSuccess) {
+    ) = launchMutation(updatedLabel(), onSuccess) {
         repository.replaceCourseGroup(originals, replacements)
     }
 
@@ -71,7 +77,7 @@ internal class CourseMutationActions(
         replacements: List<CourseEntity>,
         onFinished: (Boolean) -> Unit,
     ) = launchMutation(
-        successMessage = if (replacements.isEmpty()) "课程已删除" else "课程已更新",
+        successMessage = if (replacements.isEmpty()) deletedLabel() else updatedLabel(),
         onSuccess = { onFinished(true) },
         onFailure = { onFinished(false) },
     ) {
@@ -97,21 +103,21 @@ internal class CourseMutationActions(
         }
 
     fun updateRelatedCourses(original: CourseEntity, edited: CourseEntity) =
-        launchMutation("课程已更新") {
+        launchMutation(updatedLabel()) {
             repository.updateRelatedCourses(original, edited)
         }
 
-    fun deleteCourse(course: CourseEntity) = launchMutation("课程已删除") {
+    fun deleteCourse(course: CourseEntity) = launchMutation(deletedLabel()) {
         repository.deleteCourse(course)
     }
 
     fun deleteCourses(courses: List<CourseEntity>, onFailure: (() -> Unit)? = null) =
-        launchMutation("课程已删除", onFailure = onFailure) {
+        launchMutation(deletedLabel(), onFailure = onFailure) {
             repository.deleteCourses(courses)
         }
 
     fun deleteCoursesAndThen(courses: List<CourseEntity>, onSuccess: () -> Unit) =
-        launchMutation("课程已删除", onSuccess) {
+        launchMutation(deletedLabel(), onSuccess) {
             repository.deleteCourses(courses)
         }
 
@@ -124,12 +130,12 @@ internal class CourseMutationActions(
         courses: List<CourseEntity>,
         targetWeek: Int,
         onFailure: (() -> Unit)? = null,
-    ) = launchMutation("课程已删除", onFailure = onFailure) {
+    ) = launchMutation(deletedLabel(), onFailure = onFailure) {
         repository.deleteCoursesSingleWeek(courses, targetWeek)
     }
 
     fun deleteCourseSingleWeek(course: CourseEntity, targetWeek: Int) =
-        launchMutation("课程已删除") {
+        launchMutation(deletedLabel()) {
             repository.deleteCourseSingleWeek(course, targetWeek)
         }
 
@@ -148,7 +154,7 @@ internal class CourseMutationActions(
             throw cancelled
         } catch (error: Throwable) {
             Log.w("CourseMutationActions", "Course mutation rejected", error)
-            onMessage(error.message ?: "课程操作失败，请重试")
+            onMessage(error.message ?: opFailedLabel())
             onFailure?.invoke()
         }
     }

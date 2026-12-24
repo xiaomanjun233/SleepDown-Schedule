@@ -33,6 +33,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -147,13 +149,11 @@ internal fun WallpaperPaletteSampler(
     }
 
     Text(
-        text = if (mode == CourseCardColorMode.COLORFUL) {
-            "拖动圆点，为彩色组合提取四个颜色"
-        } else if (mode == CourseCardColorMode.GRADIENT) {
-            "拖动圆点，提取渐变色系的基准色"
-        } else {
-            "拖动圆点，提取课程卡片颜色"
-        },
+        text = stringResource(
+            if (mode == CourseCardColorMode.COLORFUL) R.string.personalize_sample_colorful_hint
+            else if (mode == CourseCardColorMode.GRADIENT) R.string.personalize_sample_gradient_hint
+            else R.string.personalize_sample_solid_hint
+        ),
         color = foreground.copy(alpha = 0.70f),
         style = MaterialTheme.typography.bodySmall,
         textAlign = TextAlign.Center,
@@ -187,7 +187,7 @@ internal fun WallpaperPaletteSampler(
                     orientation = WallpaperPreviewOrientation.Portrait
                 )
             } ?: Text(
-                text = "当前没有可取色的壁纸",
+                text = stringResource(R.string.personalize_sample_no_wallpaper),
                 color = foreground,
                 modifier = Modifier.align(Alignment.Center)
             )

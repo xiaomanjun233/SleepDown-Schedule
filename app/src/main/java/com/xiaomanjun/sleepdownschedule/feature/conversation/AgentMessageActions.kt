@@ -5,15 +5,14 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -37,7 +35,7 @@ internal fun copyAgentText(context: Context, text: String) {
     if (clean.isEmpty()) return
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText("SleepDown Agent", clean))
-    Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, R.string.ai_copied, Toast.LENGTH_SHORT).show()
 }
 
 /**
@@ -49,10 +47,7 @@ internal fun AgentMessageActionBar(
     copyText: String,
     tint: Color,
     modifier: Modifier = Modifier,
-    alignEnd: Boolean = false,
     onRecall: (() -> Unit)? = null,
-    copyDescription: String = "复制",
-    recallDescription: String = "撤回重发",
 ) {
     val canCopy = copyText.isNotBlank()
     if (!canCopy && onRecall == null) return
@@ -65,50 +60,39 @@ internal fun AgentMessageActionBar(
             copied = false
         }
     }
-    val iconTint = tint.copy(alpha = 0.56f)
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp, if (alignEnd) Alignment.End else Alignment.Start),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (canCopy) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = copyDescription) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        copyAgentText(context, copyText)
-                        copied = true
-                    },
-                contentAlignment = Alignment.Center,
+            MessageAction(
+                icon = if (copied) R.drawable.ic_agent_done else R.drawable.ic_agent_copy,
+                description = stringResource(R.string.ai_copy), tint = tint
             ) {
-                Icon(
-                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                    contentDescription = copyDescription,
-                    tint = iconTint,
-                    modifier = Modifier.size(16.dp),
-                )
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                copyAgentText(context, copyText)
+                copied = true
             }
         }
         if (onRecall != null) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = recallDescription) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onRecall()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = recallDescription,
-                    tint = iconTint,
-                    modifier = Modifier.size(17.dp),
-                )
+            MessageAction(R.drawable.ic_agent_recall, stringResource(R.string.ai_recall), tint) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onRecall()
             }
         }
+    }
+}
+
+@Composable
+private fun MessageAction(icon: Int, description: String, tint: Color, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = Modifier.size(width = 28.dp, height = 26.dp)
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(icon), contentDescription = description,
+            tint = tint.copy(alpha = if (pressed) 0.36f else 0.62f),
+            modifier = Modifier.size(14.dp),
+        )
     }
 }

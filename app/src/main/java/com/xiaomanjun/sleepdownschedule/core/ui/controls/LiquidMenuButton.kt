@@ -3,13 +3,10 @@ package com.xiaomanjun.sleepdownschedule.core.ui.controls
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color as ComposeColor
@@ -40,15 +37,11 @@ fun LiquidMenuButton(
             backdrop = backdrop,
             modifier = modifier,
             height = 40.dp,
-            surfaceColor = surfaceColor,
+            surfaceColor = if (destructive || surfaceColorOverride != null) surfaceColor else ComposeColor.Unspecified,
             nativeLightBackdrop = lightBackdrop,
             nativeLightShadow = lightShadow,
             surfaceSheen = surfaceSheen,
             contentPadding = PaddingValues(horizontal = 14.dp),
-            blurRadius = 8.dp,
-            lensHeight = 24.dp,
-            lensAmount = 28.dp,
-            chromaticAberration = false
         ) {
             Text(label, color = textColor, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
         }

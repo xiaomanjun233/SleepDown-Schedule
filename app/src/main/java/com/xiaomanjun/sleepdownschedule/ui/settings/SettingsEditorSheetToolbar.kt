@@ -21,6 +21,8 @@ import com.itos.coui.theme.LocalCouiContentColor
 import com.itos.coui.theme.LocalCouiTextStyle
 import com.itos.coui.topappbar.TopAppBarButton
 import com.kyant.backdrop.Backdrop
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
 
@@ -34,7 +36,7 @@ internal fun SettingsEditorSheetToolbar(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     actionEnabled: Boolean = true,
-    cancelLabel: String = "取消",
+    cancelLabel: String = stringResource(R.string.ui_cancel),
 ) {
     val hasAction = !actionLabel.isNullOrBlank() && onAction != null
     if (Build.VERSION.SDK_INT >= 34) {

@@ -17,7 +17,7 @@ private object CouiHomeControls : HomeMaterialControls {
     @Composable
     override fun IconButton(iconRes: Int, contentDescription: String, dark: Boolean,
         interactive: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit,
-        toolbarNavigation: Boolean, enabled: Boolean): Boolean {
+        enabled: Boolean): Boolean {
         if (!LocalCouiHomeTopBarActive.current) return false
         CouiHomeIconButton(iconRes, contentDescription, dark, interactive, selected, modifier, onClick, enabled)
         return true

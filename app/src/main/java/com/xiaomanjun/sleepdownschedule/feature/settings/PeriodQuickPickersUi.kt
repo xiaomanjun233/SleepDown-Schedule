@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,12 +31,14 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions
 internal fun PeriodPickerActions(
     backdrop: Backdrop?, config: ScheduleConfigEntity,
     onCancel: () -> Unit, onConfirm: () -> Unit,
-    cancelText: String = "取消", confirmText: String = "确定"
+    cancelText: String? = null, confirmText: String? = null
 ) {
+    val resolvedCancelText = cancelText ?: stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cancel)
+    val resolvedConfirmText = confirmText ?: stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_confirm)
     LiquidAlertActions(
         actions = listOf(
-            LiquidAlertAction(cancelText, LiquidAlertActionStyle.Cancel, onClick = onCancel),
-            LiquidAlertAction(confirmText, LiquidAlertActionStyle.Primary, onClick = onConfirm)
+            LiquidAlertAction(resolvedCancelText, LiquidAlertActionStyle.Cancel, onClick = onCancel),
+            LiquidAlertAction(resolvedConfirmText, LiquidAlertActionStyle.Primary, onClick = onConfirm)
         ),
         backdrop = backdrop,
         config = config
@@ -95,7 +99,7 @@ private fun PeriodWheelColumns(
     Column {
         Row(Modifier.fillMaxWidth()) {
             parts.forEach { part ->
-                Text(part.timelineLabel(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                Text(stringResource(part.timelineLabelRes()), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                     color = LocalContentColor.current.copy(alpha = 0.66f), textAlign = TextAlign.Center)
             }
         }
@@ -113,13 +117,14 @@ internal fun PeriodQuickCountContent(
 ) {
     val total = parts.sumOf { counts.getValue(it) }
     val foreground = LocalContentColor.current
+    val resources = LocalContext.current.resources
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("总节次", Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium,
+        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_total_periods, total), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium,
             color = foreground.copy(alpha = 0.66f), textAlign = TextAlign.Center)
         PeriodQuickSingleWheel(total, { onChange(allocateQuickPickerCounts(parts, counts, it)) },
-            parts.size..maxOf(40, total), { "${it}节" })
+            parts.size..maxOf(40, total), { resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_number, it) })
         if (parts.size > 1) {
-            Text("时段分配", Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium,
+            Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_period_counts), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium,
                 color = foreground.copy(alpha = 0.66f), textAlign = TextAlign.Center)
             PeriodWheelColumns(parts) { part ->
                 val value = counts.getValue(part)
@@ -129,7 +134,7 @@ internal fun PeriodQuickCountContent(
                 PeriodQuickNumberPicker(value, { nextValue ->
                     val next = counts + (part to nextValue)
                     onChange(next + (parts.last() to (total - parts.dropLast(1).sumOf { next.getValue(it) })))
-                }, range, { "${it}节" }, Modifier.fillMaxWidth(), enabled = !last)
+                }, range, { resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_number, it) }, Modifier.fillMaxWidth(), enabled = !last)
             }
         }
     }
@@ -143,7 +148,7 @@ internal fun PeriodQuickStartsContent(
     val parts = PeriodDayPart.entries.filter { config.periodCount(it) > 0 }
     val spans = parts.associateWith { automaticPartSpanMinutes(config, draft, it) }
     if (spans.values.sum() > LastMinuteOfDay) {
-        Text("当前节数和时长已超出一天，请先减少节数或时长。", color = MaterialTheme.colorScheme.error)
+        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_day_overflow), color = MaterialTheme.colorScheme.error)
         return
     }
     val constrained = constrainAutomaticPartStarts(config, draft, starts)

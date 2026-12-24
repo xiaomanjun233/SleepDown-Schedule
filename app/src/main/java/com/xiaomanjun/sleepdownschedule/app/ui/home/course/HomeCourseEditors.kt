@@ -117,6 +117,7 @@ internal fun HomeCourseEditors(
                     onSave = onSave,
                     onDelete = onDelete,
                     motionState = editorSession.motion,
+                    pageSync = editorSession.pageSync,
                     onMovingCourseTap = { position -> editing.movingTap(position, displayWeek(), dayMode()) },
                     onRenderedCourseIdChange = {
                         editorSession.renderedCourseId = it

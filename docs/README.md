@@ -19,6 +19,11 @@
 
 ## 排查记录
 
+- [UI 细节与退役实现清理结果](reports/2026-12-19-ui-residue-repair.md)说明多课表入口收敛、任务归属与备份修复、图标替换和验证结果。
+- [UI 细节、业务耦合与退役代码排查](reports/2026-12-19-ui-residue-audit.md)逐项核对 Gemini 反馈，记录 9 组离线实验发现、三套多课表入口、退役实现和[Compose 参数复查表](reports/2026-12-19-ui-residue-inventory.md)。
+- [UI 解耦清单与底层问题记录](reports/2026-12-18-ui-decoupling.md)列出当前实施顺序、各批验收场景和暂缓处理的底层风险。
+- [Neon 重构后复核与下一步](reports/2026-12-18-post-neon-review.md)对照五条链路的实际变化，附 AI 导入确认串用的复现用例、快速设置保存风险和分批验收计划。
+- [重构评估与建议](reports/2026-12-17-refactor-assessment.md)对照正式版和上轮架构调整前后的文件、函数与依赖，附[91 个文件复查表](reports/2026-12-17-refactor-inventory.md)及重复片段位置。
 - [课表核对、Dock 和应用架构回归](reports/2026-12-17-review-flow.md)记录分周差异合并、默认全选、底栏阴影和独立 AI 模块的验证结果。
 - [AI 对话进度和教务导入重构](reports/2026-12-16-conversation.md)记录实际工具回合、进度展示、重复计算和页面切换保护。
 - [引导、导入和课表界面重构](reports/2026-12-16-ui-perf.md)记录动画重组、周组件冲突分组、截图对照及本地恢复点。

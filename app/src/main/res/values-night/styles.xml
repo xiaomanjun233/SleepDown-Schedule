@@ -9,6 +9,11 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
     </style>
 
+    <style name="AppTheme.Welcome" parent="@style/AppTheme">
+        <item name="android:windowBackground">#FFEDEEF3</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
     <style name="AppTheme.NativeDetail" parent="@style/AppTheme">
         <item name="android:windowIsTranslucent">false</item>
         <item name="android:windowBackground">#FF000000</item>

@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w1200dp-h840dp-land-mdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w1200dp-h840dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RetainedCoursePaneTest {
     @get:Rule val compose = createComposeRule()

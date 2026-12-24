@@ -1,11 +1,14 @@
 package com.xiaomanjun.sleepdownschedule.ui.designsystem
 
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlPickerStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlPickerStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
@@ -257,8 +260,9 @@ internal fun ControlPickerDialog(request: PickerDialogRequest, materialScene: Ba
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun ControlNameDialog(title: String, initialName: String, dark: Boolean, maxLength: Int?,
     onDismiss: () -> Unit, onConfirm: (String) -> Unit, onDraftChange: (String) -> Unit = {},
-    placeholder: String = "课表名称", message: String? = null, confirmLabel: String = "完成",
-    dismissLabel: String = "取消", requireNonBlank: Boolean = false, autoFocus: Boolean = true) {
+    placeholder: String = stringResource(R.string.ui_schedule_name_placeholder), message: String? = null,
+    confirmLabel: String = stringResource(R.string.ui_done),
+    dismissLabel: String = stringResource(R.string.ui_cancel), requireNonBlank: Boolean = false, autoFocus: Boolean = true) {
     val backdrop = rememberCouiWindowBackdrop()
     val editor = rememberTextFieldState(initialName)
     val draftChange = rememberUpdatedState(onDraftChange)
@@ -279,7 +283,8 @@ internal fun ControlNameDialog(title: String, initialName: String, dark: Boolean
     } } }
     val accent = MaterialTheme.colorScheme.primary.copy(alpha = 1f)
     InputDialog(state = editor, onDismissRequest = { lifetime.close(onDismiss) }, title = title,
-        dark = dark, accent = accent, placeholder = placeholder, message = message, clearContentDescription = "清空${placeholder}",
+        dark = dark, accent = accent, placeholder = placeholder, message = message,
+        clearContentDescription = stringResource(R.string.ui_clear_field, placeholder),
         confirmAction = CouiDialogAction(confirmLabel, {
             val name = editor.text.toString().trim()
             if (!requireNonBlank || name.isNotEmpty()) lifetime.close { onConfirm(name) }
@@ -290,4 +295,41 @@ internal fun ControlNameDialog(title: String, initialName: String, dark: Boolean
         backdrop = backdrop, visible = !lifetime.closed, inputTransformation = transformation, autoFocus = autoFocus,
         onDismissFinished = { lifetime.finished = true })
     return
+}
+
+/** Standard COUI single-line input dialog for editor fields. Visibility stays with the caller. */
+@Composable
+internal fun ControlInputDialog(
+    show: Boolean,
+    title: String,
+    initialValue: String,
+    dark: Boolean,
+    placeholder: String,
+    confirmLabel: String = stringResource(R.string.ui_done),
+    dismissLabel: String = stringResource(R.string.ui_cancel),
+    confirmEnabled: (String) -> Boolean = { true },
+    feedback: (String) -> String? = { null },
+    onDismiss: () -> Unit,
+    onDismissFinished: (() -> Unit)? = null,
+    onConfirm: (String) -> Unit,
+) {
+    val backdrop = rememberCouiWindowBackdrop()
+    val editor = remember(initialValue) { TextFieldState(initialValue) }
+    val text = editor.text.toString()
+    val enabled = confirmEnabled(text)
+    val feedbackText = feedback(text)
+    val accent = MaterialTheme.colorScheme.primary.copy(alpha = 1f)
+    InputDialog(state = editor, onDismissRequest = onDismiss, title = title, dark = dark, accent = accent,
+        placeholder = placeholder, counter = feedbackText, counterIsError = feedbackText != null,
+        clearContentDescription = stringResource(R.string.ui_clear_field, placeholder),
+        confirmAction = CouiDialogAction(confirmLabel, {
+            if (enabled) {
+                onConfirm(editor.text.toString())
+                onDismiss()
+            }
+        }, enabled = enabled, style = CouiDialogActionStyle.Primary, colors = CouiDialogDefaults.primaryActionColors(accent)),
+        dismissAction = CouiDialogAction(dismissLabel, onDismiss),
+        colors = CouiDialogDefaults.themeColors(dark), material = dialogMaterial(dark, backdrop),
+        backdrop = backdrop, visible = show, autoFocus = true,
+        onDismissFinished = onDismissFinished)
 }

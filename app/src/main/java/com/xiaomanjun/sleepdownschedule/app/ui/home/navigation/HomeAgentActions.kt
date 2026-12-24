@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.app.ui.home.navigation
 
 import android.content.Context
 import android.net.Uri
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.agentSettingsPage
 import com.xiaomanjun.sleepdownschedule.app.ui.openHomeSettingsDetail
@@ -18,6 +19,7 @@ internal fun homeAgentActions(
     viewModel: ScheduleViewModel,
     importRoute: HomeImportRoute,
     openScheduleAdjustments: (ScheduleConfigEntity) -> Unit,
+    openScheduleManager: () -> Unit,
     openPersonalization: () -> Unit
 ): AgentActionHandler = { plan, onResult ->
     plan.executeInOrder(onResult) { batch, done ->
@@ -37,6 +39,8 @@ internal fun homeAgentActions(
             AgentValidatedActionType.OPEN_SETTINGS -> viewModel.openAgentPage(done) { current ->
                 if (action.settingsPage == "SCHEDULE_ADJUSTMENTS") {
                     openScheduleAdjustments(current.config)
+                } else if (action.settingsPage == "SCHEDULE_MANAGER") {
+                    openScheduleManager()
                 } else if (action.settingsPage == "PERSONALIZATION") {
                     openPersonalization()
                 } else agentSettingsPage(action.settingsPage)?.let { page ->
@@ -51,7 +55,9 @@ internal fun homeAgentActions(
                         success = opened,
                         preview = null,
                         verified = opened,
-                        message = if (opened) "已打开导入页" else "暂时无法打开导入页"
+                        message = context.getString(
+                            if (opened) R.string.home_agent_import_opened else R.string.home_agent_import_open_failed
+                        )
                     )
                 )
             }
@@ -60,12 +66,12 @@ internal fun homeAgentActions(
             AgentValidatedActionType.ACTIVATE_SCHEDULE ->
                 action.scheduleId?.let { viewModel.activateScheduleFromAgent(it, done) }
                     ?: done(
-                        AgentPlanExecutionResult(false, null, false, "目标课表不存在，请重新读取课表列表")
+                        AgentPlanExecutionResult(false, null, false, context.getString(R.string.home_agent_target_schedule_missing))
                     )
             AgentValidatedActionType.DELETE_SCHEDULE ->
                 action.scheduleId?.let { viewModel.deleteScheduleFromAgent(it, done) }
                     ?: done(
-                        AgentPlanExecutionResult(false, null, false, "目标课表不存在，请重新读取课表列表")
+                        AgentPlanExecutionResult(false, null, false, context.getString(R.string.home_agent_target_schedule_missing))
                     )
         }
     }

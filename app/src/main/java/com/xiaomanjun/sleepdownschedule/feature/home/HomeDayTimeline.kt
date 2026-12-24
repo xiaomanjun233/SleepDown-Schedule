@@ -33,7 +33,7 @@ internal fun weekDayTimeline(state: AppState, date: LocalDate, now: LocalTime): 
     val teachingDate = teachingDateForSchedule(state.config, date)
     val week = teachingDate?.let {
         if (it != date) adjustedTeachingWeekForDate(state.config, it) else scheduleWeekForDateOrNull(state.config, it)
-    }.takeIf { scheduleWeekForDateOrNull(state.config, date) != null }
+    }
     val weekBaseline = week?.let {
         resolveWeekTimetable(state.config, state.periods, state.timetableCatalog, it, date).periods
     }?.takeIf { it.isNotEmpty() } ?: state.periods

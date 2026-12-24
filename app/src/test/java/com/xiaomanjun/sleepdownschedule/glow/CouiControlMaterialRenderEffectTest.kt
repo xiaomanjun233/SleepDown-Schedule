@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [31, 32, 35], application = Application::class, qualifiers = "w360dp-h800dp-320dpi")
+@Config(sdk = [31, 32, 35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-320dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CouiControlMaterialRenderEffectTest {
     @get:Rule val compose = createComposeRule()
@@ -90,6 +90,6 @@ class CouiControlMaterialRenderEffectTest {
             )
         }
         compose.mainClock.advanceTimeBy(4_000)
-        compose.onNodeWithContentDescription("继续").assertIsDisplayed()
+        compose.onNodeWithContentDescription("开始").assertIsDisplayed()
     }
 }

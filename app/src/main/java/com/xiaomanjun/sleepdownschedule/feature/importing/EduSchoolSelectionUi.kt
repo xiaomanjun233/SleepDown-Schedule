@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import android.content.res.Resources
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -34,11 +35,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
@@ -81,8 +84,8 @@ fun EduSchoolPickerScreen(
         runCatching { ShiguangWarehouse.loadVisibleAdapters(context) }
             .getOrDefault(emptyList())
     }
-    val effectiveBadge: (EduAdapter) -> String? = remember(adapterBadge) {
-        { adapter -> adapterBadge(adapter) ?: defaultEduAdapterBadge(adapter) }
+    val effectiveBadge: (EduAdapter) -> String? = remember(adapterBadge, context) {
+        { adapter -> adapterBadge(adapter) ?: defaultEduAdapterBadge(adapter, context.resources) }
     }
     var adapterChoices by remember { mutableStateOf<List<EduAdapter>?>(null) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -131,9 +134,9 @@ fun EduSchoolPickerScreen(
     }
 }
 
-internal fun defaultEduAdapterBadge(adapter: EduAdapter): String? = when {
+internal fun defaultEduAdapterBadge(adapter: EduAdapter, resources: Resources? = null): String? = when {
     adapter.isSelfUseAdapter() || adapter.isAiEduImportTool() || adapter.isGeneralEduTool() -> null
-    adapter.isAiDockAdapter() -> "AI 生成"
+    adapter.isAiDockAdapter() -> resources?.getString(R.string.import_badge_ai_generated) ?: "AI 生成"
     else -> null
 }
 
@@ -145,20 +148,22 @@ internal fun defaultEduAdapterBadge(adapter: EduAdapter): String? = when {
 internal fun EduAdapterSelectionDialog(
     choices: List<EduAdapter>,
     config: ScheduleConfigEntity,
-    badgeText: (EduAdapter) -> String? = ::defaultEduAdapterBadge,
+    badgeText: ((EduAdapter) -> String?)? = null,
     onDismissRequest: () -> Unit,
     onConfirm: (EduAdapter) -> Unit,
 ) {
     if (choices.isEmpty()) return
+    val resources = LocalContext.current.resources
+    val resolveBadge = badgeText ?: { defaultEduAdapterBadge(it, resources) }
     var selectedAdapterKey by remember(choices) { mutableStateOf<String?>(null) }
     val selectedAdapter = choices.firstOrNull { it.toIntentKey() == selectedAdapterKey }
     LiquidAlertDialog(
         title = choices.first().school.name,
         message = "",
         actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismissRequest),
+            LiquidAlertAction(stringResource(R.string.action_cancel), LiquidAlertActionStyle.Cancel, onClick = onDismissRequest),
             LiquidAlertAction(
-                label = "确认",
+                label = stringResource(R.string.action_ok),
                 style = LiquidAlertActionStyle.Primary,
                 enabled = selectedAdapter != null,
                 onClick = {
@@ -176,7 +181,7 @@ internal fun EduAdapterSelectionDialog(
                     val intentKey = adapter.toIntentKey()
                     EduAdapterChoiceCard(
                         adapter = adapter,
-                        badgeText = badgeText(adapter),
+                        badgeText = resolveBadge(adapter),
                         selected = intentKey == selectedAdapterKey,
                         config = config,
                         onClick = { selectedAdapterKey = intentKey },
@@ -195,8 +200,9 @@ private fun EduAdapterChoiceCard(
     config: ScheduleConfigEntity,
     onClick: () -> Unit
 ) {
+    val resources = LocalContext.current.resources
     val details = buildList {
-        add(eduAdapterCategoryLabel(adapter.category))
+        add(eduAdapterCategoryLabel(adapter.category, resources))
         adapter.maintainer.takeIf(String::isNotBlank)?.let { add(it) }
         adapter.description.takeIf(String::isNotBlank)?.let { add(it) }
     }.joinToString(" · ")
@@ -387,15 +393,15 @@ fun EduSchoolIndexedSelectScreen(
                 }
                 if (hasDualRepoSection) {
                     item(key = "dual-repo-heading") {
-                        GlassPreferenceCategory("仓库")
+                        GlassPreferenceCategory(stringResource(R.string.import_repo_section))
                     }
                     item(key = "dual-repo-group") {
                         SettingsGroup(backdrop, state.config, topSpacing = 0.dp) {
                             SleepDownLiquidDropdownPreference(
                                 items = listOf("Gitee", "GitHub"),
                                 selectedIndex = checkNotNull(repoSourceIndex),
-                                title = "适配仓库源",
-                                summary = "同步拾光适配库和 AI 教务脚本库",
+                                title = stringResource(R.string.import_repo_source_title),
+                                summary = stringResource(R.string.import_repo_source_summary),
                                 backdrop = listBackdrop,
                                 config = state.config,
                                 enabled = repoSourceEnabled,
@@ -405,11 +411,11 @@ fun EduSchoolIndexedSelectScreen(
                     }
                 }
                 if (adapters.isEmpty()) {
-                    item { Text("没有找到学校适配资源", color = MaterialTheme.colorScheme.error) }
+                    item { Text(stringResource(R.string.import_no_school_adapters), color = MaterialTheme.colorScheme.error) }
                 } else {
                     sections.forEach { section ->
                         item(key = "school-heading-${section.key}") {
-                            GlassPreferenceCategory(section.title)
+                            GlassPreferenceCategory(localizedEduSectionTitle(section))
                         }
                         // Each row has its own bounded hit target even in a tall letter section.
                         itemsIndexed(section.schools, key = { _, group -> "school-${section.key}-${group.school.id}" }) { index, group ->
@@ -420,9 +426,9 @@ fun EduSchoolIndexedSelectScreen(
                                 else -> SettingsGroupPosition.Middle
                             }
                             val schoolBadge = when {
-                                section.local -> "本地"
-                                group.adapters.all(EduAdapter::isAiDockAdapter) -> "AI 生成"
-                                group.adapters.any(EduAdapter::isAiDockAdapter) -> "含 AI 生成"
+                                section.local -> stringResource(R.string.import_badge_local)
+                                group.adapters.all(EduAdapter::isAiDockAdapter) -> stringResource(R.string.import_badge_ai_generated)
+                                group.adapters.any(EduAdapter::isAiDockAdapter) -> stringResource(R.string.import_badge_contains_ai)
                                 else -> group.adapters.firstNotNullOfOrNull(adapterBadge)
                             }
                             SettingsGroup(backdrop, state.config, topSpacing = 0.dp, position = position) {
@@ -463,9 +469,17 @@ fun EduSchoolIndexedSelectScreen(
     }
 }
 
-private fun eduAdapterCategoryLabel(category: String): String = when (category.uppercase()) {
-    "BACHELOR_AND_ASSOCIATE" -> "本科 / 专科教务"
-    "POSTGRADUATE" -> "研究生教务"
-    "GENERAL_TOOL" -> "通用工具"
-    else -> category.ifBlank { "未注明" }
+@Composable
+private fun localizedEduSectionTitle(section: EduSchoolSection): String = when (section.key) {
+    "ai-edu" -> stringResource(R.string.import_section_ai_edu)
+    "general-edu" -> stringResource(R.string.import_section_tools)
+    "local-edu" -> stringResource(R.string.import_section_local)
+    else -> section.title
+}
+
+private fun eduAdapterCategoryLabel(category: String, resources: Resources): String = when (category.uppercase()) {
+    "BACHELOR_AND_ASSOCIATE" -> resources.getString(R.string.import_cat_bachelor)
+    "POSTGRADUATE" -> resources.getString(R.string.import_cat_postgrad)
+    "GENERAL_TOOL" -> resources.getString(R.string.import_cat_general)
+    else -> category.ifBlank { resources.getString(R.string.import_cat_unspecified) }
 }

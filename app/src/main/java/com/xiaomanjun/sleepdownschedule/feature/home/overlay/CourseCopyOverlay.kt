@@ -1,6 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -40,6 +43,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.liquidButtonVisualTransform
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.backdrop.catalog.utils.InteractiveHighlight
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
@@ -65,12 +74,13 @@ internal fun courseCopyGridTap(
     grid: CourseEditorWeekGrid,
     weekdays: List<Int>,
     periods: List<PeriodEntity>,
-    point: Offset
+    point: Offset,
+    resources: Resources? = null
 ): CourseCopyTap {
     val draft = controller.draft ?: return CourseCopyTap.Rejected
     val source = controller.source ?: return CourseCopyTap.Rejected
     if (week !in draft.weeks || !parityMatches(draft.weekParity, week)) {
-        return controller.reject("请切回所选上课周")
+        return controller.reject(resources?.getString(R.string.home_copy_switch_back_week) ?: "请切回所选上课周")
     }
     if (weekdays.isEmpty() || point.x < 0 || point.x >= grid.width || point.y < 0 ||
         point.y >= grid.contentHeight || !grid.isLessonY(point.y)) return CourseCopyTap.Rejected
@@ -92,10 +102,10 @@ internal fun courseCopyGridTap(
         }.minByOrNull { it.third }
     } else null
     val periodIndex = selected?.periodIndex ?: centeredTarget?.first
-        ?: return controller.reject("节次不足，请换个位置")
+        ?: return controller.reject(resources?.getString(R.string.home_copy_insufficient_periods) ?: "节次不足，请换个位置")
     val course = selected?.course ?: checkNotNull(centeredTarget).second
     val bounds = courseCopyBounds(course, grid, weekdays, periods)
-    if (bounds.isEmpty()) return controller.reject("请换个位置")
+    if (bounds.isEmpty()) return controller.reject(resources?.getString(R.string.home_copy_pick_another_slot) ?: "请换个位置")
     val sourceBounds = courseCopyBounds(source.course, grid, weekdays, periods).firstOrNull()
         ?: controller.sourceBounds(week, source.bounds)
     return controller.select(CourseCopyTarget(course, week, periodIndex, bounds, sourceBounds))
@@ -139,11 +149,11 @@ internal fun CourseCopyPlaceholder(
                 .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })
                 .background(color.copy(alpha = 0.13f), RoundedRectangle(10.dp))
                 .border(1.5.dp, color.copy(alpha = 0.85f), RoundedRectangle(10.dp))
-                .clickable(enabled = !controller.busy, onClickLabel = "确认复制到此位置") { onSelect(bounds.center) }
+                .clickable(enabled = !controller.busy, onClickLabel = stringResource(R.string.home_copy_confirm_slot_desc)) { onSelect(bounds.center) }
                 .semantics { liveRegion = LiveRegionMode.Polite },
             contentAlignment = Alignment.Center
         ) {
-            Text("待复制", color = glassForegroundColor(config), fontSize = 10.sp, maxLines = 1)
+            Text(stringResource(R.string.home_copy_placeholder), color = glassForegroundColor(config), fontSize = 10.sp, maxLines = 1)
         }
     }
 }
@@ -239,8 +249,15 @@ private fun CourseCopyNotice(
     val density = LocalDensity.current
     val safeTop = WindowInsets.safeDrawing.getTop(density).toFloat()
     val foreground = glassForegroundColor(config)
+    val darkNotice = !glassUsesLightStyle(config)
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
     val scope = rememberCoroutineScope()
     val interaction = remember(scope) { InteractiveHighlight(animationScope = scope) }
+    val (noticeLightInput, drawNoticeLight) = rememberCouiSpotlight(
+        interactive = !superPerformance,
+        preset = SpotlightPreset.OpaqueMedium2,
+        dark = darkNotice,
+    )
     val closeInteraction = remember { MutableInteractionSource() }
     // Keep the final notification text while the capsule retracts.
     var displayedMessage by remember { mutableStateOf(message) }
@@ -256,13 +273,21 @@ private fun CourseCopyNotice(
                 scaleY = 0.32f + 0.68f * drop.value
                 alpha = (drop.value * 4f).coerceIn(0f, 1f)
             }.liquidButtonVisualTransform(interaction)
+                .then(if (drawNoticeLight != null) Modifier.drawWithCache {
+                    val lightClip = Path().apply { addOutline(Capsule().createOutline(size, layoutDirection, this@drawWithCache)) }
+                    onDrawWithContent {
+                        drawContent()
+                        clipPath(lightClip) { drawNoticeLight.invoke(this) }
+                    }
+                } else Modifier)
+                .then(noticeLightInput)
                 .then(interaction.gestureModifier)
         ) {
             Row(
                 Modifier.animateContentSize(
                     animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
                     alignment = Alignment.Center
-                ).then(interaction.modifier)
+                )
                     .padding(start = 14.dp, end = 4.dp).heightIn(min = 52.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 verticalAlignment = Alignment.CenterVertically,
@@ -285,7 +310,7 @@ private fun CourseCopyNotice(
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(CouiIcons.Close, contentDescription = if (busy) null else "取消复制",
+                    Icon(CouiIcons.Close, contentDescription = if (busy) null else stringResource(R.string.home_copy_cancel_desc),
                         tint = foreground, modifier = Modifier.size(18.dp))
                 }
             }

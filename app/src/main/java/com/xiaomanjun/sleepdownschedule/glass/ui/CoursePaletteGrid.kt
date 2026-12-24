@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -66,22 +68,26 @@ internal fun CoursePaletteGrid(color: Color, onColorChanged: (Color) -> Unit) {
             dr * dr + dg * dg + db * db
         }
     }
+    val currentColorLabel = stringResource(R.string.personalize_current_color)
+    val paletteDesc = stringResource(R.string.personalize_color_palette_desc)
+    val prevColorDesc = stringResource(R.string.personalize_prev_color_desc)
+    val nextColorDesc = stringResource(R.string.personalize_next_color_desc)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("当前颜色", style = MaterialTheme.typography.labelMedium)
+            Text(currentColorLabel, style = MaterialTheme.typography.labelMedium)
             Box(Modifier.size(32.dp, 20.dp).background(color, RoundedCornerShape(6.dp)))
         }
         Canvas(Modifier.fillMaxWidth().aspectRatio(Columns.toFloat() / Rows)
             .clip(RoundedCornerShape(16.dp))
             .semantics {
-                contentDescription = "调色盘"
+                contentDescription = paletteDesc
                 stateDescription = "#" + (color.toArgb() and 0xFFFFFF).toString(16).padStart(6, '0').uppercase()
                 customActions = listOf(
-                    CustomAccessibilityAction("上一个颜色") {
+                    CustomAccessibilityAction(prevColorDesc) {
                         change.value(palette[(selected + palette.lastIndex) % palette.size]); true
                     },
-                    CustomAccessibilityAction("下一个颜色") {
+                    CustomAccessibilityAction(nextColorDesc) {
                         change.value(palette[(selected + 1) % palette.size]); true
                     },
                 )

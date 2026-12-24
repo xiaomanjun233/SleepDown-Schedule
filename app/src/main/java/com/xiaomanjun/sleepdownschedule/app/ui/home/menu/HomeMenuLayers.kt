@@ -1,20 +1,17 @@
 package com.xiaomanjun.sleepdownschedule.app.ui.home.menu
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeMenuMotion
+import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
@@ -28,7 +25,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlay
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.chrome.HomeIconButtonVisual
-import kotlin.math.roundToInt
 
 @Composable
 internal fun HomeMenuLayers(
@@ -46,17 +42,7 @@ internal fun HomeMenuLayers(
     personalizeContent: @Composable (Modifier) -> Unit,
     jumpWeek: @Composable () -> Unit
 ) {
-    val sourceButtonFollowProgress = remember { Animatable(0f) }
-    LaunchedEffect(menu.followThrough) {
-        if (menu.followThrough == null) return@LaunchedEffect
-        sourceButtonFollowProgress.snapTo(0f)
-        sourceButtonFollowProgress.animateTo(
-            1f,
-            spring(dampingRatio = 0.86f, stiffness = 460f)
-        )
-        menu.followThrough = null
-    }
-
+    val strings = LocalContext.current.resources
     RetainedMorphLayer(
         returning = menu.motion.phase == HomeAnchoredOverlayPhase.Closing,
         zIndex = 24f,
@@ -79,60 +65,27 @@ internal fun HomeMenuLayers(
                 menu.request = null
             },
             onAddMenuBoundsChanged = { menu.menuBoundsInRoot = it },
-            onSourceFollowThrough = menu::follow,
             suppressClose = menu.destinationOwnsButtonReturn,
             personalizePreviewProgress = personalizationPreviewProgress,
             sourceContent = { kind, sourceModifier ->
                 val personalize = kind == HomeAnchoredOverlayKind.Personalize
-                HomeIconButtonVisual(
+                if (!personalize && menu.motion.menuMotion == HomeMenuMotion.Liquid && backdrop != null) {
+                    // The morphing surface already paints the button. Only the glyph fades out.
+                    Box(sourceModifier, contentAlignment = Alignment.Center) {
+                        Icon(homeActionIconPainter(R.drawable.ic_more_horizontal), null, Modifier.size(20.dp),
+                            tint = LocalAdaptiveGlass.current.contentColor)
+                    }
+                } else HomeIconButtonVisual(
                     backdrop = backdrop,
                     config = config,
                     iconRes = if (personalize) R.drawable.ic_edit else R.drawable.ic_more_horizontal,
-                    contentDescription = if (personalize) "benchmark_personalize_button" else "更多菜单",
+                    contentDescription = if (personalize) strings.getString(R.string.home_customize) else strings.getString(R.string.home_more),
                     modifier = sourceModifier,
                     isInteractive = false
                 )
             },
             personalizeContent = personalizeContent
         )
-
-        // The first-level menu alone owns this final button follow-through. Destinations restore the
-        // real button directly at their legacy pinch handoff and never enter this spring choreography.
-        menu.followThrough?.let { follow ->
-            val rest = menu.addButtonBounds ?: return@let
-            val density = LocalDensity.current
-            val buttonSizePx = with(density) { 42.dp.toPx() }
-            Box(
-                modifier = Modifier
-                    .offset {
-                        val progress = sourceButtonFollowProgress.value
-                        val center = Offset(
-                            x = follow.startCenter.x + (rest.center.x - follow.startCenter.x) * progress,
-                            y = follow.startCenter.y + (rest.center.y - follow.startCenter.y) * progress
-                        )
-                        IntOffset(
-                            (center.x - buttonSizePx / 2f).roundToInt(),
-                            (center.y - buttonSizePx / 2f).roundToInt()
-                        )
-                    }
-                    .requiredSize(42.dp)
-                    .zIndex(300f)
-            ) {
-                HomeIconButtonVisual(
-                    backdrop = backdrop,
-                    config = config,
-                    iconRes = R.drawable.ic_more_horizontal,
-                    contentDescription = "更多菜单",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val scale = follow.startScale + (1f - follow.startScale) * sourceButtonFollowProgress.value
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                )
-            }
-        }
 
         jumpWeek()
     }

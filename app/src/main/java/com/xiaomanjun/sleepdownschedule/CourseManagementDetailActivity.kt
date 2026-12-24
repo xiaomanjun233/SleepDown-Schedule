@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -29,7 +29,7 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.CrossActivityTransitionHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 
-open class CourseManagementDetailActivity : ComponentActivity() {
+open class CourseManagementDetailActivity : LocalizedActivity() {
     private var stateHandoffToken: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,16 +72,16 @@ open class CourseManagementDetailActivity : ComponentActivity() {
                             ) { requestClose ->
                                 if (group == null) {
                                     DetailActivityScaffold(
-                                        title = "课程详情",
+                                        title = getString(R.string.course_management_detail),
                                         config = state.config,
                                         onBack = requestClose
                                     ) {
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Text(
                                                 if (state.loaded) {
-                                                    "课程记录已变更，请返回课程管理重新选择"
+                                                    getString(R.string.course_management_changed)
                                                 } else {
-                                                    "正在载入课程…"
+                                                    getString(R.string.course_management_loading)
                                                 },
                                                 color = appPanelForegroundColor(state.config).copy(alpha = 0.62f)
                                             )

@@ -27,7 +27,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -47,8 +49,15 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val FeedbackAreas = listOf("未选择", "课表与课程", "导入课表", "通知与小组件", "界面与动画", "AI 助理", "其他")
-private val FeedbackKindLabels = FeedbackKind.entries.map { it.label }
+private val FeedbackAreaResIds = listOf(
+    R.string.feedback_area_none,
+    R.string.feedback_area_schedule,
+    R.string.feedback_area_import,
+    R.string.feedback_area_notifications,
+    R.string.feedback_area_ui,
+    R.string.feedback_area_agent,
+    R.string.feedback_area_other,
+)
 
 @Composable
 internal fun FeedbackEditor(
@@ -57,10 +66,14 @@ internal fun FeedbackEditor(
     onClose: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = context.resources
+    val feedbackAreas = remember(resources) { FeedbackAreaResIds.map(resources::getString) }
+    val feedbackKindLabels = remember(resources) { FeedbackKind.entries.map { resources.getString(it.labelRes) } }
     val dark = appUsesDarkTheme(config)
     val scope = rememberCoroutineScope()
     var kind by rememberSaveable { mutableStateOf(FeedbackKind.Bug) }
-    var area by rememberSaveable { mutableStateOf<String?>(null) }
+    var areaIndex by rememberSaveable { mutableStateOf(0) }
+    val area = feedbackAreas.getOrNull(areaIndex).takeIf { areaIndex > 0 }
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var contact by rememberSaveable { mutableStateOf("") }
@@ -104,13 +117,13 @@ internal fun FeedbackEditor(
             try {
                 client.submit(id, kind, submittedTitle, areaPrefix + descriptionText, contactText)
                 finished = true
-                Toast.makeText(context, "反馈已提交", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.feedback_submitted), Toast.LENGTH_SHORT).show()
                 onClose(true)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
                 if (failure is FeedbackRequestException && failure.status == 409) draftId = ""
-                error = feedbackError(failure)
+                error = feedbackError(failure, resources)
             } finally {
                 sending = false
             }
@@ -119,13 +132,17 @@ internal fun FeedbackEditor(
 
     BackHandler(onBack = ::close)
     DetailActivityScaffold(
-        title = "新增反馈",
+        title = stringResource(R.string.feedback_add),
         config = config,
         centerTopBarTitle = true,
         onBack = ::close,
-        topBarNavigation = { CouiSettingsToolbarTextButton("取消", enabled, ::close) },
+        topBarNavigation = { CouiSettingsToolbarTextButton(stringResource(R.string.ui_cancel), enabled, ::close) },
         topBarActions = {
-            CouiSettingsToolbarTextButton(if (sending) "提交中" else "提交", canSubmit, ::submit)
+            CouiSettingsToolbarTextButton(
+                stringResource(if (sending) R.string.feedback_submitting else R.string.feedback_submit),
+                canSubmit,
+                ::submit
+            )
         },
     ) { backdrop ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -144,31 +161,39 @@ internal fun FeedbackEditor(
                                 draftChanged()
                             }
                         },
-                        dark = dark, enabled = enabled, backdrop = backdrop, labels = FeedbackKindLabels,
+                        dark = dark, enabled = enabled, backdrop = backdrop, labels = feedbackKindLabels,
                     )
                 }
                 item("feedback-title") {
                     Column {
-                        FeedbackField(title, {
-                            if (it.length <= 160) { title = it; draftChanged() }
-                        }, "反馈标题", "标题（选填）", enabled, dark, ImeAction.Next)
+                        FeedbackField(
+                            title,
+                            { if (it.length <= 160) { title = it; draftChanged() } },
+                            stringResource(R.string.feedback_field_title_desc),
+                            stringResource(R.string.feedback_field_title_placeholder),
+                            enabled, dark, ImeAction.Next
+                        )
                         if (titleLength > 80) Text(
-                            "标题最多 80 字", modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                            stringResource(R.string.feedback_title_too_long), modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
                 item("feedback-description") {
                     Column {
-                        FeedbackField(description, {
-                            if (it.length <= 4000) { description = it; draftChanged() }
-                        }, "反馈描述",
-                            if (kind == FeedbackKind.Bug) "描述遇到的问题和复现步骤" else "说说你希望怎样改进",
+                        FeedbackField(
+                            description,
+                            { if (it.length <= 4000) { description = it; draftChanged() } },
+                            stringResource(R.string.feedback_field_desc_label),
+                            stringResource(
+                                if (kind == FeedbackKind.Bug) R.string.feedback_field_bug_placeholder
+                                else R.string.feedback_field_feature_placeholder
+                            ),
                             enabled, dark, singleLine = false,
                         )
                         Text(
-                            if (descriptionLength > maxDescriptionLength) "描述最多 $maxDescriptionLength 字"
-                            else "$descriptionLength / $maxDescriptionLength 字 · 至少填写 5 字",
+                            if (descriptionLength > maxDescriptionLength) stringResource(R.string.feedback_desc_too_long, maxDescriptionLength)
+                            else stringResource(R.string.feedback_desc_counter, descriptionLength, maxDescriptionLength),
                             modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (descriptionLength > maxDescriptionLength) MaterialTheme.colorScheme.error
@@ -179,25 +204,30 @@ internal fun FeedbackEditor(
                 item("feedback-area") {
                     SettingsGroup(backdrop, config) {
                         SleepDownLiquidDropdownPreference(
-                            items = FeedbackAreas, selectedIndex = area?.let(FeedbackAreas::indexOf) ?: 0, title = "涉及功能（选填）",
+                            items = feedbackAreas,
+                            selectedIndex = areaIndex.coerceIn(feedbackAreas.indices),
+                            title = stringResource(R.string.feedback_field_area_title),
                             backdrop = backdrop, config = config, enabled = enabled,
                         ) { index ->
-                            val selected = FeedbackAreas[index].takeIf { index > 0 }
-                            if (selected != area) {
-                                area = selected
+                            if (index != areaIndex) {
+                                areaIndex = index
                                 draftChanged()
                             }
                         }
                     }
                 }
                 item("feedback-contact") {
-                    FeedbackField(contact, {
-                        if (it.codePointCount(0, it.length) <= 160) { contact = it; draftChanged() }
-                    }, "联系方式", "联系方式（选填）", enabled, dark, ImeAction.Done)
+                    FeedbackField(
+                        contact,
+                        { if (it.codePointCount(0, it.length) <= 160) { contact = it; draftChanged() } },
+                        stringResource(R.string.feedback_field_contact_label),
+                        stringResource(R.string.feedback_field_contact_placeholder),
+                        enabled, dark, ImeAction.Done
+                    )
                 }
                 item("feedback-message") {
                     Text(
-                        error.ifBlank { "审核通过后可公开反馈内容，联系方式仅开发者可见。" },
+                        error.ifBlank { stringResource(R.string.feedback_public_notice) },
                         modifier = Modifier.padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (error.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

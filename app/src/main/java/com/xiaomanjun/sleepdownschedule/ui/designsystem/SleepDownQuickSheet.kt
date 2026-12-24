@@ -255,15 +255,17 @@ internal fun QuickSheetLiquidAction(
     } else {
         Color(0xFFF3F6FB).copy(alpha = 0.90f)
     }
+    val primaryAccent = com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor(
+        if (dark) Color(0xFF099AFF) else Color(0xFF0A84FF)
+    )
     val actionSurfaceColor = when {
-        primary && dark -> Color(0xFF099AFF)
-        primary -> Color(0xFF0A84FF).copy(alpha = 0.88f)
+        primary && dark -> primaryAccent
+        primary -> primaryAccent.copy(alpha = 0.88f)
         destructive && !centeredAction -> Color(0xFFFF453A).copy(alpha = 0.88f)
         else -> neutralSurface
     }
     val actionTint = when {
-        primary && dark -> Color(0xFF099AFF)
-        primary -> Color(0xFF0A84FF)
+        primary -> primaryAccent
         destructive && !centeredAction -> Color(0xFFFF453A)
         else -> Color.Unspecified
     }

@@ -1,10 +1,15 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.Window
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.view.WindowCompat
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import android.view.WindowManager
+import android.view.ViewTreeObserver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
@@ -23,40 +28,50 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 
 @Composable
-internal fun DayAgentHostWindowEffect(homePresentation: Boolean) {
-    val dialogContext = LocalContext.current
-    val hostWindow = remember(dialogContext) { dialogContext.findAgentHostActivity()?.window }
-    DisposableEffect(hostWindow, homePresentation) {
-        val previousSoftInputMode = hostWindow?.attributes?.softInputMode
-        hostWindow?.let(::keepHostBehindAgentIme)
-        // Both entry points share MainActivity. Insets must reach Compose throughout the IME
-        // animation, including the day-card conversation. Fitted decor can defer the bottom
-        // inset until the final layout, leaving the composer behind the rising keyboard.
-        if (hostWindow != null) {
-            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(hostWindow, false)
+internal fun DayAgentHostWindowEffect() {
+    val window = LocalContext.current.findActivity()?.window ?: return
+    val view = LocalView.current
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(window, lifecycle, view, focus, keyboard) {
+        val previousMode = window.attributes.softInputMode
+        fun applyAgentWindowPolicy() {
+            window.setSoftInputMode(
+                (window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            )
+            view.requestApplyInsets()
         }
-        onDispose {
-            if (previousSoftInputMode != null) {
-                hostWindow.setSoftInputMode(previousSoftInputMode)
+        // The root popup and Home share this window. Only the composer consumes the IME.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        applyAgentWindowPolicy()
+        // Returning from Recents can restore the Activity's default pan mode after onResume.
+        val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            if (focused) applyAgentWindowPolicy()
+        }
+        val tree = view.viewTreeObserver
+        tree.addOnWindowFocusChangeListener(windowFocus)
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                keyboard?.hide()
+                focus.clearFocus(force = true)
             }
-            if (hostWindow != null) {
-                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(hostWindow, true)
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            if (tree.isAlive) tree.removeOnWindowFocusChangeListener(windowFocus)
+            WindowCompat.setDecorFitsSystemWindows(window, android.os.Build.VERSION.SDK_INT < 35)
+            // WindowCompat may rewrite the adjust policy while restoring decor fitting. Apply the
+            // caller's original mode last so leaving the conversation cannot leave ADJUST_NOTHING
+            // on the host Activity.
+            window.setSoftInputMode(previousMode)
+            if (window.attributes.softInputMode != previousMode) {
+                window.attributes = window.attributes.apply { softInputMode = previousMode }
             }
         }
     }
-}
-
-@Suppress("DEPRECATION")
-private fun keepHostBehindAgentIme(window: Window) {
-    // The Agent dialog owns IME resizing for its floating input. Keep the Activity window at its
-    // original height so the home Dock stays underneath the keyboard on phones and tablets.
-    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-}
-
-private tailrec fun Context.findAgentHostActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findAgentHostActivity()
-    else -> null
 }
 
 @Composable
@@ -88,7 +103,7 @@ internal fun DayAgentDialogMaterial(
         nativeMaterial = true,
         nativeDockMaterial = true,
         nativeBlurRadius = nativeBlur,
-        nativeFollowLightIntensityScale = 0.45f,
+        nativeFollowLightIntensityScale = 1f - 0.55f * blurProgress,
         content = content
     )
 }

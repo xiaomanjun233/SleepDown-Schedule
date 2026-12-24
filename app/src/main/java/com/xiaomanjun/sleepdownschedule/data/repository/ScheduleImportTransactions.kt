@@ -112,9 +112,10 @@ internal class ScheduleImportTransactions(
         val config = requireNotNull(configDao.getConfig(scheduleId)) { "课表配置已不存在" }
         val periods = configDao.getPeriods(scheduleId)
         val current = courseDao.getCourses(scheduleId)
+        val catalog = queries.readTimetableCatalog()
         if (current.map(RefreshCourse::from).sortedBy { it.id } !=
             before.sortedBy { it.id } ||
-            refreshTimingKey(config, periods) != timingKey) {
+            refreshTimingKey(config, periods, catalog) != timingKey) {
             throw ScheduleRefreshStaleException()
         }
         val previous = current.associateBy { it.id }
@@ -127,8 +128,6 @@ internal class ScheduleImportTransactions(
             currentWeek = config.currentWeek.coerceIn(1, term.totalWeeks), termStartDate = term.startDate)
         val changed = selected.map { it.entity(scheduleId) }.filter { it.id == 0L || it != previous[it.id] }
         if (changed.isNotEmpty()) {
-            val needsCatalog = updatedConfig.activeTimetableComboId != null || changed.any { it.independentPeriodSchemeId != null }
-            val catalog = if (needsCatalog) queries.readTimetableCatalog() else TimetableCatalog()
             changed.forEach { validateRefreshedCourse(it, updatedConfig, periods, catalog) }
         }
         current.filterNot { it.id in retainedIds }.forEach { courseDao.deleteCourse(it.id) }

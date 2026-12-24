@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,7 +110,7 @@ internal fun LandscapeCourseManagementPane(
                     item(span = StaggeredGridItemSpan.FullLine) {
                         val title = if (selection.active) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }
                             else Modifier
-                        Text("课程管理", color = ink, style = MaterialTheme.typography.titleLarge,
+                        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.course_management_title), color = ink, style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold, modifier = title.padding(vertical = 12.dp))
                     }
                     items(groups, key = { it.key }) { group ->
@@ -132,17 +134,18 @@ internal fun LandscapeCourseManagementPane(
                             selectionEnabled = !selection.deleting)
                     }
                     if (groups.isEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
-                        Text("还没有课程，可从侧栏添加或导入。", color = ink.copy(alpha = 0.64f))
+                        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.course_management_empty), color = ink.copy(alpha = 0.64f))
                     }
                 }
+                val resources = LocalContext.current.resources
                 CouiSettingsTheme(pageConfig) {
                     CardSelectionChrome(
                         selection = selection,
                         cards = remember(groups) { groups.associateBy(ManagedCourseGroup::key) },
                         config = pageConfig,
                         backdrop = listBackdrop,
-                        confirmationTitle = "删除课程？",
-                        confirmationMessage = { count -> "将删除 ${count} 门课程及其全部安排。" },
+                        confirmationTitle = stringResource(com.xiaomanjun.sleepdownschedule.R.string.course_management_delete_title),
+                        confirmationMessage = { count -> resources.getString(com.xiaomanjun.sleepdownschedule.R.string.course_management_delete_message, count) },
                         onDelete = { checked -> onDelete(checked.flatMap(ManagedCourseGroup::courses)) }
                     )
                 }
@@ -151,7 +154,7 @@ internal fun LandscapeCourseManagementPane(
             LandscapePageTransition(selected, Modifier.weight(1f).fillMaxHeight(), onMovingChange = { selectionMoving = it }) { group ->
                 if (group == null) {
                     Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-                        Text("选择左侧课程查看与编辑安排", color = ink.copy(alpha = 0.60f))
+                        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.course_management_select_hint), color = ink.copy(alpha = 0.60f))
                     }
                 } else key(state.config.id, group.key) {
                     CourseManagementDetailPage(group = group, state = state,

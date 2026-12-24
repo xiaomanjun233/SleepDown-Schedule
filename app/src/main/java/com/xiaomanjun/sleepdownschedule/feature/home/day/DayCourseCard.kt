@@ -31,13 +31,11 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalSharedTransitionScope
 import com.xiaomanjun.sleepdownschedule.core.ui.text.CourseCardText
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.defaultConfig
@@ -69,7 +67,6 @@ internal fun DayTimelineCourse(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit,
-    simultaneousCount: Int = 1,
     tabletFontScale: Float = 1f,
     readOnly: Boolean,
     muted: Boolean,
@@ -92,10 +89,7 @@ internal fun DayTimelineCourse(
             muted = muted
         ) {
             CourseCardText(
-                buildString {
-                    append(courseTimeLabel(course, periods))
-                    if (simultaneousCount > 1) append(" · 同时${simultaneousCount}门")
-                },
+                courseTimeLabel(course, periods),
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = foreground,
@@ -113,16 +107,17 @@ internal fun DayTimelineCourse(
 }
 
 @Composable
-fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Boolean = true, showWeeks: Boolean = true, cardColor: ComposeColor = MaterialTheme.colorScheme.surfaceVariant, backdrop: Backdrop? = null, config: ScheduleConfigEntity = defaultConfig(), onClick: ((Rect?) -> Unit)? = null, enableSharedTransition: Boolean = true, tabletFontScale: Float = 1f, displayedWeek: Int? = null, muted: Boolean = false, adjustmentLabel: String? = null) {
+fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Boolean = true, showWeeks: Boolean = true, cardColor: ComposeColor = MaterialTheme.colorScheme.surfaceVariant, backdrop: Backdrop? = null, config: ScheduleConfigEntity = defaultConfig(), onClick: ((Rect?) -> Unit)? = null, tabletFontScale: Float = 1f, displayedWeek: Int? = null, muted: Boolean = false, adjustmentLabel: String? = null) {
     val resolvedCardColor = if (muted) MutedCourseLightColor else if (courseCardUsesAssignments(config)) courseCardBaseColor(config, course) else cardColor
     val ownBounds = remember(course.id) { arrayOfNulls<Rect>(1) }
     val visibleBounds = remember(course.id) { arrayOfNulls<Rect>(1) }
     val flightRegistry = LocalCourseEditorFlightRegistry.current
+    val foreground = remember(course, displayedWeek, adjustmentLabel) { CardForeground() }
     val openEditor by androidx.compose.runtime.rememberUpdatedState<() -> Unit> {
         val bounds = ownBounds[0]
         val visible = visibleBounds[0]
         if (bounds != null && visible != null) flightRegistry?.captureSource(
-            bounds, visible, CourseEditorDayAppearance(course, periods, showTime, showWeeks,
+            bounds, visible, foreground, CourseEditorDayAppearance(course, periods, showTime, showWeeks,
                 tabletFontScale, muted, adjustmentLabel, cornerRadius = DayCourseCardCornerRadius, backdrop = backdrop))
         onClick?.invoke(bounds)
     }
@@ -133,8 +128,6 @@ fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Bool
         onDispose { flightRegistry?.removeTarget(editorTapOwner) }
     }
     val editId = LocalEditingCourseId.current
-    val startupPhase = LocalStartupPhase.current
-    val sharedScope = if (startupPhase == StartupPhase.FullQuality && enableSharedTransition && course.id > 0L) LocalSharedTransitionScope.current else null
     val boundsModifier = Modifier
         .onGloballyPositioned { coordinates ->
             // boundsInRoot intersects LazyColumn's clip. Morph the complete card, including
@@ -147,12 +140,9 @@ fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Bool
             visibleBounds[0] = coordinates.boundsInRoot()
         }
     CourseBoundsSource(
-        courseId = course.id,
         visible = editId != course.id && course.id !in
             com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds.current,
-        sharedScope = sharedScope,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedRectangle(DayCourseCardCornerRadius)
     ) { sharedModifier ->
     Box(
         modifier = sharedModifier.then(boundsModifier).then(
@@ -173,6 +163,7 @@ fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Bool
             onClick = if (onClick != null) ({ openEditor() }) else null
         ) {
             DayCourseCardContent(
+                modifier = foreground.record(Modifier),
                 course = course,
                 periods = periods,
                 showTime = showTime,
@@ -184,7 +175,7 @@ fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Bool
             )
         }
         adjustmentLabel?.let {
-            CourseAdjustmentBadge(it, backdrop, config,
+            CourseAdjustmentBadge(it, config,
                 Modifier.align(Alignment.BottomEnd).courseBadgeCornerAnchor(DayCourseCardCornerRadius).zIndex(7f))
         }
     }

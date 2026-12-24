@@ -30,7 +30,6 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.glow.rememberGlowButtonMaterial
 import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
-import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.ScheduleNameDialog
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
@@ -65,7 +64,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-420dpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-420dpi", application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CouiMigrationUiTest {
     @get:Rule val compose = createComposeRule()
@@ -351,8 +350,8 @@ class CouiMigrationUiTest {
             override fun DrawScope.drawBackdrop(density: Density, coordinates: LayoutCoordinates?,
                 layerBlock: (GraphicsLayerScope.() -> Unit)?) { drawRect(Color(0xFF104050)) }
         }
-        val draft = mutableStateOf<com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft?>(
-            com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft(1, 20, 1, true, false, "2026-09-01"))
+        val draft = mutableStateOf<com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft?>(
+            com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft(1, 20, 1, true, false, "2026-09-01"))
         var saves = 0
         compose.setContent {
             MaterialTheme {
@@ -363,7 +362,7 @@ class CouiMigrationUiTest {
                             Box(Modifier.fillMaxSize().then(source)) {
                                 com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets(
                                     draft.value, defaultConfig(), backdrop, { draft.value = it }, { draft.value = null }, {},
-                                    { _, done -> saves++; done() }, suppressDetailedButton = false,
+                                { _, _, done -> saves++; done(null) }, suppressDetailedButton = false,
                                     onDetailedSettings = { _, _, _, _, _ -> })
                             }
                         }
@@ -373,7 +372,7 @@ class CouiMigrationUiTest {
         }
         compose.onNodeWithText("课表设置").assertExists()
         val detail = compose.onNode(hasText("详细设置") and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        val cancel = compose.onNode(hasText("取消") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val cancel = compose.onNode(hasText("返回") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         val done = compose.onNode(hasText("完成") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         assertEquals(cancel.left, detail.left, 2f)
         assertEquals(done.right, detail.right, 2f)
@@ -489,7 +488,9 @@ class CouiMigrationUiTest {
                     ProvideVisualMaterials(glowEnabled = glow.value) {
                         ProvideCouiMenuBackdrop { source ->
                             Box(Modifier.fillMaxSize().then(source)) {
-                                ScheduleNameDialog("命名", "原名", null, defaultConfig(), submissions::add, {})
+                                com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlNameDialog(
+                                    "命名", "原名", false, null, {}, submissions::add
+                                )
                             }
                         }
                     }

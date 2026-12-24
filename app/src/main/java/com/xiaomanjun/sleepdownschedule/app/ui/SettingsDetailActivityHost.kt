@@ -1,19 +1,14 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
+import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,16 +24,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,13 +49,11 @@ import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackScreen
-import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleSnapshotStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.feature.settings.NativeSpecialCourseEditorActivity
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPageDispatchActions
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPageExitBridge
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPageSlices
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsScheduleManagerActions
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSchedulePageHost
 import com.xiaomanjun.sleepdownschedule.feature.settings.SharedSettingsPageContent
 import com.xiaomanjun.sleepdownschedule.feature.settings.SpecialCourseEditorActivity
@@ -76,7 +66,6 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateToo
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.WideSoftwareUpdateToolbarButton
 import com.xiaomanjun.sleepdownschedule.feature.settings.stableTimeSlotEditorState
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
-import com.xiaomanjun.sleepdownschedule.feature.settings.usesPersistentCenteredSettingsTitle
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.model.toSettingsVisualConfig
@@ -87,7 +76,6 @@ import com.xiaomanjun.sleepdownschedule.transition.LegacyTransitionProfile
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteCatalog
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.legacy.ScheduleCustomizeIdExtra
-import com.xiaomanjun.sleepdownschedule.transition.legacy.ScheduleEntrySnapshotExtra
 import com.xiaomanjun.sleepdownschedule.transition.transitionRouteIdOrNull
 import com.xiaomanjun.sleepdownschedule.ui.chrome.TopGlassIconButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
@@ -105,10 +93,9 @@ private data class SettingsDetailLaunchSpec(
     val creatingTimeSlotCourse: Boolean,
     val timeSlotHandoffToken: Long,
     val timeSlotInitialState: AppState?,
-    val useEntrySnapshot: Boolean
 )
 
-open class SettingsDetailActivityHost : ComponentActivity() {
+open class SettingsDetailActivityHost : LocalizedActivity() {
     private var timeSlotHandoffToken = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,9 +141,12 @@ open class SettingsDetailActivityHost : ComponentActivity() {
         val section = if (externalBackupPreviewSource != null) {
             SettingsPage.BackupPreview
         } else {
-            SettingsPage.valueOf(
-                intent.getStringExtra(SettingsDetailPageExtra) ?: SettingsPage.General.name
-            ).let { if (it == SettingsPage.ScheduleAdjustments) SettingsPage.Schedule else it }
+            val pageName = intent.getStringExtra(SettingsDetailPageExtra)
+            when (pageName) {
+                "ScheduleManager", SettingsPage.ScheduleAdjustments.name -> SettingsPage.Schedule
+                null -> SettingsPage.General
+                else -> SettingsPage.valueOf(pageName)
+            }
         }
         return SettingsDetailLaunchSpec(
             section = section,
@@ -167,7 +157,6 @@ open class SettingsDetailActivityHost : ComponentActivity() {
             creatingTimeSlotCourse = isTimeSlotEditor && timeSlotOriginalJson.isEmpty(),
             timeSlotHandoffToken = timeSlotHandoffToken,
             timeSlotInitialState = TimeSlotCourseStateHandoff.get(timeSlotHandoffToken)?.state,
-            useEntrySnapshot = intent.getBooleanExtra(ScheduleEntrySnapshotExtra, false)
         )
     }
 
@@ -213,7 +202,7 @@ private fun SettingsDetailHostContent(
     val state = if (isSliceOnlySection) {
         AppState()
     } else {
-        val stateFlow = if (customizeScheduleId != null || section == SettingsPage.ScheduleManager) {
+        val stateFlow = if (customizeScheduleId != null) {
             viewModel.allSchedulesState
         } else {
             viewModel.state
@@ -265,19 +254,6 @@ private fun SettingsDetailHostContent(
         val scheduleEditReady = customizeScheduleId == null ||
             (state.allConfigs.any { it.id == customizeScheduleId } &&
                 state.allPeriods.any { it.scheduleId == customizeScheduleId })
-        val editEntrySnapshot = remember(customizeScheduleId, spec.useEntrySnapshot) {
-            customizeScheduleId
-                ?.takeIf { spec.useEntrySnapshot }
-                ?.let { BitmapFactory.decodeFile(ScheduleSnapshotStore.file(activity, it).absolutePath) }
-        }
-        var editEntrySnapshotVisible by remember(editEntrySnapshot) { mutableStateOf(editEntrySnapshot != null) }
-        LaunchedEffect(editEntrySnapshot) {
-            if (editEntrySnapshot != null) {
-                withFrameNanos { }
-                withFrameNanos { }
-                editEntrySnapshotVisible = false
-            }
-        }
 
         var scheduleExitRequest by remember { mutableIntStateOf(0) }
         var timeSlotDeleteRequest by remember { mutableIntStateOf(0) }
@@ -315,12 +291,9 @@ private fun SettingsDetailHostContent(
                 }
                 DetailActivityScaffold(
                     title = if (spec.isTimeSlotEditor) {
-                        if (spec.creatingTimeSlotCourse) "添加特殊课程" else "编辑特殊课程"
-                    } else if (showingUpdateNotes) "更新说明" else section.title(),
+                         if (spec.creatingTimeSlotCourse) activity.getString(R.string.settings_detail_add_special_course) else activity.getString(R.string.settings_detail_edit_special_course)
+                     } else if (showingUpdateNotes) activity.getString(R.string.settings_detail_update_notes) else section.title(),
                     config = pageConfig,
-                    compactTopBar = section.usesPersistentCenteredSettingsTitle(),
-                    centerCompactTitle = section.usesPersistentCenteredSettingsTitle(),
-                    compactTitleMatchesSettings = section.usesPersistentCenteredSettingsTitle(),
                     centerTopBarTitle = spec.creatingTimeSlotCourse,
                     topBarVisible = !widgetEditorVisible,
                     avoidIme = !spec.isTimeSlotEditor,
@@ -329,6 +302,7 @@ private fun SettingsDetailHostContent(
                         creatingTimeSlotCourse = spec.creatingTimeSlotCourse,
                         immersiveUpdate = immersiveUpdate,
                         section = section,
+                        context = activity,
                         onBack = requestExit
                     ),
                     topBarActions = { topBackdrop ->
@@ -389,12 +363,6 @@ private fun SettingsDetailHostContent(
                                 }
                             } else null
                         ),
-                        scheduleManagerActions = SettingsScheduleManagerActions(
-                            onCreateSchedule = { viewModel.createSchedule(it) },
-                            onActivateSchedule = { id, finish -> viewModel.activateSchedule(id, finish) },
-                            onRenameSchedule = { id, name -> viewModel.renameSchedule(id, name) },
-                            onDeleteSchedule = { viewModel.deleteSchedule(it) }
-                        ),
                         actions = SettingsPageDispatchActions(
                             onOpenPage = onOpenSettingsPage,
                             onOpenRootPage = {},
@@ -429,21 +397,6 @@ private fun SettingsDetailHostContent(
             } else {
                 settingsDetailContent()
             }
-            AnimatedVisibility(
-                visible = editEntrySnapshotVisible,
-                enter = EnterTransition.None,
-                exit = fadeOut(animationSpec = tween(220)),
-                modifier = Modifier.fillMaxSize().zIndex(200f)
-            ) {
-                editEntrySnapshot?.let { snapshot ->
-                    Image(
-                        bitmap = snapshot.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
         }
     }
 }
@@ -452,11 +405,12 @@ private fun settingsDetailTopBarNavigation(
     creatingTimeSlotCourse: Boolean,
     immersiveUpdate: Boolean,
     section: SettingsPage,
+    context: Context,
     onBack: () -> Unit
 ): (@Composable () -> Unit)? = when {
-    creatingTimeSlotCourse -> { { CouiSettingsToolbarTextButton("取消", onClick = onBack) } }
-    immersiveUpdate -> { { SoftwareUpdateToolbarButton(CouiIcons.Back, "返回", onBack) } }
-    section == SettingsPage.SoftwareUpdate -> { { WideSoftwareUpdateToolbarButton(CouiIcons.Back, "返回", onClick = onBack) } }
+    creatingTimeSlotCourse -> { { CouiSettingsToolbarTextButton(context.getString(R.string.settings_detail_cancel), onClick = onBack) } }
+    immersiveUpdate -> { { SoftwareUpdateToolbarButton(CouiIcons.Back, context.getString(R.string.settings_detail_back), onBack) } }
+    section == SettingsPage.SoftwareUpdate -> { { WideSoftwareUpdateToolbarButton(CouiIcons.Back, context.getString(R.string.settings_detail_back), onClick = onBack) } }
     else -> null
 }
 
@@ -475,18 +429,19 @@ private fun SettingsDetailTopBarActions(
     onRefreshAutoRefreshWarehouse: () -> Unit,
     onOpenSettingsPage: (SettingsPage) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     if (creatingTimeSlotCourse) {
-        CouiSettingsToolbarTextButton("完成", enabled = scheduleEditReady && timeSlotCanSave, onClick = onSaveTimeSlot)
+        CouiSettingsToolbarTextButton(strings.getString(R.string.settings_detail_finish), enabled = scheduleEditReady && timeSlotCanSave, onClick = onSaveTimeSlot)
     } else if (isTimeSlotEditor && scheduleEditReady) {
         CouiSettingsToolbarButton(topBackdrop, onClick = onDeleteTimeSlot) {
-            Icon(CouiIcons.Delete, "删除特殊课程", Modifier.size(20.dp), tint = CouiTheme.colorScheme.onSurface)
+            Icon(CouiIcons.Delete, strings.getString(R.string.settings_detail_delete_special_course), Modifier.size(20.dp), tint = CouiTheme.colorScheme.onSurface)
         }
     } else if (section == SettingsPage.AutoRefreshSchedule && autoRefreshProfileMissing) {
         TopGlassIconButton(
             backdrop = topBackdrop,
             config = settingsVisualConfig(config),
             iconRes = R.drawable.ic_refresh,
-            contentDescription = "更新自动刷新适配列表",
+            contentDescription = strings.getString(R.string.settings_detail_update_adapters),
             onClick = onRefreshAutoRefreshWarehouse,
             modifier = Modifier.size(SleepDownDesignTokens.SecondaryPage.BackButtonSize),
             buttonHeight = 42.dp
@@ -504,8 +459,9 @@ private fun SettingsDetailAnchoredFallbackCard(sourceDark: Boolean) {
             .background(if (sourceDark) ComposeColor(0xFF25272D) else ComposeColor(0xFFE9ECF2)),
         contentAlignment = Alignment.Center
     ) {
+    val detailTitle = androidx.compose.ui.res.stringResource(R.string.settings_detail_detail_settings)
         Text(
-            text = "详细设置",
+            text = detailTitle,
             color = if (sourceDark) ComposeColor.White else ComposeColor(0xFF111111),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold

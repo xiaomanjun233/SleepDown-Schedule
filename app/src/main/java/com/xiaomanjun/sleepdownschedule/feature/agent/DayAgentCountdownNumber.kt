@@ -34,9 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun AgentCountdownNumber(text: String, seconds: Long, color: Color, transitionKey: String?) {
+internal fun AgentCountdownNumber(
+    text: String, seconds: Long, color: Color, transitionKey: String?, animated: Boolean
+) {
     val cinematic = LocalDayAgentCountdownCinematic.current
-    val shake = if (seconds in 1L..60L) {
+    val shake = if (animated && seconds in 1L..60L) {
         val transition = rememberInfiniteTransition(label = "agent-countdown-shake")
         val offset by transition.animateFloat(
             initialValue = -1f, targetValue = 1f,

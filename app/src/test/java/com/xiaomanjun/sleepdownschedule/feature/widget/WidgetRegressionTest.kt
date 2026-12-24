@@ -55,6 +55,32 @@ class WidgetRegressionTest {
         assertEquals((1L..12L).toList(), (0 until list.count).map { list.getItemIdAtPosition(it) })
     }
 
+    @Test fun scrollingWeekIncludesPeriodsBeyondTwelve() {
+        val config = defaultConfig().copy(
+            termStartDate = java.time.LocalDate.now().minusDays(7).toString(),
+            autoCurrentWeek = true,
+            hideEmptyWeekends = false,
+        )
+        val courses = listOf(
+            CourseEntity(1L, "晚课", null, null, 1, listOf(13, 14), (1..4).toList(), WeekParity.ALL, null),
+        )
+        val periods = List(14) { i ->
+            val hour = 8 + i
+            PeriodEntity(i + 1, "%02d:00".format(hour), "%02d:45".format(hour))
+        }
+        val views = WeekScheduleWidgetRenderer.buildViews(
+            context,
+            AppState(config = config, courses = courses, periods = periods),
+            WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.WEEK_SCHEDULE),
+            WidgetRenderSize(336, 252),
+        )
+        assertEquals(R.layout.widget_week_schedule_adaptive_v8, views.layoutId)
+        val root = views.apply(context, android.appwidget.AppWidgetHostView(context))
+        val list = root.findViewById<android.widget.ListView>(R.id.widget_week_period_list)
+        assertEquals(14, list.count)
+        assertEquals((1L..14L).toList(), (0 until list.count).map { list.getItemIdAtPosition(it) })
+    }
+
     @Test @Config(sdk = [30]) fun legacyWeekShowsCourseTextOnlyAtItsFirstVisiblePeriod() {
         val views = weekViews(WidgetRenderSize(420, 600))
         assertEquals(R.layout.widget_week_schedule_adaptive_v7, views.layoutId)
@@ -209,6 +235,14 @@ class WidgetRegressionTest {
             assertTrue(repo.get(WidgetAppearanceVariant.COURSES_SQUARE, 43).enabled)
             repo.setBackgroundEnabled(type, true)
             assertTrue(repo.get(type, 42).enabled)
+
+            repo.reset(type, 0)
+            repo.reconcile(type, intArrayOf(42))
+            org.junit.Assert.assertNull(repo.get(type, 42).wallpaperUri)
+            val rows = repo.all().filter { it.variant == type.key }
+            assertEquals(0, rows.single().appWidgetId)
+            assertFalse(rows.single().enabled)
+            assertEquals("file:///default.jpg", repo.get(WidgetAppearanceVariant.COURSES_SQUARE, 43).wallpaperUri)
         } finally { database.close() }
     }
 

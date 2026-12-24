@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
@@ -54,6 +55,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.TopAssistantSystemBars
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
@@ -211,7 +213,10 @@ internal fun HomeAssistantHost(
         }
         if (controller.stage == HomeAssistantStage.Hidden && controller.pullPixels > 0f) {
             Text(
-                if (controller.armed) "松开使用助手" else "继续下拉使用助手",
+                stringResource(
+                    if (controller.armed) R.string.assistant_release_to_open
+                    else R.string.assistant_pull_to_open
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = safeTop + 18.dp)
@@ -273,6 +278,9 @@ internal fun HomeAssistantHost(
         }
         if (controller.reminder != null && !controller.reminderHidden) {
             BackHandler(controller.stage == HomeAssistantStage.Reminder) { controller.closing = true }
+            val dismissReminderLabel = stringResource(R.string.assistant_dismiss_reminder)
+            val openFullscreenLabel = stringResource(R.string.assistant_open_fullscreen)
+            ProvideGlowControlMaterialsIfAvailable {
             TopAssistantSurface(
                 backdrop, state.config, RoundedRectangle(with(density) { (screenCornerPx - edgeInset.toPx()).coerceAtLeast(16.dp.toPx()).toDp() }),
                 useGlowMaterial = true,
@@ -293,13 +301,13 @@ internal fun HomeAssistantHost(
                         }
                     }
                     .semantics {
-                        customActions = listOf(CustomAccessibilityAction("关闭提醒") {
+                        customActions = listOf(CustomAccessibilityAction(dismissReminderLabel) {
                             controller.closing = true
                             true
                         })
                     }
                     .clickable(enabled = controller.stage == HomeAssistantStage.Reminder && !controller.closing,
-                        onClickLabel = "进入助手全屏") { controller.openConversation() }
+                        onClickLabel = openFullscreenLabel) { controller.openConversation() }
                     .weekAssistantPull(
                         controller,
                         enabled = controller.stage == HomeAssistantStage.Reminder && !controller.closing
@@ -317,6 +325,7 @@ internal fun HomeAssistantHost(
                         Box(Modifier.size(36.dp, 4.dp).clip(Capsule()).background(Color.White.copy(alpha = 0.65f)))
                     }
                 }
+            }
             }
         }
         if (controller.stage == HomeAssistantStage.Conversation && enabled) {

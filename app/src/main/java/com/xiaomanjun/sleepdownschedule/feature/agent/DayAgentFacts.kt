@@ -126,7 +126,6 @@ fun buildDayAgentFacts(
     val schedule = AppState(config = config, courses = scheduleCourses, periods = schedulePeriods,
         timetableCatalog = timetableCatalog)
     fun slotsFor(targetDate: LocalDate): List<AgentCourseSlot> {
-        if (scheduleWeekForDateOrNull(config, targetDate) == null) return emptyList()
         val teachingDate = teachingDateForSchedule(config, targetDate) ?: return emptyList()
         val week = (if (teachingDate != targetDate)
             adjustedTeachingWeekForDate(config, teachingDate)

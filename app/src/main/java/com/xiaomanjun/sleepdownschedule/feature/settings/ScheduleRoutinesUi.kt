@@ -66,6 +66,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
+import com.xiaomanjun.sleepdownschedule.R
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -119,7 +120,7 @@ fun PeriodSchemeManagementScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            loadError = failure.message ?: "作息读取失败"
+            loadError = failure.message ?: context.getString(R.string.routine_load_failed)
         }
     }
     val modalOpen = editing != null || creation != null || copyPickerMounted || pendingBaselineRestore
@@ -152,7 +153,7 @@ fun PeriodSchemeManagementScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                copyError = failure.message ?: "来源课表读取失败"
+                copyError = failure.message ?: context.getString(R.string.routine_load_failed)
             } finally {
                 busy = false
             }
@@ -180,14 +181,14 @@ fun PeriodSchemeManagementScreen(
         contentBottomPadding = detailContentBottomPadding(),
     ) {
         if (current == null) item {
-            Text(loadError ?: "正在读取作息…", Modifier.padding(vertical = 16.dp),
+            Text(loadError ?: context.getString(R.string.routine_reading), Modifier.padding(vertical = 16.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (loadError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
-            if (loadError != null) SettingsActionButton("重新读取", backdrop, onClick = { retry++ })
+            if (loadError != null) SettingsActionButton(context.getString(R.string.routine_reload), backdrop, onClick = { retry++ })
         } else {
             item {
                 val activeId = current.routineOn(LocalDate.now())
-                GlassPreferenceSection("作息方案") {
+                GlassPreferenceSection(context.getString(R.string.routine_section)) {
                     SettingsGroup(backdrop, config) {
                         current.schemes.forEachIndexed { index, scheme ->
                             val id = scheme.scheme.id
@@ -195,8 +196,8 @@ fun PeriodSchemeManagementScreen(
                                 if (index > 0) SettingsDivider()
                                 SettingsNavigationRow(
                                     title = scheme.scheme.name,
-                                    subtitle = routineSubtitle(current, id),
-                                    badgeText = if (id == activeId && current.schemes.size > 1) "生效中" else null,
+                                    subtitle = routineSubtitle(context, current, id),
+                                    badgeText = if (id == activeId && current.schemes.size > 1) context.getString(R.string.routine_active) else null,
                                     enabled = !modalOpen,
                                     onClick = {
                                         editedRules = current.rules
@@ -206,19 +207,19 @@ fun PeriodSchemeManagementScreen(
                             }
                         }
                         SettingsDivider()
-                        SettingsNavigationRow("添加作息",
-                            subtitle = if (current.rules.size >= 24) "已达到 24 条日期安排" else null,
+                        SettingsNavigationRow(context.getString(R.string.routine_add),
+                            subtitle = if (current.rules.size >= 24) context.getString(R.string.routine_limit) else null,
                             enabled = !modalOpen && current.rules.size < 24,
                             onClick = { creation = RoutineCreation(current, current) })
                     }
                 }
             }
             item {
-                GlassPreferenceSection("更多") {
+                GlassPreferenceSection(context.getString(R.string.routine_more)) {
                     SettingsGroup(backdrop, config) {
                         SettingsNavigationRow(
-                            title = "从其他课表复制",
-                            subtitle = if (sources.isEmpty()) "暂无其他课表" else null,
+                            title = context.getString(R.string.routine_copy),
+                            subtitle = if (sources.isEmpty()) context.getString(R.string.routine_none_other) else null,
                             enabled = sources.isNotEmpty() && !modalOpen,
                             onClick = {
                                 copyError = null
@@ -229,8 +230,8 @@ fun PeriodSchemeManagementScreen(
                         baselineSuggestion?.let { suggestion ->
                             SettingsDivider()
                             SettingsNavigationRow(
-                                title = "按多数课程整理基准作息",
-                                subtitle = "${suggestion.matchedCourseCount} 门课程共用同一套作息，仅保留 ${suggestion.customCourseCount} 门自定义时间",
+                                title = context.getString(R.string.routine_majority),
+                                subtitle = context.getString(R.string.routine_majority_summary, suggestion.matchedCourseCount, suggestion.customCourseCount),
                                 enabled = !modalOpen && !busy,
                                 onClick = { pendingBaselineRestore = true },
                             )
@@ -269,9 +270,9 @@ fun PeriodSchemeManagementScreen(
                 val copiedTo = request.target.takeIf { request.copying }
                 val updated = repository.saveScheduleRoutine(original, edited, editedRules, copyTarget = copiedTo)
                 val message = when {
-                    request.copying -> "已复制全部作息"
-                    request.creating -> "已添加作息"
-                    else -> "作息已保存"
+                    request.copying -> context.getString(R.string.routine_copied)
+                    request.creating -> context.getString(R.string.routine_added)
+                    else -> context.getString(R.string.routine_saved)
                 }
                 publish(updated, message)
             },
@@ -279,24 +280,24 @@ fun PeriodSchemeManagementScreen(
             exitCommitRequest = exitCommitRequest,
             hasAdditionalChanges = request.copying || request.creating || editedRules != original.rules,
             saveMessage = when {
-                request.copying -> "保存后会把这套节次、作息和全部日期安排复制到当前课表。"
-                request.creating -> "要添加这套日期作息吗？节次结构的调整会应用到本课表各套作息。"
+                request.copying -> context.getString(R.string.routine_copy_save_hint)
+                request.creating -> context.getString(R.string.routine_create_hint)
                 else -> null
             },
             canChangeStructure = original.canChangeStructure,
             metadataContent = { sheetBackdrop, enabled ->
                 SettingsGroup(backdrop = null, config = config) {
-                    if (dates.isEmpty()) SettingsInfoRow("生效日期", routineSubtitle(original, id))
+                    if (dates.isEmpty()) SettingsInfoRow(context.getString(R.string.routine_effective_date), routineSubtitle(context, original, id))
                     dates.forEachIndexed { index, rule ->
                         key(rule.position) {
                             if (index > 0) SettingsDivider()
-                            SettingsDatePickerRow("开始日期", rule.startDate, { value ->
+                            SettingsDatePickerRow(context.getString(R.string.routine_start_date), rule.startDate, { value ->
                                 parseScheduleDate(value)?.toString()?.let { date ->
                                     editedRules = editedRules.map { if (it.position == rule.position) it.copy(startDate = date) else it }
                                 }
                             }, sheetBackdrop, config, enabled)
                             SettingsDivider()
-                            SettingsDatePickerRow("结束日期", rule.endDate, { value ->
+                            SettingsDatePickerRow(context.getString(R.string.routine_end_date), rule.endDate, { value ->
                                 parseScheduleDate(value)?.toString()?.let { date ->
                                     editedRules = editedRules.map { if (it.position == rule.position) it.copy(endDate = date) else it }
                                 }
@@ -306,31 +307,31 @@ fun PeriodSchemeManagementScreen(
                 }
             },
             onDeleteRoutine = if (request.copying || request.creating || id == original.regularId || id == original.gridId) null else {
-                { publish(repository.deleteScheduleRoutine(original, id), "已删除作息") }
+                { publish(repository.deleteScheduleRoutine(original, id), context.getString(R.string.routine_deleted)) }
             },
         )
     }
 
     if (pendingBaselineRestore && current != null && baselineSuggestion != null) {
         LiquidAlertDialog(
-            title = "整理基准作息？",
-            message = "将以 ${baselineSuggestion.matchedCourseCount} 门课程共用的 ${baselineSuggestion.periods.size} 节时间作为常规基准作息，其余 ${baselineSuggestion.customCourseCount} 门课程保持各自的自定义时间。",
+            title = context.getString(R.string.routine_baseline_title),
+            message = context.getString(R.string.routine_baseline_message, baselineSuggestion.matchedCourseCount, baselineSuggestion.periods.size, baselineSuggestion.customCourseCount),
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(context.getString(R.string.ui_cancel), LiquidAlertActionStyle.Cancel) {
                     if (!busy) pendingBaselineRestore = false
                 },
-                LiquidAlertAction("整理", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(context.getString(R.string.routine_arrange), LiquidAlertActionStyle.Primary) {
                     if (busy) return@LiquidAlertAction
                     busy = true
                     scope.launch {
                         try {
                             val updated = repository.restoreMajorityBaseline(current)
                             pendingBaselineRestore = false
-                            publish(updated, "已整理基准作息")
+                            publish(updated, context.getString(R.string.routine_baseline_done))
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
-                            Toast.makeText(context, failure.message ?: "整理基准作息失败", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, failure.message ?: context.getString(R.string.routine_baseline_failed), Toast.LENGTH_SHORT).show()
                         } finally {
                             busy = false
                         }
@@ -346,7 +347,7 @@ fun PeriodSchemeManagementScreen(
         var sourceId by remember { mutableStateOf<Int?>(null) }
         SleepDownPickerDialog(
             show = copyPickerVisible,
-            title = "从其他课表复制",
+            title = context.getString(R.string.routine_copy),
             onDismissRequest = ::dismissDialog,
             onDismissFinished = {
                 copyPickerMounted = false
@@ -360,11 +361,11 @@ fun PeriodSchemeManagementScreen(
                 bottom = CouiDialogDefaults.messageBottom,
             ),
             scrollableContent = true,
-            message = "选择来源课表。保存后将替换当前课表的作息。",
+            message = context.getString(R.string.routine_copy_message),
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, enabled = !busy, onClick = ::dismissDialog),
+                LiquidAlertAction(context.getString(R.string.ui_cancel), LiquidAlertActionStyle.Cancel, enabled = !busy, onClick = ::dismissDialog),
                 LiquidAlertAction(
-                    if (busy) "正在读取…" else "下一步",
+                    if (busy) context.getString(R.string.routine_read_next) else context.getString(R.string.routine_next),
                     LiquidAlertActionStyle.Primary,
                     enabled = !busy && sourceId != null,
                     dismissOnClick = false,
@@ -377,7 +378,7 @@ fun PeriodSchemeManagementScreen(
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 sources.forEach { source ->
                     key(source.id) {
-                        val description = routineSourceSummary(state, source.id)
+                        val description = routineSourceSummary(context, state, source.id)
                         val example = if ((nameCounts[source.name] ?: 0) > 1)
                             state.allCourses.firstOrNull { it.scheduleId == source.id }?.name else null
                         RoutineCopySourceOption(
@@ -436,29 +437,29 @@ private fun RoutineCopySourceOption(
     }
 }
 
-private fun routineSubtitle(routines: ScheduleRoutines, id: Long): String {
+private fun routineSubtitle(context: android.content.Context, routines: ScheduleRoutines, id: Long): String {
     val dates = routines.rules.filter { it.schemeId == id }
     if (dates.isEmpty()) return when {
-        id != routines.regularId -> "节次基准"
-        routines.rules.isEmpty() -> "始终生效"
-        else -> "其他日期使用"
+        id != routines.regularId -> context.getString(R.string.routine_period_baseline)
+        routines.rules.isEmpty() -> context.getString(R.string.routine_always_active)
+        else -> context.getString(R.string.routine_other_dates)
     }
     val first = dates.first()
-    val date = if (first.startDate == first.endDate) first.startDate else "${first.startDate} 至 ${first.endDate}"
-    return if (dates.size == 1) date else "$date 等 ${dates.size} 段"
+    val date = if (first.startDate == first.endDate) first.startDate else context.getString(R.string.routine_date_range, first.startDate, first.endDate)
+    return if (dates.size == 1) date else context.getString(R.string.routine_date_segments, date, dates.size)
 }
 
-private fun routineSourceSummary(state: AppState, id: Int): String {
+private fun routineSourceSummary(context: android.content.Context, state: AppState, id: Int): String {
     val config = state.allConfigs.firstOrNull { it.id == id } ?: return ""
     val catalog = state.timetableCatalog
     val combo = catalog.combos.firstOrNull { it.id == config.activeTimetableComboId }
     val count = (listOfNotNull(config.activePeriodSchemeId, combo?.baseSchemeId) +
         catalog.rules.filter { it.comboId == combo?.id }.map { it.schemeId }).distinct().size.coerceAtLeast(1)
     return buildList {
-        if (config.morningPeriodCount > 0) add("上午 ${config.morningPeriodCount}")
-        if (config.noonPeriodCount > 0) add("中午 ${config.noonPeriodCount}")
-        if (config.afternoonPeriodCount > 0) add("下午 ${config.afternoonPeriodCount}")
-        if (config.eveningPeriodCount > 0) add("晚上 ${config.eveningPeriodCount}")
-        add("$count 套作息")
+        if (config.morningPeriodCount > 0) add(context.getString(R.string.routine_part_morning, config.morningPeriodCount))
+        if (config.noonPeriodCount > 0) add(context.getString(R.string.routine_part_noon, config.noonPeriodCount))
+        if (config.afternoonPeriodCount > 0) add(context.getString(R.string.routine_part_afternoon, config.afternoonPeriodCount))
+        if (config.eveningPeriodCount > 0) add(context.getString(R.string.routine_part_evening, config.eveningPeriodCount))
+        add(context.getString(R.string.routine_count, count))
     }.joinToString(" · ")
 }

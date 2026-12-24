@@ -7,7 +7,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Test
 
 class HomeMenuStateTest {
@@ -44,13 +43,7 @@ class HomeMenuStateTest {
     }
 
     @Test
-    fun returnKeepsFirstSpringOriginAndReleasesAllSourceFlags() {
-        menu.addButtonBounds = button
-        menu.follow(Rect(5f, 5f, 6f, 6f))
-        val first = requireNotNull(menu.followThrough)
-        menu.follow(button)
-        assertSame(first, menu.followThrough)
-        assertEquals(0.30f, first.startScale, 0f)
+    fun returnReleasesAllSourceFlags() {
         menu.launched = true
         menu.sourceHidden = true
         menu.destinationOwnsButtonReturn = true

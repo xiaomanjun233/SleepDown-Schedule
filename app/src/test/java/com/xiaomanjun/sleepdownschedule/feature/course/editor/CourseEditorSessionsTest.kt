@@ -218,4 +218,27 @@ class CourseEditorSessionsTest {
         secondSession.requestDismiss { dismissed++ }
         assertEquals(1, dismissed)
     }
+
+    @Test fun pageSyncRetainsOtherDirtyPagesAndMergePreservesTheirDrafts() {
+        val sync = CourseEditorPageSync()
+        sync.dirtyGroupCourseIds = mapOf(10L to setOf(10L, 11L), 20L to setOf(20L))
+        assertTrue(sync.hasOtherDirtyPages(listOf(request(10L).course, request(11L).course)))
+        sync.markSaved(listOf(request(10L).course, request(11L).course))
+        assertEquals(setOf(20L), sync.dirtyGroupCourseIds.keys)
+        assertFalse(sync.hasOtherDirtyPages(listOf(request(20L).course)))
+
+        val periods = listOf(1, 2)
+        val baseA = courseEditorDraft(listOf(request(10L).course), periods, 16)
+        val baseB = courseEditorDraft(listOf(request(20L).course), periods, 16)
+        val dirtyB = baseB.copy(location = "B202")
+        val freshA = baseA.copy(location = "A303")
+        val merged = mergeCourseEditorDrafts(
+            previousBaseline = mapOf(10L to baseA, 20L to baseB),
+            previousDrafts = mapOf(10L to baseA.copy(location = "A303"), 20L to dirtyB),
+            incoming = mapOf(10L to freshA, 20L to baseB),
+            forceCleanKeys = setOf(10L),
+        )
+        assertEquals("A303", merged.getValue(10L).location)
+        assertEquals("B202", merged.getValue(20L).location)
+    }
 }

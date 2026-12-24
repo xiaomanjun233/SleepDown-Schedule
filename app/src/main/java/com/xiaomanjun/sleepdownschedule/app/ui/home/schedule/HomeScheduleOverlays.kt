@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.app.ui.home.schedule
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,20 +18,17 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeDetailCapture
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
-import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.ScheduleManagerEntryPill
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleShareSource
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerOverlay
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerState
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.model.AppState
-import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
@@ -48,40 +46,6 @@ internal class HomeQuickSettings {
     }
 }
 
-internal fun saveQuickScheduleDraft(
-    draft: QuickScheduleDraft,
-    latestAllSchedules: AppState,
-    latestActive: AppState,
-    saveConfigForSchedule: (Int, ScheduleConfigEntity, List<PeriodEntity>, () -> Unit) -> Unit,
-    onSaved: () -> Unit,
-) {
-    val baseConfig = latestAllSchedules.allConfigs.firstOrNull { it.id == draft.scheduleId }
-        ?: latestActive.config.takeIf { it.id == draft.scheduleId }
-        ?: return
-    val totalWeeks = draft.totalWeeks.coerceIn(1, 60)
-    val manualWeek = draft.currentWeek.coerceIn(1, totalWeeks)
-    val datedConfig = baseConfig.copy(
-        totalWeeks = totalWeeks,
-        currentWeek = manualWeek,
-        termStartDate = draft.termStartDate.ifBlank { null },
-        autoCurrentWeek = draft.autoCurrentWeek,
-        hideEmptyWeekends = draft.hideEmptyWeekends,
-        showNonCurrentWeekCourses = draft.showNonCurrentWeekCourses,
-        weekStartsOnSunday = draft.weekStartsOnSunday
-    )
-    val periods = latestAllSchedules.allPeriods.filter { it.scheduleId == draft.scheduleId }
-        .ifEmpty { latestActive.periods.takeIf { latestActive.config.id == draft.scheduleId }.orEmpty() }
-        .ifEmpty { defaultPeriods(draft.scheduleId) }
-    saveConfigForSchedule(
-        draft.scheduleId,
-        // The automatic display week is derived at runtime. Persist the
-        // selected fallback instead of writing a clamped pre-term week 1.
-        datedConfig.copy(currentWeek = manualWeek),
-        periods,
-        onSaved
-    )
-}
-
 @Composable
 internal fun HomeQuickSettingsHost(
     settings: HomeQuickSettings,
@@ -90,9 +54,9 @@ internal fun HomeQuickSettingsHost(
     pickerSceneBackdrop: LayerBackdrop,
     chromeBackdrop: Backdrop,
     capture: HomeDetailCapture,
-    readSavedDraft: (Int) -> QuickScheduleDraft,
+    readSavedDraft: (Int) -> QuickScheduleDraft?,
     onReturnToManager: () -> Unit,
-    onSaveQuickSettings: (QuickScheduleDraft, () -> Unit) -> Unit,
+    onSaveQuickSettings: (QuickScheduleDraft, QuickScheduleDraft, (String?) -> Unit) -> Unit,
     appScope: CoroutineScope
 ) {
     val context = LocalContext.current
@@ -115,7 +79,7 @@ internal fun HomeQuickSettingsHost(
                 // do not restore the former root-level quickSheetBackdrop: it caused the native
                 // RenderThread recursion when the new-schedule sheet opened after Picker exit.
                 backdrop = if (pickerState.overlayVisible) pickerSceneBackdrop else chromeBackdrop,
-                managerScene = pickerSceneBackdrop.takeIf { pickerState.overlayVisible },
+                managerScene = if (pickerState.overlayVisible) pickerSceneBackdrop else chromeBackdrop,
                 onDraftChange = { settings.draft = it },
                 onDismiss = { settings.draft = null },
                 onDismissFinished = {
@@ -155,6 +119,7 @@ internal fun BoxScope.HomeScheduleManager(
     onRenameSchedule: (Int, String) -> Unit,
     appScope: CoroutineScope
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val allSchedulesState by schedules
     // This control intentionally lives outside the recorded home layer. It can be visible
@@ -182,7 +147,9 @@ internal fun BoxScope.HomeScheduleManager(
         contentEndInset = homeSidebarState.endInset,
         contentTopInset = homeSidebarState.targetContentTopInset,
         onPageSelected = picker::switchPickerSchedule,
-        onApply = { picker.exitPicker(apply = true) },
+        preparePreviews = picker::preparePreviews,
+        preloadDiskPreviews = picker::preloadDiskSnapshots,
+        onApply = { id -> picker.exitPicker(apply = true, targetOverride = id) },
         onClose = { picker.exitPicker(apply = false) },
         onBack = { _ ->
             picker.exitPicker(apply = false)
@@ -192,15 +159,17 @@ internal fun BoxScope.HomeScheduleManager(
                 settings.show(picker.quickDraftFor(newId), returnToManager = true)
             }
         },
-        onShare = { scheduleId, shareType ->
+        onShare = share@{ scheduleId, shareType ->
             val snapshot = allSchedulesState
-            val source = ScheduleShareSource(
-                snapshot.schedules.firstOrNull { it.id == scheduleId }?.name ?: "课表",
-                snapshot.allConfigs.firstOrNull { it.id == scheduleId } ?: defaultConfig(scheduleId),
-                snapshot.allPeriods.filter { it.scheduleId == scheduleId }.ifEmpty { defaultPeriods(scheduleId) },
-                snapshot.allCourses.filter { it.scheduleId == scheduleId },
-                snapshot.timetableCatalog
-            )
+            val profile = snapshot.schedules.firstOrNull { it.id == scheduleId }
+            val config = snapshot.allConfigs.firstOrNull { it.id == scheduleId }
+            val periods = snapshot.allPeriods.filter { it.scheduleId == scheduleId }
+            if (!snapshot.loaded || profile == null || config == null || periods.isEmpty()) {
+                android.widget.Toast.makeText(context, strings.getString(R.string.home_not_ready), android.widget.Toast.LENGTH_SHORT).show()
+                return@share
+            }
+            val source = ScheduleShareSource(profile.name, config, periods,
+                snapshot.allCourses.filter { it.scheduleId == scheduleId }, snapshot.timetableCatalog)
             appScope.launch { source.share(context, shareType) }
         },
         onCustomize = { scheduleId ->

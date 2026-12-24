@@ -9,6 +9,8 @@ import android.view.View
 import android.widget.RemoteViews
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
+import com.xiaomanjun.sleepdownschedule.core.locale.termStatusLabel
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.feature.widget.*
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import java.time.LocalDate
@@ -123,11 +125,11 @@ internal object TodayCoursesWidgetRenderer {
         val now = LocalTime.now(zone)
         val targetDate = if (now >= LocalTime.of(22, 0)) today.plusDays(1) else today
         val currentWeek = scheduleWeekForDateOrNull(state.config, targetDate)
-        val termStatus = scheduleTermStatusLabel(state.config, targetDate)
+        val termStatus = context.resources.termStatusLabel(state.config, targetDate)
         val scheduled = coursesForDate(state, targetDate)
         val allCourses = if (targetDate == today) remainingCoursesForTodayWidget(scheduled, state.periods, now) else scheduled
         val compactText = if (variant == TodayWidgetVariant.SQUARE) allCourses.take(2).map { course ->
-            course.name to compactCourseDetail(course, state.periods)
+            course.name to compactCourseDetail(context, course, state.periods)
         } else emptyList()
         val metrics = coursesWidgetLayoutMetrics(
             size = size,
@@ -163,16 +165,17 @@ internal object TodayCoursesWidgetRenderer {
             setWidgetTextSize(R.id.widget_title, typography.titleSp)
             setWidgetTextSize(R.id.widget_subtitle, typography.subtitleSp)
             setWidgetTextSize(R.id.widget_empty, typography.emptySp)
-            val dayLabel = chineseWeekday(targetDate)
-            val dayPrefix = if (targetDate == today) "今日" else "明日"
+            val dayLabel = localizedWeekday(context, targetDate)
             setTextViewText(
                 R.id.widget_title,
                 when (variant) {
-                    TodayWidgetVariant.LARGE -> "${dayPrefix}课程 · $dayLabel"
-                    TodayWidgetVariant.SQUARE -> "${dayPrefix}课程"
+                    TodayWidgetVariant.LARGE -> context.getString(
+                        if (targetDate == today) R.string.widget_today_label else R.string.widget_tomorrow_label, dayLabel)
+                    TodayWidgetVariant.SQUARE -> context.getString(
+                        if (targetDate == today) R.string.widget_today_classes else R.string.widget_tomorrow_classes)
                 }
             )
-            setTextViewText(R.id.widget_subtitle, currentWeek?.let { "第${it}周" } ?: termStatus.orEmpty())
+            setTextViewText(R.id.widget_subtitle, currentWeek?.let { context.getString(R.string.widget_week_number, it) } ?: termStatus.orEmpty())
             if (variant != TodayWidgetVariant.LARGE) {
                 setViewVisibility(R.id.widget_subtitle, View.GONE)
             }
@@ -180,7 +183,7 @@ internal object TodayCoursesWidgetRenderer {
             setViewVisibility(R.id.widget_empty, if (courses.isEmpty()) View.VISIBLE else View.GONE)
             setTextViewText(
                 R.id.widget_empty,
-                termStatus ?: if (targetDate == today) "今天没课了" else "明天没有课"
+                termStatus ?: context.getString(if (targetDate == today) R.string.widget_today_no_classes else R.string.widget_tomorrow_no_classes)
             )
             when (variant) {
                 TodayWidgetVariant.LARGE -> {
@@ -191,6 +194,7 @@ internal object TodayCoursesWidgetRenderer {
                     setViewVisibility(R.id.widget_grid_courses, if (metrics.useGrid) View.VISIBLE else View.GONE)
                     if (metrics.useGrid) {
                         fillGridCourses(
+                            context,
                             state,
                             courses,
                             dark,
@@ -201,6 +205,7 @@ internal object TodayCoursesWidgetRenderer {
                         )
                     } else {
                         fillLargeCourses(
+                            context,
                             state,
                             courses,
                             dark,
@@ -212,6 +217,7 @@ internal object TodayCoursesWidgetRenderer {
                     }
                 }
                 TodayWidgetVariant.SQUARE -> fillCompactCourses(
+                    context,
                     state,
                     courses,
                     dark,
@@ -239,6 +245,7 @@ internal object TodayCoursesWidgetRenderer {
     }
 
     private fun RemoteViews.fillLargeCourses(
+        context: Context,
         state: AppState,
         courses: List<CourseEntity>,
         dark: Boolean,
@@ -297,7 +304,7 @@ internal object TodayCoursesWidgetRenderer {
                 setTextViewText(starts[index], courseStartTime(course, state.periods)?.format(timeFormatter).orEmpty())
                 setTextViewText(ends[index], courseEndTime(course, state.periods)?.format(timeFormatter).orEmpty())
                 setTextViewText(names[index], course.name)
-                setTextViewText(details[index], widgetCourseDetail(course))
+                setTextViewText(details[index], widgetCourseDetail(context, course))
                 setWidgetTextSize(starts[index], typography.timeSp)
                 setWidgetTextSize(ends[index], typography.timeSp)
                 setWidgetTextSize(names[index], typography.courseNameSp)
@@ -319,6 +326,7 @@ internal object TodayCoursesWidgetRenderer {
     }
 
     private fun RemoteViews.fillGridCourses(
+        context: Context,
         state: AppState,
         courses: List<CourseEntity>,
         dark: Boolean,
@@ -380,7 +388,7 @@ internal object TodayCoursesWidgetRenderer {
                     defaultBackground = courseBackground
                 )
                 setTextViewText(names[index], course.name)
-                setTextViewText(details[index], compactCourseDetail(course, state.periods))
+                setTextViewText(details[index], compactCourseDetail(context, course, state.periods))
                 setWidgetTextSize(names[index], typography.compactNameSp)
                 setWidgetTextSize(details[index], typography.compactDetailSp)
                 setWidgetIndicatorHeight(indicators[index], metrics.indicatorHeightDp)
@@ -396,6 +404,7 @@ internal object TodayCoursesWidgetRenderer {
     }
 
     private fun RemoteViews.fillCompactCourses(
+        context: Context,
         state: AppState,
         courses: List<CourseEntity>,
         dark: Boolean,
@@ -430,7 +439,7 @@ internal object TodayCoursesWidgetRenderer {
                     defaultBackground = courseBackground
                 )
                 setTextViewText(names[index], course.name)
-                setTextViewText(details[index], compactCourseDetail(course, state.periods))
+                setTextViewText(details[index], compactCourseDetail(context, course, state.periods))
                 setWidgetTextSize(names[index], typography.compactNameSp)
                 setWidgetTextSize(details[index], typography.compactDetailSp)
                 setWidgetIndicatorHeight(indicators[index], metrics.indicatorHeightDp)
@@ -445,7 +454,7 @@ internal object TodayCoursesWidgetRenderer {
         }
     }
 
-    private fun compactCourseDetail(course: CourseEntity, periods: List<PeriodEntity>): String =
+    private fun compactCourseDetail(context: Context, course: CourseEntity, periods: List<PeriodEntity>): String =
         listOfNotNull(
             courseStartTime(course, periods)?.format(timeFormatter),
             course.location?.takeIf(String::isNotBlank),
@@ -465,10 +474,8 @@ internal object TodayCoursesWidgetRenderer {
         setTextColor(R.id.widget_empty, if (dark) Color.argb(170, 255, 255, 255) else Color.argb(150, 0, 0, 0))
     }
 
-    private fun chineseWeekday(date: LocalDate): String = when (date.dayOfWeek.value) {
-        1 -> "周一"; 2 -> "周二"; 3 -> "周三"; 4 -> "周四"
-        5 -> "周五"; 6 -> "周六"; else -> "周日"
-    }
+    private fun localizedWeekday(context: Context, date: LocalDate): String =
+        context.resources.weekdayName(date.dayOfWeek.value)
 
     private fun openAppPendingIntent(context: Context): PendingIntent {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)

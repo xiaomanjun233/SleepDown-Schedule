@@ -33,11 +33,10 @@ fun coursesForDate(state: AppState, date: LocalDate): List<CourseEntity> =
 
 /** Includes scheduled courses with no usable time so exports can report skipped rows. */
 internal fun projectedCoursesForDate(state: AppState, date: LocalDate): List<CourseEntity> {
-    if (scheduleWeekForDateOrNull(state.config, date) == null) return emptyList()
     val teachingDate = teachingDateForSchedule(state.config, date) ?: return emptyList()
     val weekday = teachingDate.dayOfWeek.toChineseWeekday()
-    // Do not fold dates before/after the term into week 1/the final week. Widgets,
-    // notifications and the live activity all consume this shared query.
+    // Do not fold dates before/after the term into week 1/the final week. Explicit makeup days
+    // resolve their teaching week from sourceDate while keeping date's bell schedule and reminders.
     val currentWeek = (if (teachingDate != date) adjustedTeachingWeekForDate(state.config, teachingDate)
         else scheduleWeekForDateOrNull(state.config, teachingDate)) ?: return emptyList()
     val dayPeriods = resolveTimetable(state.config, state.periods, state.timetableCatalog, date)
@@ -171,9 +170,15 @@ fun scheduleDayNavigationRange(
     if (!config.autoCurrentWeek || config.termStartDate.isNullOrBlank()) return null
     val start = parseScheduleDate(config.termStartDate) ?: return null
     val end = scheduleTermEndDate(config) ?: return null
-    // Before/after the semester the current date remains a useful empty landing page, but users
-    // cannot keep paging farther away and accidentally expose a clamped first/last teaching week.
-    return minOf(today, start)..maxOf(today, end)
+    val makeupDates = decodeScheduleAdjustments(config.scheduleAdjustmentsJson).mapNotNull { entry ->
+        val source = entry.sourceDate?.let(::parseScheduleDate) ?: return@mapNotNull null
+        if (adjustedTeachingWeekForDate(config, source, today) == null) null else parseScheduleDate(entry.date)
+    }
+    // Before/after the semester the current date remains a useful empty landing page, and explicit
+    // makeup dates stay browsable without exposing arbitrary clamped pre/post-term days.
+    val minDate = (listOf(today, start) + makeupDates).minOrNull() ?: start
+    val maxDate = (listOf(today, end) + makeupDates).maxOrNull() ?: end
+    return minDate..maxDate
 }
 
 fun scheduleWeekStartDate(

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.itos.coui.checkbox.Checkbox
 import com.itos.coui.checkbox.CouiCheckboxDefaults
 import com.itos.coui.effect.couiButtonFeedback
@@ -58,7 +59,7 @@ internal val CourseManagementCardCornerRadius = 20.dp
 internal val CourseManagementCardShape = RoundedRectangle(CourseManagementCardCornerRadius)
 
 @Stable
-internal class CardDeletionSelection(val selectLabel: String = "选择课程") {
+internal class CardDeletionSelection(val selectLabel: String? = null) {
     private var keys by mutableStateOf<Set<String>?>(null)
     val active: Boolean get() = keys != null
     val selectedKeys: Set<String> get() = keys.orEmpty()
@@ -134,6 +135,8 @@ internal fun <T> BoxScope.CardSelectionChrome(
     var pending by remember(selection) { mutableStateOf<List<T>?>(null) }
     var error by remember(selection) { mutableStateOf<String?>(null) }
     val selected = selection.selectedKeys.mapNotNull(cards::get)
+    val selectionLabel = selection.selectLabel ?: stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_select_course)
+    val deleteFailedFallback = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete_failed_retry)
     val canAct = !selection.deleting && pending == null
     val colors = CouiTheme.colorScheme
     val editorProgress = LocalSettingsEditorProgress.current
@@ -158,14 +161,14 @@ internal fun <T> BoxScope.CardSelectionChrome(
             centerTitle = true,
             title = {
                 com.itos.coui.text.Text(
-                    text = if (selected.isEmpty()) selection.selectLabel else "已选 ${selected.size} 项",
+                    text = if (selected.isEmpty()) selectionLabel else stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_selected_count, selected.size),
                     kind = CouiTextKind.TopBar, maxLines = 1
                 )
             },
-            navigationIcon = { CouiSettingsToolbarTextButton("取消", canAct, ::cancel) },
+            navigationIcon = { CouiSettingsToolbarTextButton(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cancel), canAct, ::cancel) },
             actions = {
                 CouiSettingsToolbarTextButton(
-                    if (cards.isNotEmpty() && selected.size == cards.size) "取消全选" else "全选",
+                    if (cards.isNotEmpty() && selected.size == cards.size) stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_deselect_all) else stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_select_all),
                     canAct && cards.isNotEmpty()
                 ) { selection.selectAll(cards.keys) }
             },
@@ -176,7 +179,7 @@ internal fun <T> BoxScope.CardSelectionChrome(
     val deleteEnabled = selected.isNotEmpty() && canAct
     CardSelectionFloatingAction(
         visible = selection.active,
-        label = if (selection.deleting) "正在删除" else "删除",
+        label = if (selection.deleting) stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete_in_progress) else stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete),
         icon = CouiIcons.Delete,
         ink = if (deleteEnabled) MaterialTheme.colorScheme.error else colors.onSurfaceVariant,
         enabled = deleteEnabled,
@@ -191,8 +194,8 @@ internal fun <T> BoxScope.CardSelectionChrome(
         LiquidAlertDialog(
             title = confirmationTitle, message = confirmationMessage(originals.size), config = config, onDismissRequest = { pending = null },
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { pending = null },
-                LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive) {
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cancel), LiquidAlertActionStyle.Cancel) { pending = null },
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete), LiquidAlertActionStyle.Destructive) {
                     pending = null
                     selection.deleting = true
                     scope.launch {
@@ -203,7 +206,7 @@ internal fun <T> BoxScope.CardSelectionChrome(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
-                            error = failure.message ?: "删除失败，请重试"
+                            error = failure.message ?: deleteFailedFallback
                         } finally {
                             selection.deleting = false
                         }

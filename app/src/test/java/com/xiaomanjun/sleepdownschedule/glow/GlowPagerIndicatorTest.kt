@@ -63,6 +63,29 @@ class GlowPagerIndicatorTest {
         assertFalse(host.touch(MotionEvent.ACTION_DOWN, 140f))
     }
 
+    @Test fun measuredWidthFitsTwoAndThreePagesWithoutFourSlotFloor() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val density = context.resources.displayMetrics.density
+        val unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        val indicator = LauncherPagerIndicatorHost(context)
+
+        fun measuredWidthFor(pages: Int): Int {
+            indicator.setPages(pages, 0f)
+            indicator.measure(unspecified, unspecified)
+            return indicator.measuredWidth
+        }
+
+        val two = measuredWidthFor(2)
+        val three = measuredWidthFor(3)
+        val four = measuredWidthFor(4)
+        val step = (14f * density).toInt()
+        assertEquals(kotlin.math.round(50f * density).toInt(), two)
+        assertEquals(kotlin.math.round(64f * density).toInt(), three)
+        assertEquals(kotlin.math.round(78f * density).toInt(), four)
+        assertEquals(step, three - two)
+        assertEquals(step, four - three)
+    }
+
     @Test fun cancelledGestureDoesNotSelectAPageAndReleasedHostRejectsInput() {
         val host = host()
         host.onSelect = { throw AssertionError("Cancelled gesture selected a page") }

@@ -29,6 +29,7 @@ import androidx.core.content.FileProvider
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
@@ -83,7 +84,7 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
             }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            message = "无法解密已保存的连接，请重新填写。"
+            message = context.getString(R.string.webdav_decrypt_failed)
         } finally { loaded = true }
         WebDavAutomation.load(context)
     }
@@ -98,22 +99,22 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                 val client = WebDavClient(target)
                 action(client)
             } catch (cancelled: CancellationException) {
-                message = "已取消。远端提交结果如未收到确认，请刷新列表核对。"
+                message = context.getString(R.string.webdav_cancelled)
                 throw cancelled
             } catch (error: Exception) {
                 // Do not log server responses, URLs, authentication material or provider exceptions.
-                message = (error as? WebDavFailure)?.reason?.message ?: "操作未完成，请检查连接与本机存储后重试。"
+                message = (error as? WebDavFailure)?.reason?.message ?: context.getString(R.string.webdav_operation_failed)
             } finally { busy = null; job = null }
         }
     }
     fun connect() {
         val candidate = connection()
-        runTask("正在验证连接…", candidate) { client ->
+        runTask(context.getString(R.string.webdav_connecting), candidate) { client ->
             val remoteFiles = client.list()
             withContext(Dispatchers.IO) { WebDavCredentials.save(context, candidate) }
             savedConnection = candidate
             files = remoteFiles; listed = true
-            message = "连接成功"
+            message = context.getString(R.string.webdav_connected)
             passwordVisible = false
             focusManager.clearFocus()
             editingConnection = false
@@ -121,8 +122,8 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
     }
     fun upload(existing: WebDavEntry? = null) {
         val name = existing?.name ?: filename.trim()
-        if (!WebDavClient.validName(name)) { message = "请输入不含斜杠的 .sleepdown 文件名"; return }
-        runTask("正在生成并上传备份…") { client ->
+        if (!WebDavClient.validName(name)) { message = context.getString(R.string.webdav_filename_invalid); return }
+        runTask(context.getString(R.string.webdav_uploading)) { client ->
             val temporary = withContext(Dispatchers.IO) { File.createTempFile("webdav-upload-", ".sleepdown", context.cacheDir) }
             try {
                 val archive = BackupExportService(app, app.scheduleData.database).export()
@@ -130,22 +131,22 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                 currentCoroutineContext().ensureActive()
                 val uploadedEtag = client.upload(temporary, name, overwrite = existing != null, etag = existing?.etag)
                 WebDavAutomation.update(context) { it.copy(lastUploadAt = System.currentTimeMillis(), lastUploadedName = name, lastUploadedEtag = uploadedEtag) }
-                message = "上传完成：$name"
+                message = context.getString(R.string.webdav_upload_complete, name)
                 // A list failure must not misreport a completed commit as a failed upload.
                 files = try { client.list().also { listed = true } } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    message = "备份已上传，列表刷新失败，可稍后重试。"; files
+                    message = context.getString(R.string.webdav_upload_list_failed); files
                 }
             } catch (error: WebDavFailure) {
                 if (error.reason == WebDavFailure.Reason.COLLISION) {
                     files = client.list(); listed = true
                     overwrite = files.firstOrNull { it.name == name }
-                    message = "远端已有同名备份，请确认覆盖或更换名称。"
+                    message = context.getString(R.string.webdav_collision)
                 } else throw error
             } finally { withContext(NonCancellable + Dispatchers.IO) { temporary.delete() } }
         }
     }
-    fun download(entry: WebDavEntry) = runTask("正在下载并校验备份…") { client ->
+    fun download(entry: WebDavEntry) = runTask(context.getString(R.string.webdav_download_checking)) { client ->
         val temporary = withContext(Dispatchers.IO) {
             val directory = File(context.cacheDir, "webdav").apply { mkdirs() }
             directory.listFiles()?.filter { it.isFile && System.currentTimeMillis() - it.lastModified() > 86_400_000L }
@@ -187,20 +188,20 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
             SleepDownSecondaryPageList(contentTopPadding = detailContentTopPadding(),
                 contentBottomPadding = detailContentBottomPadding(), modifier = Modifier.imePadding()) {
                 item {
-                    GlassPreferenceSection("连接 WebDAV") {
-                        GlassPreferenceCategory("输入网盘或 NAS 的 WebDAV 连接信息")
+                    GlassPreferenceSection(context.getString(R.string.webdav_connect_section)) {
+                        GlassPreferenceCategory(context.getString(R.string.webdav_connect_hint))
                         SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                WebDavConnectionField("文件夹地址", address, { address = it }, state.config,
-                                    enabled = editable, placeholder = "https://…/备份/", keyboardType = KeyboardType.Uri,
+                                WebDavConnectionField(context.getString(R.string.webdav_folder_address), address, { address = it }, state.config,
+                                    enabled = editable, placeholder = context.getString(R.string.webdav_address_placeholder), keyboardType = KeyboardType.Uri,
                                     imeAction = ImeAction.Next,
                                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }))
-                                WebDavConnectionField("用户名", username, { username = it }, state.config,
-                                    enabled = editable, placeholder = "用户名", keyboardType = KeyboardType.Ascii,
+                                WebDavConnectionField(context.getString(R.string.webdav_username), username, { username = it }, state.config,
+                                    enabled = editable, placeholder = context.getString(R.string.webdav_username_placeholder), keyboardType = KeyboardType.Ascii,
                                     imeAction = ImeAction.Next,
                                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }))
-                                WebDavConnectionField("密码 / 应用密码", password, { password = it }, state.config,
-                                    enabled = editable, placeholder = "密码 / 应用密码", keyboardType = KeyboardType.Password,
+                                WebDavConnectionField(context.getString(R.string.webdav_password), password, { password = it }, state.config,
+                                    enabled = editable, placeholder = context.getString(R.string.webdav_password_placeholder), keyboardType = KeyboardType.Password,
                                     imeAction = ImeAction.Done,
                                     keyboardActions = KeyboardActions(onDone = {
                                         if (editable && address.isNotBlank()) { focusManager.clearFocus(); connect() }
@@ -210,18 +211,18 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                                         IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = editable,
                                             modifier = Modifier.size(48.dp)) {
                                             Icon(if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                                contentDescription = if (passwordVisible) "隐藏密码" else "显示密码")
+                                                contentDescription = if (passwordVisible) context.getString(R.string.webdav_hide_password) else context.getString(R.string.webdav_show_password))
                                         }
                                     })
                                 Button(onClick = { focusManager.clearFocus(); connect() },
                                     enabled = editable && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                                    Text(busy ?: "连接并保存")
+                                    Text(busy ?: context.getString(R.string.webdav_connect_save))
                                 }
-                                if (busy != null) TextButton(onClick = { job?.cancel() }) { Text("取消连接") }
-                                else if (connectionSaved) TextButton(onClick = { cancelConnectionEdit() }) { Text("返回备份") }
+                                if (busy != null) TextButton(onClick = { job?.cancel() }) { Text(context.getString(R.string.webdav_cancel_connection)) }
+                                else if (connectionSaved) TextButton(onClick = { cancelConnectionEdit() }) { Text(context.getString(R.string.webdav_back_backup)) }
                             }
                         }
-                        GlassPreferenceCategory("验证成功后保存，密码仅加密存储在本机")
+                        GlassPreferenceCategory(context.getString(R.string.webdav_saved_hint))
                         message?.let { GlassPreferenceCategory(it) }
                     }
                 }
@@ -230,10 +231,10 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
             SleepDownSecondaryPageList(contentTopPadding = detailContentTopPadding(),
                 contentBottomPadding = detailContentBottomPadding()) {
                 item {
-                    GlassPreferenceSection("WebDAV 连接") {
+                    GlassPreferenceSection(context.getString(R.string.webdav_connection_section)) {
                         SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                            SettingsNavigationRow(if (connectionSaved) "连接设置" else "配置连接",
-                                savedConnection?.address ?: "填写地址、用户名和密码后连接", enabled = editable,
+                            SettingsNavigationRow(if (connectionSaved) context.getString(R.string.webdav_connection_settings) else context.getString(R.string.webdav_configure_connection),
+                                savedConnection?.address ?: context.getString(R.string.webdav_connection_summary), enabled = editable,
                                 onClick = {
                                     address = savedConnection?.address.orEmpty()
                                     username = savedConnection?.username.orEmpty()
@@ -242,48 +243,48 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                                     message = null; editingConnection = true
                                 })
                         }
-                        GlassPreferenceCategory("备份内容与本地导出一致（不含 API Key、WebDAV 密码与账号登录状态）。备份文件未加密，请妥善保管。")
+                        GlassPreferenceCategory(context.getString(R.string.webdav_content_hint))
                         if (savedConnection?.address?.startsWith("http://", true) == true)
-                            GlassPreferenceCategory("当前为 HTTP 连接，传输未加密，建议使用 HTTPS")
+                            GlassPreferenceCategory(context.getString(R.string.webdav_http_warning))
                     }
                 }
                 if (connectionSaved) {
                 item {
-                    GlassPreferenceSection("自动备份与恢复") {
+                    GlassPreferenceSection(context.getString(R.string.webdav_auto_section)) {
                         SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                            SettingsToggleRow("自动备份", "联网时按周期自动备份到云端", automation.backup,
+                            SettingsToggleRow(context.getString(R.string.webdav_auto_backup), context.getString(R.string.webdav_auto_backup_summary), automation.backup,
                                 backdrop, enabled = editable && connectionSaved, onCheckedChange = {
                                     WebDavAutomation.configure(context, it, automation.restoreCheck, automation.intervalHours)
                                 })
                             SettingsDivider()
                             SleepDownLiquidDropdownPreference(items = WebDavAutomation.frequencies.map { it.second },
                                 selectedIndex = WebDavAutomation.frequencies.indexOfFirst { it.first == automation.intervalHours }.coerceAtLeast(0),
-                                title = "备份频率", backdrop = backdrop, config = state.config, enabled = editable && connectionSaved,
+                                title = context.getString(R.string.webdav_frequency), backdrop = backdrop, config = state.config, enabled = editable && connectionSaved,
                                 onSelectedIndexChange = { index -> WebDavAutomation.frequencies.getOrNull(index)?.let {
                                     WebDavAutomation.configure(context, automation.backup, automation.restoreCheck, it.first)
                                 } })
                             SettingsDivider()
-                            SettingsToggleRow("自动检查云端备份", "发现云端有更新备份时提醒你恢复", automation.restoreCheck,
+                            SettingsToggleRow(context.getString(R.string.webdav_auto_check), context.getString(R.string.webdav_auto_check_summary), automation.restoreCheck,
                                 backdrop, enabled = editable && connectionSaved, onCheckedChange = {
                                     WebDavAutomation.configure(context, automation.backup, it, automation.intervalHours)
                                 })
                         }
-                        GlassPreferenceCategory("自动备份不会清理云端旧文件，可按需在网盘中整理；下方列表随时支持手动选择恢复。")
+                        GlassPreferenceCategory(context.getString(R.string.webdav_auto_hint))
                         if (automation.status.isNotBlank()) GlassPreferenceCategory(automation.status)
                         automation.pending?.takeIf { automation.restoreCheck }?.let { entry ->
                             SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                                SettingsNavigationRow("发现云端备份", entry.name + " · 下载后预览并确认恢复", enabled = editable && connectionSaved,
+                                SettingsNavigationRow(context.getString(R.string.webdav_pending_title), context.getString(R.string.webdav_pending_summary, entry.name), enabled = editable && connectionSaved,
                                     onClick = { download(entry) })
                             }
                         }
                     }
                 }
                 item {
-                    GlassPreferenceSection("上传当前数据") {
+                    GlassPreferenceSection(context.getString(R.string.webdav_upload_section)) {
                         SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                            SettingsTextFieldRow("文件名", filename, { filename = it }, enabled = editable)
+                            SettingsTextFieldRow(context.getString(R.string.webdav_filename), filename, { filename = it }, enabled = editable)
                             SettingsDivider()
-                            SettingsNavigationRow("手动上传", "将当前数据上传到云端目录，若同名文件已存在会提示确认覆盖", enabled = editable,
+                            SettingsNavigationRow(context.getString(R.string.webdav_manual_upload), context.getString(R.string.webdav_manual_upload_summary), enabled = editable,
                                 onClick = { val existing = files.firstOrNull { it.name == filename.trim() }
                                     if (existing != null) overwrite = existing else upload() })
                         }
@@ -291,29 +292,29 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                 }
                 item {
                     SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                        SettingsNavigationRow("远端备份", if (listed) "${files.size} 份 · 点击刷新" else "点击获取列表", enabled = editable,
-                            onClick = { runTask("正在获取列表…") { client -> files = client.list(); listed = true; message = "列表已更新" } })
+                        SettingsNavigationRow(context.getString(R.string.webdav_remote_backups), if (listed) context.getString(R.string.webdav_remote_backups_count, files.size) else context.getString(R.string.webdav_remote_backups_load), enabled = editable,
+                            onClick = { runTask(context.getString(R.string.webdav_list_loading)) { client -> files = client.list(); listed = true; message = context.getString(R.string.webdav_list_updated) } })
                     }
                 }
                 items(files, key = { it.name }) { entry ->
                     SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
                         SettingsNavigationRow(entry.name,
-                            listOfNotNull(entry.size?.let { "${it / 1024} KB" }, entry.modified, "下载后检查并确认恢复").joinToString(" · "),
+                            listOfNotNull(entry.size?.let { "${it / 1024} KB" }, entry.modified, context.getString(R.string.webdav_download_restore)).joinToString(" · "),
                             enabled = editable, onClick = { download(entry) })
                     }
                 }
                 }
                 item {
-                    busy?.let { GlassPreferenceCategory(it); TextButton(onClick = { job?.cancel() }) { Text("取消") } }
+                    busy?.let { GlassPreferenceCategory(it); TextButton(onClick = { job?.cancel() }) { Text(context.getString(R.string.webdav_cancel)) } }
                     message?.let { GlassPreferenceCategory(it) }
                 }
             }
         }
     }
     overwrite?.let { entry ->
-        LiquidAlertDialog(title = "覆盖远端备份？", message = "将用当前数据替换「${entry.name}」。该远端文件原有内容将被覆盖，本机数据不会改变。",
-            actions = listOf(LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { overwrite = null },
-                LiquidAlertAction("覆盖", LiquidAlertActionStyle.Destructive) { overwrite = null; upload(entry) }), config = state.config, onDismissRequest = { overwrite = null })
+        LiquidAlertDialog(title = context.getString(R.string.webdav_overwrite_title), message = context.getString(R.string.webdav_overwrite_message, entry.name),
+            actions = listOf(LiquidAlertAction(context.getString(R.string.webdav_cancel), LiquidAlertActionStyle.Cancel) { overwrite = null },
+                LiquidAlertAction(context.getString(R.string.webdav_overwrite), LiquidAlertActionStyle.Destructive) { overwrite = null; upload(entry) }), config = state.config, onDismissRequest = { overwrite = null })
     }
 }
 

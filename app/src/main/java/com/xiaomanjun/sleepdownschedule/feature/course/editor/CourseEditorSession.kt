@@ -2,19 +2,56 @@ package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import androidx.compose.ui.geometry.Offset
 
+/** Coordinates dirty-page state across a multi-page course editor and its confirmation dialog. */
+@Stable
+class CourseEditorPageSync {
+    var dirtyGroupCourseIds by mutableStateOf<Map<Long, Set<Long>>>(emptyMap())
+    var lastSavedPageNonce by mutableIntStateOf(0)
+        private set
+    var lastSavedCourseIds by mutableStateOf<Set<Long>>(emptySet())
+        private set
+
+    fun hasOtherDirtyPages(savedOriginals: List<CourseEntity>): Boolean {
+        val savedIds = savedOriginals.mapTo(mutableSetOf()) { it.id }
+        return dirtyGroupCourseIds.values.any { groupIds -> groupIds.none { it in savedIds } }
+    }
+
+    fun markSaved(savedOriginals: List<CourseEntity>) {
+        val savedIds = savedOriginals.mapTo(mutableSetOf()) { it.id }
+        lastSavedCourseIds = savedIds
+        dirtyGroupCourseIds = dirtyGroupCourseIds.filterValues { groupIds -> groupIds.none { it in savedIds } }
+        lastSavedPageNonce += 1
+    }
+
+    fun reset() {
+        dirtyGroupCourseIds = emptyMap()
+        lastSavedCourseIds = emptySet()
+    }
+}
+
 /** One live form and one clock per flight, including flights returning behind a new editor. */
 @Stable
 internal class CourseEditorSession {
     var request by mutableStateOf<CourseEditorOverlayRequest?>(null)
+    // One source per session, including a closing card behind another open editor.
     var retainedRequest: CourseEditorOverlayRequest? = null
+        set(value) {
+            if (field?.sourceForeground !== value?.sourceForeground) {
+                field?.sourceForeground?.requested = false
+                value?.sourceForeground?.requested = true
+            }
+            field = value
+        }
     var renderedCourseId by mutableStateOf<Long?>(null)
     val motion = CourseEditorMotionState()
+    val pageSync = CourseEditorPageSync()
     val visible: Boolean get() = request != null || motion.phase != CourseEditorOverlayPhase.Idle
 }
 

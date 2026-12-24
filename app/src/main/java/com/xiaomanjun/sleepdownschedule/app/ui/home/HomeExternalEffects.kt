@@ -19,7 +19,6 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.SharedCalendarEff
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.openSharedCalendar
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeDialogState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeResumeEffect
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
 import com.xiaomanjun.sleepdownschedule.app.ui.hideFromRecentsEnabled
@@ -46,14 +45,7 @@ internal fun HomeImportRequestEffects(
     LaunchedEffect(versionWelcomeVisible) {
         if (versionWelcomeVisible) panes.showHome()
     }
-    val aiHistorySelection by AiEduImportProgressSession.historySelection.collectAsStateWithLifecycle()
     val aiFinalImportRequest by AiEduImportProgressSession.finalImportRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(aiHistorySelection) {
-        aiHistorySelection?.let { restored ->
-            dialogs.request = HomeDialog.ConfirmImport(restored, returnToImport = true)
-            AiEduImportProgressSession.consumeHistoryDraft()
-        }
-    }
     LaunchedEffect(aiFinalImportRequest) {
         aiFinalImportRequest?.let { imports.accept(it, visualState, state) }
     }

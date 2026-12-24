@@ -69,9 +69,25 @@ internal data class LiveUpdatePayload(
         else -> startAtMillis()?.let { nowMillis >= it } ?: false
     }
 
+    private fun mergedTimeline(): List<LiveUpdateSegment> {
+        val sorted = segments.filter { it.endAtMillis > it.startAtMillis }.sortedBy { it.startAtMillis }
+        if (sorted.size <= 1) return sorted
+        val merged = mutableListOf(sorted.first())
+        for (index in 1 until sorted.size) {
+            val next = sorted[index]
+            val previous = merged.last()
+            if (next.startAtMillis <= previous.endAtMillis) {
+                merged[merged.lastIndex] = previous.copy(endAtMillis = maxOf(previous.endAtMillis, next.endAtMillis))
+            } else {
+                merged += next
+            }
+        }
+        return merged
+    }
+
     fun refreshBoundaries(): List<Long> = buildList {
         if (duringClassEnabled && !isPreview()) {
-            segments.forEach {
+            mergedTimeline().forEach {
                 add(it.startAtMillis)
                 add(it.endAtMillis)
             }
@@ -112,7 +128,7 @@ internal data class LiveUpdatePayload(
                 nextTransitionAtMillis = null
             )
         }
-        val timeline = segments.filter { it.endAtMillis > it.startAtMillis }.sortedBy { it.startAtMillis }
+        val timeline = mergedTimeline()
         val first = timeline.firstOrNull()
         val last = timeline.lastOrNull()
         if (first == null || last == null) {

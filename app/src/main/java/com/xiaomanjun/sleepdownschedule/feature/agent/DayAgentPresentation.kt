@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import android.content.res.Resources
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +31,7 @@ internal fun rememberDayAgentPresentation(
     focusOverride: AgentCourseSlot? = null,
     assistantStatusHint: String? = null
 ): DayAgentPresentation {
+    val strings = LocalContext.current.resources
     val now = facts.now
     val date = facts.date
     val weather = facts.weather
@@ -56,26 +59,26 @@ internal fun rememberDayAgentPresentation(
         (focusOverride != null || now.toLocalDate() == date)
     val activityLabel = when {
         lesson?.phase == AgentLessonPhase.IN_CLASS && finalTenMinutes ->
-            if (lesson.finalLesson) "距下课" else "距课间"
-        lesson?.phase == AgentLessonPhase.IN_CLASS -> "上课中"
-        lesson?.phase == AgentLessonPhase.BREAK && finalTenMinutes -> "距上课"
-        lesson?.phase == AgentLessonPhase.BREAK -> "课间休息"
-        lesson?.phase == AgentLessonPhase.BEFORE && finalTenMinutes -> "距上课"
-        lesson?.phase == AgentLessonPhase.BEFORE -> "下节课"
-        previewTomorrow -> "明日首课"
-        facts.today.isEmpty() -> "今日无课"
-        else -> "课程已结束"
+            if (lesson.finalLesson) strings.getString(R.string.assistant_until_end) else strings.getString(R.string.assistant_until_break)
+        lesson?.phase == AgentLessonPhase.IN_CLASS -> strings.getString(R.string.assistant_in_class)
+        lesson?.phase == AgentLessonPhase.BREAK && finalTenMinutes -> strings.getString(R.string.assistant_until_class)
+        lesson?.phase == AgentLessonPhase.BREAK -> strings.getString(R.string.assistant_break)
+        lesson?.phase == AgentLessonPhase.BEFORE && finalTenMinutes -> strings.getString(R.string.assistant_until_class)
+        lesson?.phase == AgentLessonPhase.BEFORE -> strings.getString(R.string.assistant_next)
+        previewTomorrow -> strings.getString(R.string.assistant_first)
+        facts.today.isEmpty() -> strings.getString(R.string.assistant_none)
+        else -> strings.getString(R.string.assistant_done)
     }
     val countdownText = when {
         finalTenMinutes -> agentCountdownText(remainingSeconds)
         lesson?.phase == AgentLessonPhase.IN_CLASS && remainingMinutes != null ->
-            if (lesson.finalLesson) "${remainingMinutes} 分钟后下课" else "${remainingMinutes} 分钟后进入课间"
-        lesson?.phase == AgentLessonPhase.BREAK && remainingMinutes != null -> "${remainingMinutes} 分钟后上课"
+            if (lesson.finalLesson) strings.getString(R.string.assistant_class_ends, remainingMinutes) else strings.getString(R.string.assistant_break_starts, remainingMinutes)
+        lesson?.phase == AgentLessonPhase.BREAK && remainingMinutes != null -> strings.getString(R.string.assistant_class_starts, remainingMinutes)
         nextSlot != null && remainingMinutes != null && (focusOverride != null || now.toLocalTime() >= LocalTime.of(6, 0)) ->
-            "${remainingMinutes} 分钟后"
+            strings.getString(R.string.assistant_in_minutes, remainingMinutes)
         previewTomorrow -> ""
-        facts.today.isEmpty() -> "轻松一天"
-        else -> "今日已结课"
+        facts.today.isEmpty() -> strings.getString(R.string.assistant_free)
+        else -> strings.getString(R.string.assistant_over)
     }
     // Class and break both read down for their whole duration; the final ten minutes only
     // change the countdown typography to MM:SS.
@@ -93,20 +96,20 @@ internal fun rememberDayAgentPresentation(
         "${it.start.format(formatter)} - ${it.end.format(formatter)}"
     }.orEmpty()
     val weatherText = when {
-        !weatherEnabled -> "天气未启用"
+        !weatherEnabled -> strings.getString(R.string.assistant_weather_off)
         weather != null -> {
             val icon = weatherEmoji(weather.summary)
             val condition = weather.summary.substringBefore('，')
             "$icon ${weather.temperature}°C $condition"
         }
-        !weatherPermissionGranted -> "📍 点击开启天气"
-        else -> "天气加载中"
+        !weatherPermissionGranted -> strings.getString(R.string.assistant_enable_weather)
+        else -> strings.getString(R.string.assistant_loading_weather)
     }
-    val weatherAlertText = weather?.let(::weatherAlertText)
+    val weatherAlertText = weather?.let { weatherAlertText(it, strings) }
     val assistantHintText = if (weatherAlertText == null) {
         when {
-            hasApiKey -> assistantStatusHint ?: "点击卡片与 AI 助理对话"
-            showApiKeyHint -> "配置 API Key 后可使用完整对话功能"
+            hasApiKey -> assistantStatusHint ?: strings.getString(R.string.assistant_chat)
+            showApiKeyHint -> strings.getString(R.string.assistant_setup)
             else -> null
         }
     } else null
@@ -117,9 +120,9 @@ internal fun rememberDayAgentPresentation(
         locationText = locationText,
         focusTimeText = focusTimeText,
         courseCountText = if (previewTomorrow) {
-            "明天有 ${facts.tomorrow.size} 节课"
+            strings.getString(R.string.assistant_tomorrow, facts.tomorrow.size)
         } else {
-            "今天有 ${facts.today.size} 节课"
+            strings.getString(R.string.assistant_today, facts.today.size)
         },
         weatherText = weatherText,
         trailingStatus = weatherAlertText?.let { "⚠️ $it" } ?: assistantHintText,
@@ -130,13 +133,15 @@ internal fun rememberDayAgentPresentation(
         countdownProgress = phaseProgress,
         transitionKey = lesson?.transitionKey
     )
-    val conversationInitialText = remember(facts.today, facts.tomorrow, focusSlot, weather, previewTomorrow) {
-        when {
-            previewTomorrow && focusSlot != null ->
-                "明天有 ${facts.tomorrow.size} 节课，最早一节是${focusSlot.course.name}${locationText.takeIf { it.isNotBlank() }?.let { "，$it" }.orEmpty()}。"
-            focusSlot != null -> "今天有 ${facts.today.size} 节课，${activityLabel}是${focusSlot.course.name}${locationText.takeIf { it.isNotBlank() }?.let { "，$it" }.orEmpty()}。"
-            facts.today.isEmpty() -> "今天没有课程。"
-            else -> "今天的课程已经结束。"
+    val conversationInitialText = when {
+        focusSlot == null -> strings.getString(if (facts.today.isEmpty()) R.string.assistant_empty else R.string.assistant_finished)
+        else -> {
+            val summary = if (previewTomorrow) {
+                strings.getString(R.string.assistant_tomorrow_summary, facts.tomorrow.size, focusSlot.course.name)
+            } else {
+                strings.getString(R.string.assistant_today_summary, facts.today.size, activityLabel, focusSlot.course.name)
+            }
+            if (locationText.isBlank()) summary else strings.getString(R.string.assistant_with_details, summary, locationText)
         }
     }
 
@@ -156,11 +161,13 @@ internal fun rememberFreeAiChatCardHint(hasApiKey: Boolean): String? {
     if (!isManagedFree) return null
     val effective = quotaState ?: remember(isManagedFree) { FreeAiQuotaStore.current(context) }
     val bucket = effective?.bucket(FreeAiQuotaKind.CHAT) ?: return null
-    return freeAiChatCardHint(bucket)
+    return freeAiChatCardHint(bucket, context.resources)
 }
 
-internal fun freeAiChatCardHint(bucket: FreeAiQuotaBucket): String? = when {
-    bucket.isPaused -> "免费 AI 对话暂未开放 · 点击配置 API Key"
-    bucket.isExhausted -> "今日免费对话已用完 · 点击配置 API Key"
+internal fun freeAiChatCardHint(bucket: FreeAiQuotaBucket, resources: Resources? = null): String? = when {
+    bucket.isPaused -> resources?.getString(R.string.assistant_free_chat_paused_card)
+        ?: "免费 AI 对话暂未开放 · 点击配置 API Key"
+    bucket.isExhausted -> resources?.getString(R.string.assistant_free_chat_exhausted_card)
+        ?: "今日免费对话已用完 · 点击配置 API Key"
     else -> null
 }

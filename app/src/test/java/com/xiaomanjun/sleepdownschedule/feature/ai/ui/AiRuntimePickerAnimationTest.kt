@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiModelOption
@@ -62,7 +63,7 @@ class AiRuntimePickerAnimationTest {
         compose.runOnIdle { assertTrue(state.triggerTransferred) }
         val bottomAnchor = compose.onNodeWithText("model-A").fetchSemanticsNode().boundsInRoot
         assertTrue("A bottom anchor must expand upwards",
-            compose.onNodeWithText("供应商").fetchSemanticsNode().boundsInRoot.top < bottomAnchor.top)
+            compose.onNodeWithText(context.getString(R.string.ai_provider)).fetchSemanticsNode().boundsInRoot.top < bottomAnchor.top)
         compose.mainClock.autoAdvance = false
         compose.runOnIdle {
             state.commit(state.settings.copy(profile = state.settings.profile.copy(defaultModel = "a-longer-model-B")))
@@ -82,7 +83,7 @@ class AiRuntimePickerAnimationTest {
         compose.runOnIdle { state.open(); assertEquals(firstSession + 1, state.popupSession) }
         compose.waitForIdle()
         assertTrue("A moved top anchor must expand below its new position",
-            compose.onNodeWithText("供应商").fetchSemanticsNode().boundsInRoot.top >= topAnchor.top)
+            compose.onNodeWithText(context.getString(R.string.ai_provider)).fetchSemanticsNode().boundsInRoot.top >= topAnchor.top)
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.runOnIdle { assertFalse(state.expanded); assertFalse(state.triggerTransferred) }
     }
@@ -114,7 +115,7 @@ class AiRuntimePickerAnimationTest {
         compose.waitForIdle()
         compose.onNodeWithText("mimo-live-pro").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("模型").performClick()
+        compose.onNodeWithText(context.getString(R.string.ai_model)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText("my-custom-mimo-v2").assertIsDisplayed().performClick()
         compose.waitForIdle()

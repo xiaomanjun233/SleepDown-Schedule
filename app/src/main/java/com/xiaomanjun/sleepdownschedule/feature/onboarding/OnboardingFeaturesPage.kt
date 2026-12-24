@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -55,26 +56,26 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 
 internal data class OnboardingFeatureCard(
-    val title: String,
-    val description: String,
+    @androidx.annotation.StringRes val title: Int,
+    @androidx.annotation.StringRes val description: Int,
 )
 
 internal val OnboardingFeatureCards = listOf(
     OnboardingFeatureCard(
-        title = "日周视图，一屏掌控",
-        description = "今日倒计时与本周整表跟手切换，自动折叠重叠课程、标注调休与单双周。",
+        title = R.string.guide_views,
+        description = R.string.guide_views_body,
     ),
     OnboardingFeatureCard(
-        title = "今日 AI 与多渠道导入",
-        description = "支持教务导入、截图 / PDF / Excel 与口令导入，随时问助理查课调课。",
+        title = R.string.guide_assistant,
+        description = R.string.guide_assistant_body,
     ),
     OnboardingFeatureCard(
-        title = "课前实况，抬眼即见",
-        description = "支持流体云、超级岛与实况通知提醒，上课自动开启勿扰，桌面小组件同步今日课表。",
+        title = R.string.guide_reminders,
+        description = R.string.guide_reminders_body,
     ),
     OnboardingFeatureCard(
-        title = "凝光质感，自由定制",
-        description = "提供 ColorOS 凝光轮廓与液态玻璃双引擎，支持壁纸智能取色、圆角与模糊度微调。",
+        title = R.string.guide_styles,
+        description = R.string.guide_styles_body,
     ),
 )
 
@@ -153,7 +154,7 @@ internal fun OnboardingFeaturesPage(
                         )
                         Spacer(Modifier.height(12.dp))
                         BasicText(
-                            text = OnboardingFeatureCards[page].title,
+                            text = androidx.compose.ui.res.stringResource(OnboardingFeatureCards[page].title),
                             style = TextStyle(
                                 color = OnboardingTokens.PrimaryText,
                                 fontSize = 20.sp,
@@ -164,7 +165,7 @@ internal fun OnboardingFeaturesPage(
                         )
                         Spacer(Modifier.height(8.dp))
                         BasicText(
-                            text = OnboardingFeatureCards[page].description,
+                            text = androidx.compose.ui.res.stringResource(OnboardingFeatureCards[page].description),
                             style = TextStyle(
                                 color = OnboardingTokens.SecondaryText,
                                 fontSize = 14.sp,
@@ -174,7 +175,7 @@ internal fun OnboardingFeaturesPage(
                             modifier = Modifier
                                 .widthIn(max = 288.dp)
                                 .padding(horizontal = 4.dp),
-                            maxLines = 3,
+                            maxLines = 5,
                         )
                     }
                 }

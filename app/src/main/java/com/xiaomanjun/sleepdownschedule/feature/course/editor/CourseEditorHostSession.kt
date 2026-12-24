@@ -27,7 +27,15 @@ internal fun courseEditorDialogRect(
     adaptiveMetrics: HomeAdaptiveMetrics,
     contentInsets: PaddingValues,
     layoutDirection: LayoutDirection,
+    hasDeleteAction: Boolean = true,
 ): Rect = with(density) {
+    // A new or copied course omits the bottom action and its section gap. Choose the
+    // target before the morph starts, so typing or wrapping text never moves the shell.
+    val heightLimit = when {
+        !hasDeleteAction -> 540.dp
+        adaptiveMetrics.isLargeScreen -> 640.dp
+        else -> 600.dp
+    }
     if (rootSize.width <= 0 || rootSize.height <= 0) {
         Rect.Zero
     } else if (adaptiveMetrics.isLargeScreen) {
@@ -39,7 +47,7 @@ internal fun courseEditorDialogRect(
         val content = Rect(leftEdge, topEdge, rightEdge, window.bottom.coerceAtLeast(topEdge + 1f))
         val minWidth = minOf(600.dp.toPx(), content.width)
         val maxWidth = minOf(680.dp.toPx(), content.width).coerceAtLeast(minWidth)
-        val maxHeight = minOf(content.height * 0.82f, 640.dp.toPx()).coerceAtLeast(
+        val maxHeight = minOf(content.height * 0.82f, heightLimit.toPx()).coerceAtLeast(
             minOf(content.height, 420.dp.toPx())
         )
         val left = content.left + (content.width - maxWidth) / 2f
@@ -47,7 +55,7 @@ internal fun courseEditorDialogRect(
         Rect(left, top, left + maxWidth, top + maxHeight)
     } else {
         val maxWidth = minOf(rootSize.width * 0.92f, 600.dp.toPx())
-        val maxHeight = minOf(rootSize.height * 0.82f, 600.dp.toPx())
+        val maxHeight = minOf(rootSize.height * 0.82f, heightLimit.toPx())
         val left = (rootSize.width - maxWidth) / 2f
         val top = (rootSize.height - maxHeight) / 2f
         Rect(left, top, left + maxWidth, top + maxHeight)

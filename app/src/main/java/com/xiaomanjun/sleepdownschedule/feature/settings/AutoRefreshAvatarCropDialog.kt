@@ -19,8 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.text.style.TextAlign
-import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState
@@ -37,7 +38,6 @@ internal fun AutoRefreshAvatarCropDialog(
     uri: Uri,
     show: Boolean,
     config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onSaved: (String) -> Unit
@@ -52,16 +52,16 @@ internal fun AutoRefreshAvatarCropDialog(
         bitmap = withContext(Dispatchers.IO) {
             loadWallpaperSource(context.applicationContext, uri, 2048).bitmap
         }
-        if (bitmap == null) error = "图片读取失败，请重新选择"
+        if (bitmap == null) error = context.getString(R.string.settings_detail_avatar_read_failed)
     }
     SleepDownPickerDialog(
-        show = show, title = "裁切头像", config = config,
+        show = show, title = stringResource(R.string.settings_detail_crop_avatar), config = config,
         onDismissRequest = { if (!saving) onDismiss() },
         onDismissFinished = onDismissFinished,
         scrollableContent = true,
         actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, enabled = !saving, onClick = onDismiss),
-            LiquidAlertAction(if (saving) "保存中…" else "完成", LiquidAlertActionStyle.Primary,
+            LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel, enabled = !saving, onClick = onDismiss),
+            LiquidAlertAction(stringResource(if (saving) R.string.auto_refresh_saving else R.string.ui_done), LiquidAlertActionStyle.Primary,
                 enabled = bitmap != null && !saving, dismissOnClick = false, onClick = {
                         val source = bitmap
                         if (source != null && !saving) {
@@ -96,7 +96,7 @@ internal fun AutoRefreshAvatarCropDialog(
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
-                                    error = "头像保存失败，请重试"
+                                    error = context.getString(R.string.settings_detail_avatar_save_failed)
                                 } finally {
                                     saving = false
                                 }
@@ -116,7 +116,7 @@ internal fun AutoRefreshAvatarCropDialog(
                 onCropChange = { crop = it }, modifier = Modifier.fillMaxSize()
             ) else if (error == null) CircularProgressIndicator()
         }
-        Text(error ?: "拖动调整位置，双指缩放预览",
+        Text(error ?: stringResource(R.string.settings_detail_crop_avatar_hint),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodySmall,

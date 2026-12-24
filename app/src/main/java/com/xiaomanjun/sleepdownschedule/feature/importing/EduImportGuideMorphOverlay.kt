@@ -47,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,9 +79,10 @@ internal fun EduImportGuideMorphOverlay(
     statusText: String?,
     onExpand: () -> Unit,
     onCollapse: () -> Unit,
-    guideText: String = "登录后进入课程表页面，点击底部导入并核对预览。",
+    guideText: String? = null,
     primaryActionLabel: String? = null
 ) {
+    val resolvedGuideText = guideText ?: stringResource(R.string.import_browser_default_guide)
     val isLargeScreen = rememberHomeAdaptiveMetrics().isLargeScreen
     val density = LocalDensity.current
     val view = LocalView.current
@@ -107,7 +109,7 @@ internal fun EduImportGuideMorphOverlay(
     }
     val activeStatus = statusText?.trim()?.takeIf { it.isNotEmpty() }
     val collapsedStatus = activeStatus?.take(7)
-        ?: if (primaryActionLabel != null) "登录后读取" else "导入中"
+        ?: stringResource(if (primaryActionLabel != null) R.string.import_guide_collapsed_login else R.string.import_guide_collapsed_importing)
     val collapsedStatusStyle = MaterialTheme.typography.labelMedium.copy(
         fontWeight = FontWeight.SemiBold
     )
@@ -333,7 +335,10 @@ internal fun EduImportGuideMorphOverlay(
                             )
                             Text(
                                 text = if (primaryActionLabel != null) adapter.school.name
-                                    else "适配作者 · ${adapter.maintainer.ifBlank { "拾光社区" }}",
+                                    else stringResource(
+                                        R.string.import_guide_author,
+                                        adapter.maintainer.ifBlank { stringResource(R.string.import_guide_community) }
+                                    ),
                                 color = foreground.copy(alpha = 0.66f),
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
@@ -361,7 +366,7 @@ internal fun EduImportGuideMorphOverlay(
                     )
                     Text(
                         text = activeStatus
-                            ?: guideText,
+                            ?: resolvedGuideText,
                         color = foreground.copy(alpha = 0.82f),
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,

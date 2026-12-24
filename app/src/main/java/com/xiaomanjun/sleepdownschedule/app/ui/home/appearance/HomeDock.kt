@@ -5,15 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.zIndex
 import com.itos.coui.backdrop.CouiBackdrop
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockTab
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockPlusAnchor
 import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -31,8 +30,7 @@ internal fun BoxScope.HomeDock(
     dockUnderlay: CouiBackdrop?,
     dockSelect: (Int) -> Unit,
     dockOpenImport: (DockImportSource) -> Unit,
-    reportDockPlusBounds: (Rect) -> Unit,
-    startupPhase: StartupPhase
+    reportDockPlusAnchor: (HomeDockPlusAnchor) -> Unit,
 ) {
     val dockSelectedIndex = when {
         screen is Screen.Config -> HomeDockTab.Settings
@@ -50,9 +48,8 @@ internal fun BoxScope.HomeDock(
     // The Compose fallback captures backdrop/config state that the native Dock never uses.
     // Keep that changing closure behind State, so it cannot invalidate the native host.
     val nativeDockFallback = rememberUpdatedState<@Composable () -> Unit> {
-        // The route host already applies DockEntranceContainer; keep only the shared liquid dock.
         ParallelHomeDock(dockSelectedIndex, dockConfig, backdrop, dockSelect, dockOpenImport,
-            onPlusPositioned = reportDockPlusBounds)
+            onPlusPositioned = { reportDockPlusAnchor(HomeDockPlusAnchor(it)) })
     }
     NativeHomeDockChrome(
         visible = dockVisible,
@@ -66,8 +63,7 @@ internal fun BoxScope.HomeDock(
         couiBackdrop = dockUnderlay,
         onSelect = dockSelect,
         onOpenMenu = dockOpenImport,
-        onPlusPositioned = reportDockPlusBounds,
-        phase = startupPhase,
+        onPlusPositioned = reportDockPlusAnchor,
         fallback = nativeDockFallback,
         modifier = Modifier.align(Alignment.BottomStart).zIndex(100f)
     )

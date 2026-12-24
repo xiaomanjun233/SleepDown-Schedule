@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -42,14 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalSharedTransitionScope
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
@@ -125,7 +125,6 @@ fun WeekCourseBlock(
     course: CourseEntity,
     periods: List<PeriodEntity>,
     geometry: WeekCourseCardGeometry,
-    cardColor: ComposeColor,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     editActivation: State<Float>,
@@ -138,6 +137,7 @@ fun WeekCourseBlock(
     muted: Boolean = false,
     onDragStateChanged: (dayIndex: Int?) -> Unit = {}
 ) {
+    val strings = LocalContext.current.resources
     val editWeek = editState.editWeek
     val editMode = editState.editMode
     val activeOverlayCourseId = editState.activeOverlayCourseId
@@ -149,7 +149,6 @@ fun WeekCourseBlock(
 
     val personalizationPreview = LocalPersonalizationPreview.current
     val density = LocalDensity.current
-    val startupPhase = LocalStartupPhase.current
     val editControlOrder = ((periodIndex - 1).coerceAtLeast(0) * 7 + (dayIndex - 1).coerceAtLeast(0)) * 2 + geometry.stackIndex
     // Keep mutable layout coordinates outside Snapshot state. Ordinary scrolling resolves
     // the anchor once after settling or on interaction; edit animations keep reporting it.
@@ -302,6 +301,7 @@ fun WeekCourseBlock(
     val finishBodyDrag by rememberUpdatedState(editActions.onFinishMoveOverlay)
     val cancelBodyDrag by rememberUpdatedState(editActions.onCancelWeekEditOverlay)
     val editorTapRegistry = LocalCourseEditorFlightRegistry.current
+    val foreground = remember(course, editWeek, dayIndex, periodIndex) { CardForeground() }
     val clickBody by rememberUpdatedState<() -> Unit> {
         if (copyMotion?.active != true) {
             val bounds = refreshOwnBounds()
@@ -324,7 +324,7 @@ fun WeekCourseBlock(
                         with(density) { courseAdjustmentBadgeHeight() }, cardCorner
                     )
                     editorTapRegistry.captureSource(
-                        fullBounds, bounds,
+                        fullBounds, bounds, foreground,
                         CourseEditorWeekAppearance(
                             course, cardCorner, geometry.cardLayoutWidth, geometry.gridColumnWidth,
                             (displayedHeight - inset).coerceAtLeast(0.dp), activeCardBackdrop, muted, label
@@ -366,7 +366,6 @@ fun WeekCourseBlock(
     )
 
     val editingId = LocalEditingCourseId.current
-    val sharedScope = if (startupPhase == StartupPhase.FullQuality && course.id > 0L) LocalSharedTransitionScope.current else null
     val landingRipple = weekEditMotionState?.landingRipple?.takeIf { it.week == editWeek }
     val tailTransformActive = motion.layerOffset?.isRunning == true || (motion.layerOffset?.value ?: 0f) != 0f ||
         landingRipple != null || copyMotion?.active == true || copyMotion?.rippleCenter != null || copyMotion?.landed == true
@@ -409,11 +408,8 @@ fun WeekCourseBlock(
     val visibilityModifier = if (hiddenByOverlay) Modifier.graphicsLayer { alpha = 0f } else Modifier
 
     CourseBoundsSource(
-        courseId = course.id,
         visible = editingId != course.id && course.id !in LocalEditingCourseIds.current,
-        sharedScope = sharedScope,
         modifier = Modifier.fillMaxWidth().height(displayedHeight),
-        shape = cardShape
     ) { sharedModifier ->
         Box(
             modifier = sharedModifier
@@ -422,8 +418,8 @@ fun WeekCourseBlock(
                 .then(bodyGestureModifier)
                 .semantics {
                     if (copyMotion?.active != true) {
-                        onClick(if (editingAllowed) "查看课程" else "查看调休课程") { clickBody(); true }
-                        if (editingAllowed) onLongClick("课程快捷操作") { openShortcut() != null }
+                        onClick(if (editingAllowed) strings.getString(R.string.home_show) else strings.getString(R.string.home_show_adjusted)) { clickBody(); true }
+                        if (editingAllowed) onLongClick(strings.getString(R.string.home_shortcuts)) { openShortcut() != null }
                     }
                 }
                 .then(visibilityModifier)
@@ -463,6 +459,7 @@ fun WeekCourseBlock(
                     )
             ) {
                 WeekCourseCardSurface(
+                    foreground = foreground,
                     course = course,
                     config = config,
                     backdrop = activeCardBackdrop,

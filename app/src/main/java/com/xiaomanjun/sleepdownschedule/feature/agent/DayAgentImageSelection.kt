@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import android.content.Context
 import android.net.Uri
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
@@ -18,13 +19,17 @@ internal suspend fun appendAgentImages(
     previous: List<AgentImageAttachment>
 ): List<AgentImageAttachment> = withContext(Dispatchers.IO) {
     val files = loadAiImportFiles(context, uris)
-    require(previous.size + files.size <= MaxAiImportFiles) { "每组最多 $MaxAiImportFiles 张图片" }
+    require(previous.size + files.size <= MaxAiImportFiles) {
+        context.getString(R.string.assistant_image_max_count, MaxAiImportFiles)
+    }
     var bytes = previous.sumOf { it.encodedImageBytes() }
     previous + files.map { file ->
         ensureActive()
         val image = encodeAgentImageAttachment(file)
         bytes += image.encodedImageBytes()
-        require(bytes <= MaxAiImportBatchBytes) { "这组图片总大小不能超过 40MB，请分批发送" }
+        require(bytes <= MaxAiImportBatchBytes) {
+            context.getString(R.string.assistant_image_max_size)
+        }
         image
     }
 }

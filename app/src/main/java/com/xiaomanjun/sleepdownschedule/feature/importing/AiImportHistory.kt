@@ -72,6 +72,7 @@ object AiImportHistoryStore {
         }
         val newest = existing.firstOrNull()
         if (!standardImport && newest != null && newest.payload == payload &&
+            newest.context?.taskId.isNullOrBlank() && progress?.taskId.isNullOrBlank() &&
             System.currentTimeMillis() - newest.createdAt < 10_000L) {
             progress?.let { writeContext(context, newest.id, it) }
             return
@@ -265,7 +266,7 @@ object AiImportHistoryStore {
         val entries = load(context)
         val entry = entries.firstOrNull { progress.taskId.isNotBlank() && it.context?.taskId == progress.taskId }
             ?: entries.firstOrNull { it.context?.let { previous -> sameCheckpointLineage(previous, progress) } == true }
-            ?: entries.firstOrNull { it.payload == previousPayload }
+            ?: entries.firstOrNull { it.context?.taskId.isNullOrBlank() && it.payload == previousPayload }
         if (entry == null) record(context, revisedDraft, progress)
         else updateEntry(context, entries, entry, revisedDraft, progress)
     }

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import com.xiaomanjun.sleepdownschedule.R
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -36,6 +37,7 @@ internal fun OnboardingPermissionSetupPage(
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val pageColors = onboardingCouiPageColors()
 
@@ -89,16 +91,16 @@ internal fun OnboardingPermissionSetupPage(
         modifier = modifier,
     ) {
         CouiGroup(
-            title = "核心功能权限",
-            footer = "所有权限均按需本地使用；可在此集中授权，也可稍后开启某项功能时再授权",
+            title = strings.getString(R.string.guide_required),
+            footer = strings.getString(R.string.guide_required_hint),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
             topSpacing = 4.dp,
         ) {
             OnboardingCouiValueRow(
-                title = "通知权限",
-                summary = "用于按时推送上课提醒、明日睡前提醒与实时活动",
-                value = if (hasNotificationPermission) "已授权" else "去授权",
+                title = strings.getString(R.string.guide_notifications),
+                summary = strings.getString(R.string.guide_notifications_hint),
+                value = if (hasNotificationPermission) strings.getString(R.string.guide_granted) else strings.getString(R.string.guide_grant),
                 onClick = {
                     if (!hasNotificationPermission && Build.VERSION.SDK_INT >= 33) {
                         notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -116,9 +118,9 @@ internal fun OnboardingPermissionSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiValueRow(
-                title = "位置权限（今日天气）",
-                summary = "仅读取系统大致位置查询附近天气并缓存在本机",
-                value = if (hasLocationPermission) "已授权" else "去授权",
+                title = strings.getString(R.string.guide_location),
+                summary = strings.getString(R.string.guide_location_hint),
+                value = if (hasLocationPermission) strings.getString(R.string.guide_granted) else strings.getString(R.string.guide_grant),
                 onClick = {
                     if (!hasLocationPermission) {
                         locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -135,15 +137,15 @@ internal fun OnboardingPermissionSetupPage(
         }
 
         CouiGroup(
-            title = "增强体验（可选）",
-            footer = "若暂不需要精确整点唤醒或上课自动勿扰，可直接点击「继续」进入下一步",
+            title = strings.getString(R.string.guide_optional),
+            footer = strings.getString(R.string.guide_optional_hint),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
         ) {
             OnboardingCouiValueRow(
-                title = "精确闹钟与提醒",
-                summary = "确保课前倒计时、实时活动与睡前提醒在后台准时触发",
-                value = if (hasExactAlarmPermission) "已允许" else "去设置",
+                title = strings.getString(R.string.guide_alarms),
+                summary = strings.getString(R.string.guide_alarms_hint),
+                value = if (hasExactAlarmPermission) strings.getString(R.string.guide_allowed) else strings.getString(R.string.guide_go_settings),
                 onClick = {
                     if (Build.VERSION.SDK_INT >= 31) {
                         runCatching {
@@ -159,9 +161,9 @@ internal fun OnboardingPermissionSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiValueRow(
-                title = "勿扰权限（上课自动勿扰）",
-                summary = "仅用于在你授权后通过系统规则自动开启或恢复勿扰状态",
-                value = if (hasDndPermission) "已授权" else "去设置",
+                title = strings.getString(R.string.guide_dnd),
+                summary = strings.getString(R.string.guide_dnd_hint),
+                value = if (hasDndPermission) strings.getString(R.string.guide_granted) else strings.getString(R.string.guide_go_settings),
                 onClick = {
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))

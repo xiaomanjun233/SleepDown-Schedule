@@ -23,6 +23,14 @@ internal fun effectiveAppMaterialPolicy(): EffectiveMaterialPolicy = AppMaterial
 data class EffectiveMaterialPolicy(val level: AppMaterialLevel) {
     val denseMaterials: Boolean get() = level != AppMaterialLevel.SUPER_PERFORMANCE
     val simplifiedProgressiveBlur: Boolean get() = level != AppMaterialLevel.QUALITY
+    /** MeowDesign 3-tier Glass model: LiquidGlass (refraction), ClearFrosted (Gaussian blur >= 10dp, no refraction), Performance (solid, no rim). */
+    val glassRefractionEnabled: Boolean get() = level == AppMaterialLevel.QUALITY
+    val usesFrostedBackdrop: Boolean get() = level == AppMaterialLevel.PERFORMANCE
+    val solidSurfacesOnly: Boolean get() = level == AppMaterialLevel.SUPER_PERFORMANCE
+    val glassRimEnabled: Boolean get() = level != AppMaterialLevel.SUPER_PERFORMANCE
+    val minimumFrostedBlurDp: Float get() = if (usesFrostedBackdrop) 10f else 0f
+    fun resolveFrostedBlurDp(blurDp: Float): Float =
+        if (usesFrostedBackdrop && blurDp > 0f && blurDp < minimumFrostedBlurDp) minimumFrostedBlurDp else blurDp
     fun samples(usage: MaterialUsage): Boolean = denseMaterials || usage == MaterialUsage.SCENE_BLUR
     fun courseSamples(glass: Boolean, gaussian: Boolean, hasWallpaper: Boolean): Boolean =
         denseMaterials && hasWallpaper && (glass || gaussian)

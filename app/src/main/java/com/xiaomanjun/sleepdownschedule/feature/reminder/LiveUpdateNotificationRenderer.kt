@@ -23,6 +23,9 @@ import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateStatus
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** Stateless notification presentation; alarms, services, muting and DND ownership stay outside. */
 internal object LiveUpdateNotificationRenderer {
@@ -36,25 +39,31 @@ internal object LiveUpdateNotificationRenderer {
         val status = payload.statusAt(nowMillis)
         val superIslandSelected = XiaomiSuperIsland.isEnabled(context)
         val notificationIdentity = payload.notificationIdentityAt(nowMillis)
-        val placeText = payload.location.ifBlank { "未设置地点" }
+        val placeText = payload.location.ifBlank { context.getString(R.string.notification_live_no_location) }
         val shortText = when {
-            payload.kind == LiveUpdateKind.TOMORROW -> "明日${payload.tomorrowCourseCount}门"
+            payload.kind == LiveUpdateKind.TOMORROW ->
+                context.getString(R.string.notification_live_tomorrow_short, payload.tomorrowCourseCount)
             status.phase == LiveUpdatePhase.BEFORE_CLASS -> liveUpdateChipText(
+                context,
                 payload.chipTextMode,
                 payload.name,
                 placeText,
                 status.minutesToTransition
             )
-            status.phase == LiveUpdatePhase.FINISHED -> "已下课"
-            else -> liveUpdateCountdownChipText(status.minutesToTransition)
+            status.phase == LiveUpdatePhase.FINISHED -> context.getString(R.string.notification_live_finished)
+            else -> liveUpdateCountdownChipText(context, status.minutesToTransition)
         }
         // Chip text is strictly a compact/island presentation choice. The
         // expanded notification always keeps the same complete course content.
-        val titleText = payload.name
-        val bodyText = if (payload.kind == LiveUpdateKind.TOMORROW) {
-            status.detailText
+        val titleText = if (payload.kind == LiveUpdateKind.TOMORROW && payload.tomorrowCourseCount > 0) {
+            context.getString(R.string.notification_live_tomorrow_title, payload.tomorrowCourseCount)
         } else {
-            "${courseCardStatusText(status)} · ${payload.timeText}"
+            payload.name
+        }
+        val bodyText = if (payload.kind == LiveUpdateKind.TOMORROW) {
+            localizedTomorrowDetail(context, payload)
+        } else {
+            "${courseCardStatusText(context, payload, status)} · ${payload.timeText}"
         }
         val expandedText = if (payload.kind == LiveUpdateKind.TOMORROW || payload.location.isBlank()) {
             bodyText
@@ -130,11 +139,11 @@ internal object LiveUpdateNotificationRenderer {
             .setColor(Notification.COLOR_DEFAULT)
         status.progressPercent?.takeUnless { superIslandSelected }?.let { progress ->
             val countdownLine = if (status.phase == LiveUpdatePhase.BREAK) {
-                "还有${status.minutesToTransition}分钟上课"
+                context.getString(R.string.notification_live_minutes_until_class, status.minutesToTransition)
             } else {
-                "还有${status.minutesToTransition}分钟下课"
+                context.getString(R.string.notification_live_minutes_until_dismiss, status.minutesToTransition)
             }
-            val infoLine = "${status.detailText.substringBefore(" · 还有")} · ${payload.timeText}"
+            val infoLine = "${coursePhaseTargetText(context, payload, status)} · ${payload.timeText}"
             builder
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentText("$infoLine\n$countdownLine")
@@ -148,7 +157,7 @@ internal object LiveUpdateNotificationRenderer {
             builder
                 .addAction(android.app.Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_close_light),
-                    "取消提醒",
+                    context.getString(R.string.notification_live_cancel_reminder),
                     actionPendingIntent(
                         context,
                         ACTION_CANCEL_LIVE_UPDATE,
@@ -162,7 +171,7 @@ internal object LiveUpdateNotificationRenderer {
             builder
                 .addAction(android.app.Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_close_light),
-                    "取消本次提醒",
+                    context.getString(R.string.notification_live_cancel_this_reminder),
                     actionPendingIntent(context, ACTION_CANCEL_LIVE_UPDATE, 1, payload.muteKey, payload.muteUntil)
                 ).build())
                 .addAction(android.app.Notification.Action.Builder(
@@ -212,32 +221,90 @@ internal object LiveUpdateNotificationRenderer {
         }
     }
 
-    private fun courseCardStatusText(status: LiveUpdateStatus): String = when (status.phase) {
-        LiveUpdatePhase.BEFORE_CLASS -> if (status.minutesToTransition <= 0) {
-            "准备上课"
+    private fun formatEpochTime(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalTime()
+            .format(DateTimeFormatter.ofPattern("HH:mm"))
+
+    private fun localizedTomorrowStartText(context: Context, timeText: String): String {
+        if (timeText.isBlank()) return ""
+        val raw = timeText.removeSuffix("开始").trim()
+        return if (raw.isNotEmpty() && timeText.endsWith("开始")) {
+            context.getString(R.string.notification_live_starts_at, raw)
         } else {
-            "还剩${status.minutesToTransition}分钟"
+            timeText
+        }
+    }
+
+    private fun localizedTomorrowDetail(context: Context, payload: LiveUpdatePayload): String {
+        val firstCourseSummary = payload.tomorrowFirstCourseName?.let { name ->
+            listOf(context.getString(R.string.notification_live_first_class, name), payload.location)
+                .filter(String::isNotBlank)
+                .joinToString(" · ")
+        } ?: payload.location
+        return listOf(
+            context.getString(R.string.notification_live_check_alarm),
+            localizedTomorrowStartText(context, payload.timeText),
+            firstCourseSummary
+        ).filter(String::isNotBlank).joinToString(" · ")
+    }
+
+    private fun coursePhaseTargetText(
+        context: Context,
+        payload: LiveUpdatePayload,
+        status: LiveUpdateStatus
+    ): String {
+        val transition = status.nextTransitionAtMillis ?: return status.detailText
+        val time = formatEpochTime(transition)
+        return when (status.phase) {
+            LiveUpdatePhase.BREAK -> context.getString(R.string.notification_live_class_at, time)
+            LiveUpdatePhase.IN_CLASS -> {
+                val isBreakNext = payload.breakStatusEnabled &&
+                    payload.endAtMillis()?.let { transition < it } == true
+                if (isBreakNext) {
+                    context.getString(R.string.notification_live_break_at, time)
+                } else {
+                    context.getString(R.string.notification_live_dismiss_at, time)
+                }
+            }
+            else -> status.detailText
+        }
+    }
+
+    private fun courseCardStatusText(
+        context: Context,
+        payload: LiveUpdatePayload,
+        status: LiveUpdateStatus
+    ): String = when (status.phase) {
+        LiveUpdatePhase.BEFORE_CLASS -> if (status.minutesToTransition <= 0) {
+            context.getString(R.string.notification_live_ready_for_class)
+        } else {
+            context.getString(R.string.notification_live_minutes_left, status.minutesToTransition)
         }
         LiveUpdatePhase.IN_CLASS,
-        LiveUpdatePhase.BREAK -> status.detailText
-        LiveUpdatePhase.FINISHED -> "已下课"
-        LiveUpdatePhase.TOMORROW -> status.statusText
+        LiveUpdatePhase.BREAK -> context.getString(
+            R.string.notification_live_detail_minutes,
+            coursePhaseTargetText(context, payload, status),
+            status.minutesToTransition
+        )
+        LiveUpdatePhase.FINISHED -> context.getString(R.string.notification_live_finished)
+        LiveUpdatePhase.TOMORROW -> context.getString(R.string.notification_live_tomorrow_status)
     }
 
     private fun liveUpdateChipText(
+        context: Context,
         mode: LiveUpdateChipTextMode,
         courseName: String,
         placeText: String,
         minutesLeft: Int
     ): CharSequence = when (mode) {
-        LiveUpdateChipTextMode.COUNTDOWN -> liveUpdateCountdownChipText(minutesLeft)
+        LiveUpdateChipTextMode.COUNTDOWN -> liveUpdateCountdownChipText(context, minutesLeft)
         LiveUpdateChipTextMode.LOCATION -> placeText
         LiveUpdateChipTextMode.SHORT,
         LiveUpdateChipTextMode.NORMAL -> courseName
     }
 
-    private fun liveUpdateCountdownChipText(minutesLeft: Int): String =
-        "${minutesLeft.coerceAtLeast(0)}分钟"
+    private fun liveUpdateCountdownChipText(context: Context, minutesLeft: Int): String =
+        context.getString(R.string.notification_live_chip_minutes, minutesLeft.coerceAtLeast(0))
 
     private fun actionPendingIntent(context: Context, action: String, requestCode: Int, muteKey: String, muteUntil: String): PendingIntent {
         val intent = Intent(context, LiveUpdateActionReceiver::class.java)
@@ -268,9 +335,9 @@ internal object LiveUpdateNotificationRenderer {
     private fun dndActionTitle(context: Context, isDndEnabled: () -> Boolean): String {
         val manager = context.getSystemService(NotificationManager::class.java)
         return when {
-            manager?.isNotificationPolicyAccessGranted != true -> "授权勿扰"
-            isDndEnabled() -> "关闭勿扰"
-            else -> "开启勿扰"
+            manager?.isNotificationPolicyAccessGranted != true -> context.getString(R.string.notification_live_dnd_grant)
+            isDndEnabled() -> context.getString(R.string.notification_live_dnd_off)
+            else -> context.getString(R.string.notification_live_dnd_on)
         }
     }
 

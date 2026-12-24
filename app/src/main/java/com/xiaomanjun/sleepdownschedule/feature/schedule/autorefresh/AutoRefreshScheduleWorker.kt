@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters
 import androidx.work.BackoffPolicy
 import androidx.work.workDataOf
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
 import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
@@ -44,16 +45,16 @@ internal object AutoRefreshScheduleCoordinator {
 
     suspend fun selectTargetSchedule(context: Context, saved: AutoRefreshScheduleProfile, targetId: Int): String? =
         refreshMutex.withLock {
-            val current = requireNotNull(AutoRefreshScheduleStore.load(context)) { "请先连接教务系统" }
+            val current = requireNotNull(AutoRefreshScheduleStore.load(context)) { context.getString(R.string.auto_refresh_connect_first) }
             require(current.bindingId == saved.bindingId &&
-                current.matches(saved.schoolId, saved.adapterId, saved.scheduleId)) { "教务连接已改变，请重新选择" }
+                current.matches(saved.schoolId, saved.adapterId, saved.scheduleId)) { context.getString(R.string.auto_refresh_binding_changed) }
             val app = context.applicationContext
-            require(targetId in app.scheduleData.repository.referencedScheduleIds()) { "该课表已不在列表中，请重新选择" }
+            require(targetId in app.scheduleData.repository.referencedScheduleIds()) { context.getString(R.string.auto_refresh_schedule_missing) }
 
             val updated = checkNotNull(AutoRefreshScheduleStore.update(app) { it.withTargetSchedule(targetId) })
             AutoRefreshReviewStore.clear(app)
             runCatching { AutoRefreshScheduleWorker.updateSchedule(app, updated) }
-                .exceptionOrNull()?.let { "目标课表已保存，定时任务暂未更新" }
+                .exceptionOrNull()?.let { context.getString(R.string.auto_refresh_target_saved_no_worker) }
         }
 
     suspend fun logout(context: Context) {
@@ -103,7 +104,7 @@ internal object AutoRefreshScheduleCoordinator {
         )
         val app = context.applicationContext
         try {
-            require(AutoRefreshLoginRoutes.isSessionPage(authenticatedUrl)) { "请先进入登录后的教务页面" }
+            require(AutoRefreshLoginRoutes.isSessionPage(authenticatedUrl)) { context.getString(R.string.auto_refresh_need_logged_in_page) }
             val target = snapshot(app, scheduleId)
             val source = if (isolatedBrowser) ShiguangApiAdapterCatalog.backgroundScriptOrNull(app, adapter) else null
             val connected = if (source != null) {
@@ -111,11 +112,11 @@ internal object AutoRefreshScheduleCoordinator {
                 provisional.copy(connection = RefreshConnection.Ready,
                     scriptFingerprint = ShiguangApiAdapterCatalog.fingerprint(source),
                     interactionAnswers = probe.answers,
-                    lastResult = "教务连接已验证，可检查课表变化")
+                    lastResult = context.getString(R.string.auto_refresh_verified))
             } else {
                 provisional.copy(connection = RefreshConnection.BrowserOnly,
-                    lastResult = if (isolatedBrowser) "此适配器需要在教务页面操作，可手动核对课表"
-                        else "当前 WebView 无法隔离后台登录会话，可在教务页面手动核对")
+                    lastResult = if (isolatedBrowser) context.getString(R.string.auto_refresh_browser_only_msg)
+                        else context.getString(R.string.auto_refresh_no_isolation_msg))
             }
             AutoRefreshScheduleStore.save(app, connected)
             AutoRefreshReviewStore.clear(app)
@@ -123,15 +124,15 @@ internal object AutoRefreshScheduleCoordinator {
             val message = runCatching { AutoRefreshScheduleWorker.updateSchedule(app, connected) }
                 .fold(
                     onSuccess = { connected.lastResult },
-                    onFailure = { "教务连接已保存，定时任务暂未启动" }
+                    onFailure = { context.getString(R.string.auto_refresh_saved_no_worker) }
                 )
             AutoRefreshOutcome(true, message, connected)
         } catch (timeout: TimeoutCancellationException) {
-            AutoRefreshOutcome(false, "验证教务连接超时，请检查网络后重试", previous)
+            AutoRefreshOutcome(false, context.getString(R.string.auto_refresh_verify_timeout), previous)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            AutoRefreshOutcome(false, failure.message ?: "无法验证教务连接", previous)
+            AutoRefreshOutcome(false, failure.message ?: context.getString(R.string.auto_refresh_verify_failed), previous)
         }
     }
 
@@ -140,9 +141,9 @@ internal object AutoRefreshScheduleCoordinator {
             val profile = AutoRefreshScheduleStore.load(context)
             if (!manual && (scheduledBinding == null || profile?.bindingId != scheduledBinding ||
                     profile?.automaticRefreshEnabled != true)) return@withLock AutoRefreshOutcome(true, "")
-            if (profile == null) return@withLock AutoRefreshOutcome(false, "请先连接教务系统")
+            if (profile == null) return@withLock AutoRefreshOutcome(false, context.getString(R.string.auto_refresh_connect_first))
             if (!profile.canCheckInBackground) {
-                return@withLock AutoRefreshOutcome(false, profile.connection.label, profile)
+                return@withLock AutoRefreshOutcome(false, profile.connection.localizedLabel(context.resources), profile)
             }
             val app = context.applicationContext
             try {
@@ -158,7 +159,7 @@ internal object AutoRefreshScheduleCoordinator {
                 val adapter = ShiguangApiAdapterCatalog.find(adapters, profile.schoolId, profile.adapterId, profile.adapterSource)
                 val source = adapter?.let { ShiguangApiAdapterCatalog.backgroundScriptOrNull(app, it) }
                 if (source == null || ShiguangApiAdapterCatalog.fingerprint(source) != profile.scriptFingerprint) {
-                    throw RefreshFailure("教务适配已更新，请重新验证连接", RefreshConnection.AdapterChanged)
+                    throw RefreshFailure(context.getString(R.string.auto_refresh_adapter_updated), RefreshConnection.AdapterChanged)
                 }
                 val fetched = AutoRefreshShiguangRunner.fetch(app, profile, target, source)
                 val message = stageReview(app, profile, target, fetched.draft, manual)
@@ -167,24 +168,24 @@ internal object AutoRefreshScheduleCoordinator {
                 }
                 AutoRefreshOutcome(true, message, updated)
             } catch (_: TimeoutCancellationException) {
-                recordFailure(app, "教务取课超时，请检查校园网络", retryable = true)
+                recordFailure(app, context.getString(R.string.auto_refresh_fetch_timeout), retryable = true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: RefreshFailure) {
                 recordFailure(app, failure.message.orEmpty(), failure.connection, failure.retryable)
             } catch (_: java.io.IOException) {
-                recordFailure(app, "教务网络请求失败，请稍后重试", retryable = true)
+                recordFailure(app, context.getString(R.string.auto_refresh_network_failed), retryable = true)
             } catch (_: Exception) {
-                recordFailure(app, "无法检查课表变化，可打开教务页面核对")
+                recordFailure(app, context.getString(R.string.auto_refresh_check_failed))
             }
         }
 
     suspend fun confirmReview(context: Context, id: String, useIncoming: Set<Int>, useIncomingTerm: Boolean): String =
         refreshMutex.withLock {
-            val pending = requireNotNull(AutoRefreshReviewStore.load(context)) { "待核对内容已更新，请重新打开" }
-            require(pending.id == id) { "待核对内容已更新，请重新选择" }
+            val pending = requireNotNull(AutoRefreshReviewStore.load(context)) { context.getString(R.string.auto_refresh_review_updated) }
+            require(pending.id == id) { context.getString(R.string.auto_refresh_review_reselect) }
             val profile = AutoRefreshScheduleStore.load(context)
-            require(pending.belongsTo(profile)) { "教务绑定已改变，请重新检查" }
+            require(pending.belongsTo(profile)) { context.getString(R.string.auto_refresh_review_binding_changed) }
             val app = context.applicationContext
             val changing = useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged)
             val applied = try {
@@ -203,11 +204,11 @@ internal object AutoRefreshScheduleCoordinator {
                     AutoRefreshReviewStore.acknowledge(context, pending)
                 } catch (error: Exception) {
                     if (!changing) throw error
-                    throw IllegalStateException("课表已保存，核对记录写入失败。再次确认只会补记结果", error)
+                    throw IllegalStateException(context.getString(R.string.auto_refresh_review_ack_failed), error)
                 }
                 val count = useIncoming.size + if (useIncomingTerm && pending.termChanged) 1 else 0
-                val result = if (changing && !applied) "已补记上次核对结果，未重复修改课表"
-                    else "已核对课表：采用 ${count} 处更新，其余保留原内容"
+                val result = if (changing && !applied) context.getString(R.string.auto_refresh_review_already_applied)
+                    else context.getString(R.string.auto_refresh_review_applied, count)
                 val warnings = mutableListOf<String>()
                 suspend fun finish(label: String, action: suspend () -> Unit) {
                     try { action() } catch (failure: Exception) {
@@ -215,17 +216,25 @@ internal object AutoRefreshScheduleCoordinator {
                         warnings += label
                     }
                 }
-                finish("通知") { NotificationScheduler.refreshToday(app, app.scheduleData.repository.activeSnapshot()) }
-                finish("桌面组件") { TodayCoursesWidgetProvider.refreshAll(app) }
-                finish("连接状态") {
+                finish(context.getString(R.string.auto_refresh_warn_notifications)) { NotificationScheduler.refreshToday(app, app.scheduleData.repository.activeSnapshot()) }
+                finish(context.getString(R.string.auto_refresh_warn_widgets)) { TodayCoursesWidgetProvider.refreshAll(app) }
+                finish(context.getString(R.string.auto_refresh_warn_status)) {
+                    val separator = context.getString(R.string.list_separator)
                     AutoRefreshScheduleStore.update(context) {
-                        it.copy(lastResult = if (warnings.isEmpty()) result else "$result，${warnings.joinToString("、")}未刷新")
+                        it.copy(
+                            lastResult = if (warnings.isEmpty()) result
+                            else context.getString(R.string.auto_refresh_result_with_warnings, result, warnings.joinToString(separator))
+                        )
                     }
                 }
                 if (warnings.isNotEmpty()) {
+                    val separator = context.getString(R.string.list_separator)
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
-                        android.widget.Toast.makeText(app, "已核对课表，${warnings.joinToString("、")}未刷新",
-                            android.widget.Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(
+                            app,
+                            context.getString(R.string.auto_refresh_toast_warnings, warnings.joinToString(separator)),
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
                 result
@@ -235,9 +244,9 @@ internal object AutoRefreshScheduleCoordinator {
     /** Visible and scheduled imports both stage a review for the binding's target schedule. */
     suspend fun reviewBrowserRefresh(context: Context, saved: AutoRefreshScheduleProfile,
         draft: com.xiaomanjun.sleepdownschedule.ImportDraft) = refreshMutex.withLock {
-        val current = requireNotNull(AutoRefreshScheduleStore.load(context)) { "教务登录已退出，请重新打开" }
-        require(current.bindingId != null && current.bindingId == saved.bindingId) { "教务绑定已改变，请重新打开" }
-        require(current.scheduleId == saved.scheduleId) { "目标课表已切换，请重新打开教务页面" }
+        val current = requireNotNull(AutoRefreshScheduleStore.load(context)) { context.getString(R.string.auto_refresh_logged_out) }
+        require(current.bindingId != null && current.bindingId == saved.bindingId) { context.getString(R.string.auto_refresh_binding_changed_reopen) }
+        require(current.scheduleId == saved.scheduleId) { context.getString(R.string.auto_refresh_target_switched) }
         val app = context.applicationContext
         val message = stageReview(app, current, snapshot(app, current.scheduleId), draft, manual = true)
         AutoRefreshScheduleStore.update(app) { it.copy(lastRefreshAt = System.currentTimeMillis(), lastResult = message) }
@@ -248,19 +257,25 @@ internal object AutoRefreshScheduleCoordinator {
         context: Context, profile: AutoRefreshScheduleProfile, target: com.xiaomanjun.sleepdownschedule.AppState,
         draft: com.xiaomanjun.sleepdownschedule.ImportDraft, manual: Boolean
     ): String {
-        require(draft.courses.isNotEmpty()) { "教务未返回有效课程" }
+        require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
         val prepared = preserveTimingForAutoRefresh(target.config, target.periods, draft)
-        val pending = PendingScheduleRefresh.create(profile, target, prepared.courses, prepared.config)
+        val pending = PendingScheduleRefresh.create(profile, target, prepared.courses, prepared.config, manuallyOpened = manual)
         val old = AutoRefreshReviewStore.load(context)?.takeIf { it.belongsTo(profile) }
         return when (decideRefreshReview(old, pending, manual, AutoRefreshReviewStore.wasReviewed(context, pending))) {
-            RefreshReviewDecision.Keep -> "有 ${checkNotNull(old).count} 处变化等待核对"
+            RefreshReviewDecision.Keep -> {
+                val retained = checkNotNull(old)
+                if (manual && !retained.manuallyOpened) {
+                    AutoRefreshReviewStore.save(context, retained.copy(manuallyOpened = true))
+                }
+                context.getString(R.string.auto_refresh_pending_changes, retained.count)
+            }
             RefreshReviewDecision.Replace -> {
                 AutoRefreshReviewStore.save(context, pending)
-                "有 ${pending.count} 处变化等待核对"
+                context.getString(R.string.auto_refresh_pending_changes, pending.count)
             }
             RefreshReviewDecision.Clear -> {
                 if (AutoRefreshReviewStore.load(context) != null) AutoRefreshReviewStore.clear(context)
-                "检查完成，教务没有需要核对的新变化"
+                context.getString(R.string.auto_refresh_no_changes)
             }
         }
     }
@@ -269,7 +284,7 @@ internal object AutoRefreshScheduleCoordinator {
         try {
             app.scheduleData.repository.scheduleSnapshot(scheduleId)
         } catch (_: IllegalArgumentException) {
-            throw RefreshFailure("原目标课表已不在列表中，请重新选择", RefreshConnection.ScheduleMissing)
+            throw RefreshFailure(app.getString(R.string.auto_refresh_original_schedule_missing), RefreshConnection.ScheduleMissing)
         }
 
     private fun recordFailure(context: Context, message: String,

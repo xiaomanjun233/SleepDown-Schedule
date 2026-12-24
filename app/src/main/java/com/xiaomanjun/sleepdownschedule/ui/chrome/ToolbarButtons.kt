@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.ui.chrome
 
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LightTopBarButtonShadow
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
@@ -32,23 +32,24 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 
 @Composable
 fun TopBackButton(backdrop: Backdrop?, config: ScheduleConfigEntity, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val backLabel = stringResource(R.string.action_back)
     if (LocalCouiSettingsEnabled.current) {
         CouiSettingsToolbarButton(backdrop, onClick, modifier) {
-            Icon(com.itos.coui.icons.CouiIcons.Back, "返回", Modifier.size(24.dp),
+            Icon(com.itos.coui.icons.CouiIcons.Back, backLabel, Modifier.size(24.dp),
                 tint = com.itos.coui.theme.CouiTheme.colorScheme.onSurface)
         }
         return
     }
     if (LocalHomeMaterialControls.current.IconButton(
-            iconRes = R.drawable.ic_arrow_back, contentDescription = "返回",
+            iconRes = R.drawable.ic_arrow_back, contentDescription = backLabel,
             dark = appUsesDarkTheme(config), interactive = true, selected = false,
-            modifier = modifier.size(42.dp), onClick = onClick, toolbarNavigation = true
+            modifier = modifier.size(42.dp), onClick = onClick
         )) return
     TopGlassIconButton(
         backdrop = backdrop,
         config = config,
         iconRes = R.drawable.ic_arrow_back,
-        contentDescription = "返回",
+        contentDescription = backLabel,
         onClick = onClick,
         modifier = modifier,
         buttonHeight = 42.dp
@@ -84,18 +85,15 @@ fun TopGlassIconButton(
             backdrop = backdrop,
             modifier = modifier,
             height = buttonHeight,
-            surfaceColor = surfaceColorOverride ?: if (lightGlass) {
-                ComposeColor.White.copy(alpha = 0.26f)
-            } else {
-                ComposeColor(0xFF121212).copy(alpha = 0.28f)
-            },
+            surfaceColor = surfaceColorOverride ?: LiquidChrome.fill(lightGlass),
             contentPadding = PaddingValues(0.dp),
-            blurRadius = 3.dp,
-            lensHeight = 16.dp,
-            lensAmount = 24.dp,
+            blurRadius = LiquidChrome.blur,
+            lensHeight = LiquidChrome.lensHeight,
+            lensAmount = LiquidChrome.lensAmount,
+            darkOverride = !lightGlass,
             chromaticAberration = false,
             shadowEnabled = lightGlass,
-            shadowStyle = LightTopBarButtonShadow
+            shadowStyle = LiquidChrome.buttonShadow
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(homeActionIconPainter(iconRes), contentDescription = contentDescription, modifier = Modifier.size(22.dp),

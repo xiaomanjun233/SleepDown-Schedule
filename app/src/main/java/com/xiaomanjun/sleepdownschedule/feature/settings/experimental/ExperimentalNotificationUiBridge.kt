@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings.experimental
 
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationModes
 import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationMode
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
@@ -114,7 +115,7 @@ internal fun ExperimentalNotificationChoiceRow(
             onSelected = { state.select(it, notificationMode, onNotificationModeChange) }
         )
     } else {
-        SettingsChoiceRow("通知样式", notificationMode, backdrop, config, onNotificationModeChange)
+        SettingsChoiceRow(LocalContext.current.getString(R.string.exp_notification_style), notificationMode, backdrop, config, onNotificationModeChange)
     }
 }
 
@@ -135,7 +136,6 @@ internal fun ExperimentalNotificationPreview(
     state: ExperimentalNotificationUiState,
     config: ScheduleConfigEntity,
     backdrop: Backdrop?,
-    dialogBackdrop: Backdrop? = backdrop,
     modifier: Modifier,
     notificationsEnabled: Boolean,
     leadMinutes: String,
@@ -144,6 +144,7 @@ internal fun ExperimentalNotificationPreview(
     liveUpdateActionsEnabled: Boolean,
     onPreviewLiveUpdate: (ScheduleConfigEntity) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var needsIslandPrivilege by remember { mutableStateOf(false) }
@@ -159,19 +160,19 @@ internal fun ExperimentalNotificationPreview(
     val deletingTest = state.cloudEnabled && state.testActive
     SettingsActionButton(
         label = when {
-            islandTestRunning -> "正在发送超级岛…"
+            islandTestRunning -> strings.getString(R.string.exp_preview_sending_island)
             state.superIslandEnabled && islandTestMessage != null -> islandTestMessage!!
-            deletingTest -> "删除测试课程"
-            state.selected == ExperimentalNotificationMode.YOYO_LIVE_UPDATE -> "测试YOYO建议+实时活动"
-            state.selected == ExperimentalNotificationMode.FLUID_CLOUD_LIVE_UPDATE -> "测试流体云+实时活动"
-            state.cloudEnabled -> "测试流体云"
-            state.superIslandEnabled -> "测试超级岛"
-            else -> "测试实时活动"
+            deletingTest -> strings.getString(R.string.exp_preview_delete_test)
+            state.selected == ExperimentalNotificationMode.YOYO_LIVE_UPDATE -> strings.getString(R.string.exp_preview_test_yoyo_live)
+            state.selected == ExperimentalNotificationMode.FLUID_CLOUD_LIVE_UPDATE -> strings.getString(R.string.exp_preview_test_fluid_live)
+            state.cloudEnabled -> strings.getString(R.string.exp_preview_test_fluid)
+            state.superIslandEnabled -> strings.getString(R.string.exp_preview_test_island)
+            else -> strings.getString(R.string.exp_preview_test_live)
         },
         backdrop = backdrop,
         glowing = true,
         destructive = deletingTest,
-        badgeText = if (deletingTest) null else state.selected.badgeText,
+        badgeText = if (!deletingTest && state.selected.experimental) strings.getString(R.string.settings_experimental) else null,
         onClick = {
             if (islandTestRunning) return@SettingsActionButton
             if (state.superIslandEnabled && !XiaomiSuperIsland.hasPrivilege(context)) {
@@ -180,7 +181,7 @@ internal fun ExperimentalNotificationPreview(
             }
             if (state.superIslandEnabled) {
                 if (android.os.SystemClock.elapsedRealtime() - lastIslandPostAt < 8_000L) {
-                    islandTestMessage = "测试通知刚发送，请稍候"
+                    islandTestMessage = strings.getString(R.string.exp_preview_cooldown)
                     return@SettingsActionButton
                 }
                 islandTestRunning = true
@@ -198,24 +199,26 @@ internal fun ExperimentalNotificationPreview(
                             ))
                             result to focusPermission
                         }
-                        islandTestMessage = when (result) {
-                            NotificationScheduler.LiveUpdatePreviewResult.POSTED -> {
-                                lastIslandPostAt = android.os.SystemClock.elapsedRealtime()
-                                when (focusPermission) {
-                                    true -> "已发送 · 焦点权限已开"
-                                    false -> "已发送 · 焦点权限未开"
-                                    null -> "已发送 · 权限状态未知"
+                        islandTestMessage = strings.getString(
+                            when (result) {
+                                NotificationScheduler.LiveUpdatePreviewResult.POSTED -> {
+                                    lastIslandPostAt = android.os.SystemClock.elapsedRealtime()
+                                    when (focusPermission) {
+                                        true -> R.string.exp_preview_sent_focus_on
+                                        false -> R.string.exp_preview_sent_focus_off
+                                        null -> R.string.exp_preview_sent_focus_unknown
+                                    }
                                 }
+                                NotificationScheduler.LiveUpdatePreviewResult.NOTIFICATIONS_UNAVAILABLE -> R.string.exp_preview_notif_unavailable
+                                NotificationScheduler.LiveUpdatePreviewResult.VENDOR_HANDLES_PREVIEW -> R.string.exp_preview_vendor_handles
+                                NotificationScheduler.LiveUpdatePreviewResult.DELIVERY_FAILED -> R.string.exp_preview_island_failed
+                                NotificationScheduler.LiveUpdatePreviewResult.ISLAND_PRIVILEGE_REQUIRED -> R.string.exp_preview_island_need_priv
+                                NotificationScheduler.LiveUpdatePreviewResult.ISLAND_FOCUS_REQUIRED -> R.string.exp_preview_island_need_focus
                             }
-                            NotificationScheduler.LiveUpdatePreviewResult.NOTIFICATIONS_UNAVAILABLE -> "通知权限或渠道不可用"
-                            NotificationScheduler.LiveUpdatePreviewResult.VENDOR_HANDLES_PREVIEW -> "当前样式由厂商组件处理"
-                            NotificationScheduler.LiveUpdatePreviewResult.DELIVERY_FAILED -> "超级岛发送失败，请确认 Shizuku 或 Root 仍可用后重试"
-                            NotificationScheduler.LiveUpdatePreviewResult.ISLAND_PRIVILEGE_REQUIRED -> "请先授权 Shizuku 或 Root"
-                            NotificationScheduler.LiveUpdatePreviewResult.ISLAND_FOCUS_REQUIRED -> "请在系统通知设置中允许焦点通知／超级岛"
-                        }
+                        )
                     } catch (error: Exception) {
                         android.util.Log.e("SleepDownLiveUpdate", "island preview failed", error)
-                        islandTestMessage = "测试通知发送失败"
+                        islandTestMessage = strings.getString(R.string.exp_preview_send_failed)
                     } finally {
                         islandTestRunning = false
                     }
@@ -247,9 +250,9 @@ internal fun ExperimentalNotificationPreview(
     )
     if (needsIslandPrivilege) {
         LiquidAlertDialog(
-            title = "先完成超级岛授权",
-            message = "请先在「授权方式」里完成 Shizuku 或 root 授权。",
-            actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
+            title = strings.getString(R.string.exp_preview_need_auth_title),
+            message = strings.getString(R.string.exp_preview_need_auth_message),
+            actions = listOf(LiquidAlertAction(strings.getString(R.string.ui_got_it), LiquidAlertActionStyle.Primary) {
                 needsIslandPrivilege = false
             }),
             config = config,
@@ -259,17 +262,22 @@ internal fun ExperimentalNotificationPreview(
     state.testResult?.let { result ->
         val success = result.proxyProviderAccessible && result.proxyVersionSupported && result.exportValid
         LiquidAlertDialog(
-            title = if (success) "已请求测试课程" else "实验功能测试未就绪",
-            message = when {
-                result.officialWakeUpConflict -> "检测到 WakeUp 课程表，实验兼容组件无法同时安装。"
-                !result.proxyIsSleepDown -> "请先在通知设置中下载并安装课程组件。"
-                !result.proxyVersionSupported -> "课程组件版本过低，请先到通知设置中更新。"
-                !result.proxyProviderAccessible -> "课程组件还未连接。打开「教程与诊断」检查组件的启动和后台权限。"
-                !result.exportValid -> "课程读取失败。打开「教程与诊断」查看检查结果。"
-                else -> "已创建一门约 21～22 分钟后开始的测试课程。请返回桌面，约 1～2 分钟后观察实验功能。"
-            },
+            title = strings.getString(
+                if (success) R.string.exp_preview_test_requested_title
+                else R.string.exp_preview_test_not_ready_title
+            ),
+            message = strings.getString(
+                when {
+                    result.officialWakeUpConflict -> R.string.exp_preview_wakeup_conflict_msg
+                    !result.proxyIsSleepDown -> R.string.exp_preview_install_component_msg
+                    !result.proxyVersionSupported -> R.string.exp_preview_update_component_msg
+                    !result.proxyProviderAccessible -> R.string.exp_preview_connect_component_msg
+                    !result.exportValid -> R.string.exp_preview_export_failed_msg
+                    else -> R.string.exp_preview_test_created_msg
+                }
+            ),
             actions = listOf(
-                LiquidAlertAction("完成", LiquidAlertActionStyle.Primary) { state.testResult = null }
+                LiquidAlertAction(strings.getString(R.string.ui_done), LiquidAlertActionStyle.Primary) { state.testResult = null }
             ),
             config = config,
             onDismissRequest = { state.testResult = null }

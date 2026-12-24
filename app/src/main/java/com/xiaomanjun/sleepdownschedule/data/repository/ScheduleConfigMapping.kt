@@ -51,7 +51,6 @@ internal fun ScheduleConfigEntity.withGlobalSettingsFrom(global: ScheduleConfigE
         defaultHomeMode = global.defaultHomeMode,
         liveUpdateActionsEnabled = global.liveUpdateActionsEnabled,
         homeChromeBlurScale = global.homeChromeBlurScale,
-        homeChromeSamplingScale = global.homeChromeSamplingScale,
         hideFromRecents = global.hideFromRecents,
         autoCheckUpdates = global.autoCheckUpdates,
         notificationLeadMinutes = global.notificationLeadMinutes,

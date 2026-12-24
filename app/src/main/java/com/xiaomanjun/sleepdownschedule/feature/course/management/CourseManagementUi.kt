@@ -5,7 +5,6 @@ import android.graphics.drawable.BitmapDrawable
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +50,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +67,7 @@ import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.animateScrollToTop
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -93,7 +95,6 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -166,6 +167,7 @@ internal fun CourseManagementScreen(
         state.effectiveWeekPeriods()
     }
     val currentGroups by rememberUpdatedState(groups)
+    val resources = LocalContext.current.resources
     val foreground = appPanelForegroundColor(state.config)
     val scope = rememberCoroutineScope()
     val activity = transitionActivity
@@ -184,7 +186,7 @@ internal fun CourseManagementScreen(
     ) {
         if (groups.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("当前课表还没有课程", color = foreground.copy(alpha = 0.62f))
+                Text(stringResource(R.string.course_management_empty_current), color = foreground.copy(alpha = 0.62f))
             }
         } else {
             val listState = rememberLazyStaggeredGridState()
@@ -285,8 +287,8 @@ internal fun CourseManagementScreen(
             cards = remember(groups) { groups.associateBy(ManagedCourseGroup::key) },
             config = pageConfig,
             backdrop = listBackdrop,
-            confirmationTitle = "删除课程？",
-            confirmationMessage = { count -> "将删除 ${count} 门课程及其全部安排。" },
+            confirmationTitle = stringResource(R.string.course_management_delete_title),
+            confirmationMessage = { count -> resources.getString(R.string.course_management_delete_message, count) },
             onDelete = { selected -> onDelete(selected.flatMap(ManagedCourseGroup::courses)) }
         )
     }
@@ -363,6 +365,7 @@ internal fun ManagedCourseListCardContent(
     checkedForDeletion: Boolean? = null,
     selectionEnabled: Boolean = true,
 ) {
+    val resources = LocalContext.current.resources
     val representative = group.representative
     val cardColor = courseCardBaseColor(config, representative)
     val textColor = appPanelForegroundColor(config)
@@ -427,19 +430,19 @@ internal fun ManagedCourseListCardContent(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (locations.isNotEmpty()) {
-                    ManagedCourseCardMetadata(CouiIcons.Filled.Location, "地点", locations, summaryColor)
+                    ManagedCourseCardMetadata(CouiIcons.Filled.Location, stringResource(R.string.course_management_location), locations, summaryColor)
                 }
                 if (teachers.isNotEmpty()) {
-                    ManagedCourseCardMetadata(CouiIcons.Filled.UserCircle, "教师", teachers, summaryColor)
+                    ManagedCourseCardMetadata(CouiIcons.Filled.UserCircle, stringResource(R.string.course_management_teacher), teachers, summaryColor)
                 }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             daySummaries.take(4).forEach { day ->
-                ManagedCourseArrangementChip("周${weekdayLabel(day.weekday)}", day.times, cardColor, summaryColor)
+                ManagedCourseArrangementChip(resources.weekdayName(day.weekday), day.times, cardColor, summaryColor)
             }
             if (daySummaries.size > 4) {
-                ManagedCourseArrangementChip(null, listOf("+${daySummaries.size - 4} 天安排"), cardColor, summaryColor)
+                ManagedCourseArrangementChip(null, listOf(stringResource(R.string.course_management_day_count, daySummaries.size - 4)), cardColor, summaryColor)
             }
         }
     }
@@ -470,13 +473,12 @@ private fun ManagedCourseArrangementChip(day: String?, times: List<String>, cour
             .padding(horizontal = 8.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.Schedule, contentDescription = "安排", tint = textColor.copy(alpha = 0.68f),
+        Icon(Icons.Outlined.Schedule, contentDescription = stringResource(R.string.course_management_arrangement_label), tint = textColor.copy(alpha = 0.68f),
             modifier = Modifier.size(13.dp))
         if (day != null) Text(day, color = textColor, style = style, maxLines = 1, softWrap = false)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             times.forEach { time ->
-                Text(time, color = textColor, style = style, maxLines = 1, softWrap = false,
-                    modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE))
+                Text(time, color = textColor, style = style, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -495,7 +497,12 @@ internal fun HomeMenuActivitySourceFallback(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        listOf("日视图 / 周视图", "添加单节课", "课程管理", "口令/文件导入", "教务系统导入", "课表设置", "多课表管理")
+        listOf(
+            stringResource(R.string.home_menu_day_week), stringResource(R.string.home_menu_add_single),
+            stringResource(R.string.home_menu_course_management), stringResource(R.string.home_menu_import_code_file),
+            stringResource(R.string.home_menu_edu_import), stringResource(R.string.home_menu_schedule_settings),
+            stringResource(R.string.home_menu_schedule_manager)
+        )
             .forEachIndexed { index, label ->
                 Row(
                     Modifier.fillMaxWidth().height(42.dp),

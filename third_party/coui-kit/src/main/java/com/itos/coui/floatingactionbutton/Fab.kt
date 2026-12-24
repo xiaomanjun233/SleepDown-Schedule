@@ -89,22 +89,30 @@ fun Fab(
     val motion = rememberCouiTouchMotion(enabled)
     val press = rememberCouiPressMotion()
     var boundsSize by remember { mutableStateOf(IntSize.Zero) }
+    fun currentSurface() = CouiFloatingSurface(
+        Rect(appearanceOffset() + Offset(motion.translationX.value, motion.translationY.value),
+            Size(boundsSize.width.toFloat(), boundsSize.height.toFloat())),
+        motion.scaleX.value + press.scale.value - 1f,
+        motion.scaleY.value + press.scale.value - 1f,
+        cornerWeight = couiShape?.cornerWeight ?: 2f,
+        cornerRadius = couiShape?.radius?.value?.times(density),
+    )
     Box(
         modifier.size(56.dp).onSizeChanged { boundsSize = it }
-            .couiFloatingSurface(backdrop, renderer, resolvedMaterial, resolvedShadow, shape,
-                contentLayer, contour, foregroundComposition = foregroundComposition) {
-                CouiFloatingSurface(
-                    Rect(appearanceOffset() + Offset(motion.translationX.value, motion.translationY.value),
-                        Size(boundsSize.width.toFloat(), boundsSize.height.toFloat())),
-                    motion.scaleX.value + press.scale.value - 1f,
-                    motion.scaleY.value + press.scale.value - 1f,
-                    cornerWeight = couiShape?.cornerWeight ?: 2f,
-                    cornerRadius = couiShape?.radius?.value?.times(density),
-                )
-            },
+            .couiFloatingSurface(
+                backdrop = backdrop,
+                renderer = renderer,
+                material = resolvedMaterial,
+                shadow = resolvedShadow,
+                shape = shape,
+                contentLayer = contentLayer,
+                contourGlowEnabled = contour,
+                foregroundComposition = foregroundComposition,
+            ) { currentSurface() },
     ) {
         CouiFabContent(Modifier.fillMaxSize(), contentLayer, motion, press, shape, dark, enabled,
-            spotlightPreset, spotlightColor, appearanceOffset, contentLabel, contentColor, onClick, content)
+            spotlightPreset, spotlightColor, appearanceOffset, contentLabel, contentColor, onClick,
+            content = content)
     }
 }
 

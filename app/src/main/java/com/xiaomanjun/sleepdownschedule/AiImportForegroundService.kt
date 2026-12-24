@@ -190,12 +190,12 @@ class AiImportForegroundService : Service() {
                     listOf(
                         NotificationChannel(
                             RUNNING_CHANNEL_ID,
-                            "AI 导入运行状态",
+                            context.getString(R.string.notification_ai_import_running_channel),
                             NotificationManager.IMPORTANCE_DEFAULT
                         ).apply { setShowBadge(false) },
                         NotificationChannel(
                             RESULT_CHANNEL_ID,
-                            "AI 导入结果",
+                            context.getString(R.string.notification_ai_import_result_channel),
                             NotificationManager.IMPORTANCE_DEFAULT
                         ).apply { setShowBadge(false) }
                     )
@@ -209,14 +209,14 @@ class AiImportForegroundService : Service() {
         ): Notification {
             val builder = Notification.Builder(context, RUNNING_CHANNEL_ID)
                 .applyAppNotificationIcon(context)
-                .setContentTitle("SleepDown · AI 导入")
-                .setContentText(status.ifBlank { "正在整理输入" })
+                .setContentTitle(context.getString(R.string.notification_ai_import_title))
+                .setContentText(status.ifBlank { context.getString(R.string.notification_ai_import_preparing) })
                 .setContentIntent(progressPendingIntent(context, taskId, 8401))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE)
-                .requestPromotedOngoing("AI导入中")
+                .requestPromotedOngoing(context.getString(R.string.notification_ai_import_running))
             return builder.build()
                 .also { notification ->
                     val promotable = runCatching {
@@ -237,8 +237,8 @@ class AiImportForegroundService : Service() {
         ): Notification {
             return Notification.Builder(context, RESULT_CHANNEL_ID)
                 .applyAppNotificationIcon(context)
-                .setContentTitle("课表解析完成 · 发现 ${courseCount} 门课程")
-                .setContentText("点击查看导入预览")
+                .setContentTitle(context.getString(R.string.notification_ai_import_complete, courseCount))
+                .setContentText(context.getString(R.string.notification_ai_import_preview))
                 .addExtras(Bundle().apply { putString(EXTRA_TASK_ID, taskId) })
                 .setContentIntent(progressPendingIntent(context, taskId, 8402))
                 .setOngoing(true)
@@ -246,7 +246,7 @@ class AiImportForegroundService : Service() {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_STATUS)
-                .requestPromotedOngoing("待查看")
+                .requestPromotedOngoing(context.getString(R.string.notification_ai_import_pending))
                 .build()
         }
 
@@ -257,8 +257,8 @@ class AiImportForegroundService : Service() {
         ): Notification =
             Notification.Builder(context, RESULT_CHANNEL_ID)
                 .applyAppNotificationIcon(context)
-                .setContentTitle("AI 导入未完成")
-                .setContentText(message.ifBlank { "点击查看任务详情" })
+                .setContentTitle(context.getString(R.string.notification_ai_import_failed))
+                .setContentText(message.ifBlank { context.getString(R.string.notification_ai_import_details) })
                 .addExtras(Bundle().apply { putString(EXTRA_TASK_ID, taskId) })
                 .setContentIntent(progressPendingIntent(context, taskId, 8403))
                 .setAutoCancel(true)

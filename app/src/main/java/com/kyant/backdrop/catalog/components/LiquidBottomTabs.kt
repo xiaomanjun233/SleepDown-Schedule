@@ -34,13 +34,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -48,34 +55,56 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.utils.DampedDragAnimation
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
+import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel
+import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
-import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
+import com.xiaomanjun.sleepdownschedule.glass.GlassOpticsModulation
+import com.xiaomanjun.sleepdownschedule.glass.GlassRimSpec
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
+import com.xiaomanjun.sleepdownschedule.glass.rememberGlassTransformBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.sleepDownGlassSurface
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.sign
 
-internal val LiquidBottomTabsDarkSurface = Color(0xFF121212)
+private const val DockPillPressedScaleX = 66f / 56f
+private const val DockPillPressedScaleY = 71f / 55f
+private const val DockPillZoomPullX = 0.088f
+private const val DockPillZoomPullY = 0.111f
+
+private fun applyDockOverscroll(raw: Float, maxIndex: Float): Float {
+    val edge = raw.fastCoerceIn(0f, maxIndex)
+    val excess = raw - edge
+    if (excess == 0f) return edge
+    val limit = 0.11f
+    val resistance = 0.20f
+    return edge + excess * limit / (abs(excess) + limit / resistance)
+}
+
 
 internal fun liquidBottomTabsContainerMaterial(
     blur: Dp,
@@ -94,7 +123,8 @@ internal fun liquidBottomTabsContainerMaterial(
     shadowAlpha = if (shadowEnabled) 1f else 0f,
     innerShadowAlpha = 0f,
     chromaticAberration = chromaticAberration,
-    depthEffect = false
+    depthEffect = false,
+    materialTier = GlassMaterialTier.Dock
 )
 
 @Composable
@@ -127,6 +157,7 @@ fun LiquidBottomTabs(
     isLightThemeOverride: Boolean? = null,
     lightContainerColor: Color = Color(0xFFFAFAFA),
     lightAccentColor: Color = Color(0xFF0088FF),
+    darkAccentColor: Color = Color(0xFF0091FF),
     useOfficialGlassParameters: Boolean = false,
     containerSurfaceEnabled: Boolean = true,
     swipeFromAnyTab: Boolean = false,
@@ -135,8 +166,13 @@ fun LiquidBottomTabs(
     leadingContent: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
+    val policy = AppMaterialPreferences.effectivePolicy
+    val superPerformance = AppMaterialPreferences.effectiveSuperPerformance
     val isLightTheme = isLightThemeOverride ?: !isSystemInDarkTheme()
+    val refracts = policy.glassRefractionEnabled
+    val liveDockShader = useOfficialGlassParameters && !superPerformance &&
+        !policy.solidSurfacesOnly &&
+        isRuntimeShaderSupported()
     // Theme ownership can change when a dock moves between wallpaper-adaptive Home and the app
     // themed settings page. Keep one Kyant surface alive and crossfade its material after the tab
     // settles; recreating light/dark surfaces at release produces a visible one-frame flash.
@@ -151,38 +187,28 @@ fun LiquidBottomTabs(
         label = "LiquidBottomTabsContainerAlpha"
     )
     val accentColor by animateColorAsState(
-        targetValue = if (isLightTheme) lightAccentColor else Color(0xFF0091FF),
+        targetValue = if (isLightTheme) lightAccentColor else darkAccentColor,
         animationSpec = tween(220),
         label = "LiquidBottomTabsAccentColor"
     )
     val lightContainerSurface = lightContainerColor.copy(alpha = animatedContainerAlpha)
-    val darkContainerSurface = LiquidBottomTabsDarkSurface.copy(alpha = animatedContainerAlpha)
+    val darkContainerSurface = LiquidChrome.darkTint.copy(alpha = animatedContainerAlpha)
 
-    val tabsBackdrop = rememberGlassLayerBackdrop(
-        domain = GlassBackdropDomain.ChromeCombined,
-        providerId = "liquid-bottom-tabs-accent-content"
-    )
     val containerMaterial = remember(
         blurRadius,
         lensHeight,
         lensAmount,
         chromaticAberrationEnabled,
-        containerShadowEnabled
+        containerShadowEnabled,
+        isLightTheme
     ) {
         liquidBottomTabsContainerMaterial(blurRadius, lensHeight, lensAmount,
-            chromaticAberrationEnabled, containerShadowEnabled)
+            chromaticAberrationEnabled, containerShadowEnabled).copy(
+                rim = GlassRimSpec.container(!isLightTheme)
+            )
     }
-    val movingAccentMaterial = remember(
-        containerMaterial,
-        useOfficialGlassParameters,
-        officialHighlightAlpha
-    ) {
-        containerMaterial.copy(
-            highlightAlpha = if (useOfficialGlassParameters) officialHighlightAlpha else 0.45f
-        )
-    }
-    val selectedLensHeight = indicatorLensHeight ?: if (useOfficialGlassParameters) 10f.dp else 22f.dp
-    val selectedLensAmount = indicatorLensAmount ?: if (useOfficialGlassParameters) 14f.dp else 31f.dp
+    val selectedLensHeight = indicatorLensHeight ?: if (useOfficialGlassParameters) LiquidChrome.dockIndicatorLensHeight else 22f.dp
+    val selectedLensAmount = indicatorLensAmount ?: if (useOfficialGlassParameters) LiquidChrome.dockIndicatorLensAmount else 31f.dp
     val indicatorMaterial = remember(
         selectedLensHeight,
         selectedLensAmount,
@@ -191,14 +217,16 @@ fun LiquidBottomTabs(
         officialShadowAlpha,
         officialInnerShadowAlpha,
         indicatorShadowEnabled,
-        indicatorInnerShadowEnabled
+        indicatorInnerShadowEnabled,
+        chromaticAberrationEnabled,
+        isLightTheme
     ) {
         GlassMaterialSpec(
             role = GlassMaterialRole.Control,
             blur = 0.dp,
             lensHeight = selectedLensHeight,
             lensAmount = selectedLensAmount,
-            surfaceAlpha = if (useOfficialGlassParameters) 0.1f else 0.07f,
+            surfaceAlpha = if (useOfficialGlassParameters) LiquidChrome.dockIndicatorTintAlpha(isLightTheme) else 0.07f,
             borderAlpha = 0f,
             highlightAlpha = if (useOfficialGlassParameters) officialHighlightAlpha else 0.45f,
             shadowAlpha = if (indicatorShadowEnabled) {
@@ -211,9 +239,12 @@ fun LiquidBottomTabs(
             } else {
                 0f
             },
-            chromaticAberration = if (useOfficialGlassParameters) true else chromaticAberrationEnabled,
+            chromaticAberration = if (useOfficialGlassParameters) false else chromaticAberrationEnabled,
             depthEffect = false,
-            useVibrancy = false
+            useVibrancy = false,
+            materialTier = if (useOfficialGlassParameters) GlassMaterialTier.None else GlassMaterialTier.Control,
+            tint = if (useOfficialGlassParameters) Color.Transparent else Color.Unspecified,
+            rim = GlassRimSpec.control(!isLightTheme).copy(opacity = 0.07f)
         )
     }
     val containerDescriptor = rememberGlassSurfaceDescriptor(
@@ -222,12 +253,6 @@ fun LiquidBottomTabs(
         materialRole = GlassMaterialRole.Control,
         sceneKey = "liquid-bottom-tabs-container"
     )
-    val movingAccentDescriptor = rememberGlassSurfaceDescriptor(
-        debugLabel = "LiquidBottomTabsMovingAccent",
-        domain = GlassBackdropDomain.ChromeCombined,
-        materialRole = GlassMaterialRole.Control,
-        sceneKey = "liquid-bottom-tabs-moving-accent"
-    )
     val indicatorDescriptor = rememberGlassSurfaceDescriptor(
         debugLabel = "LiquidBottomTabsIndicator",
         domain = GlassBackdropDomain.ChromeCombined,
@@ -235,13 +260,35 @@ fun LiquidBottomTabs(
         sceneKey = "liquid-bottom-tabs-indicator"
     )
 
+    val dockSurfaceBackdrop = rememberGlassLayerBackdrop(
+        domain = GlassBackdropDomain.ChromeCombined,
+        providerId = "liquid-bottom-tabs-surface"
+    )
+    val dockSurfaceTransformed = rememberGlassTransformBackdrop(dockSurfaceBackdrop)
+    val combinedIndicatorBackdrop = rememberGlassCombinedBackdrop(backdrop, dockSurfaceTransformed)
+    val usesCompositeIndicatorBackdrop = liveDockShader && containerSurfaceEnabled
+    val indicatorBackdrop = if (usesCompositeIndicatorBackdrop) combinedIndicatorBackdrop else backdrop
+    val fusedIndicatorOptics = useOfficialGlassParameters && !chromaticAberrationEnabled
+
+    val (dockSpotlightInput, drawDockSpotlight) = rememberCouiSpotlight(
+        interactive = tabInteractionEnabled && !superPerformance,
+        preset = SpotlightPreset.OpaqueSmall2,
+        dark = !isLightTheme,
+        intensity = if (isLightTheme) 2f else 0.3f,
+        color = Color.White,
+    )
+
     BoxWithConstraints(
-        modifier,
+        modifier.then(dockSpotlightInput),
         contentAlignment = Alignment.CenterStart
     ) {
         val density = LocalDensity.current
+        val barWidthPx = constraints.maxWidth.toFloat()
+        val insetPx = with(density) { (horizontalPadding + leadingWidth).toPx() }
+        val indicatorHeightPx = with(density) { indicatorHeight.toPx() }
+        val pressExpansionPx = with(density) { 14.dp.toPx() }
         val tabWidth = with(density) {
-            (constraints.maxWidth.toFloat() - horizontalPadding.toPx() * 2f - leadingWidth.toPx()) / tabsCount
+            (barWidthPx - horizontalPadding.toPx() * 2f - leadingWidth.toPx()) / tabsCount
         }
         val offsetAnimation = remember { Animatable(0f) }
         val panelOffset by remember(density, constraints.maxWidth) {
@@ -260,36 +307,58 @@ fun LiquidBottomTabs(
         val currentOnTabSelected by rememberUpdatedState(onTabSelected)
         val currentTabWidth by rememberUpdatedState(tabWidth)
         val currentIsLtr by rememberUpdatedState(isLtr)
-        val currentLeadingInset by rememberUpdatedState(with(density) { (horizontalPadding + leadingWidth).toPx() })
+        val currentLeadingInset by rememberUpdatedState(insetPx)
         var dragging by remember(tabsCount) { mutableStateOf(false) }
-        fun settleDrag(animation: DampedDragAnimation, targetIndex: Int, commit: Boolean) {
+        var dragRawValue by remember(tabsCount) { mutableStateOf(selectedIndex.toFloat()) }
+        var dragMoved by remember(tabsCount) { mutableStateOf(false) }
+        fun settleDrag(animation: DampedDragAnimation, targetIndex: Int, commit: Boolean, releaseAfter: Boolean = false) {
             dragging = false
-            animation.animateToValue(targetIndex.toFloat())
+            animation.settleToValue(targetIndex.toFloat())
+            if (releaseAfter) animation.release()
             if (commit) currentOnTabSelected(targetIndex)
             animationScope.launch {
                 offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
             }
         }
-        val dampedDragAnimation = remember(animationScope, tabsCount) {
+        val pressedScaleX = if (indicatorWidthOverflow > 0.dp && tabWidth > 0f) {
+            (tabWidth + with(density) { indicatorWidthOverflow.toPx() }) / tabWidth
+        } else {
+            DockPillPressedScaleX
+        }
+        val pressedScaleY = if (indicatorHeightOverflow > 0.dp && indicatorHeightPx > 0f) {
+            (indicatorHeightPx + with(density) { indicatorHeightOverflow.toPx() }) / indicatorHeightPx
+        } else {
+            DockPillPressedScaleY
+        }
+        val dampedDragAnimation = remember(animationScope, tabsCount, pressedScaleX, pressedScaleY) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = selectedTabIndex().toFloat(),
                 valueRange = 0f..(tabsCount - 1).toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
-                pressedScale = 78f / 56f,
-                onDragStarted = { dragging = true },
+                pressedScale = pressedScaleX,
+                pressedScaleY = pressedScaleY,
+                clampDragValue = false,
+                onDragStarted = {
+                    dragging = true
+                    dragMoved = false
+                    dragRawValue = value
+                },
                 onDragStopped = {
-                    val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
-                    // The Topbar is first composed during the sidebar morph, when navigation is
-                    // disabled. Dispatch through the current callback, never that initial closure.
-                    settleDrag(this, targetIndex, commit = true)
+                    val targetIndex = if (dragMoved) {
+                        targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    } else {
+                        currentSelectedIndex
+                    }
+                    // DampedDragAnimation.modifier already calls release() immediately after onDragStopped.
+                    settleDrag(this, targetIndex, commit = dragMoved && targetIndex != currentSelectedIndex)
                 },
                 onDrag = { _, dragAmount ->
-                    updateValue(
-                        (targetValue + dragAmount.x / currentTabWidth * if (currentIsLtr) 1f else -1f)
-                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
-                    )
+                    if (abs(dragAmount.x) > 0.5f) dragMoved = true
+                    val direction = if (currentIsLtr) 1f else -1f
+                    dragRawValue += dragAmount.x / currentTabWidth.coerceAtLeast(1f) * direction
+                    updateValue(applyDockOverscroll(dragRawValue, (tabsCount - 1).toFloat()))
                     animationScope.launch {
                         offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
                     }
@@ -302,24 +371,9 @@ fun LiquidBottomTabs(
             }
         }
 
-        val interactiveHighlight = remember(animationScope, dampedDragAnimation) {
-            InteractiveHighlight(
-                animationScope = animationScope,
-                position = { size, _ ->
-                    // This light is drawn in the already-translated container. Include the
-                    // leading control/padding and do not apply panelOffset a second time.
-                    val center = currentLeadingInset + (dampedDragAnimation.value + 0.5f) * currentTabWidth
-                    Offset(
-                        if (currentIsLtr) center else size.width - center,
-                        size.height / 2f
-                    )
-                }
-            )
-        }
-
         val railInput = if (swipeFromAnyTab && tabInteractionEnabled) {
             // The rail stays in place while the selection capsule moves under the pointer.
-            interactiveHighlight.gestureModifier.pointerInput(dampedDragAnimation) {
+            Modifier.pointerInput(dampedDragAnimation) {
                 var active = false
                 var preview = currentSelectedIndex
                 try {
@@ -331,11 +385,11 @@ fun LiquidBottomTabs(
                         },
                         onDragEnd = {
                             active = false
-                            settleDrag(dampedDragAnimation, preview, commit = preview != currentSelectedIndex)
+                            settleDrag(dampedDragAnimation, preview, commit = preview != currentSelectedIndex, releaseAfter = true)
                         },
                         onDragCancel = {
                             active = false
-                            settleDrag(dampedDragAnimation, currentSelectedIndex, commit = false)
+                            settleDrag(dampedDragAnimation, currentSelectedIndex, commit = false, releaseAfter = true)
                         }
                     ) { change, delta ->
                         val x = if (currentIsLtr) change.position.x else size.width - change.position.x
@@ -346,12 +400,63 @@ fun LiquidBottomTabs(
                         animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + delta) }
                     }
                 } finally {
-                    if (active) settleDrag(dampedDragAnimation, currentSelectedIndex, commit = false)
+                    if (active) settleDrag(dampedDragAnimation, currentSelectedIndex, commit = false, releaseAfter = true)
                 }
             }
         } else Modifier
 
-        Row(
+        fun panelPressScale(widthPx: Float): Float =
+            lerp(1f, 1f + pressExpansionPx / widthPx.coerceAtLeast(1f), dampedDragAnimation.pressProgress)
+
+        fun thumbScaleX(): Float {
+            val velocity = dampedDragAnimation.velocity / 10f
+            return dampedDragAnimation.scaleX / (1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f))
+        }
+
+        fun thumbScaleY(): Float {
+            val velocity = dampedDragAnimation.velocity / 10f
+            return dampedDragAnimation.scaleY * (1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f))
+        }
+
+        fun pillLocalCenterX(widthPx: Float, inset: Float): Float {
+            val logical = inset + (dampedDragAnimation.value + 0.5f) * tabWidth
+            return if (isLtr) logical else widthPx - logical
+        }
+
+        fun restPillColor(progress: Float): Color = if (useOfficialGlassParameters) {
+            val restAlpha = lerp(
+                LiquidChrome.dockIndicatorTintAlpha(false),
+                LiquidChrome.dockIndicatorTintAlpha(true),
+                themeBlend
+            )
+            // Exact MeowDesign cm_liquid_nav.frag: restAlpha * (1 - press)
+            Color.Black.copy(alpha = restAlpha * (1f - progress))
+        } else if (themeBlend >= 0.5f) {
+            Color.Black.copy(alpha = 0.07f * themeBlend * (1f - progress))
+        } else {
+            Color.White.copy(alpha = 0.07f * (1f - themeBlend) * (1f - progress))
+        }
+
+        val cutoutClipPath = remember { Path() }
+        val accentClipPath = remember { Path() }
+        fun updateSelectionPillPath(target: Path, width: Float, height: Float, inset: Float, pillHeight: Float): Path {
+            val sx = thumbScaleX()
+            val sy = thumbScaleY()
+            val pillW = tabWidth * sx
+            val pillH = pillHeight * sy
+            val centerX = pillLocalCenterX(width, inset)
+            val left = centerX - pillW / 2f
+            val top = (height - pillH) / 2f
+            val rx = (pillHeight / 2f) * sx
+            val ry = (pillHeight / 2f) * sy
+            target.reset()
+            target.addRoundRect(RoundRect(left, top, left + pillW, top + pillH, CornerRadius(rx, ry)))
+            return target
+        }
+
+        // Layer 1: Dock glass bar surface. Exports its finished capsule-clipped surface so the
+        // lifted selection pill refracts the exact (page + dock bar) composite, never the raw page.
+        Box(
             Modifier
                 .graphicsLayer {
                     translationX = panelOffset
@@ -361,61 +466,210 @@ fun LiquidBottomTabs(
                     descriptor = containerDescriptor,
                     material = containerMaterial,
                     fallbackColor = com.xiaomanjun.sleepdownschedule.glass.flatControlColor(!isLightTheme),
+                    darkOverride = !isLightTheme,
+                    exportedBackdrop = if (usesCompositeIndicatorBackdrop) dockSurfaceBackdrop else null,
                     renderEnabled = { containerSurfaceEnabled },
                     shape = { Capsule() },
-                    effectFrame = GlassEffectFrame(blur = null),
-                    effectsOverride = {
+                    effectFrame = GlassEffectFrame(
+                        blur = policy.resolveFrostedBlurDp(blurRadius.value).dp,
+                        lensHeight = if (refracts) lensHeight else 0.dp,
+                        lensAmount = if (refracts) lensAmount else 0.dp,
+                        useVibrancy = !liveDockShader,
+                        chromaticAberration = chromaticAberrationEnabled
+                    ),
+                    effectsOverride = if (liveDockShader && !chromaticAberrationEnabled) null else ({
                         vibrancy()
-                        blur(blurRadius.toPx())
-                        lens(
-                            lensHeight.toPx(),
-                            lensAmount.toPx(),
-                            chromaticAberration = chromaticAberrationEnabled
-                        )
-                    },
-                    highlightOverride = { Highlight.Default },
+                        blur(policy.resolveFrostedBlurDp(blurRadius.value).dp.toPx())
+                        if (refracts) {
+                            lens(
+                                lensHeight.toPx(),
+                                lensAmount.toPx(),
+                                chromaticAberration = chromaticAberrationEnabled
+                            )
+                        }
+                    }),
+                    highlightOverride = null,
                     additionalLayerBlock = {
-                        val progress = dampedDragAnimation.pressProgress
-                        val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
+                        val scale = panelPressScale(size.width)
                         scaleX = scale
                         scaleY = scale
                     },
                     shadowOverride = if (containerShadowEnabled) ({ Shadow.Default }) else null,
-                    onDrawSurface = {
+                    onDrawSurface = if (liveDockShader) null else ({
                         drawRect(darkContainerSurface, alpha = 1f - themeBlend)
                         drawRect(lightContainerSurface, alpha = themeBlend)
+                    })
+                )
+                .then(
+                    if (drawDockSpotlight != null) {
+                        Modifier.drawWithCache {
+                            val lightClip = Path().apply {
+                                addOutline(Capsule().createOutline(size, layoutDirection, this@drawWithCache))
+                            }
+                            onDrawWithContent {
+                                drawContent()
+                                val scale = panelPressScale(size.width)
+                                withTransform({ scale(scale, scale, center) }) {
+                                    clipPath(lightClip) { drawDockSpotlight.invoke(this) }
+                                }
+                            }
+                        }
+                    } else {
+                        Modifier
                     }
                 )
-                .then(if (superPerformance) Modifier.drawBehind {
-                    val inset = (horizontalPadding + leadingWidth).toPx()
-                    val logicalX = inset + dampedDragAnimation.value * tabWidth
-                    val pillHeight = indicatorHeight.toPx()
-                    val origin = Offset(if (isLtr) logicalX else size.width - logicalX - tabWidth, (size.height - pillHeight) / 2f)
-                    val pillSize = Size(tabWidth, pillHeight)
-                    val radius = CornerRadius(pillHeight / 2f)
-                    drawRoundRect(Color(0xFF9E9E9E).copy(alpha = 0.24f), origin, pillSize, radius)
-                    val stroke = 1.dp.toPx()
-                    drawRoundRect(Color(0xFF9E9E9E).copy(alpha = 0.50f),
-                        topLeft = origin + Offset(stroke / 2, stroke / 2),
-                        size = Size(pillSize.width - stroke, pillSize.height - stroke),
-                        cornerRadius = CornerRadius((pillHeight - stroke) / 2),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                } else interactiveHighlight.modifier)
+                .height(containerHeight)
+                .fillMaxWidth()
+        )
+
+        // Layer 2: Selected pill / lifted glass lens, strictly BELOW unselected and accent glyphs
+        // (matching MeowDesign cm_liquid_glass_nav_surface.dart). Fixed layout size + graphicsLayer
+        // transform avoids per-frame RenderTarget reallocations.
+        val indicatorAllocationPaddingPx = remember(tabWidth, indicatorHeightPx, fusedIndicatorOptics) {
+            if (fusedIndicatorOptics) ceil(maxOf(tabWidth * 0.055f, indicatorHeightPx * 0.07f)) else null
+        }
+        Box(
+            Modifier
+                .graphicsLayer {
+                    val panelScale = panelPressScale(barWidthPx)
+                    val barCenterX = barWidthPx / 2f
+                    val localCenterX = pillLocalCenterX(barWidthPx, insetPx)
+                    translationX = barCenterX + panelOffset + (localCenterX - barCenterX) * panelScale - tabWidth / 2f
+                }
+                .sleepDownGlassSurface(
+                    backdrop = indicatorBackdrop,
+                    descriptor = indicatorDescriptor,
+                    material = indicatorMaterial,
+                    darkOverride = !isLightTheme,
+                    renderEnabled = { !superPerformance && dampedDragAnimation.pressProgress > 0.001f },
+                    shape = { Capsule() },
+                    effectFrame = GlassEffectFrame(
+                        blur = null,
+                        lensHeight = selectedLensHeight,
+                        lensAmount = selectedLensAmount,
+                        useVibrancy = false,
+                        chromaticAberration = if (useOfficialGlassParameters) false else chromaticAberrationEnabled
+                    ),
+                    effectsOverride = if (fusedIndicatorOptics) null else ({
+                        val progress = dampedDragAnimation.pressProgress
+                        lens(
+                            selectedLensHeight.toPx() * progress,
+                            selectedLensAmount.toPx() * progress,
+                            chromaticAberration = if (useOfficialGlassParameters) false else chromaticAberrationEnabled
+                        )
+                    }),
+                    opticsModulation = if (fusedIndicatorOptics) ({
+                        val progress = dampedDragAnimation.pressProgress
+                        val meanScale = ((thumbScaleX() + thumbScaleY()) * 0.5f * panelPressScale(barWidthPx))
+                            .coerceAtLeast(0.5f)
+                        GlassOpticsModulation(
+                            lensScale = if (refracts) progress / meanScale else 0f,
+                            zoomX = if (refracts) 1f - DockPillZoomPullX * progress else 1f,
+                            zoomY = if (refracts) 1f - DockPillZoomPullY * progress else 1f
+                        )
+                    }) else null,
+                    allocationPaddingPx = indicatorAllocationPaddingPx,
+                    highlightOverride = null,
+                    rimOverride = {
+                        val progress = dampedDragAnimation.pressProgress
+                        val base = GlassRimSpec.control(!isLightTheme)
+                        val meanScale = ((thumbScaleX() + thumbScaleY()) * 0.5f * panelPressScale(barWidthPx))
+                            .coerceAtLeast(0.5f)
+                        // Match MeowDesign cm_liquid_glass_nav_effects: rim alpha * 0.07 * progress,
+                        // full innerGlow * progress for the lifted top-edge glass sheen.
+                        base.copy(
+                            alpha = base.alpha * officialHighlightAlpha,
+                            width = base.width / meanScale,
+                            opacity = progress
+                        )
+                    },
+                    shadowOverride = if (indicatorShadowEnabled) {
+                        {
+                            val progress = dampedDragAnimation.pressProgress
+                            Shadow(
+                                radius = 14.dp,
+                                offset = DpOffset(0.dp, 4.dp),
+                                color = Color.Black.copy(
+                                    alpha = progress * if (useOfficialGlassParameters) officialShadowAlpha else 0.16f
+                                )
+                            )
+                        }
+                    } else null,
+                    innerShadowOverride = if (indicatorInnerShadowEnabled && officialInnerShadowAlpha > 0f) {
+                        {
+                            val progress = dampedDragAnimation.pressProgress
+                            InnerShadow(
+                                radius = 8f.dp * progress,
+                                alpha = progress * if (useOfficialGlassParameters) officialInnerShadowAlpha else 1f
+                            )
+                        }
+                    } else null,
+                    additionalLayerBlock = {
+                        val panelScale = panelPressScale(barWidthPx)
+                        scaleX = thumbScaleX() * panelScale
+                        scaleY = thumbScaleY() * panelScale
+                    },
+                    onDrawSurface = {
+                        // Exact MeowDesign cm_liquid_nav.frag pass 0: resting tint fading out under
+                        // the 3% press darkening.
+                        val progress = dampedDragAnimation.pressProgress
+                        val rest = restPillColor(progress)
+                        if (rest.alpha > 0.0001f) drawRect(rest)
+                        if (progress > 0.0001f) drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                    }
+                )
+                .drawBehind {
+                    if (superPerformance) {
+                        val radius = CornerRadius(size.height / 2f)
+                        drawRoundRect(
+                            (if (isLightTheme) Color.Black else Color.White).copy(alpha = if (isLightTheme) 0.08f else 0.14f),
+                            cornerRadius = radius
+                        )
+                    } else if (dampedDragAnimation.pressProgress <= 0.001f) {
+                        val rest = restPillColor(0f)
+                        if (rest.alpha > 0.0001f) {
+                            drawRoundRect(rest, cornerRadius = CornerRadius(size.height / 2f))
+                        }
+                    }
+                }
+                .height(indicatorHeight)
+                .width(with(density) { tabWidth.toDp() })
+        )
+
+        // Layer 3: Unselected icons and labels, cut out by the live animated pill geometry.
+        Row(
+            Modifier
+                .graphicsLayer {
+                    translationX = panelOffset
+                    val scale = panelPressScale(size.width)
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .height(containerHeight)
                 .fillMaxWidth()
                 .padding(horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leadingContent?.invoke(this)
+            val cutoutModifier = if (movingAccentContent && !superPerformance) {
+                Modifier.drawWithContent {
+                    val path = updateSelectionPillPath(cutoutClipPath, size.width, size.height, 0f, indicatorHeight.toPx())
+                    clipPath(path, ClipOp.Difference) { this@drawWithContent.drawContent() }
+                }
+            } else Modifier
             if (swipeFromAnyTab) {
-                Row(Modifier.weight(1f).fillMaxHeight().then(railInput), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).fillMaxHeight().then(railInput).then(cutoutModifier), verticalAlignment = Alignment.CenterVertically) {
                     CompositionLocalProvider(LocalLiquidBottomTabInputEnabled provides tabInteractionEnabled) { content() }
                 }
             } else {
-                content()
+                Row(Modifier.weight(1f).fillMaxHeight().then(cutoutModifier), verticalAlignment = Alignment.CenterVertically) {
+                    content()
+                }
             }
         }
 
+        // Layer 4: Selected accent icons and labels drawn ABOVE the lens, scaled 1.2x on press
+        // and clipped to the exact live pill geometry (never clipped at resting 48dp height).
         if (movingAccentContent && !superPerformance) {
             CompositionLocalProvider(
                 LocalLiquidBottomTabInputEnabled provides false,
@@ -426,42 +680,26 @@ fun LiquidBottomTabs(
                 Row(
                     Modifier
                         .clearAndSetSemantics {}
-                        .alpha(0f)
-                        .glassBackdropProducer(tabsBackdrop)
                         .graphicsLayer {
                             translationX = panelOffset
+                            val scale = panelPressScale(size.width)
+                            scaleX = scale
+                            scaleY = scale
                         }
-                        .then(if (containerSurfaceEnabled) Modifier.sleepDownGlassSurface(
-                            backdrop = backdrop,
-                            descriptor = movingAccentDescriptor,
-                            material = movingAccentMaterial,
-                            shape = { Capsule() },
-                            effectFrame = GlassEffectFrame(blur = null),
-                            effectsOverride = {
-                                val progress = dampedDragAnimation.pressProgress
-                                vibrancy()
-                                blur(blurRadius.toPx())
-                                lens(
-                                    lensHeight.toPx() * progress,
-                                    lensAmount.toPx() * progress,
-                                    chromaticAberration = chromaticAberrationEnabled
-                                )
-                            },
-                            highlightOverride = {
-                                val progress = dampedDragAnimation.pressProgress
-                                Highlight.Default.copy(alpha = progress * if (useOfficialGlassParameters) officialHighlightAlpha else 0.45f)
-                            },
-                            shadowOverride = if (containerShadowEnabled) ({ Shadow.Default }) else null,
-                            onDrawSurface = {
-                                drawRect(darkContainerSurface, alpha = 1f - themeBlend)
-                                drawRect(lightContainerSurface, alpha = themeBlend)
-                            }
-                        ) else Modifier)
-                        .then(interactiveHighlight.modifier)
-                        .height(indicatorHeight)
+                        .graphicsLayer(colorFilter = ColorFilter.tint(accentColor))
+                        .height(containerHeight)
                         .fillMaxWidth()
-                        .padding(horizontal = horizontalPadding)
-                        .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
+                        .drawWithContent {
+                            val path = updateSelectionPillPath(
+                                accentClipPath,
+                                size.width,
+                                size.height,
+                                insetPx,
+                                indicatorHeight.toPx()
+                            )
+                            clipPath(path) { this@drawWithContent.drawContent() }
+                        }
+                        .padding(horizontalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (leadingWidth > 0.dp) androidx.compose.foundation.layout.Spacer(Modifier.width(leadingWidth))
@@ -470,77 +708,21 @@ fun LiquidBottomTabs(
             }
         }
 
-        Box(
-            Modifier
-                .padding(start = horizontalPadding + leadingWidth, end = horizontalPadding)
-                .graphicsLayer {
-                    val progress = dampedDragAnimation.pressProgress
-                    val widthOverflowPx = indicatorWidthOverflow.toPx() * progress
-                    translationX =
-                        if (isLtr) dampedDragAnimation.value * tabWidth + panelOffset - widthOverflowPx / 2f
-                        else size.width - (dampedDragAnimation.value + 1f) * tabWidth + panelOffset + widthOverflowPx / 2f
-                }
-                .then(if (swipeFromAnyTab) Modifier else
-                    interactiveHighlight.gestureModifier.then(dampedDragAnimation.modifier))
-                .sleepDownGlassSurface(
-                    backdrop = rememberGlassCombinedBackdrop(backdrop, tabsBackdrop),
-                    descriptor = indicatorDescriptor,
-                    material = indicatorMaterial,
-                    renderEnabled = { !superPerformance },
-                    shape = { Capsule() },
-                    effectFrame = GlassEffectFrame(blur = null),
-                    effectsOverride = {
-                        val progress = dampedDragAnimation.pressProgress
-                        lens(
-                            selectedLensHeight.toPx() * progress,
-                            selectedLensAmount.toPx() * progress,
-                            chromaticAberration = if (useOfficialGlassParameters) true else chromaticAberrationEnabled
-                        )
-                    },
-                    highlightOverride = {
-                        val progress = dampedDragAnimation.pressProgress
-                        Highlight.Default.copy(alpha = progress * if (useOfficialGlassParameters) officialHighlightAlpha else 0.45f)
-                    },
-                    shadowOverride = if (indicatorShadowEnabled) {
-                        {
-                            val progress = dampedDragAnimation.pressProgress
-                            Shadow(alpha = progress * if (useOfficialGlassParameters) officialShadowAlpha else 1f)
-                        }
-                    } else null,
-                    innerShadowOverride = if (indicatorInnerShadowEnabled) {
-                        {
-                            val progress = dampedDragAnimation.pressProgress
-                            InnerShadow(
-                                radius = 8f.dp * progress,
-                                alpha = progress * if (useOfficialGlassParameters) officialInnerShadowAlpha else 1f
-                            )
-                        }
-                    } else null,
-                    additionalLayerBlock = {
-                        scaleX = dampedDragAnimation.scaleX
-                        scaleY = dampedDragAnimation.scaleY
-                        val velocity = dampedDragAnimation.velocity / 10f
-                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                    },
-                    onDrawSurface = {
-                        val progress = dampedDragAnimation.pressProgress
-                        val neutralAlpha = if (useOfficialGlassParameters) 0.1f else 0.07f
-                        drawRect(
-                            Color.White.copy(alpha = neutralAlpha),
-                            alpha = (1f - themeBlend) * (1f - progress)
-                        )
-                        drawRect(
-                            Color.Black.copy(alpha = neutralAlpha),
-                            alpha = themeBlend * (1f - progress)
-                        )
-                        drawRect(Color.Black.copy(alpha = 0.03f * progress))
+        // Layer 5: Transparent drag hit target over the active pill so drags lift the lens while
+        // taps on unselected tabs continue to hit Layer 3 directly.
+        if (!swipeFromAnyTab && tabInteractionEnabled) {
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        val panelScale = panelPressScale(barWidthPx)
+                        val barCenterX = barWidthPx / 2f
+                        val localCenterX = pillLocalCenterX(barWidthPx, insetPx)
+                        translationX = barCenterX + panelOffset + (localCenterX - barCenterX) * panelScale - tabWidth / 2f
                     }
-                )
-                .height(indicatorHeight + indicatorHeightOverflow * dampedDragAnimation.pressProgress)
-                .then(
-                    Modifier.width(with(density) { tabWidth.toDp() } + indicatorWidthOverflow * dampedDragAnimation.pressProgress)
-                )
-        )
+                    .then(dampedDragAnimation.modifier)
+                    .height(indicatorHeight)
+                    .width(with(density) { tabWidth.toDp() })
+            )
+        }
     }
 }

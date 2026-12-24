@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
@@ -39,6 +40,8 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -74,6 +77,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseGlassTintAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.platformBlurRenderEffect
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -93,6 +97,13 @@ internal class CourseEditorMorphCornerShape(
     bottomEnd: CornerSize = topStart,
     bottomStart: CornerSize = topStart
 ) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
+    private var cachedSize = androidx.compose.ui.geometry.Size.Unspecified
+    private var cachedTopStart = Float.NaN
+    private var cachedTaper = Float.NaN
+    private var cachedLayoutDirection: LayoutDirection? = null
+    private var cachedOutline: Outline? = null
+    private val scratchMatrix = Matrix()
+
     override fun createOutline(
         size: androidx.compose.ui.geometry.Size,
         topStart: Float,
@@ -101,17 +112,33 @@ internal class CourseEditorMorphCornerShape(
         bottomStart: Float,
         layoutDirection: LayoutDirection
     ): Outline {
+        val currentTaper = taperProvider?.invoke() ?: taper
+        val effectiveTaper = if (abs(currentTaper) < 0.001f) 0f else currentTaper
+        cachedOutline?.let { outline ->
+            if (cachedSize == size && cachedTopStart == topStart &&
+                cachedTaper == effectiveTaper && cachedLayoutDirection == layoutDirection
+            ) {
+                return outline
+            }
+        }
         val base = RoundedRectangle(topStart.dp)
             .createOutline(size, layoutDirection, Density(1f))
-        val currentTaper = taperProvider?.invoke() ?: taper
-        if (currentTaper == 0f) return base
-        val path = Path().apply { addOutline(base) }.asAndroidPath()
-        if (size.width > 0f && size.height > 0f) {
-            path.transform(Matrix().apply {
-                setValues(courseEditorTaperTransform(size.width, size.height, currentTaper))
-            })
+        val result = if (effectiveTaper == 0f) {
+            base
+        } else {
+            val path = Path().apply { addOutline(base) }.asAndroidPath()
+            if (size.width > 0f && size.height > 0f) {
+                scratchMatrix.setValues(courseEditorTaperTransform(size.width, size.height, effectiveTaper))
+                path.transform(scratchMatrix)
+            }
+            Outline.Generic(path.asComposePath())
         }
-        return Outline.Generic(path.asComposePath())
+        cachedSize = size
+        cachedTopStart = topStart
+        cachedTaper = effectiveTaper
+        cachedLayoutDirection = layoutDirection
+        cachedOutline = result
+        return result
     }
 
     override fun copy(
@@ -174,6 +201,7 @@ internal fun CourseEditorFormLayer(
     modifier: Modifier = Modifier,
     liveFrame: (() -> LiquidMorphFrame)? = null,
     interactive: Boolean = true,
+    pageSync: CourseEditorPageSync? = null,
     onContentLaidOut: () -> Unit = {}
 ) {
     if (targetRect.width <= 1f || targetRect.height <= 1f) {
@@ -183,7 +211,6 @@ internal fun CourseEditorFormLayer(
     var pagerPresentation by remember(formData, course) {
         mutableStateOf<CourseEditorPagerPresentation?>(null)
     }
-    val nativeMaterial = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion()
     val formStagger = remember { Animatable(if (liveFrame != null) 1f else 0f) }
     var contentLaidOut by remember { mutableStateOf(false) }
     LaunchedEffect(contentLaidOut) {
@@ -228,13 +255,10 @@ internal fun CourseEditorFormLayer(
                         scaleX = frame.rect.width / targetRect.width
                         scaleY = frame.rect.height / targetRect.height
                         alpha = frame.content.destinationContentAlpha
-                        // Only the liquid handoff needs a temporary image blur. Native forms
-                        // keep sampling directly; stable liquid forms release this effect.
-                        val blurPx = if (nativeMaterial || interactive) 0f else frame.content.destinationBlurPx *
-                            (1f - courseEditorSmoothStep(0.90f, 1f, frame.shapeProgress))
-                        renderEffect = platformBlurRenderEffect(blurPx)
-                        compositingStrategy = if (blurPx > 0.01f) CompositingStrategy.Offscreen
-                            else CompositingStrategy.ModulateAlpha
+                        // Synced with Glow mode: fade/scale directly with ModulateAlpha instead of
+                        // allocating a full-screen Offscreen RenderEffect blur layer during flight.
+                        renderEffect = null
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                 },
             contentAlignment = Alignment.TopStart
@@ -244,13 +268,17 @@ internal fun CourseEditorFormLayer(
                     .fillMaxSize()
             ) {
                 run {
-                    CompositionLocalProvider(LocalContentColor provides textColor) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides textColor,
+                        LocalCourseEditorHeaderBlurEnabled provides interactive
+                    ) {
                         NormalizedCourseEditorScreen(
                             formData = formData,
                             initialCourse = course.takeIf { copyDraft == null && newCourseDraft == null },
                             copyDraft = copyDraft,
                             newCourseDraft = newCourseDraft,
                             contextMessage = contextMessage,
+                            pageSync = pageSync,
                             onCancel = onDismissRequest,
                             onDismissHandlerChange = onDismissHandlerChange,
                             onSave = {},
@@ -406,10 +434,16 @@ internal fun CourseEditorSourceContent(
     adjustmentLabel: String?,
     dayAppearance: CourseEditorDayAppearance?,
     weekAppearance: CourseEditorWeekAppearance?,
+    foreground: GraphicsLayer?,
     muted: Boolean,
     sourceCorner: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
+    if (foreground != null) {
+        Box(modifier.drawBehind { drawLayer(foreground) })
+        return
+    }
+    // Shortcuts, detached rows and copy landings have no matching live card.
     Box(modifier) {
         val badgeInset = if (adjustmentLabel != null) com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeContentInset(
             with(LocalDensity.current) { courseAdjustmentBadgeHeight() }, sourceCorner

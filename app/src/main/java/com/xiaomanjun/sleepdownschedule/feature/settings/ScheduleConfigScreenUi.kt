@@ -1,11 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
-import android.annotation.SuppressLint
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
-import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,7 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
@@ -110,7 +107,7 @@ internal fun ScheduleConfigScreen(
         if (saving) return
         val weeks = totalWeeks.toIntOrNull()
         if (weeks == null || weeks !in 1..60) {
-            error = "总周数必须在 1 到 60 之间"
+            error = context.getString(R.string.schedule_total_weeks_range_error)
             onExitCommitFinished(false)
             return
         }
@@ -132,7 +129,7 @@ internal fun ScheduleConfigScreen(
                 onExitCommitFinished(true)
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
-                error = failure.message ?: "设置保存失败"
+                error = failure.message ?: context.getString(R.string.schedule_save_failed)
                 onExitCommitFinished(false)
             } finally {
                 saving = false
@@ -181,7 +178,7 @@ internal fun ScheduleConfigScreen(
     fun openSchedulePage(page: SettingsPage) {
         if (saving) return
         if (dirty) {
-            error = "请先保存或放弃当前课表设置修改"
+            error = context.getString(R.string.schedule_save_or_discard_first)
             return
         }
         if (onOpenSchedulePage != null) {
@@ -216,12 +213,11 @@ internal fun ScheduleConfigScreen(
 
     if (choosingNewTerm) {
         NewTermDateDialog(
-            backdrop = popupBackdrop,
             config = visualConfig,
             onDismiss = { choosingNewTerm = false },
             onCreate = { date ->
                 val weeks = requireNotNull(totalWeeks.toIntOrNull()?.takeIf { it in 1..60 }) {
-                    "总周数必须在 1 到 60 之间"
+                    context.getString(R.string.schedule_total_weeks_range_error)
                 }
                 repository.createNewTerm(original, draft.copy(totalWeeks = weeks), date)
             },
@@ -235,19 +231,19 @@ internal fun ScheduleConfigScreen(
 
     if (askToSave) {
         LiquidAlertDialog(
-            title = "保存课表设置？",
-            message = "保存学期与显示设置后退出。",
+            title = stringResource(R.string.schedule_save_prompt_title),
+            message = stringResource(R.string.schedule_save_prompt_message),
             actions = listOf(
-                LiquidAlertAction("保存并退出", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(stringResource(R.string.schedule_save_and_exit), LiquidAlertActionStyle.Primary) {
                     askToSave = false
                     saveSchedule()
                 },
-                LiquidAlertAction("不保存", LiquidAlertActionStyle.Destructive) {
+                LiquidAlertAction(stringResource(R.string.ui_dont_save), LiquidAlertActionStyle.Destructive) {
                     askToSave = false
                     editing.reset(state.config)
                     onExitCommitFinished(true)
                 },
-                LiquidAlertAction("继续编辑", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(stringResource(R.string.ui_continue_editing), LiquidAlertActionStyle.Cancel) {
                     askToSave = false
                     onExitCommitFinished(false)
                 }
@@ -263,20 +259,21 @@ internal fun ScheduleConfigScreen(
     if (confirmShortening) {
         val weeks = requireNotNull(totalWeeks.toIntOrNull())
         val affected = coursesOutsideShortenedTerm(state.courses, id, original.totalWeeks, weeks)
+        val resources = context.resources
         fun cancel() {
             confirmShortening = false
             onExitCommitFinished(false)
         }
         LiquidAlertDialog(
-            title = "缩短学期到 $weeks 周？",
-            message = "以下 ${affected.size} 条课程安排包含超出新学期的周次，缩短后会暂时隐藏。延长学期后可重新显示。\n\n" +
+            title = stringResource(R.string.schedule_shorten_term_title, weeks),
+            message = stringResource(R.string.schedule_shorten_term_header, affected.size) + "\n\n" +
                 affected.joinToString("\n\n") { course ->
                     val hidden = course.copy(weeks = course.weeks.filter { it > weeks })
-                    "${course.name} · ${compactWeekSelectionLabel(hidden.weeks)}\n${courseEditorScopeDescription(listOf(hidden), state.config)}"
+                    "${course.name} · ${resources.weeksLabel(hidden.weeks)}\n${courseEditorScopeDescription(listOf(hidden), state.config, resources)}"
                 },
             actions = listOf(
-                LiquidAlertAction("继续编辑", LiquidAlertActionStyle.Cancel) { cancel() },
-                LiquidAlertAction("保留课程并缩短", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(stringResource(R.string.ui_continue_editing), LiquidAlertActionStyle.Cancel) { cancel() },
+                LiquidAlertAction(stringResource(R.string.schedule_shorten_term_confirm), LiquidAlertActionStyle.Primary) {
                     confirmShortening = false
                     saveSchedule(shorteningConfirmed = true)
                 },
@@ -289,7 +286,6 @@ internal fun ScheduleConfigScreen(
 
 @Composable
 private fun NewTermDateDialog(
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     onDismiss: () -> Unit,
     onCreate: suspend (LocalDate) -> Int,
@@ -303,6 +299,7 @@ private fun NewTermDateDialog(
     var creating by remember { mutableStateOf(false) }
     var failureMessage by remember { mutableStateOf<String?>(null) }
     var createdId by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     fun dismiss() {
@@ -311,8 +308,8 @@ private fun NewTermDateDialog(
 
     SleepDownPickerDialog(
         show = visible,
-        title = "开启新学期",
-        message = "选择新学期的开学日期。",
+        title = stringResource(R.string.schedule_start_new_term),
+        message = stringResource(R.string.schedule_new_term_message),
         onDismissRequest = ::dismiss,
         onDismissFinished = {
             onDismiss()
@@ -320,9 +317,9 @@ private fun NewTermDateDialog(
         },
         config = config,
         actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, enabled = !creating, onClick = ::dismiss),
+            LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel, enabled = !creating, onClick = ::dismiss),
             LiquidAlertAction(
-                if (creating) "正在创建…" else "创建并切换",
+                stringResource(if (creating) R.string.schedule_creating else R.string.schedule_create_and_switch),
                 LiquidAlertActionStyle.Primary,
                 enabled = !creating,
                 dismissOnClick = false,
@@ -339,7 +336,7 @@ private fun NewTermDateDialog(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
-                            failureMessage = failure.message ?: "创建新学期失败，请重试"
+                            failureMessage = failure.message ?: context.getString(R.string.schedule_create_term_failed)
                             creating = false
                         }
                     }
@@ -360,37 +357,3 @@ internal fun shouldInterceptSettingsBack(
     hasUnsavedChanges: Boolean,
     saveInProgress: Boolean,
 ): Boolean = section == SettingsSection.Schedule && (hasUnsavedChanges || saveInProgress)
-
-fun openKeepAliveSettings(context: Context) {
-    val intents = listOf(
-        Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-        Intent().setComponent(ComponentName("com.coloros.oppoguardelf", "com.coloros.powermanager.fuelgaue.PowerUsageModelActivity")),
-        Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-        Intent().setComponent(ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity")),
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
-    )
-    intents.firstOrNull { intent ->
-        runCatching {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.isSuccess
-    }
-}
-
-@SuppressLint("BatteryLife")
-private fun openBatteryOptimizationSettings(context: Context) {
-    runCatching {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                "package:${context.packageName}".toUri()
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }.onFailure {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                "package:${context.packageName}".toUri()
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
-}

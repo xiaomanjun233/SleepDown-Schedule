@@ -60,7 +60,8 @@ fun BackdropEffectScope.lens(
     effect(effect)
 }
 
-private val BackdropEffectScope.cornerRadii: FloatArray?
+/** Shared by the stock lens and host shaders so their signed distance fields follow the same outline. */
+val BackdropEffectScope.cornerRadii: FloatArray?
     get() = when (val shape = (shape as? RefractionShape)?.geometry ?: shape) {
         is RoundedRectangularShape -> {
             val corners = shape.corners(size, layoutDirection, this)

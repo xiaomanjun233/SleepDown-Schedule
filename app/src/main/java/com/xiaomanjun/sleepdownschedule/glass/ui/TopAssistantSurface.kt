@@ -261,7 +261,7 @@ internal fun TopAssistantSurface(
                     center = Offset(size.width * 0.90f, size.height + radius * 0.50f), radius = radius
                 )
                 onDrawBehind { drawRect(cyan); drawRect(green) }
-            } else Modifier).then(interactiveHighlight?.foregroundModifier ?: Modifier),
+            } else Modifier),
             content = content
         )
     }

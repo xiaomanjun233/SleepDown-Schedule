@@ -30,6 +30,21 @@ class AiImportCheckpointHistoryTest {
         session.beginTask(AiEduImportProgress(taskId = "persisted-task"))
     }
 
+    @Test fun identicalDraftsFromSeparateTasksKeepIndependentHistoryAndRevisions() {
+        val original = draft("同一门课")
+        val first = AiEduImportProgress(taskId = "first", finished = true)
+        val second = AiEduImportProgress(taskId = "second", finished = true)
+        AiImportHistoryStore.record(context, original, first)
+        AiImportHistoryStore.record(context, original, second)
+        assertEquals(setOf("first", "second"), AiImportHistoryStore.load(context).map { it.context?.taskId }.toSet())
+        AiImportHistoryStore.updateMatching(context, original, draft("修改后"), second.copy(taskId = "third"))
+        val entries = AiImportHistoryStore.load(context)
+        assertEquals(3, entries.size)
+        for (entry in entries.filter { it.context?.taskId != "third" }) {
+            assertEquals("同一门课", AiImportHistoryStore.restore(entry, defaultConfig()).getOrThrow().courses.single().name)
+        }
+    }
+
     @After fun cleanup() {
         session.update(null)
         AiImportHistoryStore.clear(context)

@@ -90,7 +90,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   animations, dialogs, or page transitions.
  */
 object CouiShaderWarmup {
-    private const val WARMUP_SCHEMA_VERSION = 6
+    private const val WARMUP_SCHEMA_VERSION = 7
     private const val TOTAL_BUCKETS = 21
     private const val ALL_BUCKETS_MASK = (1 shl TOTAL_BUCKETS) - 1
 
@@ -210,6 +210,8 @@ object CouiShaderWarmup {
     private fun onboardingSentinel(): File? =
         sentinelFile?.let { File(it.parentFile, "${it.nameWithoutExtension}_onboarding.stamp") }
 
+    fun needsWindowWarmup(context: Context? = null): Boolean = nextPendingBucket(context) >= 0
+
     internal fun nextPendingBucket(context: Context? = null): Int {
         hydrateSentinelState(context)
         if (!diskCacheCold) return -1
@@ -222,9 +224,20 @@ object CouiShaderWarmup {
 
     private val bucketOrder = (0 until TOTAL_BUCKETS).sortedBy { index ->
         when (index) {
-            BUCKET_DOCK_FUSION -> 0
-            BUCKET_DOCK_CAPSULE -> 1
-            BUCKET_GRADIENT_SETTINGS_PASS1, BUCKET_GRADIENT_SETTINGS_PASS2 -> 2
+            BUCKET_DOCK_FUSION,
+            BUCKET_DOCK_CAPSULE,
+            BUCKET_TWOBALL_VERTICAL_FUSION,
+            BUCKET_METABALL -> 0
+            BUCKET_TWOBALL_DIMMED_AND_SEARCH,
+            BUCKET_OPPOSITE_DOCK_TWOBALL,
+            BUCKET_CAUSTIC,
+            BUCKET_SHADOW_MESH,
+            BUCKET_SPOTLIGHT -> 1
+            BUCKET_ACTIVE_STANDALONE_BLUR,
+            BUCKET_ACTIVE_STANDALONE_CRISP,
+            BUCKET_GRADIENT_HOME_TOP,
+            BUCKET_GRADIENT_SETTINGS_PASS1,
+            BUCKET_GRADIENT_SETTINGS_PASS2 -> 2
             else -> 3
         }
     }
@@ -482,7 +495,7 @@ fun CouiIdleWindowShaderWarmup(
 fun CouiCoveredWindowShaderWarmup(darkTheme: Boolean, onFinished: () -> Unit) {
     CouiWindowShaderWarmup(
         ready = true, occludedByHost = true, darkTheme = darkTheme,
-        settleFrames = 0, gapFrames = 0, timeLimitMillis = 6_000L, onFinished = onFinished,
+        settleFrames = 0, gapFrames = 0, timeLimitMillis = 10_000L, onFinished = onFinished,
     )
 }
 
@@ -640,10 +653,12 @@ private fun CouiWarmupBucket(bucket: Int, occludedByHost: Boolean, darkTheme: Bo
         CouiShaderWarmup.BUCKET_EDGE_PRIMARY -> WarmSingleEdgeStep(occludedByHost, dark = darkTheme)
         CouiShaderWarmup.BUCKET_EDGE_SECONDARY -> WarmSingleEdgeStep(occludedByHost, dark = !darkTheme)
         CouiShaderWarmup.BUCKET_METABALL -> WarmMetaballStep(occludedByHost)
-        CouiShaderWarmup.BUCKET_TWOBALL_VERTICAL_FUSION -> if (Build.VERSION.SDK_INT >= 34) WarmTwoBallEffectStep(
+        CouiShaderWarmup.BUCKET_TWOBALL_VERTICAL_FUSION -> if (Build.VERSION.SDK_INT >= 34) WarmTwoBallPairEffectStep(
             occludedByHost = occludedByHost,
-            material = dockMaterial(dark = darkTheme).copy(index = 2),
-            materialIndex = 2,
+            materials = listOf(
+                1 to CouiFabDefaults.translucentMaterial(Color(0xFF3399FF), dark = darkTheme).copy(index = 1),
+                2 to dockMaterial(dark = darkTheme).copy(index = 2),
+            ),
             foregroundComposition = true,
             verticalFusion = true,
         )
@@ -651,10 +666,13 @@ private fun CouiWarmupBucket(bucket: Int, occludedByHost: Boolean, darkTheme: Bo
             occludedByHost = occludedByHost,
             dark = darkTheme,
         )
-        CouiShaderWarmup.BUCKET_OPPOSITE_DOCK_TWOBALL -> if (Build.VERSION.SDK_INT >= 34) WarmTwoBallEffectStep(
+        CouiShaderWarmup.BUCKET_OPPOSITE_DOCK_TWOBALL -> if (Build.VERSION.SDK_INT >= 34) WarmTwoBallPairEffectStep(
             occludedByHost = occludedByHost,
-            material = dockMaterial(dark = !darkTheme),
-            materialIndex = 1,
+            materials = listOf(
+                1 to dockMaterial(dark = !darkTheme).copy(index = 1),
+                2 to CouiFabDefaults.translucentMaterial(Color(0xFF3399FF), dark = !darkTheme)
+                    .copy(index = 2, blurRadius = dockMaterial(dark = !darkTheme).blurRadius),
+            ),
             foregroundComposition = false,
             verticalFusion = false,
         )
@@ -981,37 +999,43 @@ private fun WarmDockStep(dark: Boolean, plusAttached: Boolean) {
 }
 
 /**
- * Single `twoBall` warmup step at exact 1:1 native pixel scale.
+ * Warms both surfaces of a `twoBall` fusion pair (`index = 1` anchor + `index = 2` attachment)
+ * at exact 1:1 native pixel scale so neither horizontal Dock fusion nor vertical Return-Date
+ * fusion misses its Vulkan pipeline on the first split/merge animation.
  */
 @RequiresApi(34)
 @Composable
-private fun WarmTwoBallEffectStep(
+private fun WarmTwoBallPairEffectStep(
     occludedByHost: Boolean,
-    material: CouiFloatingMaterial,
-    materialIndex: Int,
+    materials: List<Pair<Int, CouiFloatingMaterial>>,
     foregroundComposition: Boolean,
     verticalFusion: Boolean,
 ) {
     val density = LocalDensity.current.density
-    val effect = remember(density, material, materialIndex, foregroundComposition, verticalFusion) {
-        runCatching {
-            buildTwoBallWarmupEffect(material, density, materialIndex, foregroundComposition, verticalFusion)
-        }.getOrNull()
+    val effects = remember(density, materials, foregroundComposition, verticalFusion) {
+        materials.mapNotNull { (materialIndex, material) ->
+            runCatching {
+                buildTwoBallWarmupEffect(material, density, materialIndex, foregroundComposition, verticalFusion)
+            }.getOrNull()
+        }
     }
     val backdropLayer = rememberGraphicsLayer()
-    val layer = rememberGraphicsLayer()
-    if (effect == null) return
+    val layers = effects.map { rememberGraphicsLayer() }
+    if (effects.isEmpty()) return
 
     WarmupSurfaceBox(widthPx = 192, heightPx = 96, occludedByHost = occludedByHost) {
         recordWarmupBackdrop(backdropLayer, 192, 96)
-        runCatching {
-            layer.clip = true
-            layer.blendMode = if (foregroundComposition) BlendMode.SrcOver else BlendMode.Src
-            layer.renderEffect = effect.asComposeRenderEffect()
-            layer.record(size = IntSize(192, 96)) {
-                drawLayer(backdropLayer)
+        effects.forEachIndexed { idx, effect ->
+            runCatching {
+                val layer = layers[idx]
+                layer.clip = true
+                layer.blendMode = if (foregroundComposition) BlendMode.SrcOver else BlendMode.Src
+                layer.renderEffect = effect.asComposeRenderEffect()
+                layer.record(size = IntSize(192, 96)) {
+                    drawLayer(backdropLayer)
+                }
+                drawWarmupLayer(layer, 192f, 96f, occludedByHost)
             }
-            drawWarmupLayer(layer, 192f, 96f, occludedByHost)
         }
     }
 }

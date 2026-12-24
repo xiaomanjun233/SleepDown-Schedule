@@ -16,10 +16,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.effect.SpotlightPreset
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.LiquidButton
 import com.kyant.backdrop.catalog.utils.InteractiveHighlight
 import com.kyant.shapes.Capsule
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 
 @Composable
 internal fun SleepDownFloatingAddButton(
@@ -32,6 +34,7 @@ internal fun SleepDownFloatingAddButton(
     enabled: Boolean = true,
     sharedInteractiveHighlight: InteractiveHighlight? = null,
     buttonSize: Dp = 54.dp,
+    spotlightIntensity: Float? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val click = {
@@ -56,10 +59,11 @@ internal fun SleepDownFloatingAddButton(
             surfaceColor = surfaceColor,
             sharedInteractiveHighlight = sharedInteractiveHighlight,
             blurRadius = blurRadius,
-            lensHeight = 10.dp,
-            lensAmount = 40.dp,
-            chromaticAberration = true,
-            pressExpansion = 4.dp
+            lensHeight = LiquidChrome.lensHeight,
+            lensAmount = LiquidChrome.lensAmount,
+            shadowStyle = LiquidChrome.buttonShadow,
+            spotlightPreset = SpotlightPreset.OpaqueSmall1,
+            spotlightIntensity = spotlightIntensity,
         ) { content() }
     } else {
         Surface(

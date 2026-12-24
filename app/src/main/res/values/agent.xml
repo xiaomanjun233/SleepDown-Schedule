@@ -1,0 +1,53 @@
+<resources>
+    <string name="ai_jump_latest">回到最新</string>
+    <string name="ai_assistant_gestures">下拉进入全屏，上滑关闭 AI 助理</string>
+    <string name="ai_assistant_close">关闭 AI 助理</string>
+    <string name="ai_chatgpt_account">ChatGPT 账号</string>
+    <string name="ai_provider">供应商</string>
+    <string name="ai_model">模型</string>
+    <string name="ai_reasoning_effort">思考强度</string>
+    <string name="ai_responses_required">需启用 Responses</string>
+    <string name="ai_stopped">已停止</string>
+    <string name="ai_incomplete">本轮未完成</string>
+    <string name="ai_processing">正在处理</string>
+    <string name="ai_changes_ready">已生成变更预览</string>
+    <string name="ai_activity">处理记录</string>
+    <string name="ai_expanded">已展开</string>
+    <string name="ai_collapsed">已折叠</string>
+    <string name="ai_collapse">收起处理记录</string>
+    <string name="ai_expand">展开处理记录</string>
+    <string name="ai_running">进行中</string>
+    <string name="ai_reused">已复用</string>
+    <string name="ai_failed">未完成</string>
+    <string name="ai_preview_ready">预览已就绪</string>
+    <string name="ai_seconds">%1$d 秒</string>
+    <string name="ai_tool">工具调用 · %1$s</string>
+    <string name="ai_report">中途报告</string>
+    <string name="ai_thinking">正在思考</string>
+    <string name="ai_generating">正在生成结果</string>
+    <string name="ai_preparing">正在准备</string>
+    <string name="ai_import_zoom">放大核对图片细节</string>
+    <string name="ai_import_read">读取导入 JSON 草稿</string>
+    <string name="ai_import_edit">编辑并校验导入草稿</string>
+    <string name="ai_action_guide">确认操作能力</string>
+    <string name="ai_actions">准备变更预览</string>
+    <string name="ai_retry">修正工具调用</string>
+    <string name="ai_agenda">读取当前日程</string>
+    <string name="ai_lookup">查找课程</string>
+    <string name="ai_week">读取本周课表</string>
+    <string name="ai_term">读取学期课表</string>
+    <string name="ai_period">读取节次时间</string>
+    <string name="ai_settings">读取应用设置</string>
+    <string name="ai_adjustments">读取调休安排</string>
+    <string name="ai_schedules">读取课表列表</string>
+    <string name="ai_memory">更新助手记忆</string>
+    <string name="ai_fallback">正在切换备用配置</string>
+    <string name="ai_verify">核对操作意图</string>
+    <string name="ai_web">联网搜索</string>
+    <string name="ai_next">准备下一步</string>
+    <plurals name="ai_steps"><item quantity="other">%1$d 步</item></plurals>
+    <plurals name="ai_failed_steps"><item quantity="other">%1$d 步未完成</item></plurals>
+    <string name="ai_copy">复制</string>
+    <string name="ai_recall">撤回重发</string>
+    <string name="ai_copied">已复制</string>
+</resources>

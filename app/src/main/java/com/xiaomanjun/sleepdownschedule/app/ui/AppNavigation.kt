@@ -35,7 +35,6 @@ internal fun agentSettingsPage(value: String?): SettingsPage? = when (value) {
     "SCHEDULE" -> SettingsPage.Schedule
     "AUTO_REFRESH_SCHEDULE" -> SettingsPage.AutoRefreshSchedule
     "NOTIFICATIONS" -> SettingsPage.Notifications
-    "SCHEDULE_MANAGER" -> SettingsPage.ScheduleManager
     "BACKUP_RESTORE" -> SettingsPage.BackupRestore
     // Keep the published protocol names while opening the corresponding full-screen page.
     "ABOUT" -> SettingsPage.About

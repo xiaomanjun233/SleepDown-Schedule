@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -74,9 +76,10 @@ internal fun HomeHeaderWeather(color: Color) {
             else -> "cloud"
         }
     }
+    val weatherDescription = stringResource(R.string.home_weather_desc, current.summary, current.temperature)
     Row(
         modifier = Modifier.clearAndSetSemantics {
-            contentDescription = "当前天气，${current.summary}，${current.temperature}摄氏度"
+            contentDescription = weatherDescription
         },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)

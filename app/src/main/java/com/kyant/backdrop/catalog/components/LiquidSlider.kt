@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,11 +32,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
@@ -54,6 +57,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -327,14 +331,16 @@ fun LiquidSlider(
     backdrop: Backdrop,
     snapValue: Float? = null,
     modifier: Modifier = Modifier,
-    compactThumb: Boolean = false
+    compactThumb: Boolean = false,
+    accentTint: Color? = null,
+    lightStyle: Boolean? = null
 ) {
     if (com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeSliderRenderer.current?.invoke(
             com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeSliderRequest(
                 value, valueRange, onPreviewValueChange, onPreviewModeChange, onCommit, modifier, snapValue
             )) == true) return
-    val isLightTheme = !isSystemInDarkTheme()
-    val accentColor = if (isLightTheme) Color(0xFF0088FF) else Color(0xFF0091FF)
+    val isLightTheme = lightStyle ?: (MaterialTheme.colorScheme.background.luminance() >= 0.5f)
+    val accentColor = accentTint ?: Color(0xFF0088FF)
     val trackColor = if (isLightTheme) Color(0xFF787878).copy(0.2f) else Color(0xFF787880).copy(0.36f)
     val trackBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.ChromeCombined,
@@ -354,15 +360,16 @@ fun LiquidSlider(
         GlassMaterialSpec(
             role = GlassMaterialRole.Control,
             blur = 8.dp,
-            lensHeight = 10.dp,
-            lensAmount = 14.dp,
+            lensHeight = 8.dp,
+            lensAmount = 12.dp,
             surfaceAlpha = 1f,
             borderAlpha = 0f,
             highlightAlpha = 0.45f,
-            shadowAlpha = 0.05f,
+            shadowAlpha = Color(0x20000000).alpha,
             innerShadowAlpha = 1f,
             chromaticAberration = false,
-            depthEffect = false
+            depthEffect = false,
+            materialTier = GlassMaterialTier.Control
         )
     }
     val descriptor = rememberGlassSurfaceDescriptor(
@@ -542,36 +549,43 @@ fun LiquidSlider(
                         translationX = thumbCenter - size.width / 2f
                     }
                     .sleepDownGlassSurface(
-                        backdrop = rememberGlassCombinedBackdrop(
-                            backdrop,
-                            rememberBackdrop(trackBackdrop) { drawBackdrop ->
+                        backdrop = run {
+                            val localTrackBackdrop = rememberBackdrop(trackBackdrop) { drawBackdrop ->
                                 val progress = motion.pressProgress.value
                                 scale(lerp(1f / pressedScale, 1f, progress), lerp(0f, 1f, progress)) {
                                     drawBackdrop()
                                 }
                             }
-                        ),
+                            if (com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface.current) {
+                                localTrackBackdrop
+                            } else {
+                                rememberGlassCombinedBackdrop(backdrop, localTrackBackdrop)
+                            }
+                        },
                         descriptor = descriptor,
                         material = material,
                         fallbackColor = Color.White,
                         fallbackOpacity = 1f,
+                        darkOverride = !isLightTheme,
                         shape = { Capsule() },
                         effectFrame = GlassEffectFrame(blur = null),
                         effectsOverride = {
                             val progress = motion.pressProgress.value
                             vibrancy()
-                            blur(8.dp.toPx() * (1f - progress))
-                            lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = false)
+                            blur(material.blur.toPx() * (1f - progress))
+                            lens(material.lensHeight.toPx() * progress, material.lensAmount.toPx() * progress, chromaticAberration = false)
                         },
                         highlightOverride = {
                             val progress = motion.pressProgress.value
                             Highlight.Ambient.copy(
                                 width = Highlight.Ambient.width / pressedScale,
                                 blurRadius = Highlight.Ambient.blurRadius / pressedScale,
-                                alpha = progress * 0.45f
+                                alpha = progress * material.highlightAlpha
                             )
                         },
-                        shadowOverride = { Shadow(radius = 4.dp, color = Color.Black.copy(alpha = 0.05f)) },
+                        shadowOverride = {
+                            Shadow(radius = 8.dp, offset = DpOffset(0.dp, 3.dp), color = Color.Black.copy(alpha = material.shadowAlpha))
+                        },
                         innerShadowOverride = {
                             val progress = motion.pressProgress.value
                             InnerShadow(radius = 4.dp * progress, alpha = progress)
@@ -584,7 +598,7 @@ fun LiquidSlider(
                             scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                         },
                         onDrawSurface = {
-                            drawRect(Color.White.copy(alpha = 1f - motion.pressProgress.value))
+                            drawRect(Color.White.copy(alpha = lerp(1f, 0.05f, motion.pressProgress.value)))
                         }
                     )
                     // Keep the 36dp gesture track; only the visible thumb becomes smaller.

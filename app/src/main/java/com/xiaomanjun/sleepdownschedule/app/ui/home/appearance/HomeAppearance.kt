@@ -3,10 +3,7 @@ package com.xiaomanjun.sleepdownschedule.app.ui.home.appearance
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
@@ -24,7 +21,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeReadabilityContext
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeWallpaperTextAreas
-import com.xiaomanjun.sleepdownschedule.feature.home.homeStatusBarWallpaperLuminance
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeWallpaperLightStyle
 import com.xiaomanjun.sleepdownschedule.glass.ui.AdaptiveGlassState
 import com.xiaomanjun.sleepdownschedule.glass.ui.rememberFallbackAdaptiveGlassState
@@ -90,7 +86,7 @@ internal fun rememberHomeAppearance(
     val homeChromeForeground = adaptiveGlassState.contentColor.toArgb().takeIf { homeChromeHasWallpaper }
     val homeChromeDark = if (homeChromeHasWallpaper) !adaptiveGlassState.lightGlass else appDarkTheme
     val glowHomeAccents = com.xiaomanjun.sleepdownschedule.core.ui.material
-        .rememberGlowHomeAccents(visualState.config, wallpaperDark = appDarkTheme, dockDark = homeChromeDark)
+        .rememberGlowHomeAccents(visualState.config, dockDark = homeChromeDark)
     val glowActiveDockAccent = if (screen is Screen.Home) glowHomeAccents?.dock
         else glowHomeAccents?.button?.let {
             com.xiaomanjun.sleepdownschedule.core.ui.material.contrastingAccent(
@@ -101,7 +97,13 @@ internal fun rememberHomeAppearance(
             homeChromeDark, weatherMaterial = false, foreground = homeChromeForeground,
             sampleBrightness = if (homeChromeHasWallpaper && !homeChromeDark) 0.94f else 1f)
     }
-    HomeStatusBar(homeReadabilityContext, appDarkTheme, screen, assistantVisible, versionWelcomeVisible)
+    HomeStatusBar(
+        darkIcons = !homeChromeDark,
+        appDarkTheme = appDarkTheme,
+        screen = screen,
+        assistantVisible = assistantVisible,
+        versionWelcomeVisible = versionWelcomeVisible
+    )
     val wallpaperLoadFinished = !visualState.config.hasAnyWallpaper() ||
         wallpaperImages.renderKey == expectedWallpaperRenderKey
     val noWallpaperResolved =
@@ -125,32 +127,34 @@ internal fun rememberHomeAppearance(
 
 @Composable
 private fun HomeStatusBar(
-    homeReadabilityContext: HomeReadabilityContext,
+    darkIcons: Boolean,
     appDarkTheme: Boolean,
     screen: Screen,
     assistantVisible: Boolean,
     versionWelcomeVisible: Boolean
 ) {
     val context = LocalContext.current
-    val statusBarWallpaperLuminance = remember(homeReadabilityContext) {
-        homeStatusBarWallpaperLuminance(homeReadabilityContext)
-    }
-    var homeStatusBarDarkIcons by remember { mutableStateOf(!appDarkTheme) }
-    LaunchedEffect(statusBarWallpaperLuminance, appDarkTheme) {
-        homeStatusBarDarkIcons = homeStatusBarIconPolarity(
-            statusBarWallpaperLuminance, homeStatusBarDarkIcons, appDarkTheme
-        )
-    }
-    LaunchedEffect(screen, homeStatusBarDarkIcons, appDarkTheme, context, assistantVisible, versionWelcomeVisible) {
+    LaunchedEffect(screen, darkIcons, appDarkTheme, context, assistantVisible, versionWelcomeVisible) {
         if (versionWelcomeVisible) return@LaunchedEffect
         val window = context.findActivity()?.window ?: return@LaunchedEffect
         window.setStatusBarDarkIcons(
-            darkIcons = if (screen is Screen.Home && assistantVisible) false
-                else if (screen is Screen.Home) homeStatusBarDarkIcons else !appDarkTheme
+            darkIcons = resolveHomeStatusBarDarkIcons(
+                isHome = screen is Screen.Home,
+                assistantVisible = assistantVisible,
+                pageDarkIcons = darkIcons,
+                darkTheme = appDarkTheme
+            )
         )
     }
 }
 
-// Retain the previous polarity in the dead band while dragging the brightness slider.
-internal fun homeStatusBarIconPolarity(luminance: Float?, darkIcons: Boolean, darkTheme: Boolean): Boolean =
-    if (luminance == null) !darkTheme else if (darkIcons) luminance >= 0.46f else luminance >= 0.56f
+internal fun resolveHomeStatusBarDarkIcons(
+    isHome: Boolean,
+    assistantVisible: Boolean,
+    pageDarkIcons: Boolean,
+    darkTheme: Boolean
+): Boolean = when {
+    isHome && assistantVisible -> false
+    isHome -> pageDarkIcons
+    else -> !darkTheme
+}

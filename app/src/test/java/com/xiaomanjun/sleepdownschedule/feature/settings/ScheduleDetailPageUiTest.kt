@@ -42,17 +42,17 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26, 35], application = Application::class)
+@Config(sdk = [26, 35], application = Application::class, qualifiers = "zh-rCN")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScheduleDetailPageUiTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun currentScheduleDetailRendersLoadedTimetableAndRemainsScrollable() = checkDetail(false)
 
-    @Test @Config(sdk = [35])
+    @Test @Config(sdk = [35], qualifiers = "zh-rCN")
     fun currentScheduleDetailSupportsCouiNativeToolbarAndControls() = checkDetail(true)
 
-    @Test @Config(sdk = [35], qualifiers = "w360dp-h800dp-560dpi")
+    @Test @Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-560dpi")
     fun notificationSwitchRowsUseTheOriginalRowHeightAndSingleClickOwner() {
         val config = defaultConfig().copy(darkMode = true, followSystemDarkMode = false)
         var reminders by mutableStateOf(true)

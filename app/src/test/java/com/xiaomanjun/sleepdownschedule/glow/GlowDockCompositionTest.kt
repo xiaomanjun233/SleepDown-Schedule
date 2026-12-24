@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.glow
 
 import com.xiaomanjun.sleepdownschedule.feature.home.NativeHomeDockChrome
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockPlusAnchor
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -21,7 +22,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCourseCardMode
@@ -47,7 +47,7 @@ import org.robolectric.shadows.ShadowLog
 
 /** Exercises the actual Dock composition boundary; vendor View drawing still needs a device. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlowDockCompositionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -60,7 +60,7 @@ class GlowDockCompositionTest {
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
                 effectiveMode = VisualEffectMode.Glow, couiKitAvailable = true
             )) {
-                HomeReturnDateButton(visible.value, "回到今天", { Rect(160f, 420f, 240f, 500f) },
+                HomeReturnDateButton(visible.value, "回到今天", { HomeDockPlusAnchor(Rect(160f, 420f, 240f, 500f)) },
                     hasPhoneDock = true, safeBottom = 0.dp, backdrop = source, onReturn = { returns++ })
             }
         }
@@ -88,7 +88,6 @@ class GlowDockCompositionTest {
         var providerCommits = 0
         val receive: (Pair<Float, Float>) -> Unit = { received = it }
         val select: (Int) -> Unit = {}
-        val home: () -> Unit = {}
         val menu: (DockImportSource) -> Unit = { it.release() }
         ShadowLog.clear()
         compose.setContent {
@@ -102,7 +101,7 @@ class GlowDockCompositionTest {
                     buttonHidden = false, config = defaultConfig(),
                     couiBackdrop = null,
                     onSelect = select, onOpenMenu = menu,
-                    fallback = fallback, phase = StartupPhase.FullQuality
+                    fallback = fallback
                 )
             }
         }
@@ -140,7 +139,7 @@ class GlowDockCompositionTest {
                     buttonHidden = false, config = defaultConfig(),
                     couiBackdrop = pageBackdrop,
                     onSelect = select, onOpenMenu = menu,
-                    fallback = fallback, phase = StartupPhase.FullQuality
+                    fallback = fallback
                 )
             }
         }
@@ -152,7 +151,6 @@ class GlowDockCompositionTest {
         val backgroundRevision = mutableIntStateOf(0)
         var renderedFallbackRevision = -1
         val select: (Int) -> Unit = {}
-        val home: () -> Unit = {}
         val menu: (DockImportSource) -> Unit = { it.release() }
         ShadowLog.clear()
         compose.setContent {
@@ -167,7 +165,7 @@ class GlowDockCompositionTest {
                 buttonHidden = false, config = defaultConfig(),
                 couiBackdrop = null,
                 onSelect = select, onOpenMenu = menu,
-                fallback = fallback, phase = StartupPhase.FullQuality
+                fallback = fallback
             )
         }
         compose.waitForIdle()
@@ -186,7 +184,6 @@ class GlowDockCompositionTest {
         val radius = mutableIntStateOf(4)
         var receivedRadius = -1f
         val select: (Int) -> Unit = {}
-        val home: () -> Unit = {}
         val menu: (DockImportSource) -> Unit = { it.release() }
         val receive: (Float) -> Unit = { receivedRadius = it }
         ShadowLog.clear()
@@ -208,7 +205,7 @@ class GlowDockCompositionTest {
                     buttonHidden = false, config = defaultConfig(),
                     couiBackdrop = null,
                     onSelect = select, onOpenMenu = menu,
-                    fallback = fallback, phase = StartupPhase.FullQuality
+                    fallback = fallback
                 )
             }
         }

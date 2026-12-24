@@ -29,6 +29,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -95,11 +96,11 @@ internal fun ColumnScope.DayAgentConversationTranscript(
                 geometry.inputInsets.bottom + geometry.homeInputHeight +
                     with(density) { geometry.pendingCapsulesHeightPx.toDp() } + 24.dp
             } else if (style.anchoredTabletConversation) {
-                58.dp + with(density) { geometry.pendingCapsulesHeightPx.toDp() }
+                maxOf(58.dp + with(density) { geometry.pendingCapsulesHeightPx.toDp() }, geometry.composerOverlap + 16.dp)
             } else if (style.homePresentation) {
                 4.dp
             } else {
-                16.dp
+                geometry.composerOverlap + 16.dp
             }
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -132,7 +133,6 @@ internal fun ColumnScope.DayAgentConversationTranscript(
                     facts = facts,
                     confirmationSnapshots = controller.confirmationSnapshots,
                     actions = controller.actions,
-                    config = style.config,
                     backdrop = style.backdrop,
                     foreground = style.foreground,
                     answerTextStyle = style.answerTextStyle,
@@ -164,7 +164,7 @@ internal fun ColumnScope.DayAgentConversationTranscript(
             attachmentError = controller.attachmentError,
             quota = freeChatQuotaBucket,
             onOpenSettings = {
-                onDismissAnimated { onAgentAction(agentSettingsPlan()) {} }
+                onDismissAnimated { onAgentAction(agentSettingsPlan(dialogContext.resources)) {} }
             }
         )
     }
@@ -183,13 +183,18 @@ internal fun BoxScope.DayAgentConversationAccessories(
 ) {
     val density = LocalDensity.current
     if ((!style.homePresentation || style.fullConversationLayout) && conversationListState.canScrollForward) {
-        val bottom = if (style.homePresentation) geometry.inputInsets.bottom + geometry.homeInputHeight + 16.dp
-        else if (style.anchoredTabletConversation) 64.dp else 12.dp
+        val pending = with(density) { geometry.pendingCapsulesHeightPx.toDp() }
+        val bottom = when {
+            style.homePresentation -> geometry.inputInsets.bottom + geometry.homeInputHeight + 16.dp + pending
+            style.anchoredTabletConversation -> maxOf(64.dp + pending, geometry.composerOverlap + 12.dp)
+            else -> geometry.composerOverlap + 12.dp
+        }
+        val jumpLabel = stringResource(R.string.ai_jump_latest)
         DialogLiquidButton(
             backdrop = style.composerBackdrop,
-            label = "回到最新",
+            label = jumpLabel,
             modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = bottom + with(density) { geometry.pendingCapsulesHeightPx.toDp() }).size(44.dp),
+                .padding(bottom = bottom).size(44.dp),
             height = 44.dp,
             horizontalPadding = 0.dp,
             monochromeNeutral = true,
@@ -197,21 +202,23 @@ internal fun BoxScope.DayAgentConversationAccessories(
         ) {
             Icon(
                 painterResource(R.drawable.ic_arrow_back),
-                contentDescription = "回到最新",
+                contentDescription = jumpLabel,
                 tint = style.foreground,
                 modifier = Modifier.size(22.dp).rotate(-90f)
             )
         }
     }
     if (style.homePresentation && !style.homeFullScreen && style.homeHasReply) {
+        val gestureLabel = stringResource(R.string.ai_assistant_gestures)
+        val closeLabel = stringResource(R.string.ai_assistant_close)
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(geometry.homeHandleHeight)
                 .graphicsLayer {
                     alpha = motion.homeResponseProgress().coerceIn(0f, 1f)
                 }
                 .semantics {
-                    contentDescription = "下拉进入全屏，上滑关闭 AI 助理"
-                    customActions = listOf(CustomAccessibilityAction("关闭 AI 助理") { onDismissAnimated(); true })
+                    contentDescription = gestureLabel
+                    customActions = listOf(CustomAccessibilityAction(closeLabel) { onDismissAnimated(); true })
                 }
                 .pointerInput(style.homeHasReply, style.closing) {
                     var dragY = 0f

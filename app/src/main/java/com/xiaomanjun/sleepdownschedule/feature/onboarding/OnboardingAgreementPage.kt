@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,6 +64,8 @@ internal fun OnboardingAgreementPage(
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
+    val privacySections = remember(strings) { SleepDownPrivacyPolicy.sections(strings) }
     val showFullPrivacySheet = remember { mutableStateOf(false) }
     val pageColors = onboardingCouiPageColors()
 
@@ -77,7 +80,7 @@ internal fun OnboardingAgreementPage(
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
             topSpacing = 8.dp,
-            footer = "继续使用即表示你已阅读并了解上述数据与权限说明",
+            footer = strings.getString(R.string.guide_agree_notice),
         ) {
             CouiItem(
                 icon = {
@@ -90,14 +93,14 @@ internal fun OnboardingAgreementPage(
                 },
                 title = {
                     CouiText(
-                        text = "SleepDown 隐私政策",
+                        text = strings.getString(R.string.guide_privacy),
                         kind = CouiTextKind.ItemTitle,
                         color = pageColors.title,
                     )
                 },
                 summary = {
                     CouiText(
-                        text = "课表、作息与偏好设置默认只留在你的手机里，点击查看完整条款",
+                        text = strings.getString(R.string.guide_privacy_summary),
                         kind = CouiTextKind.ItemSummary,
                         color = pageColors.summary,
                     )
@@ -105,7 +108,7 @@ internal fun OnboardingAgreementPage(
                 trailing = {
                     Icon(
                         imageVector = CouiIcons.Next,
-                        contentDescription = "查看隐私政策详情",
+                        contentDescription = strings.getString(R.string.guide_privacy_view),
                         tint = pageColors.summary.copy(alpha = 0.60f),
                         modifier = Modifier.size(width = 11.dp, height = 20.dp),
                     )
@@ -128,14 +131,14 @@ internal fun OnboardingAgreementPage(
                 },
                 title = {
                     CouiText(
-                        text = "本地优先存储与备份",
+                        text = strings.getString(R.string.guide_storage),
                         kind = CouiTextKind.ItemTitle,
                         color = pageColors.title,
                     )
                 },
                 summary = {
                     CouiText(
-                        text = "日常看课、改课和壁纸设置均在本地完成，不上传课程内容；WebDAV 备份直连你自己的网盘",
+                        text = strings.getString(R.string.guide_storage_summary),
                         kind = CouiTextKind.ItemSummary,
                         color = pageColors.summary,
                     )
@@ -157,14 +160,14 @@ internal fun OnboardingAgreementPage(
                 },
                 title = {
                     CouiText(
-                        text = "按需联网与匿名统计",
+                        text = strings.getString(R.string.guide_network),
                         kind = CouiTextKind.ItemTitle,
                         color = pageColors.title,
                     )
                 },
                 summary = {
                     CouiText(
-                        text = "仅在使用 AI、天气、教务导入或检查更新时按需联网；统计安装量仅使用随机编号，不涉及硬件标识",
+                        text = strings.getString(R.string.guide_network_summary),
                         kind = CouiTextKind.ItemSummary,
                         color = pageColors.summary,
                     )
@@ -191,6 +194,8 @@ private fun PrivacyPolicyCouiSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalContext.current.resources
+    val privacySections = remember(strings) { SleepDownPrivacyPolicy.sections(strings) }
     val pageColor = OnboardingTokens.PageBackground
     val windowBackdrop = rememberCouiWindowBackdrop()
     val material = if (Build.VERSION.SDK_INT >= 33 && windowBackdrop != null && LocalCouiMaterialEnabled.current) {
@@ -205,7 +210,7 @@ private fun PrivacyPolicyCouiSheet(
         BottomSheet(
             visible = sheetVisibleState,
             onDismissRequest = onDismiss,
-            dismissDescription = "关闭隐私政策",
+            dismissDescription = strings.getString(R.string.guide_privacy_close),
             dark = false,
             showDragHandle = false,
             scrollableContent = false,
@@ -260,14 +265,14 @@ private fun PrivacyPolicyCouiSheet(
                                 CouiItem(
                                     title = {
                                         CouiText(
-                                            text = SleepDownPrivacyPolicy.Title,
+                                            text = SleepDownPrivacyPolicy.title(strings),
                                             kind = CouiTextKind.ItemTitle,
                                             color = sheetColors.title,
                                         )
                                     },
                                     summary = {
                                         CouiText(
-                                            text = SleepDownPrivacyPolicy.MetaHeader,
+                                            text = SleepDownPrivacyPolicy.metaHeader(strings),
                                             kind = CouiTextKind.ItemSummary,
                                             color = sheetColors.summary,
                                         )
@@ -277,7 +282,7 @@ private fun PrivacyPolicyCouiSheet(
                                 )
                             }
                         }
-                        items(SleepDownPrivacyPolicy.Sections, key = { it.title }) { section ->
+                        items(privacySections, key = { it.title }) { section ->
                             CouiGroup(
                                 colors = sheetColors,
                                 shape = OnboardingTokens.CardShape,
@@ -319,12 +324,12 @@ private fun PrivacyPolicyCouiSheet(
                 )
                 Box(Modifier.fillMaxWidth().onSizeChanged { toolbarHeightPx = it.height }) {
                     SettingsEditorSheetToolbar(
-                        title = SleepDownPrivacyPolicy.ShortTitle,
+                        title = SleepDownPrivacyPolicy.shortTitle(strings),
                         dark = false,
                         backdrop = scrollBackdrop ?: sheetScene,
                         enabled = visible,
                         onCancel = onDismiss,
-                        cancelLabel = "关闭",
+                        cancelLabel = strings.getString(R.string.guide_close),
                     )
                 }
             }

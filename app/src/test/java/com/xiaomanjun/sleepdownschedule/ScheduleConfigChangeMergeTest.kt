@@ -11,7 +11,6 @@ import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsSection
 import com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsNavigationState
 import com.xiaomanjun.sleepdownschedule.feature.settings.shouldInterceptSettingsBack
-import com.xiaomanjun.sleepdownschedule.feature.settings.usesPersistentCenteredSettingsTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -77,15 +76,6 @@ class ScheduleConfigChangeMergeTest {
         assertEquals(SettingsPage.General, general.rootPage)
         assertEquals(SettingsPage.General, general.displayedPage)
         assertEquals(emptyList<SettingsPage>(), general.detailPages)
-    }
-
-    @Test
-    fun persistentCenteredSettingsTitlesMatchRequestedPages() {
-        assertEquals(true, SettingsPage.LiquidGlass.usesPersistentCenteredSettingsTitle())
-        assertEquals(true, SettingsPage.Widgets.usesPersistentCenteredSettingsTitle())
-        assertEquals(true, SettingsPage.About.usesPersistentCenteredSettingsTitle())
-        assertEquals(true, SettingsPage.Changelog.usesPersistentCenteredSettingsTitle())
-        assertEquals(false, SettingsPage.General.usesPersistentCenteredSettingsTitle())
     }
 
     @Test

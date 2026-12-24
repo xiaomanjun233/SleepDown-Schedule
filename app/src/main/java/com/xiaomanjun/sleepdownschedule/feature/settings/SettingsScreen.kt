@@ -67,11 +67,8 @@ internal fun SettingsScreen(
     onUpdateGeneralConfig: (ScheduleConfigEntity) -> Unit = onUpdateConfig,
     onUpdateHomeChromeBlurScale: (Float) -> Unit,
     onPreviewLiveUpdate: (ScheduleConfigEntity) -> Unit,
-    onCreateSchedule: (String) -> Unit = {},
-    onActivateSchedule: (Int, (() -> Unit)?) -> Unit = { _, _ -> },
-    onRenameSchedule: (Int, String) -> Unit = { _, _ -> },
-    onDeleteSchedule: (Int) -> Unit = {}
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val pageConfig = settingsVisualConfig(state.config)
     val pageState = state.copy(config = pageConfig)
@@ -208,7 +205,7 @@ internal fun SettingsScreen(
                                 saving = exit.adjustmentsSaving,
                                 onDismiss = ::popTabletDetailPage,
                                 onSave = { previous, updated ->
-                                    check(!exit.adjustmentsSaving) { "正在保存调休安排" }
+                                    check(!exit.adjustmentsSaving) { context.getString(R.string.adjustments_saving_in_progress) }
                                     exit.adjustmentsSaving = true
                                     try {
                                         onSaveAdjustments(
@@ -225,7 +222,7 @@ internal fun SettingsScreen(
                             return@AnimatedContent
                         }
                         CouiSettingsTabletDetailPaneScaffold(
-                            title = if (targetPage == SettingsPage.SoftwareUpdate && showingUpdateNotes) "更新说明" else targetPage.title(),
+                            title = if (targetPage == SettingsPage.SoftwareUpdate && showingUpdateNotes) strings.getString(R.string.settings_notes) else targetPage.title(),
                             config = pageConfig,
                             topBarVisible = targetPage != SettingsPage.Feedback &&
                                 !(targetPage == SettingsPage.Widgets && tabletWidgetEditorVisible),
@@ -235,7 +232,7 @@ internal fun SettingsScreen(
                             topBarNavigation = if (targetPage == SettingsPage.SoftwareUpdate &&
                                 (navigation.detailPages.isNotEmpty() || showingUpdateNotes)
                             ) {
-                                { WideSoftwareUpdateToolbarButton(CouiIcons.Back, "返回", onClick = ::popTabletDetailPage) }
+                                { WideSoftwareUpdateToolbarButton(CouiIcons.Back, strings.getString(R.string.action_back), onClick = ::popTabletDetailPage) }
                             } else null,
                             topBarActions = { topBackdrop ->
                                 if (targetPage == SettingsPage.AutoRefreshSchedule && autoRefreshProfile == null) {
@@ -243,7 +240,7 @@ internal fun SettingsScreen(
                                         backdrop = topBackdrop,
                                         config = pageConfig,
                                         iconRes = R.drawable.ic_refresh,
-                                        contentDescription = "更新自动刷新适配列表",
+                                        contentDescription = strings.getString(R.string.settings_update_adapters),
                                         onClick = { autoRefreshWarehouseRequest++ },
                                         modifier = Modifier.size(SleepDownDesignTokens.SecondaryPage.BackButtonSize),
                                         buttonHeight = 42.dp
@@ -284,12 +281,6 @@ internal fun SettingsScreen(
                                         adjustmentCalendar = config
                                         pushTabletDetailPage(SettingsPage.ScheduleAdjustments)
                                     }
-                                ),
-                                scheduleManagerActions = SettingsScheduleManagerActions(
-                                    onCreateSchedule = onCreateSchedule,
-                                    onActivateSchedule = onActivateSchedule,
-                                    onRenameSchedule = onRenameSchedule,
-                                    onDeleteSchedule = onDeleteSchedule
                                 ),
                                 actions = SettingsPageDispatchActions(
                                     onOpenPage = ::pushTabletDetailPage,

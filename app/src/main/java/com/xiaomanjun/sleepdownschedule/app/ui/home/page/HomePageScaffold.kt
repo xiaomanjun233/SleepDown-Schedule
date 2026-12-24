@@ -23,8 +23,6 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomePaneNavigatio
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeSchedulePicker
-import com.xiaomanjun.sleepdownschedule.core.performance.ContentEntranceContainer
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchClip
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSwitchPane
@@ -43,7 +41,6 @@ internal fun HomePageScaffold(
     importFloatingOverlayHost: DetailActivityFloatingOverlayHost,
     dockUnderlay: CouiBackdrop?,
     importAlpha: () -> Float,
-    startupPhase: StartupPhase,
     picker: HomeSchedulePicker,
     message: () -> String?,
     topBar: @Composable () -> Unit,
@@ -72,7 +69,7 @@ internal fun HomePageScaffold(
                     if (panes.screen !is Screen.Home) {
                         message()?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     }
-                    ContentEntranceContainer(phase = startupPhase, modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f)) {
                         HomeSwitchPane(rootPageMotion, secondary = false, modifier = Modifier.fillMaxSize()
                             .graphicsLayer {
                                 alpha = importAlpha()

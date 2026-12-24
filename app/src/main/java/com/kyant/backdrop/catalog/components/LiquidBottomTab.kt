@@ -32,13 +32,14 @@ fun RowScope.LiquidBottomTab(
     val inputEnabled = LocalLiquidBottomTabInputEnabled.current
     Column(
         modifier
-            .clip(Capsule())
-            .then(if (inputEnabled) Modifier.clickable(
-                interactionSource = null,
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick
-            ) else Modifier)
+            .then(if (inputEnabled) Modifier
+                .clip(Capsule())
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    role = Role.Tab,
+                    onClick = onClick
+                ) else Modifier)
             .fillMaxHeight()
             .weight(1f)
             .graphicsLayer {

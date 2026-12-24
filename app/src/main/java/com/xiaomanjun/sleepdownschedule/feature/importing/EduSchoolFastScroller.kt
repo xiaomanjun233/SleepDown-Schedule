@@ -36,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itos.coui.shape.CouiCapsuleShape
+import com.xiaomanjun.sleepdownschedule.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -131,10 +133,11 @@ internal fun EduSchoolFastScroller(
                 Text(letter, color = ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
             }
         }
+        val fastScrollDesc = stringResource(R.string.import_fast_scroll_desc)
         Box(
             Modifier.align(Alignment.TopEnd).offset { thumbOffset() }.size(FastScrollTargetSize)
                 .semantics {
-                    contentDescription = "按字母快速定位"
+                    contentDescription = fastScrollDesc
                     progressBarRangeInfo = ProgressBarRangeInfo(dragProgress ?: listProgress, 0f..1f)
                     setProgress { value ->
                         val (target, _) = sectionTarget(value.coerceIn(0f, 1f))

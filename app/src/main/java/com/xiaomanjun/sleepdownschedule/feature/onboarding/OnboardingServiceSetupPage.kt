@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import com.xiaomanjun.sleepdownschedule.R
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -59,19 +60,19 @@ private val OnboardingChipTextModes = listOf(
     LiveUpdateChipTextMode.NORMAL,
 )
 
-private fun chipTextModeLabel(mode: LiveUpdateChipTextMode): String = when (mode) {
-    LiveUpdateChipTextMode.LOCATION -> "地点"
-    LiveUpdateChipTextMode.COUNTDOWN -> "倒计时"
-    LiveUpdateChipTextMode.SHORT, LiveUpdateChipTextMode.NORMAL -> "课程名称"
+private fun chipTextModeLabel(mode: LiveUpdateChipTextMode, strings: android.content.res.Resources): String = when (mode) {
+    LiveUpdateChipTextMode.LOCATION -> strings.getString(R.string.course_location)
+    LiveUpdateChipTextMode.COUNTDOWN -> strings.getString(R.string.guide_countdown)
+    LiveUpdateChipTextMode.SHORT, LiveUpdateChipTextMode.NORMAL -> strings.getString(R.string.course_name)
 }
 
-private fun notificationModeSummary(mode: ExperimentalNotificationMode): String = when (mode) {
-    ExperimentalNotificationMode.STANDARD -> "常规系统通知，课前按时弹窗提醒"
-    ExperimentalNotificationMode.LIVE_UPDATE -> "系统实时活动通知，锁屏与状态栏持续展示课程进度"
-    ExperimentalNotificationMode.FLUID_CLOUD -> "通过系统流体云胶囊显示课前提醒"
-    ExperimentalNotificationMode.FLUID_CLOUD_LIVE_UPDATE -> "流体云负责课前提醒，实时活动负责课中与课间状态"
-    ExperimentalNotificationMode.YOYO_LIVE_UPDATE -> "YOYO 建议负责课前提醒，实时活动负责课中与课间状态"
-    ExperimentalNotificationMode.SUPER_ISLAND -> "通过小米超级岛焦点通知实时展示课程进度"
+private fun notificationModeSummary(mode: ExperimentalNotificationMode, strings: android.content.res.Resources): String = when (mode) {
+    ExperimentalNotificationMode.STANDARD -> strings.getString(R.string.guide_standard_hint)
+    ExperimentalNotificationMode.LIVE_UPDATE -> strings.getString(R.string.guide_live_hint)
+    ExperimentalNotificationMode.FLUID_CLOUD -> strings.getString(R.string.guide_cloud_hint)
+    ExperimentalNotificationMode.FLUID_CLOUD_LIVE_UPDATE -> strings.getString(R.string.guide_cloud_live)
+    ExperimentalNotificationMode.YOYO_LIVE_UPDATE -> strings.getString(R.string.guide_yoyo_live)
+    ExperimentalNotificationMode.SUPER_ISLAND -> strings.getString(R.string.guide_island_hint)
 }
 
 private fun formatLocalTime(time: LocalTime): String = "%02d:%02d".format(time.hour, time.minute)
@@ -89,6 +90,7 @@ internal fun OnboardingServiceSetupPage(
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val pageColors = onboardingCouiPageColors()
     val windowBackdrop = rememberCouiWindowBackdrop()
@@ -154,7 +156,7 @@ internal fun OnboardingServiceSetupPage(
     ) {
         // Group 1: Course Notification & Style
         CouiGroup(
-            title = "课程提醒",
+            title = strings.getString(R.string.guide_reminder),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
             topSpacing = 4.dp,
@@ -168,11 +170,11 @@ internal fun OnboardingServiceSetupPage(
                         modifier = Modifier.size(22.dp),
                     )
                 },
-                title = "开启上课提醒通知",
+                title = strings.getString(R.string.guide_reminder_enable),
                 summary = when {
-                    !config.notificationsEnabled -> "已关闭，可随时在「设置 → 课程提醒」开启"
-                    hasNotificationPermission -> "已开启，按时推送课前提醒与实况状态"
-                    else -> "已开启，请授予系统通知权限以便按时提醒"
+                    !config.notificationsEnabled -> strings.getString(R.string.guide_reminder_off)
+                    hasNotificationPermission -> strings.getString(R.string.guide_reminder_on)
+                    else -> strings.getString(R.string.guide_reminder_grant)
                 },
                 checked = config.notificationsEnabled,
                 onCheckedChange = { enabled ->
@@ -188,7 +190,7 @@ internal fun OnboardingServiceSetupPage(
                 CouiItem(
                     title = {
                         CouiText(
-                            text = "授予系统通知权限",
+                            text = strings.getString(R.string.guide_grant_notifications),
                             kind = CouiTextKind.ItemTitle,
                             color = OnboardingTokens.AccentBlue,
                         )
@@ -210,9 +212,9 @@ internal fun OnboardingServiceSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiValueRow(
-                title = "提前提醒时间",
-                summary = "课前多久发出提醒",
-                value = "${config.notificationLeadMinutes.coerceIn(0, 180)} 分钟",
+                title = strings.getString(R.string.guide_lead),
+                summary = strings.getString(R.string.guide_lead_hint),
+                value = strings.getString(R.string.duration_minutes, config.notificationLeadMinutes.coerceIn(0, 180)),
                 enabled = config.notificationsEnabled,
                 onClick = { showLeadMinutesDialog = true },
             )
@@ -220,9 +222,9 @@ internal fun OnboardingServiceSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiValueRow(
-                title = "通知样式",
-                summary = notificationModeSummary(selectedNotificationMode),
-                value = selectedNotificationMode.label,
+                title = strings.getString(R.string.guide_notification_style),
+                summary = notificationModeSummary(selectedNotificationMode, strings),
+                value = strings.getString(selectedNotificationMode.labelRes),
                 enabled = config.notificationsEnabled,
                 onClick = { showNotificationModeDialog = true },
             )
@@ -230,18 +232,18 @@ internal fun OnboardingServiceSetupPage(
 
         // Group 2: Live Activity / Super Island granular switches
         CouiGroup(
-            title = if (superIslandEnabled) "课程超级岛" else "实时活动",
+            title = if (superIslandEnabled) strings.getString(R.string.guide_island) else strings.getString(R.string.option_live),
             footer = when {
-                !config.notificationsEnabled -> "请先开启「开启上课提醒通知」"
-                !allowsLiveUpdate -> "将「通知样式」设为「实时活动」等实况样式后，以下细分项将生效"
+                !config.notificationsEnabled -> strings.getString(R.string.guide_enable_first)
+                !allowsLiveUpdate -> strings.getString(R.string.guide_choose_live)
                 else -> null
             },
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
         ) {
             OnboardingCouiSwitchItem(
-                title = if (superIslandEnabled) "提醒按钮" else "实时活动按钮",
-                summary = "在通知中显示「取消提醒」和「开启勿扰」",
+                title = if (superIslandEnabled) strings.getString(R.string.guide_reminder_actions) else strings.getString(R.string.guide_live_actions),
+                summary = strings.getString(R.string.guide_actions_hint),
                 checked = config.liveUpdateActionsEnabled,
                 enabled = liveControlsEnabled,
                 onCheckedChange = { enabled ->
@@ -252,8 +254,8 @@ internal fun OnboardingServiceSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiSwitchItem(
-                title = if (superIslandEnabled) "上课中超级岛" else "上课中实时活动",
-                summary = "上课时显示当前课程与距下课倒计时",
+                title = if (superIslandEnabled) strings.getString(R.string.guide_during_island) else strings.getString(R.string.guide_during_live),
+                summary = strings.getString(R.string.guide_during_hint),
                 checked = livePreferences.duringClassEnabled,
                 enabled = liveControlsEnabled,
                 onCheckedChange = { enabled ->
@@ -266,8 +268,8 @@ internal fun OnboardingServiceSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiSwitchItem(
-                title = "课间提醒",
-                summary = "课间显示距下节课开始的倒计时",
+                title = strings.getString(R.string.guide_break),
+                summary = strings.getString(R.string.guide_break_hint),
                 checked = livePreferences.breakStatusEnabled,
                 enabled = liveControlsEnabled && livePreferences.duringClassEnabled,
                 onCheckedChange = { enabled ->
@@ -285,9 +287,9 @@ internal fun OnboardingServiceSetupPage(
                     config.liveUpdateChipTextMode
                 }
                 OnboardingCouiValueRow(
-                    title = "胶囊显示内容",
-                    summary = "状态栏实况胶囊优先展示的课程信息",
-                    value = chipTextModeLabel(normalizedChipMode),
+                    title = strings.getString(R.string.guide_capsule),
+                    summary = strings.getString(R.string.guide_capsule_hint),
+                    value = chipTextModeLabel(normalizedChipMode, strings),
                     enabled = liveControlsEnabled,
                     onClick = { showChipTextModeDialog = true },
                 )
@@ -296,14 +298,14 @@ internal fun OnboardingServiceSetupPage(
 
         // Group 3: Tomorrow Course Bedtime Reminder
         CouiGroup(
-            title = "明日课程",
-            footer = "通知权限可在后面的「权限授权」步骤集中开启，或在「设置 → 课程提醒」随时调整",
+            title = strings.getString(R.string.guide_tomorrow),
+            footer = strings.getString(R.string.guide_notifications_later),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
         ) {
             OnboardingCouiSwitchItem(
-                title = "明日课程睡前提醒",
-                summary = "明天有课时，在指定时间发送次日课程提醒",
+                title = strings.getString(R.string.guide_bedtime),
+                summary = strings.getString(R.string.guide_bedtime_hint),
                 checked = livePreferences.tomorrowReminderEnabled,
                 enabled = liveControlsEnabled,
                 onCheckedChange = { enabled ->
@@ -316,8 +318,8 @@ internal fun OnboardingServiceSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiValueRow(
-                title = "睡前提醒时间",
-                summary = "次日课程通知的每日推送时刻",
+                title = strings.getString(R.string.guide_bedtime_time),
+                summary = strings.getString(R.string.guide_bedtime_time_hint),
                 value = formatLocalTime(livePreferences.tomorrowReminderTime),
                 enabled = liveControlsEnabled && livePreferences.tomorrowReminderEnabled,
                 onClick = { showTomorrowTimeDialog = true },
@@ -328,11 +330,11 @@ internal fun OnboardingServiceSetupPage(
     // Notification Style SingleChoiceDialog
     CouiSingleChoiceDialog(
         visible = showNotificationModeDialog,
-        title = "通知样式",
+        title = strings.getString(R.string.guide_notification_style),
         items = availableNotificationModes.map { mode ->
             CouiSingleChoiceItem(
                 value = mode,
-                text = if (mode.badgeText != null) "${mode.label}（${mode.badgeText}）" else mode.label,
+                text = if (mode.experimental) "${strings.getString(mode.labelRes)} · ${strings.getString(R.string.settings_experimental)}" else strings.getString(mode.labelRes),
             )
         },
         selectedValue = selectedNotificationMode,
@@ -352,7 +354,7 @@ internal fun OnboardingServiceSetupPage(
         actionRows = listOf(
             listOf(
                 CouiDialogAction(
-                    text = "取消",
+                    text = strings.getString(R.string.action_cancel),
                     style = CouiDialogActionStyle.Secondary,
                     onClick = { showNotificationModeDialog = false },
                 ),
@@ -371,9 +373,9 @@ internal fun OnboardingServiceSetupPage(
     }
     CouiSingleChoiceDialog(
         visible = showChipTextModeDialog,
-        title = "胶囊显示内容",
+        title = strings.getString(R.string.guide_capsule),
         items = OnboardingChipTextModes.map { mode ->
-            CouiSingleChoiceItem(value = mode, text = chipTextModeLabel(mode))
+            CouiSingleChoiceItem(value = mode, text = chipTextModeLabel(mode, strings))
         },
         selectedValue = selectedChipMode,
         onItemSelected = { mode ->
@@ -384,7 +386,7 @@ internal fun OnboardingServiceSetupPage(
         actionRows = listOf(
             listOf(
                 CouiDialogAction(
-                    text = "取消",
+                    text = strings.getString(R.string.action_cancel),
                     style = CouiDialogActionStyle.Secondary,
                     onClick = { showChipTextModeDialog = false },
                 ),
@@ -398,15 +400,15 @@ internal fun OnboardingServiceSetupPage(
     // Lead Minutes WheelPicker Dialog
     CouiDialog(
         visible = showLeadMinutesDialog,
-        title = "提前提醒时间",
+        title = strings.getString(R.string.guide_lead),
         onDismissRequest = { showLeadMinutesDialog = false },
         dismissAction = CouiDialogAction(
-            text = "取消",
+            text = strings.getString(R.string.action_cancel),
             style = CouiDialogActionStyle.Secondary,
             onClick = { showLeadMinutesDialog = false },
         ),
         confirmAction = CouiDialogAction(
-            text = "确定",
+            text = strings.getString(R.string.action_ok),
             style = CouiDialogActionStyle.Primary,
             colors = CouiDialogDefaults.primaryActionColors(OnboardingTokens.AccentBlue),
             onClick = {
@@ -432,11 +434,11 @@ internal fun OnboardingServiceSetupPage(
                 value = pickerLeadMinutes,
                 onValueChange = { pickerLeadMinutes = it },
                 valueRange = 0..180,
-                label = "分钟",
+                label = strings.getString(R.string.guide_minute_unit),
                 dark = false,
                 wrap = false,
                 repeatIntervalMillis = 100,
-                formatter = { "${it}分钟" },
+                formatter = { strings.getString(R.string.guide_minutes_short, it) },
             )
         }
     }
@@ -444,15 +446,15 @@ internal fun OnboardingServiceSetupPage(
     // Tomorrow Reminder Time WheelPicker Dialog
     CouiDialog(
         visible = showTomorrowTimeDialog,
-        title = "睡前提醒时间",
+        title = strings.getString(R.string.guide_bedtime_time),
         onDismissRequest = { showTomorrowTimeDialog = false },
         dismissAction = CouiDialogAction(
-            text = "取消",
+            text = strings.getString(R.string.action_cancel),
             style = CouiDialogActionStyle.Secondary,
             onClick = { showTomorrowTimeDialog = false },
         ),
         confirmAction = CouiDialogAction(
-            text = "确定",
+            text = strings.getString(R.string.action_ok),
             style = CouiDialogActionStyle.Primary,
             colors = CouiDialogDefaults.primaryActionColors(OnboardingTokens.AccentBlue),
             onClick = {
@@ -480,7 +482,7 @@ internal fun OnboardingServiceSetupPage(
                 value = pickerHour,
                 onValueChange = { pickerHour = it },
                 valueRange = 0..23,
-                label = "小时",
+                label = strings.getString(R.string.guide_hours),
                 dark = false,
                 formatter = { "%02d".format(it) },
             )
@@ -489,7 +491,7 @@ internal fun OnboardingServiceSetupPage(
                 value = pickerMinute,
                 onValueChange = { pickerMinute = it },
                 valueRange = 0..59,
-                label = "分钟",
+                label = strings.getString(R.string.guide_minute_unit),
                 dark = false,
                 repeatIntervalMillis = 100,
                 formatter = { "%02d".format(it) },

@@ -47,6 +47,7 @@ internal fun ChatGptSettingsPanel(
     onModelsChanged: (List<ChatGptModel>, ChatGptModel) -> Unit
 ) {
     val context = LocalContext.current
+    val strings = context.resources
     val scope = rememberCoroutineScope()
     val auth by ChatGptAuthManager.state.collectAsStateWithLifecycle()
     val usage by ChatGptUsageStatus.state.collectAsStateWithLifecycle()
@@ -62,13 +63,13 @@ internal fun ChatGptSettingsPanel(
         actionMessage = null
         try {
             val refreshed = ChatGptAuthManager.models(context)
-            if (refreshed.isEmpty()) actionMessage = "账号尚未提供可用模型，请检查 ChatGPT 中的授权。"
+            if (refreshed.isEmpty()) actionMessage = strings.getString(R.string.settings_detail_chatgpt_models_missing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: ChatGptAuthException) {
             actionMessage = error.message
         } catch (_: Exception) {
-            actionMessage = "模型读取失败，请检查网络后重试。"
+            actionMessage = strings.getString(R.string.settings_detail_models_read_failed)
         }
     }
 
@@ -84,20 +85,20 @@ internal fun ChatGptSettingsPanel(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        GlassPreferenceSection("ChatGPT 账号") {
+        GlassPreferenceSection(strings.getString(R.string.settings_detail_chatgpt_account)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 SettingsInfoRow(
-                    title = if (signedIn) account.email ?: account.displayName ?: "ChatGPT" else "连接 ChatGPT 账号",
+                    title = if (signedIn) account.email ?: account.displayName ?: "ChatGPT" else strings.getString(R.string.settings_detail_connect_chatgpt),
                     body = when {
                         auth.isSigningIn -> auth.loginStage.label
-                        planEnabled -> "已授权用于 AI 对话、AI 助理和课表识别。"
-                        signedIn -> "账号已登录，请完成授权以启用服务。"
-                        else -> "登录后直接使用账号订阅额度，无需配置 API Key。"
+                        planEnabled -> strings.getString(R.string.settings_detail_chatgpt_authorized)
+                        signedIn -> strings.getString(R.string.settings_detail_chatgpt_authorization_pending)
+                        else -> strings.getString(R.string.settings_detail_chatgpt_login_summary)
                     },
                     badgeText = when {
-                        auth.isSigningIn -> "登录中"
-                        planEnabled -> "已连接"
-                        signedIn -> "待授权"
+                        auth.isSigningIn -> strings.getString(R.string.settings_detail_login_in_progress)
+                        planEnabled -> strings.getString(R.string.settings_detail_connected)
+                        signedIn -> strings.getString(R.string.settings_detail_authorization_pending)
                         else -> null
                     }
                 )
@@ -106,9 +107,9 @@ internal fun ChatGptSettingsPanel(
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingsActionButton(
                             label = when {
-                                auth.isSigningIn -> "取消登录"
-                                signedIn -> "授权访问"
-                                else -> "登录 ChatGPT"
+                                auth.isSigningIn -> strings.getString(R.string.settings_detail_cancel_login)
+                                signedIn -> strings.getString(R.string.settings_detail_authorize_access)
+                                else -> strings.getString(R.string.settings_detail_login_chatgpt)
                             },
                             backdrop = backdrop,
                             modifier = Modifier.fillMaxWidth(), enabled = !signingOut,
@@ -123,7 +124,7 @@ internal fun ChatGptSettingsPanel(
                                 }
                             }
                         )
-                        if (!auth.isSigningIn) Text("将跳转系统浏览器完成授权，登录凭据仅加密保存在本地。",
+                        if (!auth.isSigningIn) Text(strings.getString(R.string.settings_detail_browser_authorization),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -134,7 +135,7 @@ internal fun ChatGptSettingsPanel(
                 }
                 if (account != null && !auth.isSigningIn) {
                     SettingsDivider()
-                    SettingsNavigationRow(title = "使用其他账号", enabled = !signingOut) {
+                    SettingsNavigationRow(title = strings.getString(R.string.settings_detail_other_account), enabled = !signingOut) {
                         actionMessage = null
                         onBeforeLogin()
                         ChatGptAuthManager.startLogin(context, addAccount = true, requestConsent = true)
@@ -143,13 +144,13 @@ internal fun ChatGptSettingsPanel(
             }
         }
         if (planEnabled) {
-            GlassPreferenceSection("模型与思考") {
+            GlassPreferenceSection(strings.getString(R.string.settings_detail_model_thinking)) {
                 SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                     if (models.isNotEmpty()) {
                         SleepDownLiquidDropdownPreference(
                             items = models.map { it.displayName },
                             selectedIndex = models.indexOfFirst { it.slug == selectedModel }.coerceAtLeast(0),
-                            title = "当前模型", backdrop = backdrop, config = config,
+                            title = strings.getString(R.string.settings_detail_current_model), backdrop = backdrop, config = config,
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !signingOut,
                             onSelectedIndexChange = { index -> models.getOrNull(index)?.let { onModelsChanged(models, it) } }
@@ -160,34 +161,34 @@ internal fun ChatGptSettingsPanel(
                             SleepDownLiquidDropdownPreference(
                                 items = efforts.map { it.label },
                                 selectedIndex = efforts.indexOf(reasoningEffort).coerceAtLeast(0),
-                                title = "思考强度", backdrop = backdrop, config = config,
+                                title = strings.getString(R.string.ai_reasoning_effort), backdrop = backdrop, config = config,
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !signingOut,
                                 onSelectedIndexChange = { index -> efforts.getOrNull(index)?.let(onReasoningChanged) }
                             )
                         } else {
-                            SettingsInfoRow("思考强度", "当前模型暂不支持调整思考强度，将按默认档位运行。")
+                            SettingsInfoRow(strings.getString(R.string.ai_reasoning_effort), strings.getString(R.string.settings_detail_model_no_reasoning))
                         }
                         SettingsDivider()
                     }
                     SettingsActionRow(
-                        title = "模型列表",
+                        title = strings.getString(R.string.settings_detail_model_list),
                         subtitle = when {
-                            auth.isLoadingModels -> "正在刷新…"
-                            models.isEmpty() -> "暂未获取到模型，请刷新后重试。"
+                            auth.isLoadingModels -> strings.getString(R.string.settings_detail_fetching)
+                            models.isEmpty() -> strings.getString(R.string.settings_detail_models_unavailable)
                             else -> null
                         },
-                        buttonText = "刷新", iconRes = R.drawable.ic_refresh, backdrop = backdrop,
+                        buttonText = strings.getString(R.string.settings_detail_refresh), iconRes = R.drawable.ic_refresh, backdrop = backdrop,
                         enabled = !auth.isLoadingModels && !auth.isSigningIn && !signingOut,
                         onClick = { scope.launch { refreshModels() } },
                     )
                 }
             }
         }
-        GlassPreferenceSection("套餐用量") {
+        GlassPreferenceSection(strings.getString(R.string.settings_detail_usage)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 SettingsInfoRow(
-                    title = if (planEnabled) usage.status else "用量由 ChatGPT 管理",
+                    title = if (planEnabled) usage.status else strings.getString(R.string.settings_detail_usage_managed),
                     body = buildString {
                         if (planEnabled) {
                             usage.checkedAtMillis?.let {
@@ -195,13 +196,13 @@ internal fun ChatGptSettingsPanel(
                             }
                             usage.diagnostic?.let { append(it).append("\n") }
                         }
-                        append("此处仅显示最近一次调用的状态；剩余额度请前往 ChatGPT 官网查看。")
+                        append(strings.getString(R.string.settings_detail_usage_recent))
                     },
-                    badgeText = if (planEnabled && usage.limitReached) "用量受限" else null
+                    badgeText = if (planEnabled && usage.limitReached) strings.getString(R.string.settings_detail_usage_limited) else null
                 )
                 SettingsDivider()
                 SettingsNavigationRow(
-                    title = "管理用量", subtitle = "前往 ChatGPT 官网查看账户用量",
+                    title = strings.getString(R.string.settings_detail_manage_usage), subtitle = strings.getString(R.string.settings_detail_manage_usage_summary),
                     onClick = {
                         try { ChatGptBrowser.open(context, "https://chatgpt.com/settings/usage") }
                         catch (error: ChatGptAuthException) { actionMessage = error.message }

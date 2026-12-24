@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +53,7 @@ internal fun GlowStyleStageIllustration(
     drift: () -> Float,
     reducedMotion: Boolean,
 ) {
+    val strings = LocalContext.current.resources
     val swatches = remember {
         listOf(
             Color(0xFF3B82F6),
@@ -115,7 +117,7 @@ internal fun GlowStyleStageIllustration(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BasicText(
-                            text = "第14周 · 12月3日 周四",
+                            text = strings.getString(R.string.guide_sample_date),
                             style = TextStyle(color = OnboardingTokens.PrimaryText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                         )
                         Box(
@@ -147,11 +149,11 @@ internal fun GlowStyleStageIllustration(
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
                                 BasicText(
-                                    text = "凝光流光 · 液态玻璃",
+                                    text = strings.getString(R.string.guide_glow_glass),
                                     style = TextStyle(color = OnboardingTokens.PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                                 )
                                 BasicText(
-                                    text = "壁纸智能取色 · 圆角与模糊度实时微调",
+                                    text = strings.getString(R.string.guide_colors),
                                     style = TextStyle(color = OnboardingTokens.SecondaryText, fontSize = 10.sp),
                                 )
                             }
@@ -181,7 +183,7 @@ internal fun GlowStyleStageIllustration(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Active tab pill ("今日")
+                        // Active tab pill (strings.getString(R.string.home_today))
                         Row(
                             modifier = Modifier
                                 .clip(CouiCapsuleShape)
@@ -197,7 +199,7 @@ internal fun GlowStyleStageIllustration(
                                 modifier = Modifier.size(12.dp),
                             )
                             BasicText(
-                                text = "今日",
+                                text = strings.getString(R.string.home_today),
                                 style = TextStyle(color = OnboardingTokens.AccentBlue, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
                             )
                         }

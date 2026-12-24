@@ -14,7 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,16 +91,12 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIcon
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMenuRowRenderer
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuItem
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuRowRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import kotlin.math.PI
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 
 internal enum class HomeSidebarDestination { Day, Week, Settings, Courses, Schedules, EduImport }
@@ -109,9 +104,9 @@ internal enum class HomeSidebarDestination { Day, Week, Settings, Courses, Sched
 private val HomeSidebarPanelCorner = 32.dp
 private val HomeSidebarPanelShape = RoundedRectangle(HomeSidebarPanelCorner)
 private val HomeSidebarTabs = listOf(
-    HomeSidebarDestination.Day to "今日",
-    HomeSidebarDestination.Week to "课程表",
-    HomeSidebarDestination.Settings to "设置"
+    HomeSidebarDestination.Day to R.string.home_today,
+    HomeSidebarDestination.Week to R.string.home_timetable,
+    HomeSidebarDestination.Settings to R.string.settings_root
 )
 
 @Stable
@@ -253,6 +248,7 @@ internal fun HomeSidebar(
     onJumpWeek: () -> Unit,
     onNavigate: (HomeSidebarDestination) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val currentBoundsCallback by rememberUpdatedState(onTabBarBoundsChanged)
     DisposableEffect(Unit) { onDispose { currentBoundsCallback(null) } }
     SideEffect { if (!state.enabled || !visible || state.expanded || state.moving) currentBoundsCallback(null) }
@@ -297,7 +293,7 @@ internal fun HomeSidebar(
             Box(
                 Modifier.fillMaxSize()
                     .drawBehind { drawRect(Color.Black.copy(alpha = 0.12f * state.verticalExpansion())) }
-                    .then(if (state.expanded) Modifier.semantics { contentDescription = "收起侧栏" }
+                    .then(if (state.expanded) Modifier.semantics { contentDescription = strings.getString(R.string.home_collapse) }
                         .clickable(
                             enabled = navigationEnabled, interactionSource = scrimInteraction,
                             indication = null, onClick = { state.expanded = false }
@@ -396,7 +392,7 @@ internal fun HomeSidebar(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         HomeSidebarIconButton(
-                            description = "切换为标签栏", dark = !lightGlass, enabled = enabled,
+                            description = strings.getString(R.string.home_tabs), dark = !lightGlass, enabled = enabled,
                             modifier = Modifier.size(40.dp), height = 40.dp,
                             onClick = { state.expanded = false }
                         ) {
@@ -408,31 +404,31 @@ internal fun HomeSidebar(
                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         HomeSidebarTabs.forEach { (destination, label) ->
                             val icon = when (destination) {
-                                HomeSidebarDestination.Day -> homeActionIcon(R.drawable.ic_day_view)
+                                HomeSidebarDestination.Day -> homeActionIcon(R.drawable.ic_day_view, selected = selected == destination)
                                 HomeSidebarDestination.Week -> homeActionIcon(
                                     R.drawable.ic_week_view, selected = selected == destination
                                 )
                                 else -> homeActionIcon(R.drawable.ic_settings)
                             }
-                            SidebarDestinationRow(destination, label, requireNotNull(icon),
-                                selected, ink, enabled, !lightGlass) {
+                            SidebarDestinationRow(destination, strings.getString(label), requireNotNull(icon),
+                                selected, ink, enabled) {
                                 navigate(destination)
                             }
                         }
-                        SidebarSectionHeading("课表操作", ink)
-                        SidebarDestinationRow(HomeSidebarDestination.Courses, "课程管理",
+                        SidebarSectionHeading(strings.getString(R.string.home_actions), ink)
+                        SidebarDestinationRow(HomeSidebarDestination.Courses, strings.getString(R.string.home_courses),
                             requireNotNull(homeActionIcon(R.drawable.ic_courses)),
-                            selected, ink, enabled, !lightGlass) { navigate(HomeSidebarDestination.Courses) }
-                        SidebarRow("跳转周数", ink, false, enabled, !lightGlass, ::jumpWeek, Role.Button) {
+                            selected, ink, enabled) { navigate(HomeSidebarDestination.Courses) }
+                        SidebarRow(strings.getString(R.string.home_jump), ink, false, enabled, ::jumpWeek, Role.Button) {
                             Icon(requireNotNull(homeActionIcon(R.drawable.ic_material_event)), null,
                                 tint = ink, modifier = Modifier.size(22.dp))
                         }
-                        SidebarDestinationRow(HomeSidebarDestination.Schedules, "多课表管理",
+                        SidebarDestinationRow(HomeSidebarDestination.Schedules, strings.getString(R.string.home_schedules),
                             requireNotNull(homeActionIcon(R.drawable.ic_schedule_layers)),
-                            selected, ink, enabled, !lightGlass) { navigate(HomeSidebarDestination.Schedules) }
-                        SidebarSectionHeading("导入", ink)
-                        SidebarDestinationRow(HomeSidebarDestination.EduImport, "导入课表",
-                            requireNotNull(homeActionIcon(R.drawable.ic_ai_import)), selected, ink, enabled, !lightGlass) {
+                            selected, ink, enabled) { navigate(HomeSidebarDestination.Schedules) }
+                        SidebarSectionHeading(strings.getString(R.string.home_import_section), ink)
+                        SidebarDestinationRow(HomeSidebarDestination.EduImport, strings.getString(R.string.home_import),
+                            requireNotNull(homeActionIcon(R.drawable.ic_ai_import)), selected, ink, enabled) {
                             navigate(HomeSidebarDestination.EduImport)
                         }
                     }
@@ -451,7 +447,7 @@ private fun HomeSidebarMorphLabels(
 ) {
     Layout(
         content = {
-            HomeSidebarTabs.forEach { (_, label) -> Text(label, color = ink, fontSize = 15.sp, maxLines = 1) }
+            HomeSidebarTabs.forEach { (_, label) -> Text(androidx.compose.ui.res.stringResource(label), color = ink, fontSize = 15.sp, maxLines = 1) }
         },
         modifier = modifier.clipToBounds().graphicsLayer {
             alpha = 1f - maxOf(state.sidebarAlpha(), state.tabBarAlpha())
@@ -498,10 +494,9 @@ private fun SidebarDestinationRow(
     selected: HomeSidebarDestination,
     ink: Color,
     enabled: Boolean,
-    dark: Boolean,
     onClick: () -> Unit
 ) {
-    SidebarRow(label, ink, destination == selected, enabled, dark, onClick) {
+    SidebarRow(label, ink, destination == selected, enabled, onClick) {
         Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
     }
 }
@@ -512,32 +507,21 @@ private fun SidebarRow(
     ink: Color,
     selected: Boolean,
     enabled: Boolean,
-    dark: Boolean,
     onClick: () -> Unit,
     role: Role = Role.Tab,
     icon: @Composable () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier.fillMaxWidth().height(42.dp).clip(HomeSidebarPanelShape)
             .background(if (selected) ink.copy(alpha = 0.09f) else Color.Transparent)
     ) {
-        val nativeFeedback = LocalNativeMenuRowRenderer.current?.invoke(
-            NativeMenuRowRequest(
-                item = NativeMenuItem(title = label, enabled = enabled),
-                dark = dark,
-                modifier = Modifier.matchParentSize().clearAndSetSemantics { },
-                pressed = pressed,
-                contentVisible = false
-            )
-        ) == true
         Row(
             modifier = Modifier.fillMaxSize()
                 .selectable(
                     selected = selected, enabled = enabled, role = role,
                     interactionSource = interaction,
-                    indication = if (nativeFeedback) null else LocalIndication.current,
+                indication = LocalIndication.current,
                     onClick = onClick
                 )
                 .semantics { contentDescription = label },

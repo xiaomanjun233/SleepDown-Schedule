@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 
 internal enum class ChangePreviewTone {
     Move, Remove, Rename, Add, Edit
@@ -78,7 +80,7 @@ internal fun ChangePreviewBadge(
 internal fun ChangePreviewField(label: String, before: String?, after: String, foreground: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = foreground.copy(alpha = 0.62f), style = MaterialTheme.typography.labelMedium)
-        before?.let { Text("原来：$it", color = foreground.copy(alpha = 0.70f), style = MaterialTheme.typography.bodyMedium) }
-        Text(if (before == null) after else "改为：$after", color = foreground, style = MaterialTheme.typography.bodyMedium)
+        before?.let { Text(stringResource(R.string.ui_original_value, it), color = foreground.copy(alpha = 0.70f), style = MaterialTheme.typography.bodyMedium) }
+        Text(if (before == null) after else stringResource(R.string.ui_changed_to, after), color = foreground, style = MaterialTheme.typography.bodyMedium)
     }
 }

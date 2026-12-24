@@ -53,8 +53,10 @@ internal fun rememberCourseMaterialSampling(
             remember(nativeFilter, dark, radius) { MaterialBackdropFilter(radius, effect = nativeFilter(dark, radius)) }
         } else null
         config.courseCardGlassEnabled -> {
-            val frame = courseCardGlassEffectFrame(GlassTokens.courseCard(blur), blur, quality, true)
-            MaterialBackdropFilter(with(density) { (frame.blur ?: 0.dp).toPx() }, frame.useVibrancy)
+            val radiusPx = com.xiaomanjun.sleepdownschedule.glass.ui.GlassCourseBlurRadiusPx *
+                (blur.coerceIn(0f, com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax) /
+                    com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax) * quality
+            MaterialBackdropFilter(radiusPx, vibrant = false)
         }
         config.courseCardGaussianBlurEnabled -> MaterialBackdropFilter(
             with(density) { (blur.coerceIn(0f, SimpleCourseCardBlurMax) * quality).dp.toPx() })

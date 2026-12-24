@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,11 +104,13 @@ internal fun AiEduUserMessage(
     onRecall: (() -> Unit)? = null
 ) {
     val density = LocalDensity.current
-    val attachment = remember(progress.attachmentTitle, progress.pageText, progress.screenshotPreviews) {
+    val defaultAttachmentTitle = stringResource(
+        if (progress.screenshotPreviews.isNotEmpty()) R.string.import_attachment_screenshot
+        else R.string.import_attachment_text
+    )
+    val attachment = remember(progress.attachmentTitle, progress.pageText, progress.screenshotPreviews, defaultAttachmentTitle) {
         AiEduAttachmentPreview(
-            title = progress.attachmentTitle.ifBlank {
-                if (progress.screenshotPreviews.isNotEmpty()) "课表页面截图" else "课表页面文字"
-            },
+            title = progress.attachmentTitle.ifBlank { defaultAttachmentTitle },
             text = progress.pageText,
             images = progress.screenshotPreviews
         )
@@ -136,7 +139,6 @@ internal fun AiEduUserMessage(
                                 onPreview(AiEduAttachmentPreviewRequest(attachment, attachmentBounds))
                             }
                         },
-                    accent = Color(0xFF8E8E93),
                     shape = RoundedRectangle(20.dp)
                 ) {
                     AiEduAttachmentCardContent(attachment = attachment, textColor = textColor)
@@ -174,7 +176,6 @@ internal fun AiEduUserMessage(
                 AgentMessageActionBar(
                     copyText = progress.userPrompt,
                     tint = textColor,
-                    alignEnd = true,
                     onRecall = onRecall
                 )
             }
@@ -206,7 +207,11 @@ private fun AiEduAttachmentCardContent(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                if (attachment.images.isNotEmpty()) "${attachment.images.size} 页 · 点击预览" else "${attachment.text.length} 字 · 点击预览",
+                if (attachment.images.isNotEmpty()) {
+                    stringResource(R.string.import_attachment_pages_preview, attachment.images.size)
+                } else {
+                    stringResource(R.string.import_attachment_chars_preview, attachment.text.length)
+                },
                 color = LocalAiImportTextColors.current.muted,
                 style = AiImportTextStyles.Caption,
                 maxLines = 1
@@ -240,7 +245,7 @@ private fun AiEduAttachmentThumbnail(
         if (bitmap != null) {
             Image(
                 bitmap = bitmap!!,
-                contentDescription = "${attachment.title} 首页缩略图",
+                contentDescription = stringResource(R.string.import_attachment_thumb_desc, attachment.title),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
@@ -407,7 +412,6 @@ internal fun AiEduAttachmentMorphOverlay(
                     }
                     renderEffect = platformMotionBlurRenderEffect(contentMotionBlurPx)
                 },
-            accent = Color(0xFF8E8E93),
             shape = RoundedRectangle(0.dp)
         ) {
             Column(
@@ -417,7 +421,7 @@ internal fun AiEduAttachmentMorphOverlay(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(request.attachment.title, modifier = Modifier.weight(1f), color = textColor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text("完成", modifier = Modifier.clickable(onClick = ::dismiss).padding(12.dp), color = controlAccentColor(Color(0xFF0A84FF)), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_done), modifier = Modifier.clickable(onClick = ::dismiss).padding(12.dp), color = controlAccentColor(Color(0xFF0A84FF)), fontWeight = FontWeight.SemiBold)
                 }
                 SleepDownLazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -431,7 +435,7 @@ internal fun AiEduAttachmentMorphOverlay(
                         items = request.attachment.images,
                         key = { _, image -> image.pageIndex }
                     ) { index, image ->
-                        AiEduPreviewImage(image, "第 ${index + 1} 页")
+                        AiEduPreviewImage(image, stringResource(R.string.import_attachment_page_desc, index + 1))
                     }
                 }
             }

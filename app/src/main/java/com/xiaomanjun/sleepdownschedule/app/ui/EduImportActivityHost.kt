@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -17,12 +17,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.ImportDraft
-import com.xiaomanjun.sleepdownschedule.ImportDraftSource
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
@@ -43,7 +43,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.LocalLegacyProgressiveBlur
 import com.xiaomanjun.sleepdownschedule.transition.legacy.returnToScheduleHome
 
 @OptIn(ExperimentalMaterial3Api::class)
-open class EduImportActivityHost : ComponentActivity() {
+open class EduImportActivityHost : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -54,6 +54,7 @@ open class EduImportActivityHost : ComponentActivity() {
                 factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val scheduleProfiles by viewModel.scheduleProfiles.collectAsStateWithLifecycle()
             val adapter = remember { eduAdapterFromIntentKey(intent.getStringExtra(EduAdapterExtra)) }
             val refreshRequest = remember {
                 intent.getBooleanExtra(AutoRefreshWebSession.RestoreSessionExtra, false)
@@ -71,6 +72,7 @@ open class EduImportActivityHost : ComponentActivity() {
                 adapter?.copy(importUrl = retainedSession?.authenticatedUrl ?: adapter.importUrl)
             }
             var pendingDraft by remember { mutableStateOf<ImportDraft?>(null) }
+            var pendingTarget by remember { mutableStateOf<com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget?>(null) }
             var submitting by remember { mutableStateOf(false) }
             var saveError by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
@@ -83,13 +85,10 @@ open class EduImportActivityHost : ComponentActivity() {
                 if (pendingDraft == null) {
                     CompositionLocalProvider(LocalLegacyProgressiveBlur provides true) {
                     DetailActivityScaffold(
-                        title = adapter?.school?.name ?: "教务导入",
+                        title = adapter?.school?.name ?: stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_edu_import),
                         config = state.config,
                         onBack = { finish() },
                         isolateContentFromBackdrop = true,
-                        compactTopBar = true,
-                        centerCompactTitle = true,
-                        compactTitleMatchesSettings = true,
                         preserveStatusBarSpace = true,
                         topBarBackdropOverride = eduWebContentBackdrop,
                         topBarBackgroundColor = webToolbarColor
@@ -106,7 +105,6 @@ open class EduImportActivityHost : ComponentActivity() {
                             EduImportActivityScreen(
                                 state = state,
                                 adapter = checkNotNull(browserAdapter),
-                                backdrop = backdrop,
                                 webContentBackdrop = eduWebContentBackdrop,
                                 webToolbarColor = webToolbarColor,
                                 useDetailTopPadding = true,
@@ -117,6 +115,16 @@ open class EduImportActivityHost : ComponentActivity() {
                                 onParsed = { draft ->
                                     if (!refreshRequest) {
                                         saveError = null
+                                        val activeName = scheduleProfiles.firstOrNull { it.id == state.config.id }?.name
+                                            ?: getString(com.xiaomanjun.sleepdownschedule.R.string.import_current_schedule_fallback)
+                                        pendingTarget = com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget(
+                                            scheduleId = state.config.id,
+                                            scheduleName = activeName,
+                                            existingCourseCount = state.courses.size,
+                                            existingPeriodCount = state.periods.size,
+                                            hasCustomTimetable = state.config.activeTimetableComboId != null,
+                                            currentScheduleId = state.config.id,
+                                        )
                                         pendingDraft = draft
                                     } else if (!submitting && retainedSession != null) {
                                         submitting = true
@@ -128,7 +136,7 @@ open class EduImportActivityHost : ComponentActivity() {
                                             } catch (cancelled: CancellationException) {
                                                 throw cancelled
                                             } catch (error: Exception) {
-                                                android.widget.Toast.makeText(application, error.message ?: "课表比较失败，请重试",
+                                                android.widget.Toast.makeText(application, error.message ?: getString(com.xiaomanjun.sleepdownschedule.R.string.ui_schedule_compare_failed),
                                                     android.widget.Toast.LENGTH_LONG).show()
                                             } finally {
                                                 submitting = false
@@ -142,17 +150,23 @@ open class EduImportActivityHost : ComponentActivity() {
                     }
                 } else {
                     val previewDraft = checkNotNull(pendingDraft)
+                    val overwriteTarget = pendingTarget?.copy(currentScheduleId = state.config.id)
                     androidx.activity.compose.BackHandler {
-                        if (!submitting) pendingDraft = null
+                        if (!submitting) {
+                            pendingDraft = null
+                            pendingTarget = null
+                        }
                     }
                     DetailActivityScaffold(
-                        title = "导入预览",
+                        title = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_import_preview),
                         config = state.config,
-                        onBack = { if (!submitting) pendingDraft = null },
+                        onBack = {
+                            if (!submitting) {
+                                pendingDraft = null
+                                pendingTarget = null
+                            }
+                        },
                         isolateContentFromBackdrop = true,
-                        compactTopBar = true,
-                        centerCompactTitle = true,
-                        compactTitleMatchesSettings = true,
                         preserveStatusBarSpace = true
                     ) { backdrop ->
                     if (adapter == null) {
@@ -163,17 +177,23 @@ open class EduImportActivityHost : ComponentActivity() {
                                 draft = previewDraft,
                                 submitting = submitting,
                                 errorMessage = saveError,
-                                warning = if (adapter.isGeneralEduTool()) "可能部分节次信息会有误，请自行检查修改。" else null,
+                                overwriteTarget = overwriteTarget,
+                                warning = if (adapter.isGeneralEduTool()) stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_edu_warning) else null,
                                 backdrop = backdrop,
-                                onCancel = { if (!submitting) pendingDraft = null },
+                                onCancel = {
+                                    if (!submitting) {
+                                        pendingDraft = null
+                                        pendingTarget = null
+                                    }
+                                },
                                 onConfirm = { createNewSchedule ->
                                     if (submitting) return@ConfirmScheduleScreen
                                     submitting = true
                                     saveError = null
-                                    viewModel.importDraft(previewDraft, createNewSchedule, state.config.id,
+                                    viewModel.importDraft(previewDraft, createNewSchedule, overwriteTarget?.scheduleId ?: state.config.id,
                                         historySource = adapter.school.name, onFailure = {
                                         submitting = false
-                                        saveError = it.message ?: "保存失败，请重试"
+                                        saveError = it.message ?: getString(com.xiaomanjun.sleepdownschedule.R.string.ui_save_failed_retry)
                                     }) { scheduleId ->
                                         PendingImportSetupStore.put(this@EduImportActivityHost, scheduleId)
                                         returnToScheduleHome()

@@ -97,6 +97,10 @@ internal fun CouiMaterialSurface(
 ): Boolean {
     val source = request.backdrop
     if (source == null && !course) return false
+    if (request.role == NativeMaterialSurfaceRole.MessageInput && source != null) {
+        CouiMessageInput(request, rememberCouiGlassBackdrop(source), content)
+        return true
+    }
     val materialBlurEnabled = LocalCouiMaterialEnabled.current
     val contourGlowEnabled = LocalCouiContourGlowEnabled.current
     val home = LocalHomeMaterialStyle.current
@@ -161,7 +165,7 @@ internal fun CouiMaterialSurface(
                 navigation -> if (dark) HomeDockDarkFollowIntensity else HomeDockLightFollowIntensity
                 else -> if (dark) 0.35f else 0.45f
             } * request.followLightIntensityScale,
-            color = if (navigation) LocalHomeDockAccent.current?.let(::Color) else null,
+            color = null,
             startRadius = radius?.times(0.2f),
             endRadius = radius,
             scaleRadiusToBounds = course && radius == null,

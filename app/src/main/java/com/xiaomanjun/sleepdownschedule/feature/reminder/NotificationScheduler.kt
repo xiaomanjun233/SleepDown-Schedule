@@ -10,6 +10,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -302,7 +303,11 @@ object NotificationScheduler {
     internal fun payloadFromIntent(intent: Intent): LiveUpdatePayload? = LiveUpdatePayloadCodec.payloadFromIntent(intent)
 
     fun createChannel(context: Context) {
-        val channel = NotificationChannel(CHANNEL_ID, "课程提醒", NotificationManager.IMPORTANCE_DEFAULT)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.notification_channel_course_reminders),
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         XiaomiSuperIsland.ensureChannel(context)
     }
@@ -336,7 +341,7 @@ object NotificationScheduler {
         // replacing an active course notification.
         stopLiveUpdateService(context)
         if (!XiaomiSuperIsland.isEnabled(context)) cancelLiveUpdateNotifications(context)
-        return runCatching { startLiveUpdateService(context, liveUpdatePreviewPayload(config)) }
+        return runCatching { startLiveUpdateService(context, liveUpdatePreviewPayload(config, resources = context.resources)) }
             .onFailure { Log.e(TAG, "live update preview delivery failed", it) }
             .getOrDefault(false)
             .let { posted ->
@@ -346,7 +351,8 @@ object NotificationScheduler {
 
     internal fun liveUpdatePreviewPayload(
         config: ScheduleConfigEntity,
-        now: ZonedDateTime = ZonedDateTime.now()
+        now: ZonedDateTime = ZonedDateTime.now(),
+        resources: Resources? = null
     ): LiveUpdatePayload {
         val previewMinutes = config.notificationLeadMinutes.coerceIn(1, 30)
         // Keep the date and zone attached: a late-night preview can start and end tomorrow.
@@ -360,9 +366,9 @@ object NotificationScheduler {
         val startMillis = start.toInstant().toEpochMilli()
         val endMillis = end.toInstant().toEpochMilli()
         return LiveUpdatePayload(
-            name = "高等数学",
+            name = resources?.getString(R.string.notification_live_preview_course) ?: "高等数学",
             timeText = timeText,
-            location = "教学楼 A101",
+            location = resources?.getString(R.string.notification_live_preview_location) ?: "教学楼 A101",
             // Mirror the real course reminder so the preview proves whether the action buttons are
             // hidden. The preview keeps its own mute key, so it stays cancellable from the app.
             showActions = config.liveUpdateActionsEnabled,

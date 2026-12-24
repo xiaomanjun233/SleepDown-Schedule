@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -48,7 +48,7 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import java.util.concurrent.atomic.AtomicBoolean
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
 
-open class CourseManagementActivity : ComponentActivity() {
+open class CourseManagementActivity : LocalizedActivity() {
     private var stateHandoffToken: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,7 +107,7 @@ open class CourseManagementActivity : ComponentActivity() {
                                         }
                                 ) {
                                     DetailActivityScaffold(
-                                        title = "课程管理",
+                                        title = getString(R.string.course_management_title),
                                         config = state.config,
                                         onBack = requestClose
                                     ) {

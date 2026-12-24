@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
@@ -90,7 +91,7 @@ fun AutoRefreshScheduleSettingsScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            catalogError = "学校列表读取失败，请重试"
+            catalogError = context.getString(R.string.settings_detail_school_list_failed)
         }
     }
     LaunchedEffect(warehouseRefreshRequest) {
@@ -109,7 +110,7 @@ fun AutoRefreshScheduleSettingsScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                adapterRefreshMessage = "更新失败，继续使用当前适配列表：${error.message ?: "网络请求失败"}"
+                adapterRefreshMessage = context.getString(R.string.settings_detail_adapter_update_failed, error.message ?: context.getString(R.string.network_request_failed))
             } finally {
                 manualRefreshing = false
                 showRefreshingDialog = false
@@ -150,8 +151,8 @@ fun AutoRefreshScheduleSettingsScreen(
             },
             connectionStatus = when {
                 catalogError != null -> catalogError!!
-                adapters == null -> "正在检查学校支持状态"
-                else -> "该入口已更新，请退出后重新选择学校"
+                adapters == null -> context.getString(R.string.settings_detail_checking_school_support)
+                else -> context.getString(R.string.settings_detail_adapter_updated_reselect)
             },
             onRetryCatalog = { retry++ }
         )
@@ -169,15 +170,15 @@ fun AutoRefreshScheduleSettingsScreen(
             if (catalogError == null) CircularProgressIndicator()
             else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(catalogError!!)
-                SettingsActionButton("重新加载", backdrop, onClick = { retry++ })
+                SettingsActionButton(context.getString(R.string.settings_detail_reload), backdrop, onClick = { retry++ })
             }
         }
     }
     if (showRefreshingDialog) LiquidAlertDialog(
-        title = "正在更新适配器",
-        message = "正在获取最新适配列表，完成后会重新检查可用于自动刷新的学校。",
+        title = context.getString(R.string.settings_detail_updating_adapter),
+        message = context.getString(R.string.settings_detail_fetch_adapter_list),
         actions = listOf(
-            LiquidAlertAction("后台继续", LiquidAlertActionStyle.Secondary) {
+            LiquidAlertAction(context.getString(R.string.settings_detail_continue_background), LiquidAlertActionStyle.Secondary) {
                 showRefreshingDialog = false
             }
         ),
@@ -186,9 +187,9 @@ fun AutoRefreshScheduleSettingsScreen(
     )
     adapterRefreshMessage?.let { result ->
         LiquidAlertDialog(
-            title = "适配器刷新结果",
+            title = context.getString(R.string.settings_detail_adapter_refresh_result),
             message = result,
-            actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
+            actions = listOf(LiquidAlertAction(context.getString(R.string.settings_detail_got_it), LiquidAlertActionStyle.Primary) {
                 adapterRefreshMessage = null
             }),
             config = state.config,
@@ -251,7 +252,7 @@ private fun AutoRefreshDashboardContent(
         runCatching {
             val updated = AutoRefreshScheduleStore.update(context, transform)
             AutoRefreshScheduleWorker.updateSchedule(context, updated)
-        }.onFailure { message = "设置保存失败，请重试" }
+        }.onFailure { message = context.getString(R.string.settings_detail_settings_save_failed) }
     }
     fun selectTarget(targetId: Int) {
         if (busy || (targetId == profile.scheduleId && !targetUnavailable)) return
@@ -263,14 +264,14 @@ private fun AutoRefreshDashboardContent(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                targetMessage = failure.message ?: "目标课表设置失败，请重试"
+                targetMessage = failure.message ?: context.getString(R.string.settings_detail_target_schedule_failed)
             } finally {
                 switchingTarget = false
             }
         }
     }
     val lastRefresh = remember(profile.lastRefreshAt) {
-        if (profile.lastRefreshAt <= 0) "尚未刷新"
+        if (profile.lastRefreshAt <= 0) context.getString(R.string.settings_detail_not_refreshed)
         else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(profile.lastRefreshAt))
     }
     Box(Modifier.fillMaxSize()) {
@@ -293,41 +294,41 @@ private fun AutoRefreshDashboardContent(
                         ) {
                             val image = avatar
                             if (image != null) Image(
-                                image.asImageBitmap(), "个人头像", Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+                                 image.asImageBitmap(), context.getString(R.string.settings_detail_avatar), Modifier.fillMaxSize(), contentScale = ContentScale.Crop
                             ) else Icon(
-                                MiuixIcons.ContactsCircle, "默认头像", Modifier.size(54.dp),
+                                 MiuixIcons.ContactsCircle, context.getString(R.string.settings_detail_default_avatar), Modifier.size(54.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         Text(profile.schoolName, style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold, color = foreground)
                         Text(
-                            profile.connection.label,
+                            profile.connection.localizedLabel(context.resources),
                             style = MaterialTheme.typography.bodyMedium, color = foreground.copy(alpha = 0.62f)
                         )
                         DialogLiquidButton(
                             backdrop = backdrop,
-                            label = "编辑头像",
+                             label = context.getString(R.string.settings_detail_edit_avatar),
                             onClick = { avatarLauncher.launch("image/*") },
                             modifier = Modifier.widthIn(min = 96.dp).height(32.dp),
                             monochromeNeutral = true
                         )
                     }
                     SettingsDivider()
-                    SettingsInfoRow("教务系统", profile.adapterName)
+                     SettingsInfoRow(context.getString(R.string.settings_detail_edu_system), profile.adapterName)
                 }
             }
             item(key = "refresh") {
-                GlassPreferenceSection("课表更新") {
+                GlassPreferenceSection(context.getString(R.string.settings_detail_schedule_update)) {
                     SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
                         SleepDownLiquidDropdownPreference(
                             items = schedules.map { it.name },
                             selectedIndex = targetIndex,
-                            title = "将自动刷新应用于",
+                            title = context.getString(R.string.settings_detail_apply_refresh_to),
                             summary = targetMessage ?: when {
-                                scheduleProfiles == null -> "正在读取课表"
-                                schedules.isEmpty() -> "创建课表后可选择"
-                                targetUnavailable -> "请选择要更新的课表"
+                                scheduleProfiles == null -> context.getString(R.string.settings_detail_reading_schedules)
+                                schedules.isEmpty() -> context.getString(R.string.settings_detail_create_schedule_first)
+                                targetUnavailable -> context.getString(R.string.settings_detail_choose_schedule)
                                 else -> null
                             },
                             backdrop = backdrop,
@@ -342,13 +343,13 @@ private fun AutoRefreshDashboardContent(
                         if (targetUnavailable) return@SettingsGroup
                         SettingsDivider()
                         if (!profile.canCheckInBackground) {
-                            SettingsInfoRow("后台检查", if (profile.connection == RefreshConnection.BrowserOnly)
-                                "可在教务页面手动核对" else "连接验证后恢复")
+                            SettingsInfoRow(context.getString(R.string.settings_detail_background_check), if (profile.connection == RefreshConnection.BrowserOnly)
+                                context.getString(R.string.settings_detail_check_in_browser) else context.getString(R.string.settings_detail_restore_after_validation))
                         } else SleepDownLiquidDropdownPreference(
-                            items = listOf("从不", "每天", "每7天"),
+                            items = listOf(context.getString(R.string.settings_detail_never), context.getString(R.string.settings_detail_daily), context.getString(R.string.settings_detail_weekly)),
                             selectedIndex = AutoRefreshFrequency.selectedIndex(profile.automatic, profile.frequencyMinutes),
-                            title = "自动刷新",
-                            summary = if (profile.automatic) "有网时定期检查，有变动时会提醒你确认" else "仅在手动检查时同步最新课表",
+                            title = context.getString(R.string.settings_detail_auto_refresh),
+                            summary = if (profile.automatic) context.getString(R.string.settings_detail_auto_refresh_summary) else context.getString(R.string.settings_detail_manual_refresh_summary),
                             backdrop = backdrop,
                             config = state.config,
                             modifier = Modifier.fillMaxWidth(),
@@ -362,17 +363,17 @@ private fun AutoRefreshDashboardContent(
                             }
                         )
                         SettingsDivider()
-                        SettingsInfoRow("最近成功检查", lastRefresh)
+                        SettingsInfoRow(context.getString(R.string.settings_detail_last_successful_check), lastRefresh)
                         Column(
                             Modifier.fillMaxWidth().padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             SettingsActionButton(
-                                if (hasPendingReview) "刷新课表"
-                                else if (refreshing) "正在检查…"
-                                else if (profile.connection == RefreshConnection.BrowserOnly) "打开教务核对"
-                                else if (!profile.canCheckInBackground) "重新验证连接"
-                                else "立即检查课表",
+                                if (hasPendingReview) context.getString(R.string.settings_detail_refresh_schedule)
+                                else if (refreshing) context.getString(R.string.settings_detail_checking)
+                                else if (profile.connection == RefreshConnection.BrowserOnly) context.getString(R.string.settings_detail_open_edu_check)
+                                else if (!profile.canCheckInBackground) context.getString(R.string.settings_detail_revalidate_connection)
+                                else context.getString(R.string.settings_detail_check_schedule_now),
                                 backdrop,
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !busy,
@@ -404,27 +405,27 @@ private fun AutoRefreshDashboardContent(
                 }
             }
             item(key = "connection") {
-                GlassPreferenceSection("登录与连接") {
+                GlassPreferenceSection(context.getString(R.string.settings_detail_login_connection)) {
                     SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
                         if (!targetUnavailable) {
                             SettingsNavigationRow(
-                                title = "重新验证连接",
-                                subtitle = if (reconnectAvailable) "前往学校教务页重新登录并验证" else connectionStatus,
+                                title = context.getString(R.string.settings_detail_revalidate_connection),
+                                subtitle = if (reconnectAvailable) context.getString(R.string.settings_detail_relogin_verify) else connectionStatus,
                                 enabled = !busy,
                                 onClick = { if (reconnectAvailable) onReconnect() else onRetryCatalog() }
                             )
                             SettingsDivider()
                             if (profile.bindingId != null) {
                                 SettingsNavigationRow(
-                                    title = "打开教务页面",
-                                    subtitle = if (reconnectAvailable) "手动打开教务页拉取课表并对比差异" else connectionStatus,
+                                    title = context.getString(R.string.settings_detail_open_edu_page),
+                                    subtitle = if (reconnectAvailable) context.getString(R.string.settings_detail_manual_fetch_compare) else connectionStatus,
                                     enabled = !busy,
                                     onClick = { if (reconnectAvailable) onManualRefresh() else onRetryCatalog() }
                                 )
                                 SettingsDivider()
                             }
                         }
-                        SettingsInfoRow("校园网络", "部分学校需要连接校园网或校园 VPN 才能访问教务系统；登录状态失效时请重新登录。")
+                        SettingsInfoRow(context.getString(R.string.settings_detail_campus_network), context.getString(R.string.settings_detail_campus_network_summary))
                     }
                 }
             }
@@ -437,7 +438,7 @@ private fun AutoRefreshDashboardContent(
                 )))
         )
         SettingsActionButton(
-            "退出登录", contentBackdrop, glowing = true, destructive = true,
+             context.getString(R.string.settings_detail_sign_out), contentBackdrop, glowing = true, destructive = true,
             onClick = { showLogout = true },
             enabled = !busy,
             modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding()
@@ -446,7 +447,7 @@ private fun AutoRefreshDashboardContent(
     }
     cropUri?.let { uri ->
         AutoRefreshAvatarCropDialog(
-            uri = Uri.parse(uri), show = cropVisible, config = state.config, backdrop = backdrop,
+            uri = Uri.parse(uri), show = cropVisible, config = state.config,
             onDismiss = { cropVisible = false },
             onDismissFinished = { cropUri = null },
             onSaved = { path ->
@@ -460,17 +461,17 @@ private fun AutoRefreshDashboardContent(
                     cropVisible = false
                 } catch (_: Exception) {
                     deleteStoredAvatar(context.filesDir, path)
-                    throw IllegalStateException("头像保存失败，请重试")
+                     throw IllegalStateException(context.getString(R.string.settings_detail_avatar_save_failed))
                 }
             }
         )
     }
     if (showLogout) LiquidAlertDialog(
-        title = "退出自动刷新登录？",
-        message = "将清除本机保存的登录状态与头像，已导入的课表不受影响。",
+        title = context.getString(R.string.settings_detail_logout_refresh_title),
+        message = context.getString(R.string.settings_detail_logout_refresh_message),
         actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showLogout = false },
-            LiquidAlertAction("退出登录", LiquidAlertActionStyle.Destructive) {
+            LiquidAlertAction(context.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel) { showLogout = false },
+            LiquidAlertAction(context.getString(R.string.settings_detail_sign_out), LiquidAlertActionStyle.Destructive) {
                 scope.launch {
                     try {
                         AutoRefreshScheduleCoordinator.logout(context)
@@ -478,7 +479,7 @@ private fun AutoRefreshDashboardContent(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
-                        refreshResultMessage = "退出教务登录失败，请重试"
+                        refreshResultMessage = context.getString(R.string.settings_detail_logout_failed)
                     } finally {
                         showLogout = false
                     }
@@ -491,9 +492,9 @@ private fun AutoRefreshDashboardContent(
         openRequest = reviewOpenRequest)
     refreshResultMessage?.let { result ->
         LiquidAlertDialog(
-            title = "课表刷新结果",
+            title = context.getString(R.string.settings_detail_schedule_refresh_result),
             message = result,
-            actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
+            actions = listOf(LiquidAlertAction(context.getString(R.string.settings_detail_got_it), LiquidAlertActionStyle.Primary) {
                 refreshResultMessage = null
             }),
             config = state.config,

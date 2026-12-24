@@ -34,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -119,13 +119,13 @@ fun BackupRestoreSettingsScreen(
                 busyLabel = null
                 return@launch
             }
-            busyLabel = "正在保存并校验备份…"
+            busyLabel = app.getString(R.string.backup_saving)
             statusMessage = null
             statusIsError = false
             var saved = false
             try {
                 val bytes = withContext(Dispatchers.IO) {
-                    checkNotNull(prepared) { "待保存的备份已失效，请重新点击保存" }
+                    checkNotNull(prepared) { app.getString(R.string.backup_prepare_invalid) }
                     Log.i("SleepDownBackup", "Local export saving; provider=${destination.authority}")
                     documentExport.save(
                         prepared,
@@ -135,13 +135,13 @@ fun BackupRestoreSettingsScreen(
                 }
                 saved = true
                 Log.i("SleepDownBackup", "Local export verified; bytes=$bytes")
-                statusMessage = "备份已保存（${Formatter.formatFileSize(app, bytes)}）。应用里的课表和设置没有变化。"
+                statusMessage = app.getString(R.string.backup_saved, Formatter.formatFileSize(app, bytes))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 showFailure(
-                    title = "备份没有保存成功",
-                    guidance = "请重新选择保存位置，并确认设备还有足够的可用空间",
+                    title = app.getString(R.string.backup_save_failed),
+                    guidance = app.getString(R.string.backup_save_guidance),
                     error = error
                 )
             } finally {
@@ -167,30 +167,30 @@ fun BackupRestoreSettingsScreen(
     ) {
         item(key = "backup-scope") {
             BackupGuideCarousel(
-                sectionTitle = "备份内容",
+                sectionTitle = context.getString(R.string.backup_section_content),
                 pages = listOf(
                     BackupGuidePage(
                         R.drawable.ic_material_event,
-                        "全部课表与课程",
-                        "包含全部课表、课程、上课周次、节次时间及自定义作息。",
+                        context.getString(R.string.backup_all_schedules),
+                        context.getString(R.string.backup_all_schedules_summary),
                         tint = Color(0xFF4B8DFF),
                     ),
                     BackupGuidePage(
                         R.drawable.ic_material_settings_backup_restore,
-                        "个性化设置",
-                        "包含卡片样式、外观主题、首页布局、课程提醒、AI 设置与小组件样式。",
+                        context.getString(R.string.backup_personalization),
+                        context.getString(R.string.backup_personalization_summary),
                         tint = Color(0xFF8C78E8),
                     ),
                     BackupGuidePage(
                         R.drawable.ic_material_photo_library,
-                        "图片与导入记录",
-                        "包含正在使用的课表与小组件壁纸、AI 助理图片及 AI 导入历史。",
+                        context.getString(R.string.backup_images_history),
+                        context.getString(R.string.backup_images_history_summary),
                         tint = Color(0xFF39A89A),
                     ),
                     BackupGuidePage(
                         R.drawable.ic_material_verified_user,
-                        "敏感信息留在本机",
-                        "API Key、教务登录状态与系统权限不会被备份。备份文件未加密，请勿分享给他人。",
+                        context.getString(R.string.backup_sensitive_local),
+                        context.getString(R.string.backup_sensitive_local_summary),
                         tint = Color(0xFFE09B3F),
                     )
                 ),
@@ -199,17 +199,17 @@ fun BackupRestoreSettingsScreen(
             )
         }
         item(key = "backup-actions") {
-            GlassPreferenceSection("本地备份") {
+            GlassPreferenceSection(context.getString(R.string.backup_local_section)) {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsActionRow(
-                        title = "导出备份",
-                        subtitle = "将当前课表与设置导出为 .sleepdown 文件",
-                        buttonText = "保存",
+                        title = context.getString(R.string.backup_export),
+                        subtitle = context.getString(R.string.backup_export_summary),
+                        buttonText = context.getString(R.string.backup_save),
                         iconRes = R.drawable.ic_share_schedule,
                         backdrop = backdrop,
                         onClick = {
                             if (busyLabel == null && preparedBackupName == null) {
-                                busyLabel = "正在整理并检查备份…"
+                                busyLabel = app.getString(R.string.backup_preparing)
                                 statusMessage = null
                                 statusIsError = false
                                 scope.launch {
@@ -227,7 +227,7 @@ fun BackupRestoreSettingsScreen(
                                     } catch (error: CancellationException) {
                                         throw error
                                     } catch (error: Exception) {
-                                        showFailure("无法生成备份", "尚未创建导出文件，现有数据没有变化", error)
+                                        showFailure(app.getString(R.string.backup_generate_failed), app.getString(R.string.backup_generate_guidance), error)
                                     } finally {
                                         if (!pickerOpened) {
                                             preparedBackupName = null
@@ -243,9 +243,9 @@ fun BackupRestoreSettingsScreen(
                     )
                     SettingsDivider()
                     SettingsActionRow(
-                        title = "从备份恢复",
-                        subtitle = "选择备份文件后可先预览内容，确认前不会修改当前数据",
-                        buttonText = "选择",
+                        title = context.getString(R.string.backup_restore),
+                        subtitle = context.getString(R.string.backup_restore_summary),
+                        buttonText = context.getString(R.string.backup_choose),
                         iconRes = R.drawable.ic_download,
                         backdrop = backdrop,
                         onClick = {
@@ -256,9 +256,9 @@ fun BackupRestoreSettingsScreen(
             }
         }
         item(key = "webdav") {
-            GlassPreferenceSection("WebDAV 备份") {
+            GlassPreferenceSection(context.getString(R.string.backup_webdav_section)) {
                 SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
-                    SettingsNavigationRow("远端备份与恢复", "连接个人网盘或 NAS，管理手动与自动备份", onClick = onOpenWebDav)
+                    SettingsNavigationRow(context.getString(R.string.backup_webdav_row_title), context.getString(R.string.backup_webdav_row_summary), onClick = onOpenWebDav)
                 }
             }
         }
@@ -286,7 +286,7 @@ fun BackupRestorePreviewScreen(
     val app = remember(context) { context.applicationContext }
     val scope = rememberCoroutineScope()
     val topPadding = detailContentTopPadding()
-    var busyLabel by remember(source) { mutableStateOf<String?>("正在检查备份文件…") }
+    var busyLabel by remember(source) { mutableStateOf<String?>(null) }
     var statusMessage by remember(source) { mutableStateOf<String?>(null) }
     var statusIsError by remember(source) { mutableStateOf(false) }
     var preview by remember(source) { mutableStateOf<BackupRestorePreviewState?>(null) }
@@ -301,13 +301,13 @@ fun BackupRestorePreviewScreen(
     LaunchedEffect(source) {
         preview = null
         showReplaceConfirmation = false
-        busyLabel = "正在检查备份文件…"
+        busyLabel = context.getString(R.string.backup_checking)
         statusMessage = null
         statusIsError = false
         runCatching {
             withContext(Dispatchers.IO) {
                 val input = context.contentResolver.openInputStream(source)
-                    ?: error("系统未能打开备份文件")
+                    ?: error(context.getString(R.string.backup_open_failed))
                 val archive = input.use { BackupCodec.decode(it) }
                 AppIdentity.requireTrustedBackupSource(
                     archive.manifest.sourcePackageName,
@@ -328,8 +328,8 @@ fun BackupRestorePreviewScreen(
         }.onFailure { error ->
             if (error is CancellationException) throw error
             showFailure(
-                title = "无法读取这份备份",
-                guidance = "它可能不是 SleepDown 备份、文件不完整，或来自暂不支持的版本；你现有的数据没有变化",
+                title = context.getString(R.string.backup_read_failed),
+                guidance = context.getString(R.string.backup_read_guidance),
                 error = error
             )
         }
@@ -340,7 +340,7 @@ fun BackupRestorePreviewScreen(
         // Claim the submission before launch/recomposition, including callbacks retained by the
         // closing confirmation dialog. A delayed callback must not reuse an already handled preview.
         if (busyLabel != null || preview !== previewState) return
-        busyLabel = "正在恢复，请不要关闭应用…"
+        busyLabel = context.getString(R.string.backup_restoring)
         showReplaceConfirmation = false
         scope.launch {
             statusMessage = null
@@ -357,15 +357,15 @@ fun BackupRestorePreviewScreen(
                 val warningSuffix = if (result.warnings.isEmpty()) {
                     ""
                 } else {
-                    "，另有 ${result.warnings.size} 项内容需在恢复后核对"
+                    context.getString(R.string.backup_warning_suffix, result.warnings.size)
                 }
-                statusMessage = "恢复完成$warningSuffix。"
+                statusMessage = context.getString(R.string.backup_restore_complete, warningSuffix)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 showFailure(
-                    title = "恢复没有完成",
-                    guidance = "请重新打开 SleepDown 查看结果，未完成的恢复会自动继续处理。",
+                    title = context.getString(R.string.backup_restore_failed),
+                    guidance = context.getString(R.string.backup_restore_guidance),
                     error = error
                 )
             } finally {
@@ -408,23 +408,23 @@ fun BackupRestorePreviewScreen(
     if (showReplaceConfirmation && previewState != null && busyLabel == null) {
         val report = previewState.report
         val replacementMessage = if (report.requiresExplicitReplaceConfirmation) {
-            "确认后将替换当前课表、设置及相关图片，且无法撤销。API Key、登录状态与系统权限不受影响。"
+            context.getString(R.string.backup_replace_message)
         } else {
-            "确认后将把这份备份中的课表、设置与图片恢复到应用。"
+            context.getString(R.string.backup_restore_message)
         }
         LiquidAlertDialog(
             title = if (report.requiresExplicitReplaceConfirmation) {
-                "要用这份备份替换当前数据吗？"
+                context.getString(R.string.backup_replace_title)
             } else {
-                "要恢复这份备份吗？"
+                context.getString(R.string.backup_restore_title)
             },
             message = replacementMessage,
             actions = listOf(
-                LiquidAlertAction("返回检查", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(context.getString(R.string.backup_return_check), LiquidAlertActionStyle.Cancel) {
                     showReplaceConfirmation = false
                 },
                 LiquidAlertAction(
-                    if (report.requiresExplicitReplaceConfirmation) "替换并恢复" else "确认恢复",
+                    if (report.requiresExplicitReplaceConfirmation) context.getString(R.string.backup_replace_restore) else context.getString(R.string.backup_confirm_restore),
                     if (report.requiresExplicitReplaceConfirmation) LiquidAlertActionStyle.Destructive
                     else LiquidAlertActionStyle.Primary
                 ) {
@@ -446,7 +446,8 @@ private fun BackupTaskStatusSection(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity
 ) {
-    GlassPreferenceSection("当前进度") {
+    val context = LocalContext.current
+    GlassPreferenceSection(context.getString(R.string.backup_progress_section)) {
         SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
             busyLabel?.let { label ->
                 Row(
@@ -467,7 +468,7 @@ private fun BackupTaskStatusSection(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = if (statusIsError) "需要处理" else "已完成",
+                        text = if (statusIsError) context.getString(R.string.backup_status_attention) else context.getString(R.string.backup_status_done),
                         style = MaterialTheme.typography.titleSmall,
                         color = if (statusIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                     )
@@ -490,6 +491,7 @@ private fun BackupPreviewContent(
     canRestore: Boolean,
     onConfirm: () -> Unit
 ) {
+    val context = LocalContext.current
     val report = preview.report
     val visibleWarnings = report.warnings
         .filterNot { it.code == BackupImportWarningCode.MISSING_ASSET }
@@ -508,29 +510,29 @@ private fun BackupPreviewContent(
     val contentPages = listOf(
         BackupGuidePage(
             R.drawable.ic_material_restore,
-            "备份来源",
-            "来自 SleepDown ${report.sourceAppVersionName}，保存于 ${formatBackupCreatedAt(report.createdAt)}。",
+            context.getString(R.string.backup_source),
+            context.getString(R.string.backup_source_summary, report.sourceAppVersionName, formatBackupCreatedAt(report.createdAt)),
             tint = Color(0xFF4F8EE8)
         ),
         BackupGuidePage(
             R.drawable.ic_material_event,
-            "课表与作息",
-            "${report.scheduleCount} 份课表、${report.courseCount} 门课程、${report.periodSchemeCount} 套作息，共 ${report.periodCount} 个节次。",
+            context.getString(R.string.backup_schedule_routines),
+            context.getString(R.string.backup_schedule_routines_summary, report.scheduleCount, report.courseCount, report.periodSchemeCount, report.periodCount),
             tint = Color(0xFF45A36B)
         ),
         BackupGuidePage(
             R.drawable.ic_material_settings_backup_restore,
-            "助手与小组件",
-            "包含 ${report.agentSessionCount} 天助手会话、${report.agentMessageCount} 条消息和 ${report.widgetAppearanceCount} 份小组件样式。",
+            context.getString(R.string.backup_assistant_widgets),
+            context.getString(R.string.backup_assistant_widgets_summary, report.agentSessionCount, report.agentMessageCount, report.widgetAppearanceCount),
             tint = Color(0xFF8A72D6)
         ),
         BackupGuidePage(
             R.drawable.ic_material_photo_library,
-            "壁纸与图片",
+            context.getString(R.string.backup_wallpapers),
             if (report.missingAssetCount == 0) {
-                "${report.presentAssetCount} 张壁纸或图片都可以恢复。"
+                context.getString(R.string.backup_assets_available, report.presentAssetCount)
             } else {
-                "${report.presentAssetCount} 张可以恢复，${report.missingAssetCount} 张在备份中找不到。"
+                context.getString(R.string.backup_assets_partial, report.presentAssetCount, report.missingAssetCount)
             },
             tint = Color(0xFFE28A45)
         )
@@ -539,11 +541,11 @@ private fun BackupPreviewContent(
         add(
             BackupGuidePage(
                 R.drawable.ic_material_verified_user,
-                if (!hasAttentionItems) "检查完成，可以恢复" else "检查完成，有内容需留意",
+                if (!hasAttentionItems) context.getString(R.string.backup_check_ok_title) else context.getString(R.string.backup_check_attention_title),
                 if (!hasAttentionItems) {
-                    "备份文件完整，可以继续恢复。"
+                    context.getString(R.string.backup_check_ok_summary)
                 } else {
-                    "课表和设置可以恢复；其余提示请左右滑动查看。"
+                    context.getString(R.string.backup_check_attention_summary)
                 },
                 tint = Color(0xFF43A36F),
             )
@@ -552,11 +554,11 @@ private fun BackupPreviewContent(
             add(
                 BackupGuidePage(
                     R.drawable.ic_material_photo_library,
-                    "部分图片会跳过",
+                    context.getString(R.string.backup_missing_assets_title),
                     report.missingAssets
-                        .map { backupAssetPurposeLabel(it.purpose) }
+                        .map { backupAssetPurposeLabel(context, it.purpose) }
                         .distinct()
-                        .joinToString("、", postfix = "在备份中找不到，其余内容仍可恢复。"),
+                        .joinToString(context.getString(R.string.list_separator), postfix = context.getString(R.string.backup_missing_assets_postfix)),
                     tint = Color(0xFFE26D5A)
                 )
             )
@@ -565,8 +567,8 @@ private fun BackupPreviewContent(
             add(
                 BackupGuidePage(
                     R.drawable.ic_material_settings_backup_restore,
-                    "恢复提示",
-                    userFacingBackupWarning(warning),
+                    context.getString(R.string.backup_restore_hint_title),
+                    userFacingBackupWarning(context, warning),
                     tint = Color(0xFFD99A36),
                 )
             )
@@ -575,7 +577,7 @@ private fun BackupPreviewContent(
             add(
                 BackupGuidePage(
                     R.drawable.ic_material_verified_user,
-                    "恢复后需要重新设置",
+                    context.getString(R.string.backup_reconfigure_title),
                     item,
                     tint = if (index % 2 == 0) Color(0xFF5A86D6) else Color(0xFF7B72D2),
                 )
@@ -583,16 +585,16 @@ private fun BackupPreviewContent(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BackupGuideCarousel("备份里有什么", contentPages, backdrop, config)
-        BackupGuideCarousel("恢复前检查", checkPages, backdrop, config)
-        GlassPreferenceSection("准备恢复") {
+        BackupGuideCarousel(context.getString(R.string.backup_content_section), contentPages, backdrop, config)
+        BackupGuideCarousel(context.getString(R.string.backup_check_section), checkPages, backdrop, config)
+        GlassPreferenceSection(context.getString(R.string.backup_prepare_section)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 SettingsInfoRow(
-                    "用这份备份恢复",
+                    context.getString(R.string.backup_prepare_title),
                     if (report.requiresExplicitReplaceConfirmation) {
-                        "点击「继续恢复」后还会再确认一次，确认后将使用这份备份替换当前数据。"
+                        context.getString(R.string.backup_prepare_replace_summary)
                     } else {
-                        "点击「继续恢复」后还会再确认一次，确认后将恢复备份内容。"
+                        context.getString(R.string.backup_prepare_restore_summary)
                     }
                 )
                 SettingsDivider()
@@ -604,14 +606,14 @@ private fun BackupPreviewContent(
                 ) {
                     if (canRestore) {
                         SettingsActionButton(
-                            label = "继续恢复",
+                            label = context.getString(R.string.backup_continue_restore),
                             backdrop = backdrop,
                             onClick = onConfirm,
                             modifier = Modifier.fillMaxWidth(),
                             destructive = true
                         )
                     } else {
-                        Text("正在恢复，请稍候…", style = MaterialTheme.typography.labelLarge)
+                        Text(context.getString(R.string.backup_restoring_wait), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -649,7 +651,7 @@ private fun BackupGuideCarousel(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            painter = painterResource(page.iconRes),
+                            painter = homeActionIconPainter(page.iconRes),
                             contentDescription = null,
                             modifier = Modifier.size(52.dp),
                             tint = page.tint ?: MaterialTheme.colorScheme.primary
@@ -695,21 +697,19 @@ private fun formatBackupCreatedAt(value: String): String = runCatching {
 private fun defaultBackupFileName(): String =
     "SleepDown-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.sleepdown"
 
-private fun backupAssetPurposeLabel(purpose: String): String = when (purpose) {
-    BackupAssetPurpose.SCHEDULE_WALLPAPER -> "课表壁纸"
-    BackupAssetPurpose.WIDGET_WALLPAPER -> "小组件壁纸"
-    BackupAssetPurpose.AGENT_ATTACHMENT -> "助手图片"
-    BackupAssetPurpose.AI_IMPORT_HISTORY_CONTEXT -> "AI 导入记录中的文件"
-    BackupAssetPurpose.AI_IMPORT_SCREENSHOT -> "AI 导入截图"
-    else -> "相关图片或文件"
+private fun backupAssetPurposeLabel(context: android.content.Context, purpose: String): String = when (purpose) {
+    BackupAssetPurpose.SCHEDULE_WALLPAPER -> context.getString(R.string.backup_asset_schedule_wallpaper)
+    BackupAssetPurpose.WIDGET_WALLPAPER -> context.getString(R.string.backup_asset_widget_wallpaper)
+    BackupAssetPurpose.AGENT_ATTACHMENT -> context.getString(R.string.backup_asset_agent_attachment)
+    BackupAssetPurpose.AI_IMPORT_HISTORY_CONTEXT -> context.getString(R.string.backup_asset_import_context)
+    BackupAssetPurpose.AI_IMPORT_SCREENSHOT -> context.getString(R.string.backup_asset_import_screenshot)
+    else -> context.getString(R.string.backup_asset_other)
 }
 
-private fun userFacingBackupWarning(warning: BackupImportWarning): String = when (warning.code) {
-    BackupImportWarningCode.MISSING_ASSET -> "有图片或文件已找不到，恢复时会自动跳过"
-    BackupImportWarningCode.WIDGET_INSTANCE_REQUIRES_REBUILD ->
-        "小组件样式会保留，但桌面上的小组件需要重新添加"
-    BackupImportWarningCode.NO_ACTIVE_SCHEDULE_SELECTED ->
-        "备份没有标记当前课表，恢复后会自动选中第一份课表"
+private fun userFacingBackupWarning(context: android.content.Context, warning: BackupImportWarning): String = when (warning.code) {
+    BackupImportWarningCode.MISSING_ASSET -> context.getString(R.string.backup_warning_missing_asset)
+    BackupImportWarningCode.WIDGET_INSTANCE_REQUIRES_REBUILD -> context.getString(R.string.backup_warning_widget_rebuild)
+    BackupImportWarningCode.NO_ACTIVE_SCHEDULE_SELECTED -> context.getString(R.string.backup_warning_no_active)
 }
 
 private const val BackupDocumentMimeType = "application/vnd.sleepdown"

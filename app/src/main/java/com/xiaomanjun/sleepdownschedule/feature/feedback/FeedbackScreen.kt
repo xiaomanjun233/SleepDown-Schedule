@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.feedback
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.itos.coui.chip.ChipTabButton
@@ -60,8 +64,10 @@ import com.itos.coui.chip.ChipTabRow
 import com.itos.coui.chip.CouiChipTabItem
 import com.itos.coui.floatingactionbutton.CouiFabDefaults
 import com.itos.coui.floatingactionbutton.Fab
-import com.itos.coui.icons.CouiIcons
 import com.itos.coui.search.SearchBar
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsSearch
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToolbarSearch
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
 import com.itos.coui.search.rememberCouiSearchBarState
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -107,23 +113,22 @@ internal const val FeedbackEditorDarkExtra = "feedback_editor_dark"
 internal const val FeedbackEditorAccentExtra = "feedback_editor_accent"
 
 private enum class FeedbackView(
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val own: Boolean = false,
     val kind: FeedbackKind? = null,
     val status: FeedbackStatus? = null,
 ) {
-    All("全部"),
-    Feature("功能建议", kind = FeedbackKind.Feature),
-    Bug("问题反馈", kind = FeedbackKind.Bug),
-    Mine("我的反馈", own = true),
-    InProgress("开发中", status = FeedbackStatus.InProgress),
-    PendingRelease("待发布", status = FeedbackStatus.PendingRelease),
-    Released("已发布", status = FeedbackStatus.Released),
-    Rejected("暂不采纳", status = FeedbackStatus.Rejected),
+    All(R.string.feedback_all),
+    Feature(R.string.feedback_feature, kind = FeedbackKind.Feature),
+    Bug(R.string.feedback_bug, kind = FeedbackKind.Bug),
+    Mine(R.string.feedback_mine, own = true),
+    InProgress(R.string.feedback_in_progress, status = FeedbackStatus.InProgress),
+    PendingRelease(R.string.feedback_pending_release, status = FeedbackStatus.PendingRelease),
+    Released(R.string.feedback_released, status = FeedbackStatus.Released),
+    Rejected(R.string.feedback_rejected, status = FeedbackStatus.Rejected),
 }
 
 private const val HiddenFeedbackCategories = "hidden_categories"
-private const val FeedbackCategoriesDescription = "选择展示的分类"
 private val FeedbackFabSize = 56.dp
 
 private data class FeedbackFeedState(
@@ -153,21 +158,21 @@ internal fun FeedbackScreen(
     client: FeedbackService,
     onBack: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     var view by rememberSaveable { mutableStateOf(FeedbackView.All) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var feedGeneration by remember { mutableIntStateOf(0) }
     var feed by remember { mutableStateOf(FeedbackFeedState()) }
-    val selection = remember { CardDeletionSelection("选择反馈") }
+    val selection = remember(context) { CardDeletionSelection(context.getString(R.string.feedback_select)) }
     var launching by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("feedback_display", Context.MODE_PRIVATE) }
     var hiddenCategories by remember(preferences) {
         mutableStateOf(preferences.getStringSet(HiddenFeedbackCategories, emptySet()).orEmpty().toSet())
     }
     val visibleCategories = FeedbackView.entries.filter { it == FeedbackView.All || it.name !in hiddenCategories }
-    val visibleTabs = remember(visibleCategories) { visibleCategories.map { CouiChipTabItem(it, it.label) } }
+    val visibleTabs = remember(visibleCategories, context) { visibleCategories.map { CouiChipTabItem(it, context.getString(it.labelRes)) } }
     val activeView = view.takeIf { it in visibleCategories } ?: FeedbackView.All
     val activity = context.findActivity()
     val scope = rememberCoroutineScope()
@@ -228,7 +233,7 @@ internal fun FeedbackScreen(
             throw cancellation
         } catch (error: Exception) {
             if (feedGeneration == generation) {
-                feed = FeedbackFeedState(initialLoading = false, error = feedbackError(error))
+                feed = FeedbackFeedState(initialLoading = false, error = feedbackError(error, context.resources))
             }
         }
     }
@@ -259,7 +264,7 @@ internal fun FeedbackScreen(
                 throw cancellation
             } catch (error: Exception) {
                 if (feedGeneration == generation) {
-                    feed = feed.copy(loadingMore = false, loadMoreError = feedbackError(error))
+                    feed = feed.copy(loadingMore = false, loadMoreError = feedbackError(error, context.resources))
                 }
             }
         }
@@ -285,7 +290,7 @@ internal fun FeedbackScreen(
         val result = ActivityTransitionCoordinator.openImmediate(owner, route.id, destination) { details.launch(it) }
         if (result is TransitionLaunchResult.Failed) {
             launching = false
-            Toast.makeText(context, "无法打开反馈详情", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.feedback_open_detail_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -313,7 +318,7 @@ internal fun FeedbackScreen(
         loadedItems.filter { activeView.own || it.owned }.associateBy(FeedbackItem::id)
     }
     CouiSettingsPageScaffold(
-        title = "问题反馈",
+        title = context.getString(R.string.feedback_title),
         config = config,
         showBack = onBack != null,
         onBack = { if (searching) changeSearch(false) else onBack?.invoke() },
@@ -322,31 +327,37 @@ internal fun FeedbackScreen(
             val accent = MaterialTheme.colorScheme.primary
             val categoryMenu: @Composable () -> Unit = {
                 val actions = FeedbackView.entries.filter { it != FeedbackView.All }.map { category ->
-                    AddMenuAction(label = category.label, checked = category in visibleCategories) {
+                    AddMenuAction(label = context.getString(category.labelRes), checked = category in visibleCategories) {
                         toggleCategory(category)
                     }
                 }
                 GlowOverflowMenuButton(dark, interactive = true, actions, Modifier, keepOpenOnSelection = true) { open ->
                     if (Build.VERSION.SDK_INT >= 34) {
                         ChipTabButton(
-                            onClick = open, contentDescription = FeedbackCategoriesDescription,
+                            onClick = open, contentDescription = context.getString(R.string.feedback_categories_description),
                             backdrop = backdrop, dark = dark,
                         ) {
-                            Icon(CouiIcons.Components, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Icon(ImageVector.vectorResource(R.drawable.ic_feedback_filter), contentDescription = null, modifier = Modifier.size(20.dp))
                         }
                     } else {
                         IconButton(onClick = open) {
-                            Icon(CouiIcons.Components, FeedbackCategoriesDescription)
+                            Icon(ImageVector.vectorResource(R.drawable.ic_feedback_filter), context.getString(R.string.feedback_categories_description))
                         }
                     }
                 }
             }
             Column {
-                SearchBar(
+                val changeQuery: (String) -> Unit = { value ->
+                    if (value.codePointCount(0, value.length) <= 100) setQuery(value)
+                }
+                if (LocalCouiLiquidMaterial.current && Build.VERSION.SDK_INT >= 31) {
+                    SettingsToolbarSearch(CouiSettingsSearch(query, searching, changeQuery, ::changeSearch),
+                        placeholder = context.getString(R.string.feedback_search_hint), backdrop = bodyBackdrop)
+                } else SearchBar(
                     state = search, query = query,
-                    onQueryChange = { value -> if (value.codePointCount(0, value.length) <= 100) setQuery(value) },
+                    onQueryChange = changeQuery,
                     onExpandedChange = ::changeSearch,
-                    placeholder = "搜索反馈", cancelText = "取消", clearDescription = "清空搜索",
+                    placeholder = context.getString(R.string.feedback_search_hint), cancelText = context.getString(R.string.action_cancel), clearDescription = context.getString(R.string.feedback_clear_search),
                     dark = dark, backdrop = backdrop,
                     onSearch = { focus.clearFocus() },
                 )
@@ -374,7 +385,7 @@ internal fun FeedbackScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             visibleCategories.forEach { tab ->
-                                FilterChip(activeView == tab, { select(tab) }, { Text(tab.label) }, colors = colors)
+                                 FilterChip(activeView == tab, { select(tab) }, { Text(context.getString(tab.labelRes)) }, colors = colors)
                             }
                         }
                     }
@@ -400,16 +411,16 @@ internal fun FeedbackScreen(
                         }
                     }
                     feed.error != null -> item(key = "feedback-error") {
-                        FeedbackListMessage(feed.error!!, "重试") { refresh++ }
+                        FeedbackListMessage(feed.error!!, context.getString(R.string.feedback_retry)) { refresh++ }
                     }
                     else -> {
                         if (feed.items.isEmpty()) item(key = "feedback-empty") {
                             val message = when {
-                                term.isNotEmpty() -> "未找到相关反馈"
-                                activeView == FeedbackView.All -> "暂无公开反馈"
-                                else -> "此分类暂无反馈"
+                                term.isNotEmpty() -> context.getString(R.string.feedback_no_match)
+                                activeView == FeedbackView.All -> context.getString(R.string.feedback_no_public)
+                                else -> context.getString(R.string.feedback_no_category)
                             }
-                            FeedbackListMessage(message, "刷新") { refresh++ }
+                            FeedbackListMessage(message, context.getString(R.string.feedback_refresh)) { refresh++ }
                         }
                         items(feed.items, key = { it.id }) { item ->
                             val ownsItem = item.id in ownedItems
@@ -431,12 +442,12 @@ internal fun FeedbackScreen(
                                     }
                                 }
                                 feed.loadMoreError != null -> item(key = "feedback-load-more-error") {
-                                    FeedbackListMessage(feed.loadMoreError!!, "重试") { loadNextPage() }
+                                    FeedbackListMessage(feed.loadMoreError!!, context.getString(R.string.feedback_retry)) { loadNextPage() }
                                 }
                                 !feed.hasMore -> item(key = "feedback-end") {
                                     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                                         Text(
-                                            "已加载全部 ${feed.items.size} 条反馈",
+                                            context.getString(R.string.feedback_loaded_all, feed.items.size),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.labelMedium,
                                         )
@@ -486,11 +497,11 @@ internal fun FeedbackScreen(
                                         },
                                     )
                                     started = result !is TransitionLaunchResult.Failed
-                                    if (!started) Toast.makeText(context, "无法打开新增反馈", Toast.LENGTH_SHORT).show()
+                                    if (!started) Toast.makeText(context, context.getString(R.string.feedback_open_new_failed), Toast.LENGTH_SHORT).show()
                                 } catch (cancellation: CancellationException) {
                                     throw cancellation
                                 } catch (_: Exception) {
-                                    Toast.makeText(context, "无法打开新增反馈", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.feedback_open_new_failed), Toast.LENGTH_SHORT).show()
                                 } finally {
                                     if (!started) launching = false
                                 }
@@ -504,8 +515,8 @@ internal fun FeedbackScreen(
                 cards = ownedItems,
                 config = config,
                 backdrop = bodyBackdrop,
-                confirmationTitle = "删除反馈？",
-                confirmationMessage = { count -> "将删除这 $count 条反馈。已公开的条目也会从列表移除。" },
+                confirmationTitle = context.getString(R.string.feedback_delete_title),
+                confirmationMessage = { count -> context.getString(R.string.feedback_delete_message, count) },
                 onDelete = { items ->
                     var deleted = 0
                     try {
@@ -513,12 +524,12 @@ internal fun FeedbackScreen(
                             client.delete(item.id)
                             deleted++
                         }
-                        Toast.makeText(context, "反馈已删除", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.feedback_deleted), Toast.LENGTH_SHORT).show()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        val message = feedbackError(error)
-                        throw FeedbackRequestException(if (deleted == 0) message else "已删除 $deleted 条，$message")
+                        val message = feedbackError(error, context.resources)
+                        throw FeedbackRequestException(if (deleted == 0) message else context.getString(R.string.feedback_deleted_count, deleted, message))
                     } finally {
                         if (deleted > 0) refreshAfterDeletion(deleted)
                     }
@@ -540,10 +551,11 @@ private fun FeedbackRow(
     onSelect: () -> Unit,
     onClick: () -> Unit,
 ) {
+    val context = LocalContext.current
     val statusColor = feedbackStatusColor(item, dark)
     val firstLine = item.description.lineSequence().firstOrNull().orEmpty()
     val preview = if (firstLine.length > 72) firstLine.take(71) + "…" else firstLine
-    val summary = listOf(item.kindLabel, item.releaseVersion, preview).filter(String::isNotBlank).joinToString(" · ")
+    val summary = listOf(item.kindLabel(context.resources), item.releaseVersion, preview).filter(String::isNotBlank).joinToString(" · ")
     SettingsGroup(backdrop, config) {
         Column(Modifier.fillMaxWidth()
             .cardSelectionInteraction(
@@ -578,7 +590,7 @@ private fun FeedbackRow(
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        "开发者回复：$reply",
+                        context.getString(R.string.feedback_developer_reply, reply),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
@@ -600,7 +612,8 @@ internal fun feedbackStatusColor(item: FeedbackItem, dark: Boolean): Color =
 
 @Composable
 internal fun FeedbackStatusBadge(item: FeedbackItem, color: Color) {
-    Text(item.statusLabel, color = color, style = MaterialTheme.typography.labelMedium,
+    val resources = LocalContext.current.resources
+    Text(item.statusLabel(resources), color = color, style = MaterialTheme.typography.labelMedium,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(Capsule()).background(color.copy(alpha = 0.14f))
             .padding(horizontal = 9.dp, vertical = 4.dp))
@@ -614,10 +627,10 @@ private fun FeedbackAddButton(backdrop: Backdrop, dark: Boolean, accent: Color, 
             onClick = onClick, dark = dark,
             material = CouiFabDefaults.translucentMaterial(accent, dark),
         ) {
-            Icon(Icons.Rounded.Add, "新增反馈", Modifier.size(24.dp), tint = Color.White)
+            Icon(Icons.Rounded.Add, stringResource(R.string.feedback_add), Modifier.size(24.dp), tint = Color.White)
         }
     } else {
-        SleepDownFloatingAddButton(backdrop, "新增反馈", onClick, accent.copy(alpha = 0.76f),
+        SleepDownFloatingAddButton(backdrop, stringResource(R.string.feedback_add), onClick, accent.copy(alpha = 0.76f),
             blurRadius = 8.dp, buttonSize = FeedbackFabSize)
     }
 }
@@ -630,5 +643,7 @@ private fun FeedbackListMessage(message: String, action: String, onAction: () ->
     }
 }
 
-internal fun feedbackError(error: Exception): String =
-    (error as? FeedbackRequestException)?.message ?: "暂时无法连接反馈服务，请重试"
+internal fun feedbackError(error: Exception, resources: android.content.res.Resources? = null): String =
+    (error as? FeedbackRequestException)?.message
+        ?: resources?.getString(R.string.feedback_service_unavailable)
+        ?: "暂时无法连接反馈服务，请重试"

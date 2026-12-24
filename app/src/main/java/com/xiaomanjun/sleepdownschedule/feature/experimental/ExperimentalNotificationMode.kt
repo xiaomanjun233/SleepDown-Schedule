@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.experimental
 
+import com.xiaomanjun.sleepdownschedule.R
 import android.content.Context
 import android.os.Build
 import com.xiaomanjun.sleepdownschedule.BuildConfig
@@ -7,16 +8,16 @@ import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseExperiment
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode
 
 /** The removable vendor layer. Ordinary notification settings remain the shared baseline. */
-internal enum class ExperimentalNotificationMode(val label: String) {
-    STANDARD("普通通知"),
-    LIVE_UPDATE("实时活动"),
-    FLUID_CLOUD("流体云"),
-    FLUID_CLOUD_LIVE_UPDATE("流体云+实时活动"),
-    YOYO_LIVE_UPDATE("YOYO建议+实时活动"),
-    SUPER_ISLAND("超级岛");
+internal enum class ExperimentalNotificationMode(@androidx.annotation.StringRes val labelRes: Int) {
+    STANDARD(R.string.option_regular),
+    LIVE_UPDATE(R.string.option_live),
+    FLUID_CLOUD(R.string.option_cloud),
+    FLUID_CLOUD_LIVE_UPDATE(R.string.option_cloud_live),
+    YOYO_LIVE_UPDATE(R.string.option_yoyo_live),
+    SUPER_ISLAND(R.string.option_island);
 
-    val badgeText: String?
-        get() = if (this == STANDARD || this == LIVE_UPDATE) null else "实验功能"
+    val experimental: Boolean
+        get() = this != STANDARD && this != LIVE_UPDATE
 }
 
 internal object ExperimentalNotificationModes {

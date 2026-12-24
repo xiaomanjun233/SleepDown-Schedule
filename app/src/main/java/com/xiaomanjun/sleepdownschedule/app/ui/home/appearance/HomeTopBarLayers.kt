@@ -19,9 +19,6 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
 import com.xiaomanjun.sleepdownschedule.app.ui.rootTopBarLayoutHeight
 import com.xiaomanjun.sleepdownschedule.core.performance.HomeWallpaperImages
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
-import com.xiaomanjun.sleepdownschedule.core.performance.TopBarEntranceContainer
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalToolbarBackdropBlurred
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
@@ -52,7 +49,6 @@ import java.time.LocalDate
 internal fun HomeTopBarLayers(
     motion: HomePageMotion,
     scene: HomeSceneSources,
-    startupPhase: StartupPhase,
     visualState: AppState,
     homeMode: HomeMode,
     weekViewStyle: WeekViewStyle,
@@ -70,8 +66,7 @@ internal fun HomeTopBarLayers(
     HomeSwitchPane(rootPageMotion, secondary = false,
         modifier = Modifier.fillMaxWidth().homeSidebarContentInset(homeSidebarState),
         pageClip = HomeSwitchClip.TopBar, retainContent = true) {
-        TopBarEntranceContainer(
-            phase = startupPhase,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(
@@ -141,18 +136,13 @@ internal fun HomeTopBarLayers(
                     .zIndex(11f)
                     .homeCountdownShockwave(0.75f)
             ) {
-                val topBarContent: @Composable () -> Unit = {
-                    CompositionLocalProvider(LocalToolbarBackdropBlurred provides showTopGradient) {
-                        bar()
-                    }
-                }
                 if (LocalVisualEffects.current.usesCouiControls) {
                     CompositionLocalProvider(
                         com.xiaomanjun.sleepdownschedule.glow.LocalCouiHomeTopBarActive provides true,
                         com.xiaomanjun.sleepdownschedule.backdrop.LocalHomeToolbarBackdrop provides scene.toolbar
-                    ) { topBarContent() }
+                    ) { bar() }
                 } else {
-                    topBarContent()
+                    bar()
                 }
             }
             if (weekViewStyle == WeekViewStyle.BOUNDLESS) {

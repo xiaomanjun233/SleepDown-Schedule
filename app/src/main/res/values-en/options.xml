@@ -1,0 +1,15 @@
+<resources>
+    <string name="option_light">Light</string>
+    <string name="option_dark">Dark</string>
+    <string name="option_follow">Auto</string>
+    <string name="option_minimal">Minimal</string>
+    <string name="option_character">Mascot</string>
+    <string name="option_glass">Liquid Glass</string>
+    <string name="option_glow">Glow</string>
+    <string name="option_regular">Standard</string>
+    <string name="option_live">Live Updates</string>
+    <string name="option_cloud">Fluid Cloud</string>
+    <string name="option_cloud_live">Cloud + Live</string>
+    <string name="option_yoyo_live">YOYO + Live</string>
+    <string name="option_island">HyperIsland</string>
+</resources>

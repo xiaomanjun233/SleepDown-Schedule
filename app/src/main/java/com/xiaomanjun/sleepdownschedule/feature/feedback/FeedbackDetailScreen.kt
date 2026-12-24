@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
@@ -70,22 +71,22 @@ internal fun FeedbackDetailPage(
     )
     if (confirming) {
         LiquidAlertDialog(
-            title = "删除这条反馈？",
-            message = "删除后无法恢复。已公开的条目也会从列表移除。",
+            title = context.getString(R.string.feedback_delete_one_title),
+            message = context.getString(R.string.feedback_delete_one_message),
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { confirming = false },
-                LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive) {
+                LiquidAlertAction(context.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel) { confirming = false },
+                LiquidAlertAction(context.getString(R.string.settings_detail_delete), LiquidAlertActionStyle.Destructive) {
                     confirming = false
                     deleting = true
                     scope.launch {
                         try {
                             client.delete(item.id)
-                            Toast.makeText(context, "反馈已删除", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.feedback_deleted), Toast.LENGTH_SHORT).show()
                             onDeleted()
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
-                            Toast.makeText(context, feedbackError(error), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, feedbackError(error, context.resources), Toast.LENGTH_SHORT).show()
                         } finally {
                             deleting = false
                         }
@@ -106,17 +107,18 @@ private fun FeedbackDetailScreen(
     onBack: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val context = LocalContext.current
     val dark = appUsesDarkTheme(config)
     val statusColor = feedbackStatusColor(item, dark)
     CouiSettingsPageScaffold(
-        title = "反馈详情",
+             title = context.getString(R.string.feedback_detail_title),
         config = config,
         showBack = true,
         onBack = onBack,
         topBarActions = { backdrop ->
             if (item.owned && !deleting) {
                 CouiSettingsToolbarButton(backdrop, onClick = onDelete) {
-                    Icon(CouiIcons.Delete, "删除反馈", Modifier.size(20.dp), tint = CouiTheme.colorScheme.onSurface)
+                            Icon(CouiIcons.Delete, context.getString(R.string.feedback_delete_action), Modifier.size(20.dp), tint = CouiTheme.colorScheme.onSurface)
                 }
             }
         },
@@ -132,14 +134,14 @@ private fun FeedbackDetailScreen(
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             FeedbackStatusBadge(item, statusColor)
-                            Text(listOf(item.kindLabel, item.releaseVersion).filter(String::isNotBlank).joinToString(" · "),
+                            Text(listOf(item.kindLabel(context.resources), item.releaseVersion).filter(String::isNotBlank).joinToString(" · "),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                         }
                         FeedbackProgress(item.stage, statusColor, dark)
                         Text(item.title, style = MaterialTheme.typography.titleLarge)
                         SelectionContainer { Text(item.description, style = MaterialTheme.typography.bodyLarge) }
                         if (item.owned && item.contact.isNotBlank()) {
-                            Text("联系方式 · ${item.contact}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Text(context.getString(R.string.feedback_contact, item.contact), color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -148,7 +150,7 @@ private fun FeedbackDetailScreen(
             if (item.note.isNotBlank()) item(key = "feedback-reply") {
                 SettingsGroup(backdrop, config) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("开发者回复", style = MaterialTheme.typography.titleMedium)
+                         Text(context.getString(R.string.feedback_developer_reply_title), style = MaterialTheme.typography.titleMedium)
                         SelectionContainer { Text(item.note, style = MaterialTheme.typography.bodyLarge) }
                     }
                 }

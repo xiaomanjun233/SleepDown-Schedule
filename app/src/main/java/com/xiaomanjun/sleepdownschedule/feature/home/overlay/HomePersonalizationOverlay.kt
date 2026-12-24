@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -29,15 +30,21 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassPanelTintAlpha
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
 import com.xiaomanjun.sleepdownschedule.glass.DeferredGlassRoundedRectangle
+import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
+import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
+import com.xiaomanjun.sleepdownschedule.glass.ui.LocalOverlaySurfaceBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.MorphDialogSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
+import com.xiaomanjun.sleepdownschedule.glass.ui.rememberCrossfadeBackdrop
 import kotlin.math.roundToInt
 
 @Composable
@@ -108,7 +115,18 @@ internal fun BoxScope.HomePersonalizationAnimatedOverlay(
         val surfaceAlpha = remember(geometry, latestPreview) {
             { geometry.value.surfaceAlpha * (1f - latestPreview.value.coerceIn(0f, 1f)) }
         }
-        PersonalizationMaterial(Modifier.matchParentSize(), backdrop, config, shape, surfaceAlpha)
+        val usesNativePanel = LocalNativeMaterialSurfaceRenderer.current != null
+        val panelSurfaceBackdrop = if (!usesNativePanel && backdrop != null) {
+            rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "personalize-panel-surface")
+        } else null
+        PersonalizationMaterial(
+            Modifier.matchParentSize(), backdrop, config, shape, surfaceAlpha, panelSurfaceBackdrop
+        )
+        val controlBackdrop = if (panelSurfaceBackdrop != null) {
+            rememberCrossfadeBackdrop(panelSurfaceBackdrop, backdrop) {
+                latestPreview.value.coerceIn(0f, 1f)
+            }
+        } else null
 
         // Clip the viewport outside the form's scale and overscroll translation.
         Box(
@@ -137,7 +155,9 @@ internal fun BoxScope.HomePersonalizationAnimatedOverlay(
                 }
             }
         ) {
-            content(Modifier.fillMaxSize().then(if (settled) Modifier else Modifier.clearAndSetSemantics { }))
+            CompositionLocalProvider(LocalOverlaySurfaceBackdrop provides controlBackdrop) {
+                content(Modifier.fillMaxSize().then(if (settled) Modifier else Modifier.clearAndSetSemantics { }))
+            }
         }
 
         if (!settled) {
@@ -169,7 +189,8 @@ private fun PersonalizationMaterial(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     shape: Shape,
-    surfaceAlpha: () -> Float
+    surfaceAlpha: () -> Float,
+    surfaceBackdrop: LayerBackdrop?
 ) {
     val light = glassUsesLightStyle(config)
     val tint = if (light) HomeLightGlassSurfaceColor.copy(alpha = HomeLightGlassPanelTintAlpha)
@@ -195,7 +216,13 @@ private fun PersonalizationMaterial(
         surfaceColor = tint,
         shape = shape,
         modifier = modifier,
+        surfaceBackdrop = surfaceBackdrop,
         backdrop = backdrop,
+        blurRadius = 22.dp,
+        lensHeight = LiquidChrome.overlayLensHeight,
+        lensAmount = LiquidChrome.overlayLensAmount,
+        darkOverride = !light,
+        containerOptics = true,
         surfaceAlpha = surfaceAlpha
     )
 }

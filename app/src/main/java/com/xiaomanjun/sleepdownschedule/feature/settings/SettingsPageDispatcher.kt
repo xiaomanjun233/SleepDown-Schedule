@@ -21,7 +21,6 @@ import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestorePreviewScree
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackScreen
-import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.ScheduleManagerScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.AutoUpdateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.ChangelogSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.ColorOsAboutSettingsScreen
@@ -68,14 +67,6 @@ internal class SettingsSchedulePageHost(
 )
 
 @Stable
-internal data class SettingsScheduleManagerActions(
-    val onCreateSchedule: (String) -> Unit = {},
-    val onActivateSchedule: (Int, (() -> Unit)?) -> Unit = { _, _ -> },
-    val onRenameSchedule: (Int, String) -> Unit = { _, _ -> },
-    val onDeleteSchedule: (Int) -> Unit = {}
-)
-
-@Stable
 internal data class SettingsPageDispatchActions(
     val onOpenPage: (SettingsPage) -> Unit,
     val onOpenRootPage: (SettingsPage) -> Unit = onOpenPage,
@@ -106,7 +97,6 @@ internal fun SharedSettingsPageContent(
     slices: SettingsPageSlices,
     exitBridge: SettingsPageExitBridge,
     scheduleHost: SettingsSchedulePageHost,
-    scheduleManagerActions: SettingsScheduleManagerActions,
     actions: SettingsPageDispatchActions
 ) {
     when (page) {
@@ -199,14 +189,6 @@ internal fun SharedSettingsPageContent(
             exitCommitRequest = exitBridge.exitCommitRequest,
             onExitCommitFinished = exitBridge.onExitCommitFinished
         )
-        SettingsPage.ScheduleManager -> ScheduleManagerScreen(
-            state = state,
-            backdrop = backdrop,
-            onCreateSchedule = scheduleManagerActions.onCreateSchedule,
-            onActivateSchedule = scheduleManagerActions.onActivateSchedule,
-            onRenameSchedule = scheduleManagerActions.onRenameSchedule,
-            onDeleteSchedule = scheduleManagerActions.onDeleteSchedule
-        )
         SettingsPage.BackupRestore -> BackupRestoreSettingsScreen(
             state = pageState,
             backdrop = backdrop,
@@ -223,7 +205,7 @@ internal fun SharedSettingsPageContent(
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "没有找到要预览的备份文件，请返回后重新选择。",
+                    androidx.compose.ui.res.stringResource(com.xiaomanjun.sleepdownschedule.R.string.settings_detail_backup_preview_missing),
                     modifier = Modifier.padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -242,7 +224,6 @@ internal fun SharedSettingsPageContent(
         }
         SettingsPage.SoftwareUpdate -> SoftwareUpdateSettingsScreen(
             state = pageState,
-            backdrop = backdrop,
             showVersionNotes = actions.showUpdateNotes,
             onOpenVersionNotes = actions.onOpenUpdateNotes
         )

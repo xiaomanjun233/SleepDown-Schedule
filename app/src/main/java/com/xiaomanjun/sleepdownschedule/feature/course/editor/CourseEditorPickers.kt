@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
@@ -7,7 +9,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeCoursePeriodTimes
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -20,18 +21,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,18 +50,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
-import com.kyant.shapes.Capsule
-import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenteredDialogContentTransition
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.ui.settings.CouiForwardIndicator
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlInputDialog
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import java.time.LocalTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTime
@@ -71,12 +66,17 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.matchingPeriodIndicesForCourseClock
 import kotlin.math.max
 import kotlinx.coroutines.flow.map
-import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults as MiuixBasicComponentDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 
 internal sealed interface CourseEditorPickerRequest {
     val title: String
+
+    data class Input(
+        override val title: String,
+        val field: CourseField,
+        val initialValue: String,
+        val onConfirm: (String) -> Unit,
+    ) : CourseEditorPickerRequest
 
     data class Wheel(
         override val title: String,
@@ -93,6 +93,7 @@ internal sealed interface CourseEditorPickerRequest {
         val preferredColumns: Int,
         val presets: List<GridPreset> = emptyList(),
         val requireSelection: Boolean = false,
+        val singleChoice: Boolean = false,
         val onConfirm: (Set<Int>) -> Unit
     ) : CourseEditorPickerRequest
 
@@ -145,28 +146,25 @@ internal fun boundedPeriodPickerSelection(
 
 @Composable
 internal fun <T> DialogMultiGridSelector(
-    title: String,
+    field: CourseField,
     values: List<T>,
     selected: Set<T>,
     displayValue: String,
     preferredColumns: Int,
     onSelected: (Set<T>) -> Unit,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
     label: (T) -> String
 ) {
+    val strings = LocalContext.current.resources
     if (values.isEmpty()) return
     val selectedIndices = values.indices.filterTo(linkedSetOf()) { values[it] in selected }
-    CourseEditorPickerValue(
-        title = title,
+    CourseEditorCard(
+        field = field,
         value = displayValue,
-        backdrop = backdrop,
-        config = config,
         onClick = {
             onOpenPicker(
                 CourseEditorPickerRequest.Grid(
-                    title = "选择$title",
+                    title = strings.getString(R.string.course_choose, strings.getString(field.label)),
                     labels = values.map(label),
                     selectedIndices = selectedIndices,
                     preferredColumns = preferredColumns,
@@ -181,7 +179,6 @@ internal fun <T> DialogMultiGridSelector(
 
 @Composable
 internal fun DialogPeriodSelector(
-    title: String,
     values: List<Int>,
     periods: List<PeriodEntity>,
     start: Int,
@@ -194,10 +191,9 @@ internal fun DialogPeriodSelector(
     onCustomTimeSelected: (String, String) -> Unit,
     onLessonTimesSelected: (List<CoursePeriodTime>) -> Unit,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
     label: (Int) -> String
 ) {
+    val strings = LocalContext.current.resources
     val safeValues = remember(values) { values.distinct().sorted().ifEmpty { listOf(1) } }
     val startIndex = safeValues.indexOf(start).takeIf { it >= 0 } ?: 0
     val endIndex = (safeValues.indexOf(end).takeIf { it >= 0 } ?: startIndex).coerceAtLeast(startIndex)
@@ -218,17 +214,16 @@ internal fun DialogPeriodSelector(
     }
     val displayStartIndex = matchingIndices.firstOrNull()?.let(safeValues::indexOf) ?: startIndex
     val displayEndIndex = matchingIndices.lastOrNull()?.let(safeValues::indexOf) ?: endIndex
-    CourseEditorPickerValue(
-        title = title,
+    CourseEditorCard(
+        field = CourseField.Period,
         value = customRange?.takeIf { matchingIndices.isEmpty() }?.let { (customStart, customEnd) -> "$customStart - $customEnd" }
-            ?: if (matchingIndices.isEmpty() && (start !in safeValues || end !in safeValues)) "请选择时间"
-            else "${label(safeValues[displayStartIndex])} - ${label(safeValues[displayEndIndex])}",
-        backdrop = backdrop,
-        config = config,
+            ?: if (matchingIndices.isEmpty() && (start !in safeValues || end !in safeValues)) strings.getString(R.string.course_choose_time)
+            else if (displayStartIndex == displayEndIndex) label(safeValues[displayStartIndex])
+            else strings.getString(R.string.course_range, safeValues[displayStartIndex], safeValues[displayEndIndex]),
         onClick = {
             onOpenPicker(
                 CourseEditorPickerRequest.Period(
-                    title = "选择节次",
+                    title = strings.getString(R.string.course_choose_period),
                     labels = safeValues.map(label),
                     startIndex = displayStartIndex,
                     endIndex = displayEndIndex,
@@ -254,64 +249,24 @@ internal fun DialogPeriodSelector(
 }
 
 @Composable
-private fun DialogRangeWheelSelector(
-    title: String,
-    values: List<Int>,
-    start: Int,
-    end: Int,
-    displayValue: String? = null,
-    onRangeSelected: (Int, Int) -> Unit,
-    onOpenPicker: (CourseEditorPickerRequest) -> Unit,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    label: (Int) -> String
-) {
-    val safeValues = remember(values) { values.distinct().sorted().ifEmpty { listOf(1) } }
-    val startIndex = safeValues.indexOf(start).takeIf { it >= 0 } ?: 0
-    val endIndex = (safeValues.indexOf(end).takeIf { it >= 0 } ?: startIndex).coerceAtLeast(startIndex)
-    CourseEditorPickerValue(
-        title = title,
-        value = displayValue ?: "${label(safeValues[startIndex])} - ${label(safeValues[endIndex])}",
-        backdrop = backdrop,
-        config = config,
-        onClick = {
-            onOpenPicker(
-                CourseEditorPickerRequest.Wheel(
-                    title = "选择$title",
-                    labels = safeValues.map(label),
-                    startIndex = startIndex,
-                    endIndex = endIndex,
-                    onConfirm = { selectedStart, selectedEnd ->
-                        onRangeSelected(safeValues[selectedStart], safeValues[selectedEnd ?: selectedStart])
-                    }
-                )
-            )
-        }
-    )
-}
-
-@Composable
 internal fun <T> DialogSingleWheelSelector(
-    title: String,
+    field: CourseField,
     values: List<T>,
     selected: T,
     onSelected: (T) -> Unit,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
     label: (T) -> String
 ) {
+    val strings = LocalContext.current.resources
     val safeValues = values.ifEmpty { return }
     val selectedIndex = safeValues.indexOf(selected).coerceAtLeast(0)
-    CourseEditorPickerValue(
-        title = title,
+    CourseEditorCard(
+        field = field,
         value = label(safeValues[selectedIndex]),
-        backdrop = backdrop,
-        config = config,
         onClick = {
             onOpenPicker(
                 CourseEditorPickerRequest.Wheel(
-                    title = "选择$title",
+                    title = strings.getString(R.string.course_choose, strings.getString(field.label)),
                     labels = safeValues.map(label),
                     startIndex = selectedIndex,
                     onConfirm = { index, _ -> onSelected(safeValues[index]) }
@@ -322,107 +277,42 @@ internal fun <T> DialogSingleWheelSelector(
 }
 
 @Composable
-internal fun CourseEditorPickerValue(
-    title: String,
-    value: String,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    onClick: () -> Unit
-) {
-    val buttonTextColor = LocalContentColor.current
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            // Match the original selector capsule's 42dp height. The surrounding LazyColumn keeps
-            // its original 12dp spacing, so replacing four selectors does not grow the dialog.
-            .height(42.dp)
-            // Only round the pressed/selection indication emitted by BasicComponent. This row has
-            // no persistent capsule background in its resting state.
-            .clip(RoundedRectangle(18.dp))
-    ) {
-        MiuixBasicComponent(
-            title = title,
-            titleColor = MiuixBasicComponentDefaults.titleColor(
-                color = buttonTextColor,
-                disabledColor = buttonTextColor.copy(alpha = 0.38f)
-            ),
-            modifier = Modifier.fillMaxSize(),
-            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-            endActions = {
-                Text(
-                    value,
-                    color = buttonTextColor.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(max = 132.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                CouiForwardIndicator(
-                    contentDescription = "打开${title}选择器",
-                    tint = buttonTextColor.copy(alpha = 0.62f)
-                )
-            },
-            onClick = onClick
-        )
-    }
-}
-
-@Composable
-internal fun CourseEditorColorValue(
-    colorArgb: Long?,
-    automaticColorArgb: Long,
-    onClick: () -> Unit
-) {
-    val contentColor = LocalContentColor.current
-    val previewColor = colorArgb ?: automaticColorArgb
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .height(42.dp)
-            .clip(RoundedRectangle(18.dp))
-    ) {
-        MiuixBasicComponent(
-            title = "课程颜色",
-            titleColor = MiuixBasicComponentDefaults.titleColor(
-                color = contentColor,
-                disabledColor = contentColor.copy(alpha = 0.38f)
-            ),
-            modifier = Modifier.fillMaxSize(),
-            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-            endActions = {
-                Surface(
-                    modifier = Modifier.size(20.dp),
-                    shape = Capsule(),
-                    color = ComposeColor(previewColor.toInt()),
-                    border = BorderStroke(1.dp, contentColor.copy(alpha = 0.28f))
-                ) {}
-                Spacer(Modifier.width(8.dp))
-                CouiForwardIndicator(
-                    contentDescription = "打开课程颜色选择器",
-                    tint = contentColor.copy(alpha = 0.62f)
-                )
-            },
-            onClick = onClick
-        )
-    }
-}
-
-@Composable
 internal fun CourseEditorPickerOverlay(
     show: Boolean,
     request: CourseEditorPickerRequest,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    renderInRootScaffold: Boolean,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit
 ) {
+    val strings = LocalContext.current.resources
+    val input = request as? CourseEditorPickerRequest.Input
+    if (input != null) {
+        val initialText = input.initialValue
+        ControlInputDialog(
+            show = show,
+            title = request.title,
+            initialValue = initialText,
+            dark = appUsesDarkTheme(config),
+            placeholder = strings.getString(input.field.label),
+            confirmEnabled = { text -> when (input.field) {
+                CourseField.Name -> text.isNotBlank()
+                CourseField.Credit -> isValidCourseCredit(text)
+                else -> true
+            } },
+            feedback = { text -> when {
+                input.field == CourseField.Name && text.isBlank() && initialText.isNotEmpty() ->
+                    strings.getString(R.string.course_name_empty)
+                input.field == CourseField.Credit && text.isNotBlank() && !isValidCourseCredit(text) ->
+                    strings.getString(R.string.course_credit_invalid)
+                else -> null
+            } },
+            onDismiss = onDismiss,
+            onDismissFinished = onDismissFinished,
+            onConfirm = input.onConfirm,
+        )
+        return
+    }
     // This picker owns its theme-tinted sheet, so its foreground follows that surface instead of
     // the wallpaper sampled by the page below it.
     val dark = appUsesDarkTheme(config)
@@ -495,16 +385,17 @@ internal fun CourseEditorPickerOverlay(
         contentPadding = if (request is CourseEditorPickerRequest.Wheel) PaddingValues(0.dp)
             else com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         actions = listOf(
-            LiquidAlertAction("取消",
+            LiquidAlertAction(strings.getString(R.string.action_cancel),
                 LiquidAlertActionStyle.Cancel, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     onDismiss()
                 }),
-            LiquidAlertAction("确定",
+            LiquidAlertAction(strings.getString(R.string.action_ok),
                 LiquidAlertActionStyle.Primary,
                 enabled = gridRequest?.requireSelection != true || selectedIndices.isNotEmpty(),
                 dismissOnClick = false, onClick = action@{
                     when (request) {
+                        is CourseEditorPickerRequest.Input -> return@action
                         is CourseEditorPickerRequest.Wheel -> request.onConfirm(
                             startIndex,
                             endIndex.takeIf { request.endIndex != null }
@@ -530,7 +421,7 @@ internal fun CourseEditorPickerOverlay(
                                     return@action
                                 }
                                 if (!end.isAfter(start)) {
-                                    timeError = "结束时间必须晚于开始时间"
+                                    timeError = strings.getString(R.string.course_time_order)
                                     return@action
                                 }
                                 if (start != initialCustomStart || end != initialCustomEnd || request.customStartTime == null || !request.customPeriodTimes.isNullOrBlank()) {
@@ -560,7 +451,7 @@ internal fun CourseEditorPickerOverlay(
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     com.xiaomanjun.sleepdownschedule.ui.settings.LiquidOptionTabs(
                         selectedIndex = timeMode.ordinal,
-                        labels = listOf("按节次", "自定义时间", "按课时"),
+                        labels = listOf(strings.getString(R.string.course_by_period), strings.getString(R.string.course_custom_time), strings.getString(R.string.course_by_lesson)),
                         backdrop = backdrop, config = config, width = maxWidth,
                         followAppTheme = true
                     ) { index ->
@@ -630,20 +521,20 @@ internal fun CourseEditorPickerOverlay(
                     )
                     if (displayedTimeMode == CourseEditorTimeMode.Lessons) {
                         CourseLessonClockPicker(lessonClock, periodRequest.periodIndices, periodRequest.availablePeriodIndices, periodRequest.minimumStartTime, backdrop,
-                            config, renderInRootScaffold) {
+                            config) {
                             lessonClock = it
                             timeError = null
                         }
                     } else if (displayedTimeMode == CourseEditorTimeMode.Range) {
                         if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
                             Column {
-                                Text("开始", color = pickerContentColor)
+                                Text(strings.getString(R.string.course_start), color = pickerContentColor)
                                 val minimum = periodRequest.minimumStartTime?.let { it.hour * 60 + it.minute } ?: 0
                                 com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
                                     startHour * 60 + startMinute, minimum..1439) {
                                     startHour = it / 60; startMinute = it % 60; timeError = null
                                 }
-                                Text("结束", color = pickerContentColor)
+                                Text(strings.getString(R.string.course_end), color = pickerContentColor)
                                 com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
                                     endHour * 60 + endMinute, 0..1439) {
                                     endHour = it / 60; endMinute = it % 60; timeError = null
@@ -651,8 +542,8 @@ internal fun CourseEditorPickerOverlay(
                             }
                         } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(Modifier.fillMaxWidth()) {
-                                Text("开始", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = pickerContentColor.copy(alpha = 0.62f))
-                                Text("结束", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = pickerContentColor.copy(alpha = 0.62f))
+                                Text(strings.getString(R.string.course_start), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = pickerContentColor.copy(alpha = 0.62f))
+                                Text(strings.getString(R.string.course_end), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = pickerContentColor.copy(alpha = 0.62f))
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -673,7 +564,7 @@ internal fun CourseEditorPickerOverlay(
                                     onValueChange = onValueChange,
                                     range = range,
                                     visibleItemCount = 3,
-                                    label = { it.toString().padStart(2, '0') + if (index % 2 == 0) "时" else "分" },
+                                    label = { it.toString().padStart(2, '0') + if (index % 2 == 0) strings.getString(R.string.course_hour) else strings.getString(R.string.course_minute) },
                                     wrapAround = index % 2 == 1,
                                     colors = pickerColors,
                                     textStyle = pickerTextStyle,
@@ -747,6 +638,7 @@ internal fun CourseEditorPickerOverlay(
                         labels = gridRequest.labels,
                         selectedIndices = selectedIndices,
                         preferredColumns = gridRequest.preferredColumns,
+                        singleChoice = gridRequest.singleChoice,
                         contentColor = pickerContentColor,
                         dark = dark,
                         onSelectionChange = { selectedIndices = it }
@@ -765,6 +657,7 @@ private fun CourseEditorSelectionGrid(
     labels: List<String>,
     selectedIndices: Set<Int>,
     preferredColumns: Int,
+    singleChoice: Boolean,
     contentColor: ComposeColor,
     dark: Boolean,
     onSelectionChange: (Set<Int>) -> Unit
@@ -789,8 +682,9 @@ private fun CourseEditorSelectionGrid(
         val cellHeightPx = with(density) { cellHeight.toPx() }
 
         fun toggle(index: Int) {
-            val next = latestSelection.toMutableSet()
-            if (!next.add(index)) next.remove(index)
+            val next = if (singleChoice) setOf(index) else latestSelection.toMutableSet().apply {
+                if (!add(index)) remove(index)
+            }
             latestOnSelectionChange(next)
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
@@ -799,7 +693,7 @@ private fun CourseEditorSelectionGrid(
             Modifier
                 .fillMaxWidth()
                 .height(gridHeight)
-                .pointerInput(labels, columns, gapPx, cellHeightPx) {
+                .pointerInput(labels, columns, gapPx, cellHeightPx, singleChoice) {
                     var gestureSelection = mutableSetOf<Int>()
                     var selectMode = true
                     var lastIndex = -1
@@ -820,6 +714,7 @@ private fun CourseEditorSelectionGrid(
                     fun applyDragIndex(index: Int) {
                         if (index == lastIndex) return
                         lastIndex = index
+                        if (singleChoice) return toggle(index)
                         if (selectMode) gestureSelection.add(index) else gestureSelection.remove(index)
                         latestOnSelectionChange(gestureSelection.toSet())
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

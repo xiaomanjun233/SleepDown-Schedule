@@ -47,7 +47,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port", shadows = [LayoutShadowWebView::class])
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w411dp-h891dp-port", shadows = [LayoutShadowWebView::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AiImportConversationPreviewUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -107,7 +107,7 @@ class AiImportConversationPreviewUiTest {
     }
 
     @Test
-    @Config(qualifiers = "w1280dp-h900dp-land")
+    @Config(qualifiers = "zh-rCN-w1280dp-h900dp-land")
     fun tabletHistoryCanReturnToTheRunningTaskAndStatsRemainAboveTheInput() {
         val context = compose.activity
         AiImportHistoryStore.clear(context)

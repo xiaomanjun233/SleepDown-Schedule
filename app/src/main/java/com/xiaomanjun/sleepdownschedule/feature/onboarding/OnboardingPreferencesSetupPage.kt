@@ -63,6 +63,7 @@ internal fun OnboardingPreferencesSetupPage(
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     var iconStyle by remember(context) { mutableStateOf(AppIconManager.currentStyle(context)) }
     val normalizedHomeMode = if (config.defaultHomeMode == HomeStartMode.WEEK) {
@@ -81,8 +82,8 @@ internal fun OnboardingPreferencesSetupPage(
     ) {
         // Group 1: Launcher Icon Style
         CouiGroup(
-            title = "应用图标",
-            footer = "选择桌面图标外观，返回桌面后自动生效",
+            title = strings.getString(R.string.guide_app_icon),
+            footer = strings.getString(R.string.guide_app_icon_hint),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
             topSpacing = 4.dp,
@@ -95,7 +96,7 @@ internal fun OnboardingPreferencesSetupPage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 IconStyleChoiceOption(
-                    label = AppIconStyle.KANBAN.label,
+                    label = strings.getString(AppIconStyle.KANBAN.labelRes),
                     iconRes = R.mipmap.ic_launcher_kanban_light,
                     selected = iconStyle == AppIconStyle.KANBAN,
                     onClick = {
@@ -105,7 +106,7 @@ internal fun OnboardingPreferencesSetupPage(
                     modifier = Modifier.weight(1f),
                 )
                 IconStyleChoiceOption(
-                    label = AppIconStyle.MINIMAL.label,
+                    label = strings.getString(AppIconStyle.MINIMAL.labelRes),
                     iconRes = R.mipmap.ic_launcher_light,
                     selected = iconStyle == AppIconStyle.MINIMAL,
                     onClick = {
@@ -119,8 +120,8 @@ internal fun OnboardingPreferencesSetupPage(
 
         // Group 2: Default Home View
         CouiGroup(
-            title = "首页默认视图",
-            footer = "进入应用后默认展示的课表视图，随时可在「设置 → 通用设置」切换",
+            title = strings.getString(R.string.guide_default_view),
+            footer = strings.getString(R.string.guide_default_view_hint),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
         ) {
@@ -132,14 +133,14 @@ internal fun OnboardingPreferencesSetupPage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 HomeViewChoiceOption(
-                    label = "日视图",
+                    label = strings.getString(R.string.settings_day),
                     isWeek = false,
                     selected = normalizedHomeMode == HomeStartMode.DAY,
                     onClick = { onUpdateGeneralConfig(config.copy(defaultHomeMode = HomeStartMode.DAY)) },
                     modifier = Modifier.weight(1f),
                 )
                 HomeViewChoiceOption(
-                    label = "周视图",
+                    label = strings.getString(R.string.settings_week),
                     isWeek = true,
                     selected = normalizedHomeMode == HomeStartMode.WEEK,
                     onClick = { onUpdateGeneralConfig(config.copy(defaultHomeMode = HomeStartMode.WEEK)) },
@@ -158,6 +159,7 @@ private fun IconStyleChoiceOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
     val scheme = CouiTheme.colorSchemeFor(false)
     val labelColor by animateColorAsState(
         targetValue = if (selected) scheme.accent else scheme.onSurfaceVariant,
@@ -174,7 +176,7 @@ private fun IconStyleChoiceOption(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .semantics { contentDescription = "图标风格 $label" },
+            .semantics { contentDescription = strings.getString(R.string.guide_icon_style, label) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
@@ -208,6 +210,7 @@ private fun HomeViewChoiceOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
     val scheme = CouiTheme.colorSchemeFor(false)
     val labelColor by animateColorAsState(
         targetValue = if (selected) scheme.accent else scheme.onSurfaceVariant,
@@ -224,7 +227,7 @@ private fun HomeViewChoiceOption(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .semantics { contentDescription = "默认视图 $label" },
+            .semantics { contentDescription = strings.getString(R.string.guide_home_view, label) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Matches SettingsThemeModeUi exact 70.dp / 180:392 native vector phone preview

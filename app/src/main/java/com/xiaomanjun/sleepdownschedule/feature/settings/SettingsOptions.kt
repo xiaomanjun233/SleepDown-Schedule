@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
@@ -27,12 +29,13 @@ fun SettingsAppIconStyleRow(
     config: ScheduleConfigEntity,
     onSelected: (AppIconStyle) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val options = AppIconStyle.entries
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     SleepDownLiquidDropdownPreference(
-        items = options.map { it.label },
+        items = options.map { strings.getString(it.labelRes) },
         selectedIndex = selectedIndex,
-        title = "图标风格",
+        title = strings.getString(R.string.settings_icon_style),
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),
@@ -50,12 +53,13 @@ fun SettingsAppIconModeRow(
     config: ScheduleConfigEntity,
     onSelected: (AppIconMode) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val options = AppIconMode.entries
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     SleepDownLiquidDropdownPreference(
-        items = options.map { it.label },
+        items = options.map { strings.getString(it.labelRes) },
         selectedIndex = selectedIndex,
-        title = "应用图标深浅色",
+        title = strings.getString(R.string.settings_icon_theme),
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),
@@ -73,12 +77,13 @@ fun SettingsHomeStartModeRow(
     config: ScheduleConfigEntity,
     onSelected: (HomeStartMode) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val options = listOf(HomeStartMode.DAY, HomeStartMode.WEEK)
     val normalizedSelected = if (selected == HomeStartMode.TWO_DAY) HomeStartMode.DAY else selected
     SleepDownLiquidDropdownPreference(
-        items = listOf("日视图", "周视图"),
+        items = listOf(strings.getString(R.string.settings_day), strings.getString(R.string.settings_week)),
         selectedIndex = options.indexOf(normalizedSelected).coerceAtLeast(0),
-        title = "默认首页视图",
+        title = strings.getString(R.string.settings_default_home),
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),
@@ -96,11 +101,12 @@ internal fun SettingsDayViewModeRow(
     config: ScheduleConfigEntity,
     onSelected: (DayViewMode) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val options = DayViewMode.entries
     SleepDownLiquidDropdownPreference(
-        items = listOf("默认模式", "两日模式"),
+        items = listOf(strings.getString(R.string.settings_default), strings.getString(R.string.settings_two_day)),
         selectedIndex = options.indexOf(selected).coerceAtLeast(0),
-        title = "日视图模式",
+        title = strings.getString(R.string.settings_day_style),
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),
@@ -118,11 +124,12 @@ internal fun SettingsWeekViewStyleRow(
     config: ScheduleConfigEntity,
     onSelected: (WeekViewStyle) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val options = WeekViewStyle.entries
     SleepDownLiquidDropdownPreference(
-        items = listOf("普通模式", "无界模式"),
+        items = listOf(strings.getString(R.string.settings_normal), strings.getString(R.string.settings_boundless)),
         selectedIndex = options.indexOf(selected).coerceAtLeast(0),
-        title = "周视图模式",
+        title = strings.getString(R.string.settings_week_style),
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),

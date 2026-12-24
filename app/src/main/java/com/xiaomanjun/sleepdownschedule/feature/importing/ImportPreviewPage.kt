@@ -9,7 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
@@ -19,7 +21,10 @@ import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 @Composable
 fun ImportPreviewPage(draft: ImportDraft, config: ScheduleConfigEntity, visible: Boolean,
     submitting: Boolean, errorMessage: String?, onBack: () -> Unit,
-    onDraftChanged: (ImportDraft) -> Unit, onConfirm: (Boolean) -> Unit,
+    onDraftChanged: (ImportDraft, AiEduImportProgress) -> Unit, onConfirm: (Boolean) -> Unit,
+    sourceProgress: AiEduImportProgress? = null,
+    overwriteTarget: ImportOverwriteTarget? = null,
+    willAutoUploadScript: Boolean = false,
     onContentMountedChanged: (Boolean) -> Unit = {}) {
     val shown = remember { mutableStateOf(visible) }
     val latestMountedChanged by rememberUpdatedState(onContentMountedChanged)
@@ -36,14 +41,15 @@ fun ImportPreviewPage(draft: ImportDraft, config: ScheduleConfigEntity, visible:
             onDispose { latestMountedChanged(false) }
         }
         BackHandler(enabled = shown.value) { if (!submitting) onBack() }
-        DetailActivityScaffold(title = "导入预览", config = config,
-            onBack = { if (!submitting) onBack() }, compactTopBar = true,
-            centerCompactTitle = true, compactTitleMatchesSettings = true) { backdrop ->
+        DetailActivityScaffold(title = stringResource(R.string.import_preview_title), config = config,
+            onBack = { if (!submitting) onBack() }) { backdrop ->
             Box(Modifier.fillMaxSize().padding(top = detailContentTopPadding()).navigationBarsPadding()) {
                 ConfirmScheduleScreen(draft = draft, backdrop = backdrop,
                     submitting = submitting, errorMessage = errorMessage,
+                    overwriteTarget = overwriteTarget,
+                    willAutoUploadScript = willAutoUploadScript,
                     onCancel = { if (!submitting) onBack() },
-                    onDraftChanged = onDraftChanged, onConfirm = onConfirm)
+                    sourceProgress = sourceProgress, onDraftChanged = onDraftChanged, onConfirm = onConfirm)
             }
         }
     }

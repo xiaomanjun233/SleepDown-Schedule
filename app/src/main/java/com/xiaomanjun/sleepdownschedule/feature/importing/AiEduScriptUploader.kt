@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -129,10 +130,10 @@ internal object AiEduScriptUploader {
                 verified.submission.finish(savedName, uploaded)
             }
             val message = when {
-                !uploadAfterSave && savedName != null -> "教务脚本已保存到我的适配"
-                uploaded -> "教务脚本已保存并上传"
-                savedName != null -> "脚本已保存在本机，上传失败"
-                else -> "教务脚本保存失败"
+                !uploadAfterSave && savedName != null -> appContext.getString(R.string.import_script_saved_local)
+                uploaded -> appContext.getString(R.string.import_script_saved_uploaded)
+                savedName != null -> appContext.getString(R.string.import_script_saved_upload_failed)
+                else -> appContext.getString(R.string.import_script_save_failed)
             }
             withContext(Dispatchers.Main) { Toast.makeText(appContext, message, Toast.LENGTH_LONG).show() }
         }

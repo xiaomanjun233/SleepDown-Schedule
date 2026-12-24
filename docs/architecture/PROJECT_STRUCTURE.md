@@ -207,7 +207,6 @@ com/xiaomanjun/sleepdownschedule/
 | 根包入口 | 实现位置 |
 | --- | --- |
 | `SettingsDetailActivity`、`EduSchoolSelectActivity`、`EduImportActivity` | `app.ui` 中对应 `*Host` |
-| `ScheduleManagerActivity` | `feature.schedule.manager.ScheduleManagerActivityHost` |
 | AI 历史、详情与进度 Activity | `feature.importing.history` / `feature.importing.progress` 中对应 `*Host` |
 | 四个扩展 Widget Provider | `feature.widget.providers` 中对应 `*Host` |
 | `DayAgentForegroundService` | `feature.agent.background.DayAgentForegroundServiceHost` |
@@ -224,9 +223,9 @@ com/xiaomanjun/sleepdownschedule/
 | [页面与日期](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/page/) | `HomeSceneLayers`、`HomePageScaffold`、`HomeSceneFrame`、`HomeCalendar`、`HomeDialogState`、`HomeImportReveal` | 原生 Dock 随页面以全尺寸录制。日期、周数和表头预览分别保留。页面帧键由这里组织，关闭中的弹窗保留本次内容。 |
 | [导航与导入](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/) | `HomeTabNavigation`、`HomeSidebarHost`、`HomePaneNavigation`、`HomeSecondaryPane`、`HomeImportRoute`、`HomeImportSubmission` | 底栏和侧栏共用日周切换规则。侧栏先取消课表预览，再由前台分栏处理退出请求。小屏打开导入 Activity，大屏复用分栏表单。 |
 | [外观与个性化](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/) | `HomeAppearance`、`HomeWallpaperLayers`、`HomeCourseSampling`、`HomeCourseColors`、`HomeTopBarLayers`、`HomeDock`、`HomePersonalization` | 文字取色使用可见裁切区域。壁纸显示亮度独立于玻璃采样。无界星期行绘于渐变和顶栏之上。滑杆预览期间实时绘制页面。 |
-| [菜单与跨窗口交接](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/menu/) | `HomeMenuState`、`HomeMenuActions`、`HomeMenuRequests`、`HomeMenuLayers`、`HomeMenuDestination` | 区分菜单自身回弹与目标 Activity 接管的返回。跳周、课表设置、多课表管理等到菜单完全收起再打开。 |
+| [菜单与跨窗口交接](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/menu/) | `HomeMenuState`、`HomeMenuActions`、`HomeMenuRequests`、`HomeMenuLayers`、`HomeMenuDestination` | 区分菜单自身回弹与目标 Activity 接管的返回。首页锚点菜单收起后再打开跳周、课表设置和多课表管理。凝光系统菜单在点选时提交操作，收起完成后清理窗口状态。 |
 | [课程弹层](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/course/) | `HomeCourseEditing`、`HomeCoursePopups`、`HomeCourseEditors`、`HomeCourseEditConfirmation` | 停补课编辑定位到原课程。Miuix 弹层与页面是同级节点。编辑表单在选择保存范围和退出动画期间保留。 |
-| [多课表](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/schedule/) | `HomeSchedulePicker`、`HomeScheduleOverlays` | 管理页与入口位于缩放层内、录制层外，入口不会出现在预览中。快速设置保存后再打开详情。 |
+| [多课表](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/schedule/) | `HomeSchedulePicker`、`HomeScheduleOverlays` | 首页与助手共用选择器。管理页与入口位于缩放层内、录制层外，入口不会出现在预览中。快速设置在事务内合并改动，保存成功后再打开详情。 |
 | [绘制与缓存](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/scene/) | `HomeSceneRecorder`、`HomePickerFrames`、`HomeSceneSources`、`HomeOverlayBackdrops`、`HomeOverlayDepth`、`HomeDetailCapture` | 录制成功后才发布预览帧。区分整页、课程壁纸和标题栏下方的正文。助理、编辑器、弹窗在绘制时读取实时坐标和缩放。跨窗口坐标在捕获时读取。 |
 
 `schedule` 读取 `scene` 提供的帧状态，`scene` 无需引用课表选择器。架构检查会检测首页子目录之间的循环引用。历史拆分与恢复点见[视觉拆分记录](../reports/2026-12-15-home-visuals.md)和[首页状态与目录整理](../reports/2026-12-15-home-state.md)。

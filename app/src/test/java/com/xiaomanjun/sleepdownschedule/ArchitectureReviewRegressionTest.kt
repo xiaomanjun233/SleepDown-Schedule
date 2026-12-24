@@ -141,15 +141,14 @@ class ArchitectureReviewRegressionTest {
     fun replayingOldConfirmationMustKeepTheStartedImport() {
         val machine = AiImportSessionMachine()
         val old = AiEduImportProgress(awaitingConfirmation = true, attachmentTitle = "A")
-        machine.update(old)
         var launches = 0
-        machine.setActions(onConfirm = {
+        val id = machine.beginConfirmation(old, onConfirm = {
             launches++
             machine.beginTask(AiEduImportProgress(taskId = "active"))
         })
         fun send() {
             machine.update(old.copy(userPrompt = "导入"))
-            machine.confirm()
+            machine.confirmWithPrompt(id, "导入")
         }
         send()
         assertEquals("active", machine.state.value.taskId)
@@ -163,15 +162,15 @@ class ArchitectureReviewRegressionTest {
     fun atomicConfirmWithPromptIgnoresDuplicateConfirmations() {
         val machine = AiImportSessionMachine()
         var launches = 0
-        machine.beginConfirmation(
+        val id = machine.beginConfirmation(
             progress = AiEduImportProgress(taskId = "confirm-1", attachmentTitle = "B"),
             onConfirm = {
                 launches++
                 machine.beginTask(AiEduImportProgress(taskId = "active-1"))
             }
         )
-        assertTrue(machine.confirmWithPrompt("confirm-1", "导入课表"))
-        assertFalse(machine.confirmWithPrompt("confirm-1", "重复发送"))
+        assertTrue(machine.confirmWithPrompt(id, "导入课表"))
+        assertFalse(machine.confirmWithPrompt(id, "重复发送"))
         assertEquals(1, launches)
         assertEquals("active-1", machine.state.value.taskId)
         assertEquals(AiImportPhase.RUNNING, machine.state.value.phase)

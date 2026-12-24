@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
@@ -32,11 +33,11 @@ internal fun HomeJumpWeekDialog(
     show: Boolean,
     initialWeek: Int,
     totalWeeks: Int,
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     onDismissRequest: () -> Unit,
     onDismissFinished: (Int?) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val boundedTotalWeeks = totalWeeks.coerceAtLeast(1)
     var selectedWeek by remember(initialWeek, boundedTotalWeeks) {
         mutableStateOf(initialWeek.coerceIn(1, boundedTotalWeeks))
@@ -56,7 +57,7 @@ internal fun HomeJumpWeekDialog(
     )
     SleepDownPickerDialog(
         show = show,
-        title = "跳转周数",
+        title = strings.getString(R.string.home_jump),
         onDismissRequest = {
             confirmedWeek = null
             onDismissRequest()
@@ -67,13 +68,13 @@ internal fun HomeJumpWeekDialog(
         config = config,
 
         actions = listOf(
-            LiquidAlertAction("取消",
+            LiquidAlertAction(strings.getString(R.string.action_cancel),
                 LiquidAlertActionStyle.Cancel, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     confirmedWeek = null
                     onDismissRequest()
                 }),
-            LiquidAlertAction("跳转",
+            LiquidAlertAction(strings.getString(R.string.home_go),
                 LiquidAlertActionStyle.Primary, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     confirmedWeek = selectedWeek
@@ -82,7 +83,7 @@ internal fun HomeJumpWeekDialog(
         )
     ) {
         Text(
-            text = "选择要查看的教学周",
+            text = strings.getString(R.string.home_choose_week),
             modifier = Modifier.fillMaxWidth(),
             color = textColor.copy(alpha = 0.62f),
             style = MaterialTheme.typography.bodySmall,
@@ -93,7 +94,7 @@ internal fun HomeJumpWeekDialog(
             onValueChange = { selectedWeek = it },
             range = 1..boundedTotalWeeks,
             visibleItemCount = 3,
-            label = { "第${it}周" },
+            label = { strings.getString(R.string.home_week_number, it) },
             colors = pickerColors,
             textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title1.copy(
                 color = textColor,

@@ -30,7 +30,7 @@ class CourseAlarmReceiver : BroadcastReceiver() {
         NotificationScheduler.withShortWakeLock(context, "course_alarm") {
             NotificationScheduler.createChannel(context)
             val payload = NotificationScheduler.payloadFromIntent(intent)
-            val name = payload?.name ?: intent.getStringExtra("courseName") ?: "课程"
+            val name = payload?.name ?: intent.getStringExtra("courseName") ?: context.getString(R.string.notification_course_default)
             val location = payload?.location ?: intent.getStringExtra("location").orEmpty()
             val timeText = payload?.timeText ?: intent.getStringExtra("timeText").orEmpty()
             val mode = runCatching { NotificationMode.valueOf(intent.getStringExtra("notificationMode") ?: NotificationMode.STANDARD.name) }.getOrDefault(NotificationMode.STANDARD)
@@ -62,8 +62,8 @@ class CourseAlarmReceiver : BroadcastReceiver() {
             } else {
                 NotificationCompat.Builder(context, NotificationScheduler.channelId())
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle("快上课了：$name")
-                    .setContentText(if (location.isBlank()) "请准备上课" else "地点：$location")
+                    .setContentTitle(context.getString(R.string.notification_course_soon, name))
+                    .setContentText(if (location.isBlank()) context.getString(R.string.notification_prepare_class) else context.getString(R.string.notification_location, location))
                     .setAutoCancel(true)
                     .build()
             }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -20,13 +19,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,9 +48,9 @@ import com.itos.coui.search.CouiSearchBarState
 import com.itos.coui.search.rememberCouiSearchBarState
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.LiquidButton
-import com.kyant.backdrop.catalog.components.liquidButtonVisualTransform
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidSearchStyle
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
+import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidSearchBar
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.shape.CouiShape
@@ -254,7 +250,7 @@ internal fun CouiSettingsPageScaffold(
                                             else {
                                                 CouiSettingsToolbarButton(topBarBackdropOverride ?: source, onBack,
                                                     darkOverride = sampledDark, sampleExplicitBackdrop = webToolbarMaterial) {
-                                                    Icon(CouiIcons.Back, "返回", Modifier.size(24.dp), tint = toolbarForeground)
+                                                    Icon(CouiIcons.Back, stringResource(R.string.action_back), Modifier.size(24.dp), tint = toolbarForeground)
                                                 }
                                             }
                                         }
@@ -267,20 +263,22 @@ internal fun CouiSettingsPageScaffold(
                                             state = searchState, query = rootSearch.query,
                                             onQueryChange = rootSearch.onQueryChange,
                                             onExpandedChange = rootSearch.onExpandedChange,
-                                            placeholder = "搜索设置项", cancelText = "取消", clearDescription = "清空搜索",
+                                            placeholder = stringResource(R.string.settings_search_hint),
+                                            cancelText = stringResource(R.string.action_cancel),
+                                            clearDescription = stringResource(R.string.settings_clear_search),
                                             shadowProgress = largeHeader?.state?.collapsedFraction ?: 0f,
                                             requestInputFocus = rootSearch.requestInputFocus,
-                                        ) else if (rootSearch != null) CouiCompatibleSettingsSearch(rootSearch,
+                                        ) else if (rootSearch != null) SettingsToolbarSearch(rootSearch, stringResource(R.string.settings_search_hint),
                                             backdrop = source.takeIf { sampling && LocalCouiLiquidMaterial.current })
                                     }
                                     if (largeHeader != null && rootSearch != null && Build.VERSION.SDK_INT >= 28) {
                                         CollapsingTopAppBar(modifier = chrome, state = largeHeader.state,
                                             searchState = searchState, title = title, color = colors.onSurface,
                                             backgroundColor = if (LocalCouiLiquidMaterial.current) Color.Transparent else colors.background,
-                                            searchBar = searchBar)
+                                            searchBar = searchBar, useCouiBlur = true)
                                     } else if (largeHeader != null && rootSearch != null) {
                                         Column(chrome) {
-                                            TopAppBar(title = label, colors = barColors, windowInsets = insets)
+                                            TopAppBar(title = label, colors = barColors, windowInsets = insets, useCouiBlur = true)
                                             Box(Modifier.padding(vertical = 8.dp)) {
                                                 searchBar()
                                             }
@@ -288,19 +286,20 @@ internal fun CouiSettingsPageScaffold(
                                     } else if (largeHeader != null) LargeTopAppBar(modifier = chrome,
                                         title = label, navigationIcon = navigation,
                                         actions = { topBarActions(topBarBackdropOverride ?: source) },
-                                        scrollBehavior = largeHeader, windowInsets = insets, colors = barColors)
+                                        scrollBehavior = largeHeader, windowInsets = insets, colors = barColors,
+                                        useCouiBlur = true)
                                     else TopAppBar(modifier = chrome, title = label,
                                         navigationIcon = navigation,
                                         actions = { topBarActions(topBarBackdropOverride ?: source) }, windowInsets = insets,
                                         colors = if (topBarExtra != null && material)
                                             CouiTopAppBarDefaults.colors(backgroundColor = colors.background) else barColors,
                                         contentModifier = toolbarContent, centerTitle = centerTopBarTitle,
-                                        contentBelowTitle = topBarExtra)
+                                        contentBelowTitle = topBarExtra, useCouiBlur = true)
                                 }
                             }
                             if (showTopGradientBlur && (LocalCouiLiquidMaterial.current && sampling ||
                                     topBarExtra != null && !material))
-                                SettingsGradientTopBar(pageConfig, source.takeIf { sampling }, true,
+                                SettingsGradientTopBar(pageConfig, source.takeIf { sampling },
                                     bottomExtension = if (topBarExtra != null) 32.dp else 0.dp, content = toolbar)
                             else toolbar()
                         }
@@ -324,83 +323,17 @@ internal fun CouiSettingsPageScaffold(
     }
 }
 
-/** 液态材质及旧系统沿用 COUI 搜索几何，分别由 glass 和普通填色提供表面。 */
 @Composable
-private fun CouiCompatibleSettingsSearch(search: CouiSettingsSearch, backdrop: Backdrop?) {
-    val colors = CouiTheme.colorScheme
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val dark = CouiTheme.isDark
-    val scope = rememberCoroutineScope()
-    val highlight = remember(scope) { InteractiveHighlight(scope) }
-    LaunchedEffect(search.expanded) {
-        if (!search.expanded) {
-            keyboard?.hide()
-            focus.clearFocus()
-        }
-    }
-    Row(Modifier.fillMaxWidth().height(CouiSearchBarDefaults.height)
-        .padding(horizontal = CouiPageDefaults.horizontalMargin),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CouiSearchBarDefaults.cancelGap)) {
-        val field: @Composable () -> Unit = {
-        BasicTextField(search.query, search.onQueryChange,
-            Modifier.fillMaxSize()
-                .onFocusChanged { if (it.isFocused) search.onExpandedChange(true) },
-            textStyle = rememberCouiTextStyle(CouiTextKind.Search).copy(color = colors.onSurface),
-            cursorBrush = SolidColor(colors.onSurface), singleLine = true,
-            decorationBox = { field ->
-                Row(Modifier.fillMaxSize().padding(horizontal = CouiSearchBarDefaults.iconStart),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(CouiSearchBarDefaults.innerIconSlot), contentAlignment = Alignment.Center) {
-                        Icon(CouiIcons.SearchField, null, Modifier.size(CouiSearchBarDefaults.iconSize),
-                            tint = colors.onSurfaceVariant)
-                    }
-                    Box(Modifier.weight(1f)) {
-                        if (search.query.isEmpty()) Text(text = "搜索设置项", kind = CouiTextKind.Search,
-                            color = colors.onSurfaceVariant)
-                        field()
-                    }
-                    if (search.query.isNotEmpty()) Box(Modifier.size(CouiSearchBarDefaults.innerIconSlot)
-                        .clickable { search.onQueryChange("") }, contentAlignment = Alignment.Center) {
-                        Icon(CouiIcons.Close, "清空搜索", Modifier.size(CouiSearchBarDefaults.iconSize),
-                            tint = colors.onSurfaceVariant)
-                    }
-                }
-            })
-        }
-        val surfaceHeight = if (backdrop != null) LiquidSearchStyle.height else CouiSearchBarDefaults.surfaceHeight
-        val fieldModifier = Modifier.weight(1f).height(surfaceHeight)
-        if (backdrop != null) Box(fieldModifier) {
-            LiquidButton(onClick = {}, backdrop = backdrop, modifier = Modifier.fillMaxSize(), height = surfaceHeight,
-                contentPadding = PaddingValues(0.dp), blurRadius = LiquidSearchStyle.blur,
-                lensHeight = LiquidSearchStyle.lensHeight, lensAmount = LiquidSearchStyle.lensAmount,
-                surfaceColor = LiquidSearchStyle.surface(dark), chromaticAberration = false,
-                shadowEnabled = !dark, shadowStyle = LiquidSearchStyle.shadow, clipToBounds = false,
-                clickTargetEnabled = false, pressExpansion = LiquidSearchStyle.pressExpansion,
-                sharedInteractiveHighlight = highlight) {}
-            Box(Modifier.fillMaxSize().liquidButtonVisualTransform(highlight, LiquidSearchStyle.pressExpansion)
-                .then(highlight.gestureModifier)) { field() }
-        } else Box(fieldModifier.clip(CouiSearchBarDefaults.shape).background(colors.container)) { field() }
-        val cancel = {
-            keyboard?.hide()
-            focus.clearFocus()
-            search.onExpandedChange(false)
-        }
-        if (search.expanded) {
-            if (backdrop != null) LiquidButton(onClick = cancel, backdrop = backdrop,
-                height = surfaceHeight, blurRadius = LiquidSearchStyle.blur,
-                lensHeight = LiquidSearchStyle.lensHeight, lensAmount = LiquidSearchStyle.lensAmount,
-                surfaceColor = LiquidSearchStyle.surface(dark), chromaticAberration = false,
-                shadowEnabled = !dark, shadowStyle = LiquidSearchStyle.shadow,
-                contentPadding = PaddingValues(horizontal = CouiSearchBarDefaults.cancelPadding)) {
-                BasicText("取消", style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(color = colors.onSurface), maxLines = 1)
-            } else Box(Modifier.height(CouiSearchBarDefaults.surfaceHeight).clip(CouiSearchBarDefaults.shape)
-                .background(colors.container).clickable(onClick = cancel)
-                .padding(horizontal = CouiSearchBarDefaults.cancelPadding), contentAlignment = Alignment.Center) {
-                BasicText("取消", style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(color = colors.onSurface), maxLines = 1)
-            }
-        }
+internal fun SettingsToolbarSearch(search: CouiSettingsSearch, placeholder: String, backdrop: Backdrop?) {
+    Box(Modifier.fillMaxWidth().height(CouiSearchBarDefaults.height)
+        .padding(horizontal = CouiPageDefaults.horizontalMargin), contentAlignment = Alignment.Center) {
+        LiquidSearchBar(
+            query = search.query, onQueryChange = search.onQueryChange,
+            expanded = search.expanded, onExpandedChange = search.onExpandedChange,
+            placeholder = placeholder,
+            dark = CouiTheme.isDark, backdrop = backdrop, modifier = Modifier.fillMaxWidth(),
+            requestInputFocus = search.requestInputFocus,
+        )
     }
 }
 
@@ -444,6 +377,8 @@ internal fun CouiSettingsToolbarButton(backdrop: Backdrop?, onClick: () -> Unit,
     if (Build.VERSION.SDK_INT >= 31 && LocalCouiLiquidMaterial.current && backdrop != null) {
         Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
             LiquidButton(onClick = onClick, backdrop = backdrop, modifier = Modifier.size(40.dp), height = 40.dp,
+                blurRadius = LiquidChrome.blur, lensHeight = LiquidChrome.lensHeight, lensAmount = LiquidChrome.lensAmount,
+                surfaceColor = LiquidChrome.fill(!dark), shadowEnabled = !dark, shadowStyle = LiquidChrome.buttonShadow,
                 contentPadding = PaddingValues(0.dp), content = { content() })
         }
     } else Box(modifier.size(48.dp).clip(CouiShape(24.dp, 2f))

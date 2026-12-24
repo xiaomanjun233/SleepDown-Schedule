@@ -106,6 +106,7 @@ internal fun CourseEditorContainerOverlayHost(
     onCopy: (List<CourseEntity>, (Boolean) -> Unit) -> Unit,
     onDelete: (courses: List<CourseEntity>, targetWeek: Int?) -> Unit,
     motionState: CourseEditorMotionState,
+    pageSync: CourseEditorPageSync? = null,
     onMovingCourseTap: (androidx.compose.ui.geometry.Offset) -> Boolean = { false },
     onRenderedCourseIdChange: (Long?) -> Unit = {},
     onPhaseChange: (CourseEditorOverlayPhase) -> Unit = {}
@@ -162,6 +163,10 @@ internal fun CourseEditorContainerOverlayHost(
                     }
                     if (preloadContent) {
                         snapshotFlow { editorContentLaidOut }.first { it }
+                    }
+                    request.sourceForeground?.let { source ->
+                        // A newly requested display list is only available after the first draw.
+                        repeat(2) { if (source.layer == null) withFrameNanos { } }
                     }
                     // Switch the real card and the measured shell in the same state update.
                     sourceTaken = true
@@ -293,8 +298,9 @@ internal fun CourseEditorContainerOverlayHost(
 
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val targetRect = remember(rootSize, density, adaptiveMetrics, contentInsets, layoutDirection) {
-        courseEditorDialogRect(rootSize, density, adaptiveMetrics, contentInsets, layoutDirection)
+    val hasDeleteAction = !shownRequest.creating && shownRequest.copyDraft == null
+    val targetRect = remember(rootSize, density, adaptiveMetrics, contentInsets, layoutDirection, hasDeleteAction) {
+        courseEditorDialogRect(rootSize, density, adaptiveMetrics, contentInsets, layoutDirection, hasDeleteAction)
     }
     if (targetRect == Rect.Zero) {
         Box(
@@ -659,6 +665,7 @@ internal fun CourseEditorContainerOverlayHost(
                             modifier = Modifier.courseEditorContentTaper { taper.value },
                             liveFrame = remember(frameState) { { frameState.value } },
                             interactive = overlayPhase == CourseEditorOverlayPhase.Open,
+                            pageSync = pageSync,
                             onContentLaidOut = { editorContentLaidOut = true }
                         )
                     }
@@ -678,48 +685,6 @@ internal fun CourseEditorContainerOverlayHost(
                             )
                         }
                     }
-                } else if (showSourceCover) {
-                    CourseGlassCard(
-                        backdrop = sourceMaterialBackdrop,
-                        config = config,
-                        course = shellCourse,
-                        muted = sourceMuted,
-                        expandedOutlineLight = !sourceIsWeekCard,
-                        followTouch = false,
-                        shape = shellShape,
-                        tintHeightPx = sourceBodyHeight,
-                        modifier = Modifier.matchParentSize().graphicsLayer { alpha = sourceCoverAlpha.value }
-                    ) {
-                        Box(Modifier.fillMaxSize().courseEditorContentTaper { taper.value }) {
-                            CourseEditorSourceContent(
-                                course = shellCourse,
-                                config = config,
-                                sourceIsWide = !sourceIsWeekCard,
-                                adaptiveMetrics = adaptiveMetrics,
-                                adjustmentLabel = sourceBadge,
-                                dayAppearance = dayAppearance,
-                                weekAppearance = weekAppearance,
-                                muted = sourceMuted,
-                                sourceCorner = with(density) { sourceCornerPx.toDp() },
-                                modifier = Modifier
-                                    .wrapContentSize(Alignment.TopStart, unbounded = true)
-                                    .requiredSize(
-                                        with(density) { sourceRect.width.toDp() },
-                                        with(density) { sourceRect.height.toDp() }
-                                    )
-                                    .graphicsLayer {
-                                        val scale = courseEditorSourceScale(sourceRect, morphFrame.rect)
-                                        transformOrigin = TransformOrigin(0.5f, 0f)
-                                        translationX = sourceBodyDirection * (morphFrame.rect.width - sourceRect.width) / 2f
-                                        scaleX = scale
-                                        scaleY = scale
-                                        val step = (morphFrame.content.sourceBlurPx / sourceBlurMaxPx * 4f)
-                                            .roundToInt().coerceIn(0, 4)
-                                        renderEffect = sourceBlurEffects[step]
-                                    }
-                            )
-                        }
-                    }
                 }
                 if (preloadContent && overlayPhase != CourseEditorOverlayPhase.Open) {
                     Box(Modifier.fillMaxSize().pointerInput(Unit) {
@@ -727,6 +692,57 @@ internal fun CourseEditorContainerOverlayHost(
                             while (true) awaitPointerEvent().changes.forEach { it.consume() }
                         }
                     })
+                }
+            }
+        }
+        // Keep the original course material outside the form's clip. Its rim and shadow
+        // extend beyond the card, including at the first and last frame of the flight.
+        if (showSourceCover && !shownRequest.creating) {
+            CourseGlassCard(
+                backdrop = sourceMaterialBackdrop,
+                config = config,
+                course = shellCourse,
+                muted = sourceMuted,
+                expandedOutlineLight = !sourceIsWeekCard,
+                followTouch = false,
+                nativeEdgeEffects = false,
+                shape = shellShape,
+                tintHeightPx = sourceBodyHeight,
+                editorSampleScale = 0.5f,
+                modifier = animatedModifier.graphicsLayer { alpha = sourceCoverAlpha.value * morphSurfaceAlpha }
+            ) {
+                Box(Modifier.fillMaxSize().clip(shellShape).courseEditorContentTaper { taper.value }) {
+                    CourseEditorSourceContent(
+                        course = shellCourse,
+                        config = config,
+                        sourceIsWide = !sourceIsWeekCard,
+                        adaptiveMetrics = adaptiveMetrics,
+                        adjustmentLabel = sourceBadge,
+                        dayAppearance = dayAppearance,
+                        weekAppearance = weekAppearance,
+                        foreground = shownRequest.sourceForeground?.layer?.takeIf {
+                            sourceRect == shownRequest.sourceBoundsInRoot && shellCourse == sourceCourse &&
+                                motionState.closingCourseOverride == null
+                        },
+                        muted = sourceMuted,
+                        sourceCorner = with(density) { sourceCornerPx.toDp() },
+                        modifier = Modifier
+                            .wrapContentSize(Alignment.TopStart, unbounded = true)
+                            .requiredSize(
+                                with(density) { sourceRect.width.toDp() },
+                                with(density) { sourceRect.height.toDp() }
+                            )
+                            .graphicsLayer {
+                                val scale = courseEditorSourceScale(sourceRect, morphFrame.rect)
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                                translationX = sourceBodyDirection * (morphFrame.rect.width - sourceRect.width) / 2f
+                                scaleX = scale
+                                scaleY = scale
+                                val step = (morphFrame.content.sourceBlurPx / sourceBlurMaxPx * 4f)
+                                    .roundToInt().coerceIn(0, 4)
+                                renderEffect = sourceBlurEffects[step]
+                            }
+                    )
                 }
             }
         }
@@ -749,7 +765,7 @@ internal fun CourseEditorContainerOverlayHost(
                     }
                 Box(badgeSourceModifier) {
                     com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge(
-                        sourceBadge, sourceMaterialBackdrop, config,
+                        sourceBadge, config,
                         Modifier.align(Alignment.BottomEnd)
                             .courseBadgeCornerAnchor(with(density) { sourceCornerPx.toDp() })
                     )

@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import com.xiaomanjun.sleepdownschedule.feature.conversation.agentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.feature.conversation.displayText
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
@@ -64,23 +66,22 @@ internal fun AiImportTranscriptEntry(
             AgentMessageActionBar(
                 copyText = report.text,
                 tint = colors.primary,
-                alignEnd = true
             )
         }
         return
     }
+    val step = if (model) null else aiImportStepStatus(report.text, report.phase)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(16.dp, 20.dp), contentAlignment = Alignment.Center) {
-            if (model) Box(Modifier.size(4.dp).background(colors.muted, CircleShape))
-            else Icon(painterResource(R.drawable.ic_import_step), contentDescription = null,
+            Icon(painterResource(step?.let(::agentRunStatusIcon) ?: R.drawable.ic_agent_comment), contentDescription = null,
                 tint = colors.muted, modifier = Modifier.size(16.dp))
         }
         Column(Modifier.weight(1f)) {
             if (model && showReportHeading) {
-                Text("中途报告", color = colors.muted, style = AiImportTextStyles.Operation)
+                Text(androidx.compose.ui.res.stringResource(com.xiaomanjun.sleepdownschedule.R.string.ai_report), color = colors.muted, style = AiImportTextStyles.Operation)
             }
             if (model) AgentMarkdownText(report.text, colors.secondary, AiImportTextStyles.Progress, streaming = streaming)
-            else Text(report.text, color = colors.muted, style = AiImportTextStyles.Operation)
+            else Text(step?.displayText(LocalContext.current.resources) ?: report.text, color = colors.muted, style = AiImportTextStyles.Operation)
         }
     }
 }

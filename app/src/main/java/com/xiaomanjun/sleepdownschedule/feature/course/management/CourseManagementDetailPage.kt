@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,7 +43,11 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.core.locale.periodsLabel
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCardMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCorners
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
@@ -54,11 +59,14 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.isHiddenByPeriodAlignment
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangement
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseCardRow
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseColorPicker
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorCard
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorPickerOverlay
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorPickerRequest
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseField
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseTextCard
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseWeekSelectionMode
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.compactWeekSelectionLabel
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseClockOrigin
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.inferCourseWeekSelectionMode
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.manualCourseClockError
@@ -81,9 +89,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsArrowPreference
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsPickerValueRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTextFieldRow
-import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -128,6 +134,7 @@ internal fun CourseManagementDetailPage(
     onSave: (List<CourseEntity>, List<CourseEntity>, (Boolean) -> Unit) -> Unit,
     onExitHandlerChange: (((() -> Unit) -> Unit)?) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val originalGroup = remember(group.key) { group }
     val originalCourses = remember(originalGroup) { originalGroup.courses.map { it.originalArrangement() } }
     var pendingExitAction by remember(group.key) { mutableStateOf<(() -> Unit)?>(null) }
@@ -200,7 +207,7 @@ internal fun CourseManagementDetailPage(
             saving = false
             if (success) finishBack() else {
                 pendingExitAction = null
-                validationMessage = "保存失败，请重试"
+                validationMessage = context.getString(com.xiaomanjun.sleepdownschedule.R.string.course_management_save_failed)
             }
         }
     }
@@ -215,7 +222,7 @@ internal fun CourseManagementDetailPage(
     fun saveAndReturn() {
         val trimmedName = name.trim()
         if (arrangements.isNotEmpty() && trimmedName.isBlank()) {
-            validationMessage = "课程名称不能为空"
+            validationMessage = context.getString(com.xiaomanjun.sleepdownschedule.R.string.course_management_name_empty)
             return
         }
         val replacementsToSave = replacementsForSave()
@@ -291,7 +298,7 @@ internal fun CourseManagementDetailPage(
             }
         } else Modifier)) {
     DetailActivityScaffold(
-        title = name.ifBlank { "课程详情" },
+        title = name.ifBlank { context.getString(R.string.course_management_detail) },
         config = state.config,
         onBack = ::requestBack,
         topBarActions = { topBackdrop ->
@@ -308,7 +315,7 @@ internal fun CourseManagementDetailPage(
                     scope.launch { listState.animateScrollToItem(arrangements.lastIndex + 1) }
                 },
             ) {
-                Icon(CouiIcons.Add, "添加安排", Modifier.size(24.dp), tint = CouiTheme.colorScheme.onSurface)
+                Icon(CouiIcons.Add, context.getString(R.string.course_management_add_arrangement), Modifier.size(24.dp), tint = CouiTheme.colorScheme.onSurface)
             }
         }
     ) { cardBackdrop ->
@@ -343,7 +350,7 @@ internal fun CourseManagementDetailPage(
                     }
                 }
                 GlassPreferenceSection(
-                    "上课安排 ${index + 1}",
+                    context.getString(R.string.course_management_arrangement, index + 1),
                     Modifier.animateItem(fadeInSpec = null, placementSpec = null),
                 ) {
                     SwipeDeleteRow(
@@ -362,7 +369,7 @@ internal fun CourseManagementDetailPage(
                                 }
                                 finishArrangementRemoval(draft.localKey)
                             }
-                            validationMessage = "无法删除安排，请重试"
+                            validationMessage = context.getString(R.string.course_management_delete_failed)
                         },
                         swipeEnabled = !saving || departing?.draft?.localKey == draft.localKey,
                         cardMotion = SwipeDeleteCardMotion.Slide,
@@ -390,7 +397,7 @@ internal fun CourseManagementDetailPage(
                                 Box(Modifier.matchParentSize().clickable(
                                     interactionSource = null,
                                     indication = null,
-                                    onClickLabel = "收起删除操作",
+                                    onClickLabel = context.getString(R.string.course_management_collapse_delete),
                                     onClick = { openOrClose {} },
                                 ))
                             }
@@ -400,8 +407,8 @@ internal fun CourseManagementDetailPage(
             }
             if (displayedArrangements.isEmpty()) {
                 item(key = "empty-arrangements") {
-                    CourseManagementSettingsSection("上课安排", state.config, cardBackdrop) {
-                        SettingsInfoRow("已移除全部安排", "返回时会删除这门课程。")
+                    CourseManagementSettingsSection(context.getString(R.string.course_management_arrangements), state.config, cardBackdrop) {
+                        SettingsInfoRow(context.getString(R.string.course_management_removed_all), context.getString(R.string.course_management_removed_all_summary))
                     }
                 }
             }
@@ -412,7 +419,6 @@ internal fun CourseManagementDetailPage(
                 request = request,
                 backdrop = pickerBackdrop,
                 config = state.config,
-                renderInRootScaffold = true,
                 onDismiss = { pickerVisible = false },
                 onDismissFinished = {
                     if (!pickerVisible) pickerRequest = null
@@ -428,7 +434,6 @@ internal fun CourseManagementDetailPage(
             ).toArgb().toLong() and 0xFFFFFFFFL,
             backdrop = pickerBackdrop,
             config = state.config,
-            renderInRootScaffold = true,
             onDismissRequest = { colorPickerVisible = false },
             onDismissFinished = {},
             onColorSelected = { selectedColor = it }
@@ -436,13 +441,13 @@ internal fun CourseManagementDetailPage(
         if (showSaveChangesDialog) {
             val canSave = arrangements.isEmpty() || name.trim().isNotBlank()
             LiquidAlertDialog(
-                title = "保存修改？",
+                title = context.getString(R.string.course_management_save_title),
                 message = validationMessage
-                    ?: if (hasConfirmedDeletion) "已删除的课程将会移除，是否同时保存其余修改？"
-                    else "课程安排已修改，是否保存后退出？",
+                    ?: if (hasConfirmedDeletion) context.getString(R.string.course_management_deleted_save)
+                    else context.getString(R.string.course_management_changed_save),
                 actions = listOf(
                     LiquidAlertAction(
-                        label = "继续编辑",
+                        label = context.getString(R.string.course_management_continue),
                         style = LiquidAlertActionStyle.Cancel,
                         onClick = {
                             validationMessage = null
@@ -451,12 +456,12 @@ internal fun CourseManagementDetailPage(
                         }
                     ),
                     LiquidAlertAction(
-                        label = if (hasConfirmedDeletion) "放弃其他修改" else "不保存",
+                        label = if (hasConfirmedDeletion) context.getString(R.string.course_management_discard_other) else context.getString(R.string.course_management_dont_save),
                         style = LiquidAlertActionStyle.Destructive,
                         onClick = ::discardOtherChanges
                     ),
                     LiquidAlertAction(
-                        label = "保存并退出",
+                        label = context.getString(R.string.course_management_save_exit),
                         style = LiquidAlertActionStyle.Primary,
                         dismissOnClick = canSave,
                         onClick = ::saveAndReturn
@@ -472,16 +477,16 @@ internal fun CourseManagementDetailPage(
         }
         pendingDelete?.let { pending ->
             LiquidAlertDialog(
-                title = "删除上课安排？",
-                message = "确定删除第 ${pending.arrangementNumber} 个上课安排吗？",
+                title = context.getString(R.string.course_management_delete_arrangement_title),
+                message = context.getString(R.string.course_management_delete_arrangement_message, pending.arrangementNumber),
                 actions = listOf(
                     LiquidAlertAction(
-                        label = "取消",
+                        label = context.getString(R.string.action_cancel),
                         style = LiquidAlertActionStyle.Cancel,
                         onClick = { pending.answer.complete(false) }
                     ),
                     LiquidAlertAction(
-                        label = "删除",
+                        label = context.getString(R.string.settings_detail_delete),
                         style = LiquidAlertActionStyle.Destructive,
                         onClick = { confirmArrangementDeletion(pending) }
                     )
@@ -492,9 +497,9 @@ internal fun CourseManagementDetailPage(
         }
         if (!showSaveChangesDialog && !saving) validationMessage?.let { message ->
             LiquidAlertDialog(
-                title = "课程操作未完成",
+                title = context.getString(R.string.course_management_operation_failed),
                 message = message,
-                actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
+                actions = listOf(LiquidAlertAction(context.getString(R.string.action_ok), LiquidAlertActionStyle.Primary) {
                     validationMessage = null
                 }),
                 config = state.config,
@@ -526,25 +531,26 @@ private fun CourseIdentityCard(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity
 ) {
-    CourseManagementSettingsSection("课程信息", config, backdrop) {
+    val context = LocalContext.current
+    CourseManagementSettingsSection(context.getString(R.string.course_management_info), config, backdrop) {
         SettingsTextFieldRow(
-            title = "课程名称",
+            title = context.getString(R.string.course_management_name),
             value = name,
             onValueChange = onNameChange,
-            placeholder = "输入课程名称"
+            placeholder = context.getString(R.string.course_management_name_placeholder)
         )
         if (courseCardAllowsCustomOverrides(config)) {
             SettingsDivider()
             SettingsArrowPreference(
                 modifier = Modifier.fillMaxWidth(),
-                title = "课程颜色",
+                title = context.getString(R.string.course_management_color),
                 endActions = {
                     if (selectedColor == null) {
-                        Text("自动", style = MaterialTheme.typography.bodyMedium,
+                        Text(context.getString(R.string.course_management_auto), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Box(Modifier.size(18.dp).background(Color(selectedColor.toInt()), Capsule())
-                            .semantics { contentDescription = "自定义颜色" })
+                            .semantics { contentDescription = context.getString(R.string.course_management_custom_color) })
                     }
                 },
                 onClick = onOpenColorPicker,
@@ -565,132 +571,120 @@ private fun CourseArrangementEditorCard(
     onCourseChange: (CourseEntity) -> Unit,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit
 ) {
+    val context = LocalContext.current
     val effective = projectCourseArrangement(captureOriginalPeriodTimes(course, periods), config, periods, catalog)
     val matchingCustomClock = course.hasCustomTime() && course.customPeriodTimes.isNullOrBlank() &&
         !effective.hasCustomTime() && !effective.isHiddenByPeriodAlignment()
     val displayedPeriodIndices = effective.periods.ifEmpty { course.periods }
+    val strings = context.resources
+    // The swipe container supplies the settings card background and animates the whole grid.
     SettingsGroup(backdrop, config, surfaceColorOverride = Color.Transparent) {
-        SettingsPickerValueRow(
-            title = "上课星期",
-            value = "周${weekdayLabel(course.weekday)}",
-            enabled = enabled,
-            onClick = {
-                onOpenPicker(
-                    CourseEditorPickerRequest.Grid(
-                        title = "选择上课星期",
-                        labels = (1..7).map { "周${weekdayLabel(it)}" },
-                        selectedIndices = buildSet { add((course.weekday - 1).coerceIn(0, 6)) },
-                        preferredColumns = 7,
-                        onConfirm = { set ->
-                            set.minOrNull()?.let { selected ->
-                                onCourseChange(course.copy(weekday = selected + 1))
-                            }
-                        }
-                    )
-                )
+        CourseCardRow(first = {
+            CourseEditorCard(CourseField.Weekday, strings.weekdayName(course.weekday), enabled = enabled) {
+                onOpenPicker(CourseEditorPickerRequest.Grid(
+                    title = context.getString(R.string.course_management_choose_weekday),
+                    labels = (1..7).map { strings.weekdayName(it) },
+                    selectedIndices = setOf((course.weekday - 1).coerceIn(0, 6)),
+                    preferredColumns = 7,
+                    singleChoice = true,
+                    onConfirm = { selected -> onCourseChange(course.copy(weekday = selected.single() + 1)) },
+                ))
             }
-        )
-        SettingsDivider()
-        SettingsPickerValueRow(
-            title = "上课节次",
-            value = if (effective.hasCustomTime()) courseTimeLabel(effective, periods)
-            else "第${displayedPeriodIndices.minOrNull() ?: 1}-${displayedPeriodIndices.maxOrNull() ?: 1}节",
-            enabled = enabled,
-            valueBelowTitle = effective.hasCustomTime(),
-            onClick = {
-                val values = periods.map(PeriodEntity::periodIndex).distinct().sorted().ifEmpty { listOf(1) }
-                val displayedPeriods = if (matchingCustomClock) effective.periods else course.periods
-                val startIndex = values.indexOf(displayedPeriods.minOrNull()).coerceAtLeast(0)
-                val endIndex = values.indexOf(displayedPeriods.maxOrNull()).coerceAtLeast(startIndex)
-                onOpenPicker(
-                    CourseEditorPickerRequest.Period(
-                        title = "选择节次",
-                        labels = values.map { "第${it}节" },
-                        startIndex = startIndex,
-                        endIndex = endIndex,
-                        endIndexUpperBound = values.lastIndex,
-                        customStartTime = course.customStartTime,
-                        customEndTime = course.customEndTime,
-                        regularStartTime = periods.firstOrNull { it.periodIndex == values[startIndex] }?.startTime,
-                        regularEndTime = periods.firstOrNull { it.periodIndex == values[endIndex] }?.endTime,
-                        periodIndices = course.periods.distinct().sorted(),
-                        availablePeriodIndices = values,
-                        customPeriodTimes = course.customPeriodTimes,
-                        customTimeMatchesPeriods = matchingCustomClock,
-                        minimumStartTime = courseClockOrigin(periods),
-                        onConfirmPeriods = { start, end ->
-                            onCourseChange(
-                                course.copy(
-                                    periods = values.subList(start, end + 1),
-                                    originalPeriodTimes = null,
-                                    customStartTime = null,
-                                    customEndTime = null,
-                                    customPeriodTimes = null
-                                )
-                            )
-                        },
-                        onConfirmLessonTimes = { times ->
-                            onCourseChange(course.copy(
-                                periods = times.map { it.index },
-                                originalPeriodTimes = null,
-                                customStartTime = times.first().start.toString(),
-                                customEndTime = times.last().end.toString(),
-                                customPeriodTimes = encodeCoursePeriodTimes(times)
-                            ))
-                        },
-                        onConfirmCustomTime = { startText, endText ->
-                            val start = LocalTime.parse(startText)
-                            val end = LocalTime.parse(endText)
-                            val anchors = courseAnchorPeriodsForTimeRange(start, end, periods).ifEmpty { course.periods }
-                            onCourseChange(
-                                course.copy(
-                                    periods = anchors,
-                                    originalPeriodTimes = null,
-                                    customStartTime = startText,
-                                    customEndTime = endText,
-                                    customPeriodTimes = null
-                                )
-                            )
-                        }
-                    )
-                )
+        }, second = {
+            val time = if (effective.hasCustomTime()) courseTimeLabel(effective, periods)
+                else strings.periodsLabel(displayedPeriodIndices)
+            CourseEditorCard(CourseField.Period, time, enabled = enabled) {
+                onOpenPicker(arrangementPeriodPicker(context, course, periods, matchingCustomClock,
+                    effective.periods, onCourseChange))
             }
-        )
-        SettingsDivider()
-        SettingsPickerValueRow(
-            title = "上课周次",
-            value = compactWeekSelectionLabel(course.weeks),
-            enabled = enabled,
-            onClick = { onOpenPicker(arrangementWeeksPicker(course, totalWeeks, onCourseChange)) },
-        )
-        SettingsDivider()
-        SettingsTextFieldRow(
-            title = "地点",
-            value = course.location.orEmpty(),
-            onValueChange = { onCourseChange(course.copy(location = it.ifBlank { null })) },
-            enabled = enabled,
-            placeholder = "未填写"
-        )
-        SettingsDivider()
-        SettingsTextFieldRow(
-            title = "教师",
-            value = course.teacher.orEmpty(),
-            onValueChange = { onCourseChange(course.copy(teacher = it.ifBlank { null })) },
-            enabled = enabled,
-            placeholder = "未填写"
-        )
-        SettingsDivider()
-        SettingsTextFieldRow(
-            title = "备注",
-            value = course.note.orEmpty(),
-            onValueChange = { onCourseChange(course.copy(note = it.ifBlank { null })) },
-            enabled = enabled,
-            placeholder = "未填写"
-        )
+        })
+        CourseCardRow(dividerAbove = true, first = {
+            CourseEditorCard(CourseField.Weeks, strings.weeksLabel(course.weeks), enabled = enabled) {
+                onOpenPicker(arrangementWeeksPicker(context, course, totalWeeks, onCourseChange))
+            }
+        }, second = {
+            CourseTextCard(CourseField.Location, course.location.orEmpty(), onOpenPicker, enabled) {
+                onCourseChange(course.copy(location = it.ifBlank { null }))
+            }
+        })
+        CourseCardRow(dividerAbove = true, first = {
+            CourseTextCard(CourseField.Teacher, course.teacher.orEmpty(), onOpenPicker, enabled) {
+                onCourseChange(course.copy(teacher = it.ifBlank { null }))
+            }
+        }, second = {
+            CourseTextCard(CourseField.Note, course.note.orEmpty(), onOpenPicker, enabled) {
+                onCourseChange(course.copy(note = it.ifBlank { null }))
+            }
+        })
     }
 }
 
+private fun arrangementPeriodPicker(
+    context: android.content.Context,
+    course: CourseEntity,
+    periods: List<PeriodEntity>,
+    matchingCustomClock: Boolean,
+    effectivePeriods: List<Int>,
+    onCourseChange: (CourseEntity) -> Unit,
+): CourseEditorPickerRequest.Period {
+    val values = periods.map(PeriodEntity::periodIndex).distinct().sorted().ifEmpty { listOf(1) }
+    val displayedPeriods = if (matchingCustomClock) effectivePeriods else course.periods
+    val startIndex = values.indexOf(displayedPeriods.minOrNull()).coerceAtLeast(0)
+    val endIndex = values.indexOf(displayedPeriods.maxOrNull()).coerceAtLeast(startIndex)
+    return CourseEditorPickerRequest.Period(
+        title = context.getString(R.string.course_management_choose_periods),
+        labels = values.map { context.getString(R.string.course_period_item, it) },
+        startIndex = startIndex,
+        endIndex = endIndex,
+        endIndexUpperBound = values.lastIndex,
+        customStartTime = course.customStartTime,
+        customEndTime = course.customEndTime,
+        regularStartTime = periods.firstOrNull { it.periodIndex == values[startIndex] }?.startTime,
+        regularEndTime = periods.firstOrNull { it.periodIndex == values[endIndex] }?.endTime,
+        periodIndices = course.periods.distinct().sorted(),
+        availablePeriodIndices = values,
+        customPeriodTimes = course.customPeriodTimes,
+        customTimeMatchesPeriods = matchingCustomClock,
+        minimumStartTime = courseClockOrigin(periods),
+        onConfirmPeriods = { start, end ->
+            onCourseChange(
+                course.copy(
+                    periods = values.subList(start, end + 1),
+                    originalPeriodTimes = null,
+                    customStartTime = null,
+                    customEndTime = null,
+                    customPeriodTimes = null
+                )
+            )
+        },
+        onConfirmLessonTimes = { times ->
+            onCourseChange(course.copy(
+                periods = times.map { it.index },
+                originalPeriodTimes = null,
+                customStartTime = times.first().start.toString(),
+                customEndTime = times.last().end.toString(),
+                customPeriodTimes = encodeCoursePeriodTimes(times)
+            ))
+        },
+        onConfirmCustomTime = { startText, endText ->
+            val start = LocalTime.parse(startText)
+            val end = LocalTime.parse(endText)
+            val anchors = courseAnchorPeriodsForTimeRange(start, end, periods).ifEmpty { course.periods }
+            onCourseChange(
+                course.copy(
+                    periods = anchors,
+                    originalPeriodTimes = null,
+                    customStartTime = startText,
+                    customEndTime = endText,
+                    customPeriodTimes = null
+                )
+            )
+        }
+    )
+}
+
 private fun arrangementWeeksPicker(
+    context: android.content.Context,
     course: CourseEntity,
     totalWeeks: Int,
     onCourseChange: (CourseEntity) -> Unit,
@@ -698,16 +692,16 @@ private fun arrangementWeeksPicker(
     val values = ((1..totalWeeks).toList() + course.weeks).distinct().sorted()
     val current = course.weeks.toSet()
     val presets = listOf(
-        "全部" to CourseWeekSelectionMode.EVERY,
-        "单周" to CourseWeekSelectionMode.ODD,
-        "双周" to CourseWeekSelectionMode.EVEN,
+        context.getString(R.string.course_every) to CourseWeekSelectionMode.EVERY,
+        context.getString(R.string.course_odd) to CourseWeekSelectionMode.ODD,
+        context.getString(R.string.course_even) to CourseWeekSelectionMode.EVEN,
     ).mapNotNull { (label, mode) ->
         val weeks = weeksForCourseWeekSelectionMode(mode, current, totalWeeks)
         val indices = values.indices.filterTo(linkedSetOf()) { values[it] in weeks }
         indices.takeIf { it.isNotEmpty() }?.let { CourseEditorPickerRequest.GridPreset(label, it) }
     }
     return CourseEditorPickerRequest.Grid(
-        title = "选择上课周次",
+        title = context.getString(R.string.course_management_choose_weeks),
         labels = values.map(Int::toString),
         selectedIndices = values.indices.filterTo(linkedSetOf()) { values[it] in current },
         preferredColumns = 6,

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionSourceView
 import com.xiaomanjun.sleepdownschedule.transition.captureTransitionPress
 
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidHomeDockHeight
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import androidx.compose.ui.viewinterop.AndroidView
 import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
@@ -77,6 +80,7 @@ internal fun ParallelHomeDock(
     modifier: Modifier = Modifier,
     onPlusPositioned: (Rect) -> Unit = {}
 ) {
+    val strings = LocalContext.current.resources
     val homeSelected = HomeDockTab.entries[selectedIndex].showsImport
     val adaptiveGlass = LocalAdaptiveGlass.current
     val light = if (homeSelected) adaptiveGlass.lightGlass else !appUsesDarkTheme(config)
@@ -110,7 +114,7 @@ internal fun ParallelHomeDock(
         // COUI's expansion view uses a 12dp edge-to-edge gap. Keep the same resting
         // spacing in liquid glass, including when a narrow window reduces the dock.
         val groupWidth = minOf(276.dp, maxWidth - 36.dp)
-        val dockWidth = minOf(210.dp, groupWidth - 54.dp - 12.dp)
+        val dockWidth = minOf(210.dp, groupWidth - LiquidHomeDockHeight - 12.dp)
         val dockTop = 24.dp
         val dockBounds = remember(density, groupWidth, dockWidth) {
             derivedStateOf { with(density) {
@@ -124,7 +128,7 @@ internal fun ParallelHomeDock(
             val s = split.value.coerceIn(0f, 1f)
             val body = dockBounds.value
             IntOffset(
-                lerp(body.right - 54.dp.toPx(), (groupWidth - 54.dp).toPx(), s).roundToInt(),
+                lerp(body.right - LiquidHomeDockHeight.toPx(), (groupWidth - LiquidHomeDockHeight).toPx(), s).roundToInt(),
                 (body.top - 3.dp.toPx() * sin(PI * s).toFloat()).roundToInt()
             )
         }
@@ -140,7 +144,7 @@ internal fun ParallelHomeDock(
             }) {
                 if (plusView != null) AndroidView(
                     factory = { plusView },
-                    modifier = Modifier.offset(buttonOffset).size(54.dp),
+                    modifier = Modifier.offset(buttonOffset).size(LiquidHomeDockHeight),
                     update = { it.updatePresentation(density, direction, render = !buttonHidden) },
                 )
                 SleepDownFloatingAddButton(onClick = {
@@ -149,8 +153,8 @@ internal fun ParallelHomeDock(
                             buttonBounds, returnButtonLayer, plusView
                         ))
                     }
-                }, backdrop = backdrop, contentDescription = "导入课表", enabled = buttonInteractive,
-                    modifier = Modifier.offset(buttonOffset).size(54.dp)
+                }, backdrop = backdrop, contentDescription = strings.getString(R.string.home_import), enabled = buttonInteractive,
+                    modifier = Modifier.offset(buttonOffset).size(LiquidHomeDockHeight)
                         .onGloballyPositioned {
                             buttonBounds = it.boundsInRoot()
                             if (homeSelected) onPlusPositioned(buttonBounds)
@@ -178,7 +182,8 @@ internal fun ParallelHomeDock(
                         .then(if (buttonInteractive) Modifier.semantics { testTag = "parallel_import_button" }
                             else Modifier.clearAndSetSemantics {}),
                     surfaceColor = plusSurface, sharedInteractiveHighlight = plusInteraction,
-                    blurRadius = homeChromeBlur(1.3.dp, config))
+                    blurRadius = homeChromeBlur(LiquidChrome.blur, config),
+                    spotlightIntensity = if (light) 1.2f else 0.5f)
             }
             CompositionLocalProvider(LocalContentColor provides ink) {
                 HomeDockTabs(selectedIndex, config, backdrop, light,

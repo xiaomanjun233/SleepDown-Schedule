@@ -12,13 +12,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalToolbarBackdropBlurred
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticMiuixOverscrollFactory
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalLegacyProgressiveBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
@@ -101,16 +99,20 @@ fun GlassMiuixSettingsTheme(
 internal fun SettingsGradientTopBar(
     config: ScheduleConfigEntity,
     backdrop: Backdrop?,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
     bottomExtension: Dp = 0.dp,
     content: @Composable () -> Unit
 ) {
     val tintColor = if (glassUsesLightStyle(config)) Color.White else Color(0xFF111111)
     val webTransition = LocalLegacyProgressiveBlur.current
     val extension = if (webTransition) 48.dp else bottomExtension
-    val blurModifier = if (enabled) {
-        Modifier.progressiveBackdropBlur(
+    // The backdrop clips its children. Keep the toolbar and its shadows outside that clip.
+    val blurBounds = if (extension <= 0.dp) Modifier else Modifier.layout { measurable, constraints ->
+        val height = constraints.maxHeight + extension.roundToPx()
+        val child = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(constraints.maxWidth, constraints.maxHeight) { child.place(0, 0) }
+    }
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.matchParentSize().then(blurBounds).progressiveBackdropBlur(
             backdrop = backdrop,
             tintColor = tintColor,
             blurRadius = 12.dp,
@@ -125,33 +127,7 @@ internal fun SettingsGradientTopBar(
                 0.68f to tintColor.copy(alpha = 0.18f),
                 1f to tintColor.copy(alpha = if (extension > 0.dp) 0f else 0.04f)
             )
-        )
-    } else {
-        Modifier
-    }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (extension > 0.dp) Modifier else blurModifier)
-            .graphicsLayer { clip = false }
-    ) {
-        if (extension > 0.dp && enabled) {
-            Box(
-                Modifier.matchParentSize()
-                    .layout { measurable, constraints ->
-                        // Extend only the existing blur consumer, keeping the actual toolbar and
-                        // WebView layout fixed. Its alpha reaches zero before the drawing ends.
-                        val extendedHeight = constraints.maxHeight + extension.roundToPx()
-                        val placeable = measurable.measure(
-                            constraints.copy(minHeight = extendedHeight, maxHeight = extendedHeight)
-                        )
-                        layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
-                    }
-                    .then(blurModifier)
-            )
-        }
-        CompositionLocalProvider(LocalToolbarBackdropBlurred provides (enabled && backdrop != null)) {
-            content()
-        }
+        ))
+        content()
     }
 }

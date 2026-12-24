@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.unit.dp
 import com.itos.coui.search.SearchBar
 import com.itos.coui.search.rememberCouiSearchBarState
@@ -54,9 +56,9 @@ internal fun CouiSchoolSearchField(
             query = value,
             onQueryChange = onValueChange,
             onExpandedChange = { expanded = it },
-            placeholder = "搜索学校或教务工具…",
-            cancelText = if (value.isBlank()) "取消" else "搜索",
-            clearDescription = "清空搜索",
+            placeholder = stringResource(R.string.ui_search_school_placeholder),
+            cancelText = stringResource(if (value.isBlank()) R.string.ui_cancel else R.string.ui_search),
+            clearDescription = stringResource(R.string.ui_clear_search),
             dark = dark,
             backdrop = source,
             onSearch = { focusManager.clearFocus() },

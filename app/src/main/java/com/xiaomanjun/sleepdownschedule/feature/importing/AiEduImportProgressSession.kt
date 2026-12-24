@@ -240,7 +240,6 @@ object AiEduImportProgressSession {
     internal val sessionState: StateFlow<AiImportSessionState> get() = machine.state
     val progress: StateFlow<AiEduImportProgress?> get() = machine.progress
     internal val liveReasoning: StateFlow<AiImportLiveReasoning> get() = machine.liveReasoning
-    val historySelection: StateFlow<ImportDraft?> get() = machine.historySelection
     val previewDraft: StateFlow<ImportDraft?> get() = machine.previewDraft
     internal val finalImportRequest: StateFlow<AiEduFinalImportRequest?> get() = machine.finalImportRequest
 
@@ -278,13 +277,11 @@ object AiEduImportProgressSession {
 
     internal fun beginConfirmation(
         progress: AiEduImportProgress,
-        onConfirm: (() -> Unit)? = null,
-        onSecondaryConfirm: (() -> Unit)? = null,
-        onScreenMode: (() -> Unit)? = null,
+        onConfirm: (AiEduImportProgress) -> Unit,
         onCancel: (() -> Unit)? = null,
-    ) = machine.beginConfirmation(progress, onConfirm, onSecondaryConfirm, onScreenMode, onCancel)
+    ) = machine.beginConfirmation(progress, onConfirm, onCancel)
 
-    internal fun confirmWithPrompt(expectedTaskId: String, prompt: String): Boolean =
+    internal fun confirmWithPrompt(expectedTaskId: String, prompt: String? = null): Boolean =
         machine.confirmWithPrompt(expectedTaskId, prompt)
 
     internal fun applyRecall(expectedTaskId: String, recalled: AiEduImportProgress): Boolean =
@@ -355,13 +352,6 @@ object AiEduImportProgressSession {
     fun editCheckpointJson(taskId: String, checkpointId: String, json: String): Result<AiImportCheckpoint> =
         machine.editCheckpointJson(taskId, checkpointId, json)
 
-    fun setActions(
-        onConfirm: (() -> Unit)? = null,
-        onSecondaryConfirm: (() -> Unit)? = null,
-        onScreenMode: (() -> Unit)? = null,
-        onCancel: (() -> Unit)? = null
-    ) = machine.setActions(onConfirm, onSecondaryConfirm, onScreenMode, onCancel)
-
     /** Publish a task update and its validated preview together, rejecting stopped/stale attempts. */
     internal fun updateActiveTask(
         taskId: String,
@@ -369,28 +359,15 @@ object AiEduImportProgressSession {
         transform: (AiEduImportProgress) -> AiEduImportProgress
     ): AiEduImportProgress? = machine.updateActiveTask(taskId, preview, transform)
 
-    fun clearActions() = machine.clearActions()
-
-    fun confirm() = machine.confirm()
-
-    fun secondaryConfirm() = machine.secondaryConfirm()
-
-    fun useScreenMode() = machine.useScreenMode()
-
-    fun cancel() = machine.cancel()
-
-    fun selectHistoryDraft(draft: ImportDraft) = machine.selectHistoryDraft(draft)
-
-    fun consumeHistoryDraft() = machine.consumeHistoryDraft()
-
-    fun setPreviewDraft(draft: ImportDraft?) = machine.setPreviewDraft(draft)
+    fun cancel(expectedTaskId: String) = machine.cancel(expectedTaskId)
 
     internal fun requestFinalImport(
         draft: ImportDraft,
         createNewSchedule: Boolean,
         expectedScheduleId: Int,
-        liveTaskId: String? = null
-    ) = machine.requestFinalImport(draft, createNewSchedule, expectedScheduleId, liveTaskId)
+        liveTaskId: String? = null,
+        sourceProgress: AiEduImportProgress? = null
+    ) = machine.requestFinalImport(draft, createNewSchedule, expectedScheduleId, liveTaskId, sourceProgress)
 
     internal fun claimFinalImportRequest(request: AiEduFinalImportRequest): Boolean =
         machine.claimFinalImportRequest(request)
@@ -407,5 +384,6 @@ internal data class AiEduFinalImportRequest(
     val draft: ImportDraft,
     val createNewSchedule: Boolean,
     val expectedScheduleId: Int,
-    val verifiedScript: EduVerifiedScript?
+    val verifiedScript: EduVerifiedScript?,
+    val sourceProgress: AiEduImportProgress?
 )

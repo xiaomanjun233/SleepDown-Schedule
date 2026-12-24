@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +43,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -52,24 +51,20 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
@@ -81,7 +76,6 @@ import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
-import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
@@ -95,6 +89,7 @@ import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
+import com.xiaomanjun.sleepdownschedule.feature.conversation.ComposerFocus
 import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
 import com.xiaomanjun.sleepdownschedule.feature.conversation.scrollToConversationEnd
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
@@ -113,43 +108,34 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.ensureImportCheckpoint
 import com.xiaomanjun.sleepdownschedule.feature.importing.parseCheckpointDraft
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.captureGlassWindowRegion
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
-import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
-import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorFrame
-import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorProvider
-import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
-import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
-import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
-import com.xiaomanjun.sleepdownschedule.transition.attachOpeningSourceSnapshotHandoff
 import com.xiaomanjun.sleepdownschedule.transition.legacy.*
-import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
 import com.xiaomanjun.sleepdownschedule.ui.chrome.TopGlassIconButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportBatchBytes
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFiles
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.rememberAiRuntimePickerState
 
-open class AiEduImportProgressActivityHost : ComponentActivity() {
+open class AiEduImportProgressActivityHost : LocalizedActivity() {
     private var displayedTaskId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -177,25 +163,20 @@ open class AiEduImportProgressActivityHost : ComponentActivity() {
             }
             CourseScheduleTheme(config = state.config) {
                 androidx.compose.runtime.key(displayedTaskId) {
+                    val pageTaskId = displayedTaskId
                 AiEduImportProgressPage(
                     config = state.config,
                     taskId = displayedTaskId,
-                    historicalProgress = recoveredDraft?.let { historyConversationProgress(checkNotNull(recoveredEntry), it) },
+                    historicalProgress = recoveredDraft?.let {
+                        historyConversationProgress(checkNotNull(recoveredEntry), it, resources)
+                    },
                     historicalDraft = recoveredDraft,
                     historicalEntryId = recoveredEntry?.id,
                     onImportSubmitted = { returnToScheduleHome() },
-                    onScreenModeRequested = {
-                        finish()
-                        AiEduImportProgressSession.useScreenMode()
-                    },
-                    onClose = {
-                        if (AiEduImportProgressSession.progress.value?.let {
-                                it.awaitingConfirmation && (displayedTaskId.isNullOrBlank() || it.taskId == displayedTaskId)
-                            } == true) {
-                            AiEduImportProgressSession.cancel()
+                        onClose = {
+                            pageTaskId?.let { AiEduImportProgressSession.cancel(it) }
+                            finish()
                         }
-                        finish()
-                    }
                 )
                 }
             }
@@ -219,7 +200,6 @@ internal fun AiEduImportConversationPane(
     onClose: () -> Unit,
     taskId: String? = null,
     onImportSubmitted: () -> Unit = onClose,
-    onScreenModeRequested: () -> Unit = AiEduImportProgressSession::useScreenMode,
     historicalProgress: AiEduImportProgress? = null,
     historicalDraft: ImportDraft? = null,
     historicalEntryId: String? = null,
@@ -251,8 +231,8 @@ internal fun AiEduImportConversationPane(
     } else {
         sessionProgress ?: AiEduImportProgress(
             finished = true,
-            liveSummary = "此任务已不在当前会话中。可从导入历史恢复已校验阶段，或重新选择材料开始。",
-            steps = listOf("等待选择导入任务")
+            liveSummary = stringResource(R.string.import_progress_session_missing),
+            steps = listOf(stringResource(R.string.import_progress_waiting_task))
         )
     }
     val ownsLiveTask = ownedRevisionProgress != null || (!historicalMode && sessionProgress != null)
@@ -298,9 +278,6 @@ internal fun AiEduImportConversationPane(
     }
     val previewPayload = remember(latestDraft) { latestDraft?.let { draftToPayload(it).toString() } }
     val currentPreview = latestDraft?.takeIf { !current.awaitingConfirmation && previewPayload !in archivedPreviews }
-    fun updateProgress(next: AiEduImportProgress) {
-        if (historicalMode) localProgress = next else AiEduImportProgressSession.update(next)
-    }
     val conversationScope = rememberCoroutineScope()
     val controller = remember(context, conversationScope) {
         AiEduImportProgressController(context, conversationScope)
@@ -322,7 +299,7 @@ internal fun AiEduImportConversationPane(
     val listState = rememberLazyListState()
     val inputInsets = rememberFloatingInputInsets()
     val textColor = LocalAiImportTextColors.current.primary
-    val pageTitle = current.routeLabel.takeIf { it.isNotBlank() } ?: "AI 教务导入"
+    val pageTitle = current.routeLabel.takeIf { it.isNotBlank() } ?: stringResource(R.string.import_progress_title_default)
     var previewAttachment by remember { mutableStateOf<AiEduAttachmentPreviewRequest?>(null) }
     var previewSourceHidden by remember { mutableStateOf(false) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
@@ -333,6 +310,9 @@ internal fun AiEduImportConversationPane(
         domain = GlassBackdropDomain.ActivityBackground,
         providerId = "ai-import-preview-scene"
     ) { drawContent() }
+    // The composer is a full-page sibling of the scaffold. Its model menu must sample the
+    // complete conversation underlay (scaffold + input), never the message list alone.
+    val conversationPopupScene = rememberCenteredDialogSceneBackdrop("ai-import-conversation-popup")
     val conversationPageColor = settingsPageBackground(settingsVisualConfig(config))
     val conversationContentBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.Content,
@@ -350,8 +330,7 @@ internal fun AiEduImportConversationPane(
         rootPositionOnScreen = { rootPositionOnScreen },
         rootSize = { rootSize }
     )
-    val composerFocusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
+    val composerFocus = remember { ComposerFocus() }
     val canAttach = controller.canAttach(ownsLiveTask, current, selectedWorkspaceDraft != null)
     val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         controller.addAttachments(uris, canAttach)
@@ -371,13 +350,7 @@ internal fun AiEduImportConversationPane(
                 localPreviewDraft = restoredDraft
                 ownedRevisionTaskId = null
             },
-            onFocusComposer = {
-                conversationScope.launch {
-                    withFrameNanos { }
-                    composerFocusRequester.requestFocus()
-                    keyboard?.show()
-                }
-            }
+            onFocusComposer = composerFocus::request
         )
     }
     val runtimePickerState = rememberAiRuntimePickerState()
@@ -399,7 +372,7 @@ internal fun AiEduImportConversationPane(
         }
     }
     BackHandler(enabled = current.awaitingConfirmation) {
-        AiEduImportProgressSession.cancel()
+            if (!historicalMode) AiEduImportProgressSession.cancel(current.taskId)
         onClose()
     }
     LaunchedEffect(current.returnToBrowser) {
@@ -433,12 +406,15 @@ internal fun AiEduImportConversationPane(
                 }
         ) {
             Box(Modifier.fillMaxSize().glassBackdropProducer(previewSceneBackdrop)) {
+            CompositionLocalProvider(
+                LocalCenteredDialogSceneBackdrop provides conversationPopupScene,
+                LocalSettingsPopupBackdrop provides conversationPopupScene
+            ) {
+            Box(Modifier.fillMaxSize().centeredDialogSceneProducer(conversationPopupScene)) {
         DetailActivityScaffold(
             title = pageTitle,
             config = config,
             onBack = onClose,
-            compactTopBar = true,
-            centerCompactTitle = true,
             avoidIme = false,
             avoidHomeTabBar = embedded,
             topBarActions = { topBarBackdrop ->
@@ -495,7 +471,6 @@ internal fun AiEduImportConversationPane(
                 onPreviewAttachment = { previewAttachment = it },
                 onRecallTurn = ::handleRecallTurn,
                 onRequestImport = ::requestImport,
-                onScreenModeRequested = onScreenModeRequested,
                 onScrollToLatest = { conversationScope.launch { listState.scrollToConversationEnd() } },
             )
         }
@@ -517,7 +492,7 @@ internal fun AiEduImportConversationPane(
                     canAttach = canAttach,
                     queuedInputs = queuedInputs,
                     runtimePickerState = runtimePickerState,
-                    composerFocusRequester = composerFocusRequester,
+                    composerFocus = composerFocus,
                     onAddAttachment = { attachmentPicker.launch(arrayOf("*/*")) },
                     onRevisionStarted = { ownedRevisionTaskId = it },
                     onSend = {
@@ -528,11 +503,12 @@ internal fun AiEduImportConversationPane(
                             latestDraft = latestDraft,
                             previewDraft = previewDraft,
                             historicalEntryId = historicalEntryId,
-                            updateProgress = ::updateProgress,
                             onRevisionStarted = { ownedRevisionTaskId = it },
                         )
                     },
                 )
+            }
+            }
                 // The composer is a full-page sibling of the scaffold, so its cascading menus fall
                 // back to the process-wide popup registry. Without a root host in this Activity the
                 // model picker toggles `expanded` but nothing ever renders the popup.
@@ -589,7 +565,6 @@ private fun AiEduImportMessageList(
     onPreviewAttachment: (AiEduAttachmentPreviewRequest) -> Unit,
     onRecallTurn: (Int) -> Unit,
     onRequestImport: (ImportDraft, Boolean) -> Unit,
-    onScreenModeRequested: () -> Unit,
     onScrollToLatest: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -610,7 +585,7 @@ private fun AiEduImportMessageList(
                     top = detailContentTopPadding() + 10.dp,
                     bottom = with(density) { composerHeightPx.toDp() } + 18.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 current.conversationTurns.forEachIndexed { index, turn ->
                     item(key = "conversation-turn-$index") {
@@ -637,12 +612,13 @@ private fun AiEduImportMessageList(
                         item(key = "conversation-turn-$index-preview") {
                             val restored = remember(payload, config) { parseCheckpointDraft(payload, config) }
                             restored.fold(onSuccess = { draft ->
+                                val roundDesc = stringResource(R.string.import_progress_round_preview_desc, index + 1)
                                 AiEduInlineImportPreview(draft, textColor, config, backdrop,
-                                    modifier = Modifier.semantics { contentDescription = "第${index + 1}轮导入预览" },
+                                    modifier = Modifier.semantics { contentDescription = roundDesc },
                                     onCreateNew = { onRequestImport(draft, true) },
                                     onOverwrite = { onRequestImport(draft, false) })
                             }, onFailure = {
-                                Text("此轮课表无法恢复：${it.message.orEmpty()}", color = MaterialTheme.colorScheme.error,
+                                Text(stringResource(R.string.import_progress_round_restore_failed, it.message.orEmpty()), color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyMedium)
                             })
                         }
@@ -688,12 +664,14 @@ private fun AiEduImportMessageList(
                             val showKeyShortcut = usingManagedFreeAi && (
                                 message.contains("免费") || message.contains("额度") ||
                                     message.contains("上限") || message.contains("API Key") ||
+                                    message.contains("quota", ignoreCase = true) ||
+                                    message.contains("limit", ignoreCase = true) ||
                                     freeAiQuotaState?.isExhausted(FreeAiQuotaKind.IMPORT) == true
                                 )
                             if (showKeyShortcut) {
                                 DialogLiquidButton(
                                     backdrop = backdrop,
-                                    label = "配置 API Key",
+                                    label = stringResource(R.string.import_progress_configure_key),
                                     onClick = {
                                         context.startActivity(
                                             Intent(context, SettingsDetailActivity::class.java)
@@ -712,7 +690,6 @@ private fun AiEduImportMessageList(
                             config = config,
                             backdrop = backdrop,
                             textColor = textColor,
-                            onScreenModeRequested = onScreenModeRequested
                         )
                     }
                 }
@@ -737,7 +714,7 @@ private fun AiEduImportMessageList(
                             AgentMessageActionBar(
                                 copyText = current.assistantMessage,
                                 tint = textColor,
-                                alignEnd = false
+                                modifier = Modifier.align(Alignment.End)
                             )
                         }
                     }
@@ -753,24 +730,26 @@ private fun AiEduImportMessageList(
                 }
                 currentPreview?.let { draft ->
                     item(key = "current-preview") {
+                        val currentRoundDesc = stringResource(R.string.import_progress_round_preview_desc, current.conversationTurns.size + 1)
                         AiEduInlineImportPreview(
                             draft = draft,
                             textColor = textColor,
                             config = config,
                             backdrop = backdrop,
-                            modifier = Modifier.semantics { contentDescription = "第${current.conversationTurns.size + 1}轮导入预览" },
+                            modifier = Modifier.semantics { contentDescription = currentRoundDesc },
                             onCreateNew = { onRequestImport(draft, true) },
                             onOverwrite = { onRequestImport(draft, false) },
                             scriptSaveLabel = scriptSaveState?.let {
                                 when {
-                                    it.uploaded -> "已保存并上传"
-                                    it.saving -> "正在保存并上传"
-                                    it.savedName != null -> "重试上传"
-                                    else -> "保存并上传"
+                                    it.uploaded -> stringResource(R.string.import_script_status_uploaded)
+                                    it.saving -> stringResource(R.string.import_script_status_saving)
+                                    it.savedName != null -> stringResource(R.string.import_script_status_retry)
+                                    else -> stringResource(R.string.import_script_save_confirm)
                                 }
                             },
                             autoUploadEduAdapter = autoUploadEduAdapter,
                             scriptUsesManagedFreeAi = scriptForCurrentPreview?.usedManagedFreeAi ?: usingManagedFreeAi,
+                            showScriptHint = scriptForCurrentPreview != null && scriptSaveState?.uploaded != true,
                             onSaveScript = scriptForCurrentPreview?.takeIf {
                                 scriptSaveState?.let { state -> !state.uploaded && !state.saving } == true
                             }?.let { script ->
@@ -783,9 +762,10 @@ private fun AiEduImportMessageList(
         }
 
         if (listState.canScrollForward) {
+            val jumpLabel = stringResource(R.string.ai_jump_latest)
             DialogLiquidButton(
                 backdrop = backdrop,
-                label = "回到最新",
+                label = jumpLabel,
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .padding(bottom = with(density) { composerHeightPx.toDp() } + 12.dp).size(44.dp).softBlurEnter(),
                 height = 44.dp,
@@ -795,7 +775,7 @@ private fun AiEduImportMessageList(
             ) {
                 Icon(
                     painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = "回到最新",
+                    contentDescription = jumpLabel,
                     tint = textColor,
                     modifier = Modifier.size(22.dp).rotate(-90f)
                 )
@@ -817,7 +797,7 @@ private fun AiEduImportComposerDock(
     canAttach: Boolean,
     queuedInputs: List<com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Input<com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput>>,
     runtimePickerState: com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePickerState,
-    composerFocusRequester: FocusRequester,
+    composerFocus: ComposerFocus,
     onAddAttachment: () -> Unit,
     onRevisionStarted: (String) -> Unit,
     onSend: () -> Unit,
@@ -842,12 +822,13 @@ private fun AiEduImportComposerDock(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        val attachmentSep = stringResource(R.string.list_separator)
         AgentInputCapsules(
             inputs = queuedInputs,
             attachment = when {
-                controller.attachmentReading -> "正在读取附件…"
-                controller.supplementalFiles.isNotEmpty() -> controller.supplementalFiles.joinToString("、") { it.displayName }
-                !current.requestSent && (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()) -> "已附加课表资料"
+                controller.attachmentReading -> stringResource(R.string.import_progress_reading_attachments)
+                controller.supplementalFiles.isNotEmpty() -> controller.supplementalFiles.joinToString(attachmentSep) { it.displayName }
+                !current.requestSent && (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()) -> stringResource(R.string.import_progress_attached_material)
                 else -> null
             },
             config = config,
@@ -874,8 +855,10 @@ private fun AiEduImportComposerDock(
             attachmentVisible = !current.requestSent &&
                 (current.pageText.isNotBlank() || current.screenshotPreviews.isNotEmpty()),
             hasSupplementalFiles = controller.supplementalFiles.isNotEmpty(),
+            canSendWithoutText = current.awaitingConfirmation,
+            readingAttachment = controller.attachmentReading,
             onAddAttachment = if (canAttach && !controller.attachmentReading) onAddAttachment else null,
-            focusRequester = composerFocusRequester,
+            composerFocus = composerFocus,
             modifier = Modifier,
             onValueChange = { controller.conversationInput = it.take(6_000) },
             onSend = onSend
@@ -962,7 +945,7 @@ private fun AiEduHistoryButton(
             backdrop = backdrop,
             config = config,
             iconRes = R.drawable.ic_history,
-            contentDescription = "历史记录",
+            contentDescription = stringResource(R.string.import_progress_history_desc),
             onClick = { if (show && !bounds.isEmpty) onClick(bounds, sourceView) },
             modifier = Modifier.fillMaxSize(),
             darkOverride = appUsesDarkTheme(config),
@@ -976,23 +959,20 @@ internal fun AiEduLiquidPanel(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     modifier: Modifier = Modifier,
-    accent: Color,
     shape: Shape = RoundedRectangle(28.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val lightStyle = glassUsesLightStyle(config)
-    val surfaceColor = if (lightStyle) {
-        Color.White.copy(alpha = 0.14f)
-    } else {
-        Color.White.copy(alpha = 0.08f)
-    }
+    val dark = appUsesDarkTheme(config)
     if (backdrop != null) {
         LiquidPanel(
             backdrop = backdrop,
             modifier = modifier,
             shape = shape,
-            surfaceColor = surfaceColor,
-            blurRadius = 18.dp,
+            surfaceColor = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.overlayTint(dark),
+            blurRadius = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.frostedBlur,
+            lensHeight = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.frostedLensHeight,
+            lensAmount = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.frostedLensAmount,
+            darkOverride = dark,
             content = content
         )
     } else {

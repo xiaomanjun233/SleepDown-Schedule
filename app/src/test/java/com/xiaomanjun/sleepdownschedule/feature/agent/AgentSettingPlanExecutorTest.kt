@@ -3,6 +3,12 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import com.xiaomanjun.sleepdownschedule.feature.backup.BackupCodec
+import com.xiaomanjun.sleepdownschedule.feature.backup.BackupExportService
+import com.xiaomanjun.sleepdownschedule.feature.backup.BackupSourceMetadata
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
+import java.time.Instant
+import java.time.LocalTime
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
@@ -38,6 +44,60 @@ class AgentSettingPlanExecutorTest {
             .allowMainThreadQueries().build()
         repository = ScheduleRepository(database)
         repository.ensureDefaults()
+    }
+
+    @Test
+    fun globalSettingsSurviveUndoAndReplacementOfTheActiveSchedule() = runBlocking {
+        val other = repository.createSchedule("B")
+        val initial = repository.snapshot()
+        val disable = setting("NOTIFICATIONS_ENABLED", "false")
+        val result = execute(disable)
+        assertTrue(result.success && result.verified)
+        assertEquals(2, repository.snapshot().allConfigs.size)
+        assertTrue(repository.snapshot().allConfigs.none { it.notificationsEnabled })
+        assertTrue(undo(result).success)
+        assertTrue(repository.snapshot().allConfigs.all { it.notificationsEnabled })
+
+        assertTrue(execute(disable).success)
+        repository.deleteSchedule(initial.config.id)
+        val replacement = repository.snapshot().config
+        assertEquals(other, replacement.id)
+        assertFalse(replacement.notificationsEnabled)
+    }
+
+    @Test
+    fun retiredSamplingSettingIsRejectedAndOldInvalidValuesDoNotBlockBackup() = runBlocking {
+        val key = "HOME_CHROME_SAMPLING_SCALE"
+        assertNull(AgentSettingRegistry.normalize(key, "1.5"))
+        assertFalse(execute(setting(key, "1.5")).success)
+        val config = repository.snapshot().config
+        val metadata = BackupSourceMetadata(Instant.now().toString(), "2.0.5.2", 43, app.packageName, 51, "Android")
+        for (scale in listOf(1.5f, 0.25f)) {
+            database.configDao().upsertConfig(config.copy(homeChromeSamplingScale = scale))
+            BackupCodec.encode(BackupExportService(app, database).export(metadata))
+            assertEquals(scale, repository.snapshot().config.homeChromeSamplingScale)
+        }
+    }
+
+    @Test
+    fun quickEditKeepsConcurrentPeriodAndDisplayChangesWithoutCloningAScheme() = runBlocking {
+        val original = repository.snapshot()
+        val c = original.config
+        val draft = QuickScheduleDraft(c.id, c.totalWeeks, c.currentWeek, c.autoCurrentWeek,
+            c.hideEmptyWeekends, c.termStartDate.orEmpty(), c.showNonCurrentWeekCourses, c.weekStartsOnSunday)
+        val periods = original.periods.mapIndexed { index, row ->
+            if (index == 0) row.copy(startTime = LocalTime.parse(row.startTime).plusMinutes(2).toString()) else row
+        }
+        repository.saveConfigForSchedule(c.id, c.copy(showNonCurrentWeekCourses = !c.showNonCurrentWeekCourses), periods)
+        val concurrent = repository.snapshot()
+        val count = database.periodSchemeDao().getAllSchemes().size
+        repository.saveQuickSettings(draft, draft.copy(hideEmptyWeekends = !c.hideEmptyWeekends))
+        val saved = repository.snapshot()
+        assertEquals(!c.hideEmptyWeekends, saved.config.hideEmptyWeekends)
+        assertEquals(!c.showNonCurrentWeekCourses, saved.config.showNonCurrentWeekCourses)
+        assertEquals(concurrent.periods, saved.periods)
+        assertEquals(concurrent.config.activePeriodSchemeId, saved.config.activePeriodSchemeId)
+        assertEquals(count, database.periodSchemeDao().getAllSchemes().size)
     }
 
     @After

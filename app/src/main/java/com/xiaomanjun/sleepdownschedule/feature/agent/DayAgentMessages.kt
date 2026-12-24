@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -36,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.UnevenRoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
@@ -55,6 +56,7 @@ internal fun AgentUserMessage(
     foreground: Color,
     onRecall: () -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val userContent = remember(message.content) {
         parseAgentMessageContent(message.content)
     }
@@ -90,7 +92,7 @@ internal fun AgentUserMessage(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Column(
             horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             if (sentPreviews.isNotEmpty()) Row(
                 Modifier.width(280.dp).horizontalScroll(rememberScrollState()),
@@ -99,7 +101,7 @@ internal fun AgentUserMessage(
                 sentPreviews.forEach {
                     Image(
                         bitmap = it,
-                        contentDescription = "已发送图片",
+                        contentDescription = strings.getString(R.string.assistant_sent_image),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .width(176.dp)
@@ -126,7 +128,6 @@ internal fun AgentUserMessage(
             AgentMessageActionBar(
                 copyText = userContent.text,
                 tint = foreground,
-                alignEnd = true,
                 onRecall = onRecall
             )
         }
@@ -139,7 +140,6 @@ internal fun AgentAssistantMessage(
     facts: DayAgentFacts,
     confirmationSnapshots: MutableMap<Pair<Long, String>, Pair<DayAgentFacts, ParsedAgentActions>>,
     actions: AgentConversationActions,
-    config: ScheduleConfigEntity,
     backdrop: Backdrop?,
     foreground: Color,
     answerTextStyle: TextStyle,
@@ -147,19 +147,20 @@ internal fun AgentAssistantMessage(
     homePresentation: Boolean,
     onConfirm: (String, AgentPlan) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val messageParts = remember(message.content) {
         agentMessageParts(message.content)
     }
     val confirmationKey = message.id to messageParts.answer
     val previouslyApplied = actions.applied.any { it.startsWith("${message.id}:") }
     val confirmation = if (previouslyApplied && confirmationKey !in confirmationSnapshots) {
-        facts to ParsedAgentActions("这项操作已执行并验证。", emptyList())
+        facts to ParsedAgentActions(strings.getString(R.string.assistant_verified), emptyList())
     } else confirmationSnapshots.getOrPut(confirmationKey) {
         facts to parseAgentActions(messageParts.answer, facts)
     }
     val confirmationFacts = confirmation.first
     val parsed = confirmation.second
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!compactConversation && messageParts.statuses.isNotEmpty()) {
             var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
             AgentRunTrace(
@@ -172,7 +173,7 @@ internal fun AgentAssistantMessage(
             AgentMessageActionBar(
                 copyText = parsed.displayText,
                 tint = foreground,
-                alignEnd = false
+                modifier = Modifier.align(Alignment.End)
             )
         }
         val proposal = remember(parsed.actions) { agentConfirmationPlan(parsed.actions) }
@@ -203,9 +204,8 @@ internal fun AgentAssistantMessage(
             val undo = actions.feedback[actionKey]?.undo
             if (alreadyApplied && undo != null) {
                 AgentOperationLiquidButton(
-                    text = "撤销本次修改",
+                    text = strings.getString(R.string.assistant_undo),
                     backdrop = backdrop,
-                    config = config,
                     destructive = false,
                     applied = false,
                     enabled = !executing,
@@ -215,12 +215,11 @@ internal fun AgentAssistantMessage(
             }
             AgentOperationLiquidButton(
                 text = when {
-                    alreadyApplied -> "已执行并验证：${agentPlanSummary(plan)}"
-                    executing -> "正在保存并核对…"
-                    else -> agentPlanButtonLabel(plan)
+                    alreadyApplied -> strings.getString(R.string.assistant_applied, agentPlanSummary(plan, strings))
+                    executing -> strings.getString(R.string.assistant_saving)
+                    else -> agentPlanButtonLabel(plan, strings)
                 },
                 backdrop = backdrop,
-                config = config,
                 destructive = plan.actions.any {
                     it.type == AgentValidatedActionType.DELETE ||
                         it.type == AgentValidatedActionType.DELETE_SCHEDULE

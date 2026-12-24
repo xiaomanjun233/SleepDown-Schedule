@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -182,14 +183,14 @@ internal fun HomeLaunchPrompts.Dialogs(
     val context = LocalContext.current
     if (allowLocalPrompts && showAiOffer) {
         LiquidAlertDialog(
-            title = "启用每日免费 AI？",
-            message = "SleepDown 为尚未配置自有接口的用户提供每日免费 AI 额度，可用于 AI 助理、AI 对话与 AI 教务导入，可随时在 AI 设置中切换或关闭。",
+            title = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_enable_daily_ai_title),
+            message = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_enable_daily_ai_message),
             actions = listOf(
-                LiquidAlertAction("暂不启用", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_not_now), LiquidAlertActionStyle.Cancel) {
                     AiImportSettingsStore.declineManagedFreeAi(context)
                     dismissAiOffer()
                 },
-                LiquidAlertAction("启用", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_enable), LiquidAlertActionStyle.Primary) {
                     AiImportSettingsStore.enableManagedFreeAi(context)
                     dismissAiOffer()
                 }
@@ -208,17 +209,17 @@ internal fun HomeLaunchPrompts.Dialogs(
         LiquidAlertDialog(
             title = agreement.title,
             message = if (agreement.forceReaccept) {
-                "《${agreement.title}》已更新，请查看并同意后继续使用。"
+                stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_agreement_updated, agreement.title)
             } else {
-                "首次使用前，请先阅读并同意《${agreement.title}》。"
+                stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_agreement_first_use, agreement.title)
             },
             actions = listOf(
-                LiquidAlertAction("查看正文", LiquidAlertActionStyle.Secondary) {
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_view_text), LiquidAlertActionStyle.Secondary) {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, agreement.url.toUri()))
                     }
                 },
-                LiquidAlertAction("同意", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_agree), LiquidAlertActionStyle.Primary) {
                     SleepDownRemoteConfig.acceptAgreement(context, agreement)
                 }
             ),
@@ -230,19 +231,18 @@ internal fun HomeLaunchPrompts.Dialogs(
     if (allowLocalPrompts) {
         holiday?.let { holiday ->
             LiquidAlertDialog(
-                title = "临近${holiday.name}",
-                message = buildString {
-                    append("${holiday.name}假期为 ")
-                    append(formatScheduleDate(holiday.start))
-                    if (holiday.end != holiday.start) append(" – ${formatScheduleDate(holiday.end)}")
-                    append("，是否现在设置调休课表？\n\n")
-                    append("停课当日课程会保留为灰色卡片，补课日将按对应原日期排课。")
-                },
+                title = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_holiday_near, holiday.name),
+                message = stringResource(
+                    com.xiaomanjun.sleepdownschedule.R.string.ui_holiday_prompt,
+                    holiday.name,
+                    formatScheduleDate(holiday.start),
+                    if (holiday.end != holiday.start) " – ${formatScheduleDate(holiday.end)}" else ""
+                ),
                 actions = listOf(
-                    LiquidAlertAction("稍后再说", LiquidAlertActionStyle.Cancel) {
+                    LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_later), LiquidAlertActionStyle.Cancel) {
                         dismissHoliday()
                     },
-                    LiquidAlertAction("去设置", LiquidAlertActionStyle.Primary, onClick = editHoliday)
+                    LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_go_to_settings), LiquidAlertActionStyle.Primary, onClick = editHoliday)
                 ),
                 config = config,
                 onDismissRequest = { dismissHoliday() }
@@ -261,7 +261,7 @@ internal fun HomeNotice(
     notice ?: return
     key(notice.id) {
         val dismissNotice = { SleepDownRemoteConfig.markNoticeShown(context, notice) }
-        val action = LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary, onClick = dismissNotice)
+        val action = LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_got_it), LiquidAlertActionStyle.Primary, onClick = dismissNotice)
         if (inlineWelcomeUsed) {
             LiquidAlertOverlay(notice.title, notice.content, action, config, dismissNotice)
         } else {

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ internal fun OnboardingAiSetupPage(
     modifier: Modifier = Modifier,
     preparing: Boolean = false,
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val pageColors = onboardingCouiPageColors()
 
@@ -51,8 +53,8 @@ internal fun OnboardingAiSetupPage(
         modifier = modifier,
     ) {
         CouiGroup(
-            title = "AI 服务",
-            footer = "默认启用每日免费 AI，随时可在「设置 → AI 设置」切换模型或填写自有 Key",
+            title = strings.getString(R.string.guide_ai_service),
+            footer = strings.getString(R.string.guide_ai_service_info),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
             topSpacing = 4.dp,
@@ -66,11 +68,11 @@ internal fun OnboardingAiSetupPage(
                         modifier = Modifier.size(22.dp),
                     )
                 },
-                title = "开启 AI 助手",
+                title = strings.getString(R.string.guide_ai_enable),
                 summary = if (aiEnabled) {
-                    "已启用，支持自然语言查课、调课与智能导课"
+                    strings.getString(R.string.guide_ai_enabled)
                 } else {
-                    "已关闭，仅保留本地离线课表计算"
+                    strings.getString(R.string.guide_ai_disabled)
                 },
                 checked = aiEnabled,
                 onCheckedChange = { enabled ->
@@ -91,14 +93,14 @@ internal fun OnboardingAiSetupPage(
         }
 
         CouiGroup(
-            title = "AI 使用习惯",
-            footer = "可根据个人习惯随时在「设置 → 今日 AI 助理」重新调整；日视图默认展示助理卡片，不再弹窗询问",
+            title = strings.getString(R.string.guide_ai_preferences),
+            footer = strings.getString(R.string.guide_ai_preferences_info),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
         ) {
             OnboardingCouiSwitchItem(
-                title = "日视图 AI 助理卡片",
-                summary = "在今日页面显示下节课倒计时与对话入口",
+                title = strings.getString(R.string.guide_ai_day_card),
+                summary = strings.getString(R.string.guide_ai_day_hint),
                 checked = todayCardEnabled,
                 enabled = aiEnabled,
                 onCheckedChange = { enabled ->
@@ -110,8 +112,8 @@ internal fun OnboardingAiSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiSwitchItem(
-                title = "周视图下拉呼出助理",
-                summary = "在周视图顶栏下拉快速打开全屏 AI 对话",
+                title = strings.getString(R.string.guide_ai_week),
+                summary = strings.getString(R.string.guide_ai_week_hint),
                 checked = weekPullEnabled,
                 enabled = aiEnabled && todayCardEnabled,
                 onCheckedChange = { enabled ->
@@ -123,8 +125,8 @@ internal fun OnboardingAiSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiSwitchItem(
-                title = "记住我的偏好与习惯",
-                summary = "允许助理跨对话记住你的作息与常用调整习惯",
+                title = strings.getString(R.string.guide_ai_memory),
+                summary = strings.getString(R.string.guide_ai_memory_info),
                 checked = memoryEnabled,
                 enabled = aiEnabled && todayCardEnabled,
                 onCheckedChange = { enabled ->

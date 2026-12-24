@@ -33,6 +33,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayFullName
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -293,7 +297,8 @@ internal fun CourseOverlapOverlay(
                 blurRadius = 6f
             )
         }
-        val weekdayTitle = overlapWeekdayTitle(session.weekday)
+        val resources = LocalContext.current.resources
+        val weekdayTitle = resources.weekdayFullName(session.weekday)
         val axisSlidePx = with(density) { -14.dp.toPx() * (1f - chrome.progress) }
         val axisScale = 0.94f + 0.06f * chrome.progress
         val guideColorOuter = Color.White.copy(alpha = 0.22f)
@@ -364,7 +369,7 @@ internal fun CourseOverlapOverlay(
                             style = TextStyle(shadow = headerTextShadow)
                         )
                         Text(
-                            text = "${entries.size}门重叠课程",
+                            text = stringResource(R.string.home_overlap_header, entries.size),
                             color = Color.White.copy(alpha = 0.86f),
                             fontSize = 15.sp,
                             lineHeight = 19.sp,
@@ -599,6 +604,7 @@ internal fun CourseOverlapOverlay(
                     cardBackdrop = cardBackdrop,
                     resolveEditorTarget = resolveEditorTarget,
                     onCloseEditor = controller::closeEditor,
+                    pageSync = controller.editorPageSync,
                     onSaveCourse = onSaveCourse,
                     onDeleteCourse = onDeleteCourse,
                 )
@@ -690,7 +696,6 @@ internal fun CourseOverlapOverlay(
                                             entry = entry,
                                             periods = periods,
                                             config = config,
-                                            backdrop = cardBackdrop,
                                             cardWidth = cardWidthDp,
                                             cardHeight = heightDp,
                                             cardCorner = cornerDp
@@ -719,6 +724,7 @@ private fun OverlapHostedCourseEditor(
     cardBackdrop: Backdrop?,
     resolveEditorTarget: (ScheduleOverlapEntry) -> OverlapEditorTarget?,
     onCloseEditor: () -> Unit,
+    pageSync: com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorPageSync,
     onSaveCourse: (originals: List<CourseEntity>, edited: List<CourseEntity>, targetWeek: Int?) -> Unit,
     onDeleteCourse: (courses: List<CourseEntity>, targetWeek: Int?) -> Unit,
 ) {
@@ -844,6 +850,7 @@ private fun OverlapHostedCourseEditor(
                             formData = formData,
                             initialCourse = editorTarget.course,
                             contextMessage = editorTarget.contextMessage,
+                            pageSync = pageSync,
                             onCancel = {
                                 clearKeyboardAndFocus()
                                 hostSession.dismissDirectly(onCloseEditor)
@@ -877,7 +884,6 @@ private fun OverlapHostedCourseEditor(
                                 hostSession.submitDelete(courses, editorTarget.targetWeek, onDeleteCourse)
                             },
                             backdrop = editorFormBackdrop,
-                            pickerRenderInRootScaffold = true,
                             renderPagerIndicator = true
                         )
                     }
@@ -885,15 +891,4 @@ private fun OverlapHostedCourseEditor(
             }
         }
     }
-}
-
-private fun overlapWeekdayTitle(weekday: Int): String = when (weekday) {
-    1 -> "星期一"
-    2 -> "星期二"
-    3 -> "星期三"
-    4 -> "星期四"
-    5 -> "星期五"
-    6 -> "星期六"
-    7 -> "星期日"
-    else -> "周$weekday"
 }

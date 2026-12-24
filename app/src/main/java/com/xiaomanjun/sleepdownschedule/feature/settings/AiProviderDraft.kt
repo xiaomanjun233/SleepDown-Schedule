@@ -36,6 +36,8 @@ internal class AiProviderDraft(settings: AiImportSettings, newCustomProvider: Bo
     var modelCatalogRevision by mutableIntStateOf(0)
     var refreshingModels by mutableStateOf(false)
     var modelCatalogMessage by mutableStateOf<String?>(null)
-    var testing by mutableStateOf(false)
+    var activeTestToken by mutableStateOf<Int?>(null)
+    var activeTestFingerprint by mutableStateOf<AiConnectionTestFingerprint?>(null)
     var testResult by mutableStateOf<String?>(null)
+    var testResultFingerprint by mutableStateOf<AiConnectionTestFingerprint?>(null)
 }

@@ -48,14 +48,15 @@ internal fun ExperimentalNotificationSettingsRow(
     config: ScheduleConfigEntity,
     onSelected: (ExperimentalNotificationMode) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val modes = remember { ExperimentalNotificationModes.available() }
     SleepDownLiquidDropdownPreference(
-        items = modes.map { it.label },
+        items = modes.map { strings.getString(it.labelRes) },
         selectedIndex = modes.indexOf(selected).coerceAtLeast(0),
-        title = "通知样式",
+        title = strings.getString(R.string.exp_notification_style),
         backdrop = backdrop,
         config = config,
-        selectedBadgeText = selected.badgeText,
+        selectedBadgeText = if (selected.experimental) strings.getString(R.string.settings_experimental) else null,
         maxHeight = 320.dp,
         onSelectedIndexChange = { index -> onSelected(modes[index.coerceIn(modes.indices)]) }
     )
@@ -101,22 +102,27 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
         onDispose { permissionRequest[0]?.invoke(); stop() }
     }
 
+    val strings = context.resources
     val shizukuDownload = Uri.parse("https://shizuku.rikka.app/download/")
     val authorizationBusy = requestingShizuku || requestingRoot || restoring
-    val authorizationStatus = when {
-        restoring -> "正在恢复授权状态…"
-        requestingShizuku -> "等待 Shizuku 授权…"
-        requestingRoot -> "正在验证 root…"
-        shizukuAuthorized -> "Shizuku 已授权"
-        rootAuthorized -> "root 已授权"
-        else -> "选择 Shizuku 或 root"
-    }
-    val focusStatus = when {
-        !focusPermissionChecked -> "检测中…"
-        focusPermission == true -> "已开启"
-        focusPermission == false -> "未开启"
-        else -> "系统未返回状态"
-    }
+    val authorizationStatus = strings.getString(
+        when {
+            restoring -> R.string.exp_island_auth_restoring
+            requestingShizuku -> R.string.exp_island_auth_waiting_shizuku
+            requestingRoot -> R.string.exp_island_auth_verifying_root
+            shizukuAuthorized -> R.string.exp_island_auth_shizuku_ok
+            rootAuthorized -> R.string.exp_island_auth_root_ok
+            else -> R.string.exp_island_auth_choose
+        }
+    )
+    val focusStatus = strings.getString(
+        when {
+            !focusPermissionChecked -> R.string.exp_checking
+            focusPermission == true -> R.string.exp_island_focus_on
+            focusPermission == false -> R.string.exp_island_focus_off
+            else -> R.string.exp_island_focus_unknown
+        }
+    )
 
     suspend fun finishAuthorization() {
         restoring = true
@@ -144,7 +150,7 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
                 shizukuAuthorized = granted
                 if (granted) finishAuthorization()
                 else android.widget.Toast.makeText(context,
-                    "未获得 Shizuku 授权，请确认服务正在运行并允许 SleepDown。",
+                    context.getString(R.string.exp_island_shizuku_denied),
                     android.widget.Toast.LENGTH_LONG).show()
             }
         }
@@ -163,30 +169,38 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
         }
     }
 
-    GlassPreferenceSection("超级岛") {
+    GlassPreferenceSection(strings.getString(R.string.exp_island_section)) {
         SettingsGroup(backdrop, config, Modifier.fillMaxWidth()) {
-            SettingsNavigationRow("授权方式", authorizationStatus, enabled = !authorizationBusy) {
+            SettingsNavigationRow(strings.getString(R.string.exp_island_auth_method), authorizationStatus, enabled = !authorizationBusy) {
                 showAuthorization = true
             }
             SettingsDivider()
-            SettingsNavigationRow("焦点通知", focusStatus) {
+            SettingsNavigationRow(strings.getString(R.string.exp_island_focus_notif), focusStatus) {
                 context.startActivity(NotificationScheduler.notificationSettingsIntent(context))
             }
             SettingsDivider()
-            SettingsNavigationRow("教程与诊断") {
+            SettingsNavigationRow(strings.getString(R.string.exp_help_title)) {
                 showHelp = true
                 refresh()
             }
         }
     }
-    GlassPreferenceSection("超级岛显示") {
+    GlassPreferenceSection(strings.getString(R.string.exp_island_display_section)) {
         SettingsGroup(backdrop, config, Modifier.fillMaxWidth()) {
-            val leftChoices = listOf("课程名称", "上课地点", "下一节点")
-            val rightChoices = listOf("课程名称", "上课地点", "倒计时")
+            val leftChoices = listOf(
+                strings.getString(R.string.exp_island_opt_course_name),
+                strings.getString(R.string.exp_island_opt_location),
+                strings.getString(R.string.exp_island_opt_next_event)
+            )
+            val rightChoices = listOf(
+                strings.getString(R.string.exp_island_opt_course_name),
+                strings.getString(R.string.exp_island_opt_location),
+                strings.getString(R.string.exp_island_opt_countdown)
+            )
             SleepDownLiquidDropdownPreference(
                 items = leftChoices,
                 selectedIndex = options.left,
-                title = "超级岛左侧",
+                title = strings.getString(R.string.exp_island_left),
                 backdrop = backdrop,
                 config = config,
                 modifier = Modifier.fillMaxWidth(),
@@ -201,7 +215,7 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
             SleepDownLiquidDropdownPreference(
                 items = rightChoices,
                 selectedIndex = options.right,
-                title = "超级岛右侧",
+                title = strings.getString(R.string.exp_island_right),
                 backdrop = backdrop,
                 config = config,
                 modifier = Modifier.fillMaxWidth(),
@@ -214,9 +228,12 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
             )
             SettingsDivider()
             SleepDownLiquidDropdownPreference(
-                items = listOf("课程名称", "上课地点"),
+                items = listOf(
+                    strings.getString(R.string.exp_island_opt_course_name),
+                    strings.getString(R.string.exp_island_opt_location)
+                ),
                 selectedIndex = options.aod,
-                title = "息屏显示",
+                title = strings.getString(R.string.exp_island_aod),
                 backdrop = backdrop,
                 config = config,
                 modifier = Modifier.fillMaxWidth(),
@@ -228,7 +245,11 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
                 }
             )
             SettingsDivider()
-            SettingsToggleRow("展开光效", "在超级岛展开态显示流动光效", options.expandGlow, backdrop) { enabled ->
+            SettingsToggleRow(
+                strings.getString(R.string.exp_island_expand_glow),
+                strings.getString(R.string.exp_island_expand_glow_summary),
+                options.expandGlow, backdrop
+            ) { enabled ->
                 XiaomiSuperIsland.setExpandGlow(context, enabled)
                 options = XiaomiSuperIsland.options(context)
                 NotificationScheduler.requestRefresh(context)
@@ -238,8 +259,8 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
 
     if (showAuthorization) {
         LiquidAlertDialog(
-            title = "授权方式",
-            message = "选择一种方式为 SleepDown 授权。已有 root 的设备可以直接验证。",
+            title = strings.getString(R.string.exp_island_auth_method),
+            message = strings.getString(R.string.exp_island_auth_dialog_message),
             actions = listOf(
                 LiquidAlertAction("Shizuku", LiquidAlertActionStyle.Primary) {
                     showAuthorization = false
@@ -249,7 +270,7 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
                     showAuthorization = false
                     authorizeRoot()
                 },
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showAuthorization = false },
+                LiquidAlertAction(strings.getString(R.string.ui_cancel), LiquidAlertActionStyle.Cancel) { showAuthorization = false },
             ),
             config = config,
             onDismissRequest = { showAuthorization = false },
@@ -264,50 +285,67 @@ internal fun XiaomiSuperIslandSettingsSection(config: ScheduleConfigEntity, back
         onDismiss = { showHelp = false },
     ) { sheetBackdrop ->
         item("tutorial") {
-            GlassPreferenceSection("使用教程") {
+            GlassPreferenceSection(strings.getString(R.string.exp_tutorial_section)) {
                 SettingsGroup(sheetBackdrop, config) {
                     SettingsInfoRow(
-                        "开启超级岛",
-                        "先通过「授权方式」完成 Shizuku 或 root 授权，再到系统设置中开启超级岛和本应用的显示权限，同时建议允许自启动与后台运行。授权未生效时会自动使用普通实时活动。"
+                        strings.getString(R.string.exp_island_enable_title),
+                        strings.getString(R.string.exp_island_enable_body)
                     )
                     SettingsDivider()
                     SettingsInfoRow(
-                        "启动 Shizuku",
-                        "安装 Shizuku 后，在系统开发者选项中开启无线调试并完成配对，启动 Shizuku 服务后再回到本页授权；已 root 设备也可直接授权。"
+                        strings.getString(R.string.exp_island_shizuku_title),
+                        strings.getString(R.string.exp_island_shizuku_body)
                     )
                     if (!shizukuRunning) {
                         SettingsDivider()
-                        SettingsNavigationRow("下载 Shizuku") {
+                        SettingsNavigationRow(strings.getString(R.string.exp_island_download_shizuku)) {
                             context.startActivity(Intent(Intent.ACTION_VIEW, shizukuDownload))
                         }
                     }
                     SettingsDivider()
                     SettingsInfoRow(
-                        "测试超级岛",
-                        "点击页面底部的「测试超级岛」可立即发送一条预览通知。若未弹出，请检查焦点通知开关和授权状态。"
+                        strings.getString(R.string.exp_island_test_title),
+                        strings.getString(R.string.exp_island_test_body)
                     )
                 }
             }
         }
         item("diagnostics") {
-            GlassPreferenceSection("当前诊断") {
+            GlassPreferenceSection(strings.getString(R.string.exp_diagnostics_section)) {
                 SettingsGroup(sheetBackdrop, config) {
-                    SettingsValueRow("系统超级岛", if (systemSupported) "已检测到" else "未检测到，请确认系统版本")
+                    SettingsValueRow(
+                        strings.getString(R.string.exp_island_diag_system),
+                        strings.getString(
+                            if (systemSupported) R.string.exp_island_diag_detected
+                            else R.string.exp_island_diag_not_detected
+                        )
+                    )
                     SettingsDivider()
-                    SettingsValueRow("焦点通知权限", focusStatus)
+                    SettingsValueRow(strings.getString(R.string.exp_island_diag_focus_perm), focusStatus)
                     SettingsDivider()
-                    SettingsValueRow("Shizuku", when {
-                        !shizukuRunning -> "未运行"
-                        !shizukuAuthorized -> "未授权"
-                        else -> "已授权"
-                    })
+                    SettingsValueRow(
+                        "Shizuku",
+                        strings.getString(
+                            when {
+                                !shizukuRunning -> R.string.exp_island_diag_not_running
+                                !shizukuAuthorized -> R.string.exp_island_diag_unauthorized
+                                else -> R.string.exp_island_diag_authorized
+                            }
+                        )
+                    )
                     SettingsDivider()
-                    SettingsValueRow("root", if (rootAuthorized) "已授权" else "未授权")
+                    SettingsValueRow(
+                        "root",
+                        strings.getString(
+                            if (rootAuthorized) R.string.exp_island_diag_authorized
+                            else R.string.exp_island_diag_unauthorized
+                        )
+                    )
                     SettingsDivider()
                     SettingsActionRow(
-                        title = "重新显示当前超级岛",
-                        subtitle = "根据当前课程状态重新推送超级岛",
-                        buttonText = "重试",
+                        title = strings.getString(R.string.exp_island_reopen_title),
+                        subtitle = strings.getString(R.string.exp_island_reopen_summary),
+                        buttonText = strings.getString(R.string.update_retry),
                         iconRes = R.drawable.ic_refresh,
                         backdrop = sheetBackdrop,
                         onClick = { NotificationScheduler.reopenCurrentIsland(context) },

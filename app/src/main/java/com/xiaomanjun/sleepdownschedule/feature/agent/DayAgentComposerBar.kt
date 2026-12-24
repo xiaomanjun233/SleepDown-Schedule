@@ -2,9 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -16,16 +14,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,25 +30,20 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.utils.InteractiveHighlight
-import com.kyant.shapes.RoundedCornerStyle
-import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.FloatingInputInsets
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePicker
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePickerState
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentCapsuleSendButton
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentComposerTextField
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputLiquidCapsule
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
-import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentSendLiquidButton
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
+import com.xiaomanjun.sleepdownschedule.feature.conversation.ComposerFocus
+import com.xiaomanjun.sleepdownschedule.feature.conversation.ConversationComposer
 import kotlin.math.roundToInt
 
 /** Visual styling and presentation mode shared across Day Agent conversation subcomponents. */
@@ -81,6 +72,7 @@ internal data class DayAgentDialogGeometry(
     val windowWidth: Dp,
     val answerWidth: Dp,
     val targetRect: Rect,
+    val composerOverlap: Dp,
     val homeTopBarHeight: Dp,
     val homeInputHeight: Dp,
     val homeComposerWidth: Dp,
@@ -115,13 +107,14 @@ internal fun BoxScope.DayAgentComposerBar(
     queuedInputs: List<AgentMailbox.Input<AgentTaskInput>>,
     sending: Boolean,
     composerVisible: Boolean,
-    focusRequester: FocusRequester,
+    composerFocus: ComposerFocus,
     runtimePickerState: AiRuntimePickerState,
     homeInputInteraction: InteractiveHighlight,
     homeExpandGesture: Modifier,
     inputCapsuleBounds: Rect,
-    textInputBounds: Rect,
-    onBoundsChanged: (inputCapsule: Rect?, textInput: Rect?, pendingCapsulesHeight: Int?, composerTextHeight: Int?) -> Unit,
+    onBoundsChanged: (Rect) -> Unit,
+    onPendingHeightChanged: (Int) -> Unit,
+    onHeightChanged: (Int) -> Unit,
     hasImportFileAction: Boolean,
     onPickImage: () -> Unit,
     onPickImportFile: () -> Unit,
@@ -129,16 +122,42 @@ internal fun BoxScope.DayAgentComposerBar(
     onToggleSend: () -> Unit,
     onRecallUserMessage: (Long) -> Unit,
 ) {
+    val strings = LocalContext.current.resources
     val density = LocalDensity.current
     if (composerVisible) {
-        AgentInputLiquidCapsule(
-            backdrop = style.composerBackdrop,
+        val input = controller.inputState.value
+        val hasImages = controller.imageAttachments.isNotEmpty()
+        ConversationComposer(
+            value = input,
+            onValueChange = { controller.inputState.value = it },
+            placeholder = strings.getString(R.string.home_prompt),
+            composerFocus = composerFocus,
             foreground = style.foreground,
+            backdrop = style.composerBackdrop,
             config = style.config,
-            heightOverride = geometry.homeInputHeight.takeIf { style.homePresentation },
-            expanded = false,
-            sharedInteractiveHighlight = if (style.compactHomeInput) homeInputInteraction else null,
+            compact = style.compactHomeInput,
+            showStop = sending && input.isBlank() && !hasImages,
+            actionEnabled = !controller.attachmentProcessing && (sending || input.isNotBlank() || hasImages),
+            onSend = onSend,
+            onAction = onToggleSend,
+            sharedHighlight = homeInputInteraction.takeIf { style.compactHomeInput },
             surfaceVisibility = { if (style.homePresentation) motion.fullDropProgress().coerceIn(0f, 1f) else 1f },
+            submittedContent = if (style.compactHomeInput && controller.homeResponseVisible) {
+                {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(controller.homeSubmittedText, color = style.foreground,
+                            style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        val recallTargetId = messages.lastOrNull { it.role == "user" }?.id
+                        AgentMessageActionBar(
+                            copyText = controller.homeSubmittedText,
+                            tint = style.foreground,
+                            onRecall = recallTargetId?.let { id -> { onRecallUserMessage(id) } }
+                        )
+                    }
+                }
+            } else null,
             modifier = (if (style.homePresentation) {
                 Modifier.width(geometry.homeComposerWidth).offset {
                     IntOffset(
@@ -187,115 +206,33 @@ internal fun BoxScope.DayAgentComposerBar(
                         translationY = 18.dp.toPx() * (1f - p)
                     }
             })
-                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot(), null, null, null) },
-            shape = if (controller.imageAttachments.isEmpty()) {
-                RoundedRectangle(cornerRadius = 28.dp, style = RoundedCornerStyle.Continuous)
-            } else {
-                RoundedRectangle(cornerRadius = 26.dp, style = RoundedCornerStyle.Continuous)
-            },
-            tokens = GlassTokens.dialog(intensity = 1f).copy(
-                blur = 16.dp,
-                surfaceAlpha = if (style.homePresentation) 0.22f else if (appUsesDarkTheme(style.config)) 0.08f else 0.14f,
-                shadowAlpha = 0.06f
-            ),
-            baseSurfaceColorOverride = if (style.homePresentation) Color.Black else Color.White,
-            interactionEnabledAt = { _: Size, localOffset: Offset ->
-                val rootOffset = Offset(
-                    x = inputCapsuleBounds.left + localOffset.x,
-                    y = inputCapsuleBounds.top + localOffset.y
+                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
+                .onSizeChanged { onHeightChanged(it.height) },
+            trailingTools = {
+                AiRuntimePicker(
+                    state = runtimePickerState,
+                    config = style.config,
+                    backdrop = style.agentInputBackdrop,
+                    labelMaxWidth = 152.dp,
+                    embedded = true,
+                    foregroundOverride = style.foreground,
+                    onSettingsChanged = controller::updateAiSettings
                 )
-                style.compactHomeInput || !textInputBounds.contains(rootOffset)
-            }
+            },
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = if (style.compactHomeInput) 12.dp else 8.dp,
-                        end = if (style.compactHomeInput) 4.dp else 8.dp
-                    )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!style.compactHomeInput && (controller.attachmentUploadEnabled || hasImportFileAction)) {
-                        AgentAttachmentPopup(
-                            show = controller.attachmentMenuExpanded,
-                            imagesEnabled = controller.attachmentUploadEnabled,
-                            filesEnabled = hasImportFileAction,
-                            config = style.config,
-                            backdrop = style.agentInputBackdrop,
-                            foreground = style.foreground,
-                            onDismiss = { controller.attachmentMenuExpanded = false },
-                            onToggle = { controller.attachmentMenuExpanded = !controller.attachmentMenuExpanded },
-                            onImage = onPickImage,
-                            onFile = onPickImportFile
-                        )
-                    }
-                    if (style.compactHomeInput && controller.homeResponseVisible) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                controller.homeSubmittedText,
-                                color = style.foreground,
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            val recallTargetId = messages.lastOrNull { it.role == "user" }?.id
-                            AgentMessageActionBar(
-                                copyText = controller.homeSubmittedText,
-                                tint = style.foreground,
-                                onRecall = recallTargetId?.let { id -> { onRecallUserMessage(id) } }
-                            )
-                        }
-                    } else {
-                        AgentComposerTextField(
-                            inputState = controller.inputState,
-                            focusRequester = focusRequester,
-                            foreground = style.foreground,
-                            onBoundsChanged = { onBoundsChanged(null, it, null, null) },
-                            multiline = style.homePresentation,
-                            onHeightChanged = { onBoundsChanged(null, null, null, it) },
-                            onSend = onSend,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (!style.compactHomeInput) {
-                        AiRuntimePicker(
-                            state = runtimePickerState,
-                            config = style.config,
-                            backdrop = style.agentInputBackdrop,
-                            labelMaxWidth = 72.dp,
-                            embedded = true,
-                            foregroundOverride = style.foreground,
-                            onSettingsChanged = controller::updateAiSettings
-                        )
-                    }
-                    val showStop = sending && controller.inputState.value.isBlank() && controller.imageAttachments.isEmpty()
-                    if (style.compactHomeInput) {
-                        AgentCapsuleSendButton(
-                            sending = showStop,
-                            enabled = !controller.attachmentProcessing &&
-                                (sending || controller.inputState.value.isNotBlank() || controller.imageAttachments.isNotEmpty()),
-                            onClick = onToggleSend
-                        )
-                    } else {
-                        AgentSendLiquidButton(
-                            backdrop = style.agentInputBackdrop,
-                            sending = showStop,
-                            onClick = onToggleSend
-                        )
-                    }
-                }
+            if (controller.attachmentUploadEnabled || hasImportFileAction) {
+                AgentAttachmentPopup(
+                    show = controller.attachmentMenuExpanded,
+                    imagesEnabled = controller.attachmentUploadEnabled,
+                    filesEnabled = hasImportFileAction,
+                    config = style.config,
+                    backdrop = style.agentInputBackdrop,
+                    foreground = style.foreground,
+                    onDismiss = { controller.attachmentMenuExpanded = false },
+                    onToggle = { controller.attachmentMenuExpanded = !controller.attachmentMenuExpanded },
+                    onImage = onPickImage,
+                    onFile = onPickImportFile
+                )
             }
         }
     }
@@ -303,12 +240,12 @@ internal fun BoxScope.DayAgentComposerBar(
         AgentInputCapsules(
             inputs = queuedInputs,
             attachment = when {
-                controller.attachmentProcessing -> "正在处理图片…"
+                controller.attachmentProcessing -> strings.getString(R.string.assistant_processing_image)
                 controller.imageAttachments.isNotEmpty() ->
                     if (controller.imageAttachments.size == 1) {
-                        "图片 · ${controller.imageAttachments.single().sourceName}"
+                        strings.getString(R.string.assistant_image, controller.imageAttachments.single().sourceName)
                     } else {
-                        "${controller.imageAttachments.size} 张图片"
+                        strings.getString(R.string.assistant_images, controller.imageAttachments.size)
                     }
                 else -> null
             },
@@ -320,7 +257,7 @@ internal fun BoxScope.DayAgentComposerBar(
             onRemoveAttachment = { controller.imageAttachments = emptyList() },
             onGuide = { next -> controller.guideQueuedInput(facts, next.id) },
             modifier = (if (style.anchoredTabletConversation) Modifier.width(geometry.answerWidth) else Modifier.fillMaxWidth())
-                .onSizeChanged { onBoundsChanged(null, null, it.height, null) }
+                .onSizeChanged { onPendingHeightChanged(it.height) }
                 .offset {
                     IntOffset(
                         if (style.anchoredTabletConversation) geometry.targetRect.left.roundToInt() else 0,

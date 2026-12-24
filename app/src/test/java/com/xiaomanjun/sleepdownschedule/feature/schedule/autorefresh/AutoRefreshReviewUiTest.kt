@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Real review host, synthetic session/draft only; confirmation persistence is covered by Room tests. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w411dp-h891dp-port")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AutoRefreshReviewUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

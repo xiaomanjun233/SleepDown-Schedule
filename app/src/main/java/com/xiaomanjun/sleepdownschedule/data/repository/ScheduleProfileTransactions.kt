@@ -107,14 +107,13 @@ internal class ScheduleProfileTransactions(
             require(profiles.size > 1) { "至少需要保留一个课表" }
             require(profiles.any { it.id == scheduleId }) { "目标课表已不存在" }
             val oldComboId = configDao.getConfig(scheduleId)?.activeTimetableComboId
+            if (profiles.any { it.id == scheduleId && it.isActive }) {
+                activateSchedule(profiles.first { it.id != scheduleId }.id)
+            }
             profileDao.deleteProfile(scheduleId)
             courseDao.deleteBySchedule(scheduleId)
             configDao.deleteConfig(scheduleId)
             schemeEdits.retireUnusedCombo(oldComboId)
-            val remaining = profiles.filterNot { it.id == scheduleId }
-            if (profiles.any { it.id == scheduleId && it.isActive }) {
-                remaining.firstOrNull()?.let { profileDao.activateProfile(it.id) }
-            }
         }
     }
 }

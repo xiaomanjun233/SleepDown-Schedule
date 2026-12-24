@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeOverlayBackdrops
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
@@ -34,6 +35,7 @@ internal fun HomeCoursePopups(
     onDelete: (List<CourseEntity>, Int?) -> Unit
 ) {
     val state by currentSchedule
+    val resources = LocalContext.current.resources
     CourseCopyOverlay(courseCopy, visualState.config, scene.centeredDialog, scene.background)
     CourseShortcutOverlay(
         controller = editing.shortcuts,
@@ -66,7 +68,7 @@ internal fun HomeCoursePopups(
                 )
             } else {
                 entry.adjustedOccurrenceDate?.let { date ->
-                    adjustedEditorTarget(state, entry.course.id, date, entry.week)?.let { target ->
+                    adjustedEditorTarget(state, entry.course.id, date, entry.week, resources)?.let { target ->
                         OverlapEditorTarget(target.course, target.week, target.message)
                     }
                 }

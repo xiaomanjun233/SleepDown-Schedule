@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.ui.designsystem
 
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalButtonMaterial
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground
@@ -76,6 +78,7 @@ import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 
@@ -113,7 +116,7 @@ fun LiquidDialogSurface(
     config: ScheduleConfigEntity,
     modifier: Modifier = Modifier,
     size: LiquidDialogSize = LiquidDialogSize.Standard,
-    blurRadius: Dp = 10.dp,
+    blurRadius: Dp = LiquidChrome.overlayBlur,
     followGlassContrast: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -146,11 +149,7 @@ fun LiquidDialogSurface(
     } else {
         Color(0xFF111111)
     }
-    val surfaceColor = if (dark) {
-        Color(0xFF121212).copy(alpha = 0.28f)
-    } else {
-        Color.White.copy(alpha = 0.18f)
-    }
+    val surfaceColor = LiquidChrome.overlayTint(dark)
     val panelModifier = modifier
         .width(dialogWidth)
         .then(
@@ -165,8 +164,7 @@ fun LiquidDialogSurface(
         CompositionLocalProvider(LocalContentColor provides textColor) {
             Box(
                 modifier = (if (size == LiquidDialogSize.Standard) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-                    .clip(shape)
-                    .background(Color.Black.copy(alpha = if (dark) 0.20f else 0.035f)),
+                    .clip(shape),
                 content = content
             )
         }
@@ -175,7 +173,11 @@ fun LiquidDialogSurface(
     if (!com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion()) {
         com.xiaomanjun.sleepdownschedule.glass.ui.MorphDialogSurface(
             surfaceColor = surfaceColor, shape = shape, modifier = panelModifier,
-            backdrop = backdrop, blurRadius = blurRadius
+            backdrop = backdrop, blurRadius = blurRadius,
+            lensHeight = LiquidChrome.overlayLensHeight,
+            lensAmount = LiquidChrome.overlayLensAmount,
+            darkOverride = dark,
+            containerOptics = true
         ) { panelContent() }
     } else if (backdrop != null) {
         LiquidPanel(
@@ -184,13 +186,14 @@ fun LiquidDialogSurface(
             shape = shape,
             surfaceColor = surfaceColor,
             blurRadius = blurRadius,
+            darkOverride = dark,
             content = panelContent
         )
     } else {
         Box(
             modifier = panelModifier
                 .clip(shape)
-                .background(if (dark) Color(0xFF1C1C1E) else Color.White),
+                .background(if (dark) Color(0xFF1E1E1E) else Color.White),
             content = panelContent
         )
     }
@@ -233,7 +236,7 @@ fun LiquidDialogHeader(
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     modifier: Modifier = Modifier,
-    buttonBlurRadius: Dp = 3.dp,
+    buttonBlurRadius: Dp = LiquidChrome.blur,
     buttonLightStyleOverride: Boolean? = null,
     onConfirm: (() -> Unit)? = null
 ) {
@@ -251,7 +254,7 @@ fun LiquidDialogHeader(
     ) {
         DialogLiquidButton(
             backdrop,
-            "取消",
+            stringResource(R.string.ui_cancel),
             onDismiss,
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -275,7 +278,7 @@ fun LiquidDialogHeader(
         if (onConfirm != null) {
             DialogLiquidButton(
                 backdrop,
-                "完成",
+                stringResource(R.string.ui_done),
                 onConfirm,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -574,9 +577,9 @@ private fun LiquidAlertActionButton(
     val contentColor = baseContentColor.copy(alpha = if (action.enabled) 1f else 0.38f)
     val dark = appUsesDarkTheme(config)
     val baseSurfaceColor = when (action.style) {
-        LiquidAlertActionStyle.Primary -> if (dark) Color(0xFF099AFF).copy(alpha = 0.82f) else {
-            Color(0xFF0A84FF).copy(alpha = 0.90f)
-        }
+        LiquidAlertActionStyle.Primary -> controlAccentColor(
+            if (dark) Color(0xFF099AFF) else Color(0xFF0A84FF)
+        ).copy(alpha = if (dark) 0.82f else 0.90f)
         LiquidAlertActionStyle.Secondary, LiquidAlertActionStyle.Cancel -> if (dark) {
             Color(0xFF363639).copy(alpha = 0.76f)
         } else {
@@ -636,7 +639,7 @@ fun DialogLiquidButton(
     modifier: Modifier = Modifier,
     role: DialogButtonRole = DialogButtonRole.Neutral,
     iconRes: Int? = null,
-    blurRadius: Dp = 3.dp,
+    blurRadius: Dp = LiquidChrome.blur,
     destructiveFilled: Boolean = false,
     monochromeNeutral: Boolean = false,
     lightStyleOverride: Boolean? = null,
@@ -713,8 +716,8 @@ fun DialogLiquidButton(
             flatOpacity = 0.90f,
             contentPadding = if (useRoundIcon) PaddingValues(0.dp) else PaddingValues(horizontal = horizontalPadding),
             blurRadius = blurRadius,
-            lensHeight = 16.dp,
-            lensAmount = 24.dp,
+            lensHeight = LiquidChrome.lensHeight,
+            lensAmount = LiquidChrome.lensAmount,
             chromaticAberration = false,
             shadowEnabled = shadowEnabled,
             shadowStyle = shadowStyle

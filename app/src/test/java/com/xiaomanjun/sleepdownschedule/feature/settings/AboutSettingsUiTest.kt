@@ -45,7 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-560dpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-560dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AboutSettingsUiTest {
     @get:Rule val compose = createComposeRule()
@@ -97,7 +97,7 @@ class AboutSettingsUiTest {
                 }
             }
         }
-        compose.onNodeWithText("SleepDown课程表").assertIsDisplayed()
+        compose.onNodeWithText("SleepDown Schedule").assertIsDisplayed()
         val update = compose.onNode(hasText("检查更新") or hasText("正在检查更新…") or
             hasText("发现新版本") or hasText("已是最新版本")).assertIsDisplayed()
         val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density

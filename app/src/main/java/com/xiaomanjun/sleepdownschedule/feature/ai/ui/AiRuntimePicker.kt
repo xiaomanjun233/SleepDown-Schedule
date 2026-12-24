@@ -24,12 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -40,11 +39,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiProviderModelCatalog
@@ -73,7 +74,9 @@ internal class AiRuntimePickerState(initialSettings: AiImportSettings) {
         private set
     internal val label: String get() = retainedAnchorLabel ?: currentLabel
     private val currentLabel: String get() = settings.profile.managedModelDisplayName
-        ?: settings.profile.defaultModel.ifBlank { settings.profile.displayName }
+        ?: settings.profile.defaultModel.ifBlank {
+            if (settings.profile.id == AiProviderPresets.chatGpt.id) "ChatGPT" else settings.profile.displayName
+        }
 
     fun open() {
         // Toggle instead of "set true": if a host ever dropped the popup without resetting the
@@ -109,6 +112,10 @@ internal class AiRuntimePickerState(initialSettings: AiImportSettings) {
         revision++
     }
 }
+
+@Composable
+internal fun AiProviderProfile.providerLabel(): String =
+    if (id == AiProviderPresets.chatGpt.id) stringResource(R.string.ai_chatgpt_account) else displayName
 
 @Composable
 internal fun rememberAiRuntimePickerState(): AiRuntimePickerState {
@@ -202,12 +209,12 @@ internal fun AiRuntimePicker(
     val menuItems = listOf(
         SleepDownLiquidMenuItem(
             key = "provider",
-            text = "供应商",
+            text = stringResource(R.string.ai_provider),
             enabled = profiles.isNotEmpty(),
             children = profiles.map { profile ->
                 SleepDownLiquidMenuItem(
                     key = "provider-${profile.id}",
-                    text = profile.displayName,
+                    text = profile.providerLabel(),
                     selected = profile.id == state.settings.profile.id,
                     onClick = {
                         commit(AiImportSettingsStore.loadProvider(context, profile.id))
@@ -217,7 +224,7 @@ internal fun AiRuntimePicker(
         ),
         SleepDownLiquidMenuItem(
             key = "model",
-            text = "模型",
+            text = stringResource(R.string.ai_model),
             enabled = modelOptions.isNotEmpty(),
             children = modelOptions.mapIndexed { index, option ->
                 SleepDownLiquidMenuItem(
@@ -251,9 +258,9 @@ internal fun AiRuntimePicker(
         ),
         SleepDownLiquidMenuItem(
             key = "reasoning",
-            text = "思考强度",
+            text = stringResource(R.string.ai_reasoning_effort),
             enabled = reasoningAvailable && efforts.isNotEmpty(),
-            summary = if (reasoningAvailable) null else "需启用 Responses",
+            summary = if (reasoningAvailable) null else stringResource(R.string.ai_responses_required),
             children = if (reasoningAvailable) {
                 efforts.map { effort ->
                     SleepDownLiquidMenuItem(
@@ -277,7 +284,6 @@ internal fun AiRuntimePicker(
     val visibleMenuItems = menuItems.filterNot {
         it.key == "reasoning" && state.settings.profile.managedReasoningLocked
     }
-    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
     // A popup cannot survive its host Activity being paused; reset the state so the trigger is
     // usable again when the page resumes.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -291,7 +297,6 @@ internal fun AiRuntimePicker(
     Box(
         modifier = Modifier
             .wrapContentSize()
-            .onGloballyPositioned { anchorBounds = it.boundsInRoot() }
     ) {
         val shape = Capsule()
         val labelContent: @Composable () -> Unit = {
@@ -358,7 +363,6 @@ internal fun AiRuntimePicker(
         key(state.popupSession) {
         SleepDownLiquidCascadingPopup(
             show = state.expanded,
-            anchorBounds = anchorBounds,
             items = visibleMenuItems,
             onDismissRequest = state::dismiss,
             backdrop = popupBackdrop,

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.data.repository
 
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
@@ -39,7 +40,7 @@ class ScheduleRepository(database: AppDatabase) {
     private val imports = ScheduleImportTransactions(database, queries, schemeEdits, courseEdits)
     private val profiles = ScheduleProfileTransactions(database, queries, schemeEdits)
     private val settings = ScheduleSettingsTransactions(database, queries, schemeEdits)
-    private val agentPlans = AgentPlanTransactions(database, queries, schemeEdits, courseEdits, profiles)
+    private val agentPlans = AgentPlanTransactions(database, queries, schemeEdits, courseEdits, profiles, settings)
 
     internal val scheduleProfiles = queries.scheduleProfiles
     val allSchedulesState = queries.allSchedulesState
@@ -209,6 +210,9 @@ class ScheduleRepository(database: AppDatabase) {
 
     suspend fun deleteTimeSlotCourses(scheduleId: Int, originals: List<TimeSlotCourse>) =
         settings.deleteTimeSlotCourses(scheduleId, originals)
+
+    internal suspend fun saveQuickSettings(before: QuickScheduleDraft, edited: QuickScheduleDraft) =
+        settings.saveQuickSettings(before, edited)
 
     suspend fun saveConfigChanges(original: ScheduleConfigEntity, updated: ScheduleConfigEntity) =
         settings.saveConfigChanges(original, updated)

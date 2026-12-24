@@ -12,6 +12,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDra
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
@@ -23,6 +24,7 @@ internal class AgentPlanTransactions(
     private val schemeEdits: PeriodSchemeTransactions,
     private val courseEdits: CourseTransactions,
     private val profiles: ScheduleProfileTransactions,
+    private val settings: ScheduleSettingsTransactions,
 ) {
     private val courseDao = database.courseDao()
     private val configDao = database.configDao()
@@ -50,6 +52,8 @@ internal class AgentPlanTransactions(
         name?.let { profiles.renameSchedule(config.id, it) }
         val result = if (courseActions.isEmpty()) AgentPlanExecutionResult(true, null, true, "设置已保存")
             else executeAgentPlan(AgentPlan(courseActions)).also { check(it.success && it.verified) { it.message } }
+        val globalChanges = GlobalSettingsPatch.diffGlobal(before.config, config)
+        if (!globalChanges.isEmpty) settings.saveGlobalSettingsPatch(globalChanges)
         val stored = queries.snapshot()
         val oldById = before.courses.associateBy { it.id }
         val indexes = stored.periods.map { it.periodIndex }.toSet()
@@ -83,6 +87,8 @@ internal class AgentPlanTransactions(
         courseDao.deleteBySchedule(before.config.id)
         schemeEdits.saveScheduleDetail(before.config, schemes.copy(topologyOperations = emptyList(),
             originalActiveSchemeId = current.config.activePeriodSchemeId))
+        val globalChanges = GlobalSettingsPatch.diffGlobal(expected.config, before.config)
+        if (!globalChanges.isEmpty) settings.saveGlobalSettingsPatch(globalChanges)
         courseDao.insertCourses(before.courses.map { it.originalArrangement() })
         name?.let { profiles.renameSchedule(before.config.id, it) }
     }

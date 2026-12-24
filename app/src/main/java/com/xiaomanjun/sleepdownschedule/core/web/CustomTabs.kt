@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.xiaomanjun.sleepdownschedule.R
 
 internal fun Context.resolveSleepDownCustomTabsPackage(): String? {
     return CustomTabsClient.getPackageName(
@@ -51,7 +52,7 @@ internal fun Context.openSleepDownCustomTab(
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         }.onFailure {
-            Toast.makeText(this, "未找到可打开此链接的浏览器", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.home_no_browser), Toast.LENGTH_SHORT).show()
         }
     }
 }

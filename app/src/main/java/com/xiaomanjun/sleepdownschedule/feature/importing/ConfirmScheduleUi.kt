@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedCoursesForPreview
 
+import android.content.res.Resources
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,10 +39,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.LiquidPanel
@@ -66,13 +68,65 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
-private fun importDraftConfigurationSummary(draft: ImportDraft): String = buildList {
-    add("${draft.config.totalWeeks} 周")
-    add("${draft.periods.size} 个节次")
-    draft.config.termStartDate?.takeIf(String::isNotBlank)?.let { add("开学 $it") }
-    add("每节 ${draft.config.classDurationMinutes} 分钟")
-    add("课间 ${draft.config.breakDurationMinutes} 分钟")
+private fun importDraftConfigurationSummary(draft: ImportDraft, resources: Resources): String = buildList {
+    add(resources.getString(R.string.import_summary_weeks, draft.config.totalWeeks))
+    add(resources.getString(R.string.import_summary_periods, draft.periods.size))
+    draft.config.termStartDate?.takeIf(String::isNotBlank)?.let {
+        add(resources.getString(R.string.import_summary_term_start, it))
+    }
+    add(resources.getString(R.string.import_summary_class_min, draft.config.classDurationMinutes))
+    add(resources.getString(R.string.import_summary_break_min, draft.config.breakDurationMinutes))
 }.joinToString(" · ")
+
+data class ImportOverwriteTarget(
+    val scheduleId: Int,
+    val scheduleName: String,
+    val existingCourseCount: Int,
+    val existingPeriodCount: Int,
+    val hasCustomTimetable: Boolean = false,
+    val currentScheduleId: Int = scheduleId,
+) {
+    val targetChanged: Boolean get() = currentScheduleId != scheduleId
+}
+
+@Composable
+private fun ImportOverwriteSummary(
+    target: ImportOverwriteTarget,
+    incomingCourseCount: Int,
+    incomingPeriodCount: Int,
+    textColor: ComposeColor,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (target.targetChanged) {
+            Text(
+                stringResource(R.string.import_overwrite_target_changed, target.scheduleName),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            Text(
+                stringResource(
+                    R.string.import_overwrite_target,
+                    target.scheduleName,
+                    target.existingCourseCount,
+                    target.existingPeriodCount,
+                    incomingCourseCount,
+                    incomingPeriodCount,
+                ),
+                color = textColor,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                stringResource(
+                    if (target.hasCustomTimetable) R.string.import_overwrite_replace_combo_notice
+                    else R.string.import_overwrite_replace_notice
+                ),
+                color = textColor.copy(alpha = 0.72f),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
 
 @Composable
 fun ConfirmScheduleScreen(
@@ -81,12 +135,14 @@ fun ConfirmScheduleScreen(
     submitting: Boolean = false,
     errorMessage: String? = null,
     backdrop: Backdrop? = null,
+    overwriteTarget: ImportOverwriteTarget? = null,
+    willAutoUploadScript: Boolean = false,
     onCancel: () -> Unit,
-    onDraftChanged: ((ImportDraft) -> Unit)? = null,
+    onDraftChanged: ((ImportDraft, AiEduImportProgress) -> Unit)? = null,
+    sourceProgress: AiEduImportProgress? = null,
     listHeader: (@Composable () -> Unit)? = null,
     onConfirm: (Boolean) -> Unit
 ) {
-    val historyContext = LocalContext.current
     val compatibility = remember(draft) { runCatching { draft.withCompatiblePeriodGrid() } }
     val previewDraft = remember(draft) {
         val normalized = com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeImportMajorityBaseline(
@@ -104,9 +160,6 @@ fun ConfirmScheduleScreen(
         ) }
     }
     if (previewDraft.source == ImportDraftSource.AI_EDU) {
-        LaunchedEffect(previewDraft) {
-            AiImportHistoryStore.record(historyContext, previewDraft, AiEduImportProgressSession.progress.value)
-        }
         AiImportChatPreview(
             draft = previewDraft,
             warning = warning,
@@ -115,11 +168,15 @@ fun ConfirmScheduleScreen(
             backdrop = backdrop,
             onCancel = onCancel,
             onDraftChanged = onDraftChanged,
+            progress = sourceProgress,
             onConfirm = onConfirm,
+            overwriteTarget = overwriteTarget,
+            willAutoUploadScript = willAutoUploadScript,
             listHeader = listHeader
         )
         return
     }
+    val context = LocalContext.current
     val previewCourses = remember(previewDraft) { previewDraft.resolvedCoursesForPreview() }
     val navigationInset = if (listHeader != null) regularImportNavigationInset() else 0.dp
     SleepDownLazyColumn(
@@ -130,19 +187,19 @@ fun ConfirmScheduleScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (listHeader != null) item(key = "import_form") { listHeader() }
-        item { Text("即将导入 " + previewDraft.courses.size + " 门课程，请确认后写入课表。") }
+        item { Text(stringResource(R.string.import_confirm_count, previewDraft.courses.size)) }
         itemsIndexed(previewDraft.notices) { _, notice -> Text(notice, style = MaterialTheme.typography.bodyMedium) }
         (errorMessage ?: compatibility.exceptionOrNull()?.message)?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-        if (submitting) item { Text("正在保存课表…") }
+        if (submitting) item { Text(stringResource(R.string.import_saving_schedule)) }
         warning?.let { text ->
             item { Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         }
-        importConflictNotice(previewDraft)?.let { text ->
+        importConflictNotice(previewDraft, context.resources)?.let { text ->
             item { Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         }
-        item { Text(importDraftConfigurationSummary(previewDraft)) }
+        item { Text(importDraftConfigurationSummary(previewDraft, context.resources)) }
         if (previewDraft.courses.isEmpty()) {
-            item { Text("没有解析到课程", color = MaterialTheme.colorScheme.error) }
+            item { Text(stringResource(R.string.import_no_courses_parsed), color = MaterialTheme.colorScheme.error) }
         } else {
             itemsIndexed(
                 previewCourses,
@@ -155,12 +212,24 @@ fun ConfirmScheduleScreen(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("请选择导入方式：", style = MaterialTheme.typography.bodyMedium)
+                overwriteTarget?.let { target ->
+                    ImportOverwriteSummary(
+                        target = target,
+                        incomingCourseCount = previewDraft.courses.size,
+                        incomingPeriodCount = previewDraft.periods.size,
+                        textColor = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Text(stringResource(R.string.import_choose_mode), style = MaterialTheme.typography.bodyMedium)
                 LiquidAlertActions(
                     actions = listOf(
-                        LiquidAlertAction("创建新课表", LiquidAlertActionStyle.Primary, enabled = !submitting) { onConfirm(true) },
-                        LiquidAlertAction("覆盖当前课表", LiquidAlertActionStyle.Destructive, enabled = !submitting) { onConfirm(false) },
-                        LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, enabled = !submitting, onClick = onCancel)
+                        LiquidAlertAction(stringResource(R.string.import_create_new), LiquidAlertActionStyle.Primary, enabled = !submitting) { onConfirm(true) },
+                        LiquidAlertAction(
+                            stringResource(R.string.import_overwrite_current),
+                            LiquidAlertActionStyle.Destructive,
+                            enabled = !submitting && overwriteTarget?.targetChanged != true
+                        ) { onConfirm(false) },
+                        LiquidAlertAction(stringResource(R.string.action_cancel), LiquidAlertActionStyle.Cancel, enabled = !submitting, onClick = onCancel)
                     ),
                     backdrop = backdrop,
                     config = previewDraft.config
@@ -195,13 +264,14 @@ private fun AiImportChatPreview(
     errorMessage: String?,
     backdrop: Backdrop?,
     onCancel: () -> Unit,
-    onDraftChanged: ((ImportDraft) -> Unit)?,
+    onDraftChanged: ((ImportDraft, AiEduImportProgress) -> Unit)?,
     onConfirm: (Boolean) -> Unit,
+    progress: AiEduImportProgress?,
+    overwriteTarget: ImportOverwriteTarget? = null,
+    willAutoUploadScript: Boolean = false,
     listHeader: (@Composable () -> Unit)?
 ) {
     val context = LocalContext.current
-    val progress by AiEduImportProgressSession.progress.collectAsStateWithLifecycle()
-    val sessionDraft by AiEduImportProgressSession.previewDraft.collectAsStateWithLifecycle()
     val textColor = glassForegroundColor(settingsVisualConfig(draft.config))
     var traceExpanded by remember { mutableStateOf(false) }
     var revisionText by remember(draft) { mutableStateOf("") }
@@ -209,14 +279,21 @@ private fun AiImportChatPreview(
     var ownedRevisionTaskId by remember { mutableStateOf<String?>(null) }
     var revisionError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(ownedRevisionTaskId, progress?.taskId, progress?.finished, progress?.error, sessionDraft) {
+    LaunchedEffect(ownedRevisionTaskId) {
         val taskId = ownedRevisionTaskId ?: return@LaunchedEffect
-        val taskProgress = progress?.takeIf { it.taskId == taskId && it.finished } ?: return@LaunchedEffect
-        revisionError = taskProgress.error
-        if (taskProgress.error == null) {
-            sessionDraft?.let { revised ->
+        val result = AiEduImportProgressSession.sessionState.first {
+            it.taskId != taskId || it.progress?.finished == true
+        }
+        val completed = result.progress?.takeIf { it.taskId == taskId }
+        val revised = result.previewDraft
+        revisionError = when {
+            completed == null -> context.getString(R.string.import_revision_replaced)
+            completed.error != null -> completed.error
+            revised == null -> context.getString(R.string.import_revision_empty)
+            else -> {
                 revisionText = ""
-                onDraftChanged?.invoke(revised)
+                onDraftChanged?.invoke(revised, completed)
+                null
             }
         }
         revising = false
@@ -225,7 +302,7 @@ private fun AiImportChatPreview(
     val previewCourses = remember(draft) { draft.resolvedCoursesForPreview() }
     Column(Modifier.fillMaxSize()) {
         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
-        if (submitting) Text("正在保存课表…", modifier = Modifier.padding(16.dp))
+        if (submitting) Text(stringResource(R.string.import_saving_schedule), modifier = Modifier.padding(16.dp))
         SleepDownLazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp,
@@ -259,7 +336,7 @@ private fun AiImportChatPreview(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            "已识别 ${draft.courses.size} 门课程并完成校验，核对下方预览后即可保存。",
+                            stringResource(R.string.import_ai_recognized, draft.courses.size),
                             color = textColor,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -286,13 +363,13 @@ private fun AiImportChatPreview(
             }
             item {
                 Text(
-                    "导入预览 · ${importDraftConfigurationSummary(draft)}",
+                    stringResource(R.string.import_preview_header, importDraftConfigurationSummary(draft, context.resources)),
                     color = textColor.copy(alpha = 0.62f),
                     style = MaterialTheme.typography.labelMedium
                 )
             }
             if (draft.courses.isEmpty()) {
-                item { Text("没有解析到课程", color = MaterialTheme.colorScheme.error) }
+                item { Text(stringResource(R.string.import_no_courses_parsed), color = MaterialTheme.colorScheme.error) }
             } else {
                 itemsIndexed(
                     previewCourses,
@@ -329,7 +406,7 @@ private fun AiImportChatPreview(
                             revising = true
                             revisionError = null
                             val settings = AiImportSettingsStore.load(context)
-                            val baseProgress = progress ?: AiEduImportProgress(routeLabel = "口令/文件导入")
+                            val baseProgress = progress ?: AiEduImportProgress(routeLabel = context.getString(R.string.import_manual_title))
                             ownedRevisionTaskId = AiImportTaskManager.startRevision(
                                 context = context,
                                 baseDraft = draft,
@@ -342,11 +419,30 @@ private fun AiImportChatPreview(
                     }
                 )
             }
+            if (willAutoUploadScript) {
+                Text(
+                    stringResource(R.string.import_script_hint_auto_upload),
+                    color = textColor.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            overwriteTarget?.let { target ->
+                ImportOverwriteSummary(
+                    target = target,
+                    incomingCourseCount = draft.courses.size,
+                    incomingPeriodCount = draft.periods.size,
+                    textColor = textColor,
+                )
+            }
             LiquidAlertActions(
                 actions = listOf(
-                    LiquidAlertAction("创建新课表", LiquidAlertActionStyle.Primary, enabled = !submitting && !revising) { onConfirm(true) },
-                    LiquidAlertAction("覆盖当前课表", LiquidAlertActionStyle.Destructive, enabled = !submitting && !revising) { onConfirm(false) },
-                    LiquidAlertAction("返回检查", LiquidAlertActionStyle.Cancel, enabled = !submitting, onClick = onCancel)
+                    LiquidAlertAction(stringResource(R.string.import_create_new), LiquidAlertActionStyle.Primary, enabled = !submitting && !revising) { onConfirm(true) },
+                    LiquidAlertAction(
+                        stringResource(R.string.import_overwrite_current),
+                        LiquidAlertActionStyle.Destructive,
+                        enabled = !submitting && !revising && overwriteTarget?.targetChanged != true
+                    ) { onConfirm(false) },
+                    LiquidAlertAction(stringResource(R.string.import_return_to_check), LiquidAlertActionStyle.Cancel, enabled = !submitting, onClick = onCancel)
                 ),
                 backdrop = backdrop,
                 config = draft.config
@@ -363,15 +459,15 @@ internal fun EduScriptSaveDialog(
     onConfirm: (String) -> Unit
 ) {
     ControlNameDialog(
-        title = "保存并上传教务脚本",
+        title = stringResource(R.string.import_script_save_title),
         initialName = initialName,
         dark = appUsesDarkTheme(config),
         maxLength = AiEduScriptUploader.MaxSchoolLength,
         onDismiss = onDismiss,
         onConfirm = onConfirm,
-        placeholder = "学校全称",
-        message = "脚本将保存到我的适配，并上传到 SleepDown。",
-        confirmLabel = "保存并上传",
+        placeholder = stringResource(R.string.import_script_school_placeholder),
+        message = stringResource(R.string.import_script_save_message),
+        confirmLabel = stringResource(R.string.import_script_save_confirm),
         requireNonBlank = true,
         autoFocus = initialName.isBlank()
     )
@@ -387,17 +483,17 @@ internal fun OwnApiEduScriptSaveDialog(
 ) {
     val label = schoolName.trim()
     val summary = if (label.isNotBlank()) {
-        "已为「$label」生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。"
+        stringResource(R.string.import_script_own_api_summary_named, label)
     } else {
-        "已生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。"
+        stringResource(R.string.import_script_own_api_summary)
     }
     LiquidAlertDialog(
-        title = "保存学校导课适配？",
-        message = "$summary\n\n共享内容只含学校导课规则，绝不包含你的个人课表、账号或密码。",
+        title = stringResource(R.string.import_script_own_api_title),
+        message = "$summary\n\n${stringResource(R.string.import_script_own_api_privacy)}",
         actions = listOf(
-            LiquidAlertAction("保存并共享", LiquidAlertActionStyle.Primary, onClick = onSaveAndUpload),
-            LiquidAlertAction("仅存本机", LiquidAlertActionStyle.Secondary, onClick = onSaveLocally),
-            LiquidAlertAction("暂不保存", LiquidAlertActionStyle.Cancel, onClick = onDismiss)
+            LiquidAlertAction(stringResource(R.string.import_script_save_and_share), LiquidAlertActionStyle.Primary, onClick = onSaveAndUpload),
+            LiquidAlertAction(stringResource(R.string.import_script_save_local_only), LiquidAlertActionStyle.Secondary, onClick = onSaveLocally),
+            LiquidAlertAction(stringResource(R.string.import_script_save_skip), LiquidAlertActionStyle.Cancel, onClick = onDismiss)
         ),
         config = config,
         onDismissRequest = onDismiss
@@ -435,7 +531,7 @@ private fun AiEduRevisionComposer(
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (value.isBlank()) {
                             Text(
-                                if (enabled) "告诉 AI 哪里需要修改…" else "AI 正在修改…",
+                                if (enabled) stringResource(R.string.import_revision_placeholder) else stringResource(R.string.import_revision_working),
                                 color = textColor.copy(alpha = 0.46f)
                             )
                         }
@@ -445,7 +541,7 @@ private fun AiEduRevisionComposer(
             )
             DialogLiquidButton(
                 backdrop = backdrop,
-                label = if (enabled) "发送" else "处理中",
+                label = if (enabled) stringResource(R.string.import_send) else stringResource(R.string.import_processing),
                 role = DialogButtonRole.Confirm,
                 roundIcon = false,
                 modifier = Modifier.height(44.dp),
@@ -454,12 +550,12 @@ private fun AiEduRevisionComposer(
         }
     }
     if (backdrop != null) {
+        val dark = appUsesDarkTheme(config)
         LiquidPanel(
             backdrop = backdrop,
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            surfaceColor = if (glassUsesLightStyle(config)) ComposeColor.White.copy(alpha = 0.22f) else ComposeColor(0xFF161618).copy(alpha = 0.40f),
-            blurRadius = 12.dp,
+            darkOverride = dark,
             content = content
         )
     } else {

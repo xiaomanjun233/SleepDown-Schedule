@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphCurveContinuity
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphController
@@ -88,7 +89,7 @@ class CourseEditorSourceHandoff(
     internal val onCloseFinished: (() -> Unit)? = null
 )
 
-data class CourseEditorOverlayRequest(
+internal data class CourseEditorOverlayRequest(
     val course: CourseEntity,
     val targetWeek: Int?,
     val sourceBoundsInRoot: Rect?,
@@ -102,4 +103,5 @@ data class CourseEditorOverlayRequest(
     val sourceHandoff: CourseEditorSourceHandoff? = null,
     val creating: Boolean = false,
     val sourceWeekAppearance: CourseEditorWeekAppearance? = null,
+    val sourceForeground: CardForeground? = null,
 )

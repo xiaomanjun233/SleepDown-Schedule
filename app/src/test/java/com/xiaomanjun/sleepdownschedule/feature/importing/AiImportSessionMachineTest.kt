@@ -118,8 +118,8 @@ class AiImportSessionMachineTest {
     fun failTransitionRecordsErrorAndClearsConfirmationActions() {
         val machine = AiImportSessionMachine()
         var confirmed = 0
-        machine.beginTask(AiEduImportProgress(taskId = "t4", awaitingConfirmation = true))
-        machine.setActions(onConfirm = { confirmed++ })
+        val confirmation = machine.beginConfirmation(AiEduImportProgress(), onConfirm = { confirmed++ })
+        machine.beginTask(AiEduImportProgress(taskId = "t4"))
 
         var paused = false
         val failed = machine.failTask(
@@ -136,18 +136,30 @@ class AiImportSessionMachineTest {
         assertEquals("连接超时", failed?.error)
         assertEquals("已解析部分", failed?.reasoningOutput)
         assertEquals("partial", failed?.aiOutput)
-        machine.confirm()
+        assertFalse(machine.confirmWithPrompt(confirmation))
         assertEquals(0, confirmed)
     }
 
     @Test
-    fun aggregateStateTracksHistoryAndFinalImportRequestsAtomically() {
+    fun replacedConfirmationRejectsStaleActionsAndUsesConfirmedSnapshot() {
         val machine = AiImportSessionMachine()
-        machine.selectHistoryDraft(sampleDraft)
-        assertEquals("高等数学", machine.state.value.historySelection?.courses?.single()?.name)
-        machine.consumeHistoryDraft()
-        assertNull(machine.state.value.historySelection)
+        val a = machine.beginConfirmation(AiEduImportProgress(), onConfirm = { error("stale") })
+        var sent: AiEduImportProgress? = null
+        val b = machine.beginConfirmation(AiEduImportProgress(attachmentTitle = "B"), onConfirm = { sent = it })
+        assertTrue(a.isNotBlank() && b.isNotBlank() && a != b)
+        assertFalse(machine.cancel(a))
+        assertFalse(machine.confirmWithPrompt(a, "A"))
+        assertFalse(machine.confirmWithPrompt(""))
+        assertTrue(machine.confirmWithPrompt(b, "B prompt"))
+        assertEquals("B", sent?.attachmentTitle)
+        assertEquals("B prompt", sent?.userPrompt)
+        assertFalse(machine.cancel(b))
+        assertFalse(machine.confirmWithPrompt(b))
+    }
 
+    @Test
+    fun aggregateStateTracksFinalImportRequestsAtomically() {
+        val machine = AiImportSessionMachine()
         machine.requestFinalImport(sampleDraft, createNewSchedule = true, expectedScheduleId = 1)
         val req = requireNotNull(machine.state.value.finalImportRequest)
         assertTrue(req.createNewSchedule)

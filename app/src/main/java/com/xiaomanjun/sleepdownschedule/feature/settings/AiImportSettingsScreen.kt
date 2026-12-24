@@ -75,15 +75,19 @@ fun AiImportSettingsScreen(
 }
 
 @Composable
-fun AiImportSettingsSection(
+internal fun AiImportSettingsSection(
     state: AppState,
     backdrop: Backdrop?,
     exitCommitRequest: Int = 0,
-    onExitCommitFinished: (Boolean) -> Unit = {}
+    onExitCommitFinished: (Boolean) -> Unit = {},
+    controller: AiImportSettingsController = rememberAiImportSettingsController(
+        LocalContext.current,
+        rememberCoroutineScope()
+    )
 ) {
     val context = LocalContext.current
+    val strings = context.resources
     val scope = rememberCoroutineScope()
-    val controller = rememberAiImportSettingsController(context, scope)
     val remoteConfigState by SleepDownRemoteConfig.state.collectAsStateWithLifecycle()
     val freeAiQuotaState by FreeAiQuotaStore.state.collectAsStateWithLifecycle()
     val effectiveFreeAiQuota = freeAiQuotaState ?: remember(context) { FreeAiQuotaStore.current(context) }
@@ -160,7 +164,7 @@ fun AiImportSettingsSection(
             modifier = Modifier.fillMaxSize().glassBackdropProducer(contentBackdrop)
         ) {
             item(key = "ai-provider") {
-                GlassPreferenceSection("服务商") {
+                GlassPreferenceSection(strings.getString(R.string.settings_detail_provider)) {
                     SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                         AiProviderPickerRow(
                             presets = pickerPresets,
@@ -173,19 +177,19 @@ fun AiImportSettingsSection(
                         if (controller.aiDisabled) {
                             SettingsDivider()
                             SettingsInfoRow(
-                                "AI 功能已停用",
-                                "停用后只使用本地课表，AI 不会联网；已填写的 API Key 仍会保留"
+                                strings.getString(R.string.settings_detail_ai_disabled),
+                                strings.getString(R.string.settings_detail_ai_disabled_summary)
                             )
                         }
                     }
                 }
             }
             item(key = "ai-edu-auto-upload") {
-                GlassPreferenceSection("共享学校适配") {
+                GlassPreferenceSection(strings.getString(R.string.settings_detail_shared_school_adapter)) {
                     SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                         SettingsToggleRow(
-                            title = "自动共享学校导课适配",
-                            subtitle = "AI 导课成功后自动分享给同校同学，只含导课规则，不含个人课表和账号；使用免费 AI 时需保持开启",
+                            title = strings.getString(R.string.settings_detail_auto_share_adapter),
+                            subtitle = strings.getString(R.string.settings_detail_auto_share_adapter_summary),
                             checked = controller.autoUploadEduAdapter,
                             backdrop = backdrop,
                             onCheckedChange = controller::setAutoUploadEduAdapterRequested
@@ -246,7 +250,7 @@ fun AiImportSettingsSection(
                         currentMessage,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (currentMessage.contains("请先")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        color = if (currentMessage.contains("请先") || currentMessage.contains("first", ignoreCase = true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -254,7 +258,7 @@ fun AiImportSettingsSection(
         if (showChatGptSignOut) {
             SettingsFloatingActionArea(pageColor, appUsesDarkTheme(state.config)) { modifier ->
                 SettingsActionButton(
-                    label = if (controller.chatGptSigningOut) "正在退出…" else "退出登录",
+                    label = if (controller.chatGptSigningOut) strings.getString(R.string.settings_detail_signing_out) else strings.getString(R.string.settings_detail_sign_out),
                     backdrop = contentBackdrop,
                     enabled = !controller.chatGptSigningOut,
                     modifier = modifier,
@@ -279,16 +283,17 @@ private fun LazyListScope.aiManagedFreeProviderItem(
     onRefreshAll: () -> Unit
 ) {
     item(key = "ai-model-reasoning") {
+        val strings = LocalContext.current.resources
         val context = LocalContext.current
-        GlassPreferenceSection("模型与推理") {
+        GlassPreferenceSection(strings.getString(R.string.settings_detail_model_reasoning)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
-                SettingsInfoRow("每日免费 AI", ManagedAiRemoteConfig.managedFreeStatusMessage(context))
+                SettingsInfoRow(strings.getString(R.string.settings_detail_daily_free_ai), ManagedAiRemoteConfig.managedFreeStatusMessage(context))
                 val darkSurface = appUsesDarkTheme(config)
                 val chatBucket = effectiveFreeAiQuota?.bucket(FreeAiQuotaKind.CHAT)
                 val chatProgress = chatBucket?.remainingFraction() ?: if (controller.freeQuotaRefreshing) 1f else 0f
                 SettingsDivider()
                 SettingsConicQuotaRow(
-                    title = "今日免费对话额度",
+                    title = strings.getString(R.string.settings_detail_free_chat_quota),
                     centerLabel = quotaRingCenterLabel(chatBucket, controller.freeQuotaRefreshing),
                     progress = chatProgress,
                     accent = conicQuotaRingColor(
@@ -298,14 +303,14 @@ private fun LazyListScope.aiManagedFreeProviderItem(
                         darkSurface = darkSurface
                     ),
                     darkSurface = darkSurface,
-                    subtitle = quotaRingSubtitle(chatBucket, controller.freeQuotaRefreshing),
+                    subtitle = quotaRingSubtitle(chatBucket, controller.freeQuotaRefreshing, resources = context.resources),
                     glowEnabled = chatBucket != null && !chatBucket.isExhausted
                 )
                 val importBucket = effectiveFreeAiQuota?.bucket(FreeAiQuotaKind.IMPORT)
                 val importProgress = importBucket?.remainingFraction() ?: if (controller.freeQuotaRefreshing) 1f else 0f
                 SettingsDivider()
                 SettingsConicQuotaRow(
-                    title = "今日免费导入额度",
+                    title = strings.getString(R.string.settings_detail_free_import_quota),
                     centerLabel = quotaRingCenterLabel(importBucket, controller.freeQuotaRefreshing),
                     progress = importProgress,
                     accent = conicQuotaRingColor(
@@ -315,16 +320,16 @@ private fun LazyListScope.aiManagedFreeProviderItem(
                         darkSurface = darkSurface
                     ),
                     darkSurface = darkSurface,
-                    subtitle = quotaRingSubtitle(importBucket, controller.freeQuotaRefreshing, controller.freeQuotaError),
+                    subtitle = quotaRingSubtitle(importBucket, controller.freeQuotaRefreshing, controller.freeQuotaError, context.resources),
                     glowEnabled = importBucket != null && !importBucket.isExhausted
                 )
                 SettingsDivider()
                 SettingsActionRow(
-                    title = "远程配置与额度",
-                    subtitle = remoteConfigState.lastError?.let { "刷新失败：$it" }
-                        ?: if (remoteConfigState.isRefreshing || controller.freeQuotaRefreshing) "正在获取最新配置与额度…"
-                        else "打开页面时自动同步，也可手动立即刷新",
-                    buttonText = "刷新",
+                    title = strings.getString(R.string.settings_detail_remote_quota),
+                    subtitle = remoteConfigState.lastError?.let { strings.getString(R.string.settings_detail_refresh_failed, it) }
+                        ?: if (remoteConfigState.isRefreshing || controller.freeQuotaRefreshing) strings.getString(R.string.settings_detail_fetching_quota)
+                        else strings.getString(R.string.settings_detail_auto_sync_quota),
+                    buttonText = strings.getString(R.string.settings_detail_refresh),
                     iconRes = R.drawable.ic_refresh,
                     backdrop = backdrop,
                     enabled = !remoteConfigState.isRefreshing && !controller.freeQuotaRefreshing,
@@ -335,7 +340,7 @@ private fun LazyListScope.aiManagedFreeProviderItem(
                     SleepDownLiquidDropdownPreference(
                         items = reasoningOptions.map(AiReasoningEffort::label),
                         selectedIndex = reasoningOptions.indexOf(effectiveReasoningEffort).coerceAtLeast(0),
-                        title = "思考强度",
+                        title = strings.getString(R.string.ai_reasoning_effort),
                         backdrop = backdrop,
                         config = config,
                         modifier = Modifier.fillMaxWidth(),
@@ -368,14 +373,15 @@ private fun LazyListScope.aiConfigurableProviderItems(
     val reasoningOptions = selection.reasoningOptions
 
     item(key = "ai-connection") {
-        GlassPreferenceSection("连接与模型") {
+        val strings = LocalContext.current.resources
+        GlassPreferenceSection(strings.getString(R.string.settings_detail_connection_model)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 if (controller.isCustomProvider) {
                     SettingsTextFieldRow(
-                        title = "接口名称",
+                        title = strings.getString(R.string.settings_detail_interface_name),
                         value = draft.customProviderName,
                         onValueChange = { draft.customProviderName = it },
-                        placeholder = "自定义接口"
+                        placeholder = strings.getString(R.string.settings_detail_custom_interface)
                     )
                     SettingsDivider()
                     AiCompatibleModelsEditor(
@@ -385,10 +391,10 @@ private fun LazyListScope.aiConfigurableProviderItems(
                     )
                     SettingsDivider()
                 }
-                SettingsTextFieldRow("接口地址", draft.baseUrl, { draft.baseUrl = it }, KeyboardType.Uri)
+                SettingsTextFieldRow(strings.getString(R.string.settings_detail_endpoint), draft.baseUrl, { draft.baseUrl = it }, KeyboardType.Uri)
                 SettingsDivider()
                 SettingsTextFieldRow(
-                    "模型",
+                    strings.getString(R.string.settings_detail_model),
                     draft.model,
                     { controller.onModelTextChanged(it, modelEditable) },
                     enabled = modelEditable
@@ -396,9 +402,9 @@ private fun LazyListScope.aiConfigurableProviderItems(
                 SettingsDivider()
                 if (modelOptions.isNotEmpty()) {
                     SleepDownLiquidDropdownPreference(
-                        items = modelOptions.map { it.label } + "自定义",
+                        items = modelOptions.map { it.label } + strings.getString(R.string.settings_detail_custom),
                         selectedIndex = selection.index,
-                        title = "常用模型",
+                        title = strings.getString(R.string.settings_detail_common_models),
                         backdrop = backdrop,
                         config = config,
                         modifier = Modifier.fillMaxWidth(),
@@ -411,9 +417,9 @@ private fun LazyListScope.aiConfigurableProviderItems(
                 }
                 if (AiProviderModelCatalog.endpoint(modelProfile.copy(baseUrl = controller.normalizedBaseUrl)) != null) {
                     SettingsActionRow(
-                        title = "官方模型列表",
-                        subtitle = if (draft.refreshingModels) "正在获取…" else draft.modelCatalogMessage,
-                        buttonText = "刷新",
+                        title = strings.getString(R.string.settings_detail_official_models),
+                        subtitle = if (draft.refreshingModels) strings.getString(R.string.settings_detail_fetching) else draft.modelCatalogMessage,
+                        buttonText = strings.getString(R.string.settings_detail_refresh),
                         iconRes = R.drawable.ic_refresh,
                         backdrop = backdrop,
                         enabled = !draft.refreshingModels,
@@ -422,7 +428,7 @@ private fun LazyListScope.aiConfigurableProviderItems(
                     SettingsDivider()
                 }
                 SettingsTextFieldRow(
-                    title = if (draft.saved.apiKey.isBlank()) "API Key" else "API Key（已保存）",
+                    title = if (draft.saved.apiKey.isBlank()) "API Key" else strings.getString(R.string.settings_detail_api_key_saved),
                     value = draft.apiKeyInput,
                     onValueChange = { draft.apiKeyInput = it },
                     // Password mode can trigger an OEM secure keyboard and block paste/password-manager
@@ -434,14 +440,15 @@ private fun LazyListScope.aiConfigurableProviderItems(
         }
     }
     item(key = "ai-capability") {
-        GlassPreferenceSection("接口能力") {
+        val strings = LocalContext.current.resources
+        GlassPreferenceSection(strings.getString(R.string.settings_detail_api_capabilities)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 SettingsToggleRow(
                     title = "Responses API",
                     subtitle = if (modelSupportsResponses) {
-                        "开启后统一通过 Responses 接口发送请求"
+                        strings.getString(R.string.settings_detail_responses_enabled)
                     } else {
-                        "当前模型不支持 Responses 接口，将使用常规对话接口"
+                        strings.getString(R.string.settings_detail_responses_unsupported)
                     },
                     checked = draft.responsesEnabled && modelSupportsResponses,
                     backdrop = backdrop,
@@ -453,7 +460,7 @@ private fun LazyListScope.aiConfigurableProviderItems(
                     SleepDownLiquidDropdownPreference(
                         items = reasoningOptions.map(AiReasoningEffort::label),
                         selectedIndex = reasoningOptions.indexOf(effectiveReasoningEffort).coerceAtLeast(0),
-                        title = "思考强度",
+                        title = strings.getString(R.string.ai_reasoning_effort),
                         backdrop = backdrop,
                         config = config,
                         modifier = Modifier.fillMaxWidth(),
@@ -468,8 +475,8 @@ private fun LazyListScope.aiConfigurableProviderItems(
                 if (controller.isCustomProvider) {
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = "文件上传",
-                        subtitle = "允许在对话与导入时向该接口发送图片",
+                        title = strings.getString(R.string.settings_detail_file_upload),
+                        subtitle = strings.getString(R.string.settings_detail_file_upload_summary),
                         checked = draft.supportsFileUpload,
                         backdrop = backdrop,
                         onCheckedChange = {
@@ -487,7 +494,7 @@ private fun LazyListScope.aiConfigurableProviderItems(
                 SleepDownLiquidDropdownPreference(
                     items = listOf("Schema", "JSON", "Prompt"),
                     selectedIndex = outputModes.indexOf(draft.structuredOutputMode).coerceAtLeast(0),
-                    title = "结构化输出",
+                    title = strings.getString(R.string.settings_detail_structured_output),
                     backdrop = backdrop,
                     config = config,
                     modifier = Modifier.fillMaxWidth(),
@@ -509,36 +516,37 @@ private fun LazyListScope.aiTestingAndManagementItem(
     controller: AiImportSettingsController,
     profile: AiProviderProfile
 ) {
-    val draft = controller.draft
     item(key = "ai-testing") {
-        GlassPreferenceSection("测试与管理") {
+        val strings = LocalContext.current.resources
+        val connectionTest = controller.connectionTestUiState(profile)
+        GlassPreferenceSection(strings.getString(R.string.settings_detail_testing_management)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 SettingsActionRow(
-                    title = "连接测试",
-                    subtitle = draft.testResult,
-                    buttonText = "测试",
+                    title = strings.getString(R.string.settings_detail_connection_test),
+                    subtitle = connectionTest.subtitle,
+                    buttonText = strings.getString(R.string.settings_detail_test),
                     iconRes = R.drawable.ic_check,
                     backdrop = backdrop,
-                    enabled = !draft.testing,
-                    onClick = { controller.testConnection(profile) }
+                    enabled = !connectionTest.testing,
+                    onClick = controller::testConnection
                 )
                 if (!controller.isManagedFreeProvider) {
                     SettingsDivider()
                     SettingsActionRow(
-                        title = "清除 API Key",
+                        title = strings.getString(R.string.settings_detail_clear_api_key),
                         subtitle = null,
-                        buttonText = "清除",
+                        buttonText = strings.getString(R.string.settings_detail_clear),
                         iconRes = R.drawable.ic_delete_history,
                         backdrop = backdrop,
                         destructive = true,
-                        onClick = { controller.clearApiKey(profile) }
+                        onClick = controller::clearApiKey
                     )
                     if (controller.isCustomProvider) {
                         SettingsDivider()
                         SettingsActionRow(
-                            title = "删除接口",
+                            title = strings.getString(R.string.settings_detail_delete_interface),
                             subtitle = null,
-                            buttonText = "删除",
+                            buttonText = strings.getString(R.string.settings_detail_delete),
                             iconRes = R.drawable.ic_delete_history,
                             backdrop = backdrop,
                             destructive = true,
@@ -556,15 +564,16 @@ private fun AiSettingsDialogs(
     controller: AiImportSettingsController,
     config: ScheduleConfigEntity
 ) {
+    val strings = LocalContext.current.resources
     if (controller.showDeleteProviderConfirm) {
         LiquidAlertDialog(
-            title = "删除自定义接口？",
-            message = "将删除此接口的名称、地址、模型和本机保存的 API Key，不会影响其他接口。",
+            title = strings.getString(R.string.settings_detail_delete_custom_interface_title),
+            message = strings.getString(R.string.settings_detail_delete_custom_interface_message),
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(strings.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel) {
                     controller.showDeleteProviderConfirm = false
                 },
-                LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive, onClick = controller::confirmDeleteCustomProvider)
+                LiquidAlertAction(strings.getString(R.string.settings_detail_delete), LiquidAlertActionStyle.Destructive, onClick = controller::confirmDeleteCustomProvider)
             ),
             config = config,
             onDismissRequest = { controller.showDeleteProviderConfirm = false }
@@ -572,14 +581,13 @@ private fun AiSettingsDialogs(
     }
     if (controller.showDisableAutoUploadDialog) {
         LiquidAlertDialog(
-            title = "关闭后无法使用免费 AI",
-            message = "免费 AI 由开发者承担费用，大家共享的学校导课规则也能帮到更多同校同学。\n\n" +
-                "关闭后将无法使用每日免费 AI（自己的 API Key 或 ChatGPT 账号不受影响）。共享内容只含学校导课规则，绝不会上传你的课表、账号或密码。",
+            title = strings.getString(R.string.settings_detail_free_ai_disabled_title),
+            message = strings.getString(R.string.settings_detail_free_ai_disabled_message),
             actions = listOf(
-                LiquidAlertAction("保持开启", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(strings.getString(R.string.settings_detail_keep_enabled), LiquidAlertActionStyle.Cancel) {
                     controller.showDisableAutoUploadDialog = false
                 },
-                LiquidAlertAction("确认关闭", LiquidAlertActionStyle.Destructive, onClick = controller::confirmDisableAutoUploadEduAdapter)
+                LiquidAlertAction(strings.getString(R.string.settings_detail_confirm_disable), LiquidAlertActionStyle.Destructive, onClick = controller::confirmDisableAutoUploadEduAdapter)
             ),
             config = config,
             onDismissRequest = { controller.showDisableAutoUploadDialog = false }
@@ -587,14 +595,13 @@ private fun AiSettingsDialogs(
     }
     if (controller.showFreeAiRequiresUploadDialog) {
         LiquidAlertDialog(
-            title = "需要先开启共享学校适配",
-            message = "你已关闭「自动共享学校导课适配」，暂时无法使用每日免费 AI。\n\n" +
-                "免费 AI 由开发者承担费用，需要大家一起完善各校导课支持。开启后即可继续使用，也可以改用自己的 API Key 或 ChatGPT 账号。",
+            title = strings.getString(R.string.settings_detail_enable_adapter_title),
+            message = strings.getString(R.string.settings_detail_enable_adapter_message),
             actions = listOf(
-                LiquidAlertAction("暂不开启", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(strings.getString(R.string.settings_detail_later), LiquidAlertActionStyle.Cancel) {
                     controller.showFreeAiRequiresUploadDialog = false
                 },
-                LiquidAlertAction("开启并启用免费 AI", LiquidAlertActionStyle.Primary, onClick = controller::confirmEnableFreeAiWithAutoUpload)
+                LiquidAlertAction(strings.getString(R.string.settings_detail_enable_free_ai), LiquidAlertActionStyle.Primary, onClick = controller::confirmEnableFreeAiWithAutoUpload)
             ),
             config = config,
             onDismissRequest = { controller.showFreeAiRequiresUploadDialog = false }

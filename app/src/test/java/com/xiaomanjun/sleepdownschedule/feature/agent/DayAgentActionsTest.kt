@@ -354,7 +354,8 @@ class DayAgentActionsTest {
     @Test
     fun newlyReachableSettingsPagesAreAccepted() {
         val facts = factsAt(9, 0, emptyList())
-        listOf("LIQUID_GLASS", "WIDGETS", "BACKUP_RESTORE", "PRIVACY_POLICY").forEach { page ->
+        listOf("LIQUID_GLASS", "GLOW_MATERIALS", "AUTO_REFRESH_SCHEDULE", "SCHEDULE_MANAGER",
+            "WIDGETS", "BACKUP_RESTORE", "PRIVACY_POLICY").forEach { page ->
             val response = "<agent_actions>[" +
                 "{\"type\":\"OPEN_SETTINGS\",\"settingsPage\":\"$page\"}]</agent_actions>"
             assertEquals(page, parseAgentActions(response, facts).actions.single().settingsPage)

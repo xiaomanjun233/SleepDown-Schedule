@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.app.ui
 
 import android.app.Activity
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +15,7 @@ import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackEditorAccentExt
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackEditorDarkExtra
 import com.xiaomanjun.sleepdownschedule.feature.feedback.feedbackDetailItem
 
-open class FeedbackDetailActivityHost : ComponentActivity() {
+open class FeedbackDetailActivityHost : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val item = intent.feedbackDetailItem()

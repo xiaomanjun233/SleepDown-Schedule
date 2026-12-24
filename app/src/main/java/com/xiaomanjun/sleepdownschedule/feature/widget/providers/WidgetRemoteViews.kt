@@ -57,12 +57,12 @@ internal fun RemoteViews.applyWidgetCourseCardBackground(
     }
 }
 
-internal fun widgetCourseDetail(course: CourseEntity, periods: List<PeriodEntity> = emptyList()): String {
+internal fun widgetCourseDetail(context: Context, course: CourseEntity, periods: List<PeriodEntity> = emptyList()): String {
     val range = when {
         course.hasCustomTime() -> courseTimeLabel(course, periods)
         course.periods.isEmpty() -> null
-        course.periods.size == 1 -> "第${course.periods.first()}节"
-        else -> "第${course.periods.minOrNull()}-${course.periods.maxOrNull()}节"
+        course.periods.size == 1 -> context.getString(R.string.widget_period_single, course.periods.first())
+        else -> context.getString(R.string.widget_period_range, course.periods.minOrNull(), course.periods.maxOrNull())
     }
     return listOfNotNull(
         range,

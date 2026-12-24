@@ -64,7 +64,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-320dpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-320dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VersionWelcomeUiTest {
     @get:Rule val compose = createComposeRule()
@@ -195,15 +195,22 @@ class VersionWelcomeUiTest {
         assertTrue(welcomeFrame[centerX, 4].red > 0.78f)
         compose.onNodeWithText("欢迎使用", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("协议与声明").assertDoesNotExist()
-        compose.onNodeWithText("协议与声明", useUnmergedTree = true).assertIsNotDisplayed()
+        compose.onNodeWithText("English").assertDoesNotExist()
         compose.runOnIdle { assertFalse(homePrepared) }
         compose.onNodeWithText("跳过引导", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("你好", useUnmergedTree = true).assertIsDisplayed()
 
-        // Clicking arrow transitions seamlessly into Agreement and only then warms up Home
-        compose.onNodeWithContentDescription("继续").assertIsDisplayed().performClick()
+        // Start opens the language selector and only then warms up Home
+        compose.onNodeWithContentDescription("开始").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle { assertTrue(homePrepared) }
+        compose.onNodeWithText("选择语言").assertIsDisplayed()
+        compose.onNodeWithText("English").assertIsDisplayed()
+        compose.onNodeWithText("简体中文").assertIsDisplayed()
+        compose.onNodeWithText("跟随系统").assertIsDisplayed()
+        compose.onNodeWithText("跳过").assertDoesNotExist()
+        compose.onNodeWithText("继续").performClick()
+        compose.mainClock.advanceTimeBy(500)
 
         fun settleSheet() {
             repeat(5) {
@@ -377,11 +384,34 @@ class VersionWelcomeUiTest {
 
         // Step 9: Completion Celebration -> enters Home
         compose.mainClock.advanceTimeBy(1_200)
-        compose.onNodeWithText("SleepDown课程表", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("SleepDown Schedule", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("一切准备就绪", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("进入课表").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(100)
         compose.runOnIdle { assertTrue(continued) }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h800dp-320dpi")
+    fun startOpensLanguageBeforeConsentAndBackReturnsToLanguage() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            VersionWelcomeScreen(opening = false, onLightBackground = {}, onContinue = {})
+        }
+        compose.mainClock.advanceTimeBy(2_200)
+        compose.onNodeWithText("English").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Start").performClick()
+        compose.mainClock.advanceTimeBy(550)
+        compose.onNodeWithText("Language").assertIsDisplayed()
+        compose.onNodeWithText("System default").assertIsDisplayed()
+        compose.onNodeWithText("English").assertIsDisplayed()
+        compose.onNodeWithText("Skip").assertDoesNotExist()
+        compose.onNodeWithText("Continue").performClick()
+        compose.mainClock.advanceTimeBy(550)
+        compose.onNodeWithText("Terms & privacy").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.mainClock.advanceTimeBy(550)
+        compose.onNodeWithText("Language").assertIsDisplayed()
     }
 
     @Test fun declineAgreementAndPostAgreementSkipWorkAsExpected() {
@@ -397,7 +427,9 @@ class VersionWelcomeUiTest {
         }
         compose.mainClock.advanceTimeBy(1_850)
         compose.onNodeWithText("跳过引导", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("继续").performClick()
+        compose.onNodeWithContentDescription("开始").performClick()
+        compose.mainClock.advanceTimeBy(450)
+        compose.onNodeWithText("继续").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("不同意").assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(declined) }
@@ -422,7 +454,9 @@ class VersionWelcomeUiTest {
             )
         }
         compose.mainClock.advanceTimeBy(1_850)
-        compose.onNodeWithContentDescription("继续").performClick()
+        compose.onNodeWithContentDescription("开始").performClick()
+        compose.mainClock.advanceTimeBy(450)
+        compose.onNodeWithText("继续").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("同意并继续").performClick()
         compose.mainClock.advanceTimeBy(450)
@@ -464,7 +498,7 @@ class VersionWelcomeUiTest {
             )
         }
         compose.mainClock.advanceTimeBy(4_000)
-        compose.onNodeWithText("SleepDown课程表", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("SleepDown Schedule", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("已焕然一新", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("继续").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(100)
@@ -529,7 +563,7 @@ class VersionWelcomeUiTest {
                 onAdvanceToSteps = { advanced = true },
             )
         }
-        val next = compose.onNodeWithContentDescription("继续")
+        val next = compose.onNodeWithContentDescription("开始")
         val indicator = compose.onNode(
             SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate),
         )

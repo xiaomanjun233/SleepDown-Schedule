@@ -52,6 +52,7 @@ import com.itos.coui.effect.CouiFloatingSurface
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiFloatingSurface
 import com.itos.coui.effect.couiToolbarFeedback
+import com.itos.coui.effect.drawCouiFloatingSpotlight
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.motion.couiPressMotion
 import com.itos.coui.motion.couiTouchMotion
@@ -108,26 +109,20 @@ fun TopAppBarButton(
         dark = dark,
     )
     val contentColor = style.contentColor
+    fun currentSurface() = CouiFloatingSurface(
+        bounds = Rect(
+            Offset(motion.translationX.value, motion.translationY.value),
+            Size(boundsSize.width.toFloat(), boundsSize.height.toFloat()),
+        ),
+        scaleX = motion.scaleX.value + press.scale.value - 1f,
+        scaleY = motion.scaleY.value + press.scale.value - 1f,
+        cornerWeight = if (capsule) 1f else 2f,
+    )
     Box(
         modifier
             .then(Coui.defaultStyle.minimumInteractiveComponentSize())
             .then(if (text) Modifier.widthIn(min = 60.dp).height(40.dp) else Modifier.size(40.dp))
             .onSizeChanged { boundsSize = it }
-            .drawWithCache {
-                val lightClip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-                onDrawWithContent {
-                    drawContent()
-                    // 原厂直接混合已绘制的按钮表面, 不能先混入透明内容层再 SrcOver。
-                    if (drawLight != null) {
-                        withTransform({
-                            translate(motion.translationX.value, motion.translationY.value)
-                            scale(motion.scaleX.value + press.scale.value - 1f, motion.scaleY.value + press.scale.value - 1f, center)
-                        }) {
-                            clipPath(lightClip) { drawLight.invoke(this) }
-                        }
-                    }
-                }
-            }
             .couiFloatingSurface(
                 backdrop = backdrop,
                 renderer = renderer,
@@ -137,32 +132,27 @@ fun TopAppBarButton(
                 contentLayer = contentLayer,
                 contourGlowEnabled = contour,
                 foregroundComposition = true,
-                beforeContent = if (drawableContour != null && contourPaint != null) { clip ->
-                    contourPaint.shader = drawableContour.shader(size, density, size.minDimension / 2f,
-                        if (capsule) 1f else 2f, Color.Transparent, material.innerGlowAlpha,
-                        material.edgeAlpha, 1f, material.edgeWidthDp * density, innerGlowScale = material.innerGlowScale)
-                    withTransform({
-                        translate(motion.translationX.value, motion.translationY.value)
-                        scale(motion.scaleX.value + press.scale.value - 1f, motion.scaleY.value + press.scale.value - 1f, center)
-                    }) {
-                        clipPath(clip) {
-                            drawIntoCanvas { canvas ->
-                                canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, contourPaint)
+                beforeContent = { clip ->
+                    val surface = currentSurface()
+                    if (drawableContour != null && contourPaint != null) {
+                        contourPaint.shader = drawableContour.shader(size, density, size.minDimension / 2f,
+                            if (capsule) 1f else 2f, Color.Transparent, material.innerGlowAlpha,
+                            material.edgeAlpha, 1f, material.edgeWidthDp * density, innerGlowScale = material.innerGlowScale)
+                        withTransform({
+                            translate(motion.translationX.value, motion.translationY.value)
+                            scale(surface.scaleX, surface.scaleY, center)
+                        }) {
+                            clipPath(clip) {
+                                drawIntoCanvas { canvas ->
+                                    canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, contourPaint)
+                                }
                             }
                         }
                     }
-                } else null,
-            ) {
-                CouiFloatingSurface(
-                    bounds = Rect(
-                        Offset(motion.translationX.value, motion.translationY.value),
-                        Size(boundsSize.width.toFloat(), boundsSize.height.toFloat()),
-                    ),
-                    scaleX = motion.scaleX.value + press.scale.value - 1f,
-                    scaleY = motion.scaleY.value + press.scale.value - 1f,
-                    cornerWeight = if (capsule) 1f else 2f,
-                )
-            },
+                    // 直接混合已绘制的按钮表面，且与材质、内容共享同一变换与裁剪。
+                    drawCouiFloatingSpotlight(surface, clip, drawLight)
+                },
+            ) { currentSurface() },
     ) {
         Row(
             Modifier

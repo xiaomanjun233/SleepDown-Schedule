@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -26,14 +25,12 @@ fun TodayAgentHost(
     state: AppState,
     date: LocalDate,
     backdrop: Backdrop?,
-    textColor: Color,
     collapsed: Boolean,
     isActive: Boolean = true,
     backgroundMotionState: DayAgentBackgroundMotionState,
     onPrepareOpen: suspend () -> Unit = {},
     onAgentAction: AgentActionHandler = { _, _ -> },
     onImportFile: ((List<android.net.Uri>) -> Unit)? = null,
-    showEnablePrompt: Boolean = isActive,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -69,7 +66,6 @@ fun TodayAgentHost(
             state = state,
             date = date,
             backdrop = backdrop,
-            textColor = textColor,
             collapsed = collapsed,
             isActive = isActive,
             weatherEnabled = DayAgentPreferences.isWeatherEnabled(context),

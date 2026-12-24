@@ -159,24 +159,25 @@ internal object LiveUpdateDnd {
         val storedRule = storedRuleId?.let { id ->
             runCatching { manager.getAutomaticZenRule(id) }.getOrNull()
         }
+        val localizedRuleName = context.getString(R.string.notification_course_dnd_rule_name)
         val existingEntry = if (storedRule != null) {
             storedRuleId to storedRule
         } else {
             runCatching { manager.automaticZenRules.entries }
                 .getOrNull()
                 ?.firstOrNull { (_, rule) ->
-                    rule.conditionId == conditionId || rule.name == DND_RULE_NAME
+                    rule.conditionId == conditionId || rule.name == DND_RULE_NAME || rule.name == localizedRuleName
                 }
                 ?.let { it.key to it.value }
         }
         val ruleId = existingEntry?.first ?: manager.addAutomaticZenRule(
-            AutomaticZenRule.Builder(DND_RULE_NAME, conditionId)
+            AutomaticZenRule.Builder(localizedRuleName, conditionId)
                 .setConfigurationActivity(ComponentName(context, MainActivity::class.java))
                 .setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
                 .setEnabled(true)
                 .setManualInvocationAllowed(true)
                 .setType(AutomaticZenRule.TYPE_OTHER)
-                .setTriggerDescription("由课程实时活动按钮控制")
+                .setTriggerDescription(context.getString(R.string.notification_course_dnd_trigger_desc))
                 .setIconResId(R.drawable.ic_moon_light)
                 .build()
         ) ?: error("System did not create the SleepDown DND rule")
@@ -187,7 +188,8 @@ internal object LiveUpdateDnd {
             ruleId,
             Condition(
                 ruleConditionId,
-                if (enabled) "课程勿扰已开启" else "课程勿扰已关闭",
+                if (enabled) context.getString(R.string.notification_course_dnd_state_on)
+                else context.getString(R.string.notification_course_dnd_state_off),
                 "",
                 "",
                 R.drawable.ic_moon_light,

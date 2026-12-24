@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Immutable
@@ -12,6 +13,9 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeeksChanged
 import com.xiaomanjun.sleepdownschedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import android.content.res.Resources
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import kotlinx.coroutines.flow.map
 import java.time.LocalTime
@@ -39,6 +43,9 @@ data class CourseEditorFormData(
     val courses: List<CourseEntity> = emptyList(),
     val timetableCatalog: com.xiaomanjun.sleepdownschedule.model.TimetableCatalog = com.xiaomanjun.sleepdownschedule.model.TimetableCatalog()
 )
+
+internal fun isValidCourseCredit(value: String): Boolean =
+    value.isBlank() || value.toFloatOrNull()?.let { it.isFinite() && it >= 0f } == true
 
 internal data class CourseEditorDraft(
     val name: String,
@@ -104,11 +111,12 @@ internal fun CourseWeekSelectionMode.toWeekParity(): WeekParity = when (this) {
     CourseWeekSelectionMode.CUSTOM -> WeekParity.ALL
 }
 
-internal fun courseWeekSelectionModeLabel(mode: CourseWeekSelectionMode): String = when (mode) {
-    CourseWeekSelectionMode.EVERY -> "每周"
-    CourseWeekSelectionMode.ODD -> "单周"
-    CourseWeekSelectionMode.EVEN -> "双周"
-    CourseWeekSelectionMode.CUSTOM -> "自定义"
+@androidx.annotation.StringRes
+internal fun courseWeekSelectionModeLabel(mode: CourseWeekSelectionMode): Int = when (mode) {
+    CourseWeekSelectionMode.EVERY -> R.string.course_every
+    CourseWeekSelectionMode.ODD -> R.string.course_odd
+    CourseWeekSelectionMode.EVEN -> R.string.course_even
+    CourseWeekSelectionMode.CUSTOM -> R.string.course_custom
 }
 
 @Immutable
@@ -237,22 +245,37 @@ internal fun courseEditorWeekScope(
 internal fun courseEditorOccurrenceLabel(
     course: CourseEntity,
     week: Int,
-    config: ScheduleConfigEntity
-): String = "第${week}周 · 周${weekdayLabel(course.weekday)} · " +
-    scheduleWeekStartDate(config, week).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, course.weekday))
+    config: ScheduleConfigEntity,
+    resources: Resources? = null
+): String {
+    val date = scheduleWeekStartDate(config, week)
+        .plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, course.weekday))
+    return if (resources != null) {
+        "${resources.getString(R.string.home_week_number, week)} · ${resources.weekdayName(course.weekday)} · $date"
+    } else {
+        "第${week}周 · 周${weekdayLabel(course.weekday)} · $date"
+    }
+}
 
 internal fun courseEditorScopeDescription(
     courses: List<CourseEntity>,
-    config: ScheduleConfigEntity
+    config: ScheduleConfigEntity,
+    resources: Resources? = null
 ): String = courses.groupBy(CourseEntity::weekday).toSortedMap().entries.joinToString("\n") { (weekday, entries) ->
     val weeks = entries.flatMap { course ->
         course.weeks.filter { courseEditorHasOccurrence(course, it) }
     }.distinct().sorted()
-    val dates = weeks.joinToString("、") { week ->
+    val separator = resources?.getString(R.string.list_separator) ?: "、"
+    val dates = weeks.joinToString(separator) { week ->
         scheduleWeekStartDate(config, week).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, weekday)).toString()
     }
-    "周${weekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
-        if (dates.isEmpty()) "（没有有效排课）" else "\n$dates"
+    if (resources != null) {
+        "${resources.weekdayName(weekday)} · ${resources.weeksLabel(weeks)}" +
+            if (dates.isEmpty()) resources.getString(R.string.course_no_valid_occurrence) else "\n$dates"
+    } else {
+        "周${weekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
+            if (dates.isEmpty()) "（没有有效排课）" else "\n$dates"
+    }
 }
 
 /** Apply-all includes weekly fragments whose only differing course detail is the exact clock range. */
@@ -313,11 +336,6 @@ internal fun weeksInEditorRange(
 
 internal fun compactWeekSelectionLabel(weeks: List<Int>): String =
     com.xiaomanjun.sleepdownschedule.domain.schedule.compactWeeksLabel(weeks)
-
-internal fun compactWeekdaySelectionLabel(weekdays: Collection<Int>): String {
-    val labels = weekdays.filter { it in 1..7 }.distinct().sorted().map(::weekdayLabel)
-    return if (labels.isEmpty()) "未选择" else "周${labels.joinToString("、")}"
-}
 
 internal fun courseEditorDraft(
     courses: List<CourseEntity>,

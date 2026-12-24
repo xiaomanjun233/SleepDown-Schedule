@@ -61,6 +61,7 @@ internal class LiveTransitionSourceView(
     private var direction: LayoutDirection,
     private val cornerRadiusPx: Float? = null,
     initialCropLeft: Float = 0f,
+    private val presentInComposeUntilSharedTransition: Boolean = false,
 ) : View(activity) {
     private val scope = CanvasDrawScope()
     private val softwarePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -76,10 +77,13 @@ internal class LiveTransitionSourceView(
     }
     private var cropLeft = initialCropLeft
     private var renderButton = true
+    private var sharedFrameReady by mutableStateOf(false)
     private var nativeVisible by mutableStateOf(true)
     var hiddenForLegacyMorph by mutableStateOf(false)
         private set
     val showsOverflow: Boolean get() = nativeVisible && !hiddenForLegacyMorph
+    val presentsHardwareFrame: Boolean
+        get() = !presentInComposeUntilSharedTransition || sharedFrameReady
 
     private class RestFrame(val window: Window, val boundsOnScreen: AndroidRect) {
         val ready = CompletableDeferred<Unit>()
@@ -195,11 +199,15 @@ internal class LiveTransitionSourceView(
                 runCatching { it.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
             } else it
         }
-        return softwareFrame != null
+        sharedFrameReady = softwareFrame != null
+        if (presentInComposeUntilSharedTransition) invalidate()
+        return sharedFrameReady
     }
 
     fun clearSoftwareFrame() {
         softwareFrame = null
+        sharedFrameReady = false
+        if (presentInComposeUntilSharedTransition) invalidate()
     }
 
     override fun onDraw(canvas: AndroidCanvas) {
@@ -213,6 +221,7 @@ internal class LiveTransitionSourceView(
             }
             return
         }
+        if (!presentsHardwareFrame) return
         val count = canvas.save()
         canvas.clipRect(0, 0, width, height)
         scope.draw(drawingDensity, direction, Canvas(canvas), Size(width.toFloat(), height.toFloat())) {

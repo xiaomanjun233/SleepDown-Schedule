@@ -181,10 +181,23 @@ class ScheduleAdjustmentsTest {
         assertEquals(listOf(regular), coursesForDate(state.copy(config = chained), target).map { it.arrangementForWrite() })
     }
 
-    @Test fun outsideTermCannotExposeMakeupCourses() {
-        val outside = LocalDate.parse("2026-08-30")
-        val cfg = config.copy(scheduleAdjustmentsJson = encodeScheduleAdjustments(listOf(ScheduleAdjustment(outside.toString(), source.toString()))))
-        assertTrue(coursesForDate(state.copy(config = cfg), outside).isEmpty())
+    @Test fun explicitMakeupOutsideTermResolvesValidSourceAndExtendsNavigationRange() {
+        val beforeTerm = LocalDate.parse("2026-08-30")
+        val afterTerm = LocalDate.parse("2027-02-01")
+        val invalidSource = LocalDate.parse("2026-08-29")
+        val cfg = config.copy(
+            totalWeeks = 16,
+            scheduleAdjustmentsJson = encodeScheduleAdjustments(listOf(
+                ScheduleAdjustment(afterTerm.toString(), source.toString(), "期末补课"),
+                ScheduleAdjustment(beforeTerm.toString(), invalidSource.toString(), "无效来源"),
+            ))
+        )
+        assertEquals(listOf(regular), coursesForDate(state.copy(config = cfg), afterTerm).map { it.arrangementForWrite() })
+        assertTrue(coursesForDate(state.copy(config = cfg), afterTerm.plusDays(1)).isEmpty())
+        assertTrue(coursesForDate(state.copy(config = cfg), beforeTerm).isEmpty())
+        val range = requireNotNull(scheduleDayNavigationRange(cfg, today = source))
+        assertTrue(afterTerm in range)
+        assertFalse(beforeTerm in range)
     }
 
     @Test fun olderConfigAndEmptyBackupValueKeepRegularSchedule() {

@@ -28,15 +28,17 @@ internal fun validateAgentAdjustments(
     return runCatching { encodeScheduleAdjustments(list) }.map { list.sortedBy { it.date } }.getOrNull()
 }
 
-internal fun normalizeAgentSettingsPage(value: String?): String? = when (value?.trim()?.uppercase()) {
-    // PERSONALIZATION is not a SettingsPage enum value: it opens the home-anchored personalization
-    // overlay. It must still survive parsing, otherwise the prompt-advertised page is dropped
-    // silently and the user never sees a confirmation card.
-    "GENERAL", "PERSONALIZATION", "LIQUID_GLASS", "WIDGETS", "AI_IMPORT", "DAY_AGENT",
-    "SCHEDULE", "SCHEDULE_ADJUSTMENTS", "NOTIFICATIONS", "SCHEDULE_MANAGER", "BACKUP_RESTORE", "ABOUT", "CHANGELOG",
-    "DOWNLOAD", "DONATE", "PRIVACY_POLICY" -> value.trim().uppercase()
-    else -> null
-}
+// The assistant also opens home overlays, so these protocol names do not mirror SettingsPage.
+internal val agentPageLabels = mapOf(
+    "GLOW_MATERIALS" to "凝光材质", "AUTO_REFRESH_SCHEDULE" to "课表自动更新",
+    "GENERAL" to "通用设置", "PERSONALIZATION" to "首页外观", "LIQUID_GLASS" to "液态玻璃", "WIDGETS" to "小组件",
+    "AI_IMPORT" to "AI 模型设置", "DAY_AGENT" to "AI 助理", "SCHEDULE" to "课表设置", "SCHEDULE_ADJUSTMENTS" to "调休安排",
+    "NOTIFICATIONS" to "课程提醒", "SCHEDULE_MANAGER" to "多课表管理", "BACKUP_RESTORE" to "备份与恢复",
+    "ABOUT" to "关于", "CHANGELOG" to "更新日志", "DOWNLOAD" to "下载", "DONATE" to "捐赠", "PRIVACY_POLICY" to "隐私政策"
+)
+
+internal fun normalizeAgentSettingsPage(value: String?): String? =
+    value?.trim()?.uppercase()?.takeIf(agentPageLabels::containsKey)
 
 internal fun normalizeAgentSetting(
     keyValue: String?,

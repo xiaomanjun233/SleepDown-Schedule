@@ -76,6 +76,8 @@ class ScheduleOverlapController(
     var activeEditorEntry by mutableStateOf<ScheduleOverlapEntry?>(null)
         private set
 
+    internal val editorPageSync = com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorPageSync()
+
     private var activeJob: Job? = null
 
     val isEditorHosted: Boolean
@@ -165,10 +167,12 @@ class ScheduleOverlapController(
     fun openEditor(entry: ScheduleOverlapEntry) {
         if (session == null || phase != ScheduleOverlapPhase.Open || activeEditorEntry != null) return
         activeEditorEntry = entry
+        editorPageSync.reset()
     }
 
     fun closeEditor() {
         activeEditorEntry = null
+        editorPageSync.reset()
     }
 
     /**

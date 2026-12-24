@@ -1,27 +1,17 @@
 package com.xiaomanjun.sleepdownschedule.ui.chrome
 
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassLensAmount
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassLensHeight
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassAccentTintAlpha
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LightTopBarButtonShadow
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -41,7 +31,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.LiquidButton
@@ -51,134 +40,9 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
-import com.xiaomanjun.sleepdownschedule.model.HomeMode
 
 private fun performButtonHaptic(view: android.view.View) {
     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-}
-
-@Composable
-private fun HomeActionCapsule(
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    homeMode: HomeMode,
-    visible: Boolean,
-    onPersonalize: (Float) -> Unit,
-    onMore: (Float) -> Unit,
-    onCapsulePositioned: (androidx.compose.ui.geometry.Rect) -> Unit
-) {
-    val view = LocalView.current
-    val pressSnapshot = remember { LiquidButtonPressSnapshot() }
-    fun capturedScale(): Float = 1f + (3f / 42f) * pressSnapshot.progress.coerceIn(0f, 1f)
-    Box(
-        modifier = Modifier
-            // Keep the visual right edge on the same inset as the Today Agent surface. Width
-            // changes therefore trim only the leading side instead of shifting the shared edge.
-            .padding(end = if (homeMode == HomeMode.Week) 4.dp else 7.dp)
-            .size(width = 100.dp, height = 42.dp)
-            .onGloballyPositioned { onCapsulePositioned(it.boundsInRoot()) }
-            .graphicsLayer { alpha = if (visible) 1f else 0f }
-    ) {
-        HomeActionCapsuleVisual(
-            backdrop = backdrop,
-            config = config,
-            modifier = Modifier.fillMaxSize(),
-            isInteractive = visible,
-            pressSnapshot = pressSnapshot,
-            onPersonalize = {
-                performButtonHaptic(view)
-                onPersonalize(capturedScale())
-            },
-            onMore = {
-                performButtonHaptic(view)
-                onMore(capturedScale())
-            }
-        )
-    }
-}
-
-@Composable
-internal fun HomeActionCapsuleVisual(
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    modifier: Modifier = Modifier,
-    isInteractive: Boolean = true,
-    pressSnapshot: LiquidButtonPressSnapshot? = null,
-    onPersonalize: () -> Unit = {},
-    onMore: () -> Unit = {}
-) {
-    val adaptiveGlass = LocalAdaptiveGlass.current
-    val lightGlass = adaptiveGlass.lightGlass
-    val personalizeInteraction = remember { MutableInteractionSource() }
-    val moreInteraction = remember { MutableInteractionSource() }
-    val interactionModifier: (String, MutableInteractionSource, () -> Unit) -> Modifier =
-        { description, interaction, action ->
-        Modifier
-            .fillMaxHeight()
-            .semantics { contentDescription = description }
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = isInteractive,
-                onClick = action
-            )
-    }
-    val content: @Composable () -> Unit = {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = interactionModifier(
-                    "benchmark_personalize_button",
-                    personalizeInteraction,
-                    onPersonalize
-                ).let { Modifier.weight(1f).then(it) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    homeActionIconPainter(R.drawable.ic_edit),
-                    contentDescription = null,
-                    modifier = Modifier.size(19.dp),
-                    tint = adaptiveGlass.contentColor
-                )
-            }
-            Box(
-                modifier = interactionModifier("更多菜单", moreInteraction, onMore)
-                    .let { Modifier.weight(1f).then(it) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    homeActionIconPainter(R.drawable.ic_more_horizontal),
-                    contentDescription = null,
-                    modifier = Modifier.size(21.dp),
-                    tint = adaptiveGlass.contentColor
-                )
-            }
-        }
-    }
-    if (backdrop != null) {
-        LiquidButton(
-            onClick = {},
-            backdrop = backdrop,
-            modifier = modifier,
-            isInteractive = isInteractive,
-            clickTargetEnabled = false,
-            height = 42.dp,
-            contentPadding = PaddingValues(0.dp),
-            blurRadius = homeChromeBlur(HomeHeaderGlassBlur, config),
-            lensHeight = HomeHeaderGlassLensHeight,
-            lensAmount = HomeHeaderGlassLensAmount,
-            chromaticAberration = false,
-            shadowEnabled = lightGlass,
-            shadowStyle = LightTopBarButtonShadow,
-            pressExpansion = 3.dp,
-            highlightRadiusMultiplier = 0.9f,
-            pressSnapshot = pressSnapshot,
-            surfaceColor = (
-                if (lightGlass) HomeLightGlassSurfaceColor else ComposeColor(0xFF121212)
-                ).copy(alpha = homeChromeGlassSurfaceAlpha(lightGlass))
-        ) { content() }
-    } else {
-        GlassPill(backdrop = null, config = config, modifier = modifier) { content() }
-    }
 }
 
 @Composable
@@ -275,11 +139,10 @@ internal fun HomeIconButtonVisual(
             modifier = modifier,
             onClick = onNativeClick ?: onClick
         )) return
-    val baseSurfaceColor = if (lightGlass) HomeLightGlassSurfaceColor else ComposeColor(0xFF121212)
     val buttonSurfaceColor = if (accentColor.isSpecified) {
         accentColor.copy(alpha = if (lightGlass) HomeLightGlassAccentTintAlpha else 0.32f)
     } else {
-        baseSurfaceColor.copy(alpha = homeChromeGlassSurfaceAlpha(lightGlass))
+        LiquidChrome.fill(lightGlass)
     }
     if (backdrop != null) {
         LiquidButton(
@@ -291,13 +154,13 @@ internal fun HomeIconButtonVisual(
             nativePrimaryColor = accentColor,
             surfaceColor = buttonSurfaceColor,
             contentPadding = PaddingValues(0.dp),
-            blurRadius = homeChromeBlur(HomeHeaderGlassBlur, config),
-            lensHeight = HomeHeaderGlassLensHeight,
-            lensAmount = HomeHeaderGlassLensAmount,
+            blurRadius = homeChromeBlur(LiquidChrome.blur, config),
+            lensHeight = LiquidChrome.lensHeight,
+            lensAmount = LiquidChrome.lensAmount,
+            darkOverride = !lightGlass,
             chromaticAberration = false,
             shadowEnabled = lightGlass,
-            shadowStyle = LightTopBarButtonShadow,
-            pressExpansion = 3.dp,
+            shadowStyle = LiquidChrome.buttonShadow,
             pressSnapshot = pressSnapshot
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

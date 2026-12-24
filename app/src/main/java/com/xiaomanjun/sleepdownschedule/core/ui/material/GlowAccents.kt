@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 
 private val themeAccentCache = android.util.LruCache<String, Int>(6)
 private val themeAccentMutex = Mutex()
-private const val DefaultThemeAccent = 0xFF007AFF.toInt()
+internal const val DefaultThemeAccent = 0xFF007AFF.toInt()
 
 // Google Monet (Material Color Utilities) Score & Vibrant HCT parameters.
 // Tuned with stronger chroma weighting so vivid foreground accents win over large muted backgrounds.
@@ -33,11 +33,11 @@ private const val MonetCutoffExcitedProportion = 0.01
 
 /** One small source decode per wallpaper; all Activities and native dialogs share the result. */
 @Composable
-internal fun rememberWallpaperThemeAccent(config: ScheduleConfigEntity, dark: Boolean): Int =
-    rememberWallpaperThemeAccent(config.wallpaperUri, dark)
+internal fun rememberWallpaperThemeAccent(config: ScheduleConfigEntity): Int =
+    rememberWallpaperThemeAccent(config.wallpaperUri)
 
 @Composable
-internal fun rememberWallpaperThemeAccent(wallpaperUri: String?, dark: Boolean): Int {
+internal fun rememberWallpaperThemeAccent(wallpaperUri: String?): Int {
     if (!LocalPersonalizedAccentEnabled.current) return DefaultThemeAccent
     val host = LocalContext.current.applicationContext
     val uri = wallpaperUri?.takeIf { it.isNotBlank() } ?: return DefaultThemeAccent
@@ -63,11 +63,13 @@ internal data class GlowHomeAccents(val button: Int, val dock: Int)
 @Composable
 internal fun rememberGlowHomeAccents(
     config: ScheduleConfigEntity,
-    wallpaperDark: Boolean,
     dockDark: Boolean
 ): GlowHomeAccents? {
-    if (!com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) return null
-    val wallpaperAccent = rememberWallpaperThemeAccent(config, wallpaperDark)
+    val usesCoui = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
+    val personalizedEnabled = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled.current
+    if (!usesCoui && !personalizedEnabled) return null
+    val wallpaperAccent = rememberWallpaperThemeAccent(config)
+    if (!usesCoui && wallpaperAccent == DefaultThemeAccent) return null
     return remember(wallpaperAccent, dockDark) {
         glowHomeAccents(wallpaperAccent, dockDark)
     }
@@ -79,8 +81,8 @@ internal fun glowHomeAccents(seed: Int, dockDark: Boolean): GlowHomeAccents =
 
 /** 跨品牌 COUI Dock 也沿用墙纸强调色；不要求私有 ColorOS 资源可用。 */
 @Composable
-internal fun rememberGlowDockAccent(config: ScheduleConfigEntity, wallpaperDark: Boolean, dockDark: Boolean): Int {
-    val wallpaperAccent = rememberWallpaperThemeAccent(config, wallpaperDark)
+internal fun rememberGlowDockAccent(config: ScheduleConfigEntity, dockDark: Boolean): Int {
+    val wallpaperAccent = rememberWallpaperThemeAccent(config)
     return remember(wallpaperAccent, dockDark) {
         contrastingAccent(wallpaperAccent, if (dockDark) Color.BLACK else Color.WHITE)
     }

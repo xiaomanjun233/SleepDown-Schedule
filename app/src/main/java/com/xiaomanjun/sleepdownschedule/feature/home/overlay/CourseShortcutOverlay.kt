@@ -18,7 +18,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -283,23 +285,24 @@ internal fun CourseShortcutOverlay(
                     shape = RoundedRectangle(with(density) { request.cornerPx.toDp() }), onClick = null
                 ) { WeekCourseOverlayCardContent(request.course, config) }
             }
-            val actions = remember(request, controller, onEdit, onRemove, immediateActions, centeredEditor) {
+            val resources = LocalContext.current.resources
+            val actions = remember(request, controller, onEdit, onRemove, immediateActions, centeredEditor, resources) {
                 listOf(
-                    AddMenuAction(R.drawable.ic_edit, "快速编辑模式") {
+                    AddMenuAction(R.drawable.ic_edit, resources.getString(R.string.home_shortcut_quick_edit)) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         controller.close(immediateActions, request.enterEditMode)
                     },
-                    AddMenuAction(R.drawable.ic_edit, "编辑单节课") {
+                    AddMenuAction(R.drawable.ic_edit, resources.getString(R.string.home_shortcut_edit_single)) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (centeredEditor) controller.close(immediateActions) { onEdit(request, null) }
                         else controller.edit(onEdit)
                     },
-                    AddMenuAction(R.drawable.ic_copy, "复制课程") {
+                    AddMenuAction(R.drawable.ic_copy, resources.getString(R.string.home_shortcut_copy)) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         controller.close(immediateActions) { controller.copyRequest = request }
                     },
                     AddMenuAction(
-                        R.drawable.ic_trash, "移除课程",
+                        R.drawable.ic_trash, resources.getString(R.string.home_shortcut_remove),
                         iconTint = Color(0xFFFF453A), textTint = Color(0xFFFF453A)
                     ) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -346,18 +349,18 @@ internal fun CourseShortcutOverlay(
     }
     controller.copyRequest?.let { copy ->
         LiquidAlertDialog(
-            title = "复制课程",
-            message = "复制“${copy.course.name}”的全部上课周，还是仅复制第${copy.week}周？选好范围后，在课表中点击目标位置，再点一次确认。",
+            title = stringResource(R.string.home_shortcut_copy),
+            message = stringResource(R.string.home_copy_dialog_message, copy.course.name, copy.week),
             actions = listOf(
-                LiquidAlertAction("所有上课周", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(stringResource(R.string.home_copy_all_weeks), LiquidAlertActionStyle.Primary) {
                     controller.copyRequest = null
                     onCopy(copy, copiedShortcutCourse(copy.course, null))
                 },
-                LiquidAlertAction("仅第${copy.week}周", LiquidAlertActionStyle.Secondary) {
+                LiquidAlertAction(stringResource(R.string.home_copy_only_week, copy.week), LiquidAlertActionStyle.Secondary) {
                     controller.copyRequest = null
                     onCopy(copy, copiedShortcutCourse(copy.course, copy.week))
                 },
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { controller.copyRequest = null }
+                LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel) { controller.copyRequest = null }
             ),
             onDismissRequest = { controller.copyRequest = null }, config = config
         )

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.day
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -91,8 +93,8 @@ internal fun DayScheduleScreen(
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit,
     onAgentAction: AgentActionHandler,
     onAgentImportFile: ((List<android.net.Uri>) -> Unit)? = null,
-    versionWelcomeVisible: Boolean = false,
 ) {
+    val strings = LocalContext.current.resources
     val centerPage = 10_000
     val anchorDate = remember { displayDate }
     val navigationRange = remember(state.config, anchorDate) {
@@ -127,7 +129,17 @@ internal fun DayScheduleScreen(
         onDispose { assistantPager?.settled = false }
     }
 
-    // Commit only settled pages. Publishing at 75% rebuilt the date's cards while flinging.
+    // Publish date changes as soon as the swipe crosses the page threshold so the header
+    // title stays responsive, while keeping assistant settlement and range clamping on settledPage.
+    LaunchedEffect(pagerState.currentPage) {
+        if (programmaticDayScroll) return@LaunchedEffect
+        val targetDate = dateForPage(pagerState.currentPage)
+        val allowedDate = clampToNavigationRange(targetDate)
+        if (allowedDate != displayDate) {
+            gestureCommittedDate = allowedDate
+            onSwipeDay(ChronoUnit.DAYS.between(displayDate, allowedDate).toInt())
+        }
+    }
     LaunchedEffect(pagerState.settledPage) {
         if (programmaticDayScroll) return@LaunchedEffect
         val settledDate = dateForPage(pagerState.settledPage)
@@ -222,7 +234,7 @@ internal fun DayScheduleScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         DayStatusGlassPill(
-                            text = "第${periodIndex}节",
+                            text = strings.getString(R.string.course_period, periodIndex),
                             backdrop = backdrop,
                             config = state.config,
                             special = todayTimeline.exceptionalActivePeriod
@@ -238,14 +250,12 @@ internal fun DayScheduleScreen(
                             state = agentState,
                             date = targetDate,
                             backdrop = dayAgentBackdrop,
-                            textColor = textColor,
                             collapsed = false,
                             isActive = active,
                             backgroundMotionState = dayAgentBackgroundMotionState,
                             onPrepareOpen = { assistantPager?.awaitSettled() },
                             onAgentAction = onAgentAction,
                             onImportFile = onAgentImportFile,
-                            showEnablePrompt = active && !versionWelcomeVisible,
                         )
                     }
                 }
@@ -269,7 +279,7 @@ internal fun DayScheduleScreen(
                     )
                 }
                 appendDay(primary)
-                if (secondary != null) appendDay(secondary, if (displayDayCount == 1) "明日预告" else "第二天课程")
+                if (secondary != null) appendDay(secondary, if (displayDayCount == 1) strings.getString(R.string.home_next) else strings.getString(R.string.home_following))
             }
             if (adaptiveMetrics.isTabletLandscape) {
                 Row(

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,8 +56,8 @@ fun GlowMaterialsSettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 SettingsToggleRow(
-                    title = "视觉模糊",
-                    subtitle = "底栏、弹窗和卡片开启磨砂模糊，关闭后改为纯色显示",
+                    title = context.getString(R.string.settings_detail_visual_blur),
+                    subtitle = context.getString(R.string.settings_detail_visual_blur_summary),
                     checked = visualBlur,
                     backdrop = backdrop,
                     onCheckedChange = {
@@ -65,8 +66,8 @@ fun GlowMaterialsSettingsScreen(
                 )
                 SettingsDivider()
                 SettingsToggleRow(
-                    title = "流光轮廓",
-                    subtitle = "为底栏、弹窗和按钮边缘增加柔和流光",
+                    title = context.getString(R.string.settings_detail_contour_glow),
+                    subtitle = context.getString(R.string.settings_detail_contour_glow_summary),
                     checked = contourGlow,
                     backdrop = backdrop,
                     onCheckedChange = {
@@ -97,13 +98,14 @@ private fun GlowMaterialsPreviewCard(
         contourGlow -> R.drawable.glow_material_stroke_on_light
         else -> R.drawable.glow_material_stroke_off_light
     }
+    val previewDescription = stringResource(R.string.settings_detail_material_preview)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(174.dp)
             .squircleClip(20.dp)
-            .semantics { contentDescription = "质感视效控件实时预览" },
+            .semantics { contentDescription = previewDescription },
     ) {
         Crossfade(
             targetState = previewRes,

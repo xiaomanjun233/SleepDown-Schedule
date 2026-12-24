@@ -6,26 +6,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.LiquidBottomTab
 import com.kyant.backdrop.catalog.components.LiquidBottomTabs
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockGlassBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockGlassLensAmount
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockGlassLensHeight
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSelectedAccentColor
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 
 /** Both materials and the onboarding rehearsal use this navigation order. */
-internal enum class HomeDockTab(val icon: Int, val label: String, val showsImport: Boolean) {
-    Day(R.drawable.ic_day_view, "今日", true),
-    Week(R.drawable.ic_week_view, "课程表", true),
-    Settings(R.drawable.ic_settings, "设置", false)
+internal enum class HomeDockTab(val icon: Int, @androidx.annotation.StringRes val labelRes: Int, val showsImport: Boolean) {
+    Day(R.drawable.ic_day_view, R.string.home_today, true),
+    Week(R.drawable.ic_week_view, R.string.home_timetable, true),
+    Settings(R.drawable.ic_settings, R.string.settings_root, false)
 }
 
 /** Shared 3-tab phone Dock cells and liquid glass material. */
@@ -40,11 +38,13 @@ internal fun HomeDockTabs(
     onSelect: (Int) -> Unit
 ) {
     val tabs = HomeDockTab.entries
+    val dockAccent = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent.current
+        ?.let { androidx.compose.ui.graphics.Color(it) }
     if (backdrop == null) {
         GlassPill(backdrop = null, config = config, modifier = modifier) {
-            Row(Modifier.height(54.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(56.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { index, tab ->
-                    DockItem(selectedIndex == index, null, config, tab.icon, tab.label) { onSelect(index) }
+                    DockItem(selectedIndex == index, null, config, tab.icon, stringResource(tab.labelRes)) { onSelect(index) }
                 }
             }
         }
@@ -53,20 +53,22 @@ internal fun HomeDockTabs(
     LiquidBottomTabs(
         selectedTabIndex = { selectedIndex }, onTabSelected = onSelect,
         backdrop = backdrop, tabsCount = tabs.size, modifier = modifier,
-        containerHeight = 54.dp, indicatorHeight = 46.dp,
-        blurRadius = homeChromeBlur(HomeDockGlassBlur, config),
+        containerHeight = 56.dp, indicatorHeight = 48.dp,
+        blurRadius = homeChromeBlur(LiquidChrome.blur, config),
         containerAlpha = homeChromeGlassSurfaceAlpha(lightGlass),
-        lensHeight = HomeDockGlassLensHeight, lensAmount = HomeDockGlassLensAmount,
-        indicatorWidthOverflow = 8.dp, indicatorHeightOverflow = 4.dp,
-        indicatorLensHeight = 12.dp, indicatorLensAmount = 17.dp,
-        officialHighlightAlpha = 0.07f, officialShadowAlpha = 0.05f, officialInnerShadowAlpha = 0.08f,
-        chromaticAberrationEnabled = true, isLightThemeOverride = lightGlass,
-        lightContainerColor = HomeLightGlassSurfaceColor, lightAccentColor = HomeLightGlassSelectedAccentColor,
+        lensHeight = LiquidChrome.lensHeight, lensAmount = LiquidChrome.lensAmount,
+        indicatorLensHeight = LiquidChrome.dockIndicatorLensHeight, indicatorLensAmount = LiquidChrome.dockIndicatorLensAmount,
+        officialHighlightAlpha = 0.07f, officialShadowAlpha = 0.05f, officialInnerShadowAlpha = 0f,
+        indicatorInnerShadowEnabled = false,
+        chromaticAberrationEnabled = false, isLightThemeOverride = lightGlass,
+        lightContainerColor = LiquidChrome.lightTint,
+        lightAccentColor = dockAccent ?: HomeLightGlassSelectedAccentColor,
+        darkAccentColor = dockAccent ?: androidx.compose.ui.graphics.Color(0xFF0091FF),
         useOfficialGlassParameters = true, containerSurfaceEnabled = containerSurfaceEnabled
     ) {
         tabs.forEachIndexed { index, tab ->
             LiquidBottomTab(onClick = { onSelect(index) }) {
-                DockTabContent(tab.icon, tab.label, if (tab == HomeDockTab.Settings) 24.dp else 23.dp,
+                DockTabContent(tab.icon, stringResource(tab.labelRes), if (tab == HomeDockTab.Settings) 24.dp else 23.dp,
                     selected = selectedIndex == index)
             }
         }

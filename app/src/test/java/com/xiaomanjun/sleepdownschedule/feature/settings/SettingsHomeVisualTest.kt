@@ -32,7 +32,7 @@ import java.io.File
 
 /** 对实际首页做栅格核对，保护用户截图指出的卡片色、行高和应用头部排版。 */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-560dpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-560dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsHomeVisualTest {
     @get:Rule val compose = createComposeRule()

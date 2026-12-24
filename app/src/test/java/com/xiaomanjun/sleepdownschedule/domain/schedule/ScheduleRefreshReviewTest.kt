@@ -113,5 +113,42 @@ class ScheduleRefreshReviewTest {
         assertEquals(key, refreshTimingKey(config.copy(cardAlpha = 0.5f), periods))
         assertNotEquals(key, refreshTimingKey(config.copy(totalWeeks = 16), periods))
         assertNotEquals(key, refreshTimingKey(config, listOf(periods.single().copy(startTime = "08:10"))))
+        val catalogBase = TimetableCatalog(
+            times = listOf(PeriodSchemeTimeEntity(1, 1, "08:00", "08:45"), PeriodSchemeTimeEntity(2, 1, "08:30", "09:15")),
+            combos = listOf(TimetableComboEntity(10, "秋季", 1)),
+            rules = listOf(TimetableDateRuleEntity(10, 0, 2, "2026-09-14", "2026-09-20")),
+        )
+        val comboConfig = config.copy(activePeriodSchemeId = 1, activeTimetableComboId = 10)
+        val comboKey = refreshTimingKey(comboConfig, periods, catalogBase)
+        assertNotEquals(key, comboKey)
+        assertNotEquals(
+            comboKey,
+            refreshTimingKey(
+                comboConfig,
+                periods,
+                catalogBase.copy(rules = listOf(TimetableDateRuleEntity(10, 0, 2, "2026-09-15", "2026-09-20"))),
+            )
+        )
+        assertNotEquals(
+            comboKey,
+            refreshTimingKey(
+                comboConfig,
+                periods,
+                catalogBase.copy(
+                    times = listOf(
+                        PeriodSchemeTimeEntity(1, 1, "08:00", "08:45"),
+                        PeriodSchemeTimeEntity(2, 1, "08:30", "09:15", alias = "冬令"),
+                    )
+                ),
+            )
+        )
+    }
+
+    @Test fun coursesOutsideShortenedTermDetectsHiddenWeeksRespectingParity() {
+        val lateOdd = course(1).entity(1).copy(weeks = listOf(17, 18), weekParity = WeekParity.ODD)
+        val lateEvenOnly = course(2).entity(1).copy(weeks = listOf(17), weekParity = WeekParity.EVEN)
+        val inTerm = course(3).entity(1).copy(weeks = (1..16).toList(), weekParity = WeekParity.ALL)
+        val hidden = coursesOutsideShortenedTerm(listOf(lateOdd, lateEvenOnly, inTerm), 1, 18, 16)
+        assertEquals(listOf(1L), hidden.map { it.id })
     }
 }

@@ -1,9 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
 import android.content.Context
+import android.content.res.Resources
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.xiaomanjun.sleepdownschedule.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -20,7 +22,17 @@ internal enum class RefreshConnection(val label: String) {
     SignInRequired("需要重新登录"),
     OptionsRequired("需要重新确认教务选项"),
     AdapterChanged("需要重新验证适配器"),
-    ScheduleMissing("待选择目标课表")
+    ScheduleMissing("待选择目标课表");
+
+    fun localizedLabel(resources: Resources): String = when (this) {
+        Legacy -> resources.getString(R.string.auto_refresh_conn_legacy)
+        Ready -> resources.getString(R.string.auto_refresh_conn_ready)
+        BrowserOnly -> resources.getString(R.string.auto_refresh_conn_browser_only)
+        SignInRequired -> resources.getString(R.string.auto_refresh_conn_sign_in)
+        OptionsRequired -> resources.getString(R.string.auto_refresh_conn_options)
+        AdapterChanged -> resources.getString(R.string.auto_refresh_conn_adapter_changed)
+        ScheduleMissing -> resources.getString(R.string.auto_refresh_conn_schedule_missing)
+    }
 }
 
 internal data class AutoRefreshScheduleProfile(

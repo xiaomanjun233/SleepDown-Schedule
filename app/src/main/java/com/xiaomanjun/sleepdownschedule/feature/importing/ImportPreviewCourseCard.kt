@@ -15,12 +15,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.core.locale.parityLabel
+import com.xiaomanjun.sleepdownschedule.core.locale.periodsLabel
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.sleepDownPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.core.ui.text.readableAccentColor
@@ -32,8 +39,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveArrangementOrNull
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.parityLabel
-import com.xiaomanjun.sleepdownschedule.weekdayLabel
 
 @Composable
 fun ImportPreviewCourseCard(
@@ -41,6 +46,7 @@ fun ImportPreviewCourseCard(
     periods: List<PeriodEntity>,
     config: ScheduleConfigEntity = defaultConfig()
 ) {
+    val resources = LocalContext.current.resources
     val effective = remember(course, periods, config.periodAlignmentMode) {
         if (course.effectiveArrangementOrNull() != null) course else projectCourseArrangement(captureOriginalPeriodTimes(course, periods), config, periods)
     }
@@ -57,18 +63,26 @@ fun ImportPreviewCourseCard(
                 Box(Modifier.size(7.dp).background(titleColor, androidx.compose.foundation.shape.CircleShape))
                 Text(course.name, style = MaterialTheme.typography.titleMedium, color = titleColor, fontWeight = FontWeight.SemiBold)
             }
+            val periodsText = resources.periodsLabel(course.periods)
             Text(
-                text = "周${weekdayLabel(course.weekday)} · " +
-                    if (effective.isHiddenByPeriodAlignment()) "暂不显示 · 原始${com.xiaomanjun.sleepdownschedule.domain.schedule.compactPeriodsLabel(course.periods)}"
+                text = "${resources.weekdayName(course.weekday)} · " +
+                    if (effective.isHiddenByPeriodAlignment()) stringResource(R.string.import_course_hidden_periods, periodsText)
                     else if (effective.hasCustomTime()) courseTimeLabel(effective, periods)
-                    else courseTimeLabel(effective, periods) + " · " + com.xiaomanjun.sleepdownschedule.domain.schedule.compactPeriodsLabel(course.periods),
+                    else "${courseTimeLabel(effective, periods)} · $periodsText",
                 color = textColor, style = MaterialTheme.typography.bodyMedium
             )
-            if (!course.location.isNullOrBlank()) Text("地点：" + course.location, color = textColor, style = MaterialTheme.typography.bodyMedium)
-            if (!course.teacher.isNullOrBlank()) Text("教师：" + course.teacher, color = textColor, style = MaterialTheme.typography.bodyMedium)
-            Text("周次：" + com.xiaomanjun.sleepdownschedule.domain.schedule.compactWeeksLabel(course.weeks, "未指定周次") +
-                " · " + parityLabel(course.weekParity), color = textColor, style = MaterialTheme.typography.bodyMedium)
-            if (!course.note.isNullOrBlank()) Text("备注：" + course.note, color = textColor, style = MaterialTheme.typography.bodyMedium)
+            if (!course.location.isNullOrBlank()) Text(stringResource(R.string.course_room_label, course.location), color = textColor, style = MaterialTheme.typography.bodyMedium)
+            if (!course.teacher.isNullOrBlank()) Text(stringResource(R.string.course_teacher_label, course.teacher), color = textColor, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(
+                    R.string.import_course_weeks,
+                    resources.weeksLabel(course.weeks, resources.getString(R.string.course_no_weeks)),
+                    resources.parityLabel(course.weekParity)
+                ),
+                color = textColor,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (!course.note.isNullOrBlank()) Text(stringResource(R.string.course_note_label, course.note), color = textColor, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

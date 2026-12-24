@@ -1,24 +1,31 @@
 package com.xiaomanjun.sleepdownschedule.feature.conversation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Stop
@@ -26,31 +33,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,28 +58,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.messageinput.CouiMessageInputBarDefaults
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.LiquidButton
-import com.kyant.backdrop.catalog.components.liquidButtonVisualTransform
 import com.kyant.backdrop.catalog.utils.InteractiveHighlight
 import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
+import com.kyant.shapes.RoundedRectangle
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidInputSurface
+import com.xiaomanjun.sleepdownschedule.core.ui.controls.liquidInputForeground
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
 import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
-import com.xiaomanjun.sleepdownschedule.core.ui.text.AutoFitSingleLineText
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 
 @Composable
 internal fun AgentOperationLiquidButton(
     text: String,
     backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
     destructive: Boolean,
     applied: Boolean,
     modifier: Modifier = Modifier,
@@ -193,7 +196,8 @@ internal fun AgentWindowIconButton(
     collapse: Boolean = false,
     onClick: () -> Unit
 ) {
-    val label = if (collapse) "退出全屏" else "进入全屏"
+    val strings = LocalContext.current.resources
+    val label = if (collapse) strings.getString(R.string.home_exit_full) else strings.getString(R.string.home_enter_full)
     val glyph: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
@@ -224,230 +228,193 @@ internal fun AgentWindowIconButton(
     }
 }
 
+/** Keep one editable node when the top assistant expands into a full conversation. */
 @Composable
-internal fun AgentComposerTextField(
-    inputState: androidx.compose.runtime.MutableState<String>,
-    focusRequester: FocusRequester,
+internal fun ConversationComposer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    composerFocus: ComposerFocus,
     foreground: Color,
-    onBoundsChanged: (Rect) -> Unit,
+    backdrop: Backdrop?,
+    config: ScheduleConfigEntity,
+    showStop: Boolean,
+    actionEnabled: Boolean,
     onSend: () -> Unit,
-    multiline: Boolean = false,
-    onHeightChanged: (Int) -> Unit = {},
-    modifier: Modifier = Modifier
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    submittedContent: (@Composable () -> Unit)? = null,
+    sharedHighlight: InteractiveHighlight? = null,
+    surfaceVisibility: () -> Float = { 1f },
+    trailingTools: (@Composable () -> Unit)? = null,
+    tools: @Composable () -> Unit,
 ) {
-    val input = inputState.value
-    var editableValue by remember {
-        mutableStateOf(TextFieldValue(input, selection = TextRange(input.length)))
+    var focused by remember { mutableStateOf(false) }
+    val accent = controlAccentColor(Color(0xFF0A84FF))
+    val sendButton: @Composable () -> Unit = {
+        ComposerSendButton(showStop, actionEnabled, foreground, accent, onAction)
     }
-    LaunchedEffect(input) {
-        if (editableValue.text != input) {
-            editableValue = TextFieldValue(input, selection = TextRange(input.length))
-        }
-    }
-    BasicTextField(
-        value = editableValue,
-        onValueChange = { next ->
-            editableValue = next
-            if (next.text != inputState.value) inputState.value = next.text
-        },
-        modifier = modifier
-            .then(if (multiline) Modifier.wrapContentHeight(unbounded = true) else Modifier)
-            .heightIn(max = if (multiline) 104.dp else 56.dp)
-            .onSizeChanged { onHeightChanged(it.height) }
-            .focusRequester(focusRequester)
-            .onFocusChanged { state ->
-                if (state.isFocused) {
-                    editableValue = editableValue.copy(
-                        selection = TextRange(editableValue.text.length)
-                    )
+    ComposerSurface(
+        modifier = modifier, backdrop = backdrop, foreground = foreground, config = config,
+        focused = focused && submittedContent == null, compact = compact,
+        surfaceVisibility = surfaceVisibility, sharedHighlight = sharedHighlight,
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .animateContentSize(tween(180), alignment = Alignment.BottomCenter)
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = if (compact) 0.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (submittedContent != null) {
+                        submittedContent()
+                    } else {
+                        ComposerField(value, onValueChange, placeholder, composerFocus, foreground, accent,
+                            onFocusChange = { focused = it }, onSend = onSend)
+                    }
+                }
+                AnimatedVisibility(visible = submittedContent == null && value.isNotEmpty()) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) {
+                        onValueChange("")
+                        composerFocus.request()
+                    }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Cancel, stringResource(R.string.assistant_field_clear),
+                            tint = foreground.copy(alpha = 0.48f), modifier = Modifier.size(19.dp))
+                    }
+                }
+                if (compact) sendButton()
+            }
+            if (!compact) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).padding(start = 4.dp, end = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        tools()
+                    }
+                    if (trailingTools != null) {
+                        Box(Modifier.padding(end = 2.dp), contentAlignment = Alignment.Center) {
+                            trailingTools()
+                        }
+                    }
+                    sendButton()
                 }
             }
-            .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) },
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = foreground),
-        cursorBrush = SolidColor(Color(0xFF168CFF)),
-        singleLine = !multiline,
-        maxLines = if (multiline) 4 else 1,
+        }
+    }
+}
+
+@Composable
+private fun ComposerField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    composerFocus: ComposerFocus,
+    foreground: Color,
+    accent: Color,
+    onFocusChange: (Boolean) -> Unit,
+    onSend: () -> Unit,
+) {
+    // Preserve IME composition and selection on local edits. Recall, queue edits and send can
+    // replace the host draft independently, in which case the cursor belongs at the new end.
+    var local by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val editable = if (local.text == value) local else TextFieldValue(value, TextRange(value.length))
+    if (editable != local) SideEffect { local = editable }
+    val style = if (LocalNativeMaterialSurfaceActive.current) {
+        CouiMessageInputBarDefaults.textStyle().merge(MaterialTheme.typography.bodyLarge)
+    } else MaterialTheme.typography.bodyLarge
+    BasicTextField(
+        value = editable,
+        onValueChange = { next ->
+            local = next
+            if (next.text != value) onValueChange(next.text)
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp, max = 112.dp)
+            .then(composerFocus.fieldModifier())
+            .onFocusChanged { onFocusChange(it.isFocused) },
+        textStyle = style.copy(color = foreground),
+        cursorBrush = SolidColor(accent),
+        maxLines = 4,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { onSend() }),
         decorationBox = { inner ->
-            if (editableValue.text.isBlank()) {
-                AutoFitSingleLineText(
-                    text = "问问今天的安排…",
-                    color = foreground.copy(alpha = 0.5f),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(placeholder, color = foreground.copy(alpha = 0.58f), style = style,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                inner()
             }
-            inner()
         }
     )
 }
 
 @Composable
-internal fun AgentInputLiquidCapsule(
+private fun ComposerSurface(
+    modifier: Modifier,
     backdrop: Backdrop?,
     foreground: Color,
     config: ScheduleConfigEntity,
-    modifier: Modifier,
-    expanded: Boolean,
-    shape: Shape,
-    tokens: GlassTokens,
-    baseSurfaceColorOverride: Color,
-    interactionEnabledAt: (size: Size, offset: Offset) -> Boolean,
-    surfaceVisibility: () -> Float = { 1f },
-    sharedInteractiveHighlight: InteractiveHighlight? = null,
-    heightOverride: Dp? = null,
-    wrapContentHeight: Boolean = false,
-    content: @Composable () -> Unit
+    focused: Boolean,
+    compact: Boolean,
+    surfaceVisibility: () -> Float,
+    sharedHighlight: InteractiveHighlight?,
+    content: @Composable () -> Unit,
 ) {
-    val dockHeight = heightOverride ?: if (expanded) 94.dp else 56.dp
-    val density = LocalDensity.current
-    var measuredHeight by remember { mutableStateOf(dockHeight) }
-    val heightModifier = if (wrapContentHeight) Modifier.heightIn(min = dockHeight).onSizeChanged {
-        measuredHeight = with(density) { it.height.toDp() }
-    } else Modifier.height(dockHeight)
-    val nativeSurface = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer.current
-    if (nativeSurface?.invoke(com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest(
-        modifier = modifier.then(heightModifier), shape = shape, dark = foreground.luminance() > 0.5f,
-        surfaceAlpha = surfaceVisibility, elasticTouchFeedback = true,
-        backdrop = backdrop, acceptsGesture = interactionEnabledAt
-    )) { Box(if (wrapContentHeight) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) { content() } } == true) return
+    val dark = foreground.luminance() > 0.5f
+    val shape = RoundedRectangle(if (compact) 28.dp else 24.dp, style = RoundedCornerStyle.Continuous)
+    val native = LocalNativeMaterialSurfaceRenderer.current
+    if (native?.invoke(NativeMaterialSurfaceRequest(
+            modifier = modifier, shape = shape, dark = dark,
+            role = NativeMaterialSurfaceRole.MessageInput, surfaceAlpha = surfaceVisibility,
+            backdrop = backdrop,
+        ), content) == true) return
 
-    val interactionScope = rememberCoroutineScope()
-    val currentInteractionEnabledAt = rememberUpdatedState(interactionEnabledAt)
-    val interactiveHighlight = remember(interactionScope, sharedInteractiveHighlight) {
-        sharedInteractiveHighlight ?: InteractiveHighlight(
-            animationScope = interactionScope,
-            radius = { size -> size.minDimension * 1.5f },
-            acceptsGesture = { size, offset -> currentInteractionEnabledAt.value(size, offset) }
-        )
-    }
-    val pressExpansion = 1.5.dp
-    val surfaceBase = if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance)
-        com.xiaomanjun.sleepdownschedule.glass.flatControlColor(foreground.luminance() > 0.5f)
-        else baseSurfaceColorOverride
-
-    Box(
-        modifier = modifier
-            .then(heightModifier)
-            .graphicsLayer { clip = false }
-    ) {
+    val scope = rememberCoroutineScope()
+    val highlight = sharedHighlight ?: remember(scope) { InteractiveHighlight(scope) }
+    Box(modifier) {
+        val surface = Modifier.graphicsLayer { alpha = surfaceVisibility() }
         if (backdrop != null) {
-            // The glass consumer stays a stable background sibling so the editable caret can
-            // blink without invalidating or rebuilding this backdrop layer.
-            LiquidButton(
-                onClick = {},
-                backdrop = backdrop,
-                modifier = Modifier.matchParentSize().graphicsLayer { alpha = surfaceVisibility() },
-                height = if (wrapContentHeight) measuredHeight else dockHeight,
-                contentPadding = PaddingValues(0.dp),
-                blurRadius = 16.dp,
-                lensHeight = 18.dp,
-                lensAmount = 28.dp,
-                chromaticAberration = false,
-                surfaceColor = surfaceBase.copy(alpha = tokens.surfaceAlpha),
-                flatOpacity = 0.90f,
-                shadowEnabled = false,
-                highlightEnabled = true,
-                isInteractive = true,
-                highlightRadiusMultiplier = 1.5f,
-                shape = shape,
-                clipToBounds = false,
-                clickTargetEnabled = false,
-                pressExpansion = pressExpansion,
-                sharedInteractiveHighlight = interactiveHighlight,
-                interactionEnabledAt = interactionEnabledAt
-            ) {}
+            LiquidInputSurface(backdrop, highlight, dark, modifier = surface, shape = shape, focused = focused)
         } else {
             GlassSurface(
-                backdrop = null,
-                config = config,
-                modifier = Modifier.matchParentSize().graphicsLayer { alpha = surfaceVisibility() },
-                shape = shape,
-                tokens = tokens,
-                baseSurfaceColorOverride = surfaceBase
+                backdrop = null, config = config, shape = shape,
+                modifier = Modifier.matchParentSize().then(surface),
+                tokens = GlassTokens.dialog().copy(surfaceAlpha = 0.88f, shadowAlpha = 0.06f),
+                baseSurfaceColorOverride = if (dark) Color(0xFF28282A) else Color.White
             ) {}
         }
-        Box(
-            modifier = Modifier
-                .then(if (wrapContentHeight) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
-                .liquidButtonVisualTransform(
-                    interactiveHighlight = interactiveHighlight,
-                    pressExpansion = pressExpansion
-                )
-                .then(interactiveHighlight.gestureModifier)
-        ) {
+        Box(Modifier.liquidInputForeground(highlight, dark = dark, shape = shape)) {
             content()
         }
     }
 }
 
-
 @Composable
-internal fun AgentCapsuleSendButton(
-    sending: Boolean,
+private fun ComposerSendButton(
+    showStop: Boolean,
     enabled: Boolean,
-    onClick: () -> Unit
+    foreground: Color,
+    accent: Color,
+    onClick: () -> Unit,
 ) {
-    Box(
-        Modifier.size(48.dp).clip(CircleShape)
-            .semantics { contentDescription = if (sending) "停止回复" else "发送" }
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = if (sending) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
-            contentDescription = null,
-            tint = if (enabled) Color(0xFFF0F0F0) else Color(0xFF777777),
-            modifier = Modifier.size(24.dp)
-        )
+    val fill = if (enabled) accent else foreground.copy(alpha = 0.10f)
+    val ink = when {
+        !enabled -> foreground.copy(alpha = 0.42f)
+        accent.luminance() > 0.38f -> Color.Black
+        else -> Color.White
     }
-}
-
-@Composable
-internal fun AgentSendLiquidButton(
-    backdrop: Backdrop?,
-    sending: Boolean,
-    onClick: () -> Unit
-) {
-    if (backdrop != null) {
-        LiquidButton(
-            onClick = onClick,
-            backdrop = backdrop,
-            modifier = Modifier.size(40.dp),
-            height = 40.dp,
-            contentPadding = PaddingValues(0.dp),
-            blurRadius = 5.dp,
-            lensHeight = 14.dp,
-            lensAmount = 20.dp,
-            chromaticAberration = false,
-            tint = controlAccentColor(Color(0xFF0A84FF)),
-            surfaceColor = controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.82f),
-            shadowEnabled = true
-        ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(if (sending) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.90f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(if (sending) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(38.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(if (showStop) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                contentDescription = stringResource(if (showStop) R.string.home_stop else R.string.home_send),
+                tint = ink, modifier = Modifier.size(23.dp))
         }
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredMorphState
@@ -18,12 +17,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlay
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.rememberHomeAnchoredMorphState
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
 import kotlinx.coroutines.flow.first
-
-/** Follow-through state for the three-dot button after a morph surface hands off on close. */
-internal data class SourceButtonFollowThrough(
-    val startCenter: Offset,
-    val startScale: Float
-)
 
 @Composable
 internal fun rememberHomeMenuState(): HomeMenuState {
@@ -39,7 +32,6 @@ internal class HomeMenuState(val motion: HomeAnchoredMorphState) {
     var destinationOwnsButtonReturn by mutableStateOf(false)
     var addButtonBounds by mutableStateOf<Rect?>(null)
     var personalizeButtonBounds by mutableStateOf<Rect?>(null)
-    var followThrough by mutableStateOf<SourceButtonFollowThrough?>(null)
     var pending by mutableStateOf<HomeAnchoredOverlayKind?>(null)
     private var pendingScale by mutableFloatStateOf(1f)
 
@@ -77,15 +69,6 @@ internal class HomeMenuState(val motion: HomeAnchoredMorphState) {
         launched = false
         destinationOwnsButtonReturn = false
         sourceHidden = false
-    }
-
-    fun follow(rect: Rect) {
-        if (followThrough != null) return
-        val rest = addButtonBounds ?: return
-        followThrough = SourceButtonFollowThrough(
-            startCenter = rect.center,
-            startScale = (rect.width / rest.width.coerceAtLeast(1f)).coerceIn(0.30f, 1.05f)
-        )
     }
 
     @Composable

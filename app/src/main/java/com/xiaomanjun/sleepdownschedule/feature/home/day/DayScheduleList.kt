@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.day
 
+import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -83,11 +85,12 @@ internal fun LazyListScope.dayScheduleItems(
         DayDateSectionHeader(secondaryBadge, backdrop, config)
     }
     if (section.remaining.isEmpty()) item(key = "$prefix-empty-$date") {
-        val message = when {
-            secondary -> if (day.courses.isEmpty()) "第二天没有课程" else "当天的课程已结束"
-            !isToday -> "这一天没有课程"
-            day.courses.isEmpty() -> "今天没有课程"
-            else -> "今天的课程已结束"
+                val strings = LocalContext.current.resources
+            val message = when {
+            secondary -> if (day.courses.isEmpty()) strings.getString(R.string.home_next_empty) else strings.getString(R.string.home_next_done)
+            !isToday -> strings.getString(R.string.home_no_classes)
+            day.courses.isEmpty() -> strings.getString(R.string.home_empty)
+            else -> strings.getString(R.string.home_finished)
         }
         DayEmptyCoursePill(message, backdrop, config, textColor)
     }
@@ -97,10 +100,6 @@ internal fun LazyListScope.dayScheduleItems(
             DayPartHeader(part, courses, day.periods, headerColor)
         }
         items(courses, key = { "$prefix-$date-${it.id}" }) { course ->
-            val simultaneousCount = remember(course, section.remaining) {
-                val periods = course.periods.toSet()
-                section.remaining.count { other -> other.id == course.id || other.periods.any(periods::contains) }
-            }
             CompositionLocalProvider(LocalCourseTextMotionFrozen provides rememberUpdatedState(scrolling())) {
                 DayTimelineCourse(
                     course = course,
@@ -110,7 +109,6 @@ internal fun LazyListScope.dayScheduleItems(
                     backdrop = backdrop,
                     config = config,
                     onCourseClick = onCourseClick,
-                    simultaneousCount = simultaneousCount,
                     tabletFontScale = tabletFontScale,
                     readOnly = day.readOnly,
                     occurrenceDate = date,
@@ -121,12 +119,12 @@ internal fun LazyListScope.dayScheduleItems(
     }
 }
 
-private fun dayPartLabel(part: PeriodDayPart?): String = when (part) {
-    PeriodDayPart.MORNING -> "上午"
-    PeriodDayPart.NOON -> "中午"
-    PeriodDayPart.AFTERNOON -> "下午"
-    PeriodDayPart.EVENING -> "晚上"
-    null -> "其他时间"
+private fun dayPartLabel(part: PeriodDayPart?, strings: android.content.res.Resources): String = when (part) {
+    PeriodDayPart.MORNING -> strings.getString(R.string.home_morning)
+    PeriodDayPart.NOON -> strings.getString(R.string.home_noon)
+    PeriodDayPart.AFTERNOON -> strings.getString(R.string.home_afternoon)
+    PeriodDayPart.EVENING -> strings.getString(R.string.home_evening)
+    null -> strings.getString(R.string.home_other)
 }
 
 @Composable
@@ -220,7 +218,7 @@ private fun DayPartHeader(
     }
     SleepDownTimeSectionDivider(modifier = Modifier.homeSwitchGroup().homeCountdownShockwave(0.75f), textColor = textColor, label = {
         HomeReadableText(
-            text = dayPartLabel(part),
+            text = dayPartLabel(part, LocalContext.current.resources),
             style = MaterialTheme.typography.titleSmall,
             color = textColor,
             fontWeight = FontWeight.SemiBold

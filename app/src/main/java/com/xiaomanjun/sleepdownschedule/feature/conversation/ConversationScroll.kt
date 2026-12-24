@@ -1,6 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.conversation
 
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -43,5 +47,12 @@ internal fun Modifier.followConversationBottom(list: LazyListState, startAtEnd: 
             }
         }
     }
-    return nestedScroll(input)
+    // A tap can expand an earlier tool group without generating any scroll deltas.
+    // Leave the disclosure under the finger until the reader returns to the bottom.
+    return nestedScroll(input).pointerInput(list) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            following = false
+        }
+    }
 }

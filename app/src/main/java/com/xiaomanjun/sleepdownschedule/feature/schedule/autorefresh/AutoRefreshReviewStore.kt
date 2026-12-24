@@ -27,7 +27,8 @@ internal data class PendingScheduleRefresh(
     val after: List<RefreshCourse>,
     val beforeTerm: RefreshTerm,
     val afterTerm: RefreshTerm,
-    val timingKey: String
+    val timingKey: String,
+    val manuallyOpened: Boolean = false
 ) {
     val differences get(): List<RefreshDifference> {
         // Legacy rows may not yet carry a clock snapshot. Compare their actual current clock,
@@ -47,17 +48,20 @@ internal data class PendingScheduleRefresh(
     fun rebase(state: AppState) = copy(id = UUID.randomUUID().toString(),
         before = state.courses.map(RefreshCourse::from), beforeTerm = RefreshTerm.from(state.config),
         beforeOriginalTimes = comparisonClocks(state),
-        timingKey = refreshTimingKey(state.config, state.periods))
+        timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog))
 
     companion object {
         fun create(profile: AutoRefreshScheduleProfile, state: AppState,
-            courses: List<CourseEntity>, config: ScheduleConfigEntity) = PendingScheduleRefresh(
+            courses: List<CourseEntity>, config: ScheduleConfigEntity,
+            manuallyOpened: Boolean = false) = PendingScheduleRefresh(
             scheduleId = profile.scheduleId, schoolId = profile.schoolId, adapterId = profile.adapterId,
             bindingId = profile.bindingId,
             schoolName = profile.schoolName, before = state.courses.map(RefreshCourse::from),
             beforeOriginalTimes = comparisonClocks(state),
             after = courses.map(RefreshCourse::from), beforeTerm = RefreshTerm.from(state.config),
-            afterTerm = RefreshTerm.from(config), timingKey = refreshTimingKey(state.config, state.periods))
+            afterTerm = RefreshTerm.from(config),
+            timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog),
+            manuallyOpened = manuallyOpened)
 
         private fun comparisonClocks(state: AppState) = state.courses.associate { course ->
             course.id to captureOriginalPeriodTimes(course, state.periods).originalPeriodTimes
@@ -70,7 +74,10 @@ internal enum class RefreshReviewDecision { Keep, Replace, Clear }
 internal fun decideRefreshReview(
     previous: PendingScheduleRefresh?, incoming: PendingScheduleRefresh, manual: Boolean, reviewed: Boolean
 ): RefreshReviewDecision = when {
-    incoming.count == 0 || (!manual && reviewed) -> RefreshReviewDecision.Clear
+    incoming.count == 0 -> RefreshReviewDecision.Clear
+    !manual && reviewed && previous?.manuallyOpened == true && previous.remoteKey == incoming.remoteKey ->
+        RefreshReviewDecision.Keep
+    !manual && reviewed -> RefreshReviewDecision.Clear
     previous?.remoteKey == incoming.remoteKey && previous.before == incoming.before &&
         previous.beforeTerm == incoming.beforeTerm && previous.timingKey == incoming.timingKey -> RefreshReviewDecision.Keep
     else -> RefreshReviewDecision.Replace

@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -114,12 +115,13 @@ fun WidgetCustomizationScreen(
     onEditorVisibilityChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val strings = context.resources
     var showManualWidgetHelp by remember { mutableStateOf(false) }
     if (showManualWidgetHelp) {
         LiquidAlertDialog(
-            title = "手动添加方法",
-            message = "返回桌面并长按空白处，进入「小组件」或「添加小部件」，在「安卓小部件」中找到 SleepDown，选择「今日课程 2×2」等组件即可添加。不同桌面版本的入口名称可能略有差异。",
-            actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary, onClick = { showManualWidgetHelp = false })), config = state.config,
+            title = stringResource(R.string.widget_manual_add_title),
+            message = stringResource(R.string.widget_manual_add_message),
+            actions = listOf(LiquidAlertAction(stringResource(R.string.widget_got_it), LiquidAlertActionStyle.Primary, onClick = { showManualWidgetHelp = false })), config = state.config,
             onDismissRequest = { showManualWidgetHelp = false }
         )
     }
@@ -218,10 +220,8 @@ fun WidgetCustomizationScreen(
     val current = widgetAppearanceForType(appearances, selectedType, currentId)
     val darkPage = appUsesDarkTheme(state.config)
     val hasWallpaper = current.enabled && current.wallpaperUri != null
-    val hasBackgroundImage = appearances.any { it.variant == selectedType.key && it.wallpaperUri != null }
-    val backgroundEnabled = current.enabled || appearances.any {
-        it.variant == selectedType.key && it.enabled && it.wallpaperUri != null
-    }
+    val hasBackgroundImage = current.wallpaperUri != null
+    val backgroundEnabled = current.enabled && hasBackgroundImage
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { lightOrigin = it.positionInWindow() }) {
         lightRenderer?.invoke(NativeCardLightRequest(
@@ -277,8 +277,9 @@ fun WidgetCustomizationScreen(
                     ) {
                     LiquidMenuButton(
                         backdrop = backdrop,
-                        label = "添加到桌面",
-                        onClick = {
+                        label = stringResource(R.string.widget_add_to_home),
+                    onClick = {
+                        if (pagerState.isScrollInProgress || pagerState.currentPage != selectedPage) return@LiquidMenuButton
                             if (requiresManualWidgetPin(android.os.Build.BRAND, android.os.Build.MANUFACTURER)) {
                                 showManualWidgetHelp = true
                             } else {
@@ -288,7 +289,7 @@ fun WidgetCustomizationScreen(
                                     requestWidgetPin(context, widgetProviderComponent(context, selectedType), extras)
                                 } catch (error: Exception) {
                                     android.util.Log.e("WidgetPreview", "Unable to prepare pin preview for ${selectedType.key}", error)
-                                    Toast.makeText(context, "小组件预览生成失败，请稍后重试", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, strings.getString(R.string.widget_preview_generate_failed), Toast.LENGTH_LONG).show()
                                 }
                             }
                         },
@@ -298,8 +299,9 @@ fun WidgetCustomizationScreen(
                     )
                     LiquidMenuButton(
                         backdrop = backdrop,
-                        label = "自定义背景",
-                        onClick = {
+                        label = stringResource(R.string.widget_custom_background),
+                    onClick = {
+                        if (pagerState.isScrollInProgress || pagerState.currentPage != selectedPage) return@LiquidMenuButton
                             editorSourceHandedOff = false
                             editRequest = WidgetEditRequest(
                                 current,
@@ -322,12 +324,12 @@ fun WidgetCustomizationScreen(
             }
             item {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                GlassPreferenceSection("当前组件") {
+                GlassPreferenceSection(stringResource(R.string.widget_current_section)) {
                 key(selectedType.key) {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsToggleRow(
-                        title = "使用自定义背景",
-                        subtitle = if (!hasBackgroundImage) "请先选择一张背景图片" else "同步控制桌面同类小组件；关闭后保留各自图片与取景",
+                        title = stringResource(R.string.widget_use_custom_bg),
+                        subtitle = if (!hasBackgroundImage) stringResource(R.string.widget_use_custom_bg_empty) else stringResource(R.string.widget_use_custom_bg_desc),
                         checked = backgroundEnabled,
                         backdrop = backdrop,
                         enabled = hasBackgroundImage,
@@ -343,7 +345,7 @@ fun WidgetCustomizationScreen(
                     )
                     SettingsDivider()
                     WidgetSliderRow(
-                        title = "壁纸模糊度",
+                        title = stringResource(R.string.widget_wallpaper_blur),
                         valueText = "${(current.blurDp * 10f).toInt()}%",
                         value = current.blurDp / 10f,
                         range = 0f..1f,
@@ -360,7 +362,7 @@ fun WidgetCustomizationScreen(
                         }
                     )
                     WidgetSliderRow(
-                        title = "壁纸亮度",
+                        title = stringResource(R.string.widget_wallpaper_brightness),
                         valueText = "${(current.brightness * 100).toInt()}%",
                         value = current.brightness,
                         range = 0.35f..1f,
@@ -378,9 +380,9 @@ fun WidgetCustomizationScreen(
                     )
                     SettingsDivider()
                     SettingsActionRow(
-                        title = "恢复默认",
-                        subtitle = "清除当前组件类型的背景",
-                        buttonText = "恢复",
+                        title = stringResource(R.string.widget_reset_default),
+                        subtitle = stringResource(R.string.widget_reset_default_desc),
+                        buttonText = stringResource(R.string.widget_reset_button),
                         iconRes = R.drawable.ic_refresh,
                         backdrop = backdrop,
                         onClick = {
@@ -403,7 +405,6 @@ fun WidgetCustomizationScreen(
             WidgetWallpaperEditor(
                 request = request,
                 state = state,
-                config = state.config,
                 backdrop = backdrop,
                 onSourceHandoff = { editorSourceHandedOff = true },
                 onCancel = {
@@ -437,7 +438,7 @@ fun WidgetCustomizationScreen(
                             } else pickedUri
                         }
                         val source = savedUri ?: run {
-                            Toast.makeText(context, "图片处理失败，请重新选择", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, strings.getString(R.string.widget_image_process_failed), Toast.LENGTH_SHORT).show()
                             editorSourceHandedOff = false
                             editRequest = null
                             return@launch
@@ -540,10 +541,18 @@ private fun WidgetPreviewCarousel(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(type.displayName, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(widgetVariantTitleRes(type)), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
+}
+
+private fun widgetVariantTitleRes(type: WidgetAppearanceVariant): Int = when (type) {
+    WidgetAppearanceVariant.COURSES_LARGE -> R.string.widget_today_courses_name
+    WidgetAppearanceVariant.COURSES_SQUARE -> R.string.widget_variant_courses_square
+    WidgetAppearanceVariant.TODAY_TOMORROW -> R.string.widget_today_tomorrow_name
+    WidgetAppearanceVariant.WEEK_SCHEDULE -> R.string.widget_week_schedule_name
+    WidgetAppearanceVariant.TODAY_ASSISTANT -> R.string.widget_today_assistant_name
 }
 
 @Composable
@@ -579,6 +588,7 @@ private fun WidgetSliderRow(
                     valueRange = range,
                     visibilityThreshold = 0.005f,
                     backdrop = backdrop,
+                    accentTint = com.xiaomanjun.sleepdownschedule.core.ui.material.personalizedAccentColorOrNull(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (!enabled) {

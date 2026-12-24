@@ -5,7 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -25,7 +25,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 
 /** Commits only adjustments; the calling detailed-settings page retains its other drafts. */
-class ScheduleAdjustmentsActivity : ComponentActivity() {
+class ScheduleAdjustmentsActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ActivityTransitionCoordinator.prepareDestinationBeforeOnCreate(this)
         super.onCreate(savedInstanceState)

@@ -46,7 +46,8 @@ fun SettingsTextFieldRow(
     val isTimePicker = keyboardType == KeyboardType.Text && value.matches(Regex("\\d{1,2}:\\d{2}"))
     val isDatePicker = keyboardType == KeyboardType.Text && (
             value.matches(Regex("\\d{4}[./-]\\d{1,2}[./-]\\d{1,2}")) ||
-                    title.contains("日期")
+                    title.contains("日期") ||
+                    title.contains("date", ignoreCase = true)
             )
     // 数字列不占用长文本输入宽度，避免二级页标题在窄窗口和大字体下换行。
     val fieldWidth = if (keyboardType == KeyboardType.Number) 64.dp else 170.dp

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -287,6 +289,7 @@ internal fun WeekScheduleHeaderBar(
     headerBackdrop: Backdrop?,
     onSwipeWeek: (Int) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val weekHeaderOuterHorizontalPadding = 4.dp
     val weekHeaderLeadingSlotWidth =
         (rowHeaderWidth - weekHeaderOuterHorizontalPadding).coerceAtLeast(0.dp)
@@ -332,7 +335,7 @@ internal fun WeekScheduleHeaderBar(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "节次",
+                        text = strings.getString(R.string.course_periods),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = textColor,

@@ -1,7 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import com.xiaomanjun.sleepdownschedule.core.locale.rememberLanguageSelection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +44,7 @@ fun GeneralSettingsScreen(
     onExitCommitFinished: (Boolean) -> Unit = {},
     onCommitAndExit: ((GeneralSettingsSlice, (Boolean) -> Unit) -> Unit)? = null
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val topPadding = detailContentTopPadding()
     val effects = LocalVisualEffects.current
@@ -92,8 +95,22 @@ fun GeneralSettingsScreen(
         contentTopPadding = topPadding,
         contentBottomPadding = detailContentBottomPadding()
     ) {
+        item(key = "general-language") {
+            val language = rememberLanguageSelection()
+            SettingsGroup(backdrop = backdrop, config = visualConfig, modifier = Modifier.fillMaxWidth()) {
+                SleepDownLiquidDropdownPreference(
+                    title = strings.getString(R.string.language_title),
+                    summary = strings.getString(R.string.language_hint),
+                    items = language.labels,
+                    selectedIndex = language.selected.ordinal,
+                    backdrop = backdrop,
+                    config = visualConfig,
+                    onSelectedIndexChange = language::select
+                )
+            }
+        }
         item(key = "general-appearance") {
-            GlassPreferenceSection("外观") {
+            GlassPreferenceSection(strings.getString(R.string.settings_appearance)) {
                 SettingsGroup(backdrop = backdrop, config = visualConfig, modifier = Modifier.fillMaxWidth()) {
                     val effectiveDarkMode = appUsesDarkTheme(draft.toThemeSlice())
                     SettingsThemeModeOptions(
@@ -103,7 +120,7 @@ fun GeneralSettingsScreen(
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = "跟随系统",
+                        title = strings.getString(R.string.settings_system),
                         subtitle = "",
                         checked = draft.followSystemDarkMode,
                         backdrop = backdrop,
@@ -113,17 +130,17 @@ fun GeneralSettingsScreen(
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = "个性化取色",
-                        subtitle = "从壁纸提取控件颜色，关闭后使用默认蓝色",
+                        title = strings.getString(R.string.settings_accent),
+                        subtitle = strings.getString(R.string.settings_accent_hint),
                         checked = LocalPersonalizedAccentEnabled.current,
                         backdrop = backdrop,
                         onCheckedChange = visualPreferences::setPersonalizedAccentEnabled
                     )
                     SettingsDivider()
                     SleepDownLiquidDropdownPreference(
-                        title = "视觉风格",
-                        summary = if (effects.usesGlowMaterials) "凝光质感与轮廓光效" else "液态玻璃折射与模糊效果",
-                        items = listOf(VisualEffectMode.LiquidGlass.label, VisualEffectMode.Glow.label),
+                        title = strings.getString(R.string.settings_visual),
+                        summary = if (effects.usesGlowMaterials) strings.getString(R.string.settings_glow_hint) else strings.getString(R.string.settings_glass_hint),
+                        items = listOf(strings.getString(VisualEffectMode.LiquidGlass.labelRes), strings.getString(VisualEffectMode.Glow.labelRes)),
                         selectedIndex = if (effects.selectedMode == VisualEffectMode.Glow) 1 else 0,
                         backdrop = backdrop,
                         config = visualConfig,
@@ -135,13 +152,13 @@ fun GeneralSettingsScreen(
                     if (!effects.usesGlowMaterials) {
                     SettingsDivider()
                     SleepDownLiquidDropdownPreference(
-                        title = "视效档位",
+                        title = strings.getString(R.string.settings_quality),
                         summary = when (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.level) {
-                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.QUALITY -> "完整呈现玻璃模糊与光影效果"
-                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.PERFORMANCE -> "保留基础模糊效果，兼顾流畅度与功耗"
-                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.SUPER_PERFORMANCE -> "关闭动态模糊与光影，优先保证流畅"
+                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.QUALITY -> strings.getString(R.string.settings_full)
+                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.PERFORMANCE -> strings.getString(R.string.settings_balanced)
+                            com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.SUPER_PERFORMANCE -> strings.getString(R.string.settings_fast)
                         },
-                        items = listOf("质感优先", "均衡", "流畅优先"),
+                        items = listOf(strings.getString(R.string.settings_high), strings.getString(R.string.settings_medium), strings.getString(R.string.settings_low)),
                         selectedIndex = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.level.ordinal,
                         backdrop = backdrop, config = visualConfig,
                         onSelectedIndexChange = {
@@ -155,15 +172,15 @@ fun GeneralSettingsScreen(
                         !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance) {
                         SettingsDivider()
                         SettingsNavigationRow(
-                            title = "液态玻璃调节",
-                            subtitle = "调整通透度与模糊度",
+                            title = strings.getString(R.string.settings_liquid_glass),
+                            subtitle = strings.getString(R.string.settings_blur),
                             onClick = onOpenLiquidGlass
                         )
                     } else if (effects.usesGlowMaterials) {
                         SettingsDivider()
                         SettingsNavigationRow(
-                            title = "质感视效",
-                            subtitle = "视觉模糊与流光轮廓",
+                            title = strings.getString(R.string.settings_glow_materials),
+                            subtitle = strings.getString(R.string.settings_glow_detail),
                             onClick = onOpenGlowMaterials
                         )
                     }
@@ -191,7 +208,7 @@ fun GeneralSettingsScreen(
             }
         }
         item(key = "general-navigation-layout") {
-            GlassPreferenceSection("导航与布局") {
+            GlassPreferenceSection(strings.getString(R.string.settings_navigation)) {
                 SettingsGroup(backdrop = backdrop, config = visualConfig, modifier = Modifier.fillMaxWidth()) {
                     SettingsHomeStartModeRow(
                         selected = draft.defaultHomeMode,
@@ -226,11 +243,11 @@ fun GeneralSettingsScreen(
             }
         }
         item(key = "general-system-behavior") {
-            GlassPreferenceSection("系统行为") {
+            GlassPreferenceSection(strings.getString(R.string.settings_system_behavior)) {
                 SettingsGroup(backdrop = backdrop, config = visualConfig, modifier = Modifier.fillMaxWidth()) {
                     SettingsToggleRow(
-                        title = "隐藏后台卡片",
-                        subtitle = "切换至后台时，不在最近任务中显示卡片",
+                        title = strings.getString(R.string.settings_recents),
+                        subtitle = strings.getString(R.string.settings_recents_hint),
                         checked = draft.hideFromRecents,
                         backdrop = backdrop,
                         onCheckedChange = { applyChange(draft.copy(hideFromRecents = it)) }

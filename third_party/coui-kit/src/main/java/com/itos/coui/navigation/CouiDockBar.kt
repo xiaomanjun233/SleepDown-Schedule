@@ -23,7 +23,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -51,6 +50,7 @@ import com.itos.coui.effect.CouiFloatingSurface
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiFabFeedback
+import com.itos.coui.effect.drawCouiFloatingSpotlight
 import com.itos.coui.effect.couiFloatingPair
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.floatingactionbutton.CouiFabDefaults
@@ -151,6 +151,7 @@ fun CouiDockBar(
     showPlusSurface: () -> Boolean = { true },
     onSelection: (Int) -> Unit,
     plusInputModifier: Modifier = Modifier,
+    onPlusPositioned: ((Rect, (Rect) -> CouiFloatingSurface) -> Unit)? = null,
     onAttachmentSettled: ((Boolean) -> Unit)? = null,
     onPlusClick: (Rect) -> Unit,
 ) {
@@ -229,16 +230,37 @@ fun CouiDockBar(
         scaleY = menuMotion.scaleY.value + menuPress.scale.value - 1f,
     )
 
-    fun plusSurface() = CouiFloatingSurface(
-        bounds = Rect(
-            Offset(plusX() + plusMotion.translationX.value, plusMotion.translationY.value),
-            Size(plusSizePx, heightPx),
-        ),
-        scaleX = (plusMotion.scaleX.value + plusPress.scale.value - 1f) * plusScale.value.coerceAtLeast(0f),
-        scaleY = (plusMotion.scaleY.value + plusPress.scale.value - 1f) * plusScale.value.coerceAtLeast(0f),
-        cornerWeight = 2f,
-        alpha = alpha(),
-        visible = alpha() > 0.001f,
+    // The layout slot stays fixed. Other surfaces can read the same transform at draw time.
+    val plusSurface = remember(plusMotion, plusPress, plusScale) {
+        { slot: Rect ->
+            val reveal = plusScale.value.coerceAtLeast(0f)
+            CouiFloatingSurface(
+                bounds = slot.translate(Offset(plusMotion.translationX.value, plusMotion.translationY.value)),
+                scaleX = (plusMotion.scaleX.value + plusPress.scale.value - 1f) * reveal,
+                scaleY = (plusMotion.scaleY.value + plusPress.scale.value - 1f) * reveal,
+                cornerWeight = 2f,
+            )
+        }
+    }
+
+    fun currentPlusSurface(): CouiFloatingSurface {
+        val opacity = alpha()
+        val plus = plusSurface(Rect(Offset(plusX(), 0f), Size(plusSizePx, heightPx)))
+        return plus.copy(alpha = opacity, visible = opacity > 0.001f)
+    }
+    val (menuLightInput, menuDrawLight) = rememberCouiSpotlight(
+        interactive = true,
+        preset = SpotlightPreset.OpaqueSmall2,
+        dark = style.dark,
+        intensity = style.followLightIntensity(),
+        color = style.spotLightColor,
+    )
+    val (plusLightInput, plusDrawLight) = rememberCouiSpotlight(
+        interactive = plusEnabled,
+        preset = SpotlightPreset.OpaqueSmall1,
+        dark = plusStyle.dark,
+        intensity = plusStyle.followLightIntensity(),
+        color = plusStyle.spotLightColor,
     )
 
     Box(
@@ -255,7 +277,14 @@ fun CouiDockBar(
                 shapes = shapes,
                 contentLayers = contentLayers,
                 contourGlowEnabled = contour,
-            ) { listOf(menuSurface(), plusSurface()) },
+                beforeContentWithSurface = { index, surface, clip ->
+                    drawCouiFloatingSpotlight(
+                        surface, clip, if (index == 0) menuDrawLight else plusDrawLight,
+                    )
+                },
+            ) {
+                listOf(menuSurface(), currentPlusSurface())
+            },
     ) {
         Box(Modifier.size(menuWidth, CouiDockDefaults.barHeight)) {
             CouiDockMenuContent(
@@ -267,12 +296,16 @@ fun CouiDockBar(
                 onSelection = onSelection,
                 motion = menuMotion,
                 press = menuPress,
+                lightInput = menuLightInput,
             )
         }
         Box(
             Modifier.offset { IntOffset(plusX().roundToInt(), 0) }.size(CouiDockDefaults.plusSize)
                 .graphicsLayer { this.alpha = alpha() }
-                .onGloballyPositioned { plusBounds = it.boundsInRoot() }
+                .onGloballyPositioned {
+                    plusBounds = it.boundsInRoot()
+                    if (plusVisible) onPlusPositioned?.invoke(plusBounds, plusSurface)
+                }
                 .then(plusInputModifier),
         ) {
             CouiDockPlusContent(
@@ -283,13 +316,14 @@ fun CouiDockBar(
                 scale = { plusScale.value },
                 motion = plusMotion,
                 press = plusPress,
+                lightInput = plusLightInput,
                 onOpenMenu = { onPlusClick(plusBounds) },
             )
         }
     }
 }
 
-/** 右附件的内容层；表面、位置、可见性由 [CouiDockBar] 统一管理。 */
+/** 右附件的内容层；表面、位置、可见性和跟手光在同一变换节点内绘制。 */
 @Composable
 internal fun CouiDockPlusContent(
     modifier: Modifier,
@@ -299,16 +333,10 @@ internal fun CouiDockPlusContent(
     scale: () -> Float,
     motion: CouiTouchMotion,
     press: CouiPressMotion,
+    lightInput: Modifier,
     onOpenMenu: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val (lightInput, drawLight) = rememberCouiSpotlight(
-        interactive = enabled,
-        preset = SpotlightPreset.OpaqueSmall1,
-        dark = style.dark,
-        intensity = style.followLightIntensity(),
-        color = style.spotLightColor,
-    )
     Box(
         modifier.graphicsLayer {
             translationX = motion.translationX.value
@@ -319,7 +347,7 @@ internal fun CouiDockPlusContent(
         }.couiTouchMotion(motion, enabled, cancelOnConsumedMove = false, consumeDrag = true)
             .couiPressMotion(press, enabled).then(lightInput)
             .drawWithContent { contentLayer.record { this@drawWithContent.drawContent() } }
-            .clip(style.shape).drawBehind { drawLight?.invoke(this) }
+            .clip(style.shape)
             .then(if (enabled) Modifier.couiFabFeedback(style.dark, interactionSource) else Modifier)
             .then(if (enabled) Modifier.clickable(
                 interactionSource = interactionSource,

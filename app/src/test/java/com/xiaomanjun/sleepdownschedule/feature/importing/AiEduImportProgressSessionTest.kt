@@ -63,15 +63,14 @@ class AiEduImportProgressSessionTest {
     fun choosingAnActionConsumesEveryCallback() {
         var confirmCount = 0
         var cancelCount = 0
-        AiEduImportProgressSession.clearActions()
-        AiEduImportProgressSession.setActions(
+        val id = AiEduImportProgressSession.beginConfirmation(AiEduImportProgress(),
             onConfirm = { confirmCount++ },
             onCancel = { cancelCount++ }
         )
 
-        AiEduImportProgressSession.confirm()
-        AiEduImportProgressSession.confirm()
-        AiEduImportProgressSession.cancel()
+        AiEduImportProgressSession.confirmWithPrompt(id)
+        AiEduImportProgressSession.confirmWithPrompt(id)
+        AiEduImportProgressSession.cancel(id)
 
         assertEquals(1, confirmCount)
         assertEquals(0, cancelCount)
@@ -80,8 +79,7 @@ class AiEduImportProgressSessionTest {
     @Test
     fun terminalProgressReleasesCapturedActions() {
         var invoked = 0
-        AiEduImportProgressSession.clearActions()
-        AiEduImportProgressSession.setActions(onConfirm = { invoked++ })
+        val id = AiEduImportProgressSession.beginConfirmation(AiEduImportProgress(), onConfirm = { invoked++ })
 
         AiEduImportProgressSession.update(
             AiEduImportProgress(
@@ -89,7 +87,7 @@ class AiEduImportProgressSessionTest {
                 finished = true
             )
         )
-        AiEduImportProgressSession.confirm()
+        AiEduImportProgressSession.confirmWithPrompt(id)
 
         assertEquals(0, invoked)
     }

@@ -21,6 +21,7 @@ import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.domain.course.WeekConflictGroup
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
@@ -190,8 +191,8 @@ internal object WeekScheduleWidgetRenderer {
         setWidgetHeight(R.id.widget_week_header, metrics.headerHeightDp)
         setWidgetHeight(R.id.widget_week_day_header, metrics.weekdayHeaderHeightDp)
         setWidgetWidth(R.id.widget_week_period_header_spacer, metrics.periodLabelWidthDp)
-        setTextViewText(R.id.widget_week_title, "周视图课程表")
-        setTextViewText(R.id.widget_week_meta, "第${displayWeek}周")
+        setTextViewText(R.id.widget_week_title, context.getString(R.string.widget_week_schedule_title))
+        setTextViewText(R.id.widget_week_meta, context.getString(R.string.widget_week_number, displayWeek))
         setTextColor(R.id.widget_week_title, surface.primary)
         setTextColor(R.id.widget_week_meta, surface.secondary)
         setWidgetTextSize(R.id.widget_week_title, (17.5f * metrics.textScale).coerceAtLeast(12f))
@@ -206,7 +207,7 @@ internal object WeekScheduleWidgetRenderer {
             setViewVisibility(dayContainer, if (visible) View.VISIBLE else View.GONE)
             if (visible) {
                 val date = weekStart.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(state.config, weekday))
-                setTextViewText(dayName, arrayOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[weekday - 1])
+                setTextViewText(dayName, context.resources.weekdayName(weekday))
                 setTextViewText(dayDate, date.dayOfMonth.toString())
                 setWidgetTextSize(dayName, (12.5f * metrics.textScale).coerceAtLeast(9.7f))
                 setWidgetTextSize(dayDate, (10f * metrics.textScale).coerceAtLeast(7.8f))
@@ -312,7 +313,7 @@ internal object WeekScheduleWidgetRenderer {
                     )
                 }
                 val hasConflict = starting.size > 1
-                val detailText = if (hasConflict) "课程冲突" else first.location.orEmpty()
+                val detailText = if (hasConflict) context.getString(R.string.widget_week_conflict) else first.location.orEmpty()
                 val teacherText = if (hasConflict) "" else first.teacher.orEmpty()
                 val textMetrics = weekWidgetCourseTextMetrics(
                     cardWidthDp = cardWidthDp,
@@ -380,8 +381,8 @@ internal object WeekScheduleWidgetRenderer {
         setWidgetHeight(R.id.widget_week_header, metrics.headerHeightDp)
         setWidgetHeight(R.id.widget_week_day_header, metrics.weekdayHeaderHeightDp)
         setWidgetWidth(R.id.widget_week_period_header_spacer, metrics.periodLabelWidthDp)
-        setTextViewText(R.id.widget_week_title, "周视图课程表")
-        setTextViewText(R.id.widget_week_meta, "第${displayWeek}周")
+        setTextViewText(R.id.widget_week_title, context.getString(R.string.widget_week_schedule_title))
+        setTextViewText(R.id.widget_week_meta, context.getString(R.string.widget_week_number, displayWeek))
         setTextColor(R.id.widget_week_title, surface.primary)
         setTextColor(R.id.widget_week_meta, surface.secondary)
         setWidgetTextSize(R.id.widget_week_title, (17.5f * metrics.textScale).coerceAtLeast(12f))
@@ -396,7 +397,7 @@ internal object WeekScheduleWidgetRenderer {
                 val isToday = weekStart.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(state.config, weekday)) == today
                 setTextViewText(
                     dayName,
-                    arrayOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[weekday - 1]
+                    context.resources.weekdayName(weekday)
                 )
                 setWidgetTextSize(dayName, (12.5f * metrics.textScale).coerceAtLeast(9.7f))
                 setTextColor(dayName, if (isToday) Color.WHITE else surface.primary)
@@ -414,7 +415,7 @@ internal object WeekScheduleWidgetRenderer {
             .setHasStableIds(true)
             .setViewTypeCount(1)
         val currentPeriod = weekWidgetCurrentPeriodIndex(state.periods, now)
-        val scrollPeriods = state.periods.take(12)
+        val scrollPeriods = state.periods
         scrollPeriods.forEachIndexed { position, period ->
             val row = RemoteViews(context.packageName, R.layout.widget_week_scroll_row).apply {
                 setWidgetHeight(R.id.widget_week_scroll_row_root, rowHeightDp.roundToInt())
@@ -457,7 +458,10 @@ internal object WeekScheduleWidgetRenderer {
         courseColors: Map<String, Int>,
         currentPeriod: Int?
     ): Bitmap {
-        val renderScale = 1.6f
+        // Scale rows slightly when there are more than 12 periods to keep widget IPC memory bounded.
+        val renderScale = if (state.periods.size > 12) {
+            (1.6f * kotlin.math.sqrt(12f / state.periods.size)).coerceIn(1.1f, 1.6f)
+        } else 1.6f
         val bitmap = Bitmap.createBitmap(
             (rowWidthDp * renderScale).roundToInt().coerceAtLeast(1),
             (rowHeightDp * renderScale).roundToInt().coerceAtLeast(1),

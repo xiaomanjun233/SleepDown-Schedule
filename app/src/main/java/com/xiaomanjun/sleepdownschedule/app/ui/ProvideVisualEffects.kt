@@ -15,6 +15,7 @@ import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialRenderers
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalGlowControlMaterialRenderers
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalGlowMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ProvideControlMaterials
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled
@@ -72,7 +73,10 @@ internal fun ProvideVisualMaterials(
     val activeGlow = glow?.takeIf { glowEnabled }
     val renderers = activeGlow ?: ControlMaterialRenderers.LiquidGlass
     val courseMode = if (activeGlow != null) rememberGlowCourseCardMode() else null
-    CompositionLocalProvider(LocalGlowMaterialSurfaceRenderer provides glow?.surface) {
+    CompositionLocalProvider(
+        LocalGlowMaterialSurfaceRenderer provides glow?.surface,
+        LocalGlowControlMaterialRenderers provides glow,
+    ) {
         ProvideControlMaterials(renderers, courseCardMode = courseMode, content = content)
     }
 }

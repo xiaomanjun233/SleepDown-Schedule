@@ -179,10 +179,38 @@ internal fun mergeReviewedRefresh(
     }
 }
 
-/** Ignore appearance changes, but protect clocks, teaching weeks and adjustments during review. */
-internal fun refreshTimingKey(config: ScheduleConfigEntity, periods: List<PeriodEntity>): String =
-    refreshDigest(listOf(config.totalWeeks, config.termStartDate, config.periodAlignmentMode,
-        config.scheduleAdjustmentsJson, periods.sortedBy { it.periodIndex }).toString())
+/** Ignore appearance changes, but protect clocks, date rules, teaching weeks and adjustments during review. */
+internal fun refreshTimingKey(
+    config: ScheduleConfigEntity,
+    periods: List<PeriodEntity>,
+    catalog: TimetableCatalog = TimetableCatalog(),
+): String {
+    val combo = catalog.combos.firstOrNull { it.id == config.activeTimetableComboId }
+    val rules = if (combo == null) emptyList()
+        else catalog.rules.filter { it.comboId == combo.id }.sortedBy { it.position }
+    val usedSchemeIds = buildSet {
+        config.activePeriodSchemeId?.let(this::add)
+        combo?.let { add(it.baseSchemeId) }
+        rules.forEach { add(it.schemeId) }
+    }
+    val schemeTimes = catalog.times
+        .filter { it.schemeId in usedSchemeIds }
+        .sortedWith(compareBy({ it.schemeId }, { it.periodIndex }))
+        .map { listOf(it.schemeId, it.periodIndex, it.startTime, it.endTime, it.alias.orEmpty()) }
+    return refreshDigest(listOf(
+        config.totalWeeks,
+        config.termStartDate,
+        config.weekStartsOnSunday,
+        config.periodAlignmentMode,
+        config.scheduleAdjustmentsJson,
+        config.activePeriodSchemeId,
+        config.activeTimetableComboId,
+        combo?.baseSchemeId,
+        rules.map { listOf(it.position, it.schemeId, it.startDate, it.endDate) },
+        schemeTimes,
+        periods.sortedBy { it.periodIndex }.map { listOf(it.periodIndex, it.startTime, it.endTime, it.alias.orEmpty()) },
+    ).toString())
+}
 
 internal fun refreshDigest(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -119,8 +120,9 @@ internal fun AiManualImportDialogContent(
             .fillMaxWidth()
             .then(if (nativeChrome) Modifier.heightIn(max = com.itos.coui.dialog.CouiDialogDefaults.maxHeight) else Modifier.height(panelHeight))
     ) {
-        if (nativeHeading != null) nativeHeading("口令/文件导入") else LiquidDialogHeader(
-            title = "口令/文件导入",
+        val manualTitle = stringResource(R.string.import_manual_title)
+        if (nativeHeading != null) nativeHeading(manualTitle) else LiquidDialogHeader(
+            title = manualTitle,
             onDismiss = onCancel,
             backdrop = backdrop,
             config = state.config,
@@ -139,9 +141,9 @@ internal fun AiManualImportDialogContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("ICS 本地导入", color = textColor, style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.import_ics_local_title), color = textColor, style = MaterialTheme.typography.labelMedium)
                     Text(
-                        "无需 API Key，不会调用 AI",
+                        stringResource(R.string.import_ics_local_subtitle),
                         color = textColor.copy(alpha = 0.62f),
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -158,7 +160,7 @@ internal fun AiManualImportDialogContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("当前 AI", color = textColor.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.import_current_ai), color = textColor.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
                     Text(
                         "${aiSettings.profile.displayName} / ${aiSettings.profile.defaultModel}",
                         color = textColor,
@@ -169,7 +171,7 @@ internal fun AiManualImportDialogContent(
                 }
                 DialogLiquidButton(
                     backdrop,
-                    "刷新",
+                    stringResource(R.string.import_refresh),
                     onRefreshSettings,
                     monochromeNeutral = true,
                     lightStyleOverride = dialogLightStyle
@@ -181,7 +183,11 @@ internal fun AiManualImportDialogContent(
         ) {
             LiquidOptionTabs(
                 selectedIndex = selectedMode,
-                labels = listOf("粘贴口令", "导入 ICS", "文件上传"),
+                labels = listOf(
+                    stringResource(R.string.import_mode_paste),
+                    stringResource(R.string.import_mode_ics),
+                    stringResource(R.string.import_mode_file)
+                ),
                 backdrop = backdrop,
                 config = state.config,
                 width = maxWidth,
@@ -196,7 +202,7 @@ internal fun AiManualImportDialogContent(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DialogLiquidButton(
                             backdrop,
-                            "复制提示词",
+                            stringResource(R.string.import_copy_prompt),
                             onCopyPrompt,
                             modifier = Modifier.weight(1f),
                             monochromeNeutral = true,
@@ -204,7 +210,7 @@ internal fun AiManualImportDialogContent(
                         )
                         DialogLiquidButton(
                             backdrop,
-                            "清理格式",
+                            stringResource(R.string.import_clean_format),
                             onCleanText,
                             modifier = Modifier.weight(1f),
                             monochromeNeutral = true,
@@ -214,7 +220,7 @@ internal fun AiManualImportDialogContent(
                     DialogCapsuleField(
                         value = jsonText,
                         onValueChange = onJsonTextChange,
-                        placeholder = "粘贴 SleepDown 课表口令/短口令、WakeUp/星链口令或 AI 返回内容",
+                        placeholder = stringResource(R.string.import_paste_placeholder),
                         config = state.config,
                         minLines = 5,
                         cornerRadius = 16.dp,
@@ -237,15 +243,15 @@ internal fun AiManualImportDialogContent(
                         ) {
                             Text(
                                 if (mode == 1) {
-                                    "选择 .ics 日历文件，直接在本机解析课程时间与循环安排并进入预览。"
+                                    stringResource(R.string.import_ics_desc)
                                 } else {
-                                    "支持 PDF、图片、表格及常见文档格式；SleepDown 课表文件可免 AI 直接导入。"
+                                    stringResource(R.string.import_file_desc)
                                 },
                                 color = textColor.copy(alpha = 0.86f),
                                 style = MaterialTheme.typography.bodyMedium,
                                 lineHeight = 21.sp
                             )
-                            selectedFileName?.let { Text("已选择：$it", color = textColor) }
+                            selectedFileName?.let { Text(stringResource(R.string.import_selected_file, it), color = textColor) }
                             routeMessage?.let {
                                 Text(it, color = textColor.copy(alpha = 0.78f), style = MaterialTheme.typography.bodySmall)
                             }
@@ -253,7 +259,7 @@ internal fun AiManualImportDialogContent(
                     }
                     item {
                         Text(
-                            "最近导入",
+                            stringResource(R.string.import_recent),
                             modifier = Modifier.padding(top = 8.dp),
                             color = textColor.copy(alpha = 0.72f),
                             style = MaterialTheme.typography.labelMedium,
@@ -267,7 +273,7 @@ internal fun AiManualImportDialogContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "暂无导入记录",
+                                    stringResource(R.string.import_no_history),
                                     color = textColor.copy(alpha = 0.50f),
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -322,7 +328,7 @@ internal fun AiManualImportDialogContent(
                 // placeholder of a different height would move the measured return bounds.
                 DialogLiquidButton(
                     backdrop = backdrop,
-                    label = "导入历史",
+                    label = stringResource(R.string.import_history),
                     role = DialogButtonRole.Cancel,
                     iconRes = R.drawable.ic_history,
                     modifier = Modifier.fillMaxWidth().then(historyButtonModifier),
@@ -337,15 +343,15 @@ internal fun AiManualImportDialogContent(
             }
         }
         val primaryLabel = when {
-            aiParsing -> "解析中..."
-            mode == 0 -> "解析并预览"
-            mode == 1 -> "选择 ICS 文件"
-            else -> "上传文件"
+            aiParsing -> stringResource(R.string.import_parsing)
+            mode == 0 -> stringResource(R.string.import_parse_and_preview)
+            mode == 1 -> stringResource(R.string.import_choose_ics)
+            else -> stringResource(R.string.import_upload_file)
         }
         if (nativeChrome) {
             historyAction(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
             LiquidAlertActions(listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onCancel),
+                LiquidAlertAction(stringResource(R.string.action_cancel), LiquidAlertActionStyle.Cancel, onClick = onCancel),
                 LiquidAlertAction(primaryLabel, LiquidAlertActionStyle.Primary, enabled = !aiParsing,
                     dismissOnClick = false, onClick = onPrimaryAction)
             ), backdrop, state.config)

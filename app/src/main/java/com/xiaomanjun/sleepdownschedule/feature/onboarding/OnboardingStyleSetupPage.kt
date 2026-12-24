@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -61,6 +62,7 @@ internal fun OnboardingStyleSetupPage(
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val visualPrefs = remember(context) { VisualEffectsPreferences.get(context) }
     var selectedMode by remember { mutableStateOf(visualPrefs.mode.value) }
@@ -81,8 +83,8 @@ internal fun OnboardingStyleSetupPage(
         modifier = modifier,
     ) {
         CouiGroup(
-            title = "视觉风格",
-            footer = "可在「设置 → 通用 → 视觉风格」随时切换与微调",
+            title = strings.getString(R.string.settings_visual),
+            footer = strings.getString(R.string.guide_style_hint),
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
             topSpacing = 4.dp,
@@ -95,8 +97,8 @@ internal fun OnboardingStyleSetupPage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 VisualModePhoneChoice(
-                    title = VisualEffectMode.Glow.label,
-                    subtitle = "柔雾通透 · 边缘流光",
+                    title = strings.getString(VisualEffectMode.Glow.labelRes),
+                    subtitle = strings.getString(R.string.guide_glow_hint),
                     isGlow = true,
                     contourActive = contourEnabled,
                     selected = selectedMode == VisualEffectMode.Glow,
@@ -105,8 +107,8 @@ internal fun OnboardingStyleSetupPage(
                     modifier = Modifier.weight(1f),
                 )
                 VisualModePhoneChoice(
-                    title = VisualEffectMode.LiquidGlass.label,
-                    subtitle = "晶莹折射 · 镜面高光",
+                    title = strings.getString(VisualEffectMode.LiquidGlass.labelRes),
+                    subtitle = strings.getString(R.string.guide_glass_hint),
                     isGlow = false,
                     contourActive = false,
                     selected = selectedMode == VisualEffectMode.LiquidGlass,
@@ -119,9 +121,9 @@ internal fun OnboardingStyleSetupPage(
             CouiDivider(color = pageColors.divider)
 
             OnboardingCouiSwitchItem(
-                title = "流光轮廓",
-                summary = if (contourInteractive) "为课程卡片、菜单与浮层边缘点亮凝光边界"
-                else "仅在凝光视效下生效",
+                title = strings.getString(R.string.guide_edges),
+                summary = if (contourInteractive) strings.getString(R.string.guide_edges_hint)
+                else strings.getString(R.string.guide_glow_only),
                 checked = contourEnabled,
                 enabled = contourInteractive,
                 onCheckedChange = { checked ->

@@ -11,7 +11,8 @@ fun compactWeeksLabel(weeks: Collection<Int>, emptyLabel: String = "未选择"):
 fun compactPeriodsLabel(periods: Collection<Int>, emptyLabel: String = "未指定节次"): String =
     if (periods.isEmpty()) emptyLabel else "第${compactNumberRanges(periods)}节"
 
-private fun compactNumberRanges(values: Collection<Int>): String {
+fun compactNumberRanges(values: Collection<Int>, separator: String = "、"): String {
+    if (values.isEmpty()) return ""
     val sorted = values.distinct().sorted()
     val ranges = buildList {
         var start = sorted.first()
@@ -25,5 +26,5 @@ private fun compactNumberRanges(values: Collection<Int>): String {
         }
         add(if (start == previous) "$start" else "$start–$previous")
     }
-    return ranges.joinToString("、")
+    return ranges.joinToString(separator)
 }

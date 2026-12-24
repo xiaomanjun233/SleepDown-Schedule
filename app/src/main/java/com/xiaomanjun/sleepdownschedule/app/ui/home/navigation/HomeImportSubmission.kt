@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.*
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
@@ -36,15 +37,27 @@ internal class HomeImportSubmission(
         if (!AiEduImportProgressSession.claimFinalImportRequest(request)) return
         retryScript = null
         handoff.retainSource(source, state.courses, request.draft.courses.size)
-        submit(HomeDialog.ConfirmImport(request.draft), request.createNewSchedule,
-            request.expectedScheduleId, request.verifiedScript, "课表保存失败，请重试")
+        val autoUpload = request.verifiedScript?.usedManagedFreeAi == true &&
+            AiImportSettingsStore.isAutoUploadEduAdapterEnabled(context)
+        submit(
+            HomeDialog.ConfirmImport(
+                draft = request.draft,
+                sourceProgress = request.sourceProgress,
+                expectedScheduleId = request.expectedScheduleId,
+                willAutoUploadScript = autoUpload,
+            ),
+            request.createNewSchedule,
+            request.expectedScheduleId,
+            request.verifiedScript,
+            context.getString(R.string.home_import_save_failed_retry),
+        )
     }
 
     fun confirm(dialog: HomeDialog.ConfirmImport, createNew: Boolean, source: AppState, state: AppState) {
         if (!handoff.beginSubmission(source, state.courses, dialog.draft.courses.size)) return
         showPreview(dialog.copy(errorMessage = null))
-        submit(dialog, createNew, state.config.id, retryScript?.takeIf { it.matchesDraft(dialog.draft) },
-            "保存失败，请重试")
+        submit(dialog, createNew, dialog.expectedScheduleId ?: state.config.id, retryScript?.takeIf { it.matchesDraft(dialog.draft) },
+            context.getString(R.string.ui_save_failed_retry))
     }
 
     fun dismissPreview() {
@@ -131,22 +144,22 @@ internal suspend fun openSharedCalendar(
     loadAiImportFile(context, uri)
         .onSuccess { file ->
             if (!file.isIcs) {
-                Toast.makeText(context, "分享的文件不是有效的 ICS 日历", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_share_invalid_ics), Toast.LENGTH_SHORT).show()
                 return@onSuccess
             }
             IcsScheduleCodec.parse(file.bytes, config)
                 .onSuccess { draft ->
-                    showPreview(HomeDialog.ConfirmImport(draft))
+                    showPreview(HomeDialog.ConfirmImport(draft, expectedScheduleId = config.id))
                 }
                 .onFailure { error ->
                     if (IcsScheduleCodec.isSleepDown(file.bytes)) {
-                        Toast.makeText(context, error.message ?: "ICS 解析失败", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, error.message ?: context.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_ics_parse_error), Toast.LENGTH_SHORT).show()
                     } else {
                         openAsFile()
                     }
                 }
         }
         .onFailure { error ->
-            Toast.makeText(context, error.message ?: "ICS 文件读取失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, error.message ?: context.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_ics_file_error), Toast.LENGTH_SHORT).show()
         }
 }

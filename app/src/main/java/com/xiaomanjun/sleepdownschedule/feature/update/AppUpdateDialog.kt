@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.update
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import com.kyant.backdrop.Backdrop
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
@@ -22,7 +22,6 @@ internal sealed interface AppUpdateDialog {
 @Composable
 internal fun AppUpdateDialogHost(
     dialog: AppUpdateDialog?,
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
@@ -34,39 +33,39 @@ internal fun AppUpdateDialogHost(
     when (dialog) {
         null -> Unit
         AppUpdateDialog.Checking -> LiquidAlertDialog(
-            title = "正在检查更新",
-            message = "正在获取最新版本信息…",
-            actions = listOf(LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismiss)),
+            title = stringResource(R.string.update_dialog_checking_title),
+            message = stringResource(R.string.update_dialog_checking_message),
+            actions = listOf(LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel, onClick = onDismiss)),
             config = config,
             onDismissRequest = onDismiss
         )
         is AppUpdateDialog.Available -> {
             val release = dialog.release
-            val notes = release.notes.trim().ifBlank { "暂无更新说明。" }
+            val notes = release.notes.trim().ifBlank { stringResource(R.string.update_dialog_no_notes) }
             LiquidAlertDialog(
-                title = "发现新版本 ${release.name}",
-                message = "$notes\n\n将从 Gitee 下载安装包，下载完成后需确认安装。",
+                title = stringResource(R.string.update_dialog_available_title, release.name),
+                message = stringResource(R.string.update_dialog_available_message, notes),
                 actions = listOf(
-                    LiquidAlertAction("稍后", LiquidAlertActionStyle.Cancel, onClick = onDismiss),
-                    LiquidAlertAction("下载并安装", LiquidAlertActionStyle.Primary) { onDownload(release) }
+                    LiquidAlertAction(stringResource(R.string.update_dialog_later), LiquidAlertActionStyle.Cancel, onClick = onDismiss),
+                    LiquidAlertAction(stringResource(R.string.update_download_and_install), LiquidAlertActionStyle.Primary) { onDownload(release) }
                 ),
                 config = config,
                 onDismissRequest = onDismiss
             )
         }
         is AppUpdateDialog.UpToDate -> LiquidAlertDialog(
-            title = "已是最新版本",
-            message = "当前已是最新版本（${dialog.latestTag}）。",
-            actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary, onClick = onDismiss)),
+            title = stringResource(R.string.update_up_to_date),
+            message = stringResource(R.string.update_dialog_up_to_date_message, dialog.latestTag),
+            actions = listOf(LiquidAlertAction(stringResource(R.string.ui_got_it), LiquidAlertActionStyle.Primary, onClick = onDismiss)),
             config = config,
             onDismissRequest = onDismiss
         )
         is AppUpdateDialog.Downloading -> LiquidAlertDialog(
-            title = "正在下载 ${dialog.release.name}",
-            message = "正在从 Gitee 下载安装包，返回或切到后台后仍会继续下载，进度可在通知栏查看。",
+            title = stringResource(R.string.update_dialog_downloading_title, dialog.release.name),
+            message = stringResource(R.string.update_dialog_downloading_message),
             actions = listOf(
                 LiquidAlertAction(
-                    "后台下载",
+                    stringResource(R.string.update_dialog_background_download),
                     LiquidAlertActionStyle.Secondary,
                     onClick = onDismiss
                 )
@@ -75,31 +74,31 @@ internal fun AppUpdateDialogHost(
             onDismissRequest = onDismiss
         )
         is AppUpdateDialog.NoApk -> LiquidAlertDialog(
-            title = "暂未提供安装包",
-            message = "已发现新版本 ${dialog.release.name}，但暂未附带安装包。可前往发布页查看或使用备用下载。",
+            title = stringResource(R.string.update_dialog_no_apk_title),
+            message = stringResource(R.string.update_dialog_no_apk_message, dialog.release.name),
             actions = listOf(
-                LiquidAlertAction("备用下载", LiquidAlertActionStyle.Secondary, onClick = onOpenBackup),
-                LiquidAlertAction("打开发布页", LiquidAlertActionStyle.Primary) { onOpenRelease(dialog.release) }
+                LiquidAlertAction(stringResource(R.string.update_backup_download), LiquidAlertActionStyle.Secondary, onClick = onOpenBackup),
+                LiquidAlertAction(stringResource(R.string.update_dialog_open_release_page), LiquidAlertActionStyle.Primary) { onOpenRelease(dialog.release) }
             ),
             config = config,
             onDismissRequest = onDismiss
         )
         is AppUpdateDialog.Error -> LiquidAlertDialog(
-            title = "检查更新失败",
+            title = stringResource(R.string.update_check_failed),
             message = dialog.message,
             actions = listOf(
-                LiquidAlertAction("备用下载", LiquidAlertActionStyle.Secondary, onClick = onOpenBackup),
-                LiquidAlertAction("重试", LiquidAlertActionStyle.Primary, onClick = onRetry)
+                LiquidAlertAction(stringResource(R.string.update_backup_download), LiquidAlertActionStyle.Secondary, onClick = onOpenBackup),
+                LiquidAlertAction(stringResource(R.string.update_retry), LiquidAlertActionStyle.Primary, onClick = onRetry)
             ),
             config = config,
             onDismissRequest = onDismiss
         )
         AppUpdateDialog.InstallPermissionRequired -> LiquidAlertDialog(
-            title = "允许安装更新",
-            message = "请先开启「安装未知应用」权限，授权返回后将继续安装更新。",
+            title = stringResource(R.string.update_dialog_install_perm_title),
+            message = stringResource(R.string.update_dialog_install_perm_message),
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismiss),
-                LiquidAlertAction("去授权", LiquidAlertActionStyle.Primary, onClick = onRequestInstallPermission)
+                LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel, onClick = onDismiss),
+                LiquidAlertAction(stringResource(R.string.update_dialog_go_authorize), LiquidAlertActionStyle.Primary, onClick = onRequestInstallPermission)
             ),
             config = config,
             onDismissRequest = onDismiss
@@ -107,5 +106,7 @@ internal fun AppUpdateDialogHost(
     }
 }
 
-internal fun Throwable.readableUpdateMessage(): String =
-    message?.takeIf { it.isNotBlank() } ?: "网络请求或安装包处理失败，请稍后重试。"
+internal fun Throwable.readableUpdateMessage(resources: Resources? = null): String =
+    message?.takeIf { it.isNotBlank() }
+        ?: resources?.getString(R.string.update_default_error)
+        ?: "网络请求或安装包处理失败，请稍后重试。"

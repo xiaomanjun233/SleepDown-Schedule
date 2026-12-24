@@ -70,22 +70,22 @@ open class DayAgentForegroundServiceHost : Service() {
     private fun runningNotification(): Notification {
         return Notification.Builder(this, RUNNING_CHANNEL_ID)
             .applyAppNotificationIcon(this)
-            .setContentTitle("AI 助理")
-            .setContentText("模型思考中")
+            .setContentTitle(getString(R.string.assistant_fgs_title))
+            .setContentText(getString(R.string.assistant_fgs_thinking_text))
             .setContentIntent(openAppPendingIntent(7301))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
-            .requestPromotedOngoing("思考中")
+            .requestPromotedOngoing(getString(R.string.assistant_fgs_thinking_short))
             .build()
     }
 
     private fun completedNotification(): Notification =
         Notification.Builder(this, RESULT_CHANNEL_ID)
             .applyAppNotificationIcon(this)
-            .setContentTitle("AI 助理已回复")
-            .setContentText("点击返回应用继续对话")
+            .setContentTitle(getString(R.string.assistant_fgs_replied_title))
+            .setContentText(getString(R.string.assistant_fgs_replied_text))
             .setContentIntent(openAppPendingIntent(7302))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_MESSAGE)
@@ -94,8 +94,8 @@ open class DayAgentForegroundServiceHost : Service() {
     private fun failedNotification(message: String): Notification =
         Notification.Builder(this, RESULT_CHANNEL_ID)
             .applyAppNotificationIcon(this)
-            .setContentTitle("AI 助理回复失败")
-            .setContentText(message.ifBlank { "点击返回应用重试" })
+            .setContentTitle(getString(R.string.assistant_fgs_failed_title))
+            .setContentText(message.ifBlank { getString(R.string.assistant_fgs_failed_fallback) })
             .setContentIntent(openAppPendingIntent(7303))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_ERROR)
@@ -111,18 +111,18 @@ open class DayAgentForegroundServiceHost : Service() {
             listOf(
                 NotificationChannel(
                     RUNNING_CHANNEL_ID,
-                    "AI 助理运行状态",
+                    getString(R.string.assistant_fgs_channel_running_name),
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "模型回复生成期间显示实时状态"
+                    description = getString(R.string.assistant_fgs_channel_running_desc)
                     setShowBadge(false)
                 },
                 NotificationChannel(
                     RESULT_CHANNEL_ID,
-                    "AI 助理回复",
+                    getString(R.string.assistant_fgs_channel_result_name),
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "模型完成回复后提醒返回应用"
+                    description = getString(R.string.assistant_fgs_channel_result_desc)
                     setShowBadge(false)
                 }
             )

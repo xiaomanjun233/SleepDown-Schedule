@@ -30,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
@@ -42,6 +45,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.WeekCardContentLayout
 import com.xiaomanjun.sleepdownschedule.WeekCardTextAlignment
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidMenuButton
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode
@@ -227,6 +231,9 @@ fun PersonalizePanel(
         .fillMaxSize()
         .pageVerticalScroll(scrollState, enabled = touchOwner.scrollEnabled)
     val panelTextColor = personalizePanelForegroundColor(config)
+    // In-panel buttons, toggles, and sliders sample the panel's own frosted layer instead of
+    // punching through to the raw scene behind it; root-scaffold popups keep the outer backdrop.
+    val controlBackdrop = com.xiaomanjun.sleepdownschedule.glass.ui.LocalOverlaySurfaceBackdrop.current ?: backdrop
 
     val panelBody: @Composable () -> Unit = {
         CompositionLocalProvider(LocalContentColor provides panelTextColor) {
@@ -236,7 +243,7 @@ fun PersonalizePanel(
             ) {
                 PersonalizeWallpaperSection(
                     config = config,
-                    backdrop = backdrop,
+                    backdrop = controlBackdrop,
                     preview = previewChannel,
                     onPickWallpaper = onPickWallpaper,
                     onUpdateConfig = onUpdateConfig,
@@ -246,7 +253,7 @@ fun PersonalizePanel(
                     PersonalizeSizeAndTypographyGroup(
                         mode = mode,
                         config = config,
-                        backdrop = backdrop,
+                        backdrop = controlBackdrop,
                         preview = previewChannel,
                         weekCardHeightScale = weekCardHeightScale,
                         weekCardHeightScaleFloor = weekCardHeightScaleFloor,
@@ -259,14 +266,15 @@ fun PersonalizePanel(
                     PersonalizeContentGroup(
                         mode = mode,
                         config = config,
-                        backdrop = backdrop,
+                        controlBackdrop = controlBackdrop,
+                        popupBackdrop = backdrop,
                         preview = previewChannel,
                         onUpdateConfig = onUpdateConfig,
                     )
                     PersonalizeSectionDivider(previewSliderKey, previewProgress)
                     PersonalizeColorGroup(
                         config = config,
-                        backdrop = backdrop,
+                        backdrop = controlBackdrop,
                         preview = previewChannel,
                         onUpdateConfig = onUpdateConfig,
                         onOpenColorEditor = { colorMode ->
@@ -276,7 +284,7 @@ fun PersonalizePanel(
                     PersonalizeSectionDivider(previewSliderKey, previewProgress)
                     PersonalizeMaterialGroup(
                         config = config,
-                        backdrop = backdrop,
+                        backdrop = controlBackdrop,
                         preview = previewChannel,
                         nativeMaterialMode = nativeMaterialMode,
                         nativeVisualMode = nativeVisualMode,
@@ -295,7 +303,8 @@ fun PersonalizePanel(
         LiquidPanel(
             backdrop = backdrop,
             modifier = modifier,
-            surfaceColor = if (lightGlass) ComposeColor.White.copy(alpha = 0.18f) else ComposeColor(0xFF121212).copy(alpha = 0.30f)
+            surfaceColor = LiquidChrome.overlayTint(!lightGlass),
+            darkOverride = !lightGlass
         ) { panelBody() }
     } else {
         GlassDialogSurface(
@@ -311,7 +320,7 @@ fun PersonalizePanel(
         mode = colorEditor.mode,
         colors = colorEditor.colors,
         selectedIndex = colorEditor.selectedIndex,
-        backdrop = backdrop,
+        backdrop = null,
         config = config,
         onDismiss = colorEditor::dismiss,
         onStageChange = { colorEditor.stage = it },
@@ -387,6 +396,7 @@ private fun PersonalizeWallpaperSection(
     onUpdateConfig: (String, ScheduleConfigEntity) -> Unit,
     onPreviewConfig: (String, ScheduleConfigEntity) -> Unit,
 ) {
+    val resources = LocalContext.current.resources
     PersonalizeSectionCard(previewProgress = preview.progress) {
         Row(
             modifier = Modifier
@@ -396,11 +406,11 @@ private fun PersonalizeWallpaperSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("首页壁纸", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.personalize_wallpaper_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LiquidMenuButton(
                     backdrop,
-                    "\u9009\u62E9\u58C1\u7EB8",
+                    stringResource(R.string.personalize_choose_wallpaper),
                     onClick = onPickWallpaper,
                     textColorOverride = ComposeColor.White,
                     surfaceColorOverride = controlAccentColor(ComposeColor(0xFF0A84FF)).copy(alpha = 0.72f)
@@ -408,7 +418,7 @@ private fun PersonalizeWallpaperSection(
                 if (config.wallpaperUri != null) {
                     LiquidMenuButton(
                         backdrop,
-                        "\u6E05\u9664",
+                        stringResource(R.string.personalize_clear),
                         onClick = {
                             onUpdateConfig(
                                 PersonalizeWallpaperContentChange,
@@ -459,7 +469,7 @@ private fun PersonalizeWallpaperSection(
             value = config.wallpaperBrightness.coerceIn(0.35f, 1f),
             valueRange = 0.35f..1f,
             backdrop = backdrop,
-            label = { "壁纸亮度 ${(it * 100).toInt()}%" },
+            label = { resources.getString(R.string.personalize_wallpaper_brightness, (it * 100).toInt()) },
             onCommit = {
                 onUpdateConfig(
                     PersonalizeWallpaperBrightnessSlider,
@@ -494,10 +504,11 @@ private fun PersonalizeSizeAndTypographyGroup(
     onUpdateConfig: (String, ScheduleConfigEntity) -> Unit,
     onPreviewConfig: (String, ScheduleConfigEntity) -> Unit,
 ) {
-    PersonalizeGroupTitle("尺寸与字体", preview.sliderKey, preview.progress)
+    val resources = LocalContext.current.resources
+    PersonalizeGroupTitle(stringResource(R.string.personalize_group_size_typography), preview.sliderKey, preview.progress)
     if (mode == HomeMode.Week) {
         Text(
-            text = "周视图行高",
+            text = stringResource(R.string.personalize_week_row_height),
             modifier = Modifier
                 .fillMaxWidth()
                 .personalizePreviewVisibility(preview.sliderKey, preview.progress),
@@ -548,9 +559,9 @@ private fun PersonalizeSizeAndTypographyGroup(
                     .fillMaxWidth()
                     .offset(y = (-2).dp)
             ) {
-                Text("紧凑", modifier = Modifier.align(Alignment.CenterStart), style = MaterialTheme.typography.bodySmall)
-                Text("自适应", modifier = Modifier.align(Alignment.Center), style = MaterialTheme.typography.bodySmall)
-                Text("宽松", modifier = Modifier.align(Alignment.CenterEnd), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.personalize_compact), modifier = Modifier.align(Alignment.CenterStart), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.personalize_adaptive), modifier = Modifier.align(Alignment.Center), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.personalize_spacious), modifier = Modifier.align(Alignment.CenterEnd), style = MaterialTheme.typography.bodySmall)
             }
         }
         PersonalizeValueSlider(
@@ -559,7 +570,7 @@ private fun PersonalizeSizeAndTypographyGroup(
             value = config.weekCardCornerProgress.coerceIn(0f, 1f),
             valueRange = 0f..1f,
             backdrop = backdrop,
-            label = { "课程卡片圆角" },
+            label = { resources.getString(R.string.personalize_card_corner) },
             onCommit = {
                 onUpdateConfig(
                     PersonalizeWeekCornerSlider,
@@ -585,7 +596,7 @@ private fun PersonalizeSizeAndTypographyGroup(
         value = config.courseCardFontScale,
         valueRange = 0.80f..1.35f,
         backdrop = backdrop,
-        label = { "课程卡片字体 ${(it * 100).toInt()}%" },
+        label = { resources.getString(R.string.personalize_card_font, (it * 100).toInt()) },
         onCommit = {
             onUpdateConfig(
                 PersonalizeCardFontSlider,
@@ -610,12 +621,13 @@ private fun PersonalizeSizeAndTypographyGroup(
 private fun PersonalizeContentGroup(
     mode: HomeMode,
     config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
+    controlBackdrop: Backdrop?,
+    popupBackdrop: Backdrop?,
     preview: PersonalizePreviewChannel,
     onUpdateConfig: (String, ScheduleConfigEntity) -> Unit,
 ) {
     val rowDensity = LocalDensity.current
-    PersonalizeGroupTitle("内容", preview.sliderKey, preview.progress)
+    PersonalizeGroupTitle(stringResource(R.string.personalize_group_content), preview.sliderKey, preview.progress)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -624,7 +636,7 @@ private fun PersonalizeContentGroup(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("彩色文字", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.personalize_colored_text), style = MaterialTheme.typography.bodyMedium)
         LiquidControlToggle(
             checked = config.courseCardColoredTextEnabled,
             compact = true,
@@ -634,7 +646,7 @@ private fun PersonalizeContentGroup(
                     config.copy(courseCardColoredTextEnabled = it)
                 )
             },
-            backdrop = backdrop
+            backdrop = controlBackdrop
         )
     }
     if (mode == HomeMode.Week) {
@@ -646,7 +658,7 @@ private fun PersonalizeContentGroup(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("显示上课地点", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.personalize_show_location), style = MaterialTheme.typography.bodyMedium)
             LiquidControlToggle(
                 checked = config.weekCardShowLocation,
                 compact = true,
@@ -656,7 +668,7 @@ private fun PersonalizeContentGroup(
                         config.copy(weekCardShowLocation = it)
                     )
                 },
-                backdrop = backdrop
+                backdrop = controlBackdrop
             )
         }
         Row(
@@ -667,7 +679,7 @@ private fun PersonalizeContentGroup(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("显示教师", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.personalize_show_teacher), style = MaterialTheme.typography.bodyMedium)
             LiquidControlToggle(
                 checked = config.weekCardShowTeacher,
                 compact = true,
@@ -677,7 +689,7 @@ private fun PersonalizeContentGroup(
                         config.copy(weekCardShowTeacher = it)
                     )
                 },
-                backdrop = backdrop
+                backdrop = controlBackdrop
             )
         }
         val textLayouts = listOf(
@@ -697,13 +709,19 @@ private fun PersonalizeContentGroup(
             )
         ) {
             SleepDownLiquidDropdownPreference(
-                items = listOf("默认", "顶部居左", "顶部居中", "中部居左", "中部居中"),
+                items = listOf(
+                    stringResource(R.string.personalize_align_default),
+                    stringResource(R.string.personalize_align_top_start),
+                    stringResource(R.string.personalize_align_top_center),
+                    stringResource(R.string.personalize_align_middle_start),
+                    stringResource(R.string.personalize_align_middle_center)
+                ),
                 selectedIndex = if (config.weekCardContentLayout == WeekCardContentLayout.CURRENT) 0
                 else 1 + (if (config.weekCardContentLayout in listOf(
                         WeekCardContentLayout.MIDDLE, WeekCardContentLayout.CENTERED
                     )
                 ) 2 else 0) + (if (config.effectiveWeekCardTextAlignment() == WeekCardTextAlignment.CENTER) 1 else 0),
-                title = "内容对齐",
+                title = stringResource(R.string.personalize_content_alignment),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = rowMaxHeight)
@@ -712,7 +730,7 @@ private fun PersonalizeContentGroup(
                 maxHeight = 260.dp,
                 compactTextStyle = rowTextStyle,
                 showAnchorPressFeedback = false,
-                backdrop = backdrop,
+                backdrop = popupBackdrop,
                 config = config,
                 onSelectedIndexChange = { index ->
                     textLayouts.getOrNull(index)?.let { (layout, alignment) ->
@@ -738,9 +756,22 @@ private fun PersonalizeColorGroup(
     onUpdateConfig: (String, ScheduleConfigEntity) -> Unit,
     onOpenColorEditor: (CourseCardColorMode) -> Unit,
 ) {
-    PersonalizeGroupTitle("颜色", preview.sliderKey, preview.progress)
+    PersonalizeGroupTitle(stringResource(R.string.personalize_group_color), preview.sliderKey, preview.progress)
+    val solidLabel = stringResource(R.string.personalize_color_solid)
+    val gradientLabel = stringResource(R.string.personalize_color_gradient)
+    val colorfulLabel = stringResource(R.string.personalize_color_colorful)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+    val labelWidth = remember(solidLabel, gradientLabel, colorfulLabel, labelStyle, density) {
+        val maxTextPx = listOf(solidLabel, gradientLabel, colorfulLabel).maxOf {
+            textMeasurer.measure(it, style = labelStyle, maxLines = 1, softWrap = false).size.width
+        }
+        val measuredDp = with(density) { maxTextPx.toDp() } + 14.dp + 3.dp + 4.dp
+        measuredDp.coerceIn(64.dp, 112.dp)
+    }
     CourseColorModeRow(
-        title = "纯色",
+        title = solidLabel,
         iconRes = R.drawable.ic_color_solid,
         mode = CourseCardColorMode.SOLID,
         selectedMode = config.courseCardColorMode,
@@ -749,6 +780,7 @@ private fun PersonalizeColorGroup(
         customSelected = config.courseCardColorMode == CourseCardColorMode.SOLID &&
             SolidCourseColorPresets.none { it == config.cardColorArgb },
         backdrop = backdrop,
+        labelWidth = labelWidth,
         modifier = Modifier.personalizePreviewVisibility(preview.sliderKey, preview.progress),
         onPresetSelected = { colors ->
             onUpdateConfig(
@@ -762,7 +794,7 @@ private fun PersonalizeColorGroup(
         onOpenPalette = { onOpenColorEditor(CourseCardColorMode.SOLID) }
     )
     CourseColorModeRow(
-        title = "渐变",
+        title = gradientLabel,
         iconRes = R.drawable.ic_color_gradient,
         mode = CourseCardColorMode.GRADIENT,
         selectedMode = config.courseCardColorMode,
@@ -771,6 +803,7 @@ private fun PersonalizeColorGroup(
         customSelected = config.courseCardColorMode == CourseCardColorMode.GRADIENT &&
             GradientCourseColorPresets.none { it == config.cardColorArgb },
         backdrop = backdrop,
+        labelWidth = labelWidth,
         modifier = Modifier.personalizePreviewVisibility(preview.sliderKey, preview.progress),
         onPresetSelected = { colors ->
             onUpdateConfig(
@@ -784,7 +817,7 @@ private fun PersonalizeColorGroup(
         onOpenPalette = { onOpenColorEditor(CourseCardColorMode.GRADIENT) }
     )
     CourseColorModeRow(
-        title = "彩色",
+        title = colorfulLabel,
         iconRes = R.drawable.ic_color_colorful,
         mode = CourseCardColorMode.COLORFUL,
         selectedMode = config.courseCardColorMode,
@@ -793,6 +826,7 @@ private fun PersonalizeColorGroup(
         customSelected = config.courseCardColorMode == CourseCardColorMode.COLORFUL &&
             config.courseCardPalette.isNotBlank(),
         backdrop = backdrop,
+        labelWidth = labelWidth,
         modifier = Modifier.personalizePreviewVisibility(preview.sliderKey, preview.progress),
         onPresetSelected = {
             onUpdateConfig(
@@ -817,7 +851,8 @@ private fun PersonalizeMaterialGroup(
     onUpdateConfig: (String, ScheduleConfigEntity) -> Unit,
     onPreviewConfig: (String, ScheduleConfigEntity) -> Unit,
 ) {
-    PersonalizeGroupTitle("材质", preview.sliderKey, preview.progress)
+    val resources = LocalContext.current.resources
+    PersonalizeGroupTitle(stringResource(R.string.personalize_group_material), preview.sliderKey, preview.progress)
     val superPerformance = AppMaterialPreferences.effectiveSuperPerformance
     val nativeMaterialActive = nativeMaterialMode?.enabled == true && !superPerformance
     val glassLocked = (!config.hasAnyWallpaper() && !nativeMaterialActive) || superPerformance
@@ -829,7 +864,7 @@ private fun PersonalizeMaterialGroup(
                 value = material.tintStrength,
                 valueRange = 0f..1f,
                 backdrop = backdrop,
-                label = { "课程着色强度 ${(it * 100).toInt()}%" },
+                label = { resources.getString(R.string.personalize_card_tint_strength, (it * 100).toInt()) },
                 onCommit = { material.onTintStrengthChange(it, true) },
                 onPreviewValueChange = { material.onTintStrengthChange(it, false) },
                 previewSliderKey = preview.sliderKey,
@@ -847,7 +882,7 @@ private fun PersonalizeMaterialGroup(
                 value = material.blurPercent,
                 valueRange = 0f..100f,
                 backdrop = backdrop,
-                label = { "凝光模糊 ${it.toInt()}%" },
+                label = { resources.getString(R.string.personalize_glow_blur, it.toInt()) },
                 onCommit = { material.onBlurPercentChange(it, true) },
                 onPreviewValueChange = { material.onBlurPercentChange(it, false) },
                 previewSliderKey = preview.sliderKey,
@@ -869,7 +904,7 @@ private fun PersonalizeMaterialGroup(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("课程卡片液态玻璃", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.personalize_card_liquid_glass), style = MaterialTheme.typography.bodyMedium)
         LiquidControlToggle(
             checked = config.courseCardGlassEnabled && !glassLocked,
             compact = true,
@@ -885,8 +920,10 @@ private fun PersonalizeMaterialGroup(
     }
     if (glassLocked && !nativeVisualMode) {
         Text(
-            if (superPerformance) "流畅优先档位下已关闭液态玻璃、折射、轮廓光与高斯模糊，切回其他档位后恢复。"
-            else "设置首页壁纸后即可开启课程卡片液态玻璃效果",
+            stringResource(
+                if (superPerformance) R.string.personalize_glass_locked_super_perf
+                else R.string.personalize_glass_locked_no_wallpaper
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = personalizePanelForegroundColor(config).copy(alpha = 0.60f),
             modifier = Modifier
@@ -904,7 +941,7 @@ private fun PersonalizeMaterialGroup(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("质感轮廓光", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.personalize_outline_light), style = MaterialTheme.typography.bodyMedium)
             LiquidControlToggle(
                 checked = config.courseCardOutlineLightEnabled,
                 compact = true,
@@ -926,7 +963,7 @@ private fun PersonalizeMaterialGroup(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("课程卡片高斯模糊", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.personalize_gaussian_blur), style = MaterialTheme.typography.bodyMedium)
             LiquidControlToggle(
                 checked = config.courseCardGaussianBlurEnabled && !glassLocked,
                 compact = true,
@@ -942,13 +979,15 @@ private fun PersonalizeMaterialGroup(
         }
     }
     val minimumCardAlpha = if (glassLocked) FlatCourseCardMinimumAlpha else 0f
-    val alphaLabel = when {
-        !glassLocked &&
-            config.courseCardGlassEnabled &&
-            config.courseCardOutlineLightEnabled -> "轮廓光强度"
-        !glassLocked && config.courseCardGlassEnabled -> "课程卡片着色强度"
-        else -> "课程卡片不透明度"
-    }
+    val alphaLabel = stringResource(
+        when {
+            !glassLocked &&
+                config.courseCardGlassEnabled &&
+                config.courseCardOutlineLightEnabled -> R.string.personalize_outline_light_strength
+            !glassLocked && config.courseCardGlassEnabled -> R.string.personalize_card_tint_label
+            else -> R.string.personalize_card_opacity_label
+        }
+    )
     if (!superPerformance && !nativeVisualMode) PersonalizeValueSlider(
         sliderKey = PersonalizeCardAlphaSlider,
         modifier = Modifier,
@@ -986,8 +1025,10 @@ private fun PersonalizeMaterialGroup(
             valueRange = 0f..100f,
             backdrop = backdrop,
             label = {
-                if (superPerformance) "课程卡片不透明度 ${(AppMaterialPreferences.effectivePolicy.opacity(it, 100f) * 100).toInt()}%"
-                else "课程卡片模糊 ${it.toInt()}%"
+                if (superPerformance) resources.getString(
+                    R.string.personalize_card_opacity_value,
+                    (AppMaterialPreferences.effectivePolicy.opacity(it, 100f) * 100).toInt()
+                ) else resources.getString(R.string.personalize_card_blur_value, it.toInt())
             },
             onCommit = {
                 onUpdateConfig(
@@ -1017,7 +1058,7 @@ private fun PersonalizeMaterialGroup(
             value = config.courseCardRefractionStrength.coerceIn(0f, 1f),
             valueRange = 0f..1f,
             backdrop = backdrop,
-            label = { "折射强度 ${(it * 100f).toInt()}%" },
+            label = { resources.getString(R.string.personalize_refraction_strength, (it * 100f).toInt()) },
             onCommit = {
                 onUpdateConfig(
                     PersonalizeCardRefractionSlider,

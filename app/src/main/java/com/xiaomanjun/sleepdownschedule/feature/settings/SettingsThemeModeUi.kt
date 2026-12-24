@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ internal fun SettingsThemeModeOptions(
     defaultHomeMode: HomeStartMode,
     onSelected: (Boolean) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val week = defaultHomeMode == HomeStartMode.WEEK
     Row(
         modifier = Modifier.fillMaxWidth().selectableGroup()
@@ -71,7 +73,7 @@ internal fun SettingsThemeModeOptions(
                 )
                 Spacer(Modifier.height(24.dp))
                 BasicText(
-                    text = if (dark) "深色模式" else "浅色模式",
+                    text = if (dark) strings.getString(R.string.settings_dark) else strings.getString(R.string.settings_light),
                     style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
                         fontWeight = FontWeight.Medium,
                         color = if (selected) CouiTheme.colorScheme.accent else CouiTheme.colorScheme.onSurfaceVariant)

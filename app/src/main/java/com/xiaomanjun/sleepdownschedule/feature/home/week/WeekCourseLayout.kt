@@ -32,6 +32,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
@@ -132,6 +135,7 @@ internal fun WeekCourseColumnsLayer(
         label = "week-edit-activation"
     )
     val flightRegistry = LocalCourseEditorFlightRegistry.current
+    val resources = LocalContext.current.resources
     val courseCopy = LocalCourseCopy.current
     val addition = LocalWeekCourseAddition.current
     val additionEnabled = editState.canSelectAddSlot && addition != null && courseCopy?.active != true
@@ -145,9 +149,9 @@ internal fun WeekCourseColumnsLayer(
             val day = weekdays.getOrNull(if (grid.rightToLeft) weekdays.lastIndex - physicalColumn else physicalColumn)
             if (day != null && com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(config,
                     scheduleWeekStartDate(config, editWeek).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, day))) != null) {
-                courseCopy.reject("调休日请在原课程日期复制课程")
+                courseCopy.reject(resources.getString(R.string.home_copy_adjusted_day_reject))
             } else {
-                when (courseCopyGridTap(courseCopy, editWeek, grid, weekdays, periods, point)) {
+                when (courseCopyGridTap(courseCopy, editWeek, grid, weekdays, periods, point, resources)) {
                     CourseCopyTap.Selected -> copyHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     CourseCopyTap.Confirmed -> copyHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     CourseCopyTap.Rejected -> Unit
@@ -456,7 +460,7 @@ internal fun WeekCourseColumnsLayer(
                             renderedSegments = if (fullDayPlaceholder) emptyList() else renderedSegmentsByDay[day].orEmpty(),
                             visibleCardBounds = if (fullDayPlaceholder) emptyList() else cardBoundsByDay[day].orEmpty(),
                             referenceCards = referencesByDay[day].orEmpty(),
-                            holidayLabel = if (fullDayPlaceholder) dayAdjustment?.label.orEmpty().ifBlank { "假期" } else null,
+                            holidayLabel = if (fullDayPlaceholder) dayAdjustment?.label.orEmpty().ifBlank { stringResource(R.string.home_holiday_default) } else null,
                             tailCardOrder = tailCardOrder,
                             tailColumnFraction = tailColumnOrder[day],
                             shortcutPivotX = shortcutPivotX,

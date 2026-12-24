@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.core.view.allViews
 import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.transition.TransitionAnchorFrame
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
@@ -54,17 +55,19 @@ class LiveDockImportSourceViewTest {
         val view = compose.runOnIdle {
             activity.window.decorView.allViews.filterIsInstance<LiveTransitionSourceView>().single()
         }
-        compose.onNodeWithContentDescription("导入课表").performClick()
+        compose.onNodeWithContentDescription(activity.getString(R.string.home_import)).performClick()
         compose.runOnIdle {
             assertSame(view, openingView)
             assertSame(activity, view.context)
             assertTrue(view.isAttachedToWindow)
+            assertFalse(view.presentsHardwareFrame)
             val frame = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).apply {
                 eraseColor(Color.BLUE)
             }
             val sample = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             try {
                 assertTrue(view.prepareSoftwareFrame(frame))
+                assertTrue(view.presentsHardwareFrame)
                 view.draw(Canvas(sample))
                 assertEquals(Color.BLUE, sample.getPixel(view.width / 2, view.height / 2))
                 assertEquals(Color.TRANSPARENT, sample.getPixel(0, 0))
@@ -91,6 +94,7 @@ class LiveDockImportSourceViewTest {
                 assertEquals(Color.BLUE, sample.getPixel(view.width / 2, view.height / 2))
             } finally {
                 view.clearSoftwareFrame()
+                assertFalse(view.presentsHardwareFrame)
                 frame.recycle()
                 sample.recycle()
             }

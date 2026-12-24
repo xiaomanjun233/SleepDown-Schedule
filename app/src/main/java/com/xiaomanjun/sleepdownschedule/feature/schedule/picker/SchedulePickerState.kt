@@ -11,8 +11,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.model.AppState
 
 sealed interface CustomizeUiState {
@@ -31,10 +29,10 @@ sealed interface CustomizeUiState {
 class SchedulePickerState {
     var phase by mutableStateOf<CustomizeUiState>(CustomizeUiState.Home)
     var selectedScheduleId by mutableStateOf<Int?>(null)
-    var currentSnapshot by mutableStateOf<Bitmap?>(null)
-    var currentSnapshotScheduleId by mutableStateOf<Int?>(null)
+    val currentSnapshot: Bitmap? get() = selectedScheduleId?.let(snapshots::get)
     var transitionFromSnapshot by mutableStateOf<Bitmap?>(null)
     val snapshots = mutableStateMapOf<Int, Bitmap>()
+    val unavailablePreviews = mutableStateListOf<Int>()
     val orderIds = mutableStateListOf<Int>()
     val enterProgress = Animatable(0f)
     val chromeProgress = Animatable(0f)
@@ -53,6 +51,9 @@ class SchedulePickerState {
     val interactionsLocked: Boolean
         get() = phase !is CustomizeUiState.Picker
 
+    val entering: Boolean
+        get() = phase is CustomizeUiState.CapturingSnapshots || phase is CustomizeUiState.EnteringPicker
+
     fun startDeleteReveal(scheduleId: Int) {
         deletingScheduleId = scheduleId
         deleteReveal = 1f
@@ -65,31 +66,52 @@ class SchedulePickerState {
         return true
     }
 
+    /** Replace a preview without invalidating a bitmap that Compose may still be drawing. */
+    fun putSnapshot(scheduleId: Int, bitmap: Bitmap) {
+        // `Bitmap.asImageBitmap()` wraps the same native allocation. The old card can remain
+        // in the render tree for one or more frames after this map entry changes, so recycling
+        // here causes an immediate native crash on the next draw. The bounded map drops the
+        // reference and lets the platform reclaim the old allocation after Compose releases it.
+        snapshots[scheduleId] = bitmap
+    }
+
+    /** Remove a preview while allowing the current Compose frame to finish using it. */
+    fun removeSnapshot(scheduleId: Int) {
+        snapshots.remove(scheduleId)
+    }
+
+    /** Clear picker references. Compose owns the draw lifecycle of the wrapped bitmaps. */
+    private fun releaseSnapshots() {
+        snapshots.clear()
+        transitionFromSnapshot = null
+    }
+
     fun reset() {
         phase = CustomizeUiState.Home
         selectedScheduleId = null
-        currentSnapshot = null
-        currentSnapshotScheduleId = null
-        transitionFromSnapshot = null
+        releaseSnapshots()
         deletingScheduleId = null
         deleteReveal = 0f
         deleteScale = 1f
         deleteAlpha = 1f
         preparingExit = false
         orderIds.clear()
+        unavailablePreviews.clear()
     }
+
 }
 
 @Composable
 fun rememberSchedulePickerState(): SchedulePickerState = remember { SchedulePickerState() }
 
-fun AppState.forSchedule(scheduleId: Int): AppState {
-    val targetConfig = allConfigs.firstOrNull { it.id == scheduleId } ?: defaultConfig(scheduleId)
-    val targetPeriods = allPeriods.filter { it.scheduleId == scheduleId }.ifEmpty { defaultPeriods(scheduleId) }
+fun AppState.forSchedule(scheduleId: Int): AppState? {
+    if (!loaded) return null
+    val targetConfig = allConfigs.firstOrNull { it.id == scheduleId } ?: return null
+    val targetPeriods = allPeriods.filter { it.scheduleId == scheduleId }
+    if (targetPeriods.isEmpty()) return null
     return copy(
         courses = allCourses.filter { it.scheduleId == scheduleId },
         config = targetConfig,
         periods = targetPeriods,
-        loaded = true
     )
 }

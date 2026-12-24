@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.kyant.backdrop.Backdrop
@@ -58,6 +59,7 @@ internal fun courseEditorDayCornerRadius(
 internal data class CourseEditorClickedSource(
     val bounds: Rect,
     val visibleBounds: Rect,
+    val foreground: CardForeground,
     val dayAppearance: CourseEditorDayAppearance? = null,
     val weekAppearance: CourseEditorWeekAppearance? = null,
 )
@@ -80,11 +82,11 @@ internal class CourseEditorFlightRegistry {
         target.open()
         return true
     }
-    fun captureSource(bounds: Rect, visibleBounds: Rect, appearance: CourseEditorDayAppearance) {
-        clickedSource = CourseEditorClickedSource(bounds, visibleBounds, dayAppearance = appearance)
+    fun captureSource(bounds: Rect, visibleBounds: Rect, foreground: CardForeground, appearance: CourseEditorDayAppearance) {
+        clickedSource = CourseEditorClickedSource(bounds, visibleBounds, foreground, dayAppearance = appearance)
     }
-    fun captureSource(bounds: Rect, visibleBounds: Rect, appearance: CourseEditorWeekAppearance) {
-        clickedSource = CourseEditorClickedSource(bounds, visibleBounds, weekAppearance = appearance)
+    fun captureSource(bounds: Rect, visibleBounds: Rect, foreground: CardForeground, appearance: CourseEditorWeekAppearance) {
+        clickedSource = CourseEditorClickedSource(bounds, visibleBounds, foreground, weekAppearance = appearance)
     }
     fun consumeSource(bounds: Rect?): CourseEditorClickedSource? {
         val source = clickedSource

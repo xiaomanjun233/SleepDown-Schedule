@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.app.state
 
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -9,6 +10,7 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
@@ -94,6 +96,7 @@ class ScheduleViewModel(
         scope = viewModelScope,
         requestRefresh = refreshCoordinator::request,
         onMessage = { mutableSnackbar.value = it },
+        resources = app.resources,
     )
     private val scheduleActions = ScheduleActions(
         app, repository, viewModelScope, refreshCoordinator::request,
@@ -145,17 +148,17 @@ class ScheduleViewModel(
     init {
         viewModelScope.launch {
             refreshCoordinator.failures.collect { error ->
-                mutableSnackbar.value = error.message ?: "系统课表界面刷新失败，请稍后重试"
+                mutableSnackbar.value = error.message ?: app.getString(R.string.home_refresh_failed_retry)
             }
         }
         viewModelScope.launch {
             globalSettingsSaver.failures.collect { error ->
-                mutableSnackbar.value = error.message ?: "设置保存失败，请重试"
+                mutableSnackbar.value = error.message ?: app.getString(R.string.home_settings_save_failed_retry)
             }
         }
         viewModelScope.launch {
             personalizationSaver.failures.collect { error ->
-                mutableSnackbar.value = error.message ?: "个性化设置保存失败，请重试"
+                mutableSnackbar.value = error.message ?: app.getString(R.string.home_personalization_save_failed_retry)
             }
         }
         viewModelScope.launch {
@@ -229,7 +232,7 @@ class ScheduleViewModel(
         draft: ImportDraft,
         createNewSchedule: Boolean = false,
         expectedScheduleId: Int,
-        historySource: String = "常规导入",
+        historySource: String = getApplication<Application>().getString(R.string.import_history_default_source),
         onFailure: ((Throwable) -> Unit)? = null,
         onDone: (Int) -> Unit,
     ) = importActions.importDraft(draft, createNewSchedule, expectedScheduleId, historySource, onFailure, onDone)
@@ -239,15 +242,23 @@ class ScheduleViewModel(
         refreshCoordinator.request()
     }
 
-    fun saveConfigForSchedule(
-        scheduleId: Int,
-        config: ScheduleConfigEntity,
-        periods: List<PeriodEntity>,
-        finish: (() -> Unit)? = null,
-    ) = viewModelScope.launch {
-        repository.saveConfigForSchedule(scheduleId, config, periods)
-        refreshCoordinator.request()
-        finish?.invoke()
+    internal fun saveQuickSettings(
+        before: QuickScheduleDraft,
+        edited: QuickScheduleDraft,
+        finish: (String?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val error = try {
+                repository.saveQuickSettings(before, edited)
+                refreshCoordinator.request()
+                null
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                failure.message ?: getApplication<Application>().getString(R.string.home_schedule_save_failed_retry)
+            }
+            finish(error)
+        }
     }
 
     fun savePersonalization(config: ScheduleConfigEntity) {
@@ -262,7 +273,7 @@ class ScheduleViewModel(
                 throw cancelled
             } catch (error: Throwable) {
                 Log.w("ScheduleViewModel", "Personalization exit save failed", error)
-                mutableSnackbar.value = error.message ?: "个性化设置保存失败，请重试"
+                mutableSnackbar.value = error.message ?: getApplication<Application>().getString(R.string.home_personalization_save_failed_retry)
             }
             finish()
         }
@@ -289,18 +300,16 @@ class ScheduleViewModel(
         globalSettingsSaver.enqueueNotification(config, baseline = state.value.config)
     }
 
-    fun createSchedule(
-        name: String = "新课表",
-        activate: Boolean = true,
-        onCreated: ((Int) -> Unit)? = null,
-    ) = scheduleActions.createSchedule(name, activate, onCreated)
+    internal suspend fun createSchedule() = scheduleActions.createScheduleProfile(
+        getApplication<Application>().getString(R.string.home_new_schedule_name),
+        activate = false
+    )
 
-    fun activateSchedule(scheduleId: Int, finish: (() -> Unit)? = null) =
-        scheduleActions.activateSchedule(scheduleId, finish)
+    internal suspend fun activateSchedule(scheduleId: Int) = scheduleActions.activateScheduleProfile(scheduleId)
 
     fun renameSchedule(scheduleId: Int, name: String) = scheduleActions.renameSchedule(scheduleId, name)
 
-    fun deleteSchedule(scheduleId: Int) = scheduleActions.deleteSchedule(scheduleId)
+    internal suspend fun deleteSchedule(scheduleId: Int) = scheduleActions.deleteScheduleProfile(scheduleId)
 
     fun openAgentPage(onResult: (AgentPlanExecutionResult) -> Unit, open: (AppState) -> Unit) =
         agentScheduleActions.openAgentPage(onResult, open)

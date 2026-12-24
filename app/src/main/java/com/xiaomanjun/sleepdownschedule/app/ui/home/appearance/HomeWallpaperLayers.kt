@@ -13,7 +13,6 @@ import androidx.compose.ui.draw.drawWithContent
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.performance.HomeWallpaperImages
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -86,7 +85,6 @@ internal fun HomeWallpaperLayers(
     sampling: HomeWallpaperSampling,
     noWallpaperResolved: Boolean,
     personalizationPreviewState: PersonalizationPreviewState,
-    startupPhase: StartupPhase
 ) {
     val updateHomeWallpaperRecordKey: (WallpaperPixels?) -> Unit = remember {
         { homeWallpaperRecordKey.value = it }
@@ -120,7 +118,6 @@ internal fun HomeWallpaperLayers(
                     HomeWallpaper(
                         visualState.config,
                         wallpaperImages,
-                        startupPhase,
                         previewState = personalizationPreviewState,
                         onRecordKeyChanged = updateHomeWallpaperRecordKey
                     )

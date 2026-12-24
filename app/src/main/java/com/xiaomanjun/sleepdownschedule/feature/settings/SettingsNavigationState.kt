@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.getValue
@@ -10,48 +11,36 @@ import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 enum class SettingsSection { Schedule, Notifications }
 
-internal fun SettingsPage.title(): String = when (this) {
-    SettingsPage.Root -> "设置"
-    SettingsPage.General -> "通用设置"
-    SettingsPage.LiquidGlass -> "液态玻璃调节"
-    SettingsPage.GlowMaterials -> "质感视效"
-    SettingsPage.Widgets -> "小组件设置"
-    SettingsPage.AiImport -> "AI 设置"
-    SettingsPage.DayAgent -> "AI 助理"
-    SettingsPage.Schedule -> "课表设置"
-    SettingsPage.PeriodSchemes -> "作息管理"
-    SettingsPage.SpecialCourses -> "特殊课程"
-    SettingsPage.ScheduleAdjustments -> "调休课表"
-    SettingsPage.AutoRefreshSchedule -> "自动刷新课表"
-    SettingsPage.Notifications -> "通知设置"
-    SettingsPage.ScheduleManager -> "多课表管理"
-    SettingsPage.BackupRestore -> "备份与恢复"
-    SettingsPage.WebDav -> "WebDAV 备份"
-    SettingsPage.BackupPreview -> "恢复预览"
-    SettingsPage.About -> "关于应用"
-    SettingsPage.Changelog -> "更新日志"
-    SettingsPage.SoftwareUpdate -> "软件更新"
-    SettingsPage.AutoUpdate -> "自动更新设置"
-    SettingsPage.Feedback -> "问题反馈"
-    SettingsPage.Donate -> "捐赠支持"
-	SettingsPage.PrivacyPolicy -> "隐私政策"
+@androidx.compose.runtime.Composable
+internal fun SettingsPage.title(): String = androidx.compose.ui.res.stringResource(titleResource())
+
+@androidx.annotation.StringRes
+internal fun SettingsPage.titleResource(): Int = when (this) {
+    SettingsPage.Root -> R.string.settings_root
+    SettingsPage.General -> R.string.settings_general
+    SettingsPage.LiquidGlass -> R.string.settings_liquid_glass
+    SettingsPage.GlowMaterials -> R.string.settings_glow_materials
+    SettingsPage.Widgets -> R.string.settings_widgets
+    SettingsPage.AiImport -> R.string.settings_ai_import
+    SettingsPage.DayAgent -> R.string.settings_day_agent
+    SettingsPage.Schedule -> R.string.settings_schedule
+    SettingsPage.PeriodSchemes -> R.string.settings_period_schemes
+    SettingsPage.SpecialCourses -> R.string.settings_special_courses
+    SettingsPage.ScheduleAdjustments -> R.string.settings_schedule_adjustments
+    SettingsPage.AutoRefreshSchedule -> R.string.settings_auto_refresh_schedule
+    SettingsPage.Notifications -> R.string.settings_notifications
+    SettingsPage.BackupRestore -> R.string.settings_backup_restore
+    SettingsPage.WebDav -> R.string.settings_web_dav
+    SettingsPage.BackupPreview -> R.string.settings_backup_preview
+    SettingsPage.About -> R.string.settings_about
+    SettingsPage.Changelog -> R.string.settings_changelog
+    SettingsPage.SoftwareUpdate -> R.string.settings_software_update
+    SettingsPage.AutoUpdate -> R.string.settings_auto_update
+    SettingsPage.Feedback -> R.string.settings_feedback
+    SettingsPage.Donate -> R.string.settings_donate
+	SettingsPage.PrivacyPolicy -> R.string.settings_privacy_policy
 }
 
-internal fun SettingsPage.usesPersistentCenteredSettingsTitle(): Boolean = when (this) {
-    SettingsPage.LiquidGlass,
-    SettingsPage.GlowMaterials,
-    SettingsPage.Widgets,
-    SettingsPage.PeriodSchemes,
-    SettingsPage.SpecialCourses,
-    SettingsPage.AutoRefreshSchedule,
-    SettingsPage.About,
-	SettingsPage.Changelog,
-    SettingsPage.SoftwareUpdate,
-    SettingsPage.Feedback,
-    SettingsPage.AutoUpdate,
-	SettingsPage.PrivacyPolicy -> true
-    else -> false
-}
 
 internal data class TabletSettingsNavigationState(
     val rootPage: SettingsPage = SettingsPage.General,

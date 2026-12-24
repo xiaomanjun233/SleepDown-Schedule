@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.app.ui.home
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -59,6 +61,9 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOver
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeDockPlusAnchor
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffState
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeJumpWeekDialog
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReturnDateButton
@@ -70,7 +75,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.personalization.Personaliza
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseAddPreview
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewPage
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewHost
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerState
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
@@ -162,8 +167,8 @@ internal data class HomeModalScope(
     val imports: HomeImportSubmission,
     val importHandoff: HomeImportHandoffState,
     val automaticUpdates: AppUpdateSession,
-    val onOpenImport: () -> Unit,
     val onCloseEditing: () -> Unit,
+    val onCoursePageSaved: (List<CourseEntity>) -> Boolean = { onCloseEditing(); false },
     val onSelectDisplayWeek: (Int) -> Unit,
     val onSavePersonalization: (ScheduleConfigEntity) -> Unit,
     val onApplyCourseEdit: (
@@ -182,26 +187,29 @@ internal data class HomeModalScope(
 @Composable
 internal fun HomePopupOrchestrator(
     scope: HomePopupScope,
-    dockPlusBounds: () -> Rect,
+    dockPlusAnchor: () -> HomeDockPlusAnchor,
     handleHomeAgentAction: AgentActionHandler,
-    readQuickSettingsDraft: (Int) -> QuickScheduleDraft,
+    readQuickSettingsDraft: (Int) -> QuickScheduleDraft?,
     onReturnToScheduleManager: () -> Unit,
-    onSaveQuickSettings: (QuickScheduleDraft, () -> Unit) -> Unit,
+    onSaveQuickSettings: (QuickScheduleDraft, QuickScheduleDraft, (String?) -> Unit) -> Unit,
     onImportFiles: (List<Uri>) -> Unit,
     onRequestCourseEditScope: (List<CourseEntity>, List<CourseEntity>, Int?) -> Unit,
     onRequestCourseDeleteScope: (List<CourseEntity>, Int?) -> Unit,
 ) {
+    val context = LocalContext.current
+    val strings = context.resources
     val state = scope.currentSchedule.value
     val weekAssistantConversation = scope.homeAssistant.stage == HomeAssistantStage.Conversation
     val courseEditorRequest = scope.editing.registry.active.request
     Box(Modifier.fillMaxSize()) {
         HomeReturnDateButton(
             visible = scope.showReturnDateButton,
-            contentLabel = if (scope.homeMode == HomeMode.Day) "回到今天" else "回到本周",
-            plusBounds = dockPlusBounds,
+            contentLabel = if (scope.homeMode == HomeMode.Day) strings.getString(R.string.home_back_today) else strings.getString(R.string.home_back_week),
+            plusAnchor = dockPlusAnchor,
             hasPhoneDock = !scope.adaptiveMetrics.isLargeScreen,
             safeBottom = scope.adaptiveMetrics.safeBottom,
             backdrop = scope.scene.chrome,
+            blurRadius = homeChromeBlur(LiquidChrome.blur, scope.visualState.config),
             onReturn = if (scope.homeMode == HomeMode.Day) scope.calendar::returnToToday
             else scope.calendar::returnToCurrentWeek
         )
@@ -387,7 +395,6 @@ internal fun HomeMenuAndEditorsOrchestrator(
                     show = scope.menuRequests.jumpWeekVisible,
                     initialWeek = scope.calendar.week,
                     totalWeeks = scope.visualState.config.totalWeeks,
-                    backdrop = scope.overlays.dialog,
                     config = scope.visualState.config,
                     onDismissRequest = scope.menuRequests::dismissJumpWeek,
                     onDismissFinished = { targetWeek ->
@@ -440,7 +447,6 @@ internal fun HomeModalOrchestrator(
 
     WebDavRestorePrompt(
         scope.state.config,
-        scope.chromeBackdrop,
         canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && dialogs.request == null &&
             scope.imports.scriptPrompt == null && !scope.hasActiveCourseEditor && !scope.hasActiveMenuRequest
     ) {
@@ -488,19 +494,34 @@ internal fun HomeModalOrchestrator(
     when (val dialog = dialogs.rendered) {
         null, is HomeDialog.EditWallpaper -> Unit
         is HomeDialog.ConfirmImport -> {
+            val expectedId = dialog.expectedScheduleId ?: scope.state.config.id
+            val targetName = scope.scheduleProfiles.firstOrNull { it.id == expectedId }?.name
+                ?: context.getString(R.string.import_current_schedule_fallback)
+            val overwriteTarget = com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget(
+                scheduleId = expectedId,
+                scheduleName = targetName,
+                existingCourseCount = if (expectedId == scope.state.config.id) scope.state.courses.size else 0,
+                existingPeriodCount = if (expectedId == scope.state.config.id) scope.state.periods.size else 0,
+                hasCustomTimetable = expectedId == scope.state.config.id && scope.state.config.activeTimetableComboId != null,
+                currentScheduleId = scope.state.config.id,
+            )
             ImportPreviewPage(
                 draft = dialog.draft,
                 config = scope.state.config,
                 visible = dialogs.visible,
                 submitting = scope.importHandoff.submitting,
                 errorMessage = dialog.errorMessage,
+                overwriteTarget = overwriteTarget,
+                willAutoUploadScript = dialog.willAutoUploadScript,
                 onContentMountedChanged = scope.importHandoff::onPreviewMountedChanged,
                 onBack = {
                     scope.imports.dismissPreview()
                     dialogs.dismiss()
-                    if (dialog.returnToImport) scope.onOpenImport()
                 },
-                onDraftChanged = { dialogs.request = dialog.copy(draft = it, errorMessage = null) },
+                sourceProgress = dialog.sourceProgress,
+                onDraftChanged = { revised, progress ->
+                    dialogs.request = dialog.copy(draft = revised, errorMessage = null, sourceProgress = progress)
+                },
                 onConfirm = { createNew -> scope.imports.confirm(dialog, createNew, scope.visualState, scope.state) }
             )
         }
@@ -514,7 +535,13 @@ internal fun HomeModalOrchestrator(
             ) { destination ->
                 if (dialogs.request === dialog) {
                     dialogs.dismiss()
-                    scope.onCloseEditing()
+                    if (scope.onCoursePageSaved(dialog.originals)) {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.course_page_saved_keep_editing),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
                     if (destination != null) scope.onSelectDisplayWeek(destination)
                 }
             }
@@ -522,7 +549,6 @@ internal fun HomeModalOrchestrator(
         is HomeDialog.ApplyCourseDelete -> {
             ApplyCourseDeleteDialog(
                 course = dialog.course,
-                backdrop = scope.dialogBackdrop,
                 config = scope.state.config,
                 targetWeek = dialog.targetWeek,
                 onSingle = {
@@ -539,7 +565,6 @@ internal fun HomeModalOrchestrator(
     if (prompts.allowLocalPrompts) {
         AppUpdateDialogHost(
             session = scope.automaticUpdates,
-            backdrop = scope.chromeBackdrop,
             config = scope.state.config,
             onRetry = { scope.automaticUpdates.checkForUpdate(markDailyCheck = false) },
             onOpenRelease = { release -> openExternalReleaseUrl(context, release.releaseUrl) },
@@ -555,6 +580,6 @@ private fun openExternalReleaseUrl(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "未找到可打开此链接的浏览器", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.home_no_browser), Toast.LENGTH_SHORT).show()
     }
 }

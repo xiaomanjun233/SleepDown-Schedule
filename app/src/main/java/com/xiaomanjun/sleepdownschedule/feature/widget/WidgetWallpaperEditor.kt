@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
@@ -55,7 +56,6 @@ import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState
@@ -79,7 +79,6 @@ internal data class WidgetEditRequest(
 internal fun WidgetWallpaperEditor(
     request: WidgetEditRequest,
     state: AppState,
-    config: ScheduleConfigEntity,
     backdrop: Backdrop?,
     onSourceHandoff: () -> Unit,
     onCancel: () -> Unit,
@@ -276,7 +275,7 @@ internal fun WidgetWallpaperEditor(
                     }
                 )
                 Text(
-                    "请选择一张图片",
+                    stringResource(R.string.widget_editor_pick_prompt),
                     color = Color.White.copy(alpha = 0.66f * editorAlpha)
                 )
             }
@@ -291,14 +290,20 @@ internal fun WidgetWallpaperEditor(
                 .graphicsLayer { alpha = ((p - 0.5f) / 0.34f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            WallpaperHeaderButton("取消", backdrop, Color(0xFF4A4A4F).copy(alpha = 0.78f), !closing) {
+            WallpaperHeaderButton(stringResource(R.string.action_cancel), backdrop, Color(0xFF4A4A4F).copy(alpha = 0.78f), !closing) {
                 closeThen(action = onCancel)
             }
-            Spacer(Modifier.weight(1f))
-            Text("调整组件背景", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.widget_editor_title),
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+            )
             WallpaperHeaderButton(
-                "完成",
+                stringResource(R.string.action_done),
                 backdrop,
                 controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.84f),
                 !closing && !sourceLoading && (uri == null || bitmap != null)
@@ -332,10 +337,10 @@ internal fun WidgetWallpaperEditor(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                WidgetWallpaperRoundAction("选择图片", R.drawable.ic_image_attachment, false, backdrop) {
+                WidgetWallpaperRoundAction(stringResource(R.string.widget_editor_choose_image), R.drawable.ic_image_attachment, false, backdrop) {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
-                WidgetWallpaperRoundAction("清除壁纸", R.drawable.ic_trash, true, backdrop) {
+                WidgetWallpaperRoundAction(stringResource(R.string.widget_editor_clear_wallpaper), R.drawable.ic_trash, true, backdrop) {
                     uri = null
                     bitmap = null
                     sourceSize = null
@@ -343,7 +348,7 @@ internal fun WidgetWallpaperEditor(
                     cleared = true
                 }
             }
-            Text("双指缩放 · 拖动调整", color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.widget_editor_gesture_hint), color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

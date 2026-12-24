@@ -68,8 +68,7 @@ object AgentSettingRegistry {
         AgentSettingDefinition("COURSE_CARD_REFRACTION", "课程卡片折射强度", "0..1小数", "PERSONALIZATION"),
         AgentSettingDefinition("COURSE_CARD_GAUSSIAN_BLUR", "课程卡片高斯模糊", "true/false", "PERSONALIZATION"),
         AgentSettingDefinition("COURSE_CARD_COLORED_TEXT", "课程卡片彩色文字", "true/false", "PERSONALIZATION"),
-        AgentSettingDefinition("HOME_CHROME_BLUR_SCALE", "首页玻璃模糊倍数", "0..2小数", "PERSONALIZATION"),
-        AgentSettingDefinition("HOME_CHROME_SAMPLING_SCALE", "首页玻璃采样倍数", "0..2小数", "PERSONALIZATION"),
+        AgentSettingDefinition("HOME_CHROME_BLUR_SCALE", "首页玻璃模糊倍数", "0..4小数", "PERSONALIZATION"),
         AgentSettingDefinition("APP_ICON_STYLE", "应用图标风格", "MINIMAL/KANBAN", "GENERAL"),
         AgentSettingDefinition("APP_ICON_MODE", "应用图标深浅", "LIGHT/DARK/FOLLOW_DARK_MODE", "GENERAL"),
         AgentSettingDefinition("DAY_AGENT_ENABLED", "AI 助理总开关", "true/false", "DAY_AGENT"),
@@ -188,7 +187,6 @@ object AgentSettingRegistry {
         "COURSE_CARD_GAUSSIAN_BLUR" to config.courseCardGaussianBlurEnabled.toString(),
         "COURSE_CARD_COLORED_TEXT" to config.courseCardColoredTextEnabled.toString(),
         "HOME_CHROME_BLUR_SCALE" to config.homeChromeBlurScale.toString(),
-        "HOME_CHROME_SAMPLING_SCALE" to config.homeChromeSamplingScale.toString(),
         "APP_ICON_STYLE" to (context?.let { AppIconManager.currentStyle(it).name } ?: "UNKNOWN"),
         "APP_ICON_MODE" to (context?.let { AppIconManager.currentMode(it).name } ?: "UNKNOWN"),
         "COURSE_CARD_PALETTE" to decodeCourseCardPalette(config.courseCardPalette)
@@ -232,8 +230,8 @@ object AgentSettingRegistry {
             "WALLPAPER_BRIGHTNESS_PERCENT" -> raw.floatIn(35f, 100f)
              "COURSE_CARD_FONT_PERCENT" -> raw.floatIn(80f, 135f)
              "WEEK_CARD_HEIGHT_PERCENT", "WEEK_CARD_CORNER_PERCENT" -> raw.floatIn(0f, 100f)
-            "COURSE_CARD_REFRACTION", "HOME_CHROME_BLUR_SCALE", "HOME_CHROME_SAMPLING_SCALE" ->
-                raw.floatIn(0f, 2f)
+            "COURSE_CARD_REFRACTION" -> raw.floatIn(0f, 2f)
+            "HOME_CHROME_BLUR_SCALE" -> raw.floatIn(0f, 4f)
             "APP_ICON_STYLE" -> raw.uppercase().takeIf { it in setOf("MINIMAL", "KANBAN") }
             "APP_ICON_MODE" -> raw.uppercase().takeIf {
                 it in setOf("LIGHT", "DARK", "FOLLOW_DARK_MODE")
@@ -354,9 +352,6 @@ object AgentSettingRegistry {
         }
         "HOME_CHROME_BLUR_SCALE" -> value?.toFloatOrNull()?.let {
             config.copy(homeChromeBlurScale = it)
-        }
-        "HOME_CHROME_SAMPLING_SCALE" -> value?.toFloatOrNull()?.let {
-            config.copy(homeChromeSamplingScale = it)
         }
         "COURSE_CARD_COLOR" -> value?.let { parseColor(it) }?.let { color ->
             if (color == MulticolorCourseCardArgb) {

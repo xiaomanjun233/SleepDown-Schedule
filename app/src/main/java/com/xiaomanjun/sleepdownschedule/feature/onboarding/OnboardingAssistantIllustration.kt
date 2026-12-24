@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -30,7 +31,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +57,7 @@ internal fun AiAssistantStageIllustration(
     reducedMotion: Boolean,
     onEntranceSettled: (() -> Unit)?,
 ) {
+    val strings = LocalContext.current.resources
     val chatReveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val importReveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val showDetails by remember(reveal) { derivedStateOf { reveal() > 0.25f } }
@@ -100,7 +102,7 @@ internal fun AiAssistantStageIllustration(
                     .padding(horizontal = 12.dp, vertical = 3.5.dp),
             ) {
                 BasicText(
-                    text = "第8节",
+                    text = strings.getString(R.string.guide_period_eight),
                     style = TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                 )
             }
@@ -132,12 +134,12 @@ internal fun AiAssistantStageIllustration(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BasicText(
-                            text = "距上课",
+                            text = strings.getString(R.string.guide_until_class),
                             style = TextStyle(color = Color(0xFFD93832), fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                         )
                         Spacer(Modifier.width(5.dp))
                         BasicText(
-                            text = "高等数学",
+                            text = strings.getString(R.string.guide_calculus),
                             style = TextStyle(color = OnboardingTokens.PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold),
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
@@ -153,7 +155,7 @@ internal fun AiAssistantStageIllustration(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         BasicText(
-                            text = "教学楼 W102 | 李教授",
+                            text = strings.getString(R.string.guide_classroom),
                             style = TextStyle(color = OnboardingTokens.SecondaryText, fontSize = 10.5.sp),
                         )
                         BasicText(
@@ -189,11 +191,11 @@ internal fun AiAssistantStageIllustration(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BasicText(
-                            text = "18°C · 今日 2 节课",
+                            text = strings.getString(R.string.guide_temp),
                             style = TextStyle(color = OnboardingTokens.SecondaryText, fontSize = 10.5.sp),
                         )
                         BasicText(
-                            text = "点击卡片与 AI 助理对话",
+                            text = strings.getString(R.string.guide_chat_hint),
                             style = TextStyle(color = OnboardingTokens.SecondaryText, fontSize = 10.sp, fontWeight = FontWeight.Medium),
                         )
                     }
@@ -229,14 +231,14 @@ internal fun AiAssistantStageIllustration(
                     },
             )
             BasicText(
-                text = "明天早上有 2 节课，已为你调整好实验时段",
+                text = strings.getString(R.string.guide_chat_example),
                 style = TextStyle(color = OnboardingTokens.PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        // 3) Authentic Import Channels row (generic "教务导入")
+        // 3) Authentic Import Channels row (generic strings.getString(R.string.guide_edu))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -248,19 +250,19 @@ internal fun AiAssistantStageIllustration(
         ) {
             MiniImportChannelChip(
                 iconRes = R.drawable.ic_school_import,
-                label = "教务导入",
+                label = strings.getString(R.string.guide_edu),
                 tint = Color(0xFF10B981),
                 modifier = Modifier.weight(1f),
             )
             MiniImportChannelChip(
                 iconRes = R.drawable.ic_ai_import,
-                label = "AI 识图/PDF",
+                label = strings.getString(R.string.guide_ai_file),
                 tint = Color(0xFF7C3AED),
                 modifier = Modifier.weight(1f),
             )
             MiniImportChannelChip(
                 iconRes = R.drawable.ic_share_schedule,
-                label = "口令导入",
+                label = strings.getString(R.string.guide_code),
                 tint = Color(0xFFF97316),
                 modifier = Modifier.weight(1f),
             )
@@ -285,7 +287,7 @@ private fun MiniImportChannelChip(
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
         Icon(
-            painter = painterResource(iconRes),
+            painter = homeActionIconPainter(iconRes),
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(14.dp),

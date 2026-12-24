@@ -41,7 +41,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
+import androidx.compose.ui.draw.drawWithContent
+import com.itos.coui.effect.CouiSpotlightTouch
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -294,7 +297,6 @@ internal fun WeekEditOverlayHost(
                         com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapBadge(
                             count = motion.tuckUnderOverlapCount,
                             cardCorner = hostCorner,
-                            backdrop = backdrop,
                             config = config,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
@@ -328,15 +330,22 @@ private fun WeekEditCardGlow(config: ScheduleConfigEntity, pressed: Boolean,
     radiusPx: Float, spotAlpha: Float, fallbackAlpha: Float, modifier: Modifier) {
     // The halo belongs to the lifted card; touch coordinates only drive the editing gesture.
     val position = Offset(radiusPx, radiusPx)
+    val dark = com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme(config)
     val native = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeFollowLightRenderer.current
     if (native?.invoke(com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeFollowLightRequest(
-            modifier, com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme(config),
-            position, pressed, radiusPx)) == true) return
-    val scope = rememberCoroutineScope()
-    val highlight = remember(scope, radiusPx, spotAlpha, fallbackAlpha) {
-        InteractiveHighlight(scope, radius = { radiusPx }, ambientAlpha = 0f,
-            spotAlpha = spotAlpha, fallbackAlpha = fallbackAlpha)
-    }
-    LaunchedEffect(position, pressed) { highlight.updateExternal(position, pressed, followPointerExactly = true) }
-    Box(modifier.then(highlight.modifier))
+            modifier, dark, position, pressed, radiusPx)) == true) return
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
+    val (input, light) = rememberCouiSpotlight(
+        interactive = !superPerformance,
+        preset = SpotlightPreset.OpaqueMedium2,
+        dark = dark,
+        intensity = 1.2f,
+        startRadius = radiusPx,
+        endRadius = radiusPx,
+        externalTouch = { CouiSpotlightTouch(position, pressed) },
+    )
+    Box(modifier.then(input).then(if (light != null) Modifier.drawWithContent {
+        drawContent()
+        light.invoke(this)
+    } else Modifier))
 }

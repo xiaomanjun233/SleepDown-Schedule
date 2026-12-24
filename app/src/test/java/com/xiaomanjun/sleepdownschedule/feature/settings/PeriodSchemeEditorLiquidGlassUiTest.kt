@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26, 35], application = Application::class)
+@Config(sdk = [26, 35], application = Application::class, qualifiers = "zh-rCN")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PeriodSchemeEditorLiquidGlassUiTest {
     @get:Rule val compose = createComposeRule()
@@ -49,7 +49,7 @@ class PeriodSchemeEditorLiquidGlassUiTest {
     }
 
     @Test
-    @Config(sdk = [35])
+    @Config(sdk = [35], qualifiers = "zh-rCN")
     fun periodSchemeEditorOpensAndAddsPeriodInGlowMode() {
         verifyEditorOpensAndAddsPeriod(VisualEffectMode.Glow)
     }

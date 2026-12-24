@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,7 @@ import com.xiaomanjun.sleepdownschedule.PeriodTimePickerBounds
 import com.xiaomanjun.sleepdownschedule.PeriodTimeSelection
 import com.xiaomanjun.sleepdownschedule.PeriodTimeSelectionAnchor
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.constrainPeriodTimeSelection
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.domain.schedule.constrainPeriodTimeSelection
@@ -84,6 +86,81 @@ fun showNativeTimePicker(context: Context, currentValue: String, onPicked: (Stri
 }
 
 @Composable
+fun SettingsWeekCountPickerRow(
+    title: String,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    config: ScheduleConfigEntity,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+    range: IntRange = 1..60,
+) {
+    val strings = LocalContext.current.resources
+    val bounded = value.coerceIn(range)
+    var showPicker by remember { mutableStateOf(false) }
+    var pickerWeeks by remember(bounded, showPicker) { mutableIntStateOf(bounded) }
+    SettingsPickerValueRow(
+        title = title,
+        value = strings.getString(R.string.schedule_weeks_value, bounded),
+        enabled = enabled,
+        compact = compact,
+        onClick = { showPicker = true }
+    )
+    SleepDownPickerDialog(
+        show = showPicker,
+        title = title,
+        onDismissRequest = { showPicker = false },
+        config = config,
+        actions = listOf(
+            LiquidAlertAction(
+                strings.getString(R.string.action_cancel),
+                LiquidAlertActionStyle.Cancel,
+                enabled = true,
+                dismissOnClick = false,
+                onClick = action@{ showPicker = false }
+            ),
+            LiquidAlertAction(
+                strings.getString(R.string.action_ok),
+                LiquidAlertActionStyle.Primary,
+                enabled = true,
+                dismissOnClick = false,
+                onClick = action@{
+                    onValueChange(pickerWeeks.coerceIn(range))
+                    showPicker = false
+                }
+            )
+        )
+    ) {
+        val pickerContentColor = LocalContentColor.current
+        SettingsNumberPicker(
+            value = pickerWeeks.coerceIn(range),
+            onValueChange = { pickerWeeks = it },
+            range = range,
+            visibleItemCount = 3,
+            label = { strings.getString(R.string.schedule_weeks_value, it) },
+            colors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
+                selectedTextColor = pickerContentColor,
+                unselectedTextColor = pickerContentColor.copy(alpha = 0.34f),
+                disabledSelectedTextColor = pickerContentColor.copy(alpha = 0.55f),
+                disabledUnselectedTextColor = pickerContentColor.copy(alpha = 0.22f)
+            ),
+            textStyle = MaterialTheme.typography.headlineSmall.copy(
+                color = pickerContentColor,
+                fontSize = 27.sp
+            ),
+            itemHeight = 46.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(
+                    if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls)
+                        CouiPickerDefaults.height + CouiPickerDefaults.padding * 2
+                    else 138.dp
+                )
+        )
+    }
+}
+
+@Composable
 fun SettingsDatePickerRow(
     title: String,
     value: String,
@@ -94,6 +171,7 @@ fun SettingsDatePickerRow(
     yearRange: IntRange = 2000..2100,
     initialDate: LocalDate? = null,
 ) {
+    val strings = LocalContext.current.resources
     val popupBackdrop = LocalSettingsPopupBackdrop.current ?: backdrop
     var showPicker by remember { mutableStateOf(false) }
     val pickerDate = remember(value, showPicker, initialDate) {
@@ -110,16 +188,16 @@ fun SettingsDatePickerRow(
     )
     SleepDownPickerDialog(
         show = showPicker,
-        title = if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) "" else "选择日期",
+        title = if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) "" else strings.getString(R.string.settings_detail_select_date),
         onDismissRequest = { showPicker = false },
         config = config,
         actions = listOf(
-            LiquidAlertAction("取消",
+            LiquidAlertAction(strings.getString(R.string.action_cancel),
                 LiquidAlertActionStyle.Cancel, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     showPicker = false
                 }),
-            LiquidAlertAction("确定",
+            LiquidAlertAction(strings.getString(R.string.action_ok),
                 LiquidAlertActionStyle.Primary, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     val maxDay = java.time.YearMonth.of(pickerYear, pickerMonth).lengthOfMonth()
@@ -151,6 +229,7 @@ internal fun SettingsDatePickerContent(
     modifier: Modifier = Modifier,
     yearRange: IntRange = 2000..2100
 ) {
+    val strings = LocalContext.current.resources
     val maxDay = java.time.YearMonth.of(year, month).lengthOfMonth()
     if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
         val context = LocalContext.current
@@ -206,7 +285,7 @@ internal fun SettingsDatePickerContent(
                 onValueChange = onYearChange,
                 range = yearRange,
                 visibleItemCount = 3,
-                label = { "${it}年" },
+                label = { if (strings.configuration.locales[0]?.language == "en") "$it" else "${it}年" },
                 textStyle = pickerTextStyle,
                 modifier = Modifier.weight(if (compactPicker) 1.65f else 1.5f)
             )
@@ -215,7 +294,7 @@ internal fun SettingsDatePickerContent(
                 onValueChange = onMonthChange,
                 range = 1..12,
                 visibleItemCount = 3,
-                label = { "${it}月" },
+                label = { if (strings.configuration.locales[0]?.language == "en") "$it" else "${it}月" },
                 textStyle = pickerTextStyle,
                 modifier = Modifier.weight(1f)
             )
@@ -224,7 +303,7 @@ internal fun SettingsDatePickerContent(
                 onValueChange = onDayChange,
                 range = 1..maxDay,
                 visibleItemCount = 3,
-                label = { "${it}日" },
+                label = { if (strings.configuration.locales[0]?.language == "en") "$it" else "${it}日" },
                 textStyle = pickerTextStyle,
                 modifier = Modifier.weight(1f)
             )
@@ -243,6 +322,7 @@ fun SettingsTimePickerRow(
     minimumMinute: Int = 0,
     maximumMinute: Int = LastMinuteOfDay
 ) {
+    val strings = LocalContext.current.resources
     val popupBackdrop = LocalSettingsPopupBackdrop.current ?: backdrop
     var showPicker by remember { mutableStateOf(false) }
     val initialTime = remember(value, showPicker) {
@@ -259,16 +339,16 @@ fun SettingsTimePickerRow(
     SettingsPickerValueRow(title = title, value = value, enabled = enabled, onClick = { showPicker = true })
     SleepDownPickerDialog(
         show = showPicker,
-        title = "选择时间",
+        title = strings.getString(R.string.settings_detail_select_time),
         onDismissRequest = { showPicker = false },
         config = config,
         actions = listOf(
-            LiquidAlertAction("取消",
+            LiquidAlertAction(strings.getString(R.string.action_cancel),
                 LiquidAlertActionStyle.Cancel, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     showPicker = false
                 }),
-            LiquidAlertAction("确定",
+            LiquidAlertAction(strings.getString(R.string.action_ok),
                 LiquidAlertActionStyle.Primary, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     onValueChange("%02d:%02d".format(selectedMinute / 60, selectedMinute % 60))
@@ -293,30 +373,31 @@ internal fun SettingsMinutePickerRow(
     config: ScheduleConfigEntity,
     enabled: Boolean = true,
     range: IntRange = 0..180,
-    pickerTitle: String = "选择提前时间"
+    pickerTitle: String = ""
 ) {
+    val strings = LocalContext.current.resources
     val popupBackdrop = LocalSettingsPopupBackdrop.current ?: backdrop
     var showPicker by remember { mutableStateOf(false) }
     val safeValue = value.coerceIn(range)
     var pickerValue by remember(safeValue, showPicker) { mutableIntStateOf(safeValue) }
     SettingsPickerValueRow(
         title = title,
-        value = "$safeValue 分钟",
+        value = strings.getString(R.string.duration_minutes, safeValue),
         enabled = enabled,
         onClick = { showPicker = true }
     )
     SleepDownPickerDialog(
         show = showPicker,
-        title = pickerTitle,
+        title = pickerTitle.ifBlank { strings.getString(R.string.settings_detail_select_advance_time) },
         onDismissRequest = { showPicker = false },
         config = config,
         actions = listOf(
-            LiquidAlertAction("取消",
+            LiquidAlertAction(strings.getString(R.string.action_cancel),
                 LiquidAlertActionStyle.Cancel, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     showPicker = false
                 }),
-            LiquidAlertAction("确定",
+            LiquidAlertAction(strings.getString(R.string.action_ok),
                 LiquidAlertActionStyle.Primary, enabled = true,
                 dismissOnClick = false, onClick = action@{
                     onValueChange(pickerValue)
@@ -334,6 +415,7 @@ internal fun SettingsMinutePickerRow(
 internal fun SettingsTimePickerContent(
     value: Int, range: IntRange, modifier: Modifier = Modifier, onValueChange: (Int) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val safeMinimum = range.first.coerceIn(0, LastMinuteOfDay)
     val safeMaximum = range.last.coerceIn(safeMinimum, LastMinuteOfDay)
     val selectedMinute = value.coerceIn(safeMinimum, safeMaximum)
@@ -349,10 +431,10 @@ internal fun SettingsTimePickerContent(
                         WheelPicker(Modifier.width(CouiPickerDefaults.columnWidth), value = selectedHour,
                             onValueChange = { hour -> onValueChange(hour * 60 +
                                 (selectedMinute % 60).coerceIn(minuteRangeForHour(hour, safeMinimum, safeMaximum))) },
-                            valueRange = (safeMinimum / 60)..(safeMaximum / 60), label = "小时", dark = dark)
+                            valueRange = (safeMinimum / 60)..(safeMaximum / 60), label = strings.getString(R.string.settings_detail_hour), dark = dark)
                         WheelPicker(Modifier.width(CouiPickerDefaults.columnWidth), value = selectedMinute % 60,
                             onValueChange = { onValueChange(selectedHour * 60 + it) }, valueRange = allowedMinuteRange,
-                            label = "分钟", dark = dark, wrap = allowedMinuteRange == 0..59,
+                            label = strings.getString(R.string.settings_detail_minute), dark = dark, wrap = allowedMinuteRange == 0..59,
                             repeatIntervalMillis = 100, formatter = { "%02d".format(it) })
                     }
                     return@BoxWithConstraints
@@ -381,7 +463,7 @@ internal fun SettingsTimePickerContent(
                         },
                         range = (safeMinimum / 60)..(safeMaximum / 60),
                         visibleItemCount = 3,
-                        label = { "%02d时".format(it) },
+                        label = { strings.getString(R.string.settings_detail_hour_short, it) },
                         colors = pickerColors,
                         textStyle = pickerTextStyle,
                         modifier = Modifier.weight(1f)
@@ -392,7 +474,7 @@ internal fun SettingsTimePickerContent(
                         range = allowedMinuteRange,
                         wrapAround = allowedMinuteRange == 0..59,
                         visibleItemCount = 3,
-                        label = { "%02d分".format(it) },
+                        label = { strings.getString(R.string.settings_detail_minute_short, it) },
                         colors = pickerColors,
                         textStyle = pickerTextStyle,
                         modifier = Modifier.weight(1f)
@@ -405,13 +487,14 @@ internal fun SettingsTimePickerContent(
 internal fun SettingsMinutePickerContent(
     value: Int, onValueChange: (Int) -> Unit, range: IntRange, modifier: Modifier = Modifier
 ) {
+        val strings = LocalContext.current.resources
         val pickerContentColor = LocalContentColor.current
         SettingsNumberPicker(
             value = value.coerceIn(range),
             onValueChange = onValueChange,
             range = range,
             visibleItemCount = 3,
-            label = { "${it}分钟" },
+            label = { strings.getString(R.string.duration_minutes, it) },
             colors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
                 selectedTextColor = pickerContentColor,
                 unselectedTextColor = pickerContentColor.copy(alpha = 0.34f),
@@ -444,6 +527,7 @@ internal fun ConstrainedPeriodTimePickers(
     minimumDurationMinutes: Int = 1
 ) {
     val foreground = LocalContentColor.current
+    val strings = LocalContext.current.resources
     val pickerColors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
         selectedTextColor = foreground,
         unselectedTextColor = foreground.copy(alpha = 0.34f),
@@ -491,7 +575,7 @@ internal fun ConstrainedPeriodTimePickers(
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (showSectionLabels) 14.dp else 4.dp)) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (showSectionLabels) {
-                Text("开始时间", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.getString(R.string.settings_detail_start_time), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth()) {
                 SettingsNumberPicker(
@@ -503,7 +587,7 @@ internal fun ConstrainedPeriodTimePickers(
                     },
                     range = (bounds.minimumStartMinute / 60)..(latestStart / 60),
                     visibleItemCount = 3,
-                    label = { "%02d时".format(it) },
+                    label = { strings.getString(R.string.settings_detail_hour_short, it) },
                     textStyle = textStyle.copy(color = foreground),
                     colors = pickerColors,
                     modifier = Modifier.weight(1f)
@@ -514,7 +598,7 @@ internal fun ConstrainedPeriodTimePickers(
                     range = startMinuteRange,
                     wrapAround = startMinuteRange == 0..59,
                     visibleItemCount = 3,
-                    label = { "%02d分".format(it) },
+                    label = { strings.getString(R.string.settings_detail_minute_short, it) },
                     textStyle = textStyle.copy(color = foreground),
                     colors = pickerColors,
                     modifier = Modifier.weight(1f)
@@ -523,7 +607,7 @@ internal fun ConstrainedPeriodTimePickers(
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             if (showSectionLabels) {
-                Text("结束时间", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.getString(R.string.settings_detail_end_time), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth()) {
                 SettingsNumberPicker(
@@ -535,7 +619,7 @@ internal fun ConstrainedPeriodTimePickers(
                     },
                     range = (earliestEnd / 60)..(bounds.maximumEndMinute / 60),
                     visibleItemCount = 3,
-                    label = { "%02d时".format(it) },
+                    label = { strings.getString(R.string.settings_detail_hour_short, it) },
                     textStyle = textStyle.copy(color = foreground),
                     colors = pickerColors,
                     modifier = Modifier.weight(1f)
@@ -546,7 +630,7 @@ internal fun ConstrainedPeriodTimePickers(
                     range = endMinuteRange,
                     wrapAround = endMinuteRange == 0..59,
                     visibleItemCount = 3,
-                    label = { "%02d分".format(it) },
+                    label = { strings.getString(R.string.settings_detail_minute_short, it) },
                     textStyle = textStyle.copy(color = foreground),
                     colors = pickerColors,
                     modifier = Modifier.weight(1f)

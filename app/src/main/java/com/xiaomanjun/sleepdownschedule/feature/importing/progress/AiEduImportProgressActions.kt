@@ -16,8 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
 import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
@@ -27,7 +27,6 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportPhase
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportTaskManager
 import com.xiaomanjun.sleepdownschedule.glass.captureGlassWindowRegion
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
@@ -124,13 +123,13 @@ internal class AiEduImportProgressController(
                     combined.size <= MaxAiImportFiles &&
                         combined.sumOf { it.sizeBytes.toLong() } <= MaxAiImportBatchBytes
                 ) {
-                    "这组附件最多 20 个、合计 40 MB，请移除部分文件再选择"
+                    context.getString(R.string.import_progress_attachment_limit)
                 }
                 supplementalFiles = combined
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                attachmentError = error.message ?: "读取附件失败，请重新选择"
+                attachmentError = error.message ?: context.getString(R.string.import_progress_attachment_failed)
             } finally {
                 attachmentReading = false
             }
@@ -175,10 +174,10 @@ internal class AiEduImportProgressController(
             clearComposer()
         } else {
             val message = when {
-                editingInputId != null -> "该候选已开始处理，修改保留在输入框中"
+                editingInputId != null -> context.getString(R.string.import_progress_candidate_started)
                 AiImportTaskManager.observeInputs(taskId).value.size >= 16 ->
-                    "最多保留 16 条候选，请先处理或删除，输入内容已保留"
-                else -> "任务状态已变化，输入内容已保留，请重新发送"
+                    context.getString(R.string.import_progress_candidate_limit)
+                else -> context.getString(R.string.import_progress_state_changed)
             }
             editingInputId = null
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -218,13 +217,12 @@ internal class AiEduImportProgressController(
         latestDraft: ImportDraft?,
         previewDraft: ImportDraft?,
         historicalEntryId: String?,
-        updateProgress: (AiEduImportProgress) -> Unit,
         onRevisionStarted: (String?) -> Unit,
     ) {
         if (attachmentReading) return
         val prompt = conversationInput.trim().ifBlank {
             when {
-                supplementalFiles.isNotEmpty() -> "请核对补充的材料。"
+                supplementalFiles.isNotEmpty() -> context.getString(R.string.import_progress_check_supplement)
                 current.awaitingConfirmation -> current.userPrompt
                 else -> return
             }
@@ -244,12 +242,8 @@ internal class AiEduImportProgressController(
         }
         when {
             current.awaitingConfirmation -> {
-                conversationInput = ""
-                if (historicalMode) {
-                    updateProgress(current.copy(userPrompt = prompt))
-                    AiEduImportProgressSession.confirm()
-                } else {
-                    AiEduImportProgressSession.confirmWithPrompt(current.taskId, prompt)
+                if (!historicalMode && AiEduImportProgressSession.confirmWithPrompt(current.taskId, prompt)) {
+                    clearComposer()
                 }
             }
             ownsLiveTask && !current.finished -> {
@@ -259,11 +253,11 @@ internal class AiEduImportProgressController(
                 val continued = AiImportTaskManager.continueImport(context, current.taskId, prompt, supplementalFiles)
                 onRevisionStarted(continued)
                 if (continued != null) clearComposer()
-                else if (supplementalFiles.isNotEmpty()) attachmentError = "当前无法继续解析，已保留所选附件"
+                else if (supplementalFiles.isNotEmpty()) attachmentError = context.getString(R.string.import_progress_cannot_continue)
             }
             else -> {
                 if (supplementalFiles.isNotEmpty()) {
-                    attachmentError = "原教务任务已结束，请重新打开教务页面导入"
+                    attachmentError = context.getString(R.string.import_progress_edu_task_ended)
                     return
                 }
                 if (conversationSending || !current.finished) return
@@ -309,7 +303,8 @@ internal class AiEduImportProgressController(
         }
         onImportRequested?.invoke(draft, createNewSchedule)
             ?: AiEduImportProgressSession.requestFinalImport(
-                draft, createNewSchedule, scheduleId, current.taskId.takeIf { ownsLiveTask && !historicalMode }
+                draft, createNewSchedule, scheduleId, current.taskId.takeIf { ownsLiveTask && !historicalMode },
+                sourceProgress = current
             )
         onImportSubmitted()
     }

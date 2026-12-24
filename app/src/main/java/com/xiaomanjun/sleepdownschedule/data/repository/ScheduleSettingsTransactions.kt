@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.data.repository
 
+import com.xiaomanjun.sleepdownschedule.model.mergeQuickSettings
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import androidx.room.withTransaction
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.domain.schedule.TimeSlotCourse
@@ -11,6 +13,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeTimeSlotCourses
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedTimeSlotCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withChangesFrom
+import com.xiaomanjun.sleepdownschedule.domain.schedule.withDerivedScheduleTermState
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withPersonalizationFrom
 import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
@@ -79,6 +82,14 @@ internal class ScheduleSettingsTransactions(
                 editTimeSlotCourse(courses, original, updated = null)
             }
             configDao.upsertConfig(current.copy(timeSlotCoursesJson = encodeTimeSlotCourses(remaining)))
+        }
+    }
+
+    suspend fun saveQuickSettings(before: QuickScheduleDraft, edited: QuickScheduleDraft) {
+        database.withTransaction {
+            val current = requireNotNull(configDao.getConfig(before.scheduleId)) { "课表已不存在，请重新打开" }
+            val merged = current.mergeQuickSettings(before, edited)
+            if (merged != current) configDao.upsertConfig(merged.withDerivedScheduleTermState())
         }
     }
 

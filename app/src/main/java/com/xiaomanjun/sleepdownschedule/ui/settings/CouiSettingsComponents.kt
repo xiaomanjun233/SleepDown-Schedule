@@ -161,13 +161,14 @@ internal fun SettingsBasicComponent(
     iconSize: Dp = CouiPageDefaults.iconSize,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val rowShape = LocalCouiSettingsRowShape.current
     if (!LocalCouiSettingsEnabled.current) {
-        LegacyBasicComponent(modifier = modifier, startAction = startAction, endActions = endActions,
+        val clipped = if (rowShape != null) Modifier.clip(rowShape).then(modifier) else modifier
+        LegacyBasicComponent(modifier = clipped, startAction = startAction, endActions = endActions,
             bottomAction = bottomAction, insideMargin = insideMargin, onClick = onClick,
             holdDownState = holdDownState, enabled = enabled, role = role, content = content)
         return
     }
-    val rowShape = LocalCouiSettingsRowShape.current
     val row: @Composable (Modifier) -> Unit = { rowModifier ->
         Item(modifier = (rowShape?.let { Modifier.clip(it) } ?: Modifier).then(rowModifier), icon = startAction, iconSize = iconSize, contentPadding = insideMargin, onClick = onClick, enabled = enabled,
             trailing = { endActions?.let { Row(content = it) } }) {
@@ -196,7 +197,9 @@ internal fun SettingsArrowPreference(
     iconSize: Dp = CouiPageDefaults.iconSize,
 ) {
     if (!LocalCouiSettingsEnabled.current) {
-        top.yukonga.miuix.kmp.preference.ArrowPreference(modifier = modifier, title = title,
+        val rowShape = LocalCouiSettingsRowShape.current
+        val clipped = if (rowShape != null) Modifier.clip(rowShape).then(modifier) else modifier
+        top.yukonga.miuix.kmp.preference.ArrowPreference(modifier = clipped, title = title,
             summary = summary, startAction = startAction, endActions = endActions,
             bottomAction = bottomAction, insideMargin = insideMargin, onClick = onClick,
             holdDownState = holdDownState, enabled = enabled)

@@ -11,6 +11,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.itos.coui.R as CouiR
 import com.xiaomanjun.sleepdownschedule.MainActivity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 
 /** User-started, bounded OAuth callback work; never restarted and never used for idle keepalive. */
@@ -27,16 +28,16 @@ class ChatGptLoginService : Service() {
         }
         generation = intent?.getLongExtra(ChatGptAuthManager.EXTRA_GENERATION, -1L) ?: -1L
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "ChatGPT 登录", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.import_chatgpt_channel), NotificationManager.IMPORTANCE_LOW))
         val cancel = PendingIntent.getService(this, 0, Intent(this, ChatGptLoginService::class.java).setAction(ACTION_CANCEL),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(CouiR.drawable.coui_lock_filled).setContentTitle("正在连接 ChatGPT")
-            .setContentText("请在浏览器中完成授权，完成后返回 SleepDown。")
+            .setSmallIcon(CouiR.drawable.coui_lock_filled).setContentTitle(getString(R.string.import_chatgpt_title))
+            .setContentText(getString(R.string.import_chatgpt_text))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(0, "取消登录", cancel).build()
+            .addAction(0, getString(R.string.import_chatgpt_cancel), cancel).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
         else startForeground(NOTIFICATION, notification)
         ChatGptAuthManager.onLoginServiceReady(generation)

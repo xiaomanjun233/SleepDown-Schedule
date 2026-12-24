@@ -124,18 +124,6 @@ fun MessageInputBar(
     val keyboard = LocalSoftwareKeyboardController.current
     val density = LocalDensity.current
     val materialSettings = rememberCouiMaterialSettings()
-    val contour = contourGlowEnabled && materialSettings.stroke
-    val shadow = CouiMessageInputBarDefaults.shadow(dark, density.density, contour)
-    val resolvedMaterial = if (materialSettings.blur) {
-        if (themeTint == material.themeTint) material else material.copy(themeTint = themeTint)
-    } else material.copy(
-        blurRadius = 0f,
-        firstColor = CouiMessageInputBarDefaults.backgroundColor(dark),
-        firstBlendMode = BlendMode.SRC_OVER,
-        secondColor = Color.Transparent,
-        secondBlendMode = BlendMode.SRC_OVER,
-        themeTint = Color.Transparent,
-    )
     val fontScale = LocalConfiguration.current.fontScale
     var multiline by remember(state) { mutableStateOf(false) }
     val textPadding = with(density) {
@@ -147,8 +135,6 @@ fun MessageInputBar(
         }.toDp()
     }
     var ownsFocus by remember { mutableStateOf(false) }
-    var boundsSize by remember { mutableStateOf(IntSize.Zero) }
-    val contentLayer = rememberGraphicsLayer()
     val leadingVisible = leadingAction != null
     val trailingVisible = trailingAction != null
     val primaryVisible = primaryAction != null
@@ -177,69 +163,111 @@ fun MessageInputBar(
     val resolvedPlaceholderStyle = CouiMessageInputBarDefaults.placeholderStyle().merge(placeholderStyle).copy(color = colors.hint)
     MessageInputBarSurface(modifier, backdrop,
         colors = CouiMessageInputBarDefaults.surfaceColors(dark, materialSettings.blur)) { surfaceBackdrop ->
-        Box(Modifier.padding(CouiMessageInputBarDefaults.surfacePadding).fillMaxWidth()
-            .heightIn(min = CouiMessageInputBarDefaults.minHeight)
-            .onSizeChanged { boundsSize = it }
-            .couiFloatingSurface(surfaceBackdrop, renderer, resolvedMaterial, shadow, shape, contentLayer, contour,
-                foregroundComposition = true, beforeContent = null, useMenuLightEdge = false,
-                sampleDrawnSurfaces = true) {
-                CouiFloatingSurface(Rect(Offset.Zero, boundsSize.toSize()), cornerWeight = shape.cornerWeight,
-                    cornerRadius = with(density) { shape.radius.toPx() })
-            }) {
-            Box(Modifier.fillMaxWidth()
-                .drawWithContent { contentLayer.record { this@drawWithContent.drawContent() } }
-                .clip(shape)) {
-                Box(Modifier.fillMaxWidth().padding(start = textStart, end = textEnd)
-                    .heightIn(min = CouiMessageInputBarDefaults.minHeight),
-                    contentAlignment = Alignment.CenterStart) {
-                    BasicTextField(state = state,
-                        modifier = Modifier.fillMaxWidth()
-                            .onFocusChanged { ownsFocus = it.hasFocus },
-                        enabled = enabled, textStyle = resolvedTextStyle,
-                        interactionSource = interactionSource,
-                        cursorBrush = SolidColor(colors.cursor), inputTransformation = inputTransformation,
-                        lineLimits = lineLimits,
-                        onTextLayout = { result -> multiline = (result()?.lineCount ?: 1) > 1 },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        onKeyboardAction = { if (enabled) onSubmit() },
-                        decorator = { field ->
-                            Box(Modifier.heightIn(min = CouiMessageInputBarDefaults.minHeight),
-                                contentAlignment = Alignment.CenterStart) {
-                                Box(Modifier.fillMaxWidth().padding(vertical = textPadding)) { field() }
-                                if (state.text.isEmpty() && placeholder.isNotEmpty()) BasicText(placeholder,
-                                    modifier = Modifier.graphicsLayer {
-                                        translationY = CouiMessageInputBarDefaults.placeholderOffsetY.toPx()
-                                    },
-                                    style = resolvedPlaceholderStyle,
-                                    maxLines = placeholderMaxLines, overflow = placeholderOverflow)
-                            }
-                        })
-                }
-                // 裁剪边界与输入留白使用同一帧尺寸，退场图标随占位收拢，避免覆盖文字。
-                // 子项保留按钮原尺寸和起止锚点，区域变窄时由外围裁剪。
-                Box(Modifier.align(Alignment.BottomStart).width(textStart)
-                    .height(CouiMessageInputBarDefaults.minHeight).clipToBounds()) {
-                    MessageAction(Modifier.align(Alignment.BottomStart)
-                        .wrapContentSize(Alignment.BottomStart, unbounded = true)
-                        .padding(start = CouiMessageInputBarDefaults.leadingActionStart, bottom = CouiMessageInputBarDefaults.leadingActionBottom)
-                        .size(CouiMessageInputBarDefaults.leadingActionSize), leadingAction, colors.content, enabled,
-                        visible = leadingVisible, presence = leadingPresence)
-                }
-                Box(Modifier.align(Alignment.BottomEnd).width(textEnd)
-                    .height(CouiMessageInputBarDefaults.minHeight).clipToBounds()) {
-                    MessageAction(Modifier.align(Alignment.BottomEnd)
-                        .wrapContentSize(Alignment.BottomEnd, unbounded = true)
-                        .padding(end = CouiMessageInputBarDefaults.actionsEnd, bottom = CouiMessageInputBarDefaults.actionsBottom)
-                        .offset(x = -(CouiMessageInputBarDefaults.actionSize + CouiMessageInputBarDefaults.actionSpacing) * primaryPresence)
-                        .size(CouiMessageInputBarDefaults.actionSize), trailingAction, colors.content, enabled,
-                        visible = trailingVisible, presence = trailingPresence)
-                    MessageAction(Modifier.align(Alignment.BottomEnd)
-                        .wrapContentSize(Alignment.BottomEnd, unbounded = true)
-                        .padding(end = CouiMessageInputBarDefaults.actionsEnd, bottom = CouiMessageInputBarDefaults.actionsBottom)
-                        .size(CouiMessageInputBarDefaults.actionSize), primaryAction, colors.content, enabled,
-                        visible = primaryVisible, presence = primaryPresence, pressedColor = colors.pressedIcon)
-                }
+        MessageInputBarCapsule(
+            modifier = Modifier.padding(CouiMessageInputBarDefaults.surfacePadding),
+            backdrop = surfaceBackdrop, dark = dark, renderer = renderer, material = material,
+            contourGlowEnabled = contourGlowEnabled, shape = shape, themeTint = themeTint,
+        ) {
+            Box(Modifier.fillMaxWidth().padding(start = textStart, end = textEnd)
+                .heightIn(min = CouiMessageInputBarDefaults.minHeight),
+                contentAlignment = Alignment.CenterStart) {
+                BasicTextField(state = state,
+                    modifier = Modifier.fillMaxWidth()
+                        .onFocusChanged { ownsFocus = it.hasFocus },
+                    enabled = enabled, textStyle = resolvedTextStyle,
+                    interactionSource = interactionSource,
+                    cursorBrush = SolidColor(colors.cursor), inputTransformation = inputTransformation,
+                    lineLimits = lineLimits,
+                    onTextLayout = { result -> multiline = (result()?.lineCount ?: 1) > 1 },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    onKeyboardAction = { if (enabled) onSubmit() },
+                    decorator = { field ->
+                        Box(Modifier.heightIn(min = CouiMessageInputBarDefaults.minHeight),
+                            contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.fillMaxWidth().padding(vertical = textPadding)) { field() }
+                            if (state.text.isEmpty() && placeholder.isNotEmpty()) BasicText(placeholder,
+                                modifier = Modifier.graphicsLayer {
+                                    translationY = CouiMessageInputBarDefaults.placeholderOffsetY.toPx()
+                                },
+                                style = resolvedPlaceholderStyle,
+                                maxLines = placeholderMaxLines, overflow = placeholderOverflow)
+                        }
+                    })
             }
+            // 裁剪边界与输入留白使用同一帧尺寸，退场图标随占位收拢，避免覆盖文字。
+            // 子项保留按钮原尺寸和起止锚点，区域变窄时由外围裁剪。
+            Box(Modifier.align(Alignment.BottomStart).width(textStart)
+                .height(CouiMessageInputBarDefaults.minHeight).clipToBounds()) {
+                MessageAction(Modifier.align(Alignment.BottomStart)
+                    .wrapContentSize(Alignment.BottomStart, unbounded = true)
+                    .padding(start = CouiMessageInputBarDefaults.leadingActionStart, bottom = CouiMessageInputBarDefaults.leadingActionBottom)
+                    .size(CouiMessageInputBarDefaults.leadingActionSize), leadingAction, colors.content, enabled,
+                    visible = leadingVisible, presence = leadingPresence)
+            }
+            Box(Modifier.align(Alignment.BottomEnd).width(textEnd)
+                .height(CouiMessageInputBarDefaults.minHeight).clipToBounds()) {
+                MessageAction(Modifier.align(Alignment.BottomEnd)
+                    .wrapContentSize(Alignment.BottomEnd, unbounded = true)
+                    .padding(end = CouiMessageInputBarDefaults.actionsEnd, bottom = CouiMessageInputBarDefaults.actionsBottom)
+                    .offset(x = -(CouiMessageInputBarDefaults.actionSize + CouiMessageInputBarDefaults.actionSpacing) * primaryPresence)
+                    .size(CouiMessageInputBarDefaults.actionSize), trailingAction, colors.content, enabled,
+                    visible = trailingVisible, presence = trailingPresence)
+                MessageAction(Modifier.align(Alignment.BottomEnd)
+                    .wrapContentSize(Alignment.BottomEnd, unbounded = true)
+                    .padding(end = CouiMessageInputBarDefaults.actionsEnd, bottom = CouiMessageInputBarDefaults.actionsBottom)
+                    .size(CouiMessageInputBarDefaults.actionSize), primaryAction, colors.content, enabled,
+                    visible = primaryVisible, presence = primaryPresence, pressedColor = colors.pressedIcon)
+            }
+        }
+    }
+}
+
+/**
+ * SleepDown: expose the same message capsule for floating hosts that already position the IME
+ * and provide their own toolbar, editor and underlay. No second gradient or navigation inset.
+ */
+@RequiresApi(34)
+@Composable
+fun MessageInputBarCapsule(
+    modifier: Modifier = Modifier,
+    backdrop: CouiBackdrop,
+    dark: Boolean = CouiTheme.isDark,
+    renderer: CouiFloatingRenderer = remember { CouiFloatingRenderer.standalone() },
+    material: CouiFloatingMaterial = CouiMessageInputBarDefaults.material(dark).copy(themeTint = CouiTheme.materialTintFor(dark)),
+    contourGlowEnabled: Boolean = LocalCouiContourGlowEnabled.current,
+    shape: CouiShape = CouiMessageInputBarDefaults.shape,
+    themeTint: Color = material.themeTint,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val materialSettings = rememberCouiMaterialSettings()
+    val contour = contourGlowEnabled && materialSettings.stroke
+    val shadow = CouiMessageInputBarDefaults.shadow(dark, density.density, contour)
+    val resolvedMaterial = if (materialSettings.blur) {
+        if (themeTint == material.themeTint) material else material.copy(themeTint = themeTint)
+    } else material.copy(
+        blurRadius = 0f,
+        firstColor = CouiMessageInputBarDefaults.backgroundColor(dark),
+        firstBlendMode = BlendMode.SRC_OVER,
+        secondColor = Color.Transparent,
+        secondBlendMode = BlendMode.SRC_OVER,
+        themeTint = Color.Transparent,
+    )
+    var boundsSize by remember { mutableStateOf(IntSize.Zero) }
+    val contentLayer = rememberGraphicsLayer()
+    Box(modifier.fillMaxWidth()
+        .heightIn(min = CouiMessageInputBarDefaults.minHeight)
+        .onSizeChanged { boundsSize = it }
+        .couiFloatingSurface(backdrop, renderer, resolvedMaterial, shadow, shape, contentLayer, contour,
+            foregroundComposition = true, beforeContent = null, useMenuLightEdge = false,
+            sampleDrawnSurfaces = true) {
+            CouiFloatingSurface(Rect(Offset.Zero, boundsSize.toSize()), cornerWeight = shape.cornerWeight,
+                cornerRadius = with(density) { shape.radius.toPx() })
+        }) {
+        Box(Modifier.fillMaxWidth()
+            .drawWithContent { contentLayer.record { this@drawWithContent.drawContent() } }
+            .clip(shape)) {
+            content()
         }
     }
 }

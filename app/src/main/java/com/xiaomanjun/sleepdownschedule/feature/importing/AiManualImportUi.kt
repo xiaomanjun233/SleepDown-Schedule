@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,24 +29,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
 import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
 import com.xiaomanjun.sleepdownschedule.AiImportHistoryDetailActivity
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.extractAiImportTextPreview
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFile
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.prepareAiImportBatch
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.renderAiImportPreviewImages
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.AiImportHistoryDetailActivityHost
 import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity
@@ -60,12 +53,10 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.attachOpeningSourceSnapshotHandoff
 import com.xiaomanjun.sleepdownschedule.transition.liveTransitionBoundsInActivity
-import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -199,7 +190,6 @@ fun NormalizedAiManualImportScreen(
     ManualShareCodeImport(
         request = controller.manualToolRequest,
         state = state,
-        backdrop = backdrop,
         onMessage = { controller.routeMessage = it },
         onFailure = controller::onManualShareCodeFailure,
         onParsed = { controller.onManualShareCodeParsed(it, onParsed) }
@@ -293,7 +283,7 @@ fun NormalizedAiManualImportScreen(
         onJsonTextChange = { controller.jsonText = it },
         onCopyPrompt = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("SleepDown 课表口令提示词", SchedulePromptBuilder.buildTokenPrompt()))
+            clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.import_prompt_clipboard_label), SchedulePromptBuilder.buildTokenPrompt()))
         },
         onCleanText = { controller.jsonText = ScheduleImportParser.cleanMarkdown(controller.jsonText) },
         selectedFileName = controller.selectedFileName,
@@ -406,16 +396,16 @@ fun NormalizedAiManualImportScreen(
 
     if (controller.showAiTokenRepairPrompt) {
         LiquidAlertDialog(
-            title = "口令格式不完整",
-            message = "本地校验无法识别这段口令。是否使用当前配置的 ${controller.aiSettings.profile.displayName} 整理课程信息后再次导入？",
+            title = stringResource(R.string.import_token_incomplete_title),
+            message = stringResource(R.string.import_token_incomplete_message, controller.aiSettings.profile.displayName),
             actions = listOf(
                 LiquidAlertAction(
-                    "取消",
+                    stringResource(R.string.action_cancel),
                     LiquidAlertActionStyle.Cancel,
                     onClick = { controller.showAiTokenRepairPrompt = false }
                 ),
                 LiquidAlertAction(
-                    "交给 AI 整理",
+                    stringResource(R.string.import_token_repair_action),
                     LiquidAlertActionStyle.Primary,
                     onClick = {
                         backgroundPermissionGate.continueWithPermissionTip {
@@ -430,7 +420,6 @@ fun NormalizedAiManualImportScreen(
     }
     AiImportBackgroundPermissionTip(
         state = backgroundPermissionGate,
-        backdrop = backdrop,
         config = state.config
     )
 }

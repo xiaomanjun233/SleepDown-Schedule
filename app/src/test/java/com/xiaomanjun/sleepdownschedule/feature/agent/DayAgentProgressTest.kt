@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN")
 class DayAgentProgressTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 

@@ -19,8 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
@@ -48,6 +50,13 @@ internal fun AgentInputCapsules(
     if (inputs.isNotEmpty()) lastInputs = inputs
     val enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 420f), expandFrom = Alignment.Bottom, clip = false)
     val exit = shrinkVertically(spring(dampingRatio = 0.9f, stiffness = 420f), shrinkTowards = Alignment.Bottom, clip = false) + fadeOut(tween(160))
+    val strings = LocalContext.current.resources
+    val removeAttachmentDesc = stringResource(R.string.assistant_remove_attachment)
+    val steerDesc = stringResource(R.string.assistant_queued_steer)
+    val pendingDesc = stringResource(R.string.assistant_queued_pending)
+    val editDesc = stringResource(R.string.assistant_action_edit)
+    val deleteDesc = stringResource(R.string.assistant_action_delete)
+    val guideDesc = stringResource(R.string.assistant_action_guide)
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(attachment != null, enter = enter, exit = exit) {
             GlassSurface(backdrop, config, modifier = Modifier.padding(vertical = 6.dp).softBlurEnter(), nativeMaterial = true, nativeDark = appUsesDarkTheme(config),
@@ -58,7 +67,7 @@ internal fun AgentInputCapsules(
                     Text(lastAttachment, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelMedium, color = foreground,
                         modifier = Modifier.widthIn(max = 240.dp).padding(horizontal = 9.dp, vertical = 10.dp))
-                    if (onRemoveAttachment != null) Icon(painterResource(R.drawable.ic_close), "移除附件",
+                    if (onRemoveAttachment != null) Icon(painterResource(R.drawable.ic_close), removeAttachmentDesc,
                         tint = foreground, modifier = Modifier.size(36.dp).clip(CircleShape).clickable(enabled = attachment != null, onClick = onRemoveAttachment).padding(10.dp))
                 }
             }
@@ -76,9 +85,11 @@ internal fun AgentInputCapsules(
                             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(painterResource(if (input.mode == AgentMailbox.Mode.STEER) R.drawable.ic_ai_guide else R.drawable.ic_import_step),
-                                    if (input.mode == AgentMailbox.Mode.STEER) "待引导" else "待处理", tint = foreground, modifier = Modifier.size(16.dp))
+                                    if (input.mode == AgentMailbox.Mode.STEER) steerDesc else pendingDesc, tint = foreground, modifier = Modifier.size(16.dp))
                                 val label = if (input.value.files.isEmpty()) input.value.text
-                                    else input.value.files.joinToString("、") { it.displayName }
+                                    else input.value.files.map { it.displayName }.reduce { acc, item ->
+                                        strings.getString(R.string.assistant_list_join, acc, item)
+                                    }
                                 Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     color = foreground, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                                 Row {
@@ -87,9 +98,9 @@ internal fun AgentInputCapsules(
                                             modifier = Modifier.size(36.dp).clip(CircleShape)
                                                 .clickable(enabled = inputs.any { it.id == input.id }, role = Role.Button, onClick = onClick).padding(10.dp))
                                     }
-                                    action(R.drawable.ic_edit, "编辑", { onEdit(input) })
-                                    action(R.drawable.ic_delete_history, "删除", { onRemove(input.id) })
-                                    action(R.drawable.ic_ai_guide, "引导", { onGuide(input) })
+                                    action(R.drawable.ic_edit, editDesc, { onEdit(input) })
+                                    action(R.drawable.ic_delete_history, deleteDesc, { onRemove(input.id) })
+                                    action(R.drawable.ic_ai_guide, guideDesc, { onGuide(input) })
                                 }
                             }
                         }

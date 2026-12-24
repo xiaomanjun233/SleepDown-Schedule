@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent.background
 
 import android.content.Context
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
@@ -121,7 +122,7 @@ internal object DayAgentRunCoordinator {
             }.exceptionOrNull()
             if (foregroundError != null) {
                 entry.state.value = DayAgentBackgroundRunState(
-                    error = foregroundError.message ?: "无法启动后台思考服务"
+                    error = foregroundError.message ?: appContext.getString(R.string.assistant_fgs_start_failed)
                 )
                 evictIfIdle(key(scheduleId, facts.date), entry)
                 return false
@@ -145,7 +146,7 @@ internal object DayAgentRunCoordinator {
                         entry.state.value = when {
                             failure != null -> DayAgentBackgroundRunState(
                                 statuses = entry.state.value.statuses.settledAgentTrace(),
-                                error = failure.message ?: "模型回复失败",
+                                error = failure.message ?: appContext.getString(R.string.assistant_reply_failed),
                                 quotaExceeded = failure.isFreeAiQuotaExceeded()
                             )
                             pending != null -> preparing()
@@ -157,7 +158,9 @@ internal object DayAgentRunCoordinator {
                                 if (failure == null) DayAgentForegroundServiceHost.finishThinking(
                                     appContext, alertUser = !entry.conversationVisible
                                 ) else DayAgentForegroundServiceHost.failThinking(
-                                    appContext, failure.message ?: "模型回复失败", alertUser = !entry.conversationVisible
+                                    appContext,
+                                    failure.message ?: appContext.getString(R.string.assistant_reply_failed),
+                                    alertUser = !entry.conversationVisible
                                 )
                             }
                         }

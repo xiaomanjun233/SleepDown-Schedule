@@ -11,6 +11,7 @@ import android.view.ViewTreeObserver
 import android.view.WindowInsetsController
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -68,7 +69,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal const val OpenScheduleWeekExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_SCHEDULE_WEEK"
 internal const val OpenOnboardingImportExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_ONBOARDING_IMPORT"
-class MainActivity : ComponentActivity() {
+class MainActivity : LocalizedActivity() {
     private val pendingExternalIcsUri = MutableStateFlow<Uri?>(null)
     private val pendingExternalIcsUriFlow = pendingExternalIcsUri.asStateFlow()
     private val pendingScheduleWeek = MutableStateFlow<Int?>(null)
@@ -243,7 +244,6 @@ class MainActivity : ComponentActivity() {
                                 if (startupContentReady.compareAndSet(false, true)) contentRoot.postInvalidateOnAnimation()
                             },
                             versionWelcomeVisible = nativeWelcomeOpening || welcomeEffectsVisible,
-                            prepareWelcomeReveal = inlineWelcomeVisible && prepareHomeReveal,
                             inlineWelcomeUsed = prepareInlineHome,
                             openOnboardingImport = openOnboardingImport,
                             onOnboardingImportConsumed = {
@@ -484,10 +484,14 @@ private fun CourseScheduleThemeContent(
         }
     }
     val glow = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
-    val blue = if (glow) Color(com.xiaomanjun.sleepdownschedule.core.ui.material.rememberWallpaperThemeAccent(theme.wallpaperUri, darkTheme))
-        else Color(0xFF007AFF)
-    val blueContainer = if (glow) androidx.compose.ui.graphics.lerp(blue, Color.White, 0.84f) else Color(0xFFD6E9FF)
-    val darkBlueContainer = if (glow) androidx.compose.ui.graphics.lerp(blue, Color.Black, 0.55f) else Color(0xFF003A66)
+    val wallpaperAccentInt = com.xiaomanjun.sleepdownschedule.core.ui.material.rememberWallpaperThemeAccent(theme.wallpaperUri)
+    val useWallpaperAccent = glow || (
+        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled.current &&
+            wallpaperAccentInt != com.xiaomanjun.sleepdownschedule.core.ui.material.DefaultThemeAccent
+        )
+    val blue = if (useWallpaperAccent) Color(wallpaperAccentInt) else Color(0xFF007AFF)
+    val blueContainer = if (useWallpaperAccent) androidx.compose.ui.graphics.lerp(blue, Color.White, 0.84f) else Color(0xFFD6E9FF)
+    val darkBlueContainer = if (useWallpaperAccent) androidx.compose.ui.graphics.lerp(blue, Color.Black, 0.55f) else Color(0xFF003A66)
     MaterialTheme(
         shapes = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownContinuousShapes,
         colorScheme = if (darkTheme) {

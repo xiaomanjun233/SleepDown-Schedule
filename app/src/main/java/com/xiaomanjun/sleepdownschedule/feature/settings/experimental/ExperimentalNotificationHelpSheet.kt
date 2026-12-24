@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.xiaomanjun.sleepdownschedule.R
 import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.sheet.BottomSheet
 import com.itos.coui.sheet.CouiSheetDefaults
@@ -66,7 +68,7 @@ internal fun ExperimentalNotificationHelpSheet(
     BottomSheet(
         visible = sheetVisibleState,
         onDismissRequest = onDismiss,
-        dismissDescription = "关闭教程与诊断",
+        dismissDescription = stringResource(R.string.exp_help_dismiss_desc),
         dark = dark,
         showDragHandle = false,
         scrollableContent = false,
@@ -120,15 +122,15 @@ internal fun ExperimentalNotificationHelpSheet(
             )
             Box(Modifier.fillMaxWidth().onSizeChanged { toolbarHeightPx = it.height }) {
                 SettingsEditorSheetToolbar(
-                    title = "教程与诊断",
+                    title = stringResource(R.string.exp_help_title),
                     dark = dark,
                     backdrop = scrollBackdrop ?: sheetScene,
                     enabled = visible,
                     onCancel = onDismiss,
-                    actionLabel = "刷新",
+                    actionLabel = stringResource(R.string.settings_detail_refresh),
                     onAction = onRefresh,
                     actionEnabled = !refreshing,
-                    cancelLabel = "关闭",
+                    cancelLabel = stringResource(R.string.exp_close),
                 )
             }
         }

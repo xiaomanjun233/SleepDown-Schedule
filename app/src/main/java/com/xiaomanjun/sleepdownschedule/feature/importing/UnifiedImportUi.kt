@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
 import com.kyant.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.ui.controls.CouiFormTabs
@@ -55,8 +57,6 @@ import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
 
-private val ImportTabLabels = listOf("常规导入", "教务系统导入")
-
 @Composable
 internal fun UnifiedImportTabs(
     selectedIndex: Int,
@@ -66,7 +66,11 @@ internal fun UnifiedImportTabs(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
 ) {
-    CouiFormTabs(ImportTabLabels, selectedIndex, onSelected, dark, enabled, modifier, backdrop)
+    val tabLabels = listOf(
+        stringResource(R.string.import_tab_regular),
+        stringResource(R.string.import_tab_edu)
+    )
+    CouiFormTabs(tabLabels, selectedIndex, onSelected, dark, enabled, modifier, backdrop)
 }
 
 @Composable
@@ -86,6 +90,7 @@ internal fun InlineRegularImportForm(
 ) {
     val dark = appUsesDarkTheme(config)
     val foreground = if (dark) Color.White else Color(0xFF161616)
+    val codeContentDesc = stringResource(R.string.import_code_content_desc)
     val inputContent by rememberUpdatedState<@Composable () -> Unit> {
         Column(
             Modifier.fillMaxWidth().clip(CouiShape(24.dp))
@@ -97,11 +102,11 @@ internal fun InlineRegularImportForm(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = foreground),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth().padding(end = 4.dp)
-                    .semantics { contentDescription = "导入口令" },
+                    .semantics { contentDescription = codeContentDesc },
                 decorationBox = { input ->
                     Box {
                         if (text.isEmpty()) {
-                            Text("粘贴课表口令或输入课表内容", color = foreground.copy(alpha = 0.48f),
+                            Text(stringResource(R.string.import_code_placeholder), color = foreground.copy(alpha = 0.48f),
                                 style = MaterialTheme.typography.bodyLarge)
                         }
                         input()
@@ -114,7 +119,7 @@ internal fun InlineRegularImportForm(
                 horizontalArrangement = Arrangement.End
             ) {
                 if (text.isNotBlank() && !hasPreview) {
-                    TextButton(onClick = onParse, enabled = enabled) { Text("预览课表") }
+                    TextButton(onClick = onParse, enabled = enabled) { Text(stringResource(R.string.import_preview_action)) }
                     Spacer(Modifier.width(4.dp))
                 }
                 IconButton(onClick = onUpload, enabled = enabled, modifier = Modifier.size(48.dp)) {
@@ -124,7 +129,7 @@ internal fun InlineRegularImportForm(
                         ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.AttachFile, "上传文件", Modifier.size(21.dp),
+                        Icon(Icons.Rounded.AttachFile, stringResource(R.string.import_upload_file_desc), Modifier.size(21.dp),
                             tint = foreground.copy(alpha = if (enabled) 0.88f else 0.4f))
                     }
                 }
@@ -154,7 +159,7 @@ internal fun InlineRegularImportForm(
                 .padding(start = 16.dp, end = 16.dp, bottom = navigationInset)) {
                 form()
                 Text(
-                    message ?: if (resolving) "正在读取导入内容…" else "支持 SleepDown、WakeUp、星链口令，也可以上传课表文件。",
+                    message ?: if (resolving) stringResource(R.string.import_reading_content) else stringResource(R.string.import_regular_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (hasError) MaterialTheme.colorScheme.error else foreground.copy(alpha = 0.58f),
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)

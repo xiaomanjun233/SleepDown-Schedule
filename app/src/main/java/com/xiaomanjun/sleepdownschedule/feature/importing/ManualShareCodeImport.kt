@@ -14,9 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.injectShiguangRuntime
@@ -76,7 +76,6 @@ internal fun manualShareCodeRequest(text: String): ManualShiguangToolRequest? = 
 internal fun ManualShareCodeImport(
     request: ManualShiguangToolRequest?,
     state: AppState,
-    backdrop: Backdrop?,
     onMessage: (String) -> Unit,
     onFailure: (String) -> Unit,
     onParsed: (ImportDraft) -> Unit
@@ -103,6 +102,11 @@ internal fun ManualShareCodeImport(
         onDispose { releaseManualToolWebView() }
     }
     LaunchedEffect(request) {
+        val displayLabel = if (request.adapterId.equals("StarLink", ignoreCase = true)) {
+            context.getString(R.string.import_brand_starlink)
+        } else {
+            request.label
+        }
         val script = try {
             withContext(Dispatchers.IO) {
                 val adapter = ShiguangWarehouse.loadAdapters(context).firstOrNull {
@@ -113,11 +117,17 @@ internal fun ManualShareCodeImport(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            currentFailure("拾光 ${request.label} 官方脚本读取失败：${failure.message ?: "未知错误"}")
+            currentFailure(
+                context.getString(
+                    R.string.import_share_script_read_failed,
+                    displayLabel,
+                    failure.message ?: context.getString(R.string.download_unknown_error)
+                )
+            )
             return@LaunchedEffect
         }
         if (script == null) {
-            currentFailure("未找到拾光 ${request.label} 官方适配器")
+            currentFailure(context.getString(R.string.import_share_adapter_missing, displayLabel))
             return@LaunchedEffect
         }
         val (importUrl, source) = script
@@ -127,14 +137,16 @@ internal fun ManualShareCodeImport(
             onDraft = { draft ->
                 if (manualToolWebView === target) {
                     releaseManualToolWebView()
-                    currentMessage("${request.label} 口令已解析，正在进入导入预览。")
+                    currentMessage(context.getString(R.string.import_share_code_parsed, displayLabel))
                     currentParsed(draft)
                 }
             },
             onMessage = { message ->
                 if (manualToolWebView === target) {
                     currentMessage(message)
-                    if (message.contains("失败") || message.contains("无效")) {
+                    if (message.contains("失败") || message.contains("无效") ||
+                        message.contains("failed", ignoreCase = true) || message.contains("invalid", ignoreCase = true)
+                    ) {
                         releaseManualToolWebView()
                         currentFailure(message)
                     }
@@ -179,7 +191,7 @@ internal fun ManualShareCodeImport(
                 }
             }
         }
-        currentMessage("正在使用拾光 ${request.label} 官方适配器读取口令…")
+        currentMessage(context.getString(R.string.import_share_code_reading, displayLabel))
         target.loadUrl(importUrl.ifBlank { "about:blank" })
     }
     manualToolBridge?.let { bridge ->
@@ -187,12 +199,11 @@ internal fun ManualShareCodeImport(
             request = manualBridgeInteraction,
             bridge = bridge,
             state = state,
-            backdrop = backdrop,
             onFinished = {
                 val completed = manualBridgeInteraction
                 manualBridgeInteraction = null
                 if (completed is EduBridgeInteractionRequest.Alert &&
-                    completed.title.contains("失败")) {
+                    (completed.title.contains("失败") || completed.title.contains("failed", ignoreCase = true))) {
                     releaseManualToolWebView()
                     currentFailure(completed.message)
                 }

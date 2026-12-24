@@ -7,7 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.IntSize
@@ -80,7 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-open class AiImportHistoryActivityHost : ComponentActivity() {
+open class AiImportHistoryActivityHost : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ActivityTransitionCoordinator.prepareDestinationBeforeOnCreate(this)
         super.onCreate(savedInstanceState)
@@ -182,7 +183,9 @@ internal fun AiImportHistoryPage(
     }
     var revealedEntryId by remember { mutableStateOf<String?>(null) }
     var deleteError by remember { mutableStateOf<String?>(null) }
-    val selection = remember { CardDeletionSelection("选择导入记录") }
+    val strings = context.resources
+    val selectionPrompt = stringResource(R.string.import_history_select_prompt)
+    val selection = remember(selectionPrompt) { CardDeletionSelection(selectionPrompt) }
     val listBackdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "import-history-list") {
         drawRect(pageColor)
         drawContent()
@@ -223,7 +226,7 @@ internal fun AiImportHistoryPage(
                 .couiVerticalScroll(rememberScrollState())
             if (entries.isEmpty()) {
                 Box(scrollable, contentAlignment = Alignment.Center) {
-                    if (loaded) Text("还没有导入记录", color = textColor.copy(alpha = 0.52f))
+                    if (loaded) Text(stringResource(R.string.import_history_empty), color = textColor.copy(alpha = 0.52f))
                 }
             } else {
                 Column(
@@ -299,20 +302,21 @@ internal fun AiImportHistoryPage(
                     cards = remember(entries) { entries.associateBy(AiImportHistoryEntry::id) },
                     config = pageConfig,
                     backdrop = listBackdrop,
-                    confirmationTitle = "删除导入记录？",
-                    confirmationMessage = { count -> "将删除 ${count} 条导入记录及其保存的对话和附件。" },
+                    confirmationTitle = stringResource(R.string.import_history_delete_title),
+                    confirmationMessage = { count -> strings.getString(R.string.import_history_delete_message, count) },
                     onDelete = { selected -> deleteEntries(selected.mapTo(mutableSetOf()) { it.id }) }
                 )
             }
         }
+        val historyTitle = stringResource(R.string.import_history)
         if (onOpenInPane != null) {
             CouiSettingsTabletDetailPaneScaffold(
-                title = "导入历史", config = config, showBackButton = true, onBack = onBack, content = listContent
+                title = historyTitle, config = config, showBackButton = true, onBack = onBack, content = listContent
             )
         } else {
             DetailActivityScaffold(
-                title = "导入历史", config = config, onBack = onBack,
-                compactTopBar = true, centerCompactTitle = true, content = listContent
+                title = historyTitle, config = config, onBack = onBack,
+                content = listContent
             )
         }
     }

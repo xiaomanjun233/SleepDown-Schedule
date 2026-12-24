@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -117,12 +118,13 @@ fun VisualEffectsSettingsScreen(
     backdrop: Backdrop?,
     onUpdateBlurScale: (Float) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance
     val effects = LocalVisualEffects.current
     if (effects.usesGlowMaterials || superPerformance) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = if (effects.usesGlowMaterials) "当前使用凝光视效，无需单独调节" else "当前为流畅优先档位，已关闭液态玻璃",
+                text = if (effects.usesGlowMaterials) strings.getString(R.string.settings_detail_glow_active) else strings.getString(R.string.settings_detail_liquid_disabled),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -165,7 +167,7 @@ fun VisualEffectsSettingsScreen(
                 ) {
                     GlassBlurEndpointIcon(
                         filled = false,
-                        modifier = Modifier.semantics { contentDescription = "更通透" }
+                        modifier = Modifier.semantics { contentDescription = strings.getString(R.string.settings_detail_more_transparent) }
                     )
                     LiquidControlSlider(
                         value = homeChromeBlurSliderFromScale(previewBlurScale),
@@ -189,11 +191,11 @@ fun VisualEffectsSettingsScreen(
                     )
                     GlassBlurEndpointIcon(
                         filled = true,
-                        modifier = Modifier.semantics { contentDescription = "更模糊" }
+                        modifier = Modifier.semantics { contentDescription = strings.getString(R.string.settings_detail_more_blur) }
                     )
                 }
                 Text(
-                    text = "向左调节更通透，向右调节会提高模糊度与不透明度，增强文字与控件对比度",
+                    text = strings.getString(R.string.settings_detail_blur_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -252,6 +254,7 @@ private fun LiquidGlassDockPreview(
     config: ScheduleConfigEntity,
     darkTheme: Boolean
 ) {
+    val strings = androidx.compose.ui.platform.LocalContext.current.resources
     val previewBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.Background,
         providerId = "liquid-glass-settings-preview"
@@ -282,7 +285,7 @@ private fun LiquidGlassDockPreview(
                         if (darkTheme) R.drawable.liquid_glass_preview_dark
                         else R.drawable.liquid_glass_preview_light
                     ),
-                    contentDescription = "液态玻璃预览壁纸",
+                    contentDescription = strings.getString(R.string.settings_detail_glass_preview),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import kotlinx.coroutines.CoroutineStart
@@ -33,7 +34,7 @@ internal class ScheduleScreenViewModel(
         // The write belongs to the Activity's ViewModel so a window recreation cannot cancel it.
         viewModelScope.async(start = CoroutineStart.UNDISPATCHED) {
             val previous = _adjustmentCommit.value
-            check(!previous.saving) { "正在保存调休安排" }
+            check(!previous.saving) { getApplication<Application>().getString(R.string.schedule_adjustments_saving) }
             _adjustmentCommit.value = previous.copy(saving = true)
             try {
                 repository.saveScheduleAdjustments(scheduleId, expected, updated)

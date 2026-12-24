@@ -51,7 +51,7 @@ class CouiShadowRenderer(surfaceCount: Int = 1) {
     private val specifications = shared.specifications
     private val lutShader = shared.lutShader
     private val clipShaders = arrayOfNulls<RuntimeShader>(2)
-    private val slots = Array(surfaceCount) { Array(2) { ProjectionSlot() } }
+    private val slots = Array(surfaceCount) { arrayOfNulls<ProjectionDraw>(2) }
 
     /** 长度均为像素; 网格包含轴向缩放, Canvas 只承接平移, alpha 不再由外层重复相乘。 */
     fun draw(canvas: Canvas, slot: Int, width: Float, height: Float, sx: Float, sy: Float,
@@ -67,20 +67,15 @@ class CouiShadowRenderer(surfaceCount: Int = 1) {
             val opacity = ((alpha * multiplier) * Color.alpha(color)).toInt().coerceIn(0, 255)
             if (opacity == 0) continue
             val argb = (color and 0xFFFFFF) or (opacity shl 24)
-            // 光源随主体平移; ambient 与 fast spot 用局部原点复用资源, generic spot 保留量化后坐标以防动画期每帧重划网格。
+            // 光源随主体平移。ShadowKey 必须使用这一帧的真实几何，弹簧回落时不能
+            // 复用另一比例或另一位置的 mesh 与 inverse clip。
             val localOrigin = index == 0 || fast
-            val scaleSteps = if (fast) 50f else 25f
-            val qSx = kotlin.math.round(sx * scaleSteps) / scaleSteps
-            val qSy = kotlin.math.round(sy * scaleSteps) / scaleSteps
-            val qX = if (localOrigin) 0f else kotlin.math.round(windowX / 8f) * 8f
-            val qY = if (localOrigin) 0f else kotlin.math.round(windowY / 8f) * 8f
-            val key = ShadowKey(width, height, qSx, qSy,
-                qX, qY, alpha < 1f,
+            val key = ShadowKey(width, height, sx, sy,
+                if (localOrigin) 0f else windowX, if (localOrigin) 0f else windowY, alpha < 1f,
                 elevation, lightY, lightZ, lightRadius, outline,
                 radius.coerceIn(0f, min(width, height) * 0.5f), clipping)
-            val projectionSlot = slots[slot][index]
-            val draw = projectionSlot.get(key) ?: makeDraw(projectionSlot, key, index == 1).also {
-                projectionSlot.put(key, it)
+            val draw = slots[slot][index]?.takeIf { it.key == key } ?: makeDraw(key, index == 1).also {
+                slots[slot][index] = it
             }
             updateColor(draw, argb)
             draw.node?.let { canvas.drawRenderNode(it) } ?: draw.mesh?.let {
@@ -94,7 +89,7 @@ class CouiShadowRenderer(surfaceCount: Int = 1) {
         }
     }
 
-    private fun makeDraw(slot: ProjectionSlot, key: ShadowKey, spot: Boolean): ProjectionDraw {
+    private fun makeDraw(key: ShadowKey, spot: Boolean): ProjectionDraw {
         val oval = key.outline == CouiShadowOutline.Oval
         val projection = floatingShadowGeometry(key.width, key.height, key.sx, key.sy, key.x, key.y,
             key.elevation, key.lightY, key.lightZ, key.lightRadius, key.transparent, oval, spot,
@@ -123,11 +118,12 @@ class CouiShadowRenderer(surfaceCount: Int = 1) {
             return ProjectionDraw(key, projection, paint, mesh = mesh, node = node)
         }
         val capsuleClip = if (!oval && key.clipping) {
-            val shader = slot.capsuleClip ?: RuntimeShader(SharedShadowResources.materialClipSource).also {
-                slot.capsuleClip = it
+            // The clip rectangle is part of the animated geometry.  Keeping one
+            // RuntimeShader in a cache slot lets a later spring sample rewrite the
+            // uniform of an older cached mesh, leaving its clip at the old bounds.
+            RuntimeShader(SharedShadowResources.materialClipSource).apply {
+                setFloatUniform("u_rect", rect.left, rect.top, rect.right, rect.bottom)
             }
-            shader.setFloatUniform("u_rect", rect.left, rect.top, rect.right, rect.bottom)
-            shader
         } else null
         paint.shader = if (projection.fast) lutShader else capsuleClip
         return ProjectionDraw(key, projection, paint, mesh = mesh,
@@ -213,23 +209,6 @@ class CouiShadowRenderer(surfaceCount: Int = 1) {
         val x: Float, val y: Float, val transparent: Boolean, val elevation: Float,
         val lightY: Float, val lightZ: Float, val lightRadius: Float, val outline: CouiShadowOutline,
         val radius: Float, val clipping: Boolean)
-
-    @RequiresApi(34)
-    private class ProjectionSlot {
-        // Hold a full metaball spring sweep (~25-30 quantized scale frames) without evicting meshes.
-        private val entries = LinkedHashMap<ShadowKey, ProjectionDraw>(40, 0.75f, true)
-        var capsuleClip: RuntimeShader? = null
-
-        fun get(key: ShadowKey): ProjectionDraw? = entries[key]
-
-        fun put(key: ShadowKey, value: ProjectionDraw) {
-            entries[key] = value
-            if (entries.size > 32) {
-                val eldest = entries.keys.firstOrNull()
-                if (eldest != null) entries.remove(eldest)
-            }
-        }
-    }
 
     @RequiresApi(34)
     private class ProjectionDraw(val key: ShadowKey, val projection: ShadowProjection, val paint: Paint,

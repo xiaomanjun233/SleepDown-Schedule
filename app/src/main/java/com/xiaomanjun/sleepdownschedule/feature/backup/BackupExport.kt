@@ -313,7 +313,8 @@ object BackupExportMapper {
                 hideFromRecents = config.hideFromRecents,
                 autoCheckUpdates = config.autoCheckUpdates,
                 homeChromeBlurScale = config.homeChromeBlurScale,
-                homeChromeSamplingScale = config.homeChromeSamplingScale
+                // Old assistant plans could store a retired value outside the backup schema.
+                homeChromeSamplingScale = config.homeChromeSamplingScale.takeIf { it in 0.5f..1f } ?: 1f
             )
         }
 

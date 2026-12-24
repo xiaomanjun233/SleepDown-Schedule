@@ -139,6 +139,7 @@ fun LiquidControlSlider(
                 backdrop = backdrop,
                 snapValue = safeSnapValue,
                 compactThumb = compactThumb,
+                accentTint = com.xiaomanjun.sleepdownschedule.core.ui.material.personalizedAccentColorOrNull(),
                 modifier = Modifier.fillMaxWidth()
             )
         } else {

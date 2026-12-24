@@ -1,9 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.model
 
-enum class VisualEffectMode(val id: String, val label: String) {
-    LiquidGlass("liquid_glass", "液态玻璃"),
+import com.xiaomanjun.sleepdownschedule.R
+
+enum class VisualEffectMode(val id: String, @androidx.annotation.StringRes val labelRes: Int) {
+    LiquidGlass("liquid_glass", R.string.option_glass),
     // Keep the installed preference ID across brand-independent renderer changes.
-    Glow("coloros_glow", "凝光视效");
+    Glow("coloros_glow", R.string.option_glow);
 
     fun effectiveOn(apiLevel: Int): VisualEffectMode = if (supportsGlow(apiLevel)) this else LiquidGlass
 

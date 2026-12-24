@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,14 +17,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduPromptCredentialType
@@ -37,7 +40,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import org.json.JSONArray
 import org.json.JSONObject
 
-private fun decodeEduBridgeValidationResult(encoded: String?): String? {
+private fun decodeEduBridgeValidationResult(encoded: String?, resources: Resources): String? {
     if (encoded.isNullOrBlank() || encoded == "null") return null
     return runCatching {
         val value = JSONArray("[$encoded]").opt(0)
@@ -45,13 +48,14 @@ private fun decodeEduBridgeValidationResult(encoded: String?): String? {
             null, JSONObject.NULL -> null
             else -> value.toString().takeIf { it.isNotBlank() }
         }
-    }.getOrElse { "输入校验失败，请重试" }
+    }.getOrElse { resources.getString(R.string.import_bridge_validation_failed) }
 }
 
 private fun validateEduBridgePrompt(
     bridge: ShiguangBridgeHost,
     request: EduBridgeInteractionRequest.Prompt,
     value: String,
+    resources: Resources,
     onResult: (String?) -> Unit
 ) {
     val validator = request.validator
@@ -70,24 +74,23 @@ private fun validateEduBridgePrompt(
             }
         })();
     """.trimIndent()
-    if (!bridge.evaluateJavascript(script) { onResult(decodeEduBridgeValidationResult(it)) }) {
-        onResult("网页已关闭，请返回后重试")
+    if (!bridge.evaluateJavascript(script) { onResult(decodeEduBridgeValidationResult(it, resources)) }) {
+        onResult(resources.getString(R.string.import_bridge_page_closed))
     }
 }
 
 @Composable
 internal fun EduBridgeInteractionDialog(
     request: EduBridgeInteractionRequest?, bridge: ShiguangBridgeHost, state: AppState,
-    backdrop: Backdrop?, onFinished: () -> Unit,
+    onFinished: () -> Unit,
     resolveInteraction: (String, String) -> Unit = bridge::resolveInteraction
-) = EduBridgeInteractionDialog(request, bridge, state.config, backdrop, onFinished, resolveInteraction)
+) = EduBridgeInteractionDialog(request, bridge, state.config, onFinished, resolveInteraction)
 
 @Composable
 internal fun EduBridgeInteractionDialog(
     request: EduBridgeInteractionRequest?,
     bridge: ShiguangBridgeHost,
     config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
     onFinished: () -> Unit,
     resolveInteraction: (String, String) -> Unit = bridge::resolveInteraction
 ) {
@@ -114,6 +117,7 @@ internal fun EduBridgeInteractionDialog(
             )
         }
         is EduBridgeInteractionRequest.Prompt -> key(request.requestId) {
+            val resources = LocalContext.current.resources
             val credentialType = remember(request.title, request.message) {
                 eduPromptCredentialType(request.title, request.message)
             }
@@ -124,7 +128,7 @@ internal fun EduBridgeInteractionDialog(
                 onFinished()
             }
             fun submit() {
-                validateEduBridgePrompt(bridge, request, value) { error ->
+                validateEduBridgePrompt(bridge, request, value, resources) { error ->
                     validationError = error
                     if (error == null) {
                         resolveInteraction(request.requestId, JSONObject.quote(value))
@@ -137,12 +141,12 @@ internal fun EduBridgeInteractionDialog(
                 message = request.message,
                 actions = listOf(
                     LiquidAlertAction(
-                        label = "取消",
+                        label = stringResource(R.string.action_cancel),
                         style = LiquidAlertActionStyle.Cancel,
                         onClick = ::cancel
                     ),
                     LiquidAlertAction(
-                        label = "完成",
+                        label = stringResource(R.string.action_done),
                         style = LiquidAlertActionStyle.Primary,
                         dismissOnClick = false,
                         onClick = ::submit
@@ -165,7 +169,7 @@ internal fun EduBridgeInteractionDialog(
                                 value = it
                                 validationError = null
                             },
-                            placeholder = request.message.ifBlank { "请输入" },
+                            placeholder = request.message.ifBlank { stringResource(R.string.import_bridge_input_placeholder) },
                             config = config,
                             keyboardType = if (credentialType == EduPromptCredentialType.Password) KeyboardType.Password else KeyboardType.Text,
                             modifier = Modifier.fillMaxWidth().semantics {
@@ -195,10 +199,10 @@ internal fun EduBridgeInteractionDialog(
                 }
                 LiquidAlertDialog(
                     title = request.title,
-                    message = "没有可选项",
+                    message = stringResource(R.string.import_bridge_no_options),
                     actions = listOf(
                         LiquidAlertAction(
-                            label = "知道了",
+                            label = stringResource(R.string.import_bridge_got_it),
                             style = LiquidAlertActionStyle.Primary,
                             onClick = ::cancel
                         )
@@ -245,17 +249,17 @@ internal fun EduBridgeInteractionDialog(
                 },
                 config = config,
                 actions = listOf(
-                    LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, dismissOnClick = false) {
+                    LiquidAlertAction(stringResource(R.string.action_cancel), LiquidAlertActionStyle.Cancel, dismissOnClick = false) {
                         closeThen(::cancel)
                     },
-                    LiquidAlertAction("完成", LiquidAlertActionStyle.Primary,
+                    LiquidAlertAction(stringResource(R.string.action_done), LiquidAlertActionStyle.Primary,
                         enabled = selectedIndex in request.options.indices, dismissOnClick = false) {
                         closeThen(::submit)
                     }
                 )
             ) {
                 Text(
-                    "请选择一项",
+                    stringResource(R.string.import_bridge_choose_one),
                     modifier = Modifier.fillMaxWidth(),
                     color = pickerForeground.copy(alpha = 0.62f),
                     style = MaterialTheme.typography.bodySmall,

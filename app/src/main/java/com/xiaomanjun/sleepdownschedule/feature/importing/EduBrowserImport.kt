@@ -5,6 +5,7 @@ import android.content.Intent
 import android.webkit.WebView
 import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
 import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.injectShiguangRuntime
@@ -48,11 +49,11 @@ internal suspend fun EduImportPage.runAdapterScript(
     onMessage: (String) -> Unit
 ) {
     if (local) {
-        onMessage("已找到本机适配「${selected.displayName}」，直接抓取，不消耗 AI 额度")
+        onMessage(context.getString(R.string.import_adapter_running_local, selected.displayName))
     } else {
-        onMessage("正在加载教务导入脚本…")
+        onMessage(context.getString(R.string.import_adapter_loading_script))
         target.inspectEduSchedulePage { issue ->
-            if (isCurrent()) onMessage("$issue；仍将尝试执行原有拾光导入脚本。")
+            if (isCurrent()) onMessage(context.getString(R.string.import_adapter_issue_fallback, issue))
         }
     }
     var startedTask = false
@@ -71,13 +72,15 @@ internal suspend fun EduImportPage.runAdapterScript(
         startedTask = true
         window.prepareAdapter(bridge)
         target.injectShiguangRuntime(desktopMode)
-        if (!local) onMessage("正在执行拾光官方适配器")
+        if (!local) onMessage(context.getString(R.string.import_adapter_running_shiguang))
         // The bridge checks the task generation and bound window before dispatching the callback.
         check(bridge.evaluateJavascript(isolatedShiguangScript(script, token)) { started ->
             if (started != "\"started\"") {
                 bridge.finishExecution()
-                onMessage(if (local) "本机适配未能启动，请刷新教务页面后重试"
-                    else "网页与 App 的连接不可用，请刷新页面后重新导入")
+                onMessage(
+                    if (local) context.getString(R.string.import_adapter_local_start_failed)
+                    else context.getString(R.string.import_adapter_bridge_unavailable)
+                )
             }
         })
     } catch (cancelled: CancellationException) {
@@ -85,8 +88,13 @@ internal suspend fun EduImportPage.runAdapterScript(
         throw cancelled
     } catch (error: Exception) {
         if (startedTask) bridge.finishExecution()
-        onMessage(if (local) "本机适配加载失败，请更新适配资源或检查网络后重试"
-            else "教务导入失败：${error.message ?: "无法加载或执行该学校的导入脚本"}")
+        onMessage(
+            if (local) context.getString(R.string.import_adapter_local_load_failed)
+            else context.getString(
+                R.string.import_adapter_failed_with_reason,
+                error.message ?: context.getString(R.string.import_adapter_load_failed_fallback)
+            )
+        )
     }
 }
 
@@ -106,20 +114,20 @@ internal fun EduImportPage.startAiImport(
     val entry = eduWorkspaceEntryText(url, target.title.orEmpty(),
         networkLog.snapshot(pageOrigin).count { it.kind != "document" })
     target.evaluateJavascript(EduNetRecorderJs, null)
-    AiEduImportProgressSession.clearActions()
-    AiEduImportProgressSession.setPreviewDraft(null)
     val workspace = AiEduWorkspace(context, target, bridge, state.config, state.periods,
         entryUrl = loginEntryUrl.takeIf { it.isNotBlank() }, documentVersion = currentDocumentVersion,
         networkLog = networkLog, stillCurrent = stillVisible)
+    val routeLabel = context.getString(R.string.import_section_ai_edu)
     val taskId = AiImportTaskManager.startCapturedPageImport(
-        context = context, text = entry, screenshots = emptyList(), sourceName = "AI教务导入",
+        context = context, text = entry, screenshots = emptyList(), sourceName = routeLabel,
         warnings = emptyList(), settings = settings, scheduleConfig = state.config,
-        initialProgress = AiEduImportProgress(routeLabel = "AI教务导入",
-            steps = listOf("已连接当前教务网页"), pageText = entry, attachmentTitle = "教务网页",
+        initialProgress = AiEduImportProgress(routeLabel = routeLabel,
+            steps = listOf(context.getString(R.string.import_ai_connected_step)), pageText = entry,
+            attachmentTitle = context.getString(R.string.import_ai_edu_page),
             userPrompt = "检查当前教务，优先从真实接口获取完整学期课表"),
         eduWorkspace = workspace
     )
-    onMessage("AI 正在检查当前网页与取课接口…")
+    onMessage(context.getString(R.string.import_ai_checking_page))
     context.openRegisteredActivity(TransitionRouteId.ImportToAiProgress,
         Intent(context, AiEduImportProgressActivity::class.java).putExtra(AiImportTaskManager.EXTRA_TASK_ID, taskId))
 }

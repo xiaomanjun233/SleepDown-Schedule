@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +51,7 @@ internal fun ScheduleStageIllustration(
     sweep: () -> Float,
     reducedMotion: Boolean,
 ) {
+    val strings = LocalContext.current.resources
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -82,11 +84,11 @@ internal fun ScheduleStageIllustration(
             ) {
                 Column {
                     BasicText(
-                        text = "第14周 · 18°",
+                        text = strings.getString(R.string.guide_date),
                         style = TextStyle(color = OnboardingTokens.SecondaryText, fontSize = 8.sp, fontWeight = FontWeight.Medium),
                     )
                     BasicText(
-                        text = "12月3日 周四",
+                        text = strings.getString(R.string.guide_dec),
                         style = TextStyle(color = OnboardingTokens.PrimaryText, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold),
                     )
                 }
@@ -121,7 +123,7 @@ internal fun ScheduleStageIllustration(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Spacer(Modifier.width(12.dp))
-                listOf("周一" to "11/30", "周二" to "12/1", "周三" to "12/2", "周四" to "12/3", "周五" to "12/4").forEachIndexed { idx, (day, date) ->
+                listOf(strings.getString(R.string.calendar_mon) to "11/30", strings.getString(R.string.calendar_tue) to "12/1", strings.getString(R.string.calendar_wed) to "12/2", strings.getString(R.string.calendar_thu) to "12/3", strings.getString(R.string.calendar_fri) to "12/4").forEachIndexed { idx, (day, date) ->
                     val today = idx == 3
                     Column(
                         modifier = Modifier
@@ -183,7 +185,7 @@ internal fun ScheduleStageIllustration(
                     }
                 }
                 MiniWeekBlock(
-                    label = "高等数学\n@S204",
+                    label = strings.getString(R.string.guide_sample_calc),
                     topColor = Color(0xFFFDF0F6),
                     bottomColor = Color(0xFFF5C6DF),
                     fg = Color(0xFF622040),
@@ -192,7 +194,7 @@ internal fun ScheduleStageIllustration(
                 )
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
                     MiniWeekBlock(
-                        label = "大学英语\n@S310",
+                        label = strings.getString(R.string.guide_sample_eng),
                         topColor = Color(0xFFEEF1FD),
                         bottomColor = Color(0xFFC5CFFA),
                         fg = Color(0xFF283A6E),
@@ -201,16 +203,16 @@ internal fun ScheduleStageIllustration(
                     )
                 }
                 MiniWeekBlock(
-                    label = "现代文学\n@S410",
+                    label = strings.getString(R.string.guide_sample_lit),
                     topColor = Color(0xFFEAF3FB),
                     bottomColor = Color(0xFFBEDBF6),
                     fg = Color(0xFF1D436B),
-                    badge = "补",
+                    badge = strings.getString(R.string.guide_makeup),
                     modifier = Modifier.weight(1f).height(50.dp),
                 )
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
                     MiniWeekBlock(
-                        label = "思想概论\n@W102",
+                        label = strings.getString(R.string.guide_sample_theory),
                         topColor = Color(0xFFF3EEFD),
                         bottomColor = Color(0xFFD5C4FA),
                         fg = Color(0xFF452C7A),
@@ -220,7 +222,7 @@ internal fun ScheduleStageIllustration(
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                     MiniWeekBlock(
-                        label = "文化概论\n@S406",
+                        label = strings.getString(R.string.guide_sample_culture),
                         topColor = Color(0xFFEAF7FA),
                         bottomColor = Color(0xFFBBE4EE),
                         fg = Color(0xFF1B4A56),
@@ -253,7 +255,7 @@ internal fun ScheduleStageIllustration(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 BasicText(
-                    text = "下午",
+                    text = strings.getString(R.string.guide_afternoon),
                     style = TextStyle(color = OnboardingTokens.PrimaryText, fontSize = 9.5.sp, fontWeight = FontWeight.Medium),
                 )
                 Box(Modifier.weight(1f).height(1.dp).background(Color(0x18000000)))
@@ -316,17 +318,17 @@ internal fun ScheduleStageIllustration(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             BasicText(
-                                text = "高等数学",
+                                text = strings.getString(R.string.guide_calculus),
                                 style = TextStyle(color = Color(0xFF1E1B3A), fontSize = 14.5.sp, fontWeight = FontWeight.Bold),
                             )
-                            MiniTagChip("同时 2 门", Color(0x22FFFFFF), Color(0xFF4338CA))
+                            MiniTagChip(strings.getString(R.string.guide_overlap), Color(0x22FFFFFF), Color(0xFF4338CA))
                         }
                         BasicText(
-                            text = "地点：教学楼 W102",
+                            text = strings.getString(R.string.guide_place),
                             style = TextStyle(color = Color(0xFF332E54), fontSize = 11.sp),
                         )
                         BasicText(
-                            text = "教师：林教授",
+                            text = strings.getString(R.string.guide_teacher),
                             style = TextStyle(color = Color(0xFF4B456B), fontSize = 10.5.sp),
                         )
                     }

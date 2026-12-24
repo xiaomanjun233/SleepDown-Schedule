@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -60,7 +63,7 @@ internal fun PersonalizeValueSlider(
     previewProgress: Float,
     onSliderPreviewActiveChange: (String, Boolean) -> Unit,
     snapValue: Float? = null,
-    benchmarkDescription: String? = null,
+    sliderDescription: String? = null,
     onTouchActiveChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -86,8 +89,8 @@ internal fun PersonalizeValueSlider(
                 onPreviewValueChange(it)
             },
             snapValue = snapValue,
-            modifier = if (benchmarkDescription == null) Modifier else Modifier.semantics {
-                contentDescription = benchmarkDescription
+            modifier = if (sliderDescription == null) Modifier else Modifier.semantics {
+                contentDescription = sliderDescription
             },
             onSliderTouchActiveChange = { active ->
                 onTouchActiveChange(active)
@@ -109,20 +112,21 @@ internal fun WallpaperBlurControl(
     onTouchActiveChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalContext.current.resources
     PersonalizeValueSlider(
         sliderKey = PersonalizeWallpaperBlurSlider,
         modifier = modifier,
         value = wallpaperBlurPercent(blurDp),
         valueRange = 0f..100f,
         backdrop = backdrop,
-        label = { "壁纸模糊 ${it.roundToInt()}%" },
+        label = { resources.getString(R.string.personalize_wallpaper_blur, it.roundToInt()) },
         onCommit = onCommit,
         onPreviewValueChange = onPreviewValueChange,
         previewSliderKey = previewSliderKey,
         previewProgress = previewProgress,
         onSliderPreviewActiveChange = onSliderPreviewActiveChange,
         snapValue = 0f,
-        benchmarkDescription = "benchmark_personalization_blur_slider",
+        sliderDescription = stringResource(R.string.personalize_wallpaper_blur_desc),
         onTouchActiveChange = onTouchActiveChange
     )
 }

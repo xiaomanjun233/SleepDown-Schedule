@@ -52,6 +52,7 @@ class LayerBackdrop internal constructor(
     val sourceCoordinates: LayoutCoordinates? get() = layerCoordinates?.takeIf { it.isAttached }
 
     private var inverseLayerScope: InverseLayerScope? = null
+    private val crossWindowMapping = BackdropCoordinateMapping()
 
     override fun DrawScope.drawBackdrop(
         density: Density,
@@ -67,17 +68,26 @@ class LayerBackdrop internal constructor(
     ) {
         val coordinates = coordinates ?: return
         val layerCoordinates = layerCoordinates ?: return
+        val offset = try {
+            layerCoordinates.localPositionOf(coordinates)
+        } catch (_: Exception) {
+            // Separate popup/dialog windows have different origins; map through screen coordinates
+            // instead of subtracting positionInWindow() across unrelated roots.
+            if (layerBlock != null) {
+                withTransform({
+                    with(obtainInverseLayerScope()) { inverseTransform(density, layerBlock) }
+                }) {
+                    crossWindowMapping.draw(this, layer, layerCoordinates, coordinates)
+                }
+            } else {
+                crossWindowMapping.draw(this, layer, layerCoordinates, coordinates)
+            }
+            return
+        }
         withTransform({
             if (layerBlock != null) {
                 with(obtainInverseLayerScope()) { inverseTransform(density, layerBlock) }
             }
-            val offset =
-                try {
-                    layerCoordinates.localPositionOf(coordinates)
-                } catch (_: Exception) {
-                    // TODO: outer transformations lead to wrong position calculation
-                    coordinates.positionInWindow() - layerCoordinates.positionInWindow()
-                }
             translate(-offset.x, -offset.y)
         }) {
             drawLayer(layer)

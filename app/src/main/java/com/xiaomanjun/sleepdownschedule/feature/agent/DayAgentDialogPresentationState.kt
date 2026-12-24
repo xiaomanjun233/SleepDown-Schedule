@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -138,12 +136,14 @@ internal class DayAgentDialogPresentationState(
         compactY + (fullY - compactY) * p
     }
 
-    fun dayShellShape(density: Density, sourceRadiusPx: Float, targetRadiusPx: Float): Shape {
+    fun dayShellRadiusPx(sourceRadiusPx: Float, targetRadiusPx: Float): Float {
         val sizeProgress = agentMorphSizeProgress(expansion.value.coerceIn(0f, 1f), closing)
         val corner = agentSmoothStep(0.04f, 0.90f, sizeProgress)
-        val radius = sourceRadiusPx + (targetRadiusPx - sourceRadiusPx) * corner
-        return RoundedRectangle(with(density) { radius.toDp() })
+        return sourceRadiusPx + (targetRadiusPx - sourceRadiusPx) * corner
     }
+
+    fun dayShellShape(density: Density, sourceRadiusPx: Float, targetRadiusPx: Float): Shape =
+        RoundedRectangle(with(density) { dayShellRadiusPx(sourceRadiusPx, targetRadiusPx).toDp() })
 
     fun daySourceAlpha(): Float {
         val progress = expansion.value.coerceIn(0f, 1f)
@@ -394,11 +394,10 @@ internal class DayAgentDialogPresentationState(
 internal fun DayAgentDialogLifecycleBridge(
     scheduleId: Int,
     date: LocalDate,
-    homePresentation: Boolean,
     anchoredTabletConversation: Boolean,
     presentation: DayAgentDialogPresentationState,
 ) {
-    DayAgentHostWindowEffect(homePresentation)
+    DayAgentHostWindowEffect()
     DisposableEffect(scheduleId, date) {
         DayAgentRunCoordinator.setConversationVisible(scheduleId, date, true)
         onDispose { DayAgentRunCoordinator.setConversationVisible(scheduleId, date, false) }
@@ -431,6 +430,7 @@ internal fun DayAgentTopChromeOverlay(
     presentation: DayAgentDialogPresentationState,
     conversationGeometry: () -> Rect,
     homeShellShape: () -> Shape,
+    dayShellShape: () -> Shape,
     onCollapseFullScreen: () -> Unit,
 ) {
     Box(
@@ -438,7 +438,7 @@ internal fun DayAgentTopChromeOverlay(
             val frame = conversationGeometry()
             IntOffset(frame.left.roundToInt(), frame.top.roundToInt())
         }.assistantMorphBounds(conversationGeometry).graphicsLayer {
-            shape = if (homePresentation) homeShellShape() else RoundedCornerShape(32.dp)
+            shape = if (homePresentation) homeShellShape() else dayShellShape()
             clip = !homeFullScreenSettled
             alpha = if (homePresentation) {
                 presentation.fullMotion.drop.value.coerceIn(0f, 1f) *
@@ -491,7 +491,7 @@ internal fun DayAgentTopChromeOverlay(
                         modifier = Modifier.size(18.dp),
                         tint = Color.Unspecified,
                     )
-                    Text("AI 助理", color = foreground, fontWeight = FontWeight.SemiBold)
+                    Text(androidx.compose.ui.res.stringResource(com.xiaomanjun.sleepdownschedule.R.string.settings_day_agent), color = foreground, fontWeight = FontWeight.SemiBold)
                 }
                 Text(providerName, color = foreground.copy(alpha = 0.58f), style = MaterialTheme.typography.labelSmall)
             }

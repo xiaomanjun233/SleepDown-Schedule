@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,11 +25,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -48,6 +51,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -72,7 +76,7 @@ fun LiquidToggle(
             com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeSwitchRequest(
                 selected(), onSelect, modifier, enabled, compact
             )) == true) return
-    val isLightTheme = lightStyle ?: !isSystemInDarkTheme()
+    val isLightTheme = lightStyle ?: (MaterialTheme.colorScheme.background.luminance() >= 0.5f)
     val accentColor = accentTint ?: if (isLightTheme) Color(0xFF34C759) else Color(0xFF30D158)
     val trackColor =
         if (isLightTheme) Color(0xFF787878).copy(0.2f)
@@ -145,19 +149,21 @@ fun LiquidToggle(
         domain = GlassBackdropDomain.ChromeCombined,
         providerId = "liquid-toggle-track"
     )
-    val material = remember {
+    val material = remember(thumbHeight) {
+        val thumbScale = thumbHeight / 24.dp
         GlassMaterialSpec(
             role = GlassMaterialRole.Control,
             blur = 8.dp,
-            lensHeight = 5.dp,
-            lensAmount = 10.dp,
+            lensHeight = 5.dp * thumbScale,
+            lensAmount = 10.dp * thumbScale,
             surfaceAlpha = 1f,
             borderAlpha = 0f,
             highlightAlpha = 0.45f,
             shadowAlpha = 0.05f,
             innerShadowAlpha = 1f,
             chromaticAberration = false,
-            depthEffect = false
+            depthEffect = false,
+            materialTier = GlassMaterialTier.Control
         )
     }
     val descriptor = rememberGlassSurfaceDescriptor(
@@ -198,9 +204,8 @@ fun LiquidToggle(
                 }
                 .then(if (enabled) dampedDragAnimation.modifier else Modifier)
                 .sleepDownGlassSurface(
-                    backdrop = rememberGlassCombinedBackdrop(
-                        backdrop,
-                        rememberBackdrop(trackBackdrop) { drawBackdrop ->
+                    backdrop = run {
+                        val localTrackBackdrop = rememberBackdrop(trackBackdrop) { drawBackdrop ->
                             val progress = dampedDragAnimation.pressProgress
                             val scaleX = lerp(2f / 3f, 0.75f, progress)
                             val scaleY = lerp(0f, 0.75f, progress)
@@ -208,9 +213,15 @@ fun LiquidToggle(
                                 scale(scaleX, scaleY) { drawBackdrop() }
                             }
                         }
-                    ),
+                        if (com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface.current) {
+                            localTrackBackdrop
+                        } else {
+                            rememberGlassCombinedBackdrop(backdrop, localTrackBackdrop)
+                        }
+                    },
                     descriptor = descriptor,
                     material = material,
+                    darkOverride = !isLightTheme,
                     shape = { Capsule() },
                     effectFrame = GlassEffectFrame(blur = null),
                     // An opaque resting thumb needs no sampled/offscreen glass. Draw its
@@ -220,10 +231,10 @@ fun LiquidToggle(
                     effectsOverride = {
                         val progress = dampedDragAnimation.pressProgress
                         vibrancy()
-                        blur(8f.dp.toPx() * (1f - progress))
+                        blur(material.blur.toPx() * (1f - progress))
                         lens(
-                            5f.dp.toPx() * progress,
-                            10f.dp.toPx() * progress,
+                            material.lensHeight.toPx() * progress,
+                            material.lensAmount.toPx() * progress,
                             chromaticAberration = false
                         )
                     },
@@ -232,13 +243,13 @@ fun LiquidToggle(
                         Highlight.Ambient.copy(
                             width = Highlight.Ambient.width / 1.5f,
                             blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                            alpha = progress * 0.45f
+                            alpha = progress * material.highlightAlpha
                         )
                     },
                     shadowOverride = {
                         Shadow(
-                            radius = 4f.dp,
-                            color = Color.Black.copy(alpha = 0.05f)
+                            radius = 4.dp, offset = DpOffset(0.dp, 2.dp / 3f),
+                            color = Color.Black.copy(alpha = material.shadowAlpha)
                         )
                     },
                     innerShadowOverride = {
@@ -258,7 +269,7 @@ fun LiquidToggle(
                 )
                 .drawBehind {
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 1f - dampedDragAnimation.pressProgress),
+                        color = Color.White.copy(alpha = lerp(1f, 0.05f, dampedDragAnimation.pressProgress)),
                         cornerRadius = CornerRadius(size.height / 2f)
                     )
                 }

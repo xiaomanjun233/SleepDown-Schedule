@@ -120,24 +120,24 @@ internal object TodayAssistantWidgetRenderer {
             focus != null -> listOf(focus)
             else -> emptyList()
         }
-        val focusTitle = focusSlots.joinToString("、") { it.course.name }
+        val focusTitle = focusSlots.joinToString(context.getString(R.string.ui_list_separator)) { it.course.name }
         val remaining = (current?.end ?: next?.start)?.let {
             Duration.between(now.toLocalTime(), it).toMinutes().coerceAtLeast(0)
         }
         val activity = when {
-            current != null -> "当前"
-            next != null -> "下节课"
-            previewTomorrow -> "明日首课"
-            facts.today.isEmpty() -> "今日无课"
-            else -> "课程已结束"
+            current != null -> context.getString(R.string.assistant_current)
+            next != null -> context.getString(R.string.assistant_next_class)
+            previewTomorrow -> context.getString(R.string.assistant_tomorrow_first)
+            facts.today.isEmpty() -> context.getString(R.string.assistant_no_classes_today)
+            else -> context.getString(R.string.assistant_classes_ended)
         }
         val countdown = when {
-            current != null && remaining != null -> "${remaining} 分钟后下课"
+            current != null && remaining != null -> context.getString(R.string.assistant_minutes_until_end, remaining)
             next != null && remaining != null && now.toLocalTime() >= LocalTime.of(6, 0) ->
-                "${remaining} 分钟后"
+                context.getString(R.string.assistant_minutes_until, remaining)
             previewTomorrow -> ""
-            facts.today.isEmpty() -> "轻松一天"
-            else -> "今日已结课"
+            facts.today.isEmpty() -> context.getString(R.string.assistant_easy_day)
+            else -> context.getString(R.string.assistant_day_finished)
         }
         val detail = focus?.course?.let { course ->
             listOfNotNull(course.location?.takeIf(String::isNotBlank), course.teacher?.takeIf(String::isNotBlank))
@@ -148,11 +148,11 @@ internal object TodayAssistantWidgetRenderer {
             "${it.start.format(formatter)} - ${it.end.format(formatter)}"
         }.orEmpty()
         val weatherText = when {
-            !DayAgentPreferences.isWeatherEnabled(context) -> "天气未启用"
+            !DayAgentPreferences.isWeatherEnabled(context) -> context.getString(R.string.assistant_weather_disabled)
             weather != null -> "${widgetWeatherEmoji(weather.summary)} ${weather.temperature}°C ${weather.summary.substringBefore('，')}"
-            else -> "天气加载中"
+            else -> context.getString(R.string.assistant_weather_loading)
         }
-        val alert = weather?.let(::widgetWeatherAlert)
+        val alert = weather?.let { widgetWeatherAlert(context, it) }
         val trailingText = alert?.let { "⚠️ $it" }.orEmpty()
         val dark = widgetUsesDarkTheme(context)
         val custom = WidgetBackgroundRenderer.render(context, appearance, size, 2, dark)
@@ -194,9 +194,9 @@ internal object TodayAssistantWidgetRenderer {
             setTextViewText(
                 R.id.widget_agent_count,
                 if (previewTomorrow) {
-                    "明天有 ${facts.tomorrow.size} 节课"
+                    context.getString(R.string.assistant_tomorrow_count, facts.tomorrow.size)
                 } else {
-                    "今天有 ${facts.today.size} 节课"
+                    context.getString(R.string.assistant_today_count, facts.today.size)
                 }
             )
             setTextViewText(R.id.widget_agent_weather, weatherText)
@@ -237,18 +237,18 @@ internal object TodayAssistantWidgetRenderer {
         }
     }
 
-    private fun widgetWeatherAlert(weather: AgentWeatherSnapshot): String? {
+    private fun widgetWeatherAlert(context: Context, weather: AgentWeatherSnapshot): String? {
         val condition = weather.summary.substringBefore('，').substringBefore(',').trim()
         return buildList {
             when {
-                "雷" in condition -> add("雷暴提醒")
-                "雪" in condition -> add("降雪提醒")
-                "暴雨" in condition -> add("强降雨提醒")
-                weather.precipitationProbability >= 60 -> add("降雨提醒")
+                "雷" in condition -> add(context.getString(R.string.assistant_alert_thunder))
+                "雪" in condition -> add(context.getString(R.string.assistant_alert_snow))
+                "暴雨" in condition -> add(context.getString(R.string.assistant_alert_heavy_rain))
+                weather.precipitationProbability >= 60 -> add(context.getString(R.string.assistant_alert_rain))
             }
-            if (weather.temperature >= 35 || weather.apparentTemperature >= 38) add("高温提醒")
-            if (weather.temperature <= 5 || weather.apparentTemperature <= 2) add("低温提醒")
-            if (weather.windSpeed >= 35) add("大风提醒")
+            if (weather.temperature >= 35 || weather.apparentTemperature >= 38) add(context.getString(R.string.assistant_alert_hot))
+            if (weather.temperature <= 5 || weather.apparentTemperature <= 2) add(context.getString(R.string.assistant_alert_cold))
+            if (weather.windSpeed >= 35) add(context.getString(R.string.assistant_alert_wind))
         }.distinct().takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 

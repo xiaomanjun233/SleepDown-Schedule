@@ -150,7 +150,7 @@ internal fun WeekCourseCardTextContent(
         textColor = courseTextColor, coloredText = coloredText,
         currentTextAlign = cardTextAlign, layout = config.weekCardContentLayout,
         horizontalPadding = horizontalPadding, verticalPadding = verticalPadding,
-        centerReserve = centerReserve, adaptiveContrast = adaptiveContrast
+        adaptiveContrast = adaptiveContrast
     ) }
     }
 }
@@ -180,7 +180,6 @@ private fun WeekCardTextBody(
     layout: WeekCardContentLayout,
     horizontalPadding: Dp,
     verticalPadding: Dp,
-    centerReserve: Dp,
     adaptiveContrast: Boolean = true
 ) {
     Box(Modifier.fillMaxSize().padding(horizontal = horizontalPadding, vertical = verticalPadding)) {

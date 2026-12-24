@@ -5,4 +5,4 @@ import androidx.compose.material.icons.rounded.Widgets
 
 internal const val SettingsDetailPageExtra = "settings_page"
 
-enum class SettingsPage { Root, General, LiquidGlass, GlowMaterials, Widgets, AiImport, DayAgent, Schedule, PeriodSchemes, SpecialCourses, AutoRefreshSchedule, Notifications, ScheduleManager, BackupRestore, WebDav, BackupPreview, About, Changelog, Donate, PrivacyPolicy, SoftwareUpdate, AutoUpdate, ScheduleAdjustments, Feedback }
+enum class SettingsPage { Root, General, LiquidGlass, GlowMaterials, Widgets, AiImport, DayAgent, Schedule, PeriodSchemes, SpecialCourses, AutoRefreshSchedule, Notifications, BackupRestore, WebDav, BackupPreview, About, Changelog, Donate, PrivacyPolicy, SoftwareUpdate, AutoUpdate, ScheduleAdjustments, Feedback }

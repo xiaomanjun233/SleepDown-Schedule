@@ -11,9 +11,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
@@ -28,7 +30,6 @@ import kotlinx.coroutines.withContext
 internal fun AiEduImportProgressPage(
     config: ScheduleConfigEntity, onClose: () -> Unit, taskId: String? = null,
     onImportSubmitted: () -> Unit = onClose,
-    onScreenModeRequested: () -> Unit = AiEduImportProgressSession::useScreenMode,
     historicalProgress: AiEduImportProgress? = null, historicalDraft: ImportDraft? = null,
     historicalEntryId: String? = null, showHistoryAction: Boolean = true,
     onImportRequested: ((ImportDraft, Boolean) -> Unit)? = null
@@ -52,9 +53,9 @@ internal fun AiEduImportProgressPage(
                     Column(Modifier.width(260.dp).fillMaxHeight()
                         .background(settingsPageBackground(settingsVisualConfig(config)))
                         .statusBarsPadding().padding(horizontal = 12.dp)) {
-                        Text("导入历史", color = colors.primary, style = AiImportTextStyles.Title,
+                        Text(stringResource(R.string.import_history), color = colors.primary, style = AiImportTextStyles.Title,
                             modifier = Modifier.padding(12.dp, 20.dp))
-                        SidebarRow("当前导入", selectedId == null) { showCurrent = true }
+                        SidebarRow(stringResource(R.string.import_history_current_import), selectedId == null) { showCurrent = true }
                         SleepDownLazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(entries, key = { it.id }) { entry ->
@@ -62,14 +63,20 @@ internal fun AiEduImportProgressPage(
                                     scope.launch {
                                         val loaded = withContext(Dispatchers.IO) { AiImportHistoryStore.loadEntry(context, entry.id) }
                                         val result = loaded?.let { AiImportHistoryStore.restore(it, config) }
-                                            ?: Result.failure(IllegalStateException("这条导入记录已不存在"))
+                                            ?: Result.failure(IllegalStateException(context.getString(R.string.import_history_not_found)))
                                         result.onSuccess { selected = checkNotNull(loaded) to it; showCurrent = false }
-                                            .onFailure { android.widget.Toast.makeText(context, it.message ?: "历史读取失败", android.widget.Toast.LENGTH_SHORT).show() }
+                                            .onFailure {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    it.message ?: context.getString(R.string.import_history_read_failed),
+                                                    android.widget.Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
                                     }
                                 }
                             }
                             if (entries.isEmpty()) item {
-                                Text("还没有导入记录", color = colors.secondary, style = AiImportTextStyles.Secondary,
+                                Text(stringResource(R.string.import_history_empty), color = colors.secondary, style = AiImportTextStyles.Secondary,
                                     modifier = Modifier.padding(12.dp, 16.dp))
                             }
                         }
@@ -80,8 +87,10 @@ internal fun AiEduImportProgressPage(
                     key(selectedId ?: "current") {
                         AiEduImportConversationPane(config, onClose,
                             taskId = if (showCurrent) taskId else null,
-                            onImportSubmitted = onImportSubmitted, onScreenModeRequested = onScreenModeRequested,
-                            historicalProgress = if (showCurrent) null else history?.let { historyConversationProgress(it.first, it.second) } ?: historicalProgress,
+                onImportSubmitted = onImportSubmitted,
+                            historicalProgress = if (showCurrent) null else history?.let {
+                                historyConversationProgress(it.first, it.second, context.resources)
+                            } ?: historicalProgress,
                             historicalDraft = if (showCurrent) null else history?.second ?: historicalDraft,
                             historicalEntryId = selectedId, showHistoryAction = showHistoryAction && !expanded,
                             onImportRequested = onImportRequested)

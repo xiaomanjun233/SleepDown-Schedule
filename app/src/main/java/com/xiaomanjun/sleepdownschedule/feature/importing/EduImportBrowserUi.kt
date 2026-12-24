@@ -3,24 +3,11 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
+import android.content.res.Resources
 import android.net.Uri
-import android.net.http.SslError
-import android.os.Message
 import android.util.Log
-import android.view.MotionEvent
-import android.view.ViewGroup
-import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.SslErrorHandler
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -53,33 +40,24 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
-import com.xiaomanjun.sleepdownschedule.core.web.enableSleepDownDownloads
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
-import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebCompatDelegate
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebTopEdgeSampler
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.commitSystemCredentialAutofill
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.configureEduImportSecurity
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduBrowserActionFailureMessage
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduImportCookieManager
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduOrigin
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebLogUrl
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebOrigin
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.enableSystemCredentialAutofill
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.normalizeEduUrl
-import com.xiaomanjun.sleepdownschedule.feature.importing.web.webHeader
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
 import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -89,7 +67,7 @@ internal data class EduBrowserPrimaryAction(
     val guide: String,
     val onInvoke: suspend (WebView, ShiguangBridgeHost, Boolean) -> String,
     val enabled: Boolean = true,
-    val progressMessage: String = "正在读取登录态并验证凭证…",
+    val progressMessage: String? = null,
     val onPageStarted: (WebView, String?) -> Unit = { _, _ -> },
     val onPageFinished: (WebView, String?) -> Unit = { _, _ -> }
 )
@@ -98,7 +76,6 @@ internal data class EduBrowserPrimaryAction(
 internal fun EduImportActivityScreen(
     state: AppState,
     adapter: EduAdapter,
-    backdrop: Backdrop?,
     webContentBackdrop: LayerBackdrop,
     webToolbarColor: androidx.compose.runtime.MutableState<ComposeColor?>? = null,
     useDetailTopPadding: Boolean = true,
@@ -136,7 +113,6 @@ internal fun EduImportActivityScreen(
         request = bridgeInteraction,
         bridge = bridge,
         config = state.config,
-        backdrop = backdrop,
         onFinished = { bridgeInteraction = null }
     )
     EduImportBrowserScreen(
@@ -158,29 +134,29 @@ internal fun EduImportActivityScreen(
     )
 }
 
-private fun eduImportIslandStatus(rawStatus: String?): String? {
+private fun eduImportIslandStatus(rawStatus: String?, resources: Resources): String? {
     val status = rawStatus?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val lowercase = status.lowercase(Locale.ROOT)
     val isTechnicalFailure = listOf(
         "失败", "错误", "异常", "无效", "无法", "不能", "未找到", "抓不到",
         "不支持", "超时", "error", "exception", "invalid", "failed", "failure",
         "json", "schema", "bridge", "javascript", "network", "socket", "connection",
-        "unexpected", "expected", "token", "null", "http "
+        "unexpected", "expected", "token", "null", "http ", "couldn't", "couldn’t", "cannot", "timed out"
     ).any { signal -> lowercase.contains(signal) }
     return when {
-        isTechnicalFailure -> "导入遇到问题"
-        status.contains("取消") -> "已取消导入"
-        status.contains("成功") || status.contains("完成") -> "导入处理完成"
-        status.contains("确认") || status.contains("预览") -> "等待确认预览"
-        status.contains("截取") || status.contains("截图") -> "正在截取页面"
-        status.contains("识屏") -> "正在处理识屏"
-        status.contains("解析") || status.contains("整理") -> "正在解析课程"
-        status.contains("加载") -> "正在加载页面"
-        status.contains("登录") || status.contains("认证") -> "等待完成登录"
-        status.contains("保存") -> "正在保存课程"
-        status.contains("读取") || status.contains("获取") || status.contains("抓取") ->
-            "正在读取课程"
-        else -> "正在处理导入"
+        isTechnicalFailure -> resources.getString(R.string.import_browser_island_error)
+        status.contains("取消") || lowercase.contains("cancel") -> resources.getString(R.string.import_browser_island_cancelled)
+        status.contains("成功") || status.contains("完成") || lowercase.contains("success") || lowercase.contains("complete") -> resources.getString(R.string.import_browser_island_done)
+        status.contains("确认") || status.contains("预览") || lowercase.contains("confirm") || lowercase.contains("preview") -> resources.getString(R.string.import_browser_island_confirm)
+        status.contains("截取") || status.contains("截图") || lowercase.contains("captur") || lowercase.contains("screenshot") -> resources.getString(R.string.import_browser_island_capturing)
+        status.contains("识屏") || lowercase.contains("ocr") -> resources.getString(R.string.import_browser_island_ocr)
+        status.contains("解析") || status.contains("整理") || lowercase.contains("pars") -> resources.getString(R.string.import_browser_island_parsing)
+        status.contains("加载") || lowercase.contains("load") -> resources.getString(R.string.import_browser_island_loading)
+        status.contains("登录") || status.contains("认证") || lowercase.contains("login") || lowercase.contains("sign in") -> resources.getString(R.string.import_browser_island_login)
+        status.contains("保存") || lowercase.contains("sav") -> resources.getString(R.string.import_browser_island_saving)
+        status.contains("读取") || status.contains("获取") || status.contains("抓取") || lowercase.contains("read") || lowercase.contains("fetch") ->
+            resources.getString(R.string.import_browser_island_reading)
+        else -> resources.getString(R.string.import_browser_island_processing)
     }
 }
 
@@ -253,8 +229,9 @@ private fun EduImportBrowserScreen(
     val currentTopEdgeSampler = rememberUpdatedState(topEdgeSampler)
     val taskProgress by AiEduImportProgressSession.progress.collectAsStateWithLifecycle()
     LaunchedEffect(taskProgress?.taskId, taskProgress?.finished) {
+        val aiEduRoute = context.getString(R.string.import_section_ai_edu)
         val completed = taskProgress?.takeIf {
-            it.taskId.isNotBlank() && it.routeLabel == "AI教务导入" && it.finished
+            it.taskId.isNotBlank() && (it.routeLabel == aiEduRoute || it.routeLabel == "AI教务导入") && it.finished
         } ?: return@LaunchedEffect
         aiParsing = false
         onMessage(completed.error ?: completed.liveSummary.ifBlank { completed.steps.lastOrNull().orEmpty() })
@@ -270,7 +247,7 @@ private fun EduImportBrowserScreen(
 
     fun loadAddress() {
         if (normalizedUrl.isBlank()) {
-            onMessage("请输入教务系统网址")
+            onMessage(context.getString(R.string.import_browser_enter_url))
             return
         }
         val target = windows.visible
@@ -284,7 +261,7 @@ private fun EduImportBrowserScreen(
 
     fun pageStillCurrent(page: EduImportPage): Boolean {
         if (page == currentImportPage()) return true
-        onMessage("页面已变化，请加载完成后重新导入")
+        onMessage(context.getString(R.string.import_browser_page_changed))
         return false
     }
 
@@ -295,7 +272,7 @@ private fun EduImportBrowserScreen(
         if (importBusy()) return
         val page = localPage ?: currentImportPage()
         if (page == null) {
-            onMessage("网页还没有加载完成")
+            onMessage(context.getString(R.string.import_browser_not_loaded))
             return
         }
         if (localPage != null && !pageStillCurrent(page)) return
@@ -322,11 +299,11 @@ private fun EduImportBrowserScreen(
         if (importBusy()) return
         val page = currentImportPage()
         if (page == null) {
-            onMessage("网页还没有加载完成")
+            onMessage(context.getString(R.string.import_browser_not_loaded))
             return
         }
         if (eduOrigin(page.url) == null) {
-            onMessage("请打开教务课表页面后再开始分析")
+            onMessage(context.getString(R.string.import_browser_open_schedule_first))
             return
         }
         checkingAdapters = true
@@ -338,7 +315,7 @@ private fun EduImportBrowserScreen(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    onMessage("无法读取本机适配，请检查适配资源后重试")
+                    onMessage(context.getString(R.string.import_browser_local_adapters_failed))
                     return@launch
                 } ?: return@launch
                 if (matches.isEmpty()) startAiImport(page)
@@ -375,7 +352,7 @@ private fun EduImportBrowserScreen(
             if (scheme == "intent") Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
             else Intent(Intent.ACTION_VIEW, uri)
         } catch (_: java.net.URISyntaxException) {
-            onMessage("无法识别此页面请求的外部链接")
+            onMessage(context.getString(R.string.import_browser_external_link_invalid))
             return true
         }
         val safeIntent = intent.apply {
@@ -383,7 +360,12 @@ private fun EduImportBrowserScreen(
             selector = null
         }
         if (safeIntent.resolveActivity(context.packageManager) == null) {
-            onMessage("未找到可处理 ${scheme.ifBlank { "此" }} 链接的应用")
+            onMessage(
+                context.getString(
+                    R.string.import_browser_no_app_for_scheme,
+                    scheme.ifBlank { context.getString(R.string.import_browser_this_link) }
+                )
+            )
             return true
         }
         context.startActivity(safeIntent)
@@ -446,7 +428,7 @@ private fun EduImportBrowserScreen(
         onDispose { windows.close() }
     }
 
-    val guideStatusText = if (primaryAction != null) message else eduImportIslandStatus(message)
+    val guideStatusText = if (primaryAction != null) message else eduImportIslandStatus(message, context.resources)
     LaunchedEffect(importGuideVisible, guideStatusText) {
         if (importGuideVisible && !guideStatusText.isNullOrBlank()) {
             importGuideExpanded = true
@@ -456,7 +438,8 @@ private fun EduImportBrowserScreen(
     val currentGuideVisible = rememberUpdatedState(importGuideVisible)
     val currentGuideExpanded = rememberUpdatedState(importGuideExpanded)
     val currentGuideStatus = rememberUpdatedState(guideStatusText)
-    val currentGuideText = rememberUpdatedState(primaryAction?.guide ?: "登录后进入课程表页面，点击底部导入并核对预览。")
+    val defaultGuideText = stringResource(R.string.import_browser_default_guide)
+    val currentGuideText = rememberUpdatedState(primaryAction?.guide ?: defaultGuideText)
     val currentGuideActionLabel = rememberUpdatedState(primaryAction?.label)
     val currentGuideExpandAction = rememberUpdatedState<() -> Unit>({ importGuideExpanded = true })
     val currentGuideCollapseAction = rememberUpdatedState<() -> Unit>({ importGuideExpanded = false })
@@ -584,14 +567,14 @@ private fun EduImportBrowserScreen(
                     updateNavigationState(target)
                 },
                 originalImportAvailable = !adapter.isAiEduImportTool(),
-                primaryActionLabel = if (primaryActionRunning) "正在读取…" else primaryAction?.label,
+                primaryActionLabel = if (primaryActionRunning) stringResource(R.string.import_browser_reading) else primaryAction?.label,
                 primaryActionEnabled = !primaryActionRunning && primaryAction?.enabled != false,
                 onPrimaryAction = primaryAction?.let { action ->
                     {
                         val target = windows.visible
                         if (target != null && !primaryActionRunning && action.enabled) {
                             primaryActionRunning = true
-                            onMessage(action.progressMessage)
+                            onMessage(action.progressMessage ?: context.getString(R.string.import_browser_verifying_login))
                             scope.launch {
                                 try {
                                     onMessage(action.onInvoke(target, bridge, desktopMode))
@@ -619,7 +602,7 @@ private fun EduImportBrowserScreen(
                 desktopMode = desktopMode,
                 onRefresh = {
                     (windows.visible)?.reload()
-                    onMessage("已刷新页面")
+                    onMessage(context.getString(R.string.import_browser_page_refreshed))
                 },
                 onToggleDesktopMode = {
                     desktopMode = !desktopMode
@@ -660,7 +643,6 @@ private fun EduImportBrowserScreen(
     }
     AiImportBackgroundPermissionTip(
         state = backgroundPermissionGate,
-        backdrop = buttonBackdrop,
         config = state.config
     )
 

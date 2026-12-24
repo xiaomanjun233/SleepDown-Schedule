@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ internal fun ReminderStageIllustration(
     drift: () -> Float,
     reducedMotion: Boolean,
 ) {
+    val strings = LocalContext.current.resources
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -77,7 +79,7 @@ internal fun ReminderStageIllustration(
                     .graphicsLayer { rotationZ = if (reducedMotion) 0f else sin(drift() * 2f) * 6f },
             )
             BasicText(
-                text = "10 分钟后 · 材料化学",
+                text = strings.getString(R.string.guide_class_in),
                 style = TextStyle(color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
             )
             Box(
@@ -87,7 +89,7 @@ internal fun ReminderStageIllustration(
                     .padding(horizontal = 7.dp, vertical = 2.dp),
             ) {
                 BasicText(
-                    text = "北区 J8",
+                    text = strings.getString(R.string.guide_north),
                     style = TextStyle(color = Color(0xFF6EE7B7), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold),
                 )
             }
@@ -118,24 +120,24 @@ internal fun ReminderStageIllustration(
                 ) {
                     Icon(CouiIcons.Calendar, null, tint = OnboardingTokens.AccentBlue, modifier = Modifier.size(13.dp))
                     BasicText(
-                        text = "今日 · 12月3日 周四",
+                        text = strings.getString(R.string.guide_today_date),
                         style = TextStyle(color = OnboardingTokens.PrimaryText, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                     )
                 }
-                MiniTagChip("第14周", Color(0x140080FF), OnboardingTokens.AccentBlue)
+                MiniTagChip(strings.getString(R.string.guide_week14), Color(0x140080FF), OnboardingTokens.AccentBlue)
             }
 
             MiniWidgetCourseRow(
                 accent = Color(0xFF2B7FFF),
-                course = "高等数学",
-                detail = "教学楼 W102 · 第 1–2 节",
+                course = strings.getString(R.string.guide_calculus),
+                detail = strings.getString(R.string.guide_where),
                 start = "08:00",
                 end = "09:40",
             )
             MiniWidgetCourseRow(
                 accent = Color(0xFF8B5CF6),
-                course = "现代文学",
-                detail = "教学楼 S410 · 第 8 节",
+                course = strings.getString(R.string.guide_literature),
+                detail = strings.getString(R.string.guide_where2),
                 start = "16:45",
                 end = "18:25",
             )
@@ -162,7 +164,7 @@ internal fun ReminderStageIllustration(
                 modifier = Modifier.size(13.dp),
             )
             BasicText(
-                text = "上课自动勿扰已就绪",
+                text = strings.getString(R.string.guide_auto_dnd),
                 style = TextStyle(color = Color(0xFF047857), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
             )
         }

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +15,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentThinking
@@ -30,12 +33,12 @@ import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTrace
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 
-internal fun agentSettingsPlan() = AgentPlan(
+internal fun agentSettingsPlan(resources: Resources? = null) = AgentPlan(
     listOf(
         AgentValidatedAction(
             type = AgentValidatedActionType.OPEN_SETTINGS,
             settingsPage = "AI_IMPORT",
-            summary = "配置 API Key"
+            summary = resources?.getString(R.string.assistant_configure_api_key) ?: "配置 API Key"
         )
     )
 )
@@ -51,7 +54,7 @@ internal fun LazyListScope.dayAgentWork(
         if (statuses.isEmpty() && !run.stopped) return
         item(key = "active-agent-work") {
             if (compact) {
-                if (run.stopped) Text("已停止", color = foreground)
+                if (run.stopped) Text(androidx.compose.ui.res.stringResource(com.xiaomanjun.sleepdownschedule.R.string.ai_stopped), color = foreground)
             } else {
                 var expanded by remember { mutableStateOf(false) }
                 AgentRunTrace(
@@ -73,7 +76,7 @@ internal fun LazyListScope.dayAgentWork(
         if (status.phase == AgentItemPhase.COMMENT) {
             status.detail?.takeIf(String::isNotBlank)?.let { report ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("中途报告", color = foreground.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+                    Text(androidx.compose.ui.res.stringResource(com.xiaomanjun.sleepdownschedule.R.string.ai_report), color = foreground.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
                     AgentMarkdownText(report, foreground.copy(alpha = 0.88f), MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -117,7 +120,7 @@ internal fun LazyListScope.dayAgentProgress(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                 if (run.error != null && (run.quotaExceeded || exhausted)) {
-                    AgentSettingsButton(backdrop, config, onOpenSettings)
+                    AgentSettingsButton(backdrop, onOpenSettings)
                 }
             }
         }
@@ -126,25 +129,25 @@ internal fun LazyListScope.dayAgentProgress(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val exhaustedHint = if (quota.isPaused) {
-                    "每日免费 AI 对话暂未开放，可在下方切换模型或配置 API Key。"
+                    stringResource(R.string.assistant_free_chat_paused_hint)
                 } else {
-                    "今日免费 AI 对话次数已用完（${quota.limit}/${quota.limit}），明日 00:00 重置，也可切换模型或配置 API Key。"
+                    stringResource(R.string.assistant_free_chat_exhausted_hint, quota.limit, quota.limit)
                 }
                 Text(
                     exhaustedHint,
                     color = foreground.copy(alpha = 0.78f),
                     style = MaterialTheme.typography.labelMedium
                 )
-                AgentSettingsButton(backdrop, config, onOpenSettings)
+                AgentSettingsButton(backdrop, onOpenSettings)
             }
         }
     }
 }
 
 @Composable
-private fun AgentSettingsButton(backdrop: Backdrop?, config: ScheduleConfigEntity, onClick: () -> Unit) {
+private fun AgentSettingsButton(backdrop: Backdrop?, onClick: () -> Unit) {
     AgentOperationLiquidButton(
-        text = "配置 API Key", backdrop = backdrop, config = config, destructive = false, applied = false,
+        text = stringResource(R.string.assistant_configure_api_key), backdrop = backdrop, destructive = false, applied = false,
         modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
         onClick = onClick
     )

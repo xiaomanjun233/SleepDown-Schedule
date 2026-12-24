@@ -35,7 +35,6 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
 import com.xiaomanjun.sleepdownschedule.glass.sleepDownPlainGlassSurface
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.itos.coui.effect.CouiGradientDirection
 import com.itos.coui.effect.drawCouiGradientBackdrop
 
@@ -105,11 +104,9 @@ fun Modifier.progressiveBackdropBlur(
 ): Modifier {
     // Nexio's performance path uses a single Gaussian blur plus a gradient mask instead
     // of the variable-radius sampling and denoise shaders. Keep the same tint/fade inputs.
-    val useLegacyBlur = LocalLegacyProgressiveBlur.current ||
-        com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy().simplifiedProgressiveBlur
-    val nativeBlur = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeProgressiveBlur.current
-    if (Build.VERSION.SDK_INT >= 34 && backdrop != null &&
-        LocalVisualEffects.current.usesCouiControls &&
+    val materialPolicy = com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy()
+    val useLegacyBlur = LocalLegacyProgressiveBlur.current || materialPolicy.simplifiedProgressiveBlur
+    if (Build.VERSION.SDK_INT >= 34 && backdrop != null && !materialPolicy.solidSurfacesOnly &&
         com.itos.coui.theme.LocalCouiMaterialEnabled.current) {
         return couiProgressiveBackdropBlur(
             backdrop = backdrop,
@@ -124,7 +121,7 @@ fun Modifier.progressiveBackdropBlur(
             radiusFadeStart = radiusFadeStart,
         )
     }
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null) {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null && !materialPolicy.solidSurfacesOnly) {
         val material = remember(blurRadius, tintIntensity) {
             // Pure progressive blur: strip the default highlight/shadow/inner-shadow decorations
             // so the gradient never adds a whitish/bright layer over the sampled content.
@@ -145,22 +142,15 @@ fun Modifier.progressiveBackdropBlur(
         val blurShapeBlock: () -> Shape = remember { { RectangleShape } }
         val blurEffects: BackdropEffectScope.() -> Unit = remember(
             blurRadius, direction, tintColor, tintIntensity,
-            topMaskFadeStart, topMaskFadeEnd, topTintFadeStart, topTintFadeEnd, radiusFadeStart, useLegacyBlur, nativeBlur
+            topMaskFadeStart, topMaskFadeEnd, topTintFadeStart, topTintFadeEnd, radiusFadeStart, useLegacyBlur
         ) {
             {
-                if (nativeBlur == null && direction == ProgressiveBlurDirection.TopToBottom && !useLegacyBlur) {
+                if (direction == ProgressiveBlurDirection.TopToBottom && !useLegacyBlur) {
                     // True variable-radius blur, sampled at full resolution. Backdrop 2 owns
                     // the shader cache per node, so there is no process-global shader registry.
                     nexioProgressiveBlur(blurRadius.toPx(), tintColor, tintIntensity, radiusFadeStart)
                 } else {
-                if (nativeBlur != null) {
-                    val vertical = direction == ProgressiveBlurDirection.TopToBottom || direction == ProgressiveBlurDirection.BottomToTop
-                    val increasing = direction == ProgressiveBlurDirection.BottomToTop ||
-                        direction == ProgressiveBlurDirection.LeftToRight || direction == ProgressiveBlurDirection.RailThreeWay
-                    val radius = blurRadius.toPx()
-                    nativeBlur.create(if (increasing) 0f else radius, if (increasing) radius else 0f, vertical)
-                        ?.let { effect(it) }
-                } else blur(blurRadius.toPx())
+                    blur(blurRadius.toPx())
                 runtimeShaderEffect(
                     "ProgressiveBackdropBlur_${direction.name}",
                     progressiveBlurShaderSource(direction),

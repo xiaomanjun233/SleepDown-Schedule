@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 import top.yukonga.miuix.kmp.basic.Scaffold
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w411dp-h891dp-port")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ImportPreviewPageLifecycleTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -42,7 +42,7 @@ class ImportPreviewPageLifecycleTest {
                 GlassMiuixSettingsTheme(config) {
                     Scaffold(Modifier.fillMaxSize()) {
                         if (completed.value && !mounted.value) Text("设置已打开")
-                        ImportPreviewPage(draft, config, visible.value, false, null, {}, {},
+                        ImportPreviewPage(draft, config, visible.value, false, null, {}, { _, _ -> },
                             onConfirm = { actions += it; completed.value = true; visible.value = false },
                             onContentMountedChanged = { mounted.value = it })
                     }
@@ -69,7 +69,7 @@ class ImportPreviewPageLifecycleTest {
             MaterialTheme {
                 GlassMiuixSettingsTheme(config) {
                     Scaffold(Modifier.fillMaxSize()) {
-                        if (owner.value) ImportPreviewPage(draft, config, true, false, null, {}, {}, {},
+                        if (owner.value) ImportPreviewPage(draft, config, true, false, null, {}, { _, _ -> }, {},
                             onContentMountedChanged = { mounted.value = it })
                     }
                 }

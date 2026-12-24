@@ -35,6 +35,7 @@ fun LiquidControlToggle(
             backdrop = backdrop,
             compact = compact,
             enabled = enabled,
+            accentTint = com.xiaomanjun.sleepdownschedule.core.ui.material.personalizedAccentColorOrNull(),
             lightStyle = (MaterialTheme.colorScheme.background.luminance() >= .5f).takeIf { LocalCouiSettingsEnabled.current },
             modifier = modifier.graphicsLayer { this.alpha = alpha }
         )

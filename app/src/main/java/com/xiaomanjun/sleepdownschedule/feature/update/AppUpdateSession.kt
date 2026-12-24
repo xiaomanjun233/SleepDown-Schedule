@@ -11,11 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.kyant.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** One page's update interaction; download transport remains owned by GiteeAppUpdater. */
@@ -29,10 +30,30 @@ internal class AppUpdateSession(
     var availableRelease by mutableStateOf<GiteeReleaseInfo?>(null)
         private set
     private var downloaded by mutableStateOf<UpdateDownloadState.Completed?>(null)
+    private var checkJob: Job? = null
+    private var checkToken = 0L
+    private var downloadJob: Job? = null
+    private var downloadToken = 0L
+    private var downloadInBackground = false
 
     val downloadedReleaseTag: String? get() = downloaded?.releaseTag
 
-    fun dismiss() { dialog = null }
+    fun dismiss() {
+        when (dialog) {
+            AppUpdateDialog.Checking -> {
+                checkToken++
+                checkJob?.cancel()
+                checkJob = null
+                dialog = null
+            }
+            is AppUpdateDialog.Downloading -> {
+                // Keep UpdateDownloadForegroundService running; its notification handles install.
+                downloadInBackground = true
+                dialog = null
+            }
+            else -> dialog = null
+        }
+    }
 
     fun resumeInstall() {
         val apk = downloaded?.apk ?: return
@@ -51,20 +72,30 @@ internal class AppUpdateSession(
 
     fun checkForUpdate(markDailyCheck: Boolean = true) {
         if (dialog is AppUpdateDialog.Checking || dialog is AppUpdateDialog.Downloading) return
+        val token = ++checkToken
+        checkJob?.cancel()
         dialog = AppUpdateDialog.Checking
         if (markDailyCheck) GiteeAppUpdater.markDailyCheckStarted(context)
-        scope.launch {
-            dialog = GiteeAppUpdater.checkForUpdate(context, versionName).fold(
-                onSuccess = { result ->
-                    GiteeAppUpdater.recordCheckResult(context, result)
-                    availableRelease = (result as? GiteeUpdateCheckResult.UpdateAvailable)?.release
-                    when (result) {
-                        is GiteeUpdateCheckResult.UpdateAvailable -> AppUpdateDialog.Available(result.release)
-                        is GiteeUpdateCheckResult.UpToDate -> AppUpdateDialog.UpToDate(result.release.tagName)
-                    }
-                },
-                onFailure = { AppUpdateDialog.Error(it.readableUpdateMessage()) }
-            )
+        checkJob = scope.launch {
+            try {
+                val result = GiteeAppUpdater.checkForUpdate(context, versionName)
+                if (token != checkToken || dialog !is AppUpdateDialog.Checking) return@launch
+                dialog = result.fold(
+                    onSuccess = { checked ->
+                        GiteeAppUpdater.recordCheckResult(context, checked)
+                        availableRelease = (checked as? GiteeUpdateCheckResult.UpdateAvailable)?.release
+                        when (checked) {
+                            is GiteeUpdateCheckResult.UpdateAvailable -> AppUpdateDialog.Available(checked.release)
+                            is GiteeUpdateCheckResult.UpToDate -> AppUpdateDialog.UpToDate(checked.release.tagName)
+                        }
+                    },
+                    onFailure = { AppUpdateDialog.Error(it.readableUpdateMessage()) }
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                if (token == checkToken) checkJob = null
+            }
         }
     }
 
@@ -79,15 +110,30 @@ internal class AppUpdateSession(
             openInstaller(existingApk)
             return
         }
+        val token = ++downloadToken
+        downloadInBackground = false
+        downloadJob?.cancel()
         dialog = AppUpdateDialog.Downloading(release)
-        scope.launch {
-            GiteeAppUpdater.downloadApk(context, release).fold(
-                onSuccess = { apk ->
-                    downloaded = UpdateDownloadState.Completed(release.tagName, apk)
-                    openInstaller(apk)
-                },
-                onFailure = { dialog = AppUpdateDialog.Error(it.readableUpdateMessage()) }
-            )
+        downloadJob = scope.launch {
+            try {
+                val result = GiteeAppUpdater.downloadApk(context, release)
+                if (token != downloadToken) return@launch
+                val activeForeground = !downloadInBackground &&
+                    (dialog as? AppUpdateDialog.Downloading)?.release?.tagName == release.tagName
+                result.fold(
+                    onSuccess = { apk ->
+                        downloaded = UpdateDownloadState.Completed(release.tagName, apk)
+                        if (activeForeground) openInstaller(apk)
+                    },
+                    onFailure = { error ->
+                        if (activeForeground) dialog = AppUpdateDialog.Error(error.readableUpdateMessage())
+                    }
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                if (token == downloadToken) downloadJob = null
+            }
         }
     }
 
@@ -95,10 +141,12 @@ internal class AppUpdateSession(
         if (!loaded || !AppDistribution.supportsSelfUpdate) return
         GiteeAppUpdater.restoreCachedStatus(context, versionName)
         if (!enabled || !GiteeAppUpdater.shouldRunDailyCheck(context)) return
+        val token = checkToken
         GiteeAppUpdater.markDailyCheckStarted(context)
         GiteeAppUpdater.checkForUpdate(context, versionName).onSuccess { result ->
             GiteeAppUpdater.recordCheckResult(context, result)
-            if (result is GiteeUpdateCheckResult.UpdateAvailable) {
+            if (token == checkToken && dialog == null && result is GiteeUpdateCheckResult.UpdateAvailable) {
+                availableRelease = result.release
                 dialog = AppUpdateDialog.Available(result.release)
             }
         }
@@ -125,7 +173,6 @@ internal fun AutomaticAppUpdateCheck(session: AppUpdateSession, loaded: Boolean,
 @Composable
 internal fun AppUpdateDialogHost(
     session: AppUpdateSession,
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     onRetry: () -> Unit,
     onOpenRelease: (GiteeReleaseInfo) -> Unit,
@@ -137,7 +184,6 @@ internal fun AppUpdateDialogHost(
     }
     AppUpdateDialogHost(
         dialog = session.dialog,
-        backdrop = backdrop,
         config = config,
         onDismiss = session::dismiss,
         onRetry = onRetry,

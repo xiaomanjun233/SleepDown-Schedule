@@ -50,25 +50,6 @@ private fun sampleVisibleWallpaperLuminances(
 ): FloatArray? = sampleVisibleWallpaperColors(context, bounds, columns, rows)
     ?.map { it.luminance() }?.toFloatArray()
 
-internal fun homeStatusBarWallpaperLuminance(context: HomeReadabilityContext): Float? {
-    val root = context.rootSize
-    if (root.width <= 0 || root.height <= 0) return null
-    // Status-bar appearance is global, so sample both icon clusters across the complete top strip.
-    // The crop mapping is shared with HomeReadableText and therefore follows the visible wallpaper,
-    // including a user-saved portrait/landscape crop rather than the uncropped source bitmap.
-    return sampleVisibleWallpaperLuminances(
-        context = context,
-        bounds = Rect(
-            left = 0f,
-            top = 0f,
-            right = root.width.toFloat(),
-            bottom = (root.height * 0.06f).coerceAtLeast(1f)
-        ),
-        columns = 9,
-        rows = 3
-    )?.average()?.toFloat()
-}
-
 @Composable
 fun HomeReadableText(
     text: String,

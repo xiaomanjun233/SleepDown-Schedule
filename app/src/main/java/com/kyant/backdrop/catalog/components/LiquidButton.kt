@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -16,31 +17,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.lerp
+import com.itos.coui.effect.CouiSpotlightTouch
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.catalog.utils.InteractiveHighlight
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalButtonMaterial
 import com.itos.coui.button.CapsuleButtonLayout
 import androidx.compose.foundation.background
@@ -50,6 +56,8 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
+import com.xiaomanjun.sleepdownschedule.glass.GlassRimSpec
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
 import com.xiaomanjun.sleepdownschedule.glass.sleepDownGlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
@@ -77,15 +85,15 @@ fun LiquidButton(
     surfaceColor: Color = Color.Unspecified,
     height: Dp = 48f.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16f.dp),
-    blurRadius: Dp = 2f.dp,
-    lensHeight: Dp = 12f.dp,
-    lensAmount: Dp = 24f.dp,
+    blurRadius: Dp = LiquidChrome.blur,
+    lensHeight: Dp = LiquidChrome.lensHeight,
+    lensAmount: Dp = LiquidChrome.lensAmount,
     chromaticAberration: Boolean = false,
     shadowEnabled: Boolean = true,
-    shadowStyle: Shadow = Shadow.Default,
+    shadowStyle: Shadow? = null,
     highlightEnabled: Boolean = true,
     clickTargetEnabled: Boolean = true,
-    pressExpansion: Dp = 4f.dp,
+    pressExpansion: Dp = LiquidChrome.pressExpansion,
     highlightRadiusMultiplier: Float = 1.5f,
     staticPressDimAlpha: Float = 0f,
     shape: Shape = Capsule(),
@@ -97,6 +105,7 @@ fun LiquidButton(
     flatOpacity: Float? = null,
     enabled: Boolean = true,
     nativeDarkOverride: Boolean? = null,
+    darkOverride: Boolean? = nativeDarkOverride,
     preserveMaterialWhenDisabled: Boolean = false,
     nativeLightBackdrop: Boolean = false,
     nativeLightShadow: Boolean = false,
@@ -110,6 +119,12 @@ fun LiquidButton(
     /** 显式按钮角色的主题色；Unspecified 表示中性，null 保留旧调用推断。 */
     nativePrimaryColor: Color? = null,
     nativeTranslucentAccent: Boolean = false,
+    spotlightEnabled: Boolean = true,
+    spotlightPreset: SpotlightPreset? = null,
+    spotlightColor: Color = Color.White,
+    spotlightIntensity: Float? = null,
+    spotlightBlendMode: BlendMode? = null,
+    spotlightExternalTouch: (() -> CouiSpotlightTouch)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     // Compatibility entry for existing feature buttons. Surface-only hosts (menus, fields,
@@ -135,25 +150,48 @@ fun LiquidButton(
                 translucentAccent = nativeTranslucentAccent), clickInteractionSource)
         if (nativeMaterial != null) pressSnapshot?.progress = 0f
     }
+    var dragGuardHighlight: InteractiveHighlight? = null
     val skin = nativeMaterial ?: run {
         val interactive = isInteractive && enabled
         val animationScope = rememberCoroutineScope()
         val pressed by clickInteractionSource.collectIsPressedAsState()
         val latestInteractionEnabledAt = rememberUpdatedState(interactionEnabledAt)
+        val darkTheme = darkOverride ?: (MaterialTheme.colorScheme.background.luminance() < 0.5f)
+        val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
 
         val interactiveHighlight = remember(
             animationScope,
-            highlightRadiusMultiplier,
             sharedInteractiveHighlight
         ) {
             sharedInteractiveHighlight ?: InteractiveHighlight(
                 animationScope = animationScope,
-                radius = { size -> size.minDimension * highlightRadiusMultiplier },
                 acceptsGesture = { size, offset ->
                     latestInteractionEnabledAt.value(size, offset)
                 }
             )
         }
+        if (interactive) dragGuardHighlight = interactiveHighlight
+        val isSmallCircular = height != Dp.Unspecified && height <= 56.dp &&
+            contentPadding.calculateStartPadding(LayoutDirection.Ltr) == 0.dp
+        val hasAccent = tint.isSpecified || (nativePrimaryColor != null && nativePrimaryColor.isSpecified)
+        val resolvedSpotlightPreset = spotlightPreset ?: when {
+            hasAccent && isSmallCircular -> SpotlightPreset.OpaqueSmall1
+            hasAccent -> SpotlightPreset.OpaqueMedium1
+            isSmallCircular -> SpotlightPreset.OpaqueSmall2
+            else -> SpotlightPreset.OpaqueMedium2
+        }
+        val (spotlightInput, drawSpotlight) = rememberCouiSpotlight(
+            interactive = interactive && spotlightEnabled && !superPerformance,
+            preset = resolvedSpotlightPreset,
+            dark = darkTheme,
+            intensity = spotlightIntensity,
+            blendMode = spotlightBlendMode,
+            color = spotlightColor,
+            externalTouch = spotlightExternalTouch,
+            acceptsGesture = if (interactionEnabledAt === AcceptAllButtonGestures) null else ({ size, offset ->
+                latestInteractionEnabledAt.value(Size(size.width.toFloat(), size.height.toFloat()), offset)
+            }),
+        )
         val material = remember(
             blurRadius,
             lensHeight,
@@ -162,8 +200,15 @@ fun LiquidButton(
             tint,
             surfaceColor,
             shadowEnabled,
-            highlightEnabled
+            highlightEnabled,
+            darkTheme,
+            enabled
         ) {
+            val tier = if (surfaceColor.isSpecified) {
+                GlassMaterialTier.None
+            } else {
+                GlassMaterialTier.Control
+            }
             GlassMaterialSpec(
                 role = GlassMaterialRole.Control,
                 blur = blurRadius,
@@ -179,7 +224,16 @@ fun LiquidButton(
                 shadowAlpha = if (shadowEnabled) 1f else 0f,
                 innerShadowAlpha = 0f,
                 chromaticAberration = chromaticAberration,
-                depthEffect = false
+                depthEffect = false,
+                materialTier = tier,
+                // Always pass a specified tint so liveOptics stays enabled and tinted buttons
+                // render the real AGSL rim instead of falling back to the bright white canvas stroke.
+                tint = if (tint.isSpecified) Color.Transparent else surfaceColor,
+                rim = if (highlightEnabled) {
+                    GlassRimSpec.control(darkTheme).resolve(samplesBackdrop = true, dark = darkTheme, enabled = enabled)
+                } else {
+                    null
+                }
             )
         }
         val descriptor = rememberGlassSurfaceDescriptor(
@@ -190,62 +244,38 @@ fun LiquidButton(
         )
 
         val buttonShapeBlock: () -> Shape = remember(shape) { { shape } }
-        val buttonEffects: BackdropEffectScope.() -> Unit = remember(
-            blurRadius, lensHeight, lensAmount, chromaticAberration
-        ) {
-            {
-                vibrancy()
-                blur(blurRadius.toPx())
-                lens(lensHeight.toPx(), lensAmount.toPx(), chromaticAberration = chromaticAberration)
-            }
-        }
         val buttonOnDrawSurface: DrawScope.() -> Unit = remember(tint, surfaceColor, surfaceSheen) {
             {
                 if (tint.isSpecified) {
                     drawRect(tint.copy(alpha = 0.18f), blendMode = BlendMode.Hue)
                     drawRect(tint.copy(alpha = 0.22f))
                 }
-                if (surfaceColor.isSpecified) drawRect(surfaceColor)
+                if (tint.isSpecified && surfaceColor.isSpecified) drawRect(surfaceColor)
                 surfaceSheen?.invoke()?.let { drawRect(it) }
             }
         }
-        val surface = if (backdrop == null) Modifier.clip(shape).background(
+        // Never let a capsule inside a separate dialog window sample through its own backdrop.
+        val effectiveBackdrop = if (com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface.current) {
+            null
+        } else {
+            backdrop
+        }
+        val surface = if (effectiveBackdrop == null) Modifier.clip(shape).background(
             surfaceColor.takeIf { it.isSpecified } ?: Color.Transparent
         ) else Modifier.sleepDownGlassSurface(
-                    backdrop = backdrop,
+                    backdrop = effectiveBackdrop,
                     descriptor = descriptor,
                     material = material,
                     shape = buttonShapeBlock,
-                    effectFrame = GlassEffectFrame(blur = null),
-                    effectsOverride = buttonEffects,
-                    highlightOverride = if (highlightEnabled) ({ Highlight.Default }) else null,
-                    shadowOverride = if (shadowEnabled) ({ shadowStyle }) else null,
+                    effectFrame = GlassEffectFrame(
+                        blur = blurRadius, lensHeight = lensHeight, lensAmount = lensAmount,
+                        useVibrancy = false, chromaticAberration = chromaticAberration
+                    ),
+                    shadowOverride = if (shadowEnabled) ({ shadowStyle ?: LiquidChrome.actionShadow(darkTheme) }) else null,
                     additionalLayerBlock = if (interactive) {
                         {
-                            val width = size.width
-                            val height = size.height
-
-                            val progress = interactiveHighlight.pressProgress
-                            pressSnapshot?.progress = progress
-                            val expansionPx = pressExpansion.toPx()
-                            val scale = lerp(1f, 1f + expansionPx / size.height, progress)
-
-                            val maxOffset = size.minDimension
-                            val initialDerivative = 0.05f
-                            val offset = interactiveHighlight.offset
-                            translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
-                            translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
-
-                            val maxDragScale = expansionPx / size.height
-                            val offsetAngle = atan2(offset.y, offset.x)
-                            scaleX =
-                                scale +
-                                        maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
-                                        (width / height).fastCoerceAtMost(1f)
-                            scaleY =
-                                scale +
-                                        maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
-                                        (height / width).fastCoerceAtMost(1f)
+                            pressSnapshot?.progress = interactiveHighlight.pressProgress
+                            applyLiquidButtonMotion(interactiveHighlight, pressExpansion, pressExpansion)
                         }
                     } else {
                         null
@@ -253,6 +283,7 @@ fun LiquidButton(
                     onDrawSurface = buttonOnDrawSurface,
                     fallbackColor = surfaceColor.takeIf { it.isSpecified } ?: tint.takeIf { it.isSpecified },
                     fallbackOpacity = flatOpacity,
+                    darkOverride = darkTheme,
                     clipToBounds = clipToBounds,
                     renderEnabled = { surfaceEnabled }
                 )
@@ -272,7 +303,22 @@ fun LiquidButton(
                 .then(
                     if (interactive) {
                         Modifier
-                            .then(interactiveHighlight.modifier)
+                            .then(
+                                if (drawSpotlight != null) {
+                                    Modifier.drawWithCache {
+                                        val lightClip = Path().apply {
+                                            addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+                                        }
+                                        onDrawWithContent {
+                                            drawContent()
+                                            clipPath(lightClip) { drawSpotlight.invoke(this) }
+                                        }
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .then(if (spotlightEnabled && spotlightExternalTouch == null) spotlightInput else Modifier)
                             .then(
                                 if (sharedInteractiveHighlight == null) {
                                     interactiveHighlight.gestureModifier
@@ -285,11 +331,19 @@ fun LiquidButton(
                     }
                 )
     }
+    val effectiveOnClick: () -> Unit = if (dragGuardHighlight != null) {
+        val guard = dragGuardHighlight
+        {
+            if (guard?.wasDraggedBeyondSlop != true) onClick()
+        }
+    } else {
+        onClick
+    }
     CapsuleButtonLayout(
         modifier = modifier, material = skin, height = height, contentPadding = contentPadding,
         interactionSource = clickInteractionSource, enabled = enabled, clickTargetEnabled = clickTargetEnabled,
         indication = if (nativeMaterial != null || isInteractive || staticPressDimAlpha > 0f) null else LocalIndication.current,
-        onClick = onClick, content = content,
+        onClick = effectiveOnClick, content = content,
     )
 }
 
@@ -300,9 +354,18 @@ fun LiquidButton(
  */
 fun Modifier.liquidButtonVisualTransform(
     interactiveHighlight: InteractiveHighlight,
-    pressExpansion: Dp = 4f.dp,
+    pressExpansion: Dp = LiquidChrome.pressExpansion,
     dragExpansion: Dp = pressExpansion
 ): Modifier = graphicsLayer {
+    applyLiquidButtonMotion(interactiveHighlight, pressExpansion, dragExpansion)
+}
+
+// The sampled surface and any separate foreground must track the same pointer deformation.
+private fun GraphicsLayerScope.applyLiquidButtonMotion(
+    interactiveHighlight: InteractiveHighlight,
+    pressExpansion: Dp,
+    dragExpansion: Dp
+) {
     val progress = interactiveHighlight.pressProgress
     val safeHeight = size.height.coerceAtLeast(1f)
     val safeWidth = size.width.coerceAtLeast(1f)
@@ -312,7 +375,7 @@ fun Modifier.liquidButtonVisualTransform(
     val offset = interactiveHighlight.offset
     translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
     translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
-    val maxDragScale = dragExpansion.toPx() / safeHeight
+    val maxDragScale = abs(dragExpansion.toPx()) / safeHeight
     val offsetAngle = atan2(offset.y, offset.x)
     scaleX = scale + maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension.coerceAtLeast(1f)) *
         (safeWidth / safeHeight).fastCoerceAtMost(1f)
@@ -324,7 +387,9 @@ fun Modifier.liquidButtonVisualTransform(
 fun Modifier.liquidButtonInteraction(
     onClick: () -> Unit,
     isInteractive: Boolean = true,
-    showHighlight: Boolean = true
+    showHighlight: Boolean = true,
+    darkTheme: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+    shape: Shape = Capsule(),
 ): Modifier {
     if (!isInteractive) {
         return clickable(role = Role.Button, onClick = onClick)
@@ -333,23 +398,23 @@ fun Modifier.liquidButtonInteraction(
     val interactiveHighlight = remember(animationScope) {
         InteractiveHighlight(animationScope = animationScope)
     }
-    return graphicsLayer {
-        val progress = interactiveHighlight.pressProgress
-        val height = size.height.coerceAtLeast(1f)
-        val width = size.width.coerceAtLeast(1f)
-        val scale = lerp(1f, 1f + 4f.dp.toPx() / height, progress)
-        val maxOffset = size.minDimension.coerceAtLeast(1f)
-        val offset = interactiveHighlight.offset
-        translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
-        translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
-        val maxDragScale = 4f.dp.toPx() / height
-        val offsetAngle = atan2(offset.y, offset.x)
-        scaleX = scale + maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension.coerceAtLeast(1f)) *
-            (width / height).fastCoerceAtMost(1f)
-        scaleY = scale + maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension.coerceAtLeast(1f)) *
-            (height / width).fastCoerceAtMost(1f)
-    }
-        .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
-        .then(if (showHighlight) interactiveHighlight.modifier else Modifier)
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
+    val (lightInput, drawLight) = rememberCouiSpotlight(
+        interactive = showHighlight && !superPerformance,
+        preset = SpotlightPreset.OpaqueMedium2,
+        dark = darkTheme,
+    )
+    return liquidButtonVisualTransform(interactiveHighlight)
+        .clickable(interactionSource = null, indication = null, role = Role.Button) {
+            if (!interactiveHighlight.wasDraggedBeyondSlop) onClick()
+        }
+        .then(if (drawLight != null) Modifier.drawWithCache {
+            val lightClip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+            onDrawWithContent {
+                drawContent()
+                clipPath(lightClip) { drawLight.invoke(this) }
+            }
+        } else Modifier)
+        .then(lightInput)
         .then(interactiveHighlight.gestureModifier)
 }

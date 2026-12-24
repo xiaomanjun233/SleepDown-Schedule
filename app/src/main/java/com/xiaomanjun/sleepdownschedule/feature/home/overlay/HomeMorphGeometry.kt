@@ -1,65 +1,18 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
 
-import com.xiaomanjun.sleepdownschedule.transition.legacy.AnchoredPanelMotion
-import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredOpenSettleStartFraction
-import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredFallEasing
-import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredOpenPositionEasing
-import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredOpenSizeEasing
-import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry
-import com.xiaomanjun.sleepdownschedule.transition.legacy.lerpHomeMorph
-import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMorphSmoothStep
-
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
-import com.kyant.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeInitialTopInset
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.HomeAddMenuSelectionCornerDp
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.curvedCourseEditorRect
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeDropletCloseDurationMillis
-import com.xiaomanjun.sleepdownschedule.feature.home.HomeDropletOpenDurationMillis
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
-import kotlin.math.PI
-import kotlin.math.abs
+import com.xiaomanjun.sleepdownschedule.transition.legacy.AnchoredPanelMotion
+import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry
+import com.xiaomanjun.sleepdownschedule.transition.legacy.lerpHomeMorph
+import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMorphSmoothStep
 import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sign
-import kotlin.math.sin
-import kotlinx.coroutines.flow.first
 
-/** Motion parameters for the three-dot first-level menu's shared-object trajectory. */
-internal object ThreeDotMenuMotion {
-    const val OpenDurationMillis = HomeDropletOpenDurationMillis
-    const val CloseDurationMillis = HomeDropletCloseDurationMillis
-
-    const val OpenPinchFraction = 0.28f
-    const val OpenPinchDiameterDp = 18f
-    const val OpenMinimumDropDp = 36f
-    const val OpenMaximumDropDp = 72f
-    const val OpenReboundPeakFraction = 0.40f
-    const val OpenReboundAmplitudeDp = 12f
-
-    const val CloseSinkEndFraction = 0.13f
-    const val CloseReturnStartFraction = 0.08f
-    const val CloseReturnBlendEndFraction = 0.15f
-    const val CloseControlXFraction = 0.40f
-    const val CloseSinkOffsetDp = 6f
-    const val CloseControlDropDp = 14f
-    const val CloseSinkCompression = 0.012f
-
-    val CloseReturnEasing = CubicBezierEasing(0.45f, 0.0f, 0.20f, 1.0f)
-}
-
-internal const val HomeAddMenuMorphOpenDurationMillis = ThreeDotMenuMotion.OpenDurationMillis
-internal const val HomeAddMenuMorphCloseDurationMillis = ThreeDotMenuMotion.CloseDurationMillis
 internal const val HomeAddMenuTargetCornerDp = 30f
 internal const val HomeAddMenuConcentricInsetDp =
     HomeAddMenuTargetCornerDp - HomeAddMenuSelectionCornerDp
@@ -81,7 +34,6 @@ internal fun homeAddMenuTargetRect(
     actionCount: Int,
     adaptiveMetrics: HomeAdaptiveMetrics? = null,
     showModeSwitch: Boolean = true,
-    aboveSource: Boolean = false,
     actionItemHeightDp: Float = HomeAddMenuActionItemHeightDp
 ): Rect {
     // R_outer - R_inner = 30dp - 19dp = 11dp. Derive the shell from the compact 172dp
@@ -99,7 +51,7 @@ internal fun homeAddMenuTargetRect(
     val sourceGapPx = 4f * density
     val safeBounds = adaptiveMetrics?.contentRectPx(rootSize, density)
         ?: Rect(0f, 0f, rootSize.width.toFloat(), rootSize.height.toFloat())
-    val proposedTop = if (aboveSource) source.top - 12f * density - height else source.bottom + sourceGapPx
+    val proposedTop = source.bottom + sourceGapPx
     val proposed = Rect(
         left = source.right - width,
         top = proposedTop,
@@ -134,30 +86,6 @@ internal fun homeAddMenuHitIndex(
 
 internal fun homeAddMenuShellClipEnabled(phase: HomeAnchoredOverlayPhase): Boolean =
     phase != HomeAnchoredOverlayPhase.Idle && phase != HomeAnchoredOverlayPhase.Open
-
-internal fun threeDotMenuOpeningPositionProgress(expansionProgress: Float): Float =
-    HomeAnchoredOpenPositionEasing.transform(expansionProgress.coerceIn(0f, 1f))
-
-internal fun threeDotMenuOpeningSizeProgress(expansionProgress: Float): Float =
-    HomeAnchoredOpenSizeEasing.transform(expansionProgress.coerceIn(0f, 1f))
-
-private fun threeDotQuadraticBezier(
-    start: Offset,
-    control: Offset,
-    end: Offset,
-    progress: Float
-): Offset {
-    val value = progress.coerceIn(0f, 1f)
-    val inverse = 1f - value
-    return Offset(
-        x = inverse * inverse * start.x +
-            2f * inverse * value * control.x +
-            value * value * end.x,
-        y = inverse * inverse * start.y +
-            2f * inverse * value * control.y +
-            value * value * end.y
-    )
-}
 
 internal fun homePersonalizationTrajectoryGeometry(
     source: Rect,
@@ -195,332 +123,6 @@ internal fun homePersonalizationTrajectoryGeometry(
         contentAlpha = homeMorphSmoothStep(0.72f, 1f, size),
         pathProgress = position,
         expansionProgress = size
-    )
-}
-
-/**
- * Shared liquid-object trajectory used by the Home popups.
- *
- * Opening starts as a pressed source, drops into a small droplet, then grows while following a
- * quadratic Bezier. Closing is intentionally not the reverse: it first sinks a little, then
- * follows a separate Bezier back into the source. The first-level menu keeps its recovered
- * trailing-edge growth; larger panels use center growth so their complete shell follows the path.
- */
-private fun homeLiquidSharedObjectTrajectoryGeometry(
-    source: Rect,
-    target: Rect,
-    rawProgress: Float,
-    closing: Boolean,
-    sourceCornerRadiusPx: Float? = null,
-    targetCornerRadiusPx: Float,
-    sourcePressedScale: Float = 1f,
-    openingPinchDiameterPx: Float = min(source.width, source.height),
-    openingPinchFraction: Float,
-    openingMinimumDropPx: Float = 0f,
-    openingMaximumDropPx: Float = Float.MAX_VALUE,
-    openingMaximumArcPx: Float = Float.MAX_VALUE,
-    verticalReboundAmplitudePx: Float = 0f,
-    closingSinkOffsetPx: Float = 0f,
-    closingControlDropPx: Float = 0f,
-    openingRightEdgeAnchored: Boolean
-): HomeAnchoredMorphGeometry {
-    val raw = rawProgress.coerceIn(0f, 1f)
-    val motion = ThreeDotMenuMotion
-    val pressedScale = sourcePressedScale.coerceIn(1f, 1.16f)
-    val initialWidth = source.width * pressedScale
-    val initialHeight = source.height * pressedScale
-    val sourceRadius =
-        (sourceCornerRadiusPx ?: (min(source.width, source.height) / 2f)) * pressedScale
-    val center: Offset
-    val width: Float
-    val height: Float
-    val cornerRadius: Float
-    val openAmount: Float
-    var sourceScale = 1f
-    var anchoredRight: Float? = null
-
-    if (!closing) {
-        val pinchFraction = openingPinchFraction.coerceIn(0f, 0.90f)
-        val hasOpeningPinch = pinchFraction > 0.0001f
-        val pinchDiameter = openingPinchDiameterPx.coerceAtLeast(1f)
-        val dropDistance = (abs(target.center.y - source.center.y) * 0.18f).coerceIn(
-            openingMinimumDropPx.coerceAtLeast(0f),
-            openingMaximumDropPx.coerceAtLeast(openingMinimumDropPx)
-        )
-        val pinchCenter = Offset(
-            x = source.center.x,
-            y = source.center.y + dropDistance
-        )
-
-        if (hasOpeningPinch && raw <= pinchFraction) {
-            val pinchProgress = (raw / pinchFraction).coerceIn(0f, 1f)
-            val fallProgress = HomeAnchoredFallEasing.transform(pinchProgress)
-            val diameterProgress = threeDotMenuOpeningSizeProgress(pinchProgress)
-            width = lerpHomeMorph(initialWidth, pinchDiameter, diameterProgress)
-            height = lerpHomeMorph(initialHeight, pinchDiameter, diameterProgress)
-            center = Offset(
-                x = source.center.x,
-                y = lerpHomeMorph(source.center.y, pinchCenter.y, fallProgress)
-            )
-            cornerRadius = min(
-                lerpHomeMorph(sourceRadius, pinchDiameter / 2f, diameterProgress),
-                min(width, height) / 2f
-            )
-            sourceScale = min(width, height) /
-                min(initialWidth, initialHeight).coerceAtLeast(1f)
-            openAmount = 0f
-        } else {
-            val expansion = if (hasOpeningPinch) {
-                ((raw - pinchFraction) / (1f - pinchFraction)).coerceIn(0f, 1f)
-            } else {
-                raw
-            }
-            val positionProgress = threeDotMenuOpeningPositionProgress(expansion)
-            val sizeProgress = threeDotMenuOpeningSizeProgress(expansion)
-            val expansionStartCenter = if (hasOpeningPinch) pinchCenter else source.center
-            val expansionStartWidth = if (hasOpeningPinch) pinchDiameter else initialWidth
-            val expansionStartHeight = if (hasOpeningPinch) pinchDiameter else initialHeight
-            val expansionStartCorner = if (hasOpeningPinch) pinchDiameter / 2f else sourceRadius
-            val deltaY = target.center.y - expansionStartCenter.y
-            val arc = min(openingMaximumArcPx.coerceAtLeast(0f), abs(deltaY) * 0.22f)
-            val control = Offset(
-                x = (expansionStartCenter.x + target.center.x) / 2f,
-                y = (expansionStartCenter.y + target.center.y) / 2f + sign(deltaY) * arc
-            )
-            val trajectoryCenter = threeDotQuadraticBezier(
-                start = expansionStartCenter,
-                control = control,
-                end = target.center,
-                progress = positionProgress
-            )
-            val reboundPeak = motion.OpenReboundPeakFraction
-            val reboundOffset = if (expansion <= reboundPeak) {
-                verticalReboundAmplitudePx * homeMorphSmoothStep(
-                    reboundPeak * 0.45f,
-                    reboundPeak,
-                    expansion
-                )
-            } else {
-                verticalReboundAmplitudePx * (
-                    1f - homeMorphSmoothStep(reboundPeak, 1f, expansion)
-                    )
-            }
-            center = Offset(
-                x = trajectoryCenter.x,
-                y = trajectoryCenter.y + reboundOffset
-            )
-            val pulseWindow = ((expansion - 0.82f) / 0.18f).coerceIn(0f, 1f)
-            val pulseScale = 1f + sin(PI.toFloat() * pulseWindow) * 0.008f
-            width = lerpHomeMorph(expansionStartWidth, target.width, sizeProgress) * pulseScale
-            height = lerpHomeMorph(expansionStartHeight, target.height, sizeProgress) * pulseScale
-            cornerRadius = lerpHomeMorph(expansionStartCorner, targetCornerRadiusPx, sizeProgress)
-            if (openingRightEdgeAnchored) {
-                val expansionStartRight = expansionStartCenter.x + expansionStartWidth / 2f
-                anchoredRight = lerpHomeMorph(expansionStartRight, target.right, sizeProgress)
-            }
-            sourceScale = if (hasOpeningPinch) {
-                pinchDiameter / min(initialWidth, initialHeight).coerceAtLeast(1f)
-            } else {
-                1f
-            }
-            openAmount = expansion
-        }
-    } else {
-        val closeProgress = 1f - raw
-        val sinkProgress = homeMorphSmoothStep(0f, motion.CloseSinkEndFraction, closeProgress)
-        val returnClock = ((closeProgress - motion.CloseReturnStartFraction) /
-            (1f - motion.CloseReturnStartFraction)).coerceIn(0f, 1f)
-        val returnProgress = motion.CloseReturnEasing.transform(returnClock)
-        val returnBlend = homeMorphSmoothStep(
-            motion.CloseReturnStartFraction,
-            motion.CloseReturnBlendEndFraction,
-            closeProgress
-        )
-        val sunkCenter = Offset(
-            x = target.center.x,
-            y = target.center.y + closingSinkOffsetPx * sinkProgress
-        )
-        val returnStart = Offset(
-            x = target.center.x,
-            y = target.center.y + closingSinkOffsetPx
-        )
-        val returnControl = Offset(
-            x = lerpHomeMorph(
-                returnStart.x,
-                source.center.x,
-                motion.CloseControlXFraction
-            ),
-            y = returnStart.y + closingControlDropPx
-        )
-        val returnCenter = threeDotQuadraticBezier(
-            start = returnStart,
-            control = returnControl,
-            end = source.center,
-            progress = returnProgress
-        )
-        center = Offset(
-            x = lerpHomeMorph(sunkCenter.x, returnCenter.x, returnBlend),
-            y = lerpHomeMorph(sunkCenter.y, returnCenter.y, returnBlend)
-        )
-
-        val shrinkProgress = 1f - (1f - returnProgress).pow(1.12f)
-        val compressionProgress = when {
-            closeProgress <= 0.10f -> homeMorphSmoothStep(0f, 0.10f, closeProgress)
-            closeProgress <= 0.22f -> 1f - homeMorphSmoothStep(0.10f, 0.22f, closeProgress)
-            else -> 0f
-        }
-        width = lerpHomeMorph(target.width, initialWidth, shrinkProgress)
-        height = lerpHomeMorph(target.height, initialHeight, shrinkProgress) *
-            (1f - motion.CloseSinkCompression * compressionProgress)
-        cornerRadius = lerpHomeMorph(targetCornerRadiusPx, sourceRadius, shrinkProgress)
-        openAmount = 1f - shrinkProgress
-    }
-
-    val handoff = if (closing) {
-        homeMorphSmoothStep(0f, 0.18f, openAmount)
-    } else {
-        homeMorphSmoothStep(0.05f, 0.34f, openAmount)
-    }
-    val left = anchoredRight?.minus(width) ?: (center.x - width / 2f)
-    val right = anchoredRight ?: (center.x + width / 2f)
-    return HomeAnchoredMorphGeometry(
-        rect = Rect(
-            left = left,
-            top = center.y - height / 2f,
-            right = right,
-            bottom = center.y + height / 2f
-        ),
-        cornerRadiusPx = cornerRadius,
-        sourceScale = sourceScale,
-        sourceAlpha = 1f - handoff,
-        surfaceAlpha = handoff,
-        contentAlpha = if (closing) {
-            homeMorphSmoothStep(0.16f, 0.46f, openAmount)
-        } else {
-            homeMorphSmoothStep(0.18f, 0.55f, openAmount)
-        },
-        pathProgress = raw,
-        expansionProgress = openAmount
-    )
-}
-
-/** The recovered 02:38 menu motion grows from its trailing edge. */
-internal fun homeThreeDotMenuTrajectoryGeometry(
-    source: Rect,
-    target: Rect,
-    rawProgress: Float,
-    closing: Boolean,
-    sourceCornerRadiusPx: Float? = null,
-    targetCornerRadiusPx: Float,
-    sourcePressedScale: Float = 1f,
-    openingPinchDiameterPx: Float = min(source.width, source.height),
-    openingMinimumDropPx: Float = 0f,
-    openingMaximumDropPx: Float = Float.MAX_VALUE,
-    openingMaximumArcPx: Float = Float.MAX_VALUE,
-    verticalReboundAmplitudePx: Float = 0f,
-    closingSinkOffsetPx: Float = 0f,
-    closingControlDropPx: Float = 0f
-): HomeAnchoredMorphGeometry = homeLiquidSharedObjectTrajectoryGeometry(
-    source = source,
-    target = target,
-    rawProgress = rawProgress,
-    closing = closing,
-    sourceCornerRadiusPx = sourceCornerRadiusPx,
-    targetCornerRadiusPx = targetCornerRadiusPx,
-    sourcePressedScale = sourcePressedScale,
-    openingPinchDiameterPx = openingPinchDiameterPx,
-    openingPinchFraction = ThreeDotMenuMotion.OpenPinchFraction,
-    openingMinimumDropPx = openingMinimumDropPx,
-    openingMaximumDropPx = openingMaximumDropPx,
-    openingMaximumArcPx = openingMaximumArcPx,
-    verticalReboundAmplitudePx = verticalReboundAmplitudePx,
-    closingSinkOffsetPx = closingSinkOffsetPx,
-    closingControlDropPx = closingControlDropPx,
-    openingRightEdgeAnchored = true
-)
-
-/**
- * Center-growing variant for large Home panels. Its rect is always derived from the Bezier center
- * plus width/height, avoiding the first-level menu's intentional trailing-edge expansion.
- */
-internal fun homeCenteredSharedObjectTrajectoryGeometry(
-    source: Rect,
-    target: Rect,
-    rawProgress: Float,
-    closing: Boolean,
-    sourceCornerRadiusPx: Float? = null,
-    targetCornerRadiusPx: Float,
-    sourcePressedScale: Float = 1f,
-    openingPinchDiameterPx: Float = min(source.width, source.height),
-    openingPinchFraction: Float = ThreeDotMenuMotion.OpenPinchFraction,
-    openingMinimumDropPx: Float = 0f,
-    openingMaximumDropPx: Float = Float.MAX_VALUE,
-    openingMaximumArcPx: Float = Float.MAX_VALUE,
-    verticalReboundAmplitudePx: Float = 0f,
-    closingSinkOffsetPx: Float = 0f,
-    closingControlDropPx: Float = 0f
-): HomeAnchoredMorphGeometry = homeLiquidSharedObjectTrajectoryGeometry(
-    source = source,
-    target = target,
-    rawProgress = rawProgress,
-    closing = closing,
-    sourceCornerRadiusPx = sourceCornerRadiusPx,
-    targetCornerRadiusPx = targetCornerRadiusPx,
-    sourcePressedScale = sourcePressedScale,
-    openingPinchDiameterPx = openingPinchDiameterPx,
-    openingPinchFraction = openingPinchFraction,
-    openingMinimumDropPx = openingMinimumDropPx,
-    openingMaximumDropPx = openingMaximumDropPx,
-    openingMaximumArcPx = openingMaximumArcPx,
-    verticalReboundAmplitudePx = verticalReboundAmplitudePx,
-    closingSinkOffsetPx = closingSinkOffsetPx,
-    closingControlDropPx = closingControlDropPx,
-    openingRightEdgeAnchored = false
-)
-
-internal fun homeMorphWithVerticalRebound(
-    geometry: HomeAnchoredMorphGeometry,
-    closing: Boolean,
-    overshootPx: Float,
-    peakProgress: Float,
-    legacyClosingRebound: Boolean = false
-): HomeAnchoredMorphGeometry {
-    // Closing has its own direct return and must not replay the opening bounce backwards.
-    if (!legacyClosingRebound && (closing || overshootPx <= 0f)) return geometry
-        val reboundOffset = run {
-            val expansion = geometry.expansionProgress
-            val peak = peakProgress.coerceIn(0.20f, 0.80f)
-            if (legacyClosingRebound) {
-                if (expansion <= peak) {
-                    overshootPx * homeMorphSmoothStep(peak * 0.45f, peak, expansion)
-                } else {
-                    overshootPx * (1f - homeMorphSmoothStep(peak, 1f, expansion))
-                }
-            } else if (expansion <= peak) {
-                // The bounce starts earlier, during the expansion, so the shell dips down while
-                // it is still growing instead of wobbling after arrival.
-                overshootPx * homeMorphSmoothStep(peak * 0.20f, peak, expansion)
-            } else if (expansion >= HomeAnchoredOpenSettleStartFraction) {
-                0f
-            } else {
-                // One-shot bounce: after bottoming out at the overshoot limit the shell returns
-                // to the target in a single smooth pass and settles — no oscillation.
-                overshootPx * (
-                    1f - homeMorphSmoothStep(
-                        peak,
-                        HomeAnchoredOpenSettleStartFraction,
-                        expansion
-                    )
-                    )
-            }
-        }
-    return geometry.copy(
-        rect = Rect(
-            left = geometry.rect.left,
-            top = geometry.rect.top + reboundOffset,
-            right = geometry.rect.right,
-            bottom = geometry.rect.bottom + reboundOffset
-        )
     )
 }
 

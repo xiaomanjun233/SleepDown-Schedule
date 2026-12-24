@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.layout.CouiPageDefaults
@@ -50,13 +51,16 @@ fun DonateSettingsScreen(
     ) {
         item {
             SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
-                SettingsInfoRow("感谢支持", "SleepDown 课程表会继续保持简洁、免费和尽量少打扰。你的捐赠会用于测试设备、应用维护和后续功能适配。捐赠完全自愿，不会影响任何功能使用。")
+                SettingsInfoRow(
+                    stringResource(R.string.donation_support_title),
+                    stringResource(R.string.donation_support_body)
+                )
             }
         }
         item(key = "donation-reward-code") {
             Image(
                 painter = painterResource(rewardCode),
-                contentDescription = "微信赞赏码",
+                contentDescription = stringResource(R.string.donation_wechat_qr_desc),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = CouiPageDefaults.groupSpacing)
@@ -66,7 +70,10 @@ fun DonateSettingsScreen(
         }
         item {
             SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
-                SettingsInfoRow("使用方式", "打开微信扫一扫，识别上方赞赏码即可。谢谢你愿意支持这个小小的课程表继续变好。")
+                SettingsInfoRow(
+                    stringResource(R.string.donation_how_to_title),
+                    stringResource(R.string.donation_how_to_body)
+                )
             }
         }
         if (donationSection?.published == true) {

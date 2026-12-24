@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.content.Context
 import android.util.Log
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.ImportDraftSource
@@ -23,7 +24,7 @@ internal class ScheduleImportActions(
         draft: ImportDraft,
         createNewSchedule: Boolean = false,
         expectedScheduleId: Int,
-        historySource: String = "常规导入",
+        historySource: String = context.getString(R.string.import_tab_regular),
         onFailure: ((Throwable) -> Unit)? = null,
         onDone: (Int) -> Unit,
     ) = scope.launch {
@@ -39,16 +40,16 @@ internal class ScheduleImportActions(
             requestRefresh()
             onMessage(
                 when {
-                    !historySaved -> "课表已导入，历史记录保存失败"
-                    createNewSchedule -> "已导入到新课表"
-                    else -> "课程表已导入"
+                    !historySaved -> context.getString(R.string.import_committed_history_failed)
+                    createNewSchedule -> context.getString(R.string.import_committed_new_schedule)
+                    else -> context.getString(R.string.import_committed_current_schedule)
                 }
             )
             onDone(scheduleId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            onMessage(error.message ?: "保存课表失败，请重试")
+            onMessage(error.message ?: context.getString(R.string.import_commit_failed))
             onFailure?.invoke(error)
         }
     }

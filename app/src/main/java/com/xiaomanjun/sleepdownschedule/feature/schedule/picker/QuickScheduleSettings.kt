@@ -1,5 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.picker
 
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.locale.termStatusDescription
+import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.model.rebaseQuickScheduleDraft
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -41,10 +45,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.catalog.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.*
@@ -63,31 +69,6 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsValueRow
 import java.time.LocalDate
 import kotlin.math.max
 
-data class QuickScheduleDraft(
-    val scheduleId: Int,
-    val totalWeeks: Int,
-    val currentWeek: Int,
-    val autoCurrentWeek: Boolean,
-    val hideEmptyWeekends: Boolean,
-    val termStartDate: String,
-    val showNonCurrentWeekCourses: Boolean = false,
-    val weekStartsOnSunday: Boolean = false
-)
-
-/** Rebase only fields still equal to the saved baseline, preserving edits in the open sheet. */
-internal fun rebaseQuickScheduleDraft(local: QuickScheduleDraft, before: QuickScheduleDraft, saved: QuickScheduleDraft): QuickScheduleDraft {
-    require(local.scheduleId == before.scheduleId && local.scheduleId == saved.scheduleId)
-    return local.copy(
-        totalWeeks = if (local.totalWeeks == before.totalWeeks) saved.totalWeeks else local.totalWeeks,
-        currentWeek = if (local.currentWeek == before.currentWeek) saved.currentWeek else local.currentWeek,
-        autoCurrentWeek = if (local.autoCurrentWeek == before.autoCurrentWeek) saved.autoCurrentWeek else local.autoCurrentWeek,
-        hideEmptyWeekends = if (local.hideEmptyWeekends == before.hideEmptyWeekends) saved.hideEmptyWeekends else local.hideEmptyWeekends,
-        termStartDate = if (local.termStartDate == before.termStartDate) saved.termStartDate else local.termStartDate,
-        showNonCurrentWeekCourses = if (local.showNonCurrentWeekCourses == before.showNonCurrentWeekCourses) saved.showNonCurrentWeekCourses else local.showNonCurrentWeekCourses,
-        weekStartsOnSunday = if (local.weekStartsOnSunday == before.weekStartsOnSunday) saved.weekStartsOnSunday else local.weekStartsOnSunday
-    )
-}
-
 private fun daysInMonth(year: Int, month: Int): Int =
     LocalDate.of(year, month, 1).lengthOfMonth()
 
@@ -99,7 +80,7 @@ fun QuickScheduleSettingsSheets(
     onDraftChange: (QuickScheduleDraft) -> Unit,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
-    onSave: (QuickScheduleDraft, () -> Unit) -> Unit,
+    onSave: (QuickScheduleDraft, QuickScheduleDraft, (String?) -> Unit) -> Unit,
     suppressDetailedButton: Boolean = false,
     onDetailedSettings: (Int, () -> Rect?, android.view.Window?, android.view.View?, ((() -> Unit) -> Unit)) -> Unit,
     savedDraft: QuickScheduleDraft? = draft,
@@ -145,10 +126,11 @@ private fun QuickScheduleSettingsSheetSession(
     onDraftChange: (QuickScheduleDraft) -> Unit,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
-    onSave: (QuickScheduleDraft, () -> Unit) -> Unit,
+    onSave: (QuickScheduleDraft, QuickScheduleDraft, (String?) -> Unit) -> Unit,
     suppressDetailedButton: Boolean,
     onDetailedSettings: (Int, () -> Rect?, android.view.Window?, android.view.View?, ((() -> Unit) -> Unit)) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     var retainedDraft by remember { mutableStateOf(initialDraft) }
     var saving by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -210,6 +192,21 @@ private fun QuickScheduleSettingsSheetSession(
         showDatePicker = false
     }
 
+    fun save(value: QuickScheduleDraft, afterSaved: () -> Unit) {
+        saving = true
+        onSave(savedBaseline, value) { error ->
+            saving = false
+            detailLaunching = false
+            if (error == null) {
+                savedBaseline = value
+                afterSaved()
+            } else {
+                android.widget.Toast.makeText(homeView.context, error, android.widget.Toast.LENGTH_SHORT).show()
+                if (savedDraft == null) onDismiss()
+            }
+        }
+    }
+
     fun saveAndDismiss() {
         val raw = latestDraft() ?: return
         if (saving) return
@@ -217,21 +214,17 @@ private fun QuickScheduleSettingsSheetSession(
         val manual = currentWeekText.toIntOrNull()?.coerceIn(1, total) ?: raw.currentWeek.coerceIn(1, total)
         val current = resolveScheduleCurrentWeek(config.copy(weekStartsOnSunday = raw.weekStartsOnSunday), total, manual, raw.termStartDate, raw.autoCurrentWeek)
         val value = raw.copy(totalWeeks = total, currentWeek = current, autoCurrentWeek = true)
-        saving = true
-        onSave(value) {
-            saving = false
-            onDismiss()
-        }
+        save(value, onDismiss)
     }
 
     SleepDownFloatingSheet(
         show = draft != null,
-        title = "课表设置",
+        title = strings.getString(R.string.settings_schedule),
         config = config,
         materialScene = managerScene,
         startAction = {
             QuickSheetLiquidAction(
-                label = "取消",
+                label = strings.getString(R.string.action_back),
                 enabled = !saving,
                 backdrop = backdrop,
                 config = config,
@@ -241,7 +234,7 @@ private fun QuickScheduleSettingsSheetSession(
         },
         endAction = {
             QuickSheetLiquidAction(
-                label = if (saving) "保存中" else "完成",
+                label = if (saving) strings.getString(R.string.home_saving) else strings.getString(R.string.action_done),
                 enabled = !saving,
                 backdrop = backdrop,
                 config = config,
@@ -272,30 +265,28 @@ private fun QuickScheduleSettingsSheetSession(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    QuickScheduleSettingsGroup(backdrop, config) {
-                        SettingsTextFieldRow(
-                            title = "总周数",
-                            compact = true,
-                            value = totalWeeksText,
-                            onValueChange = { input ->
-                                totalWeeksText = input.filter(Char::isDigit).take(2)
-                                totalWeeksText.toIntOrNull()?.coerceIn(1, 60)?.let { total ->
-                                    val latest = latestDraft() ?: return@let
-                                    val nextWeek = resolveScheduleCurrentWeek(
-                                        config.copy(weekStartsOnSunday = latest.weekStartsOnSunday),
-                                        total,
-                                        latest.currentWeek.coerceAtMost(total),
-                                        latest.termStartDate,
-                                        latest.autoCurrentWeek
-                                    )
-                                    currentWeekText = nextWeek.toString()
-                                    commitDraft(latest.copy(totalWeeks = total, currentWeek = nextWeek))
-                                }
+                    QuickScheduleSettingsGroup(config) {
+                        com.xiaomanjun.sleepdownschedule.ui.settings.SettingsWeekCountPickerRow(
+                            title = strings.getString(R.string.home_weeks),
+                            value = totalWeeksText.toIntOrNull()?.coerceIn(1, 60) ?: value.totalWeeks.coerceIn(1, 60),
+                            onValueChange = { total ->
+                                totalWeeksText = total.toString()
+                                val latest = latestDraft() ?: return@SettingsWeekCountPickerRow
+                                val nextWeek = resolveScheduleCurrentWeek(
+                                    config.copy(weekStartsOnSunday = latest.weekStartsOnSunday),
+                                    total,
+                                    latest.currentWeek.coerceAtMost(total),
+                                    latest.termStartDate,
+                                    latest.autoCurrentWeek
+                                )
+                                currentWeekText = nextWeek.toString()
+                                commitDraft(latest.copy(totalWeeks = total, currentWeek = nextWeek))
                             },
-                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                            config = config,
+                            compact = true
                         )
                         SettingsValueRow(
-                            "当前周", scheduleTermStatusDescription(
+                            strings.getString(R.string.home_current_week), strings.termStatusDescription(
                                 config.copy(
                                     totalWeeks = value.totalWeeks,
                                     currentWeek = value.currentWeek,
@@ -306,7 +297,7 @@ private fun QuickScheduleSettingsSheetSession(
                             ), compact = true, valueOnRight = true
                         )
                         SettingsToggleRow(
-                            title = "周日作为周首日",
+                            title = strings.getString(R.string.home_start_sunday),
                             subtitle = "",
                             compact = true,
                             checked = value.weekStartsOnSunday,
@@ -318,7 +309,7 @@ private fun QuickScheduleSettingsSheetSession(
                             }
                         )
                         SettingsToggleRow(
-                            title = "隐藏空周末",
+                            title = strings.getString(R.string.home_weekends),
                             compact = true,
                             subtitle = "",
                             checked = value.hideEmptyWeekends,
@@ -330,7 +321,7 @@ private fun QuickScheduleSettingsSheetSession(
                             }
                         )
                         SettingsToggleRow(
-                            title = "显示非本周课程",
+                            title = strings.getString(R.string.home_other_weeks),
                             compact = true,
                             subtitle = "",
                             checked = value.showNonCurrentWeekCourses,
@@ -340,7 +331,7 @@ private fun QuickScheduleSettingsSheetSession(
                             }
                         )
                         SettingsPickerValueRow(
-                            title = "学期开始日期",
+                            title = strings.getString(R.string.home_start_date),
                             compact = true,
                             valueBelowTitle = true,
                             value = value.termStartDate,
@@ -348,8 +339,15 @@ private fun QuickScheduleSettingsSheetSession(
                         )
                     }
                 }
-                if (!suppressDetailedButton) LiveTransitionButton(Modifier.fillMaxWidth().then(if (LocalControlDialogSurface.current)
-                    Modifier.padding(horizontal = com.itos.coui.dialog.CouiDialogDefaults.buttonEdgePadding) else Modifier)) { sourceView ->
+                if (!suppressDetailedButton) LiveTransitionButton(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = com.itos.coui.dialog.CouiDialogDefaults.buttonEdgePadding,
+                            end = com.itos.coui.dialog.CouiDialogDefaults.buttonEdgePadding,
+                            top = 2.dp
+                        )
+                ) { sourceView ->
                     val openDetailedSettings: () -> Unit = {
                         val raw = latestDraft()
                         val anchor = detailButtonAnchor
@@ -360,18 +358,22 @@ private fun QuickScheduleSettingsSheetSession(
                             val value = raw.copy(totalWeeks = total, currentWeek = current)
                             detailLaunching = true
                             onDetailedSettings(value.scheduleId, anchor::resolve, sourceWindow, sourceView) { afterSaved ->
-                                saving = true
-                                onSave(value) {
-                                    saving = false
-                                    detailLaunching = false
-                                    afterSaved()
-                                }
+                                save(value, afterSaved)
                             }
                         }
                     }
+                    val detailButtonHeight = com.itos.coui.dialog.CouiDialogDefaults.buttonHeight
+                    val detailButtonLabel = @Composable {
+                        Text(
+                            strings.getString(R.string.home_details),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp
+                        )
+                    }
                     if (backdrop != null) LiquidButton(
                         onClick = openDetailedSettings,
-                        backdrop = backdrop,
+                        backdrop = null,
                         enabled = !saving && !detailLaunching,
                         preserveMaterialWhenDisabled = true,
                         nativeDarkOverride = appUsesDarkTheme(config),
@@ -380,22 +382,22 @@ private fun QuickScheduleSettingsSheetSession(
                             .onGloballyPositioned { coordinates ->
                                 detailButtonAnchor = QuickSheetDetailAnchor(coordinates, contentView, homeView)
                             },
-                        height = 52.dp,
-                        blurRadius = 12.dp,
-                        lensHeight = 30.dp,
-                        lensAmount = 42.dp,
+                        height = detailButtonHeight,
+                        blurRadius = LiquidChrome.blur,
+                        lensHeight = LiquidChrome.lensHeight,
+                        lensAmount = LiquidChrome.lensAmount,
                         surfaceColor = if (appUsesDarkTheme(config)) {
-                            Color(0xFF272C36).copy(alpha = 0.86f)
+                            Color(0xFF272C36).copy(alpha = 0.92f)
                         } else {
-                            Color(0xFFF3F6FB).copy(alpha = 0.84f)
+                            Color(0xFFF3F6FB).copy(alpha = 0.90f)
                         },
-                        contentPadding = PaddingValues(horizontal = 24.dp)
+                        contentPadding = PaddingValues(horizontal = 20.dp)
                     ) {
-                        Text("详细设置", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                        detailButtonLabel()
                     } else Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(detailButtonHeight)
                             .onGloballyPositioned { coordinates ->
                                 detailButtonAnchor = QuickSheetDetailAnchor(coordinates, contentView, homeView)
                             }
@@ -407,24 +409,25 @@ private fun QuickScheduleSettingsSheetSession(
                             .clickable(enabled = !saving && !detailLaunching, onClick = openDetailedSettings),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("详细设置", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                        detailButtonLabel()
                     }
-                } else Spacer(Modifier.fillMaxWidth().height(52.dp))
+                } else Spacer(Modifier.fillMaxWidth().height(com.itos.coui.dialog.CouiDialogDefaults.buttonHeight))
             }
         }
     }
 
     SleepDownFloatingSheet(
         show = showDatePicker && draft != null,
-        title = if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) "" else "选择日期",
+        title = if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) "" else strings.getString(R.string.home_choose_date),
         config = config,
+        materialScene = managerScene,
         actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showDatePicker = false },
-            LiquidAlertAction("确定", LiquidAlertActionStyle.Primary, onClick = ::confirmDateSelection)
+            LiquidAlertAction(strings.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel) { showDatePicker = false },
+            LiquidAlertAction(strings.getString(R.string.action_ok), LiquidAlertActionStyle.Primary, onClick = ::confirmDateSelection)
         ),
         startAction = {
             QuickSheetLiquidAction(
-                label = "取消",
+                label = strings.getString(R.string.action_cancel),
                 enabled = true,
                 backdrop = backdrop,
                 config = config,
@@ -433,7 +436,7 @@ private fun QuickScheduleSettingsSheetSession(
         },
         endAction = {
             QuickSheetLiquidAction(
-                label = "确定",
+                label = strings.getString(R.string.action_ok),
                 enabled = true,
                 backdrop = backdrop,
                 config = config,
@@ -459,7 +462,7 @@ private fun QuickScheduleSettingsSheetSession(
                 onValueChange = { dateYear = it },
                 range = 2000..2100,
                 visibleItemCount = 3,
-                label = { "${it}年" },
+                label = { strings.getString(R.string.home_year, it) },
                 textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
                 modifier = Modifier.weight(1.25f)
             )
@@ -468,7 +471,7 @@ private fun QuickScheduleSettingsSheetSession(
                 onValueChange = { dateMonth = it },
                 range = 1..12,
                 visibleItemCount = 3,
-                label = { "${it}月" },
+                label = { strings.getString(R.string.home_month, it) },
                 textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
                 modifier = Modifier.weight(1f)
             )
@@ -477,7 +480,7 @@ private fun QuickScheduleSettingsSheetSession(
                 onValueChange = { dateDay = it },
                 range = 1..maxDay,
                 visibleItemCount = 3,
-                label = { "${it}日" },
+                label = { strings.getString(R.string.home_day, it) },
                 textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
                 modifier = Modifier.weight(1f)
             )
@@ -487,7 +490,6 @@ private fun QuickScheduleSettingsSheetSession(
 
 @Composable
 private fun QuickScheduleSettingsGroup(
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
@@ -498,5 +500,10 @@ private fun QuickScheduleSettingsGroup(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), content = content)
             }
         }
-    } else Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), content = content)
+    } else {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsRowShape provides Capsule()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), content = content)
+        }
+    }
 }

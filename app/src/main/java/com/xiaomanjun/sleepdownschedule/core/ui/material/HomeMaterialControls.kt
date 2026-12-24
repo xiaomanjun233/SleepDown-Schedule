@@ -23,7 +23,7 @@ internal interface HomeMaterialControls {
     @Composable
     fun IconButton(iconRes: Int, contentDescription: String, dark: Boolean, interactive: Boolean,
         selected: Boolean, modifier: Modifier, onClick: () -> Unit,
-        toolbarNavigation: Boolean = false, enabled: Boolean = true): Boolean = false
+        enabled: Boolean = true): Boolean = false
 
     @Composable
     fun SearchField(value: String, onValueChange: (String) -> Unit, dark: Boolean,

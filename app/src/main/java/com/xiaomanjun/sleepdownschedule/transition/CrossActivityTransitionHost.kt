@@ -126,8 +126,7 @@ fun CrossActivityTransitionHost(
                 handleSystemBack = handleSystemBack,
                 nativeRoundClip = routeId == TransitionRouteId.QuickSheetToSettingsDetail ||
                     routeId == TransitionRouteId.HomeToSettingsDetail ||
-                    routeId == TransitionRouteId.SettingsToSettingsDetail ||
-                    routeId == TransitionRouteId.ScheduleManagerToSettingsDetail,
+                        routeId == TransitionRouteId.SettingsToSettingsDetail,
                 onOpened = { ActivityTransitionCoordinator.markOpen(sessionId) },
                 onCloseRequested = close@{
                     if (nativeCloseAccepted) {

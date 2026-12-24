@@ -1,0 +1,11 @@
+<resources>
+    <string name="donation_thanks">Donation thanks</string>
+    <string name="donation_thanks_message">Thank you for every bit of support.</string>
+    <string name="donation_empty">The list is published, but there are no public entries yet.</string>
+    <string name="donation_amount">Donation amount</string>
+    <string name="donation_support_title">Thank you for your support</string>
+    <string name="donation_support_body">SleepDown Schedule will remain clean, free, and unobtrusive. Donations support test devices, maintenance, and new features. Donating is completely optional and does not unlock or limit any features.</string>
+    <string name="donation_wechat_qr_desc">WeChat donation QR code</string>
+    <string name="donation_how_to_title">How to donate</string>
+    <string name="donation_how_to_body">Scan the QR code above with WeChat. Thank you for helping keep SleepDown Schedule improving.</string>
+</resources>

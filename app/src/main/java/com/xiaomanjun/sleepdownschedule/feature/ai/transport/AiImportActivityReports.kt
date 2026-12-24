@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.ai.transport
 
+import android.content.res.Resources
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 enum class AiImportReportKind { EXECUTION, MODEL, USER }
 
@@ -48,8 +50,15 @@ internal fun appendAiImportReport(reports: List<AiImportReport>, report: AiImpor
     return all.filter { if (excess > 0 && it.kind != AiImportReportKind.USER) { excess--; false } else true }
 }
 
-internal fun aiImportElapsedLabel(nowNanos: Long, startedAtNanos: Long): String {
+internal fun aiImportElapsedLabel(nowNanos: Long, startedAtNanos: Long, resources: Resources? = null): String {
     val seconds = (nowNanos - startedAtNanos).coerceAtLeast(0) / 1_000_000_000L
+    if (resources != null) {
+        return if (seconds < 60) {
+            resources.getString(R.string.import_elapsed_seconds, seconds)
+        } else {
+            resources.getString(R.string.import_elapsed_minutes_seconds, seconds / 60, seconds % 60)
+        }
+    }
     val duration = if (seconds < 60) "$seconds 秒" else "${seconds / 60} 分 ${seconds % 60} 秒"
     return "正在导入中 · $duration"
 }

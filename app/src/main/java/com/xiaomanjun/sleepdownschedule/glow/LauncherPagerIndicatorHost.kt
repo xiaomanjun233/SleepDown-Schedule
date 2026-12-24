@@ -63,7 +63,7 @@ internal class LauncherPagerIndicatorHost(
             .coerceIn(0f, (count - 1).coerceAtLeast(0).toFloat()) else 0f
     }
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val slots = windowSize().coerceAtLeast(4)
+        val slots = windowSize()
         setMeasuredDimension(resolveSize((padding * 2f + slots * dot + (slots - 1) * gap).roundToInt(), widthMeasureSpec),
             resolveSize(barHeight.roundToInt(), heightMeasureSpec))
     }

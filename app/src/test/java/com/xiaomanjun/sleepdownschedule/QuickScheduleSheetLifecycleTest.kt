@@ -18,7 +18,7 @@ import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
-import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
@@ -57,10 +57,10 @@ class QuickScheduleSheetLifecycleTest {
                                     onDraftChange = { draft.value = it },
                                     onDismiss = { draft.value = null },
                                     onDismissFinished = { dismissals++ },
-                                    onSave = { value, done ->
+                                    onSave = { _, value, done ->
                                         assertEquals(20, value.totalWeeks)
                                         saves++
-                                        completeSave = done
+                                        completeSave = { done(null) }
                                     }, onDetailedSettings = { _, _, _, _, _ -> })
                             }
                         }

@@ -54,9 +54,7 @@ class WidgetAppearanceRepository(
             if (existing != null) return@withTransaction existing.normalized()
             val base = dao.get(type.key, WidgetDefaultAppearanceId)
                 ?: WidgetAppearanceEntity.defaults(type).also { dao.upsert(it) }
-            val created = base.copy(appWidgetId = appWidgetId, updatedAt = System.currentTimeMillis()).normalized()
-            if (appWidgetId != WidgetDefaultAppearanceId) dao.upsert(created)
-            created
+            base.copy(appWidgetId = appWidgetId).normalized()
         }
 
     suspend fun save(value: WidgetAppearanceEntity): WidgetAppearanceEntity {
@@ -66,7 +64,7 @@ class WidgetAppearanceRepository(
         return normalized
     }
 
-    /** The type-level visibility switch also controls already pinned instances; crops stay private. */
+    /** A widget type has one live appearance. Legacy rows remain readable for backup compatibility. */
     suspend fun setBackgroundEnabled(type: WidgetAppearanceVariant, enabled: Boolean) {
         database.withTransaction {
             ensureDefaults()
@@ -86,7 +84,13 @@ class WidgetAppearanceRepository(
                 updatedAt = System.currentTimeMillis()
             )
         }
-        dao.upsert(reset)
+        database.withTransaction {
+            dao.upsert(reset)
+            if (appWidgetId == WidgetDefaultAppearanceId) {
+                dao.getAll().filter { it.variant == type.key && it.appWidgetId != WidgetDefaultAppearanceId }
+                    .forEach { dao.delete(type.key, it.appWidgetId) }
+            }
+        }
         cleanupUnreferencedFiles()
         return reset
     }
@@ -99,7 +103,6 @@ class WidgetAppearanceRepository(
 
     suspend fun reconcile(type: WidgetAppearanceVariant, activeIds: IntArray) {
         ensureDefaults()
-        activeIds.forEach { get(type, it) }
         if (activeIds.isEmpty()) {
             dao.getAll().filter { it.variant == type.key && it.appWidgetId != WidgetDefaultAppearanceId }
                 .forEach { dao.delete(type.key, it.appWidgetId) }

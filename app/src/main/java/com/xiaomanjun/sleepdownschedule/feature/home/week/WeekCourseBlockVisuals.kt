@@ -37,6 +37,7 @@ import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge
@@ -172,6 +173,7 @@ internal fun Modifier.weekCourseCardTransform(
 
 @Composable
 internal fun BoxScope.WeekCourseCardSurface(
+    foreground: CardForeground,
     course: CourseEntity,
     config: ScheduleConfigEntity,
     backdrop: Backdrop?,
@@ -212,9 +214,7 @@ internal fun BoxScope.WeekCourseCardSurface(
                 else -> 0.dp
             }
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(geometry.height)
+                foreground.record(Modifier.fillMaxWidth().height(geometry.height))
                     .clip(cardShape)
                     .padding(bottom = badgeInset)
             ) {
@@ -233,7 +233,6 @@ internal fun BoxScope.WeekCourseCardSurface(
         CourseOverlapBadge(
             count = overlap.entries.size,
             cardCorner = cardCorner,
-            backdrop = backdrop,
             config = config,
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -243,7 +242,6 @@ internal fun BoxScope.WeekCourseCardSurface(
     if (!editingAllowed) {
         CourseAdjustmentBadge(
             if (muted) "停" else "补",
-            backdrop,
             config,
             Modifier.align(Alignment.BottomEnd).courseBadgeCornerAnchor(cardCorner).zIndex(7f)
         )

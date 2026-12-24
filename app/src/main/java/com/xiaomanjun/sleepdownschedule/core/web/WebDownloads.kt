@@ -12,6 +12,7 @@ import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
 import android.webkit.WebView
 import android.widget.Toast
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -31,7 +32,7 @@ private fun WebView.handleSleepDownDownload(
     cookies: CookieManager
 ) {
     when {
-        url.startsWith("blob:", ignoreCase = true) -> Toast.makeText(context, "请用浏览器下载此文件", Toast.LENGTH_SHORT).show()
+        url.startsWith("blob:", ignoreCase = true) -> Toast.makeText(context, context.getString(R.string.download_browser_required), Toast.LENGTH_SHORT).show()
         url.startsWith("data:", ignoreCase = true) -> {
             if (context.ensureLegacyDownloadPermission()) {
                 context.handleSleepDownDataUrl(url)
@@ -60,7 +61,7 @@ private fun Context.ensureLegacyDownloadPermission(): Boolean {
     }
     val activity = findActivity()
     if (activity == null) {
-        Toast.makeText(this, "无法申请存储权限，请使用系统浏览器下载", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.download_storage_unavailable), Toast.LENGTH_SHORT).show()
         return false
     }
     ActivityCompat.requestPermissions(
@@ -68,7 +69,7 @@ private fun Context.ensureLegacyDownloadPermission(): Boolean {
         arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
         LegacyDownloadPermissionRequestCode
     )
-    Toast.makeText(this, "授权存储权限后，请再次点击下载", Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, getString(R.string.download_permission_retry), Toast.LENGTH_SHORT).show()
     return false
 }
 
@@ -87,13 +88,13 @@ private fun Context.handleSleepDownWebDownload(
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
-            Toast.makeText(this, "无法处理下载链接", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.download_link_invalid), Toast.LENGTH_SHORT).show()
         }
         return
     }
 
     val appContext = applicationContext
-    Toast.makeText(appContext, "已开始下载", Toast.LENGTH_SHORT).show()
+    Toast.makeText(appContext, appContext.getString(R.string.download_started), Toast.LENGTH_SHORT).show()
     Thread {
         runCatching {
             appContext.downloadWebFile(
@@ -105,9 +106,9 @@ private fun Context.handleSleepDownWebDownload(
                 cookies = cookies
             )
         }.onSuccess {
-            appContext.showToastOnMain("已保存到下载目录")
+            appContext.showToastOnMain(appContext.getString(R.string.download_saved))
         }.onFailure {
-            appContext.showToastOnMain("下载失败：${it.message ?: "未知错误"}")
+            appContext.showToastOnMain(appContext.getString(R.string.download_failed, it.message ?: appContext.getString(R.string.download_unknown_error)))
         }
     }.start()
 }
@@ -169,7 +170,7 @@ private fun Context.showToastOnMain(message: String) {
 
 private fun Context.handleSleepDownDataUrl(dataUrl: String) {
     val appContext = applicationContext
-    Toast.makeText(appContext, "已开始下载", Toast.LENGTH_SHORT).show()
+    Toast.makeText(appContext, appContext.getString(R.string.download_started), Toast.LENGTH_SHORT).show()
     Thread {
         runCatching {
             val download = parseDataUrlDownload(dataUrl)
@@ -179,9 +180,9 @@ private fun Context.handleSleepDownDataUrl(dataUrl: String) {
                 appContext.writeDownload(fileName, download.mimeType) { output -> input.copyTo(output) }
             }
         }.onSuccess {
-            appContext.showToastOnMain("已保存到下载目录")
+            appContext.showToastOnMain(appContext.getString(R.string.download_saved))
         }.onFailure {
-            appContext.showToastOnMain("下载失败：${it.message ?: "未知错误"}")
+            appContext.showToastOnMain(appContext.getString(R.string.download_failed, it.message ?: appContext.getString(R.string.download_unknown_error)))
         }
     }.start()
 }

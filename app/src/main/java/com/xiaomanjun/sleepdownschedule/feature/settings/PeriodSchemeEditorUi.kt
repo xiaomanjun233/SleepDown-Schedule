@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
 import android.os.Build
+import android.content.res.Resources
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -29,6 +30,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -80,11 +83,11 @@ private val TimelineInsertEasing = CubicBezierEasing(0.2f, 0f, 0.2f, 1f)
 private val TimelineRemoveEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 private val TimelineMinuteHeight = 4.dp
 private val TimelineDragMinuteStep = 8.dp
-internal fun PeriodDayPart.timelineLabel() = when (this) {
-    PeriodDayPart.MORNING -> "上午"
-    PeriodDayPart.NOON -> "中午"
-    PeriodDayPart.AFTERNOON -> "下午"
-    PeriodDayPart.EVENING -> "晚上"
+internal fun PeriodDayPart.timelineLabelRes() = when (this) {
+    PeriodDayPart.MORNING -> com.xiaomanjun.sleepdownschedule.R.string.daypart_morning
+    PeriodDayPart.NOON -> com.xiaomanjun.sleepdownschedule.R.string.daypart_noon
+    PeriodDayPart.AFTERNOON -> com.xiaomanjun.sleepdownschedule.R.string.daypart_afternoon
+    PeriodDayPart.EVENING -> com.xiaomanjun.sleepdownschedule.R.string.daypart_evening
 }
 
 private data class TimelineBlock(
@@ -100,8 +103,13 @@ private data class TimelineBlock(
         else -> "${if (isBreak) "break" else "lesson"}-$period"
     }
     val minutes get() = end - start
-    val title get() = if (beforeFirst) "课前间隔" else if (isBreak) "课间" else "第 $period 节"
     val color get() = if (isBreak) TimelineBreakColor else TimelineCourseColor
+}
+
+private fun TimelineBlock.displayTitle(resources: Resources): String = when {
+    beforeFirst -> resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_before_class_gap)
+    isBreak -> resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_class_break)
+    else -> resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_number, period)
 }
 
 /** Stored bells are authoritative for both the summary and the editor's entry points. */
@@ -196,6 +204,7 @@ internal fun PeriodSchemeEditor(
     var previousBreakHeights by remember { mutableStateOf(emptyMap<String, Dp>()) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val resources = LocalContext.current.resources
     val pageColor = settingsPageBackground(config)
 
     fun addPeriod(
@@ -208,7 +217,7 @@ internal fun PeriodSchemeEditor(
         val value = operation(current)
         if (value == null) {
             if (current.config.totalPeriodCount() >= 40) {
-                additionError = "最多支持 40 节，添加或恢复节次前请先减少总节数。"
+                additionError = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_add_limit)
                 return
             }
             // Diagnose the same atomic operation without duplicating the domain's time rules.
@@ -217,13 +226,14 @@ internal fun PeriodSchemeEditor(
                     schemes = listOf(scheme), activeSchemeId = scheme.scheme.id
                 ))) == null
             }
-            val action = if (restoring) "恢复" else "添加"
+            val action = resources.getString(if (restoring) com.xiaomanjun.sleepdownschedule.R.string.ui_restore_action else com.xiaomanjun.sleepdownschedule.R.string.ui_add_action)
             additionError = if (blocked != null) {
-                val name = blocked.scheme.name.ifBlank { "未命名作息" }
+                val name = blocked.scheme.name.ifBlank { resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_unnamed_period) }
                 val invalid = validateResolvedPeriodTimes(resolveSchemeTimes(current.config, blocked))
-                if (invalid != null) "“$name”的时间有误：$invalid。请先修正这套作息。"
-                else "“$name”的${part.timelineLabel()}没有足够空间${action}节次，请先调整这套作息的时间。"
-            } else "当前作息无法${action}节次，请检查节数和时间安排。"
+                if (invalid != null) resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_invalid_time, name, invalid)
+                else resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_no_space, name,
+                    resources.getString(part.timelineLabelRes()), action)
+            } else resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_change_failed, action)
             return
         }
         val after = (value.draft.topologyOperations.last() as PeriodTopologyOperation.AddAfter).periodIndex
@@ -264,7 +274,7 @@ internal fun PeriodSchemeEditor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    localError = failure.message ?: "作息保存失败"
+                    localError = failure.message ?: resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_save_failed)
                     closing = false
                     return@launch
                 }
@@ -300,7 +310,7 @@ internal fun PeriodSchemeEditor(
             onDismissRequest = ::requestExit,
             onDismissFinished = onEditorFinished,
             onShowFinished = { editorReady = true },
-            dismissDescription = "关闭编辑作息",
+            dismissDescription = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_close_period_editor),
             dark = dark,
             draggable = false,
             dismissOnClickOutside = false,
@@ -362,9 +372,9 @@ internal fun PeriodSchemeEditor(
                     .heightIn(min = with(density) { (retainedScroll + viewportHeight).toDp() })
                     .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 16.dp + navigationInset),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("拖动右下角调整时长 · 每格 1 分钟\n点按卡片选择时间", fontSize = 12.sp,
+                    Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_drag_duration_hint), fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    SettingsTextFieldRow("作息名称", edit.active.scheme.name, { name ->
+                    SettingsTextFieldRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_period_name), edit.active.scheme.name, { name ->
                         session = edit.updateActive(edit.active.copy(scheme = edit.active.scheme.copy(name = name.take(60))))
                     }, enabled = interactive)
                     CompositionLocalProvider(LocalSettingsPopupBackdrop provides sheetScene) {
@@ -378,7 +388,10 @@ internal fun PeriodSchemeEditor(
                                 TimelinePartDivider(part, timelinePartAnchorMinute(edit.config, edit.active, part),
                                     enabled = interactive && edit.config.periodCount(part) > 0) { pickingPart = part }
                                     Column(Modifier.fillMaxWidth().semantics {
-                                        contentDescription = "${part.timelineLabel()}，课程 ${partBlocks.filterNot { it.isBreak }.sumOf { it.minutes }} 分钟，课间 ${partBlocks.filter { it.isBreak }.sumOf { it.minutes }} 分钟"
+                                        contentDescription = resources.getString(part.timelineLabelRes()) + ", " +
+                                            resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, partBlocks.filterNot { it.isBreak }.sumOf { it.minutes }) + ", " +
+                                            resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_class_break) + " " +
+                                            resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, partBlocks.filter { it.isBreak }.sumOf { it.minutes })
                                     },
                                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         fun insertionPosition(block: TimelineBlock): Int = when {
@@ -393,9 +406,9 @@ internal fun PeriodSchemeEditor(
                                                 if (block.isBreak && block.minutes == 0) {
                                                     Box(Modifier.fillMaxWidth().padding(end = 38.dp)
                                                         .heightIn(min = 48.dp)
-                                                        .clickable(enabled = interactive, onClickLabel = "添加课间") { pickingBlock = block },
+                                                        .clickable(enabled = interactive, onClickLabel = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_add_break)) { pickingBlock = block },
                                                         contentAlignment = Alignment.Center) {
-                                                        Text("添加课间", color = TimelineBreakColor, style = MaterialTheme.typography.labelLarge)
+                                                        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_add_break), color = TimelineBreakColor, style = MaterialTheme.typography.labelLarge)
                                                     }
                                                 } else {
                                                 Box(Modifier.fillMaxWidth()) {
@@ -453,7 +466,7 @@ internal fun PeriodSchemeEditor(
                             // Vacancies are editor-local; an empty saved section still needs an entry point.
                             TimelineAddPeriodButton(buttonBackdrop, interactive,
                                 Modifier.padding(end = 38.dp),
-                                label = "${part.timelineLabel()} · 添加节次") {
+                                label = resources.getString(part.timelineLabelRes()) + " · " + resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_add_period)) {
                                 addPeriod(part) { appendTimelinePeriod(it, part) }
                             }
                         }
@@ -464,7 +477,7 @@ internal fun PeriodSchemeEditor(
                             enabled = interactive,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Text("删除作息", color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete_period), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -473,38 +486,38 @@ internal fun PeriodSchemeEditor(
                     fallbackTintStops = listOf(0f to pageColor.copy(alpha = 0.42f),
                         0.68f to pageColor.copy(alpha = 0.18f), 1f to Color.Transparent))
                 SettingsEditorSheetToolbar(
-                    title = "编辑作息",
+                    title = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_edit_period),
                     dark = dark,
                     backdrop = editorBackdrop,
                     enabled = interactive,
                     onCancel = ::requestExit,
-                    actionLabel = "完成",
+                    actionLabel = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_done),
                     onAction = ::requestExit,
                 )
             }
             CompositionLocalProvider(LocalCenteredDialogSceneBackdrop provides sheetScene) {
                 additionError?.let { message ->
-                    LiquidAlertDialog("无法添加节次", message,
-                        listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary, onClick = { additionError = null })), config, { additionError = null })
+                    LiquidAlertDialog(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cannot_add_period), message,
+                        listOf(LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_got_it), LiquidAlertActionStyle.Primary, onClick = { additionError = null })), config, { additionError = null })
                 }
                 localError?.let { message ->
-                    LiquidAlertDialog("无法调整作息", message,
-                        listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) { localError = null }), config, { localError = null })
+                    LiquidAlertDialog(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cannot_adjust_period), message,
+                        listOf(LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_got_it), LiquidAlertActionStyle.Primary) { localError = null }), config, { localError = null })
                 }
                 if (showExitConfirmation) LiquidAlertDialog(
-                    "保存作息调整",
-                    saveMessage ?: if (session.draft.topologyOperations.isEmpty()) "要保存这张课表的作息调整吗？"
-                    else "增删节次会同步到当前课表的所有作息；若已有课程超出新节数将无法保存。",
+                    stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_save_period_changes),
+                    saveMessage ?: if (session.draft.topologyOperations.isEmpty()) stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_save_period_question)
+                    else stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_topology_save_warning),
                     listOf(
-                        LiquidAlertAction("保存", LiquidAlertActionStyle.Primary) { showExitConfirmation = false; leave(true) },
-                        LiquidAlertAction("不保存", LiquidAlertActionStyle.Destructive) { showExitConfirmation = false; leave(false) },
-                        LiquidAlertAction("继续编辑", LiquidAlertActionStyle.Cancel) { showExitConfirmation = false }
+                        LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_save), LiquidAlertActionStyle.Primary) { showExitConfirmation = false; leave(true) },
+                        LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_dont_save), LiquidAlertActionStyle.Destructive) { showExitConfirmation = false; leave(false) },
+                        LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_continue_editing), LiquidAlertActionStyle.Cancel) { showExitConfirmation = false }
                     ), config, { showExitConfirmation = false })
                 if (showDeleteConfirmation && onDeleteRoutine != null) {
-                    LiquidAlertDialog("删除作息", "删除“${initialSession.active.scheme.name}”及其日期安排？这些日期将使用下一条适用的作息。",
+                    LiquidAlertDialog(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete_period), stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete_period_question, initialSession.active.scheme.name),
                         listOf(
-                            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showDeleteConfirmation = false },
-                            LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive) {
+                            LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cancel), LiquidAlertActionStyle.Cancel) { showDeleteConfirmation = false },
+                            LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete), LiquidAlertActionStyle.Destructive) {
                                 showDeleteConfirmation = false
                                 closing = true
                                 scope.launch {
@@ -514,7 +527,7 @@ internal fun PeriodSchemeEditor(
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
-                                        localError = failure.message ?: "删除作息失败"
+                                        localError = failure.message ?: resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_delete_failed_retry)
                                         closing = false
                                     }
                                 }
@@ -522,13 +535,13 @@ internal fun PeriodSchemeEditor(
                         ), config, { showDeleteConfirmation = false })
                 }
                 deletingBlock?.let { block ->
-                    LiquidAlertDialog("移除${block.title}", if (block.isBreak) "后续课程将在当前时段内提前 ${block.minutes} 分钟，节次编号不变。"
-                        else "移除后后续节次编号会顺次前移；若已有课程占用被删除的节次，请调整后再保存。",
-                        listOf(LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = { deletingBlock = null }),
-                            LiquidAlertAction("移除", LiquidAlertActionStyle.Destructive, onClick = {
+                    LiquidAlertDialog(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_remove_period, block.displayTitle(resources)), if (block.isBreak) stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_remove_break_message, block.minutes)
+                        else stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_remove_lesson_message),
+                        listOf(LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cancel), LiquidAlertActionStyle.Cancel, onClick = { deletingBlock = null }),
+                            LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_delete), LiquidAlertActionStyle.Destructive, onClick = {
                                 session.let { edit ->
                                     val result = if (block.isBreak) resizeTimelineEntry(edit, block, 0) else deleteTimelinePeriod(edit, block.period)
-                                    if (result == null) localError = "至少需要保留一个节次" else if (!changingStructure) {
+                                    if (result == null) localError = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_keep_one_period) else if (!changingStructure) {
                                         changingStructure = true
                                         val before = timelineBlocks(edit.config, edit.active, includeLeading = true)
                                         val precedingBreak = before.getOrNull(before.indexOfFirst { it.key == block.key } - 1)
@@ -582,6 +595,8 @@ private fun TimelineEditCard(
     onResize: (Int) -> Int
 ) {
     val view = LocalView.current
+    val resources = LocalContext.current.resources
+    val title = block.displayTitle(resources)
     val density = LocalDensity.current
     val stepPx = with(density) { TimelineDragMinuteStep.toPx() }
     val latestResize by rememberUpdatedState(onResize)
@@ -604,23 +619,23 @@ private fun TimelineEditCard(
         val cardWidth = maxWidth
         Box(Modifier.fillMaxSize().clip(RoundedRectangle(24.dp))
             .background(fill)
-            .clickable(enabled = enabled, onClickLabel = "选择${block.title}时间", onClick = onPick)) {
+            .clickable(enabled = enabled, onClickLabel = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_select_period_time, title), onClick = onPick)) {
             Row(Modifier.fillMaxSize().padding(start = 22.dp, end = 24.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(block.title, fontWeight = if (block.isBreak) FontWeight.Bold else FontWeight.SemiBold,
+                    Text(title, fontWeight = if (block.isBreak) FontWeight.Bold else FontWeight.SemiBold,
                         fontSize = if (block.isBreak) 16.sp else 18.sp)
                     Text("${timelineMinuteText(block.start)} – ${timelineMinuteText(block.end)}", fontSize = if (block.isBreak) 12.sp else 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("${block.minutes}分钟", color = durationColor,
+                Text(resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, block.minutes), color = durationColor,
                     fontSize = if (cardWidth < 300.dp) 24.sp else 28.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
         if (onDelete != null) Box(
             Modifier.align(Alignment.TopStart).offset(x = (-5).dp, y = (-5).dp).size(48.dp)
-                .semantics { contentDescription = "移除${block.title}" }
+                .semantics { contentDescription = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_remove_period, title) }
                 .clickable(enabled = enabled, interactionSource = null, indication = null, onClick = onDelete)
         ) {
             Box(Modifier.size(22.dp).clip(Capsule()).background(Color(0xFFE94955)), contentAlignment = Alignment.Center) {
@@ -630,11 +645,11 @@ private fun TimelineEditCard(
         val cornerShape = remember(cardWidth, height) { WeekResizeCornerShape(DpSize(cardWidth, height), 24.dp, 34.dp) }
         Box(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp).size(48.dp)
             .semantics {
-                contentDescription = "调整${block.title}时长"
-                stateDescription = "${block.minutes} 分钟"
+                contentDescription = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_adjust_period_duration, title)
+                stateDescription = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, block.minutes)
                 customActions = listOf(
-                    CustomAccessibilityAction("增加 1 分钟") { latestResize(latestMinutes + 1); true },
-                    CustomAccessibilityAction("减少 1 分钟") { latestResize(latestMinutes - 1); true }
+                    CustomAccessibilityAction(resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_increase_minute)) { latestResize(latestMinutes + 1); true },
+                    CustomAccessibilityAction(resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_decrease_minute)) { latestResize(latestMinutes - 1); true }
                 )
             }
             .pointerInput(enabled, block.key, stepPx) {
@@ -668,10 +683,11 @@ private fun TimelineEditCard(
 @Composable
 private fun TimelineAddPeriodButton(
     backdrop: Backdrop?, enabled: Boolean, modifier: Modifier = Modifier,
-    label: String = "添加节次", onClick: () -> Unit
+    label: String? = null, onClick: () -> Unit
 ) {
+    val resolvedLabel = label ?: stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_add_period)
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        DialogLiquidButton(backdrop, label, { if (enabled) onClick() }, role = DialogButtonRole.Confirm)
+        DialogLiquidButton(backdrop, resolvedLabel, { if (enabled) onClick() }, role = DialogButtonRole.Confirm)
     }
 }
 
@@ -680,10 +696,11 @@ private fun TimelinePartDivider(
     part: PeriodDayPart, start: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit
 ) {
     val color = MaterialTheme.colorScheme.onSurface
+    val partLabel = stringResource(part.timelineLabelRes())
     SleepDownTimeSectionDivider(color, modifier, label = {
-        Text(part.timelineLabel(), style = MaterialTheme.typography.titleSmall, color = color, fontWeight = FontWeight.SemiBold)
+        Text(partLabel, style = MaterialTheme.typography.titleSmall, color = color, fontWeight = FontWeight.SemiBold)
     }, time = {
-        Box(Modifier.heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "调整${part.timelineLabel()}起点", onClick = onClick),
+        Box(Modifier.heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_adjust_part_start, partLabel), onClick = onClick),
             contentAlignment = Alignment.Center) {
             Text(timelineMinuteText(start), style = MaterialTheme.typography.labelMedium, color = TimelineCourseColor)
         }
@@ -695,12 +712,14 @@ private fun TimelinePartStartPicker(
     part: PeriodDayPart, session: PeriodTimelineSession, backdrop: Backdrop?, visualConfig: ScheduleConfigEntity,
     onDismiss: () -> Unit, onChange: (PeriodTimelineSession) -> Unit
 ) {
+    val resources = LocalContext.current.resources
     val bounds = timelineFlexiblePartStartBounds(session.config, session.active, part) ?: return
     val original = timelinePartAnchorMinute(session.config, session.active, part)
     var selected by remember { mutableIntStateOf(original.coerceIn(bounds)) }
     var visible by remember { mutableStateOf(true) }
     var pending by remember { mutableStateOf<PeriodTimelineSession?>(null) }
-    SleepDownPickerDialog(visible, "${part.timelineLabel()}分段起点", { visible = false }, visualConfig,
+    val partLabel = stringResource(part.timelineLabelRes())
+    SleepDownPickerDialog(visible, stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_part_start_title, partLabel), { visible = false }, visualConfig,
         onDismissFinished = { pending?.let(onChange) ?: onDismiss() },
         bottomActions = {
             PeriodPickerActions(backdrop, visualConfig, onCancel = { visible = false }, onConfirm = {
@@ -718,9 +737,10 @@ private fun TimelinePartStartPicker(
                     timelinePartAnchorMinute(preview.config, preview.active, section)
             }
             val movementHint = when (movedParts.size) {
-                0 -> "当前起点未改变"
-                1 -> "仅平移${part.timelineLabel()}；课程与课间时长不变"
-                else -> "将同时平移${movedParts.joinToString("、") { it.timelineLabel() }}；课程与课间时长不变"
+                0 -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_start_unchanged)
+                1 -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_shift_part, partLabel)
+                else -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_shift_parts,
+                    movedParts.joinToString(resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_list_separator)) { resources.getString(it.timelineLabelRes()) })
             }
             Text(movementHint, modifier = Modifier.padding(horizontal = 16.dp), fontSize = 12.sp,
                 color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.66f))
@@ -764,10 +784,12 @@ private fun TimelineBlockPicker(
     val current = timelineBlocks(candidate.config, candidate.active, includeLeading = true)
         .firstOrNull { it.key == block.key } ?: block
     val firstLesson = !block.isBreak && block.period == candidate.config.periodRange(block.part).first
+    val resources = LocalContext.current.resources
+    val blockTitle = block.displayTitle(resources)
     val title = when (page) {
-        TimelinePickerPage.DETAILS -> "编辑${block.title}"
-        TimelinePickerPage.START -> "开始时间"
-        TimelinePickerPage.DURATION -> if (block.isBreak) "${block.title}时长" else "课时时长"
+        TimelinePickerPage.DETAILS -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_edit_block, blockTitle)
+        TimelinePickerPage.START -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_start_time)
+        TimelinePickerPage.DURATION -> if (block.isBreak) stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_adjust_period_duration, blockTitle) else stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_duration)
     }
     SleepDownPickerDialog(visible, title,
         contentPadding = if (page == TimelinePickerPage.DETAILS) CouiPickerFormPadding else PaddingValues(0.dp),
@@ -800,13 +822,13 @@ private fun TimelineBlockPicker(
             Column(verticalArrangement = Arrangement.spacedBy(SleepDownDesignTokens.QuickSheet.PickerContentSpacing)) {
                 when (shown) {
                     TimelinePickerPage.DETAILS -> Column {
-                        SettingsPickerValueRow("开始时间", timelineMinuteText(current.start), enabled = firstLesson, onClick = {
+                        SettingsPickerValueRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_start_time), timelineMinuteText(current.start), enabled = firstLesson, onClick = {
                             selected = current.start; page = TimelinePickerPage.START
                         })
-                        SettingsPickerValueRow("课时时长", "${current.minutes} 分钟", onClick = {
+                        SettingsPickerValueRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_duration), stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, current.minutes), onClick = {
                             selected = current.minutes; page = TimelinePickerPage.DURATION
                         })
-                        Text("结束于 ${timelineMinuteText(current.end)} · 后续课程在本时段内顺延",
+                        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_end_time_hint, timelineMinuteText(current.end)),
                             color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.66f), fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                     }
@@ -814,7 +836,7 @@ private fun TimelineBlockPicker(
                         val bounds = timelineFirstLessonStartBounds(candidate.config, candidate.active, block.part)
                             ?: current.start..current.start
                         SettingsTimePickerContent(selected, bounds) { selected = it }
-                        Text("不能早于分段起点 ${timelineMinuteText(bounds.first)}，后续课程一起顺延",
+                        Text(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_start_time_hint, timelineMinuteText(bounds.first)),
                             modifier = Modifier.padding(horizontal = 16.dp),
                             fontSize = 12.sp, color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.66f))
                     }

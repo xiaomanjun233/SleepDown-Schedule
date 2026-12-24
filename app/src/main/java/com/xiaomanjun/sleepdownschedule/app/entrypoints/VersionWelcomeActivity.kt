@@ -5,7 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
 import com.xiaomanjun.sleepdownschedule.MainActivity
@@ -50,7 +51,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class VersionWelcomeActivity : ComponentActivity() {
+class VersionWelcomeActivity : LocalizedActivity() {
     private var opening by mutableStateOf(false)
     private var sessionId: TransitionSessionId? = null
 
@@ -157,7 +158,7 @@ class VersionWelcomeActivity : ComponentActivity() {
 
     private fun showLaunchError() {
         opening = false
-        Toast.makeText(this, "无法打开课程表，请重试", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.welcome_open_failed), Toast.LENGTH_SHORT).show()
     }
 
     @Suppress("DEPRECATION")

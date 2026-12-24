@@ -1,6 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,16 +31,16 @@ internal fun AiCompatibleModelsEditor(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        com.itos.coui.text.Text(text = "兼容站模型列表", kind = com.itos.coui.text.CouiTextKind.ItemTitle)
+        com.itos.coui.text.Text(text = stringResource(R.string.settings_detail_compat_models), kind = com.itos.coui.text.CouiTextKind.ItemTitle)
         com.itos.coui.text.Text(
-            text = "每行一个模型 ID，第一项用于新建接口的默认模型。",
+            text = stringResource(R.string.settings_detail_compat_models_summary),
             kind = com.itos.coui.text.CouiTextKind.ItemSummary,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         DialogCapsuleField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = "模型 ID",
+            placeholder = stringResource(R.string.settings_detail_model_id),
             config = config,
             modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
             minLines = 4,
@@ -56,10 +59,10 @@ internal fun AiProviderPickerRow(
 ) {
     val selectedIndex = presets.indexOfFirst { it.id == selectedProviderId }.coerceAtLeast(0)
     SleepDownLiquidDropdownPreference(
-        items = presets.map { it.displayName } + "新增自定义接口",
+        items = presets.map { it.displayName } + stringResource(R.string.settings_detail_add_custom_provider),
         selectedIndex = selectedIndex,
-        title = "服务商",
-        summary = "选择 AI 对话与课表导入所使用的服务",
+        title = stringResource(R.string.settings_detail_provider),
+        summary = stringResource(R.string.settings_detail_provider_summary),
         backdrop = backdrop,
         config = config,
         modifier = Modifier.fillMaxWidth(),
@@ -84,12 +87,17 @@ internal fun quotaRingCenterLabel(bucket: FreeAiQuotaBucket?, refreshing: Boolea
 internal fun quotaRingSubtitle(
     bucket: FreeAiQuotaBucket?,
     refreshing: Boolean,
-    syncError: String? = null
+    syncError: String? = null,
+    resources: Resources? = null
 ): String = when {
-    !syncError.isNullOrBlank() -> "同步失败：$syncError"
-    bucket == null -> if (refreshing) "正在同步今日额度…" else "每日 00:00（北京时间）自动重置"
-    bucket.isUnlimited -> "不限次数"
-    bucket.isPaused -> "暂未开放（0 次/日）"
-    bucket.used != null -> "已用 ${bucket.used} / ${bucket.limit} 次 · 00:00 重置"
-    else -> "每日限 ${bucket.limit} 次 · 00:00 重置"
+    !syncError.isNullOrBlank() -> resources?.getString(R.string.settings_detail_quota_sync_failed, syncError) ?: "同步失败：$syncError"
+    bucket == null -> if (refreshing) {
+        resources?.getString(R.string.settings_detail_quota_syncing) ?: "正在同步今日额度…"
+    } else {
+        resources?.getString(R.string.settings_detail_quota_reset_hint) ?: "每日 00:00（北京时间）自动重置"
+    }
+    bucket.isUnlimited -> resources?.getString(R.string.settings_detail_quota_unlimited) ?: "不限次数"
+    bucket.isPaused -> resources?.getString(R.string.settings_detail_quota_paused) ?: "暂未开放（0 次/日）"
+    bucket.used != null -> resources?.getString(R.string.settings_detail_quota_used, bucket.used, bucket.limit) ?: "已用 ${bucket.used} / ${bucket.limit} 次 · 00:00 重置"
+    else -> resources?.getString(R.string.settings_detail_quota_limit, bucket.limit) ?: "每日限 ${bucket.limit} 次 · 00:00 重置"
 }

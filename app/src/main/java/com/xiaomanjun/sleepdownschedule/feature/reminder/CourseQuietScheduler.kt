@@ -28,12 +28,18 @@ import java.time.ZoneId
 internal object CourseQuietScheduler {
     val RefreshAction = "${BuildConfig.APPLICATION_ID}.action.REFRESH_COURSE_QUIET"
     private const val AlarmRequestCode = 20261004
-    private const val RuleName = "SleepDown 自动课程勿扰"
+    private const val ErrorCodeSwitch = "switch_failed"
+    private const val ErrorCodeRefresh = "refresh_failed"
     private const val Tag = "SleepDownCourseQuiet"
     private val json = Json { ignoreUnknownKeys = true }
     private fun preferences(context: Context) = context.getSharedPreferences("course_quiet_runtime", Context.MODE_PRIVATE)
 
-    fun lastError(context: Context): String? = preferences(context).getString("last_error", null)
+    fun lastError(context: Context): String? = when (val raw = preferences(context).getString("last_error", null)) {
+        null -> null
+        ErrorCodeSwitch -> context.getString(R.string.notification_auto_quiet_error_switch)
+        ErrorCodeRefresh -> context.getString(R.string.notification_auto_quiet_error_refresh)
+        else -> raw
+    }
 
     suspend fun refresh(context: Context, state: AppState, forceReschedule: Boolean) = withContext(Dispatchers.IO) {
         val prefs = preferences(context)
@@ -55,7 +61,7 @@ internal object CourseQuietScheduler {
                 }, onError = { errors += it; Log.w(Tag, "System quiet-mode operation failed", it) })
             prefs.edit().apply {
                 if (errors.isEmpty()) remove("last_error")
-                else putString("last_error", "系统未能完成声音或勿扰切换，请检查勿扰访问权限及设备音量限制。")
+                else putString("last_error", ErrorCodeSwitch)
             }.apply()
             val nextBoundary = windows.flatMap { listOf(it.start, it.end) }.filter { it > now }.minOrNull()
             // Daily rollover is a meaningful calendar event, including days without any lessons.
@@ -78,7 +84,7 @@ internal object CourseQuietScheduler {
             }
         } catch (error: Exception) {
             Log.w(Tag, "Course quiet refresh failed", error)
-            prefs.edit().putString("last_error", "课程勿扰未能更新，请检查设置后重试。").apply()
+            prefs.edit().putString("last_error", ErrorCodeRefresh).apply()
         }
     }
 
@@ -118,24 +124,26 @@ internal object CourseQuietScheduler {
             if (!enabled && existing == null) return
             val id = existing?.first ?: run {
                 val activity = ComponentName(context, MainActivity::class.java)
+                val ruleName = context.getString(R.string.notification_auto_quiet_rule_name)
                 val rule = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    AutomaticZenRule.Builder(RuleName, conditionId)
+                    AutomaticZenRule.Builder(ruleName, conditionId)
                         .setConfigurationActivity(activity)
                         .setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
                         .setEnabled(true).setManualInvocationAllowed(false)
                         .setType(AutomaticZenRule.TYPE_SCHEDULE_TIME)
-                        .setTriggerDescription("按当前课表的上课时间自动开启，下课后自动结束")
+                        .setTriggerDescription(context.getString(R.string.notification_auto_quiet_trigger_desc))
                         .setIconResId(R.drawable.ic_moon_light).build()
                 } else {
                     @Suppress("DEPRECATION")
-                    AutomaticZenRule(RuleName, null, activity, conditionId, null,
+                    AutomaticZenRule(ruleName, null, activity, conditionId, null,
                         NotificationManager.INTERRUPTION_FILTER_PRIORITY, true)
                 }
                 requireNotNull(manager.addAutomaticZenRule(rule)) { "系统未能创建课程勿扰规则" }
             }
             check(prefs.edit().putString("rule_id", id).commit()) { "无法保存课程勿扰规则" }
             manager.setAutomaticZenRuleState(id, Condition(existing?.second?.conditionId ?: conditionId,
-                if (enabled) "正在上课" else "课程已结束",
+                if (enabled) context.getString(R.string.notification_auto_quiet_state_in_class)
+                else context.getString(R.string.notification_auto_quiet_state_ended),
                 if (enabled) Condition.STATE_TRUE else Condition.STATE_FALSE))
         }
     }

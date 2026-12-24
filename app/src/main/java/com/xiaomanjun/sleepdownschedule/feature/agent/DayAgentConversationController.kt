@@ -9,8 +9,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
@@ -53,7 +53,6 @@ internal class DayAgentConversationController(
     // silently change a pending confirmation or erase its before/after details after saving.
     val confirmationSnapshots = mutableMapOf<Pair<Long, String>, Pair<DayAgentFacts, ParsedAgentActions>>()
 
-    val providerName: String get() = agentAiSettings.profile.displayName
     val attachmentUploadEnabled: Boolean get() = AiProviderPresets.supportsImageInput(agentAiSettings.profile)
 
     fun updateAiSettings(next: AiImportSettings) {
@@ -82,7 +81,7 @@ internal class DayAgentConversationController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
-                attachmentError = error.message ?: "图片读取失败"
+                attachmentError = error.message ?: context.getString(R.string.assistant_image_read_failed)
             } finally {
                 attachmentProcessing = false
             }
@@ -101,9 +100,9 @@ internal class DayAgentConversationController(
             editingInputId = null
         } else if (editingInputId != null) {
             editingInputId = null
-            attachmentError = "这条消息已开始处理，可将修改作为新补充发送"
+            attachmentError = context.getString(R.string.assistant_queued_already_started)
         } else {
-            attachmentError = "当前无法加入候选，最多保留 16 条；输入内容已保留"
+            attachmentError = context.getString(R.string.assistant_queued_limit_reached)
         }
     }
 
@@ -119,7 +118,7 @@ internal class DayAgentConversationController(
         val question = questionOverride?.trim().orEmpty().ifBlank { inputState.value.trim() }
         if (question.isBlank() && imageAttachments.isEmpty()) return
         if (question.length > 6_000) {
-            attachmentError = "消息最多 6000 字符，请缩短后发送；原文已保留"
+            attachmentError = context.getString(R.string.assistant_message_too_long)
             return
         }
         if (editingInputId != null || sending) {
@@ -136,7 +135,11 @@ internal class DayAgentConversationController(
         if (started && homePresentation) {
             homeResponseStartId = messages.lastOrNull()?.id ?: 0L
             homeSubmittedText = question.ifBlank {
-                if (imageAttachments.size <= 1) "[图片]" else "[${imageAttachments.size} 张图片]"
+                if (imageAttachments.size <= 1) {
+                    context.getString(R.string.assistant_single_image_tag)
+                } else {
+                    context.getString(R.string.assistant_multi_image_tag, imageAttachments.size)
+                }
             }
             homeResponseVisible = true
             hideKeyboard()
@@ -195,7 +198,6 @@ internal class DayAgentConversationController(
                 homeSubmittedText = ""
                 homeResponseVisible = false
             }
-            withFrameNanos { }
             onFocusInput()
         }
     }

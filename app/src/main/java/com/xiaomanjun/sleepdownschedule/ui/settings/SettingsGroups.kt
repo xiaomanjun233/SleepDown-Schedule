@@ -95,6 +95,7 @@ internal fun SettingsGroup(
             backdrop = backdrop,
             modifier = modifier,
             shape = shape,
+            darkOverride = darkTheme,
             surfaceColor = if (darkTheme) ComposeColor(0xFF1C1C1E).copy(alpha = 0.78f) else ComposeColor.White.copy(alpha = 0.94f)
         ) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -9,14 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -29,23 +25,19 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.chrome.HomeIconButton
-import com.xiaomanjun.sleepdownschedule.ui.chrome.TopBackButton
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailTopOverlayHeight
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.home.boundlessHomeTopGradientHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeDateTitle
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.settings.title
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
@@ -74,12 +66,9 @@ internal fun rootTopBarLayoutHeight(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun AppTopBar(
-    screen: Screen,
     state: AppState,
-    settingsPage: SettingsPage,
     backdrop: Backdrop?,
     homeMode: HomeMode,
-    onHomeModeChange: (HomeMode) -> Unit,
     homeDisplayDate: LocalDate,
     homeDisplayWeek: Int,
     beforeScheduleTerm: Boolean,
@@ -92,129 +81,90 @@ internal fun AppTopBar(
     onPersonalizeButtonPositioned: (androidx.compose.ui.geometry.Rect) -> Unit,
     onToggleAddMenu: (Float) -> Unit,
     onTogglePersonalize: (Float) -> Unit,
-    onBackHome: () -> Unit,
     addButtonReturnLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null,
     homeOverlayReturning: Boolean = false
 ) {
+    val strings = LocalContext.current.resources
     val adaptiveTopBarColor = LocalAdaptiveGlass.current.contentColor
     val topBarMetrics = rememberHomeAdaptiveMetrics()
     val landscape = topBarMetrics.isTabletLandscape
     val homeTextColor = adaptiveTopBarColor
-    if (screen is Screen.Home) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .height(66.dp)
+            .graphicsLayer { clip = false }
+    ) {
+        // Keep Material's bar shell, but render both the title and animated liquid controls as
+        // siblings so neither is clipped by TopAppBar's internal single-line title layout.
+        TopAppBar(
+            modifier = Modifier.fillMaxSize(),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = ComposeColor.Transparent,
+                scrolledContainerColor = ComposeColor.Transparent,
+                titleContentColor = homeTextColor,
+                actionIconContentColor = homeTextColor,
+                navigationIconContentColor = homeTextColor
+            ),
+            title = {}
+        )
         Box(
             modifier = Modifier
+                .align(Alignment.CenterStart)
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                .height(66.dp)
-                .graphicsLayer { clip = false }
+                .fillMaxHeight()
+                .padding(start = if (landscape) topBarMetrics.tabletContentMargin else 16.dp,
+                    end = if (landscape) 64.dp else 120.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
-            // Keep Material's bar shell, but render both the title and animated liquid controls as
-            // siblings so neither is clipped by TopAppBar's internal single-line title layout.
-            TopAppBar(
-                modifier = Modifier.fillMaxSize(),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ComposeColor.Transparent,
-                    scrolledContainerColor = ComposeColor.Transparent,
-                    titleContentColor = homeTextColor,
-                    actionIconContentColor = homeTextColor,
-                    navigationIconContentColor = homeTextColor
-                ),
-                title = {}
+            val weekStart = if (homeMode == HomeMode.Week && homeDisplayWeek != homeReturnTargetWeek) {
+                com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate(state.config, homeDisplayWeek)
+            } else null
+            HomeDateTitle(
+                state = state,
+                mode = homeMode,
+                displayDate = if (homeMode == HomeMode.Day) homeDisplayDate else weekStart ?: LocalDate.now(),
+                displayWeek = if (homeMode == HomeMode.Day) effectiveCurrentWeek(state.config, homeDisplayDate) else homeDisplayWeek,
+                dateRangeEnd = weekStart?.plusDays(6),
+                beforeScheduleTerm = beforeScheduleTerm,
+                afterScheduleTerm = afterScheduleTerm,
+                onReturnToday = onReturnToday
             )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(start = if (landscape) topBarMetrics.tabletContentMargin else 16.dp,
-                        end = if (landscape) 64.dp else 120.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                val weekStart = if (homeMode == HomeMode.Week && homeDisplayWeek != homeReturnTargetWeek) {
-                    com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate(state.config, homeDisplayWeek)
-                } else null
-                HomeDateTitle(
-                    state = state,
-                    mode = homeMode,
-                    displayDate = if (homeMode == HomeMode.Day) homeDisplayDate else weekStart ?: LocalDate.now(),
-                    displayWeek = if (homeMode == HomeMode.Day) effectiveCurrentWeek(state.config, homeDisplayDate) else homeDisplayWeek,
-                    dateRangeEnd = weekStart?.plusDays(6),
-                    beforeScheduleTerm = beforeScheduleTerm,
-                    afterScheduleTerm = afterScheduleTerm,
-                    onReturnToday = onReturnToday
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    // Match Material TopAppBar's 4dp action inset plus the existing row inset.
-                    .padding(top = 2.dp, end = if (topBarMetrics.isLargeScreen)
-                        (topBarMetrics.tabletContentMargin - 7.dp).coerceAtLeast(0.dp) else 8.dp)
-                    .excludeParentPullGesture()
-                    .graphicsLayer { clip = false },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HomeIconButton(
-                    backdrop = backdrop,
-                    config = state.config,
-                    iconRes = R.drawable.ic_edit,
-                    contentDescription = "benchmark_personalize_button",
-                    selected = false,
-                    visible = !personalizeButtonHidden,
-                    enabled = homeOverlayReturning || !personalizeButtonHidden,
-                    onClick = onTogglePersonalize,
-                    onButtonPositioned = onPersonalizeButtonPositioned
-                )
-                if (!landscape) HomeIconButton(
-                    backdrop = backdrop,
-                    config = state.config,
-                    iconRes = R.drawable.ic_more_horizontal,
-                    contentDescription = "更多菜单",
-                    selected = false,
-                    visible = !addButtonHidden,
-                    enabled = homeOverlayReturning || !addButtonHidden,
-                    onClick = onToggleAddMenu,
-                    onButtonPositioned = onAddButtonPositioned,
-                    returnLayer = addButtonReturnLayer
-                )
-            }
         }
-        return
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                // Match Material TopAppBar's 4dp action inset plus the existing row inset.
+                .padding(top = 2.dp, end = if (topBarMetrics.isLargeScreen)
+                    (topBarMetrics.tabletContentMargin - 7.dp).coerceAtLeast(0.dp) else 8.dp)
+                .excludeParentPullGesture()
+                .graphicsLayer { clip = false },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeIconButton(
+                backdrop = backdrop,
+                config = state.config,
+                iconRes = R.drawable.ic_edit,
+                contentDescription = strings.getString(R.string.home_customize),
+                selected = false,
+                visible = !personalizeButtonHidden,
+                enabled = homeOverlayReturning || !personalizeButtonHidden,
+                onClick = onTogglePersonalize,
+                onButtonPositioned = onPersonalizeButtonPositioned
+            )
+            if (!landscape) HomeIconButton(
+                backdrop = backdrop,
+                config = state.config,
+                iconRes = R.drawable.ic_more_horizontal,
+                contentDescription = strings.getString(R.string.home_more),
+                selected = false,
+                visible = !addButtonHidden,
+                enabled = homeOverlayReturning || !addButtonHidden,
+                onClick = onToggleAddMenu,
+                onButtonPositioned = onAddButtonPositioned,
+                returnLayer = addButtonReturnLayer
+            )
+        }
     }
-    TopAppBar(
-        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(66.dp),
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = ComposeColor.Transparent,
-            scrolledContainerColor = ComposeColor.Transparent,
-            titleContentColor = if (screen is Screen.Home) homeTextColor else MaterialTheme.colorScheme.onBackground,
-            actionIconContentColor = if (screen is Screen.Home) homeTextColor else MaterialTheme.colorScheme.onBackground,
-            navigationIconContentColor = if (screen is Screen.Home) homeTextColor else MaterialTheme.colorScheme.onBackground
-        ),
-        title = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    settingsPage.title(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 28.sp
-                )
-            }
-        },
-        navigationIcon = {
-            if (screen is Screen.Config && settingsPage != SettingsPage.Root) {
-                TopBackButton(
-                    backdrop = backdrop,
-                    config = state.config,
-                    onClick = onBackHome,
-                    modifier = Modifier.padding(start = 16.dp).size(42.dp)
-                )
-            }
-        },
-        actions = {}
-    )
 }

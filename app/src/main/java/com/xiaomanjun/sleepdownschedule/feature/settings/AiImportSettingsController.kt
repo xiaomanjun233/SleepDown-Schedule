@@ -28,6 +28,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.provider.testAiProviderConnec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import com.xiaomanjun.sleepdownschedule.R
 
 /**
  * Owns AI provider switching, draft persistence, exit commit, model-catalog refresh,
@@ -37,7 +38,8 @@ import kotlinx.coroutines.launch
 @Stable
 internal class AiImportSettingsController(
     private val context: Context,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val testConnectionRunner: suspend (AiImportSettings) -> Result<String> = ::testAiProviderConnection,
 ) {
     var draft by mutableStateOf(AiProviderDraft(AiImportSettingsStore.load(context)))
         private set
@@ -76,16 +78,37 @@ internal class AiImportSettingsController(
             savedPresets = savedPresets,
             selectedProviderId = draft.selectedProviderId,
             selectedPreset = selectedPreset,
-            customDisplayName = effectiveCustomProviderName
+            customDisplayName = effectiveCustomProviderName,
+            unnamedFallback = context.getString(R.string.settings_detail_unnamed_custom_provider),
         )
 
-    private fun connectionTestFingerprint(targetDraft: AiProviderDraft): AiConnectionTestFingerprint =
+    private fun connectionTestFingerprint(
+        targetDraft: AiProviderDraft,
+        profile: AiProviderProfile
+    ): AiConnectionTestFingerprint =
         AiConnectionTestFingerprint(
             providerId = targetDraft.selectedProviderId,
             baseUrl = normalizeAiBaseUrlForProvider(targetDraft.selectedProviderId, targetDraft.baseUrl),
             model = targetDraft.model.trim(),
             apiKey = targetDraft.effectiveKey,
+            endpointStyle = profile.endpointStyle,
+            reasoningEffort = profile.reasoningEffort,
         )
+
+    fun connectionTestUiState(
+        profile: AiProviderProfile = buildCurrentProfile()
+    ): AiConnectionTestUiState {
+        val targetDraft = draft
+        val currentFingerprint = connectionTestFingerprint(targetDraft, profile)
+        val testing = targetDraft.activeTestToken != null &&
+            targetDraft.activeTestFingerprint == currentFingerprint
+        val subtitle = when {
+            testing -> context.getString(R.string.settings_detail_testing_connection)
+            targetDraft.testResultFingerprint == currentFingerprint -> targetDraft.testResult
+            else -> null
+        }
+        return AiConnectionTestUiState(testing = testing, subtitle = subtitle)
+    }
 
     fun cachedOfficialCatalog(): List<AiModelOption> =
         AiProviderModelCatalog.cached(context, selectedPreset.copy(baseUrl = draft.baseUrl))
@@ -154,6 +177,7 @@ internal class AiImportSettingsController(
         )
 
     private fun applyProvider(settings: AiImportSettings, newCustomProvider: Boolean = false) {
+        connectionTestToken++
         draft = AiProviderDraft(settings, newCustomProvider)
     }
 
@@ -188,7 +212,7 @@ internal class AiImportSettingsController(
         saveOutgoingDraft()
         applyProvider(AiImportSettings(AiImportSettingsStore.createCustomProvider(), ""), newCustomProvider = true)
         providerListRevision++
-        message = "填写接口名称或连接信息后才会加入列表"
+        message = context.getString(R.string.settings_detail_fill_provider)
     }
 
     fun persistForExit() {
@@ -248,7 +272,7 @@ internal class AiImportSettingsController(
         if (AiProviderModelCatalog.endpoint(requestProfile) == null) return
         val requestSettings = AiImportSettings(requestProfile, targetDraft.effectiveKey)
         if (requestSettings.apiKey.isBlank()) {
-            targetDraft.modelCatalogMessage = "填写 API Key 后可从官方刷新模型"
+            targetDraft.modelCatalogMessage = context.getString(R.string.settings_detail_api_key_required)
             return
         }
         val configuredModelIds = modelProfile.availableModels
@@ -269,12 +293,12 @@ internal class AiImportSettingsController(
                     catalog.firstOrNull { it.model == targetDraft.model.trim() }?.let {
                         targetDraft.supportsVision = it.supportsImageInput
                     }
-                    targetDraft.modelCatalogMessage = "已从官方获取 ${catalog.size} 个模型"
+                    targetDraft.modelCatalogMessage = context.getString(R.string.settings_detail_models_loaded, catalog.size)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                targetDraft.modelCatalogMessage = error.message ?: "模型列表刷新失败，已保留原列表"
+                targetDraft.modelCatalogMessage = error.message ?: context.getString(R.string.settings_detail_models_refresh_failed)
             } finally {
                 targetDraft.refreshingModels = false
             }
@@ -299,37 +323,59 @@ internal class AiImportSettingsController(
         }
     }
 
-    fun testConnection(profile: AiProviderProfile) {
+    fun testConnection() {
         val targetDraft = draft
+        val currentProfile = buildCurrentProfile()
         val nextKey = targetDraft.effectiveKey
+        val requestFingerprint = connectionTestFingerprint(targetDraft, currentProfile)
+        if (targetDraft.activeTestToken != null && targetDraft.activeTestFingerprint == requestFingerprint) {
+            return
+        }
         val requestToken = ++connectionTestToken
-        val requestFingerprint = connectionTestFingerprint(targetDraft)
-        targetDraft.testing = true
-        targetDraft.testResult = "正在测试连接…"
+        targetDraft.activeTestToken = requestToken
+        targetDraft.activeTestFingerprint = requestFingerprint
+        targetDraft.testResult = null
+        targetDraft.testResultFingerprint = null
         scope.launch {
             try {
-                val result = testAiProviderConnection(AiImportSettings(profile, nextKey))
+                val result = testConnectionRunner(AiImportSettings(currentProfile, nextKey))
                 if (draft === targetDraft &&
                     connectionTestToken == requestToken &&
-                    connectionTestFingerprint(targetDraft) == requestFingerprint
+                    connectionTestFingerprint(targetDraft, buildCurrentProfile()) == requestFingerprint
                 ) {
-                    result
-                        .onSuccess { targetDraft.testResult = it }
-                        .onFailure { targetDraft.testResult = it.message ?: "连接测试失败" }
+                    targetDraft.testResult = result.fold(
+                        onSuccess = { it },
+                        onFailure = { it.message ?: context.getString(R.string.settings_detail_connection_failed) }
+                    )
+                    targetDraft.testResultFingerprint = requestFingerprint
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                if (draft === targetDraft &&
+                    connectionTestToken == requestToken &&
+                    connectionTestFingerprint(targetDraft, buildCurrentProfile()) == requestFingerprint
+                ) {
+                    targetDraft.testResult = error.message ?: context.getString(R.string.settings_detail_connection_failed)
+                    targetDraft.testResultFingerprint = requestFingerprint
                 }
             } finally {
-                if (connectionTestToken == requestToken) {
-                    targetDraft.testing = false
+                if (targetDraft.activeTestToken == requestToken) {
+                    targetDraft.activeTestToken = null
+                    targetDraft.activeTestFingerprint = null
                 }
             }
         }
     }
 
-    fun clearApiKey(profile: AiProviderProfile) {
+    fun clearApiKey() {
+        val currentProfile = buildCurrentProfile()
         AiImportSettingsStore.clearApiKey(context, draft.selectedProviderId)
-        draft.saved = AiImportSettings(profile, "")
+        draft.saved = AiImportSettings(currentProfile, "")
         draft.apiKeyInput = ""
-        message = "API Key 已清除"
+        draft.testResult = null
+        draft.testResultFingerprint = null
+        message = context.getString(R.string.settings_detail_api_key_cleared)
     }
 
     fun confirmDeleteCustomProvider() {
@@ -338,14 +384,14 @@ internal class AiImportSettingsController(
         providerListRevision++
         showDeleteProviderConfirm = false
         reload()
-        message = "已删除 $deletedName"
+        message = context.getString(R.string.settings_detail_deleted_interface, deletedName)
     }
 
     fun setAutoUploadEduAdapterRequested(enabled: Boolean) {
         if (enabled) {
             AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
             autoUploadEduAdapter = true
-            message = "已开启「自动共享学校导课适配」"
+            message = context.getString(R.string.settings_detail_adapter_enabled)
         } else {
             showDisableAutoUploadDialog = true
         }
@@ -358,7 +404,7 @@ internal class AiImportSettingsController(
         if (AiProviderPresets.isManagedFreeId(draft.selectedProviderId)) {
             reload()
         }
-        message = "已关闭自动共享学校导课适配，当前无法使用每日免费 AI"
+        message = context.getString(R.string.settings_detail_adapter_disabled)
     }
 
     fun confirmEnableFreeAiWithAutoUpload() {
@@ -368,7 +414,7 @@ internal class AiImportSettingsController(
         selectProvider(AiProviderPresets.dailyFree.id)
         AiImportSettingsStore.enableManagedFreeAi(context)
         reload()
-        message = "已开启自动共享学校导课适配并切换为每日免费 AI"
+        message = context.getString(R.string.settings_detail_adapter_enabled_free_ai)
     }
 
     fun onChatGptReasoningChanged(profile: AiProviderProfile, selected: AiReasoningEffort) {
@@ -415,7 +461,7 @@ internal class AiImportSettingsController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                message = "退出未完成，请重试。"
+                message = context.getString(R.string.settings_detail_sign_out_failed)
             } finally {
                 chatGptSigningOut = false
             }
@@ -428,6 +474,13 @@ internal data class AiConnectionTestFingerprint(
     val baseUrl: String,
     val model: String,
     val apiKey: String,
+    val endpointStyle: AiEndpointStyle,
+    val reasoningEffort: AiReasoningEffort,
+)
+
+internal data class AiConnectionTestUiState(
+    val testing: Boolean = false,
+    val subtitle: String? = null,
 )
 
 internal fun applyCustomProviderNamePreview(
@@ -435,9 +488,10 @@ internal fun applyCustomProviderNamePreview(
     selectedProviderId: String,
     selectedPreset: AiProviderProfile,
     customDisplayName: String,
+    unnamedFallback: String = "未命名自定义接口",
 ): List<AiProviderProfile> {
     if (!AiProviderPresets.isCustomId(selectedProviderId)) return savedPresets
-    val resolvedName = customDisplayName.trim().ifBlank { "未命名自定义接口" }
+    val resolvedName = customDisplayName.trim().ifBlank { unnamedFallback }
     val updatedPresets = savedPresets.map { preset ->
         if (preset.id == selectedProviderId) preset.copy(displayName = resolvedName) else preset
     }

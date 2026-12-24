@@ -2,12 +2,18 @@ package com.xiaomanjun.sleepdownschedule.feature.home
 
 import android.graphics.Bitmap
 import android.net.Uri
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 
 sealed interface HomeDialog {
-    data class ConfirmImport(val draft: ImportDraft, val returnToImport: Boolean = false,
-        val errorMessage: String? = null) : HomeDialog
+    data class ConfirmImport(
+        val draft: ImportDraft,
+        val errorMessage: String? = null,
+        val sourceProgress: AiEduImportProgress? = null,
+        val expectedScheduleId: Int? = null,
+        val willAutoUploadScript: Boolean = false,
+    ) : HomeDialog
     data class EditWallpaper(val uri: Uri, val entrySnapshot: Bitmap?) : HomeDialog
     data class ApplyCourseEdit(
         val original: CourseEntity,

@@ -226,51 +226,6 @@ fun conflictWeeksForSingleWeekEdit(
         edited.copy(weeks = listOf(targetWeek)), courses, periodDefinitions)
 }
 
-fun nearestAvailableCourseMove(
-    course: CourseEntity,
-    week: Int,
-    courses: List<CourseEntity>,
-    periodIndexes: List<Int>,
-    weekdayCount: Int
-): CourseEntity? {
-    if (periodIndexes.isEmpty() || weekdayCount <= 0) return null
-    val sourcePositions = course.periods
-        .mapNotNull { periodIndexes.indexOf(it).takeIf { position -> position >= 0 } }
-        .distinct()
-        .sorted()
-    if (sourcePositions.isEmpty()) return null
-    val sourceStart = sourcePositions.first()
-    val offsets = sourcePositions.map { it - sourceStart }
-    val occupiedByDay = courses
-        .asSequence()
-        .filter {
-            it.id != course.id &&
-                week in it.weeks &&
-                parityMatches(it.weekParity, week)
-        }
-        .groupBy({ it.weekday }, { it.periods })
-        .mapValues { (_, values) -> values.flatten().toHashSet() }
-    return (1..weekdayCount)
-        .flatMap { weekday ->
-            periodIndexes.indices.mapNotNull { startPosition ->
-                val candidatePositions = offsets.map { startPosition + it }
-                if (candidatePositions.any { it !in periodIndexes.indices }) return@mapNotNull null
-                val candidatePeriods = candidatePositions.map(periodIndexes::get)
-                if (candidatePeriods.any { it in occupiedByDay[weekday].orEmpty() }) return@mapNotNull null
-                val dayDistance = kotlin.math.abs(weekday - course.weekday)
-                val periodDistance = kotlin.math.abs(startPosition - sourceStart)
-                Triple(dayDistance * periodIndexes.size * 2 + periodDistance, weekday, candidatePeriods)
-            }
-        }
-        .minWithOrNull(
-            compareBy<Triple<Int, Int, List<Int>>> { it.first }
-                .thenBy { kotlin.math.abs(it.second - course.weekday) }
-                .thenBy { it.second }
-                .thenBy { periodIndexes.indexOf(it.third.first()) }
-        )
-        ?.let { (_, weekday, periods) -> course.copy(weekday = weekday, periods = periods) }
-}
-
 private fun CourseEntity.toWeekSegment(
     start: Int,
     end: Int,
