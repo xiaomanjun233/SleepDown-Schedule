@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/EduDevToolsScripts.kt'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/web/EduDevToolsScripts.kt'), 'utf8');
 const runner = source.match(/internal val EduProbeRunnerScript = """\r?\n([\s\S]*?)\r?\n"""\.trimIndent\(\)/)[1];
 const tick = () => new Promise(resolve => setTimeout(resolve, 2));
 async function settled(page, key) {

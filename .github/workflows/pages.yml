@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "sleepdown-site/**"
+      - "scripts/check_repository.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -26,7 +27,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify and stage public files
+        run: python3 scripts/check_repository.py --pages-output "$RUNNER_TEMP/site"
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -36,7 +42,7 @@ jobs:
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
-          path: sleepdown-site
+          path: ${{ runner.temp }}/site
 
       - name: Deploy to GitHub Pages
         id: deployment

@@ -3,18 +3,20 @@ name: Pull request checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
+  group: pr-checks-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   scope:
     name: PR scope
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name == 'push' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -28,15 +30,25 @@ jobs:
         run: python3 .github/scripts/pr_scope.py
       - name: Check source dependency boundaries
         run: python3 scripts/check_architecture.py
-      - name: Verify architecture checker
-        run: python3 -m unittest discover -s scripts/tests -p 'test_architecture.py'
+      - name: Check bilingual string resources
+        run: python3 scripts/check_localization.py
+      - name: Check documentation and website files
+        run: python3 scripts/check_repository.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Test repository checks
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Test the embedded portal scripts on synthetic pages
+        run: node --test scripts/tests/*.cjs
 
   android:
-    name: Android compile
+    name: Android compile and tests
     needs: scope
     if: needs.scope.outputs.android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -49,147 +61,21 @@ jobs:
         with:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: 'false'
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-37.0'
-      - name: Compile without release signing
-        run: bash ./gradlew compileGithubReleaseKotlin -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
-      - name: Compile instrumentation tests and run focused unit tests
-        run: >-
-          bash ./gradlew :agent-runtime:test :schedule-domain:test :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
-          --tests 'com.xiaomanjun.sleepdownschedule.core.web.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.identity.AppIdentityTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.course.management.RetainedCoursePaneTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitStateTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsNavigationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdaterTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.CourseCardColorAssignmentTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.performance.WallpaperCachePolicyTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.performance.AnimationFrameSummaryAggregatorTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialProviderTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.agent.AgentExecutionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanSequenceTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.model.VisualEffectModeTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.VisualMaterialsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsCapabilityTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferencesTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.glow.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomeAdaptiveMetricsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomeScheduleVisualTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffStateTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.PersonalizationLiveStateTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.HomeTextContrastTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.ui.text.CourseTextContrastTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.glass.MaterialRenderingTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.glass.SharedCourseMotionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.DetailMorphBlurTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.glass.GlassFrameworkTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomePersonalizationGeometryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeMorphPreloadTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomeMotionPerformancePolicyTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.Transition*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.transition.SharedViewKit*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.remoteconfig.RemoteConfigModelsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.week.WeekPresentationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.week.WeekTimeSlotGridTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodAlignmentTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTimesTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.course.CourseConflictResolutionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.widget.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredMorphGeometryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemesTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustmentsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.SundayWeekStartTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapperTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ImportDraftCompatibilityTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.ArchitectureReviewRegressionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.RuntimeOverheadRegressionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.SettingsSaveCoordinatorsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSessionMachineTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.model.ScheduleStateSlicesTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CourseQuietHoursTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemeLibraryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTopologyMappingTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineEditingTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineChangesTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.DatabaseMigrationCoverageTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.ImportAndOccurrenceRepositoryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.CoursePeriodAlignmentRepositoryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.AutoRefreshReviewRepositoryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshReviewTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.web.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshLoginRoutesTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CourseTimeResolverTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.domain.course.CourseFragmentMergeTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentImageAndRecallTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantPullTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPagerTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.DayCourseStatusTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.DaySecondaryPreviewTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.DayCourseGroupingTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.week.WeekDragPagingTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.WeekEditMotionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.LiveDockImportSourceViewTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.ai.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupDocumentExportTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.PeriodSchemeEditorSaveTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleImportCustomCourseTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.WakeUpImportSessionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangImportSessionCustomTimeTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeLifecycleTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodecTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportTimeNormalizationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJsonTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportCheckpoint*'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryImagesTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportStreamActivityTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportActivityReportsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportNotificationIsolationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportRunsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportWorkflowTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiLiveReasoningTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportConversationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSessionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiInteractiveImportTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiEduWorkspaceEntryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiMaterialLoopTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiManagedProtocolRegressionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentImport*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.draftrevision.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolProtocolTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskLoopTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.core.ai.*Test'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentDecisionLoopTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentPlanSafetyTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTraceTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportConversationPreviewUiTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.ChatGptLocalToolsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentSettingPlanExecutorTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleActionsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.ImportedWeekNormalizationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.CloudShortCodeTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.data.repository.AutoRefreshTimingPreservationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.SharedPeriodSchemeRepositoryTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.SharedPeriodSchemeMigrationTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupCodecTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupExportImportPlanTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupRoomRestoreTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreCoordinatorTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreServiceConcurrencyTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavClientTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupSettingsCompletenessTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.SharedPeriodSchemeBackupTest'
-          -Psleepdown.useMavenMirrors=false
-          --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
-      - name: Package unsigned debug build
-        run: bash ./gradlew assembleGithubDebug -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2
+      - name: Install Android SDK platforms
+        run: sdkmanager 'platforms;android-36' 'platforms;android-37.0' 'platforms;android-37.2'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Compile, run JVM suites and build debug APK
+        run: bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false --continue --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
+      - name: Summarize JVM suites
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_summary.py >> "$GITHUB_STEP_SUMMARY"
 
   result:
     name: PR checks
-    if: ${{ always() && !github.event.pull_request.draft }}
+    if: ${{ always() && (github.event_name == 'push' || !github.event.pull_request.draft) }}
     needs: [scope, android]
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -197,7 +83,11 @@ jobs:
       - name: Check results
         env:
           SCOPE_RESULT: ${{ needs.scope.result }}
+          ANDROID_NEEDED: ${{ needs.scope.outputs.android }}
           ANDROID_RESULT: ${{ needs.android.result }}
         run: |
           test "$SCOPE_RESULT" = success
-          test "$ANDROID_RESULT" = success || test "$ANDROID_RESULT" = skipped
+          case "$ANDROID_NEEDED:$ANDROID_RESULT" in
+            true:success|false:skipped) exit 0 ;;
+            *) echo "Missing scope or unexpected Android result" >&2; exit 1 ;;
+          esac

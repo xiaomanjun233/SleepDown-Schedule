@@ -35,7 +35,7 @@ dependencyResolutionManagement {
                     isAllowInsecureProtocol = true
                 }
             }
-            filter { includeGroup("gsai.sdk") }
+            filter { includeVersion("gsai.sdk", "sharedview-kit", "1.0.0.4") }
         }
         providers.gradleProperty("sleepdown.localMavenPath").orNull
             ?.let(::file)
