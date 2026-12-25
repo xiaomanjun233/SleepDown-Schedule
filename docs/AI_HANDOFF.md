@@ -1,5 +1,25 @@
 # 当前工作交接
 
+## 2026-12-25 校园生活 HD 浮层覆盖侧栏/顶栏 + 二级内页中部居中布局 + Popup 对齐最新 COUI-Kit 标准尺寸
+
+- **分支**：`codex/campus-hd-and-popup-sizes`（基于 `main` `e565feb5`，未提交、未推送）。
+- **本轮改动**：
+  1. **校园生活 HD 浮层覆盖侧栏与顶栏**：
+     - [HomeSceneLayers.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/page/HomeSceneLayers.kt)、[ScheduleAppUi.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ScheduleAppUi.kt)、[HomeModalOrchestrator.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/HomeModalOrchestrator.kt)：将 `HomeSidebarHost` 迁入 `HomeSceneLayers` 的 `sidebar` 插槽（位于 `HomeBackgroundZoomLayer` 之外、`campusPanelFilter` 与 `scene.campusPanel` 之内），大屏下拉校园生活时通过独立未变形 `sourceSnapshot` 一次性录制完整「首页 + 展开侧栏 / 折叠顶栏」画面并生成双级镜像模糊金字塔，同时在校园生活展开期禁用侧栏导航。保留 `HomeScheduleManager` / `CourseEditor` / `Personalize` 既有层级且无 Backdrop 递归。
+  2. **校园生活 HD 二级内页左右各剔除约 1/4、居中约 50% 布局**：
+     - [CampusSecondaryShell.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/campus/ui/CampusSecondaryShell.kt)、[CampusSchoolAccountPage.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/campus/ui/CampusSchoolAccountPage.kt)、[CampusUiWidgets.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/campus/ui/CampusUiWidgets.kt)、[CampusEmbeddedDayAgentPage.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/CampusEmbeddedDayAgentPage.kt)：新增 `campusSecondaryHorizontalInset` 与 `LocalCampusSecondaryHorizontalInset`（非设置嵌入的大屏下左右各留 1/4、保留 360dp 下限），修复原有 `.fillMaxWidth().widthIn(...)` 顺序失效问题；同步对齐 `TopAppBar`（含 `contentModifier`）、`topBarExtra`（分段/筛选栏）、`CampusPageScaffold`、`CampusRecordsScaffold`、`CampusSchoolAccountPage`（账号页/选校页/安装页 + `AlphabetFastScroller`）、`CampusFloatingSearchBar` 与 `CampusEmbeddedDayAgentPage` 顶栏；设置页内嵌双栏分支保持原行为。
+  3. **Popup 尺寸对齐最新 COUI-Kit（`v17.0.3-alpha2`）标准尺寸**：
+     - [CouiMenuSubMenu.kt](file:///d:/Android%20studio/CourseSchedule/third_party/coui-kit/src/main/java/com/itos/coui/menu/CouiMenuSubMenu.kt)、[SleepDownPopups.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/settings/SleepDownPopups.kt)、[CouiMorphPopup.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/settings/CouiMorphPopup.kt)、[GlowMenus.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/core/ui/designsystem/GlowMenus.kt)、[AgentAttachmentPopup.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentAttachmentPopup.kt)、[EduBrowserDock.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/EduBrowserDock.kt)、[SoftwareUpdateSettingsScreen.kt](file:///d:/Android%20studio/CourseSchedule/app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/about/SoftwareUpdateSettingsScreen.kt)：移除固定/过期硬编码宽度（`196dp` / `168dp` / `184dp` / `194dp` / `164dp`），按最新 COUI-Kit 规则自动区分单级普通菜单 `160–256dp`（按全部选项最大固有宽度自适应）与含子菜单主/子面板 `196–256dp`（子面板跟随主面板实测宽度，回退同步改用 `CouiMenuMinWidthWithSubMenu`）。
+  4. **单测更新**：[CampusControlCenterTest.kt](file:///d:/Android%20studio/CourseSchedule/app/src/test/java/com/xiaomanjun/sleepdownschedule/feature/campus/ui/CampusControlCenterTest.kt)、[GlowSystemMenusTest.kt](file:///d:/Android%20studio/CourseSchedule/app/src/test/java/com/xiaomanjun/sleepdownschedule/glow/GlowSystemMenusTest.kt)。
+- **验证与安装**：
+  - 静态检查：`py -3 -B scripts/check_architecture.py`（955 文件，0 禁止依赖，0 循环边）、`py -3 -B scripts/check_localization.py`（2678 条资源）通过。
+  - 定向单测：`:app:testGithubDebugUnitTest` 全部通过（`CampusControlCenterTest`、`GlowSystemMenusTest`、`AboutSettingsUiTest`、`AiRuntimePickerAnimationTest`、`PopupUnderlayTest`、`HomeSidebarLayoutTest`）。
+  - 正式签名打包：`:app:assembleGithubRelease`（含 R8、资源压缩、`lintVitalGithubRelease`、签名）通过，`app/build/outputs/apk/github/release/app-github-release.apk`，`10,200,279` 字节，时间 `2026-12-25 21:51:48`，SHA-256 `6B7386D2F0B6DE443AB2F310DA4B799E93617E7E1B4BBDBD5BCDECC2FE5B755B`。
+  - ADB 安装与 HD 实机预览：检查本机 ADB 端口 `5038`（`Invoke-Adb.ps1`，无设备）与 `5037`（在线 `emulator-5580`），经 SDK `D:\Android studio\AndroidSDK\platform-tools\adb.exe` 端口 `5037` 覆盖安装至 `emulator-5580`（`sdk_gphone64_x86_64`，Android 16 / API 36，已调至平板 HD 分辨率 `2560x1600` @ `320dpi` = `1280x800dp` 并保留该分辨率供预览）→ `Success`。实机目检与控件测量确认：
+    - 展开左侧栏与折叠顶部标签栏均被校园生活模糊/压暗层完整覆盖，不再透出清晰白条或与标题重叠。
+    - 成绩查询、考试安排、学校账号、选校目录（含顶栏分段/Chip 与底部搜索栏）及 AI 助理均严格位于中部 50%（左右各留 `320dp`，即 1/4）。
+    - AI 助理 `+` 附件单级 Popup 实测宽度 `160dp`、模型级联子菜单 Popup 实测宽度 `196dp`，符合最新 COUI-Kit 标准。
+
 ## 2026-12-25 正式发布 SleepDown 课程表 v2.1.0（versionCode 44）至 GitHub / Gitee + 合并 `codex/campus-life` 至 `main` + 清理云端 Issues / PRs
 
 - **分支与标签**：

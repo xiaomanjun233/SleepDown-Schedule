@@ -739,7 +739,7 @@ internal fun CampusSchoolAccountPage(
                                 backdrop = extraBackdrop,
                                 couiBackdropOverride = extraCouiBackdrop,
                                 modifier = Modifier
-                                    .widthIn(max = CampusControlTokens.MaxContentWidth)
+                                    .then(if (embeddedInSettings) Modifier.widthIn(max = CampusControlTokens.MaxContentWidth) else Modifier)
                                     .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 6.dp),
                             )
                             if (pagerState.currentPage == 0) {
@@ -756,7 +756,7 @@ internal fun CampusSchoolAccountPage(
                                 val chipMaterialEnabled = LocalCouiMaterialEnabled.current && !AppMaterialPreferences.effectiveSuperPerformance
                                 Box(
                                     modifier = Modifier
-                                        .widthIn(max = CampusControlTokens.MaxContentWidth)
+                                        .then(if (embeddedInSettings) Modifier.widthIn(max = CampusControlTokens.MaxContentWidth) else Modifier)
                                         .fillMaxWidth()
                                         .padding(bottom = 4.dp),
                                 ) {
@@ -895,6 +895,14 @@ internal fun CampusSchoolAccountPage(
                         )
                     },
                 ) { padding, dockClearance ->
+                    val sideInset = LocalCampusSecondaryHorizontalInset.current
+                    val pageContainerModifier = if (!embeddedInSettings && sideInset > 0.dp) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier
+                            .widthIn(max = CampusControlTokens.MaxContentWidth)
+                            .fillMaxSize()
+                    }
                     val listTopPad = padding.calculateTopPadding() + 6.dp
                     val listBottomPad = padding.calculateBottomPadding() + 24.dp + dockClearance
                     HorizontalPager(
@@ -908,14 +916,17 @@ internal fun CampusSchoolAccountPage(
                         ) {
                             if (page == 0) {
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .widthIn(max = CampusControlTokens.MaxContentWidth),
+                                    modifier = pageContainerModifier,
                                 ) {
                                     SleepDownLazyColumn(
                                         state = adaptedListState,
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = listTopPad, bottom = listBottomPad),
+                                        contentPadding = PaddingValues(
+                                            start = sideInset,
+                                            end = sideInset,
+                                            top = listTopPad,
+                                            bottom = listBottomPad,
+                                        ),
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         addTopManagementItems(
@@ -1030,6 +1041,7 @@ internal fun CampusSchoolAccountPage(
                                             dark = if (embeddedInSettings) CouiTheme.isDark else true,
                                             topPadding = listTopPad,
                                             bottomPadding = listBottomPad,
+                                            modifier = Modifier.padding(horizontal = sideInset),
                                             minItemCount = 8,
                                             fastScrollDescription = stringResource(R.string.campus_fast_scroll_desc),
                                             inkOverride = if (embeddedInSettings) Color.Unspecified else CampusControlTokens.TextPrimary,
@@ -1053,14 +1065,17 @@ internal fun CampusSchoolAccountPage(
                                 // Right tab: Other schools using Edu Import's grouped list layout.
                                 val otherDialogConfig = appState?.config ?: defaultConfig()
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .widthIn(max = CampusControlTokens.MaxContentWidth),
+                                    modifier = pageContainerModifier,
                                 ) {
                                     SleepDownLazyColumn(
                                         state = otherListState,
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = listTopPad, bottom = listBottomPad),
+                                        contentPadding = PaddingValues(
+                                            start = sideInset,
+                                            end = sideInset,
+                                            top = listTopPad,
+                                            bottom = listBottomPad,
+                                        ),
                                         verticalArrangement = Arrangement.spacedBy(0.dp),
                                     ) {
                                         if (!isSearching) {
@@ -1212,6 +1227,7 @@ internal fun CampusSchoolAccountPage(
                                             dark = if (embeddedInSettings) CouiTheme.isDark else true,
                                             topPadding = listTopPad,
                                             bottomPadding = listBottomPad,
+                                            modifier = Modifier.padding(horizontal = sideInset),
                                             minItemCount = 8,
                                             fastScrollDescription = stringResource(R.string.campus_fast_scroll_desc),
                                             inkOverride = if (embeddedInSettings) Color.Unspecified else CampusControlTokens.TextPrimary,
@@ -1365,14 +1381,20 @@ private fun CampusPackSetupPage(
     ) { padding, _ ->
         val colors = CouiTheme.colorScheme
         val imeInsets = rememberCouiImeInsets()
+        val sideInset = LocalCampusSecondaryHorizontalInset.current
+        val columnModifier = if (!embeddedInSettings && sideInset > 0.dp) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier.widthIn(max = CampusControlTokens.MaxContentWidth).fillMaxWidth()
+        }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = CampusControlTokens.MaxContentWidth)
+                modifier = columnModifier
                     .windowInsetsPadding(imeInsets)
                     .pageVerticalScroll(rememberScrollState())
                     .padding(
+                        start = sideInset,
+                        end = sideInset,
                         top = padding.calculateTopPadding() + 4.dp,
                         bottom = padding.calculateBottomPadding() + 28.dp,
                     ),
@@ -1759,13 +1781,18 @@ private fun CampusAccountDashboard(
         else -> ""
     }
 
+    val sideInset = LocalCampusSecondaryHorizontalInset.current
+    val embedded = LocalCampusEmbeddedSettings.current
+    val columnModifier = if (!embedded && sideInset > 0.dp) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier.widthIn(max = CampusControlTokens.MaxContentWidth).fillMaxWidth()
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = CampusControlTokens.MaxContentWidth)
+            modifier = columnModifier
                 .pageVerticalScroll(rememberScrollState())
-                .padding(top = topPadding, bottom = bottomPadding),
+                .padding(start = sideInset, end = sideInset, top = topPadding, bottom = bottomPadding),
         ) {
             bannerText?.let { msg ->
                 CampusCouiNoticeGroup(

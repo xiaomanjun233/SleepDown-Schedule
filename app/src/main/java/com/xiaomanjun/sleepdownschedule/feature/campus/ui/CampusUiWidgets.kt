@@ -699,13 +699,18 @@ internal fun CampusFloatingSearchBar(
     val isDark = if (embedded) CouiTheme.isDark else true
     val usesGlow = LocalVisualEffects.current.usesGlowMaterials && !AppMaterialPreferences.effectiveSuperPerformance
     val isLargeScreen = rememberHomeAdaptiveMetrics().isLargeScreen
+    val sideInset = LocalCampusSecondaryHorizontalInset.current
     val imeLift = LocalCampusImeLift.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val nativeChromeBackdrop = LocalCampusChromeCouiBackdrop.current
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (usesGlow && Build.VERSION.SDK_INT >= 34 && (nativeChromeBackdrop != null || backdrop != null)) {
-            val width = if (isLargeScreen) (maxWidth * 0.5f).coerceIn(minOf(260.dp, maxWidth), maxWidth) else maxWidth
+            val width = when {
+                !embedded && sideInset > 0.dp -> (maxWidth - sideInset * 2).coerceIn(minOf(260.dp, maxWidth), maxWidth)
+                isLargeScreen -> (maxWidth * 0.5f).coerceIn(minOf(260.dp, maxWidth), maxWidth)
+                else -> maxWidth
+            }
             val state = rememberCouiSearchBarState(expanded)
             val source = nativeChromeBackdrop ?: rememberCouiGlassBackdrop(backdrop!!)
             val lightUnderlay = LocalCampusLightUnderlay.current
@@ -735,8 +740,11 @@ internal fun CampusFloatingSearchBar(
                 onAction = { if (value.isBlank()) expanded = false },
             )
         } else {
-            val dockWidth = if (isLargeScreen) (maxWidth * 0.5f).coerceAtLeast(260.dp)
-            else (maxWidth - 32.dp).coerceAtLeast(120.dp)
+            val dockWidth = when {
+                !embedded && sideInset > 0.dp -> (maxWidth - sideInset * 2 - 32.dp).coerceAtLeast(260.dp)
+                isLargeScreen -> (maxWidth * 0.5f).coerceAtLeast(260.dp)
+                else -> (maxWidth - 32.dp).coerceAtLeast(120.dp)
+            }
             LiquidSearchBar(
                 query = value,
                 onQueryChange = onValueChange,

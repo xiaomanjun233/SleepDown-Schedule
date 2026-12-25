@@ -319,7 +319,12 @@ internal fun CampusEmbeddedDayAgentPage(
                     ) {
                         val windowWidth = maxWidth
                         val windowHeight = maxHeight
-                        val homeExpandedWidth = if (adaptiveMetrics.isLargeScreen) windowWidth * 0.5f else windowWidth
+                        val homeExpandedWidth = if (adaptiveMetrics.isLargeScreen) {
+                            maxOf(windowWidth * 0.5f, minOf(windowWidth, 360.dp))
+                        } else windowWidth
+                        val topBarSideInset = if (adaptiveMetrics.isLargeScreen) {
+                            ((windowWidth - homeExpandedWidth) / 2f).coerceAtLeast(0.dp)
+                        } else 0.dp
                         val homeWidth = if (adaptiveMetrics.isLargeScreen) homeExpandedWidth else windowWidth - 16.dp
                         val homeComposerWidth = minOf(homeExpandedWidth - 16.dp, homeWidth - 8.dp)
                         val fullRect = with(density) {
@@ -404,6 +409,7 @@ internal fun CampusEmbeddedDayAgentPage(
                         ProvideCouiBackdrop(bodyCouiBackdrop) {
                             TopAppBar(
                                 modifier = Modifier.align(Alignment.TopCenter),
+                                contentModifier = Modifier.padding(horizontal = topBarSideInset),
                                 dark = true,
                                 useCouiBlur = true,
                                 backdrop = bodyCouiBackdrop,

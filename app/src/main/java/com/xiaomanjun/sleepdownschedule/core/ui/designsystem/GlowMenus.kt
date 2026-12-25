@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.lifecycle.Lifecycle
@@ -63,7 +64,7 @@ private fun actionMenuStyle(dark: Boolean, placement: CouiMenuPlacement) =
 /** 动作即时提交。分类等复选项可以在同一次展开中连续调整。 */
 @Composable
 internal fun GlowOverflowMenuButton(dark: Boolean, interactive: Boolean, actions: List<AddMenuAction>,
-    modifier: Modifier, containerColor: Color = Color.Unspecified, menuWidth: Dp = 196.dp,
+    modifier: Modifier, containerColor: Color = Color.Unspecified, menuWidth: Dp = Dp.Unspecified,
     keepOpenOnSelection: Boolean = false,
     content: @Composable (onClick: () -> Unit) -> Unit) {
     var mounted by remember { mutableStateOf(false) }
@@ -85,7 +86,7 @@ internal fun GlowOverflowMenuButton(dark: Boolean, interactive: Boolean, actions
         if (mounted) {
             val style = actionMenuStyle(dark, CouiMenuPlacement.AnchorCenter)
             val blurOverride = rememberCouiMenuBlurOverride()
-            Menu(modifier = Modifier.width(menuWidth),
+            Menu(modifier = if (menuWidth.isSpecified) Modifier.width(menuWidth) else Modifier,
                 expanded = expanded, items = items,
                 style = if (containerColor.isSpecified) style.copy(colors = style.colors.copy(container = containerColor)) else style,
                 offset = DpOffset(0.dp, 8.dp),
@@ -141,7 +142,7 @@ internal fun GlowCourseShortcutMenu(session: Any, bounds: Rect, dark: Boolean,
     // 真实布局把课程的 root 坐标换成窗口坐标，适用于横屏、分屏和系统安全区。
     Box(Modifier.absoluteOffset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
         .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })) {
-        Menu(modifier = Modifier.width(196.dp), expanded = expanded && !closing, items = items,
+        Menu(expanded = expanded && !closing, items = items,
             style = actionMenuStyle(dark, placement), offset = DpOffset(0.dp, 8.dp),
             onDismissRequest = onDismiss,
             onItemClick = { item ->

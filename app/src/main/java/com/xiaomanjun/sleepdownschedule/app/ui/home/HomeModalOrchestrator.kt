@@ -10,12 +10,9 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import com.xiaomanjun.sleepdownschedule.AppState
@@ -30,13 +27,11 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditConfirm
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditing
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditors
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCoursePopups
+import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuActions
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuRequests
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuState
-import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuActions
-import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuDestination
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeImportSubmission
-import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSidebarHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeTabNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.Dialogs
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeCalendar
@@ -46,10 +41,8 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeDetailCapture
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeOverlayBackdrops
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
-import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeWindowGeometry
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettings
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettingsHost
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOverlay
@@ -117,17 +110,10 @@ internal data class HomeMenuEditorsScope(
     val pendingPersonalizationConfig: ScheduleConfigEntity,
     val screen: Screen,
     val homeMode: HomeMode,
-    val sidebarNavigationEnabled: Boolean,
-    val scene: HomeSceneSources,
     val overlays: HomeOverlayBackdrops,
-    val homeWindow: HomeWindowGeometry,
-    val detailCapture: HomeDetailCapture,
-    val homeMoreButtonReturnLayer: GraphicsLayer,
     val pageMotion: HomePageMotion,
     val adaptiveMetrics: HomeAdaptiveMetrics,
     val parallelPhoneNavigation: Boolean,
-    val glowSystemMenus: Boolean,
-    val overflowActions: MutableState<List<AddMenuAction>>,
     val rowHeight: HomeWeekRowHeight,
     val appScope: CoroutineScope,
     val tabs: HomeTabNavigation,
@@ -135,7 +121,6 @@ internal data class HomeMenuEditorsScope(
     val menu: HomeMenuState,
     val menuRequests: HomeMenuRequests,
     val editing: HomeCourseEditing,
-    val pickerState: SchedulePickerState,
     val personalizationSession: PersonalizationSession,
 )
 
@@ -274,20 +259,17 @@ internal fun HomePopupOrchestrator(
 }
 
 /**
- * Coordinates the large-screen sidebar, anchored menus, personalization sheet, jump-week dialog,
+ * Coordinates the anchored menus, personalization sheet, jump-week dialog,
  * and floating course editors above the recorded home scene.
  */
 @Composable
 internal fun HomeMenuAndEditorsOrchestrator(
     scope: HomeMenuEditorsScope,
+    menuActions: HomeMenuActions,
     personalizationPreviewProgress: Float,
     onHomeModeChange: (HomeMode) -> Unit,
-    onTabBarBoundsChanged: (Rect?) -> Unit,
-    onOpenImport: () -> Unit,
     onOpenQuickSettings: () -> Unit,
     onOpenScheduleManager: () -> Unit,
-    onEnterScheduleManager: () -> Unit,
-    onExitScheduleManager: (onFinished: () -> Unit) -> Unit,
     onPickWallpaper: () -> Unit,
     onSavePersonalization: (ScheduleConfigEntity) -> Unit,
     awaitHomeBackgroundFrame: suspend () -> Unit,
@@ -297,42 +279,6 @@ internal fun HomeMenuAndEditorsOrchestrator(
     onRequestCourseDeleteScope: (List<CourseEntity>, Int?) -> Unit,
 ) {
     val activeConfig = scope.currentSchedule.value.config
-    val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
-        scope.menu,
-        scope.homeWindow,
-        scope.detailCapture,
-        scope.homeMoreButtonReturnLayer,
-        scope.adaptiveMetrics,
-        scope.parallelPhoneNavigation,
-        scope.appScope
-    )
-    val menuActions = rememberHomeMenuActions(
-        scope.currentSchedule,
-        scope.adaptiveMetrics,
-        scope.tabs.panes,
-        scope.menuRequests,
-        latestOpenHomeActivityDestination,
-        scope.parallelPhoneNavigation,
-        scope.glowSystemMenus,
-        scope.overflowActions,
-        openUnifiedImportPage = onOpenImport
-    )
-
-    HomeSidebarHost(
-        scope.tabs,
-        scope.pageMotion,
-        scope.adaptiveMetrics,
-        scope.scene,
-        config = if (scope.screen is Screen.Config) settingsVisualConfig(activeConfig) else scope.visualState.config,
-        pickerState = scope.pickerState,
-        scope = scope.appScope,
-        navigationEnabled = scope.sidebarNavigationEnabled,
-        onTabBarBoundsChanged = onTabBarBoundsChanged,
-        onJumpWeek = scope.menuRequests::jumpWeek,
-        onOpenCourses = menuActions.openCourses,
-        onEnterScheduleManager = onEnterScheduleManager,
-        onExitScheduleManager = onExitScheduleManager
-    )
 
     scope.menuRequests.Deliver(
         screen = { scope.screen },

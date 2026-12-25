@@ -268,7 +268,7 @@ internal fun SleepDownLiquidCascadingPopup(
     onDismissRequest: () -> Unit,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    panelMinWidth: Dp = 168.dp,
+    panelMinWidth: Dp = Dp.Unspecified,
     menuMaxHeight: Dp? = null,
     horizontalSafeInset: Dp = 0.dp,
     collapseOnSelection: Boolean = true,
