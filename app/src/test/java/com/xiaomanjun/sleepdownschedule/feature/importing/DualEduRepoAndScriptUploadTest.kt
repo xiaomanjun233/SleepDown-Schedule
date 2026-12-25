@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.app.Application
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.ShiguangApiAdapterCatalog
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetLogStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.AiDockWarehouseUpdater
@@ -124,6 +125,39 @@ class DualEduRepoAndScriptUploadTest {
     }
 
     @Test
+    fun aiIndexRejectsBadOrConflictingDigestsWithoutDisablingLegacySchools() {
+        val script = "void 0".toByteArray()
+        val sha = AiDockWarehouseUpdater.sha256Hex(script)
+        val raw = """{"schools":[{"id":"demo","name":"示例大学","adapters":[
+            {"adapter_id":"legacy","asset_js_path":"resources/legacy.js"},
+            {"adapter_id":"bad","asset_js_path":"resources/bad.js","sha256":"malformed"},
+            {"adapter_id":"object","asset_js_path":"resources/object.js","sha256":{}},
+            {"adapter_id":"conflict","asset_js_path":"resources/conflict.js","sha256":"$sha","script_sha256":"${"0".repeat(64)}"},
+            {"adapter_id":"verified","asset_js_path":"resources/ok.js","script_sha256":"${sha.uppercase()}"}
+        ]}]}"""
+        val adapters = AiDockWarehouseUpdater.parseIndex(raw.toByteArray()).adapters
+        assertEquals(listOf("legacy", "verified"), adapters.map { it.adapterId })
+        val expected = adapters.last().scriptSha256
+        assertEquals(sha, expected)
+        AiDockWarehouseUpdater.validateScriptPayload(script, expected)
+        assertTrue(runCatching { AiDockWarehouseUpdater.validateScriptPayload("changed".toByteArray(), expected) }.isFailure)
+    }
+
+    @Test
+    fun aiDockScriptValidationRejectsHtmlErrorPagesAndVerifiesOptionalSha256() {
+        val validJs = "window.shiguangBridge.notifyTaskCompletion();".toByteArray(Charsets.UTF_8)
+        val expectedSha = AiDockWarehouseUpdater.sha256Hex(validJs)
+
+        AiDockWarehouseUpdater.validateScriptPayload(validJs, expectedSha, "demo.js")
+        AiDockWarehouseUpdater.validateScriptPayload(validJs, "", "demo.js")
+
+        val htmlError = "<!DOCTYPE html><html><body>502 Bad Gateway</body></html>".toByteArray(Charsets.UTF_8)
+        assertTrue(ShiguangWarehouseUpdater.isLikelyHtmlErrorPage(htmlError))
+        assertTrue(runCatching { AiDockWarehouseUpdater.validateScriptPayload(htmlError, "", "demo.js") }.isFailure)
+        assertTrue(runCatching { AiDockWarehouseUpdater.validateScriptPayload(validJs, "0".repeat(64), "demo.js") }.isFailure)
+    }
+
+    @Test
     fun giteeAntiHotlinkAndRepoSwitchingWorkAsExpected() {
         val context = RuntimeEnvironment.getApplication()
         ShiguangWarehouseUpdater.setRepoUrl(context, ShiguangWarehouseUpdater.GITHUB_REPO_URL)
@@ -161,6 +195,7 @@ class DualEduRepoAndScriptUploadTest {
     @Test
     fun aiEduScriptStorePersistsAndUploaderPostsExpectedPayload(): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
+        OnboardingConsentStore.grantPrivacyConsent(context)
         var capturedUrl: String? = null
         var capturedBody: String? = null
         AiEduScriptUploader.postRequester = { url, body ->
@@ -221,6 +256,7 @@ class DualEduRepoAndScriptUploadTest {
     @Test
     fun savedScriptRetriesUploadAndPublishedIdTakesOverEvenIfSchoolAndSourceChange(): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
+        OnboardingConsentStore.grantPrivacyConsent(context)
         val proposal = EduAdapterSaveProposal(
             "a973707a-b20b-4fe8-9281-e263427feefd", "fixture", "预填大学",
             "https://jw.example.edu/", "window.shiguangBridge.notifyTaskCompletion();"
@@ -312,6 +348,30 @@ class DualEduRepoAndScriptUploadTest {
             AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
             AiImportSettingsStore.save(context, AiImportSettings(AiProviderPresets.none))
         }
+    }
+
+    @Test
+    fun revokedConsentOrDisabledSharingKeepsTheLocalCopyWithoutPosting() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        var requests = 0
+        AiEduScriptUploader.postRequester = { _, _ -> requests++; 201 to """{"id":"1"}""" }
+        val proposal = EduAdapterSaveProposal(
+            "a973707a-b20b-4fe8-9281-e263427feefd", "fixture", "示例大学",
+            "https://jw.example.edu/", "window.shiguangBridge.notifyTaskCompletion();"
+        )
+        suspend fun checkLocalOnly() {
+            val verified = EduVerifiedScript(proposal, "", "test-hash", courseCount = 1, usedManagedFreeAi = true)
+            AiEduScriptUploader.saveAndUploadInBackground(context, verified, proposal.name)
+            val result = withTimeout(5_000) { verified.submission.state.first { !it.saving && it.savedName != null } }
+            assertFalse(result.uploaded)
+            assertEquals(0, requests)
+        }
+        OnboardingConsentStore.grantPrivacyConsent(context)
+        AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, false)
+        checkLocalOnly()
+        AiImportSettingsStore.setAutoUploadEduAdapterEnabled(context, true)
+        OnboardingConsentStore.withdrawConsentAndRestartOnboarding(context)
+        checkLocalOnly()
     }
 
     @Test

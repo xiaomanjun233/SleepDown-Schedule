@@ -74,6 +74,8 @@ fun EduSchoolPickerScreen(
     listHeader: (@Composable () -> Unit)? = null,
     onRequestRefresh: (() -> Unit)? = null,
     repoSourceEnabled: Boolean = true,
+    warehouseRefreshing: Boolean = false,
+    warehouseRefreshError: String? = null,
     onSelect: (EduAdapter) -> Unit
 ) {
     val context = LocalContext.current
@@ -83,6 +85,9 @@ fun EduSchoolPickerScreen(
     val adapters = availableAdapters ?: remember(warehouseGeneration) {
         runCatching { ShiguangWarehouse.loadVisibleAdapters(context) }
             .getOrDefault(emptyList())
+    }
+    val hasRemoteSchools = remember(adapters) {
+        adapters.any { !it.isAiEduImportTool() && !it.isSelfUseAdapter() }
     }
     val effectiveBadge: (EduAdapter) -> String? = remember(adapterBadge, context) {
         { adapter -> adapterBadge(adapter) ?: defaultEduAdapterBadge(adapter, context.resources) }
@@ -109,6 +114,10 @@ fun EduSchoolPickerScreen(
                 onRequestRefresh?.invoke()
             }
         },
+        showOnlineStatusRow = showDualRepoSection && !hasRemoteSchools,
+        warehouseRefreshing = warehouseRefreshing,
+        warehouseRefreshError = warehouseRefreshError,
+        onRequestRefresh = onRequestRefresh,
         query = query,
         onQueryChange = { query = it },
         onSelect = { school ->
@@ -228,6 +237,10 @@ fun EduSchoolIndexedSelectScreen(
     repoSourceIndex: Int? = null,
     repoSourceEnabled: Boolean = true,
     onRepoSourceSelected: (Int) -> Unit = {},
+    showOnlineStatusRow: Boolean = false,
+    warehouseRefreshing: Boolean = false,
+    warehouseRefreshError: String? = null,
+    onRequestRefresh: (() -> Unit)? = null,
     onSelect: (EduSchool) -> Unit
 ) {
     val window = LocalActivity.current?.window
@@ -252,9 +265,11 @@ fun EduSchoolIndexedSelectScreen(
     val sections = remember(adapters) { eduSchoolSections(adapters) }
     val hasListHeader = listHeader != null
     val hasDualRepoSection = repoSourceIndex != null
-    val sectionPositions = remember(sections, hasListHeader, hasDualRepoSection) {
+    val sectionPositions = remember(sections, hasListHeader, hasDualRepoSection, showOnlineStatusRow) {
         buildMap {
-            var index = (if (hasListHeader) 1 else 0) + (if (hasDualRepoSection) 2 else 0)
+            var index = (if (hasListHeader) 1 else 0) +
+                (if (hasDualRepoSection) 2 else 0) +
+                (if (showOnlineStatusRow) 1 else 0)
             sections.forEach { section ->
                 section.letter?.let { put(it, index) }
                 index += 1 + section.schools.size
@@ -410,6 +425,26 @@ fun EduSchoolIndexedSelectScreen(
                         }
                     }
                 }
+                if (showOnlineStatusRow) {
+                    item(key = "online-repo-status") {
+                        SettingsGroup(backdrop, state.config, topSpacing = 8.dp) {
+                            SettingsNavigationRow(
+                                title = stringResource(
+                                    if (warehouseRefreshing) R.string.import_repo_loading_title
+                                    else R.string.import_repo_empty_title
+                                ),
+                                subtitle = if (warehouseRefreshing) {
+                                    stringResource(R.string.import_repo_loading_summary)
+                                } else {
+                                    warehouseRefreshError ?: stringResource(R.string.import_repo_empty_summary)
+                                },
+                                onClick = {
+                                    if (!warehouseRefreshing) onRequestRefresh?.invoke()
+                                }
+                            )
+                        }
+                    }
+                }
                 if (adapters.isEmpty()) {
                     item { Text(stringResource(R.string.import_no_school_adapters), color = MaterialTheme.colorScheme.error) }
                 } else {
@@ -446,7 +481,7 @@ fun EduSchoolIndexedSelectScreen(
             }
         }
         // In the detail scaffold this dock is mounted by the root-level sibling host below the
-        // Miuix Scaffold. The fallback keeps previews/other callers usable before that host exists.
+        // root overlay Scaffold. The fallback keeps previews/other callers usable before that host exists.
         if (!rootOverlayMounted) {
             EduSchoolDockViewport { bottomInset ->
                 EduSchoolSearchDock(

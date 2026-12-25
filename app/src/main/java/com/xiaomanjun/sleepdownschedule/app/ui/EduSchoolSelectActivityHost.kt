@@ -287,11 +287,13 @@ internal fun UnifiedImportPage(
     var warehouseGeneration by remember { mutableIntStateOf(0) }
     var warehouseRefreshing by remember { mutableStateOf(false) }
     var warehouseManualRefreshing by remember { mutableStateOf(false) }
+    var warehouseAutoError by remember { mutableStateOf<String?>(null) }
     var warehouseRefreshResultMessage by remember { mutableStateOf<String?>(null) }
     fun refreshWarehouse(manual: Boolean) {
         if (warehouseRefreshing) return
         warehouseRefreshing = true
         warehouseManualRefreshing = manual
+        warehouseAutoError = null
         refreshScope.launch {
             val beforeAdapters = if (manual) ShiguangWarehouse.loadAdapters(context)
                 else emptyList()
@@ -303,7 +305,7 @@ internal fun UnifiedImportPage(
                 }
             }.onSuccess { result ->
                 if (result == null) return@onSuccess
-                if (result.changed) warehouseGeneration += 1
+                if (result.changed || result.adapterCount > 0) warehouseGeneration += 1
                 if (manual) {
                     val afterAdapters = ShiguangWarehouse.loadAdapters(context)
                     warehouseRefreshResultMessage = describeAdapterRefresh(
@@ -311,10 +313,11 @@ internal fun UnifiedImportPage(
                     )
                 }
             }.onFailure { error ->
+                val message = error.message ?: context.getString(R.string.ui_network_request_failed)
+                warehouseAutoError = message
                 if (manual) {
                     warehouseRefreshResultMessage =
-                        context.getString(R.string.ui_refresh_failed_keep_current,
-                            error.message ?: context.getString(R.string.ui_network_request_failed))
+                        context.getString(R.string.ui_refresh_failed_keep_current, message)
                 }
             }
             warehouseRefreshing = false
@@ -379,6 +382,8 @@ internal fun UnifiedImportPage(
                     state = state,
                     backdrop = backdrop,
                     warehouseGeneration = warehouseGeneration,
+                    warehouseRefreshing = warehouseRefreshing,
+                    warehouseRefreshError = warehouseAutoError,
                     listHeader = importTabs.takeIf { unifiedImport },
                     onRequestRefresh = { refreshWarehouse(manual = true) },
                     repoSourceEnabled = !warehouseRefreshing,

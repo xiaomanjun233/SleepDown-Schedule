@@ -187,14 +187,21 @@ internal object ShiguangWarehouseUpdater {
                     URLEncoder.encode(segment, Charsets.UTF_8.name()).replace("+", "%20")
                 }
                 val bytes = runCatching {
-                    downloadWithAntiHotlink(resourceBaseUrl(context) + encodedPath, MaxDownloadBytes)
+                    downloadWithAntiHotlink(resourceBaseUrl(context) + encodedPath, MaxDownloadBytes).also { downloaded ->
+                        require(downloaded.isNotEmpty()) { "远端拾光脚本为空：$relativePath" }
+                        if (isGiteeAntiHotlinkPage(downloaded) || isLikelyHtmlErrorPage(downloaded)) {
+                            throw IOException("远端拾光仓库返回了无效 HTML 页面：$relativePath")
+                        }
+                    }
                 }.getOrElse { error ->
-                    if (target.isFile && !isGiteeAntiHotlinkPage(target.readBytes())) {
-                        return@withLock target.readText(Charsets.UTF_8)
+                    if (target.isFile) {
+                        val cached = target.readBytes()
+                        if (cached.isNotEmpty() && !isGiteeAntiHotlinkPage(cached) && !isLikelyHtmlErrorPage(cached)) {
+                            return@withLock cached.toString(Charsets.UTF_8)
+                        }
                     }
                     throw error
                 }
-                require(bytes.isNotEmpty()) { "远端拾光脚本为空：$relativePath" }
                 atomicWrite(target, bytes)
                 bytes.toString(Charsets.UTF_8)
             }
@@ -274,6 +281,20 @@ internal object ShiguangWarehouseUpdater {
         if (bytes.isEmpty() || bytes.size > 1024) return false
         val head = bytes.toString(Charsets.UTF_8).trimStart()
         return head.startsWith("<") && head.contains("raw.giteeusercontent.com")
+    }
+
+    internal fun isLikelyHtmlErrorPage(bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        val head = bytes.copyOfRange(0, minOf(bytes.size, 256))
+            .toString(Charsets.UTF_8)
+            .removePrefix("\uFEFF")
+            .trimStart()
+            .lowercase()
+        return head.startsWith("<!doctype html") ||
+            head.startsWith("<html") ||
+            head.startsWith("<head") ||
+            head.startsWith("<body") ||
+            head.startsWith("<title")
     }
 
     internal fun extractGiteeSignedUrl(bytes: ByteArray): String? {

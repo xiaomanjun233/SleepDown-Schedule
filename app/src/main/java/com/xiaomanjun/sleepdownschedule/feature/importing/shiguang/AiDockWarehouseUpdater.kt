@@ -19,6 +19,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -36,7 +38,6 @@ internal object AiDockWarehouseUpdater {
     private const val CacheDirectoryName = "aidock_warehouse"
     private const val IndexFileName = "school_index.json"
     private const val IndexRemotePath = "index/school_index.json"
-    private const val BundledAssetPath = "eduloader/school_index_ai.json"
     private const val PreferencesName = "aidock_warehouse_metadata"
     private const val LastSuccessfulRefreshKey = "last_successful_refresh"
     private const val ClientIndexVersion = 1
@@ -45,6 +46,7 @@ internal object AiDockWarehouseUpdater {
     private val RefreshIntervalMillis = TimeUnit.DAYS.toMillis(7)
     private val refreshMutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
+    private val sha256Pattern = Regex("[0-9a-f]{64}")
 
     @Volatile
     private var lastGoodBase: String? = null
@@ -63,17 +65,9 @@ internal object AiDockWarehouseUpdater {
 
     fun loadCachedAdapters(context: Context): List<EduAdapter> {
         val file = cachedIndexFile(context)
-        if (file.isFile) {
-            runCatching { parseIndex(file.readBytes()).adapters }
-                .getOrNull()
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { return it }
-        }
-        return runCatching {
-            context.assets.open(BundledAssetPath).use { input ->
-                parseIndex(input.readBytes()).adapters
-            }
-        }.getOrDefault(emptyList())
+        if (!file.isFile) return emptyList()
+        return runCatching { parseIndex(file.readBytes()).adapters }
+            .getOrDefault(emptyList())
     }
 
     suspend fun refresh(context: Context): ShiguangRefreshResult = withContext(Dispatchers.IO) {
@@ -102,7 +96,7 @@ internal object AiDockWarehouseUpdater {
             for (base in orderedRemotes(app)) {
                 val attempt = runCatching {
                     val bytes = ShiguangWarehouseUpdater.downloadWithAntiHotlink("$base/$encodedPath", MaxScriptBytes)
-                    require(bytes.isNotEmpty()) { "AI 仓库脚本为空：$relativePath" }
+                    validateScriptPayload(bytes, adapter.scriptSha256, relativePath)
                     ShiguangWarehouseUpdater.atomicWrite(target, bytes)
                     lastGoodBase = base
                     bytes.toString(Charsets.UTF_8)
@@ -112,13 +106,31 @@ internal object AiDockWarehouseUpdater {
             }
             if (target.isFile) {
                 val cachedBytes = target.readBytes()
-                if (cachedBytes.isNotEmpty() && !ShiguangWarehouseUpdater.isGiteeAntiHotlinkPage(cachedBytes)) {
+                if (runCatching { validateScriptPayload(cachedBytes, adapter.scriptSha256, relativePath) }.isSuccess) {
                     return@withLock cachedBytes.toString(Charsets.UTF_8)
                 }
             }
             throw (lastError ?: IOException("无法获取 AI 仓库脚本 $relativePath"))
         }
     }
+
+    internal fun validateScriptPayload(bytes: ByteArray, expectedSha256: String = "", label: String = "") {
+        require(bytes.isNotEmpty()) { "AI 仓库脚本为空：$label" }
+        if (ShiguangWarehouseUpdater.isGiteeAntiHotlinkPage(bytes) || ShiguangWarehouseUpdater.isLikelyHtmlErrorPage(bytes)) {
+            throw IOException("AI 仓库返回了无效 HTML 页面：$label")
+        }
+        val normalizedExpected = expectedSha256.trim().lowercase(Locale.ROOT)
+        if (normalizedExpected.isNotEmpty()) {
+            require(normalizedExpected.matches(sha256Pattern)) { "AI 仓库脚本校验和格式无效：$label" }
+            val actual = sha256Hex(bytes)
+            if (actual != normalizedExpected) {
+                throw IOException("AI 仓库脚本校验和不匹配：$label")
+            }
+        }
+    }
+
+    internal fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     internal fun orderedRemotes(context: Context): List<String> {
         val preferred = if (ShiguangWarehouseUpdater.isGithubSource(context)) {
@@ -187,6 +199,16 @@ internal object AiDockWarehouseUpdater {
         val adapterName = obj["adapter_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             .ifBlank { adapterId }
         val category = parseCategory(obj["category"])
+        // Legacy indexes may omit the digest. Never turn a malformed digest into an unchecked download.
+        var scriptSha256 = ""
+        for (field in listOf("sha256", "script_sha256")) {
+            val value = obj[field] ?: continue
+            val digest = (value as? JsonPrimitive ?: return null).contentOrNull?.trim()?.lowercase(Locale.ROOT)
+            if (digest.isNullOrEmpty()) continue
+            if (!value.isString || !sha256Pattern.matches(digest)) return null
+            if (scriptSha256.isNotEmpty() && scriptSha256 != digest) return null
+            scriptSha256 = digest
+        }
         return EduAdapter(
             school = school,
             adapterId = adapterId,
@@ -196,7 +218,8 @@ internal object AiDockWarehouseUpdater {
             importUrl = obj["import_url"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
             maintainer = obj["maintainer"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
             description = obj["description"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
-            source = EduAdapterSource.AI_DOCK
+            source = EduAdapterSource.AI_DOCK,
+            scriptSha256 = scriptSha256
         )
     }
 

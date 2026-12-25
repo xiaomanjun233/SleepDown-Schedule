@@ -5,6 +5,7 @@ import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchool
 import com.xiaomanjun.sleepdownschedule.feature.importing.ShiguangWarehouse
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.importing.isAiEduImportTool
 import com.xiaomanjun.sleepdownschedule.feature.importing.localEduSchoolId
 import com.xiaomanjun.sleepdownschedule.feature.importing.publishedAiEduAdapter
@@ -25,6 +26,9 @@ internal object ShiguangApiAdapterCatalog {
     }
 
     suspend fun loadLoginAdapters(context: Context): List<EduAdapter> = withContext(Dispatchers.IO) {
+        if (!ShiguangWarehouseUpdater.hasValidRemoteIndex(context)) {
+            runCatching { ShiguangWarehouseUpdater.refreshIfStale(context) }
+        }
         ShiguangWarehouse.loadVisibleAdapters(context).filterNot(EduAdapter::isAiEduImportTool)
     }
 

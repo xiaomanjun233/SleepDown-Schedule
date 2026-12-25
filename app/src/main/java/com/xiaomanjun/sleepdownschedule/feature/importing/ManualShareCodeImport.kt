@@ -19,6 +19,7 @@ import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.web.releaseSleepDownWebView
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.injectShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.uninstallShiguangRuntime
@@ -109,8 +110,14 @@ internal fun ManualShareCodeImport(
         }
         val script = try {
             withContext(Dispatchers.IO) {
-                val adapter = ShiguangWarehouse.loadAdapters(context).firstOrNull {
+                fun findTool() = ShiguangWarehouse.loadAdapters(context).firstOrNull {
                     it.school.id == "GLOBAL_TOOLS" && it.adapterId.equals(request.adapterId, ignoreCase = true)
+                }
+                val adapter = findTool() ?: run {
+                    if (!ShiguangWarehouseUpdater.hasValidRemoteIndex(context)) {
+                        ShiguangWarehouseUpdater.refresh(context)
+                    }
+                    findTool()
                 } ?: return@withContext null
                 adapter.importUrl to ShiguangWarehouse.resolveScript(context, adapter)
             }
