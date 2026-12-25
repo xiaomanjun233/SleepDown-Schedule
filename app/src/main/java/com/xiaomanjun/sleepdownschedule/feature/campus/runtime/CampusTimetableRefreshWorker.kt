@@ -18,6 +18,7 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableCourse
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableResult
@@ -236,6 +237,8 @@ class CampusTimetableRefreshWorker(
     parameters: WorkerParameters,
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        // Privacy consent is required before any automatic timetable refresh may run.
+        if (!OnboardingConsentStore.hasPrivacyConsent(applicationContext)) return Result.success()
         val outcome = CampusTimetableRefreshCoordinator.refreshActivePack(applicationContext, manual = false)
         return when {
             outcome.success -> Result.success()

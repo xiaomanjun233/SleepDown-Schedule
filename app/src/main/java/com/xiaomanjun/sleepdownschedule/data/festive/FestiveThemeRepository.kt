@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.data.festive
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences
 import com.xiaomanjun.sleepdownschedule.domain.festive.FestiveDateMatcher
 import com.xiaomanjun.sleepdownschedule.domain.festive.FestiveThemeParser
@@ -47,6 +48,7 @@ class FestiveThemeRepository(
     private val remotesOverride: List<String>? = null,
     private val downloader: (url: String, maxBytes: Long) -> ByteArray = ::downloadWithAntiHotlink,
     private val nowMillisProvider: () -> Long = System::currentTimeMillis,
+    private val consentProvider: (Context) -> Boolean = { OnboardingConsentStore.hasPrivacyConsent(it) },
 ) {
     companion object {
         private const val Tag = "SleepDownFestive"
@@ -226,7 +228,8 @@ class FestiveThemeRepository(
             val app = context.applicationContext
             val prefs = preferencesProvider(app)
             val settings = prefs.current
-            if (!settings.isNetworkAllowed) {
+            // Festive opt-in alone is not enough: overall privacy consent must still be in effect.
+            if (!settings.isNetworkAllowed || !consentProvider(app)) {
                 clearActiveState()
                 return@withLock null
             }

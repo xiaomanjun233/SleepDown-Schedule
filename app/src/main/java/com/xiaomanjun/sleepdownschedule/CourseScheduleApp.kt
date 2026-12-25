@@ -21,6 +21,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefresh
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshWebSession
 
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.core.performance.*
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
@@ -164,10 +165,13 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.checkOnForeground(this@CourseScheduleApp)
-                if (com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences.get(this@CourseScheduleApp).current.isNetworkAllowed) {
-                    applicationScope.launch {
-                        com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.syncIfAllowed(this@CourseScheduleApp)
+                // Foreground background-sync triggers stay silent until the privacy policy is accepted.
+                if (OnboardingConsentStore.hasPrivacyConsent(this@CourseScheduleApp)) {
+                    com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.checkOnForeground(this@CourseScheduleApp)
+                    if (com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences.get(this@CourseScheduleApp).current.isNetworkAllowed) {
+                        applicationScope.launch {
+                            com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.syncIfAllowed(this@CourseScheduleApp)
+                        }
                     }
                 }
                 setTaskExcludedFromRecents(false)

@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup.webdav
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import android.content.Context
 import androidx.core.content.edit
 import androidx.work.*
@@ -131,6 +132,8 @@ internal object WebDavAutomation {
 class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = mutex.withLock {
         val app = applicationContext
+        // Privacy consent is required before automatic backup or restore checks may contact the server.
+        if (!OnboardingConsentStore.hasPrivacyConsent(app)) return@withLock Result.success()
         val initial = WebDavAutomation.load(app)
         if (!initial.backup && !initial.restoreCheck) return@withLock Result.success()
         try {

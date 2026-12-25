@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.core.analytics
 import com.xiaomanjun.sleepdownschedule.*
 
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 
 import android.content.Context
 import android.os.Build
@@ -16,6 +17,7 @@ internal class InstallationAnalytics(context: Context) {
     private val client = RemoteConfigClient()
 
     fun sync() {
+        if (!OnboardingConsentStore.hasPrivacyConsent(appContext)) return
         val installationId = installationId()
         val payload = InstallationPayload(
             installationId = installationId,
