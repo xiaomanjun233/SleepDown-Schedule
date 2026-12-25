@@ -20,9 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.BackdropDiagnostics
-import com.kyant.backdrop.backdrops.MaterialBackdrop
-import com.kyant.backdrop.backdrops.MaterialBackdropFilter
+import com.sleepdown.backdrop.BackdropDiagnostics
+import com.sleepdown.backdrop.backdrops.MaterialBackdrop
+import com.sleepdown.backdrop.backdrops.MaterialBackdropFilter
+import com.xiaomanjun.sleepdownschedule.backdrop.drawPreparedCourseBackdrop
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule

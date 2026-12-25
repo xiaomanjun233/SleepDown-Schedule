@@ -46,7 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.core.os.trace
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -59,11 +59,13 @@ import com.itos.coui.effect.CouiCriticalShaderWarmup
 import com.itos.coui.effect.CouiShaderWarmup
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.CouiTheme
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
+import com.xiaomanjun.sleepdownschedule.glass.GlassCoveredShaderWarmup
+import com.xiaomanjun.sleepdownschedule.glass.GlassShaderWarmup
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.model.AppState
@@ -136,6 +138,7 @@ internal fun VersionWelcomeScreen(
     onLaunchEduAdapter: (EduAdapter) -> Unit = {},
     onDecline: () -> Unit = {},
 ) {
+    val strings = LocalContext.current.resources
     val reducedMotion = rememberWelcomeReducedMotion()
     if (mode == VersionWelcomeMode.ClassicUpdateWelcome) {
         ClassicVersionWelcomeStage(
@@ -154,7 +157,7 @@ internal fun VersionWelcomeScreen(
     var step by rememberSaveable { mutableStateOf(OnboardingStep.Welcome) }
     var wantImport by rememberSaveable { mutableStateOf(true) }
     var openImportAfterOnboarding by rememberSaveable { mutableStateOf(false) }
-    var importContentFooter by remember { mutableStateOf(OnboardingImportFooterState()) }
+    var importContentFooter by remember { mutableStateOf(OnboardingImportFooterState(context.getString(R.string.guide_choose_file))) }
     val featurePagerState = rememberPagerState(pageCount = { OnboardingFeatureCards.size })
     val scope = rememberCoroutineScope()
     var draftConfig by remember { mutableStateOf(initialConfig) }
@@ -196,26 +199,15 @@ internal fun VersionWelcomeScreen(
     var firstLaunchUiReady by remember(preparationStamp) {
         mutableStateOf(preparationStamp == null || step != OnboardingStep.Welcome)
     }
-    var guidedPagePrepared by remember { mutableStateOf(false) }
     val preparationPending = !firstLaunchUiReady && step == OnboardingStep.Welcome
     var finalPreparationPhase by remember(preparationStamp) { mutableStateOf(false) }
-    val agreementPage = remember(reducedMotion) {
-        movableContentOf<(Float) -> Unit> { onHeaderCollapseChanged ->
-            trace("SleepDown Onboarding.agreementContent") {
-                OnboardingAgreementPage(
-                    title = "协议与声明",
-                    reducedMotion = reducedMotion,
-                    onHeaderCollapseChanged = onHeaderCollapseChanged,
-                )
-            }
-        }
-    }
     var criticalWarmupReady by remember(context, preparationStamp) {
         mutableStateOf(preparationStamp == null || !CouiShaderWarmup.needsCriticalWarmup(context))
     }
-    val prepareHomeShaders = onRevealHome != null &&
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
-    var homeShadersAttempted by remember(preparationStamp) { mutableStateOf(false) }
+    val usesCouiControls = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
+    val warmupDarkTheme = com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme(draftConfig)
+    var onDemandCouiDone by remember(usesCouiControls) { mutableStateOf(false) }
+    var onDemandGlassDone by remember(usesCouiControls) { mutableStateOf(false) }
     var iconWaveOrigin by remember { mutableStateOf(Offset.Unspecified) }
     var tapRippleOrigin by remember { mutableStateOf(Offset.Unspecified) }
     val tapRippleProgress = remember { Animatable(1f) }
@@ -271,7 +263,8 @@ internal fun VersionWelcomeScreen(
         if (!opening) {
             when (step) {
                 OnboardingStep.Welcome -> onDecline()
-                OnboardingStep.Agreement -> step = OnboardingStep.Welcome
+                OnboardingStep.Language -> step = OnboardingStep.Welcome
+                OnboardingStep.Agreement -> step = OnboardingStep.Language
                 OnboardingStep.Features -> {
                     if (featurePagerState.currentPage > 0) {
                         scope.launch { featurePagerState.animateScrollToPage(featurePagerState.currentPage - 1) }
@@ -326,40 +319,29 @@ internal fun VersionWelcomeScreen(
     val sharedCouiBackdrop = rememberCouiBackdrop(diagnosticName = "onboarding-shared-coui")
     val glassEnabled = Build.VERSION.SDK_INT >= 31 && !opening &&
         (shell == OnboardingShell.Opening || shell == OnboardingShell.Ready)
-    val guidedContent: @Composable (CouiBackdrop, Boolean, FirstLaunchGuideRehearsal?) -> Unit = { backdrop, preparing, rehearsal ->
-        val renderedStep = rehearsal?.step ?: step
-        val pagerState = rehearsal?.pagerState ?: featurePagerState
-        val activeStep = if (renderedStep in listOf(
-                OnboardingStep.Agreement,
-                OnboardingStep.Features,
-                OnboardingStep.StyleSetup,
-                OnboardingStep.PreferencesSetup,
-                OnboardingStep.ServiceSetup,
-                OnboardingStep.AiSetup,
-                OnboardingStep.PermissionSetup,
-                OnboardingStep.ImportSetup,
-                OnboardingStep.ImportContent,
-            )
-        ) {
-            renderedStep
-        } else {
-            OnboardingStep.Agreement
+    val guidedContent: @Composable (CouiBackdrop, Boolean) -> Unit = { backdrop, preparing ->
+        val activeStep = when (step) {
+            OnboardingStep.Welcome -> OnboardingStep.Language
+            OnboardingStep.Ready -> OnboardingStep.Agreement
+            else -> step
         }
         val title = when (activeStep) {
-            OnboardingStep.Agreement -> "协议与声明"
-            OnboardingStep.Features -> "认识 SleepDown"
-            OnboardingStep.StyleSetup -> "选择视觉风格"
-            OnboardingStep.PreferencesSetup -> "外观与视图"
-            OnboardingStep.ServiceSetup -> "通知与实时活动"
-            OnboardingStep.AiSetup -> "AI 助手与习惯"
-            OnboardingStep.PermissionSetup -> "权限授权"
-            OnboardingStep.ImportSetup -> "导入你的第一张课表"
-            OnboardingStep.ImportContent -> "导入课表"
+            OnboardingStep.Language -> context.getString(R.string.language_title)
+            OnboardingStep.Agreement -> strings.getString(R.string.guide_agreement)
+            OnboardingStep.Features -> strings.getString(R.string.guide_meet)
+            OnboardingStep.StyleSetup -> strings.getString(R.string.guide_choose_style)
+            OnboardingStep.PreferencesSetup -> strings.getString(R.string.guide_appearance)
+            OnboardingStep.ServiceSetup -> strings.getString(R.string.guide_live)
+            OnboardingStep.AiSetup -> strings.getString(R.string.guide_assistant_prefs)
+            OnboardingStep.PermissionSetup -> strings.getString(R.string.guide_permissions)
+            OnboardingStep.ImportSetup -> strings.getString(R.string.guide_first_schedule)
+            OnboardingStep.ImportContent -> strings.getString(R.string.home_import)
             else -> ""
         }
         val progress = when (activeStep) {
+            OnboardingStep.Language -> 0.07f
             OnboardingStep.Agreement -> 0.14f
-            OnboardingStep.Features -> 0.25f + 0.14f * ((pagerState.currentPage + 1f) / OnboardingFeatureCards.size)
+            OnboardingStep.Features -> 0.25f + 0.14f * ((featurePagerState.currentPage + 1f) / OnboardingFeatureCards.size)
             OnboardingStep.StyleSetup -> 0.48f
             OnboardingStep.PreferencesSetup -> 0.60f
             OnboardingStep.ServiceSetup -> 0.72f
@@ -385,14 +367,18 @@ internal fun VersionWelcomeScreen(
             }
         }
         val primaryButton = when (activeStep) {
+            OnboardingStep.Language -> OnboardingButtonSpec(
+                label = strings.getString(R.string.guide_continue),
+                onClick = { step = OnboardingStep.Agreement },
+            )
             OnboardingStep.Agreement -> OnboardingButtonSpec(
-                label = "同意并继续",
+                label = strings.getString(R.string.guide_agree),
                 onClick = { step = OnboardingStep.Features },
             )
             OnboardingStep.Features -> {
-                val hasNextCard = pagerState.currentPage < OnboardingFeatureCards.lastIndex
+                val hasNextCard = featurePagerState.currentPage < OnboardingFeatureCards.lastIndex
                 OnboardingButtonSpec(
-                    label = if (hasNextCard) "下一个" else "继续",
+                    label = if (hasNextCard) strings.getString(R.string.guide_next) else strings.getString(R.string.guide_continue),
                     onClick = {
                         if (hasNextCard) {
                             scope.launch {
@@ -405,26 +391,26 @@ internal fun VersionWelcomeScreen(
                 )
             }
             OnboardingStep.StyleSetup -> OnboardingButtonSpec(
-                label = "继续",
+                label = strings.getString(R.string.guide_continue),
                 onClick = { step = OnboardingStep.PreferencesSetup },
             )
             OnboardingStep.PreferencesSetup -> OnboardingButtonSpec(
-                label = "继续",
+                label = strings.getString(R.string.guide_continue),
                 onClick = { step = OnboardingStep.ServiceSetup },
             )
             OnboardingStep.ServiceSetup -> OnboardingButtonSpec(
-                label = "继续",
+                label = strings.getString(R.string.guide_continue),
                 onClick = { step = OnboardingStep.AiSetup },
             )
             OnboardingStep.AiSetup -> OnboardingButtonSpec(
-                label = "继续",
+                label = strings.getString(R.string.guide_continue),
                 onClick = {
                     persistAiDefaultIfEnabled()
                     step = OnboardingStep.PermissionSetup
                 },
             )
             OnboardingStep.PermissionSetup -> OnboardingButtonSpec(
-                label = if (hasExistingCourses) "完成设置" else "继续",
+                label = if (hasExistingCourses) strings.getString(R.string.guide_finish) else strings.getString(R.string.guide_continue),
                 onClick = {
                     persistAiDefaultIfEnabled()
                     if (hasExistingCourses) {
@@ -436,7 +422,7 @@ internal fun VersionWelcomeScreen(
                 },
             )
             OnboardingStep.ImportSetup -> OnboardingButtonSpec(
-                label = if (hasExistingCourses || !wantImport) "完成设置" else "立即导入",
+                label = if (hasExistingCourses || !wantImport) strings.getString(R.string.guide_finish) else strings.getString(R.string.guide_import_now),
                 onClick = {
                     if (hasExistingCourses || !wantImport) {
                         openImportAfterOnboarding = false
@@ -447,15 +433,11 @@ internal fun VersionWelcomeScreen(
                 },
             )
             OnboardingStep.ImportContent -> OnboardingButtonSpec(
-                label = when (rehearsal?.showEducation) {
-                    true -> "更新高校列表"
-                    false -> "选择文件导入"
-                    null -> importContentFooter.label
-                },
-                enabled = rehearsal != null || importContentFooter.enabled,
+                label = importContentFooter.label,
+                enabled = importContentFooter.enabled,
                 onClick = importContentFooter.onClick,
             )
-            else -> OnboardingButtonSpec("继续", {})
+            else -> OnboardingButtonSpec(strings.getString(R.string.guide_continue), {})
         }
         val skipAllRemainingSteps: () -> Unit = {
             persistAiDefaultIfEnabled()
@@ -463,79 +445,86 @@ internal fun VersionWelcomeScreen(
             step = OnboardingStep.Ready
         }
         val secondaryButton = when (activeStep) {
+            OnboardingStep.Language -> null
             OnboardingStep.Agreement -> OnboardingButtonSpec(
-                label = "不同意",
+                label = strings.getString(R.string.guide_decline),
                 onClick = onDecline,
             )
             else -> OnboardingButtonSpec(
-                label = "跳过",
+                label = strings.getString(R.string.guide_skip),
                 onClick = skipAllRemainingSteps,
             )
         }
 
-        val stepReducedMotion = reducedMotion || rehearsal != null
         OnboardingStepScaffold(
             step = activeStep,
             title = title,
             progressFraction = progress,
-            reducedMotion = stepReducedMotion,
+            reducedMotion = reducedMotion,
             topBarBackdrop = backdrop,
             primaryButton = if (preparing) primaryButton.copy(onClick = {}) else primaryButton,
-            secondaryButton = if (preparing) secondaryButton.copy(onClick = {}) else secondaryButton,
+            secondaryButton = if (preparing) secondaryButton?.copy(onClick = {}) else secondaryButton,
             onBack = if (preparing) ({}) else navigateBack,
             manageWindowInsets = !preparing,
-            onStepSettled = rehearsal?.let { preview -> { preview.settledStep = it } },
         ) { contentStep, onHeaderCollapseChanged ->
             when (contentStep) {
-                OnboardingStep.Agreement -> agreementPage(onHeaderCollapseChanged)
-                OnboardingStep.Features -> OnboardingFeaturesPage(
-                    title = "认识 SleepDown",
-                    pagerState = pagerState,
-                    reducedMotion = stepReducedMotion,
+                OnboardingStep.Language -> OnboardingLanguagePage(
+                    title = context.getString(R.string.language_title),
+                    reducedMotion = reducedMotion,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
-                    onIllustrationSettled = rehearsal?.let { preview -> { preview.settledIllustration = it } },
+                )
+                OnboardingStep.Agreement -> OnboardingAgreementPage(
+                    title = strings.getString(R.string.guide_agreement),
+                    reducedMotion = reducedMotion,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
+                )
+                OnboardingStep.Features -> OnboardingFeaturesPage(
+                    title = strings.getString(R.string.guide_meet),
+                    pagerState = featurePagerState,
+                    reducedMotion = reducedMotion,
+                    onHeaderCollapseChanged = onHeaderCollapseChanged,
                 )
                 OnboardingStep.StyleSetup -> OnboardingStyleSetupPage(
-                    title = "选择视觉风格",
-                    reducedMotion = stepReducedMotion,
+                    title = strings.getString(R.string.guide_choose_style),
+                    reducedMotion = reducedMotion,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
                 )
                 OnboardingStep.PreferencesSetup -> OnboardingPreferencesSetupPage(
-                    title = "外观与视图",
-                    reducedMotion = stepReducedMotion,
+                    title = strings.getString(R.string.guide_appearance),
+                    reducedMotion = reducedMotion,
                     config = draftConfig,
                     onUpdateGeneralConfig = if (preparing) ({}) else updateGeneralConfig,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
                 )
                 OnboardingStep.ServiceSetup -> OnboardingServiceSetupPage(
-                    title = "通知与实时活动",
-                    reducedMotion = stepReducedMotion,
+                    title = strings.getString(R.string.guide_live),
+                    reducedMotion = reducedMotion,
                     config = draftConfig,
                     onUpdateNotificationConfig = if (preparing) ({}) else updateNotificationConfig,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
                 )
                 OnboardingStep.AiSetup -> OnboardingAiSetupPage(
-                    title = "AI 助手与习惯",
-                    reducedMotion = stepReducedMotion,
+                    title = strings.getString(R.string.guide_assistant_prefs),
+                    reducedMotion = reducedMotion,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
                     preparing = preparing,
                 )
                 OnboardingStep.PermissionSetup -> OnboardingPermissionSetupPage(
-                    title = "权限授权",
-                    reducedMotion = stepReducedMotion,
+                    title = strings.getString(R.string.guide_permissions),
+                    reducedMotion = reducedMotion,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
                 )
                 OnboardingStep.ImportSetup -> OnboardingImportSetupPage(
-                    title = "导入你的第一张课表",
-                    reducedMotion = stepReducedMotion,
+                    title = strings.getString(R.string.guide_first_schedule),
+                    reducedMotion = reducedMotion,
                     wantImport = wantImport,
                     onSelectWantImport = { if (!preparing) wantImport = it },
                     hasExistingCourses = hasExistingCourses,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
                 )
                 OnboardingStep.ImportContent -> OnboardingImportContentPage(
-                    title = "导入课表",
-                    reducedMotion = stepReducedMotion,
+                    title = strings.getString(R.string.home_import),
+                    reducedMotion = reducedMotion,
                     searchBackdrop = backdrop,
                     state = importState,
                     hasExistingCourses = hasExistingCourses,
@@ -549,7 +538,6 @@ internal fun VersionWelcomeScreen(
                     },
                     onFooterStateChanged = { if (!preparing) importContentFooter = it },
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
-                    rehearsal = rehearsal,
                 )
                 else -> Unit
             }
@@ -557,8 +545,8 @@ internal fun VersionWelcomeScreen(
     }
     val latestGuidedContent by rememberUpdatedState(guidedContent)
     val guidedPage = remember {
-        movableContentOf<CouiBackdrop, Boolean, FirstLaunchGuideRehearsal?> { backdrop, preparing, rehearsal ->
-            latestGuidedContent(backdrop, preparing, rehearsal)
+        movableContentOf<CouiBackdrop, Boolean> { backdrop, preparing ->
+            latestGuidedContent(backdrop, preparing)
         }
     }
 
@@ -586,6 +574,12 @@ internal fun VersionWelcomeScreen(
                     reducedMotion = reducedMotion,
                 ),
         ) {
+            val runOnDemandCoui = Build.VERSION.SDK_INT >= 33 && !preparingScene && !opening &&
+                lifecycleState.isAtLeast(Lifecycle.State.RESUMED) &&
+                usesCouiControls && !onDemandCouiDone && CouiShaderWarmup.needsWindowWarmup(context)
+            val runOnDemandGlass = Build.VERSION.SDK_INT >= 33 && !preparingScene && !opening &&
+                lifecycleState.isAtLeast(Lifecycle.State.RESUMED) &&
+                !usesCouiControls && !onDemandGlassDone && GlassShaderWarmup.needsWarmup(context)
             // Warmup runs behind the opaque shared backdrop at full alpha=1f so HWUI/Skia compiles
             // the exact VkPipelines cleanly with zero visible pixels and zero zero-alpha culling.
             if (Build.VERSION.SDK_INT >= 33 && preparingScene && !criticalWarmupReady) {
@@ -596,23 +590,26 @@ internal fun VersionWelcomeScreen(
                 )
             }
             if (Build.VERSION.SDK_INT >= 33 && preparingScene && criticalWarmupReady && preparationStamp != null) {
-                if (prepareHomeShaders && !homeShadersAttempted) {
-                    CouiCoveredWindowShaderWarmup(
-                        darkTheme = com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme(draftConfig),
-                        onFinished = { homeShadersAttempted = true },
-                    )
-                } else {
-                    FirstLaunchPreparation(
-                        config = draftConfig,
-                        stamp = preparationStamp,
-                        onFinalPhase = { finalPreparationPhase = true },
-                        onFinished = { prepared ->
-                            guidedPagePrepared = prepared
-                            firstLaunchUiReady = true
-                        },
-                        guided = { backdrop, rehearsal -> guidedPage(backdrop, true, rehearsal) },
-                    )
-                }
+                FirstLaunchPreparation(
+                    darkTheme = warmupDarkTheme,
+                    usesCouiControls = usesCouiControls,
+                    prepareHomeReveal = onRevealHome != null,
+                    stamp = preparationStamp,
+                    onFinalPhase = { finalPreparationPhase = true },
+                    onFinished = { firstLaunchUiReady = true },
+                )
+            } else if (runOnDemandCoui) {
+                // On-demand warmup when user switches into Glow mode during onboarding.
+                CouiCoveredWindowShaderWarmup(
+                    darkTheme = warmupDarkTheme,
+                    onFinished = { onDemandCouiDone = true },
+                )
+            } else if (runOnDemandGlass) {
+                // On-demand warmup when user switches into Liquid Glass mode during onboarding.
+                GlassCoveredShaderWarmup(
+                    darkTheme = warmupDarkTheme,
+                    onFinished = { onDemandGlassDone = true },
+                )
             }
 
             // Single shared sibling underlay: eliminates any screen-edge seam across shells
@@ -639,7 +636,8 @@ internal fun VersionWelcomeScreen(
                         },
                         haloStrength = { haloStrength },
                         lightPhase = { lightPhase },
-                        coverPreparation = preparingScene || (onRevealHome != null && shell == OnboardingShell.Ready),
+                        coverPreparation = preparingScene || runOnDemandCoui || runOnDemandGlass ||
+                            (onRevealHome != null && shell == OnboardingShell.Ready),
                     ),
             )
 
@@ -647,13 +645,9 @@ internal fun VersionWelcomeScreen(
             if (!preparationPending && !reducedMotion && openingSettled && !opening && shell == OnboardingShell.Opening &&
                 shellTransition.currentState == shell && !shellTransition.isRunning
             ) {
-                // Prepare the real consent content while the intro is settled. AnimatedContent
-                // moves it into the guided page on Continue; it has no layout or input here.
+                // Precompose the first guided page without placing it or exposing any input.
                 Layout(
-                    content = {
-                        if (guidedPagePrepared) guidedPage(sharedCouiBackdrop, true, null)
-                        else agreementPage {}
-                    },
+                    content = { guidedPage(sharedCouiBackdrop, true) },
                     modifier = Modifier.clearAndSetSemantics {},
                 ) { _, _ -> layout(0, 0) {} }
             }
@@ -676,10 +670,10 @@ internal fun VersionWelcomeScreen(
                         sharedBackdrop = sharedGlassBackdrop.takeIf { glassEnabled },
                         onIconCenterPositioned = { iconWaveOrigin = it },
                         onBackgroundRipple = triggerTapRipple,
-                        onAdvanceToSteps = { step = OnboardingStep.Agreement },
+                        onAdvanceToSteps = { step = OnboardingStep.Language },
                     )
 
-                    OnboardingShell.GuidedSteps -> guidedPage(sharedCouiBackdrop, false, null)
+                    OnboardingShell.GuidedSteps -> guidedPage(sharedCouiBackdrop, false)
 
                     OnboardingShell.Ready -> OnboardingReadyStage(
                         opening = opening,

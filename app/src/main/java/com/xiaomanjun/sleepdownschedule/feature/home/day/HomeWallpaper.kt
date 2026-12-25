@@ -36,10 +36,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.get
-import com.xiaomanjun.sleepdownschedule.DefaultWallpaperStyle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.performance.HomeWallpaperImages
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.FocusCroppedBitmap
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
@@ -52,7 +50,6 @@ import kotlinx.coroutines.delay
 internal fun HomeWallpaper(
     config: ScheduleConfigEntity,
     images: HomeWallpaperImages,
-    phase: StartupPhase,
     reduceQuality: Boolean = false,
     previewState: PersonalizationPreviewState? = null,
     onRecordKeyChanged: ((WallpaperPixels?) -> Unit)? = null

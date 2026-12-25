@@ -72,3 +72,15 @@ fun ProvideCouiMenuBackdrop(backdrop: CouiBackdrop?, content: @Composable () -> 
         content = content,
     )
 }
+
+/** 嵌入式弹层和页面共用窗口，采样根必须在浮层宿主的正文分支，不能复用包含浮层的祖先。 */
+@Composable
+fun rememberCouiPopupUnderlay(parent: CouiBackdrop? = null): CouiBackdrop {
+    val backdrop = rememberCouiBackdrop(
+        parent = parent,
+        diagnosticName = "popup-underlay",
+        isolateContent = false,
+    )
+    SideEffect { backdrop.setRecordWhenIdle(false) }
+    return backdrop
+}

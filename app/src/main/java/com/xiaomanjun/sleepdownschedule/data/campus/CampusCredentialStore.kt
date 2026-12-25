@@ -1,0 +1,144 @@
+package com.xiaomanjun.sleepdownschedule.data.campus
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusFieldKind
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import java.net.URI
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * AndroidKeyStore AES-256-GCM encrypted store for Campus Pack account credentials.
+ * Never logs, exports, or persists secrets in plaintext SharedPreferences.
+ */
+object CampusCredentialStore {
+    private const val PrefsName = "campus_pack_credentials"
+    private const val EntryPrefix = "enc:"
+    private const val KeyAlias = "sleepdown_campus_pack_key"
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Any()
+
+    internal var encryptor: (String) -> String? = ::encryptWithKeystore
+    internal var decryptor: (String) -> String? = ::decryptWithKeystore
+
+    fun load(context: Context, packId: String): Map<String, String> = synchronized(lock) {
+        val raw = prefs(context).getString(EntryPrefix + packId, null) ?: return emptyMap()
+        val plaintext = decryptor(raw) ?: return emptyMap()
+        return runCatching {
+            json.parseToJsonElement(plaintext).jsonObject.mapNotNull { (k, v) ->
+                val value = (v as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                k to value
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    fun save(context: Context, packId: String, values: Map<String, String>) = synchronized(lock) {
+        val payload = buildJsonObject {
+            values.forEach { (k, v) -> put(k, v) }
+        }.toString()
+        val encrypted = encryptor(payload)
+            ?: throw IllegalStateException("无法加密保存校园账号信息")
+        val ok = prefs(context).edit().putString(EntryPrefix + packId, encrypted).commit()
+        check(ok) { "校园账号信息保存失败，请重试" }
+    }
+
+    fun clear(context: Context, packId: String) = synchronized(lock) {
+        val ok = prefs(context).edit().remove(EntryPrefix + packId).commit()
+        check(ok) { "移除校园账号信息失败，请重试" }
+    }
+
+    fun isConfigured(context: Context, pack: CampusPack): Boolean {
+        val values = load(context, pack.id)
+        return isConfigured(pack, values)
+    }
+
+    fun isConfigured(pack: CampusPack, values: Map<String, String>): Boolean =
+        pack.fields.filter { it.required }.all { values[it.key].orEmpty().isNotBlank() }
+
+    /**
+     * Merge stored credentials with edited form inputs (blank SECRET retains stored value)
+     * and enforce required + HTTP/HTTPS URL constraints.
+     */
+    fun resolve(
+        pack: CampusPack,
+        stored: Map<String, String>,
+        draft: Map<String, String>,
+    ): Map<String, String> {
+        val result = LinkedHashMap<String, String>()
+        for (field in pack.fields) {
+            // Preserve credential characters verbatim (no destructive trimming for SECRET).
+            val rawInput = draft[field.key].orEmpty()
+            val input = if (field.kind == CampusFieldKind.SECRET) rawInput else rawInput.trim()
+            val value = when {
+                field.kind == CampusFieldKind.SECRET && input.isEmpty() -> stored[field.key].orEmpty()
+                input.isEmpty() && field.defaultValue.isNotEmpty() -> field.defaultValue
+                else -> input
+            }
+            val label = field.label.resolve()
+            if (field.required && value.isBlank()) {
+                throw IllegalArgumentException("请填写：$label")
+            }
+            if (field.kind == CampusFieldKind.URL && value.isNotBlank() && !isValidHttpUrl(value)) {
+                throw IllegalArgumentException("请输入完整的 HTTP 或 HTTPS 地址")
+            }
+            result[field.key] = value
+        }
+        return result
+    }
+
+    private fun isValidHttpUrl(raw: String): Boolean = runCatching {
+        val uri = URI(raw.trim().trimEnd('/'))
+        (uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)) &&
+            !uri.host.isNullOrBlank()
+    }.getOrDefault(false)
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PrefsName, Context.MODE_PRIVATE)
+
+    private fun encryptWithKeystore(value: String): String? = runCatching {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        Base64.encodeToString(
+            cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8)),
+            Base64.NO_WRAP,
+        )
+    }.getOrNull()
+
+    private fun decryptWithKeystore(value: String): String? = runCatching {
+        val payload = Base64.decode(value, Base64.NO_WRAP)
+        require(payload.size > 12)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
+        String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
+    }.getOrNull()
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(KeyAlias, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+            init(
+                KeyGenParameterSpec.Builder(
+                    KeyAlias,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .build()
+            )
+            generateKey()
+        }
+    }
+}

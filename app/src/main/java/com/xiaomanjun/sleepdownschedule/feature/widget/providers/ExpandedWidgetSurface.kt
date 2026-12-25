@@ -16,7 +16,7 @@ import androidx.core.graphics.withClip
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.createBlurredWallpaperBitmap
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundRenderer
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundResult
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
@@ -106,7 +106,7 @@ internal fun createExpandedWidgetSurface(
         if (custom != null) {
             canvas.drawBitmap(custom.bitmap, null, destination, bitmapPaint)
         } else {
-            drawDefaultMiuixWidgetBackground(canvas, width, height, dark)
+            drawDefaultWidgetBackground(canvas, width, height, dark)
         }
     }
 
@@ -131,7 +131,7 @@ internal fun createExpandedWidgetSurface(
     )
 }
 
-private fun drawDefaultMiuixWidgetBackground(
+private fun drawDefaultWidgetBackground(
     canvas: Canvas,
     width: Int,
     height: Int,
@@ -302,14 +302,4 @@ internal fun drawCourseGlassSurface(
     if (showOutline) {
         WidgetBackgroundRenderer.drawPresetGlassHighlight(canvas, path, rect, sx, sy, dark)
     }
-}
-
-internal fun shortChineseWeekday(date: LocalDate): String = when (date.dayOfWeek.value) {
-    1 -> "周一"
-    2 -> "周二"
-    3 -> "周三"
-    4 -> "周四"
-    5 -> "周五"
-    6 -> "周六"
-    else -> "周日"
 }

@@ -30,6 +30,18 @@ import org.robolectric.annotation.LooperMode
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiTaskWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduImportEvidence
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduWorkspaceTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.TaskWorkspaceTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.taskWorkspaceDefinition
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
@@ -142,7 +154,7 @@ class AiEduWorkspaceThreadTest {
             .restore(defaultConfig()).getOrThrow()
         assertEquals("验证课程", verified.courses.single().name)
         assertTrue(checkNotNull(EduVerifiedScripts.current.value).matchesDraft(preview))
-        AiEduImportProgressSession.requestFinalImport(preview, createNewSchedule = true, liveTaskId = "thread-fixture")
+        AiEduImportProgressSession.requestFinalImport(preview, createNewSchedule = true, expectedScheduleId = 1, liveTaskId = "thread-fixture")
         val request = checkNotNull(AiEduImportProgressSession.finalImportRequest.value)
         assertTrue(AiEduImportProgressSession.claimFinalImportRequest(request))
         assertFalse(AiEduImportProgressSession.claimFinalImportRequest(request))

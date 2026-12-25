@@ -55,7 +55,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-320dpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-320dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FeedbackUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

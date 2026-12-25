@@ -247,7 +247,11 @@ data class BackupCourse(
     val credit: Float? = null,
     val timingReviewReason: String? = null,
     val legacyTimingSourceJson: String? = null,
-    val sourcePaletteIndex: Int? = null
+    val sourcePaletteIndex: Int? = null,
+    val itemType: String = "COURSE",
+    val externalKey: String? = null,
+    val reminderEnabled: Boolean = true,
+    val reminderLeadMinutes: Int? = null
 )
 
 @Serializable

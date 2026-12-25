@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryEntry
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryImages
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
 
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
@@ -9,6 +11,8 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 
 import android.content.Context
 import java.io.File
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
 data class BackupPreferencesExport(
     val preferences: BackupPreferences,

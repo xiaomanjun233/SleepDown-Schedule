@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -24,7 +25,11 @@ data class StoredCourseEntity(
     val sourcePeriodTimes: String?,
     val reviewReason: String?,
     val legacySourceJson: String?,
-    val paletteIndex: Int? = null
+    val paletteIndex: Int? = null,
+    @ColumnInfo(defaultValue = "'COURSE'") val itemType: String = "COURSE",
+    val externalKey: String? = null,
+    @ColumnInfo(defaultValue = "1") val reminderEnabled: Boolean = true,
+    val reminderLeadMinutes: Int? = null
 )
 
 @Entity(tableName = "course_sections", primaryKeys = ["courseId", "number"], foreignKeys = [

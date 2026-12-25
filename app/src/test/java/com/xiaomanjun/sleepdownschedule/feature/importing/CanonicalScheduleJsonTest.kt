@@ -26,6 +26,30 @@ class CanonicalScheduleJsonTest {
     private val base = listOf(PeriodEntity(1,"08:00","08:45",alias="早一"),PeriodEntity(2,"08:55","09:40"),PeriodEntity(3,"10:00","10:45"))
     private val course = CourseEntity(name="实验课",teacher="教师",location="B楼",weekday=1,periods=listOf(1,3),weeks=listOf(1,3,5),weekParity=WeekParity.ALL,note="备注",credit=2.5f,sourcePaletteIndex=3)
 
+    @Test fun overlappingAndSparsePeriodsKeepExactTimesAndSourceNumbers() {
+        val document = """{
+            "timeSlots":[
+                {"number":2,"startTime":"08:00","endTime":"09:30"},
+                {"number":5,"startTime":"08:30","endTime":"10:00"}
+            ],
+            "courses":[
+                {"name":"早课","teacher":"","position":"","day":1,"startSection":2,"endSection":2,"weeks":[1,2]},
+                {"name":"晚课","teacher":"","position":"","day":1,"startSection":5,"endSection":5,"weeks":[1,2]}
+            ]
+        }"""
+        val draft = CanonicalScheduleJson.decode(document, config, base).withCompatiblePeriodGrid()
+        assertEquals(base, draft.periods)
+        assertEquals(listOf(listOf(2), listOf(5)), draft.courses.map { it.periods })
+        assertEquals(listOf("08:00", "08:30"), draft.courses.map { it.customStartTime })
+        assertEquals(listOf("09:30", "10:00"), draft.courses.map { it.customEndTime })
+        assertEquals(listOf("2,08:00-09:30", "5,08:30-10:00"), draft.courses.map { it.originalPeriodTimes })
+        assertTrue(draft.notices.isNotEmpty())
+        assertEquals(draft, draft.withCompatiblePeriodGrid())
+        val projected = projectCourseArrangements(draft.courses, draft.config, draft.periods)
+        assertEquals(listOf("08:00", "08:30"), projected.map { courseStartTime(it, draft.periods).toString() })
+        assertEquals(listOf("09:30", "10:00"), projected.map { courseEndTime(it, draft.periods).toString() })
+    }
+
     @Test fun discontinuousSourceNumbersAndIndependentBellsSurviveThePublicDocumentRoundTrip() {
         val independent = base.map { it.copy(startTime=when(it.periodIndex) {1->"08:20";2->"09:15";else->it.startTime},endTime=when(it.periodIndex) {1->"09:05";2->"10:00";else->it.endTime}) }
         val draft = ImportDraft(config,base,listOf(course.copy(independentPeriodSchemeId=-1)),

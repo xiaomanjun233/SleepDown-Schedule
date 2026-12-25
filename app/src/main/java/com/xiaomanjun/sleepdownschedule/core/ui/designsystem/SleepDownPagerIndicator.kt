@@ -36,7 +36,7 @@ internal data class NativePagerIndicatorRequest(
     val enabled: Boolean,
     val modifier: Modifier,
     val onScrub: ((Float, Boolean, Boolean) -> Unit)? = null,
-    val backdrop: com.kyant.backdrop.Backdrop? = null
+    val backdrop: com.sleepdown.backdrop.Backdrop? = null
 )
 
 internal val LocalNativePagerIndicatorRenderer = compositionLocalOf<
@@ -49,7 +49,7 @@ internal fun SleepDownPagerIndicator(
     pageCount: Int,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    backdrop: com.kyant.backdrop.Backdrop? = null
+    backdrop: com.sleepdown.backdrop.Backdrop? = null
 ) {
     val scope = rememberCoroutineScope()
     val scrubEvents = remember(pagerState) { Channel<IndicatorScrub>(Channel.CONFLATED) }
@@ -93,7 +93,7 @@ internal fun SleepDownPageIndicator(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    backdrop: com.kyant.backdrop.Backdrop? = null,
+    backdrop: com.sleepdown.backdrop.Backdrop? = null,
     onScrub: ((Float, Boolean, Boolean) -> Unit)? = null
 ) {
     if (pageCount <= 1) return

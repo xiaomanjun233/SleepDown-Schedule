@@ -37,7 +37,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Matches the navigation motion used by the bundled Miuix system-style navigator. */
-private class MiuixSettingsNavigationEasing(response: Float = 0.8f, damping: Float = 0.95f) : Easing {
+private class DetailPageNavigationEasing(response: Float = 0.8f, damping: Float = 0.95f) : Easing {
     private val decay: Float
     private val frequency: Float
     private val phase: Float
@@ -58,7 +58,7 @@ private class MiuixSettingsNavigationEasing(response: Float = 0.8f, damping: Flo
     }
 }
 
-private val DetailPageSlide = tween<IntOffset>(500, easing = MiuixSettingsNavigationEasing())
+private val DetailPageSlide = tween<IntOffset>(500, easing = DetailPageNavigationEasing())
 
 internal fun AnimatedContentTransitionScope<*>.detailPageSlide(returning: Boolean): ContentTransform =
     if (returning) {

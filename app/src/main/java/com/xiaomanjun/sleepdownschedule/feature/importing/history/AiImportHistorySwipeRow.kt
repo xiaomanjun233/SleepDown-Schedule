@@ -7,9 +7,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CardDeletionSelection
+import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeletionSelection
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.cardSelectionInteraction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryEntry
 
 @Composable
@@ -25,6 +27,7 @@ internal fun AiImportHistorySwipeRow(
     onOpen: (Rect) -> Unit,
     onBoundsChanged: (Rect) -> Unit,
 ) {
+    val context = LocalContext.current
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     SwipeDeleteRow(
         rowKey = entry.id,
@@ -32,7 +35,7 @@ internal fun AiImportHistorySwipeRow(
         revealed = revealed,
         onRevealChange = onRevealChange,
         onDelete = onDelete,
-        onDeleteFailed = { onDeleteFailed(it.message ?: "无法删除导入记录，请重试") },
+        onDeleteFailed = { onDeleteFailed(it.message ?: context.getString(R.string.import_history_delete_failed)) },
         swipeEnabled = !selection.active,
         onBoundsChanged = onBoundsChanged,
     ) { slide, deleting, openOrClose ->

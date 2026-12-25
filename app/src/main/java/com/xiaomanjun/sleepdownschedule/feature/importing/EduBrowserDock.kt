@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,18 +45,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -65,27 +62,25 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
-import com.kyant.backdrop.catalog.components.liquidButtonVisualTransform
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
-import com.kyant.backdrop.shadow.Shadow
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidInputSurface
+import com.xiaomanjun.sleepdownschedule.ui.controls.liquidInputForeground
+import com.xiaomanjun.sleepdownschedule.glass.components.InteractiveHighlight
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.sleepDownPanelForegroundColor
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.sleepDownPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidCascadingPopup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidMenuItem
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidCascadingPopup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidMenuItem
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.platformMotionBlurRenderEffect
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -102,11 +97,6 @@ private val BrowserDockExpandedHorizontalInset = 14.dp
 private val BrowserDockCompactHorizontalInset = 36.dp
 private val BrowserDockMotionOverscan = 18.dp
 private val BrowserDockKeyboardAttachOffset = 12.dp
-private val LightBrowserDockShadow = Shadow(
-    radius = 6.dp,
-    offset = DpOffset(0.dp, 2.dp),
-    color = Color.Black.copy(alpha = 0.10f)
-)
 
 @Composable
 private fun EduBrowserDockSurface(
@@ -164,10 +154,7 @@ internal fun EduBrowserDock(
     val keyboard = LocalSoftwareKeyboardController.current
     val dockInteractionScope = rememberCoroutineScope()
     val dockInteractiveHighlight = remember(dockInteractionScope) {
-        InteractiveHighlight(
-            animationScope = dockInteractionScope,
-            radius = { size -> size.minDimension * 2.2f }
-        )
+        InteractiveHighlight(animationScope = dockInteractionScope)
     }
     var addressFocused by remember { mutableStateOf(false) }
     var addressFieldValue by remember {
@@ -186,13 +173,6 @@ internal fun EduBrowserDock(
         }
     }
     var moreMenuVisible by remember { mutableStateOf(false) }
-    var moreAnchor by remember { mutableStateOf(Rect.Zero) }
-    val lightDockGlass = !appUsesDarkTheme(config)
-    val dockSurfaceColor = if (lightDockGlass) {
-        Color.White.copy(alpha = 0.30f)
-    } else {
-        Color(0xFF16181D).copy(alpha = 0.78f)
-    }
     val navigationBottom = WindowInsets.navigationBars.getBottom(density)
     val imeBottom = WindowInsets.ime.getBottom(density)
     val imeSourceBottom = WindowInsets.imeAnimationSource.getBottom(density)
@@ -245,12 +225,13 @@ internal fun EduBrowserDock(
     val sideControlsEnabled = controlsCollapseProgress < 0.02f
     val rightControlsWidth = if (onPrimaryAction != null) 40.dp else BrowserDockRightControlsWidth
     val sideControlsTravelPx = with(density) { 18.dp.toPx() } * controlsCollapseProgress
-    val compactAddressLabel = remember(addressFieldValue.text) {
+    val eduSystemDefault = stringResource(R.string.import_dock_edu_system)
+    val compactAddressLabel = remember(addressFieldValue.text, eduSystemDefault) {
         runCatching { Uri.parse(addressFieldValue.text).host }
             .getOrNull()
             ?.removePrefix("www.")
             ?.takeIf(String::isNotBlank)
-            ?: "教务系统"
+            ?: eduSystemDefault
     }
     val dockMotionBlurPx = detailMotionBlurRadiusDp(compactForPageInput) * density.density
     val dockMotionModifier = if (
@@ -303,38 +284,20 @@ internal fun EduBrowserDock(
                     .width(dockWidth)
                     .height(dockTotalHeight)
             ) {
-                // Keep the blinking editable caret outside the backdrop consumer. Otherwise every
-                // caret blink invalidates the complete liquid-glass surface on some renderers.
-                if (!LocalNativeMaterialSurfaceActive.current) LiquidButton(
-                    onClick = {},
-                    backdrop = backdrop,
-                    modifier = Modifier.fillMaxSize(),
-                    height = dockTotalHeight,
-                    contentPadding = PaddingValues(0.dp),
-                    blurRadius = 5.dp,
-                    lensHeight = 14.dp,
-                    lensAmount = 24.dp,
-                    chromaticAberration = false,
-                    surfaceColor = dockSurfaceColor,
-                    shadowEnabled = lightDockGlass,
-                    shadowStyle = LightBrowserDockShadow,
-                    highlightEnabled = true,
-                    isInteractive = true,
-                    highlightRadiusMultiplier = 2.2f,
-                    shape = com.kyant.shapes.RoundedRectangle(dockCorner),
-                    clipToBounds = false,
-                    clickTargetEnabled = false,
-                    pressExpansion = 1.5.dp,
-                    sharedInteractiveHighlight = dockInteractiveHighlight
-                ) {}
-
+                val dockDark = appUsesDarkTheme(config)
+                if (!LocalNativeMaterialSurfaceActive.current) LiquidInputSurface(
+                    backdrop, dockInteractiveHighlight, dark = dockDark,
+                    shape = RoundedRectangle(dockCorner), focused = addressFocused,
+                )
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (LocalNativeMaterialSurfaceActive.current) Modifier else Modifier.liquidButtonVisualTransform(
-                        interactiveHighlight = dockInteractiveHighlight,
-                        pressExpansion = 1.5.dp
-                    ).then(dockInteractiveHighlight.gestureModifier))
+                modifier = Modifier.fillMaxSize().then(
+                    if (LocalNativeMaterialSurfaceActive.current) Modifier
+                    else Modifier.liquidInputForeground(
+                        dockInteractiveHighlight,
+                        dark = dockDark,
+                        shape = RoundedRectangle(dockCorner),
+                    )
+                )
             ) {
                 if (visibleHistoryEntries.isNotEmpty()) {
                     Box(
@@ -361,13 +324,13 @@ internal fun EduBrowserDock(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "最近使用的网址",
+                                    text = stringResource(R.string.import_dock_recent_urls),
                                     modifier = Modifier.weight(1f),
                                     color = foreground,
                                     style = MaterialTheme.typography.labelLarge
                                 )
                                 Text(
-                                    text = "收起",
+                                    text = stringResource(R.string.import_dock_collapse),
                                     color = foreground.copy(alpha = 0.62f),
                                     style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier
@@ -444,14 +407,14 @@ internal fun EduBrowserDock(
                     ) {
                         EduBrowserDockIcon(
                             iconRes = R.drawable.ic_arrow_back,
-                            contentDescription = "网页后退",
+                            contentDescription = stringResource(R.string.import_dock_back),
                             foreground = foreground,
                             enabled = canGoBack && sideControlsEnabled,
                             onClick = onBack
                         )
                         EduBrowserDockIcon(
                             iconRes = R.drawable.ic_arrow_back,
-                            contentDescription = "网页前进",
+                            contentDescription = stringResource(R.string.import_dock_forward),
                             foreground = foreground,
                             enabled = canGoForward && sideControlsEnabled,
                             flipHorizontal = true,
@@ -517,7 +480,7 @@ internal fun EduBrowserDock(
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = if (addressFocused) foreground else Color.Transparent
                     ),
-                    cursorBrush = SolidColor(Color(0xFF168CFF)),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Go
@@ -538,7 +501,7 @@ internal fun EduBrowserDock(
                         ) {
                             when {
                                 addressFieldValue.text.isBlank() || addressFieldValue.text == "https://" -> Text(
-                                    "输入教务系统网址",
+                                    stringResource(R.string.import_dock_url_placeholder),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = foreground.copy(alpha = 0.5f),
                                     maxLines = 1
@@ -580,7 +543,7 @@ internal fun EduBrowserDock(
                     ) {
                         if (onPrimaryAction == null) EduBrowserDockIcon(
                             iconRes = R.drawable.ic_school_import,
-                            contentDescription = "导入",
+                            contentDescription = stringResource(R.string.import_dock_import),
                             foreground = foreground,
                             enabled = sideControlsEnabled && primaryActionEnabled && !aiImportRunning && (!originalImportAvailable || !originalImportRunning),
                             onClick = {
@@ -596,10 +559,10 @@ internal fun EduBrowserDock(
                         )
                         EduBrowserDockIcon(
                             iconRes = R.drawable.ic_more_horizontal,
-                            contentDescription = "更多浏览器操作",
+                            contentDescription = stringResource(R.string.import_dock_more),
                             foreground = foreground,
                             enabled = sideControlsEnabled,
-                            modifier = Modifier.onGloballyPositioned { moreAnchor = it.boundsInRoot() },
+                            modifier = Modifier,
                             onClick = {
                                 moreMenuVisible = !moreMenuVisible
                             }
@@ -618,12 +581,12 @@ internal fun EduBrowserDock(
             ) {
                 Icon(
                     imageVector = CouiIcons.Filled.Lock,
-                    contentDescription = if (onPrimaryAction != null) "学校登录" else "安全连接",
+                    contentDescription = if (onPrimaryAction != null) stringResource(R.string.import_dock_school_login) else stringResource(R.string.import_dock_secure),
                     tint = foreground.copy(alpha = 0.72f),
                     modifier = Modifier.size(17.dp)
                 )
                 Text(
-                    text = if (onPrimaryAction != null) "登录后读取登录态" else compactAddressLabel,
+                    text = if (onPrimaryAction != null) stringResource(R.string.import_dock_read_after_login) else compactAddressLabel,
                     color = foreground,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
@@ -634,13 +597,16 @@ internal fun EduBrowserDock(
         }
         }
 
+        val aiImportText = stringResource(R.string.import_dock_ai_import)
+        val recentUrlsText = stringResource(R.string.import_dock_recent_urls)
+        val refreshText = stringResource(R.string.import_refresh)
+        val webModeText = stringResource(if (desktopMode) R.string.import_dock_mobile_mode else R.string.import_dock_desktop_mode)
         SleepDownLiquidCascadingPopup(
             show = moreMenuVisible,
-            anchorBounds = moreAnchor,
             items = buildList {
                 if (originalImportAvailable) add(SleepDownLiquidMenuItem(
                     key = "edu-ai-import",
-                    text = "AI 导入",
+                    text = aiImportText,
                     iconRes = R.drawable.ic_ai_import,
                     enabled = !aiImportRunning && !originalImportRunning,
                     onClick = { moreMenuVisible = false; onAiImport() }
@@ -648,7 +614,7 @@ internal fun EduBrowserDock(
                 if (visibleHistoryEntries.isNotEmpty()) {
                     add(SleepDownLiquidMenuItem(
                         key = "edu-history",
-                        text = "最近使用的网址",
+                        text = recentUrlsText,
                         iconRes = R.drawable.ic_history,
                         onClick = {
                             moreMenuVisible = false
@@ -658,7 +624,7 @@ internal fun EduBrowserDock(
                 }
                 add(SleepDownLiquidMenuItem(
                     key = "edu-refresh",
-                    text = "刷新",
+                    text = refreshText,
                     iconRes = R.drawable.ic_refresh,
                     onClick = {
                         moreMenuVisible = false
@@ -667,7 +633,7 @@ internal fun EduBrowserDock(
                 ))
                 add(SleepDownLiquidMenuItem(
                     key = "edu-web-mode",
-                    text = if (desktopMode) "切换为手机版" else "切换为电脑版",
+                    text = webModeText,
                     iconRes = R.drawable.ic_web_mode,
                     onClick = {
                         moreMenuVisible = false
@@ -707,7 +673,7 @@ private fun EduBrowserDockIcon(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            painter = painterResource(iconRes),
+            painter = homeActionIconPainter(iconRes),
             contentDescription = contentDescription,
             tint = foreground.copy(alpha = if (enabled) 1f else 0.36f),
             modifier = Modifier

@@ -2,13 +2,10 @@ package com.xiaomanjun.sleepdownschedule.glass.ui
 
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 
+import android.graphics.Paint
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
@@ -20,10 +17,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -33,16 +35,34 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.itos.coui.effect.CouiContour
+import com.itos.coui.effect.CouiContourStyle
+import com.itos.coui.effect.CouiControlMaterialShader
+import com.itos.coui.effect.CouiSpotlightTouch
+import com.itos.coui.effect.LocalCouiContourGlowEnabled
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.drawCouiCaustic
+import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.floatingactionbutton.CouiFabDefaults
+import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.colorFilter
+import com.sleepdown.backdrop.effects.lens
 import com.kyant.shapes.RoundedRectangle
+import com.kyant.shapes.RoundedRectangularShape
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -60,18 +80,63 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassHighlightStyle
 import com.xiaomanjun.sleepdownschedule.glass.GlassInnerShadowFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
-import com.xiaomanjun.sleepdownschedule.glass.courseTexture
-import com.xiaomanjun.sleepdownschedule.glass.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
+import com.xiaomanjun.sleepdownschedule.backdrop.courseTexture
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.glass.decorationOnly
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.materialEffectsOnly
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
 import com.xiaomanjun.sleepdownschedule.glass.sleepDownGlassSurface
+import kotlin.math.roundToInt
 
 internal const val FlatCourseCardMinimumAlpha = 0.35f
-internal const val LiquidCourseCardSurfaceDimAlpha = 0.16f
-// Compress bright wallpaper towards neutral grey without the soot of a black scrim.
+internal const val LiquidCourseCardSurfaceDimAlpha = 0f
+// Neutral tone kept for readability helper compatibility (dim alpha is 0 in Glow-aligned glass).
 internal val LiquidCourseCardSurfaceTone = Color(0xFF626A6D)
+// Matches Glow's CouiCourseBlurRadiusPx so both modes blur identically before Glass adds lens refraction.
+internal const val GlassCourseBlurRadiusPx = 25f
+private val GlassCourseOverlayFilter = ColorFilter.tint(Color(0x3F333333), BlendMode.Overlay)
+private val GlassCourseLuminosityFilter = ColorFilter.tint(Color(0x3FFFFFFF), BlendMode.Luminosity)
+
+@androidx.annotation.RequiresApi(29)
+private fun couiGlassCourseMaterial(dark: Boolean) =
+    CouiTopAppBarButtonDefaults.systemMaterial(dark, capsule = false).copy(
+        blurRadius = GlassCourseBlurRadiusPx,
+        firstColor = Color(0x3F333333),
+        firstBlendMode = android.graphics.BlendMode.OVERLAY,
+        secondColor = Color(0x3FFFFFFF),
+        secondBlendMode = android.graphics.BlendMode.LUMINOSITY,
+    )
+
+private data class GlassCardMaterialCorners(val radius: Float, val weight: Float)
+
+private fun glassCardMaterialCorners(
+    shape: Shape, size: Size, density: Density, direction: LayoutDirection
+): GlassCardMaterialCorners? {
+    if (size.minDimension <= 0f) return null
+    val radius = if (shape is RoundedRectangularShape) {
+        val corners = shape.corners(size, direction, density)
+        if (corners.topLeft != corners.topRight || corners.topLeft != corners.bottomLeft ||
+            corners.topLeft != corners.bottomRight) return null
+        corners.topLeft
+    } else when (val outline = shape.createOutline(size, direction, density)) {
+        is Outline.Rectangle -> 0f
+        is Outline.Rounded -> {
+            val rect = outline.roundRect
+            val corner = rect.topLeftCornerRadius
+            if (corner.x != corner.y || corner != rect.topRightCornerRadius ||
+                corner != rect.bottomLeftCornerRadius || corner != rect.bottomRightCornerRadius) return null
+            corner.x
+        }
+        is Outline.Generic -> return null
+    }.coerceIn(0f, size.minDimension / 2f)
+    val weight = when {
+        radius == size.minDimension / 2f -> if (size.width == size.height) 2f else 1f
+        else -> 3f
+    }
+    return GlassCardMaterialCorners(radius, weight)
+}
 
 internal fun courseGlassTintAlpha(cardAlpha: Float, quality: Float, hasWallpaper: Boolean): Float {
     val maximum = if (hasWallpaper) 0.68f else 0.16f
@@ -402,26 +467,44 @@ fun CourseGlassCard(
     ) localBackdrop else null
     val useGlass = glassBackdrop != null
     val quality = LocalGlassQuality.current
-    val clickInteractionSource = remember { MutableInteractionSource() }
-    var pressed by remember { mutableStateOf(false) }
-    val tokens = GlassTokens.courseCard(blurOverride ?: config.courseCardBlur)
-    val lightGlass = glassUsesLightStyle(config)
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val contourGlowEnabled = LocalCouiContourGlowEnabled.current
     val liveLiquidBlur = blurOverride ?: previewState?.cardBlur ?: config.courseCardBlur
+    val glassCourseBlurPx = if (blurOverride != null) {
+        with(density) { blurOverride.coerceIn(0f, LiquidCourseCardBlurMax).dp.toPx() * quality }
+    } else {
+        GlassCourseBlurRadiusPx *
+            (liveLiquidBlur.coerceIn(0f, LiquidCourseCardBlurMax) / LiquidCourseCardBlurMax) * quality
+    }
+    val glassCourseBlurDp = with(density) { glassCourseBlurPx.toDp() }
+    val tokens = GlassTokens.courseCard(liveLiquidBlur).copy(
+        materialTier = GlassMaterialTier.None,
+        rim = null,
+        tint = Color.Transparent,
+        highlightAlpha = 0f,
+        shadowAlpha = 0f,
+        innerShadowAlpha = 0f
+    )
     val performanceMaterial = materialPolicy.level == com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel.PERFORMANCE
     val liveRefractionStrength = previewState?.cardRefractionStrength
         ?: config.courseCardRefractionStrength
     val outlineLightEnabled = muted || (config.courseCardGlassEnabled &&
         config.courseCardOutlineLightEnabled &&
-        config.hasAnyWallpaper())
+        hasWallpaper)
     val liquidEffectFrame = courseCardGlassEffectFrame(
         tokens = tokens,
         liveBlur = liveLiquidBlur,
         quality = quality,
         hasWallpaper = hasWallpaper,
         refractionStrength = if (performanceMaterial) 0f else liveRefractionStrength
-    ).let { frame ->
-        if (performanceMaterial) frame.copy(highlight = null, shadowAlpha = null, innerShadow = null) else frame
-    }
+    ).copy(
+        blur = glassCourseBlurDp,
+        useVibrancy = false,
+        highlight = null,
+        shadowAlpha = null,
+        innerShadow = null
+    )
     val liquidDescriptor = rememberGlassSurfaceDescriptor(
         debugLabel = "CourseGlassCard",
         domain = GlassBackdropDomain.Content,
@@ -442,10 +525,21 @@ fun CourseGlassCard(
         }
     }
     val liveCardAlpha = (previewState?.cardAlpha ?: config.cardAlpha).coerceIn(0f, 1f)
+    // Default config.cardAlpha is 1f while Glow's default tintStrength is 0.5f; scale so defaults match identically.
+    val glassTintStrength = (liveCardAlpha * 0.5f).coerceIn(0f, 1f)
+    val glassTintSpec = nativeCourseCardTintSpec(
+        tintStrength = glassTintStrength,
+        hasWallpaper = hasWallpaper,
+        lightCardBacking = lightCardBacking != null,
+        hasCourse = course != null,
+        nativeEdgeEffects = nativeEdgeEffects && outlineLightEnabled,
+        hasBackdrop = localBackdrop != null,
+    )
+    val glassWallpaperCardGradient = hasWallpaper && course != null && nativeEdgeEffects && outlineLightEnabled
     val textSurfaceAlpha = when {
-        !hasWallpaper -> courseTintAlpha(liveCardAlpha.coerceAtLeast(FlatCourseCardMinimumAlpha))
-        useGlass -> courseGlassTintAlpha(if (outlineLightEnabled) 0.75f else liveCardAlpha, quality, hasWallpaper) *
-            courseCardBrightnessAttenuation(config.wallpaperBrightness, outlineLightEnabled)
+        !hasWallpaper -> if (course != null && nativeEdgeEffects) glassTintSpec.alpha
+            else courseTintAlpha(liveCardAlpha.coerceAtLeast(FlatCourseCardMinimumAlpha))
+        useGlass -> if (glassWallpaperCardGradient) glassTintSpec.alpha else glassTintSpec.alpha * glassTintSpec.topTintFloor
         simpleBlurBackdrop != null -> courseSimpleBlurTintAlpha(liveCardAlpha, quality, hasWallpaper)
         !config.courseCardGlassEnabled && !config.courseCardGaussianBlurEnabled ->
             liveCardAlpha.coerceAtLeast(if (hasWallpaper) 0.35f else 0.92f)
@@ -454,14 +548,12 @@ fun CourseGlassCard(
     val textBackground = rememberCourseTextBackground(
         base = baseColor, tintAlpha = textSurfaceAlpha,
         blurred = useGlass || simpleBlurBackdrop != null,
-        blurPx = with(androidx.compose.ui.platform.LocalDensity.current) {
-            (if (useGlass) liquidEffectFrame.blur ?: 0.dp else simpleBlurValue.dp).toPx()
-        },
-        outline = useGlass && outlineLightEnabled, expanded = expandedOutlineLight,
+        blurPx = if (useGlass) glassCourseBlurPx else with(density) { simpleBlurValue.dp.toPx() },
+        outline = useGlass && glassWallpaperCardGradient, expanded = expandedOutlineLight,
         flatBackground = pageBackground.takeUnless { hasWallpaper },
         ready = textCardReady, cardBounds = textCardBounds,
-        surfaceDimAlpha = if (useGlass) LiquidCourseCardSurfaceDimAlpha else 0f,
-        flatAccentTintAlpha = textSurfaceAlpha.takeIf { readableFlatInk }
+        surfaceDimAlpha = 0f,
+        flatAccentTintAlpha = (if (useGlass) glassTintSpec.alpha else textSurfaceAlpha).takeIf { readableFlatInk }
     )
     val simpleMaterial = GlassMaterialSpec.simpleBlur(simpleBlurValue.dp)
     val simpleDescriptor = rememberGlassSurfaceDescriptor(
@@ -470,112 +562,204 @@ fun CourseGlassCard(
         materialRole = GlassMaterialRole.SimpleBlur,
         sceneKey = "course-card-simple-blur"
     )
-    val backdropViewport = com.xiaomanjun.sleepdownschedule.glass.LocalCourseBackdropViewport.current
+    val backdropViewport = com.xiaomanjun.sleepdownschedule.backdrop.LocalCourseBackdropViewport.current
     // Ordinary cards consume the scene's prepared prefix from their first frame. Only an
     // explicit editor/overlay source owns local filtering; readiness never selects a backend.
     val sharedWallpaper = preparedWallpaper?.filtered
     val useSharedWallpaper = sharedWallpaper != null
     val sampledSource = sharedWallpaper ?: glassBackdrop
-    // Course highlights use a fixed cached vector instead of the Kyant directional shader.
     val cardEffects = if (useSharedWallpaper) {
         liquidEffectFrame.materialEffectsOnly().copy(blur = null, useVibrancy = false)
     } else liquidEffectFrame.materialEffectsOnly()
-    // Timetable shadows use Compose's cached drawing masks. The editor/morph compatibility
-    // shell retains its existing allocation and decoration geometry.
-    val drawCourseShadows = morphAllocation == null && surfaceBackdrop == null
-    val decoratedFrame = if (drawCourseShadows) liquidEffectFrame.copy(shadowAlpha = null, innerShadow = null) else liquidEffectFrame
-    val decorationEffectFrame = decoratedFrame.decorationOnly().copy(highlight = null)
-    // At rest and during ordinary card motion, one draw node owns the sampled material,
-    // tint and decorations. They then use the same measured size, outline and placement.
-    // Exported morph surfaces keep their own decoration geometry.
+    // Wallpaper-free liquid cards follow Glow's flat COUI course material: the same shaded
+    // page backing, bottom-lit course tint and contour instead of an opaque flat fill.
+    val noWallpaperCourseSurface = !hasWallpaper && course != null && renderSurface
+    // Keep one surface owner; contour glow and caustic follow Glow's exact recipe so only lens refraction differs.
+    val drawCourseContour = ((useGlass && outlineLightEnabled) ||
+        (noWallpaperCourseSurface && nativeEdgeEffects)) && renderSurface && drawMaterialNodes &&
+        nativeEdgeEffects && contourGlowEnabled && !performanceMaterial && Build.VERSION.SDK_INT >= 33
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
+    val drawCourseCaustic = useGlass && renderSurface && drawMaterialNodes && nativeCaustic &&
+        !superPerformance && !performanceMaterial && outlineLightEnabled && Build.VERSION.SDK_INT >= 34 &&
+        localBackdrop != null
+    val useLegacyHighlight = useGlass && nativeEdgeEffects && outlineLightEnabled &&
+        (Build.VERSION.SDK_INT < 33 || performanceMaterial)
     val unifiedLiquidSurface = useGlass && renderSurface && drawMaterialNodes
     val unifiedLiquidEffectFrame = if (useSharedWallpaper) {
-        decoratedFrame.copy(blur = null, useVibrancy = false, highlight = null)
-    } else decoratedFrame.copy(highlight = null)
-    val presetHighlight = Modifier.presetCourseCardHighlight(
+        liquidEffectFrame.copy(blur = null, useVibrancy = false, highlight = null)
+    } else liquidEffectFrame.copy(highlight = null)
+    val presetHighlight = if (useLegacyHighlight) Modifier.presetCourseCardHighlight(
         shape = shape,
-        alpha = if (performanceMaterial) 0.20f else (liquidEffectFrame.highlight?.alpha ?: 0f) *
-            if (outlineLightEnabled && lightGlass) 0.55f else 1f,
+        alpha = if (performanceMaterial) 0.20f else 0.045f,
         enabled = { viewportMaterialVisible },
         bounds = { morphAllocation?.localBounds() },
         strokeWidth = if (performanceMaterial) 0.8.dp else 0.5.dp
-    )
-    val configuredAlpha = config.cardAlpha
-    val configuredBrightness = config.wallpaperBrightness
-    // Like Nexio's CourseCard, retain the actual surface callback, not only a wrapper.
-    // Replacing a callback stored in snapshot state invalidates the sampled draw even if
-    // its pixels are identical, which otherwise repeats work on unrelated recompositions.
-    val liquidSurfaceDraw: DrawScope.() -> Unit = remember(previewState, configuredAlpha,
-        configuredBrightness, outlineLightEnabled, quality, hasWallpaper, baseColor,
-        expandedOutlineLight, lightGlass, tintHeightPx) {
-        var cachedTint = Color.Unspecified
-        var cachedHeight = Float.NaN
-        var cachedBrush: Brush? = null
-        val draw: DrawScope.() -> Unit = {
-        val liveAlpha = previewState?.cardAlpha ?: configuredAlpha
-        val brightnessAttenuation = courseCardBrightnessAttenuation(
-            configuredBrightness,
-            outlineLightEnabled
-        )
-        val tintStrength = if (outlineLightEnabled) 0.75f else liveAlpha
-        val tintAlpha = courseGlassTintAlpha(tintStrength, quality, hasWallpaper) *
-            brightnessAttenuation
-        val tint = baseColor.copy(alpha = tintAlpha)
-        if (outlineLightEnabled) {
-            val height = tintHeightPx?.invoke()?.coerceIn(1f, size.height.coerceAtLeast(1f)) ?: size.height
-            if (cachedTint != tint || cachedHeight != height) {
-                cachedTint = tint
-                cachedHeight = height
-                cachedBrush = bottomLitGlassTintBrush(tint, height, expanded = expandedOutlineLight,
-                    colorTransform = { courseGlassSurfaceColor(it, lightGlass) })
+    ) else Modifier
+    val glassCourseMaterial = remember(dark, glassCourseBlurPx) {
+        if (Build.VERSION.SDK_INT >= 29) couiGlassCourseMaterial(dark).copy(blurRadius = glassCourseBlurPx) else null
+    }
+    val glassCourseShaderTransform = remember(glassCourseMaterial) {
+        if (Build.VERSION.SDK_INT >= 29 && glassCourseMaterial != null) CouiControlMaterialShader(glassCourseMaterial) else null
+    }
+    val noWallpaperBackingPaint = remember(noWallpaperCourseSurface, pageBackground, glassCourseShaderTransform) {
+        if (noWallpaperCourseSurface && Build.VERSION.SDK_INT >= 29 && glassCourseShaderTransform != null) {
+            val argb = pageBackground.toArgb()
+            val constant = android.graphics.LinearGradient(0f, 0f, 1f, 0f, argb, argb,
+                android.graphics.Shader.TileMode.CLAMP)
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = glassCourseShaderTransform(constant) }
+        } else null
+    }
+    val glassFallbackEffects: com.sleepdown.backdrop.BackdropEffectScope.() -> Unit = remember(
+        useSharedWallpaper, glassCourseBlurPx, unifiedLiquidEffectFrame, cardEffects, unifiedLiquidSurface
+    ) {
+        {
+            val activeFrame = if (unifiedLiquidSurface) unifiedLiquidEffectFrame else cardEffects
+            if (!useSharedWallpaper && glassCourseBlurPx > 0f) blur(glassCourseBlurPx)
+            val lensHeightPx = activeFrame.lensHeight?.toPx() ?: 0f
+            val lensAmountPx = activeFrame.lensAmount?.toPx() ?: 0f
+            if (lensHeightPx > 0f && lensAmountPx > 0f) {
+                lens(lensHeightPx, lensAmountPx, depthEffect = activeFrame.depthEffect,
+                    chromaticAberration = activeFrame.chromaticAberration)
             }
-            drawRect(requireNotNull(cachedBrush))
-        } else {
-            drawRect(courseGlassSurfaceColor(tint, lightGlass))
+            colorFilter(GlassCourseOverlayFilter)
+            colorFilter(GlassCourseLuminosityFilter)
         }
-        // Darken the sampled surface and its tint together, before foreground and rim.
-        // This stays in the existing draw callback: no readback, filter or offscreen layer.
-        drawRect(LiquidCourseCardSurfaceTone.copy(alpha = LiquidCourseCardSurfaceDimAlpha))
+    }
+    val sharedContourSource = preparedWallpaper ?: wallpaper
+    val sharedContour = drawCourseContour && sharedContourSource != null
+    val fallbackContour = if (drawCourseContour && !sharedContour && Build.VERSION.SDK_INT >= 33) {
+        remember { CouiContour(style = CouiContourStyle.LauncherFolder) }
+    } else null
+    val contourPaint = if (drawCourseContour) remember { Paint(Paint.ANTI_ALIAS_FLAG) } else null
+    val contourModifier = if (drawCourseContour && contourPaint != null && Build.VERSION.SDK_INT >= 33) {
+        Modifier.drawWithCache {
+            val corners = glassCardMaterialCorners(shape, size, this, layoutDirection)
+            val painter = if (sharedContour && corners != null) {
+                sharedContourSource?.contourPrograms?.forGeometry(size, this.density, corners.radius, corners.weight)
+            } else fallbackContour
+            if (corners != null && painter != null) {
+                contourPaint.shader = painter.shader(
+                    size, this.density, corners.radius, corners.weight,
+                    Color.Transparent, 0.1f, 0.35f, 1f, lineWidthPx = 2.5f * this.density
+                )
+            }
+            onDrawWithContent {
+                drawContent()
+                if (corners != null && painter != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, contourPaint)
+                }
+            }
+        }
+    } else Modifier
+    val samplingKey = LocalBackdropRecordKey.current
+    val causticNeedsLiveBackdrop = drawCourseCaustic && preparedWallpaper?.hasStaticBitmap != true
+    val causticCouiBackdrop = if (causticNeedsLiveBackdrop && localBackdrop != null) {
+        rememberCouiGlassBackdrop(localBackdrop)
+    } else null
+    val causticModifier = if (drawCourseCaustic && Build.VERSION.SDK_INT >= 34) {
+        val projection = remember(courseColor, density.density) {
+            val fabShadow = CouiFabDefaults.shadow(courseColor, density.density, contourGlowEnabled = true)
+            val side = with(density) { 2.dp.toPx() }
+            val bottom = with(density) { 7.5.dp.toPx() }
+            fabShadow.copy(layout = Rect(-side, fabShadow.layout.top, side, bottom))
+        }
+        val cornerRadius: (Size) -> Float? = { size ->
+            glassCardMaterialCorners(shape, size, density, layoutDirection)?.radius
+        }
+        val causticPrograms = preparedWallpaper?.takeIf { it.hasStaticBitmap }?.causticPrograms
+        if (preparedWallpaper?.hasStaticBitmap == true && causticPrograms != null) {
+            Modifier.drawCouiCaustic(
+                sample = { coordinates, padding ->
+                    preparedWallpaper.textureRenderer?.shader(
+                        preparedWallpaper, coordinates, 0f, Offset(-padding, -padding)
+                    )
+                },
+                redraw = samplingKey,
+                cornerRadius = cornerRadius,
+                shadow = projection,
+                programs = causticPrograms
+            )
+        } else if (causticCouiBackdrop != null) {
+            Modifier.drawCouiCaustic(
+                backdrop = causticCouiBackdrop,
+                cornerRadius = cornerRadius,
+                shadow = projection,
+                sampleScale = if (preparedWallpaper != null) 0.5f else 1f
+            )
+        } else Modifier
+    } else Modifier
+    // Retain the actual surface callback so unrelated recompositions do not invalidate sampled draws.
+    val liquidSurfaceDraw: DrawScope.() -> Unit = remember(
+        baseColor,
+        glassTintSpec.alpha,
+        glassTintSpec.topTintFloor,
+        glassTintSpec.translucentOverBackdrop,
+        expandedOutlineLight,
+        lightCardBacking,
+        tintHeightPx
+    ) {
+        fun tintBrush(height: Float) = bottomLitGlassTintBrush(
+            baseColor.copy(alpha = glassTintSpec.alpha),
+            height,
+            topTintFloor = glassTintSpec.topTintFloor,
+            expanded = expandedOutlineLight,
+            colorTransform = if (glassTintSpec.translucentOverBackdrop) { it -> it } else ::tintOnBacking,
+        )
+        var cachedHeight = Float.POSITIVE_INFINITY
+        var cachedBrush = tintBrush(cachedHeight)
+        val draw: DrawScope.() -> Unit = {
+            val rawHeight = tintHeightPx?.invoke()?.coerceIn(1f, size.height.coerceAtLeast(1f))
+                ?: Float.POSITIVE_INFINITY
+            val height = if (rawHeight.isFinite()) rawHeight.roundToInt().toFloat().coerceAtLeast(1f) else rawHeight
+            if (cachedHeight != height) {
+                cachedHeight = height
+                cachedBrush = tintBrush(height)
+            }
+            drawRect(cachedBrush)
         }
         draw
     }
     val stableCardShape: () -> Shape = remember(shape) { { shape } }
     val stableMaterialEnabled: () -> Boolean = remember(drawMaterialNodes) { { drawMaterialNodes } }
     val stableMaterialBounds: () -> Rect? = remember(morphAllocation) { { morphAllocation?.localBounds() } }
+    val cardSpotlightRadiusPx = followLightRadius?.let { with(density) { it.toPx() } }
+    val (cardSpotlightInput, drawCardSpotlight) = rememberCouiSpotlight(
+        interactive = renderSurface && followTouch && nativeEdgeEffects && !superPerformance,
+        preset = SpotlightPreset.OpaqueMedium2,
+        dark = dark,
+        intensity = if (dark) 0.15f else 1f,
+        color = null,
+        startRadius = cardSpotlightRadiusPx?.times(0.2f),
+        endRadius = cardSpotlightRadiusPx,
+        scaleRadiusToBounds = cardSpotlightRadiusPx == null,
+        externalTouch = externalTouch?.let { provider ->
+            {
+                val touch = provider()
+                CouiSpotlightTouch(touch.position, touch.pressed)
+            }
+        },
+        cancelOnConsumedMove = true,
+    )
     val cardModifier = statusModifier.onGloballyPositioned {
         textCardCoordinates[0] = it
         textCardReady = true
     }
+        .then(if (drawCardSpotlight != null) Modifier.drawWithCache {
+            val lightClip = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+            onDrawWithContent {
+                drawContent()
+                clipPath(lightClip) { drawCardSpotlight.invoke(this) }
+            }
+        } else Modifier)
+        .then(cardSpotlightInput)
         .then(
-            if (onClick == null) Modifier else Modifier
-                .pointerInput(onClick) {
-                    awaitEachGesture {
-                        awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Initial
-                        )
-                        pressed = true
-                        try {
-                            waitForUpOrCancellation(pass = PointerEventPass.Initial)
-                        } finally {
-                            pressed = false
-                        }
-                    }
-                }
-                .clickable(
-                    interactionSource = clickInteractionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onClick
-                )
+            if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
         )
     Box(modifier = cardModifier) {
         // Only sampled blur/lens is suspended. Tint and full-resolution decoration stay intact.
         val surfaceContent: @Composable BoxScope.() -> Unit = {
-            if (renderSurface && useGlass && drawCourseShadows) {
-                liquidEffectFrame.shadowAlpha?.let { shadowAlpha ->
-                    Box(Modifier.matchParentSize().courseGlassOuterShadow(shape, shadowAlpha) { viewportMaterialVisible })
-                }
+            if (causticModifier != Modifier) {
+                Box(Modifier.matchParentSize().then(causticModifier))
             }
             val surfaceModifier = if (!renderSurface) {
                 Modifier
@@ -585,27 +769,32 @@ fun CourseGlassCard(
                     source = preparedWallpaper,
                     shape = stableCardShape,
                     frame = unifiedLiquidEffectFrame,
+                    shaderTransform = glassCourseShaderTransform,
                     enabled = stableMaterialEnabled,
                     onSurface = liquidSurfaceDraw,
+                    radiusPx = glassCourseBlurPx,
+                    brightness = 1f,
                 )
             } else if (useGlass) {
                 Modifier
                     .matchParentSize()
                     .sleepDownGlassSurface(
-                            backdrop = requireNotNull(sampledSource),
-                            descriptor = liquidDescriptor,
-                            material = tokens,
-                            shape = stableCardShape,
-                            effectFrame = if (unifiedLiquidSurface) unifiedLiquidEffectFrame else cardEffects,
-                            effectInputKey = if (unifiedLiquidSurface) unifiedLiquidEffectFrame.materialEffectsOnly() else cardEffects,
-                            backdropViewport = backdropViewport.takeIf { morphAllocation == null },
-                            backdropSampleScale = if (surfaceBackdrop != null && morphAllocation == null) editorSampleScale else 1f,
-                            cacheDecorations = morphAllocation == null,
-                            placementLayer = morphAllocation != null,
-                            renderEnabled = stableMaterialEnabled,
-                            renderBounds = stableMaterialBounds,
-                            allocationPaddingPx = morphAllocation?.paddingPx,
-                            onDrawSurface = if (unifiedLiquidSurface) liquidSurfaceDraw else null
+                        backdrop = requireNotNull(sampledSource),
+                        descriptor = liquidDescriptor,
+                        material = tokens,
+                        shape = stableCardShape,
+                        effectFrame = if (unifiedLiquidSurface) unifiedLiquidEffectFrame else cardEffects,
+                        effectInputKey = (if (unifiedLiquidSurface) unifiedLiquidEffectFrame.materialEffectsOnly() else cardEffects) to glassCourseBlurPx,
+                        effectsOverride = glassFallbackEffects,
+                        backdropViewport = backdropViewport.takeIf { morphAllocation == null },
+                        backdropSampleScale = if (morphAllocation == null) editorSampleScale else 1f,
+                        cacheDecorations = morphAllocation == null,
+                        placementLayer = morphAllocation != null,
+                        renderEnabled = stableMaterialEnabled,
+                        renderBounds = stableMaterialBounds,
+                        allocationPaddingPx = morphAllocation?.paddingPx,
+                        darkOverride = dark,
+                        onDrawSurface = if (unifiedLiquidSurface) liquidSurfaceDraw else null
                     )
             } else if (Build.VERSION.SDK_INT >= 33 && simpleBlurBackdrop != null && preparedWallpaper?.supportsTexture == true &&
                 morphAllocation == null && surfaceBackdrop == null) {
@@ -627,6 +816,19 @@ fun CourseGlassCard(
                         shape = stableCardShape,
                         effectFrame = GlassEffectFrame(blur = if (useSharedWallpaper) null else simpleBlurValue.dp)
                     )
+            } else if (noWallpaperCourseSurface) {
+                Modifier
+                    .matchParentSize()
+                    .clip(shape)
+                    .drawBehind {
+                        val backing = noWallpaperBackingPaint
+                        if (backing != null) {
+                            drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, backing)
+                        } else {
+                            drawRect(pageBackground)
+                        }
+                        liquidSurfaceDraw()
+                    }
             } else {
                 Modifier
                     .matchParentSize()
@@ -644,11 +846,10 @@ fun CourseGlassCard(
             }
             Box(
                 surfaceModifier
-                    .then(if (unifiedLiquidSurface) presetHighlight else Modifier)
+                    .then(if ((unifiedLiquidSurface || noWallpaperCourseSurface) && drawCourseContour) contourModifier else Modifier)
+                    .then(if (unifiedLiquidSurface && useLegacyHighlight) presetHighlight else Modifier)
             )
             if (useGlass && !unifiedLiquidSurface) {
-                // Shared/downsampled consumers own only the expensive sampled backdrop. Keep tint,
-                // highlight, outer shadow and inner shadow at full resolution and per-card geometry.
                 Box(
                     Modifier
                         .matchParentSize()
@@ -657,7 +858,7 @@ fun CourseGlassCard(
                             descriptor = liquidDescriptor,
                             material = tokens,
                             shape = { shape },
-                            effectFrame = decorationEffectFrame,
+                            effectFrame = GlassEffectFrame(blur = null),
                             cacheDecorations = morphAllocation == null,
                             placementLayer = morphAllocation != null,
                             renderEnabled = { viewportMaterialVisible },
@@ -667,7 +868,8 @@ fun CourseGlassCard(
                             effectsOverride = {},
                             onDrawSurface = liquidSurfaceDraw
                         )
-                        .then(presetHighlight)
+                        .then(if (drawCourseContour) contourModifier else Modifier)
+                        .then(if (useLegacyHighlight) presetHighlight else Modifier)
                 )
             } else if (simpleBlurBackdrop != null) {
                 Box(
@@ -694,29 +896,6 @@ fun CourseGlassCard(
                     )
                 )
             }
-            // Full-resolution additive inner light, independent of the sampled blur/lens. The base
-            // tint fades toward the top while the brighter bottom light spreads with smooth falloff.
-            if (renderSurface && useGlass && drawCourseShadows) {
-                liquidEffectFrame.innerShadow?.let { shadow ->
-                    Box(Modifier.matchParentSize().courseGlassInnerShadow(shape, shadow.radius, shadow.alpha) { viewportMaterialVisible })
-                }
-            }
-            if (outlineLightEnabled && !performanceMaterial) {
-                VerticalGlassAccentOverlay(
-                    accentColor = baseColor,
-                    shape = shape,
-                    lightGlass = lightGlass,
-                    intensity = (previewState?.cardAlpha ?: config.cardAlpha) *
-                        courseCardBrightnessAttenuation(
-                            config.wallpaperBrightness,
-                            outlineLightEnabled = true
-                        ),
-                    expanded = expandedOutlineLight,
-                    surroundingEdgeGlow = true,
-                    morphAllocation = morphAllocation,
-                    modifier = Modifier.matchParentSize()
-                )
-            }
         }
         if (surfaceBackdrop != null) {
             // Record the shell alone; the editor body and header are later siblings.
@@ -725,13 +904,5 @@ fun CourseGlassCard(
             surfaceContent()
         }
         CompositionLocalProvider(LocalCourseTextBackground provides textBackground) { content() }
-        if (pressed) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .clip(shape)
-                    .background(Color.Black.copy(alpha = 0.13f))
-            )
-        }
     }
 }

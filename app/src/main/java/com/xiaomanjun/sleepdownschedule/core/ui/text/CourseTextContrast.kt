@@ -5,6 +5,8 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import kotlin.math.roundToInt
 
 /** Preserve an accent's hue while making ordinary-sized text readable on a known surface. */
@@ -83,29 +85,79 @@ private fun courseHue(seed: Color): Float {
     }
 }
 
-/** Wallpaper lettering keeps the course hue and follows the page's foreground polarity. */
-internal fun courseTextColorForPage(seed: Color, hasWallpaper: Boolean, lightText: Boolean): Color {
-    val value = maxOf(seed.red, seed.green, seed.blue)
-    val chroma = value - minOf(seed.red, seed.green, seed.blue)
-    val saturation = if (value > 0f) chroma / value else 0f
-    val hue = courseHue(seed)
-    if (!hasWallpaper) return Color.hsv(hue, saturation * 0.46f, 1f)
-    val vivid = Color.hsv(hue, (saturation * 2f).coerceAtMost(1f), value)
-    if (!lightText) {
-        // Bright wallpapers still need dark ink, but the old fixed 0.38 value made every
-        // course look muddy. Keep the most vivid same-hue color that remains readable on a
-        // white card instead of flattening all titles to one arbitrary darkness.
-        return readableAccentColor(
-            Color.hsv(hue, (saturation * 2f).coerceAtMost(1f), 0.72f),
-            background = Color.White,
-            minimumContrast = 4.5f
-        )
+/**
+ * Resolve vivid, legible course ink using Google Material 3's HCT color space (CAM16 + CIE L*).
+ * Keeps perceptual hue locked and chroma near the sRGB peak at the tone closest to mid-tone
+ * that still clears [minimumContrast], avoiding the muddy desaturation of linear RGB lerping.
+ */
+internal fun vividAccentInkColor(
+    seed: Color,
+    background: Color,
+    minimumContrast: Float = 4.5f,
+): Color {
+    val bgArgb = background.copy(alpha = 1f).toArgb()
+    val hct = FloatArray(3)
+    ColorUtils.colorToM3HCT(seed.copy(alpha = 1f).toArgb(), hct)
+    val hue = hct[0]
+    val sourceChroma = hct[1]
+    if (sourceChroma < 8f) {
+        return readableAccentColor(seed, background, minimumContrast)
     }
-    return Color(
-        vivid.red + (1f - vivid.red) * 0.4f,
-        vivid.green + (1f - vivid.green) * 0.4f,
-        vivid.blue + (1f - vivid.blue) * 0.4f
-    )
+    val brighten = ColorUtils.calculateLuminance(bgArgb) < 0.18
+    // Material 3 Expressive keeps vibrant on-container chroma high rather than halving saturation.
+    val targetChroma = maxOf(sourceChroma * 1.15f, 58f).coerceAtMost(84f)
+    val lowBound = if (brighten) 52f else 0f
+    val highBound = if (brighten) 100f else 68f
+    val seedTone = hct[2].coerceIn(lowBound, highBound)
+    val preferred = ColorUtils.M3HCTToColor(hue, targetChroma, seedTone)
+    if (ColorUtils.calculateContrast(preferred, bgArgb) >= minimumContrast) {
+        // Choose the most vibrant achievable tone closer to mid-tone if already well past target.
+        val edge = if (brighten) lowBound else highBound
+        val edgeCandidate = ColorUtils.M3HCTToColor(hue, targetChroma, edge)
+        if (ColorUtils.calculateContrast(edgeCandidate, bgArgb) >= minimumContrast) {
+            return Color(edgeCandidate)
+        }
+        var lo = if (brighten) lowBound else seedTone
+        var hi = if (brighten) seedTone else highBound
+        repeat(16) {
+            val mid = (lo + hi) * 0.5f
+            val ok = ColorUtils.calculateContrast(ColorUtils.M3HCTToColor(hue, targetChroma, mid), bgArgb) >= minimumContrast
+            if (brighten) {
+                if (ok) hi = mid else lo = mid
+            } else {
+                if (ok) lo = mid else hi = mid
+            }
+        }
+        return Color(ColorUtils.M3HCTToColor(hue, targetChroma, if (brighten) hi else lo))
+    }
+    val limit = if (brighten) highBound else lowBound
+    var lo = if (brighten) seedTone else limit
+    var hi = if (brighten) limit else seedTone
+    repeat(16) {
+        val mid = (lo + hi) * 0.5f
+        val ok = ColorUtils.calculateContrast(ColorUtils.M3HCTToColor(hue, targetChroma, mid), bgArgb) >= minimumContrast
+        if (brighten) {
+            if (ok) hi = mid else lo = mid
+        } else {
+            if (ok) lo = mid else hi = mid
+        }
+    }
+    return Color(ColorUtils.M3HCTToColor(hue, targetChroma, if (brighten) hi else lo))
+}
+
+/** Wallpaper lettering keeps the course hue and vivid M3 HCT chroma at WCAG AA contrast. */
+internal fun courseTextColorForPage(seed: Color, hasWallpaper: Boolean, lightText: Boolean): Color {
+    if (!hasWallpaper) {
+        val hct = FloatArray(3)
+        ColorUtils.colorToM3HCT(seed.copy(alpha = 1f).toArgb(), hct)
+        val chroma = if (hct[1] < 8f) 0f else maxOf(hct[1] * 1.1f, 54f).coerceAtMost(78f)
+        val tone = maxOf(hct[2], 78f).coerceAtMost(84f)
+        return Color(ColorUtils.M3HCTToColor(hct[0], chroma, tone))
+    }
+    // Real dark glass cards sit slightly above #121212 (lum ~ 0.02); resolving against #272729
+    // keeps dark-mode colored text brighter, electric-vivid, and >= 4.5:1 on frosted cards.
+    val referenceSurface = if (lightText) Color(0xFF272729) else Color.White
+    return vividAccentInkColor(seed, referenceSurface, minimumContrast = 4.5f)
 }
 
 /** Choose the higher-contrast shadow for the actual colored glyph, not the page foreground. */

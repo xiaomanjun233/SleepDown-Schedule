@@ -1,13 +1,20 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.widget.*
 
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconMode
 
 import kotlinx.serialization.Serializable
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiAuthType
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderType
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
 
 @Serializable
 enum class BackupImportMode {

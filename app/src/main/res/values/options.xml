@@ -1,0 +1,15 @@
+<resources>
+    <string name="option_light">浅色</string>
+    <string name="option_dark">深色</string>
+    <string name="option_follow">跟随</string>
+    <string name="option_minimal">简约</string>
+    <string name="option_character">看板娘</string>
+    <string name="option_glass">液态玻璃</string>
+    <string name="option_glow">凝光视效</string>
+    <string name="option_regular">普通通知</string>
+    <string name="option_live">实时活动</string>
+    <string name="option_cloud">流体云</string>
+    <string name="option_cloud_live">流体云+实时活动</string>
+    <string name="option_yoyo_live">YOYO建议+实时活动</string>
+    <string name="option_island">超级岛</string>
+</resources>

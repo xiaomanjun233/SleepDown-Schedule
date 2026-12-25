@@ -1,10 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleScreenViewModel
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -25,7 +25,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 
 /** Commits only adjustments; the calling detailed-settings page retains its other drafts. */
-class ScheduleAdjustmentsActivity : ComponentActivity() {
+class ScheduleAdjustmentsActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ActivityTransitionCoordinator.prepareDestinationBeforeOnCreate(this)
         super.onCreate(savedInstanceState)
@@ -34,9 +34,9 @@ class ScheduleAdjustmentsActivity : ComponentActivity() {
         val scheduleId = intent.getIntExtra(ScheduleIdExtra, -1)
         if (scheduleId <= 0) { finish(); return }
         setContent {
-            val app = application as CourseScheduleApp
+            val app = application
             val viewModel: ScheduleScreenViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = ScheduleScreenViewModel.Factory(app, app.repository, app.applicationScope)
+                factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository)
             )
             val state by viewModel.allSchedulesState.collectAsStateWithLifecycle()
             val commit by viewModel.adjustmentCommit.collectAsStateWithLifecycle()

@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,7 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
@@ -90,6 +91,10 @@ internal fun AiEduBrowserWindow(taskId: String?, config: ScheduleConfigEntity, b
                 }
             }
         }
+        val windowDebugDesc = stringResource(R.string.import_window_debug_desc)
+        val windowDragDesc = stringResource(R.string.import_window_drag_desc)
+        val moveTopLeft = stringResource(R.string.import_window_move_tl)
+        val moveBottomRight = stringResource(R.string.import_window_move_br)
         GlassSurface(backdrop, config, shape = RoundedRectangle(20.dp), nativeMaterial = true,
             nativeDark = appUsesDarkTheme(config), debugLabel = "AiEduBrowserWindow",
             modifier = Modifier.offset { IntOffset(motion.position.x.roundToInt(), motion.position.y.roundToInt()) }
@@ -101,7 +106,7 @@ internal fun AiEduBrowserWindow(taskId: String?, config: ScheduleConfigEntity, b
                     }
                 }
                 .width(width).clip(RoundedCornerShape(20.dp)).softBlurEnter(session)
-                .semantics { contentDescription = "教务调试窗口" }) {
+                .semantics { contentDescription = windowDebugDesc }) {
             Column {
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 12.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -123,21 +128,21 @@ internal fun AiEduBrowserWindow(taskId: String?, config: ScheduleConfigEntity, b
                             motion.dragBy(delta)
                         }
                     }.semantics {
-                        contentDescription = "拖动教务窗口"
+                        contentDescription = windowDragDesc
                         customActions = listOf(
-                            CustomAccessibilityAction("移到左上角") { motion.moveToFraction(Offset.Zero); true },
-                            CustomAccessibilityAction("移到右下角") { motion.moveToFraction(Offset(1f, 1f)); true })
+                            CustomAccessibilityAction(moveTopLeft) { motion.moveToFraction(Offset.Zero); true },
+                            CustomAccessibilityAction(moveBottomRight) { motion.moveToFraction(Offset(1f, 1f)); true })
                     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(painterResource(R.drawable.ic_web_mode), null, tint = colors.primary, modifier = Modifier.size(18.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(session.address.ifBlank { "教务网页" }, style = AiImportTextStyles.SmallTitle,
+                            Text(session.address.ifBlank { stringResource(R.string.import_ai_edu_page) }, style = AiImportTextStyles.SmallTitle,
                                 color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(activity, style = AiImportTextStyles.Caption, color = colors.secondary,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Icon(if (expanded) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
-                        if (expanded) "收起教务网页" else "展开教务网页", tint = colors.primary,
+                        stringResource(if (expanded) R.string.import_window_collapse_desc else R.string.import_window_expand_desc), tint = colors.primary,
                         modifier = Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { motion.stop(); expanded = !expanded }.padding(11.dp))
                 }
                 // Keep a real, nonzero viewport mounted when collapsed. Only its visible slot shrinks;
@@ -148,7 +153,7 @@ internal fun AiEduBrowserWindow(taskId: String?, config: ScheduleConfigEntity, b
                             .requiredSize(expandedWidth, bodyHeight),
                         update = { it.importantForAccessibility = if (expanded) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS },
                         onRelease = { session.restore(it) })
-                    if (unavailable) Text("网页已关闭或正在其他窗口中显示", color = colors.secondary,
+                    if (unavailable) Text(stringResource(R.string.import_window_unavailable), color = colors.secondary,
                         style = AiImportTextStyles.Secondary, modifier = Modifier.fillMaxSize()
                             .background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(16.dp))
                 }

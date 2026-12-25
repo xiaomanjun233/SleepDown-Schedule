@@ -1,6 +1,10 @@
-# Day Agent 工具与提示词运行规范
+# AI 助理（Day Agent）工具与提示词运行规范
 
-本文记录今日助手的请求阶段、工具生命周期和提示词边界，目标是减少无意义的模型轮次和重复上下文，同时保持模型自主选择工具、组合操作与迁移自检的能力。
+本文记录 AI 助理的请求阶段、工具生命周期和提示词边界，目标是减少无意义的模型轮次和重复上下文，同时保持模型自主选择工具、组合操作与迁移自检的能力。
+
+## 会话与数据边界
+
+后台运行由 `background/DayAgentRunCoordinator` 按课表和日期串行调度，回调同时检查运行代次和当前交互对象，避免上一条消息覆盖队列中的下一条。`DayAgentService` 装配用户上下文、授权与供应商。`AgentDecisionLoop` 管理工具轮次、校验与收尾，协议适配器负责配对和传输。执行和展示约定见 [AI 任务执行架构](../ai/AGENT_HARNESS.md)。天气、用量、存储和工具解析独立维护。`DayAgentRepository` 通过同一入口保存首问与追加输入，`AgentDao.completeTurn` 在一个事务中核对全部输入的课表、会话、角色与待处理状态，再提交答复。用户撤回其中一条后，迟到的答复不能覆盖撤回结果。同进程的前台服务与页面共享消息锁，撤回和提交按顺序执行。超时清理排除仍在运行的输入，任务取消时只处理本轮仍待提交的消息。
 
 ## 请求阶段与连续追问
 
@@ -8,7 +12,7 @@
 2. `TaskStage`：每轮提供可用工具与简短功能目录；模型按需读取事实和 `GET_ACTION_GUIDE` 分区说明，再通过 `PROPOSE_ACTIONS` 提交完整计划。首次会话与缓存追问使用同一流程。
 3. `FinalAnswerStage`：轮次用尽、重复读取不再取得新事实或输出修复仍失败时的收敛入口，只基于已有事实回答；不足时说明缺口，不编造计划。
 
-任务循环最多 6 轮，为组合任务留下连续依赖查询的空间；独立读取同轮并行提出，事实充分立即完成，重复相同查询且没有新事实时结束。空正文、旧占位符或内部协议允许一次带原生工具的重试，不能把格式错误当成“查询已完成”。MiMo `web_search` 的一次强制重试属于同一供应商搜索请求，不占用本地工具轮次。
+任务循环由 `MaxAgentToolRounds` 限制轮数。独立读取同轮并行提出，事实充分立即完成，重复相同查询且没有新事实时结束。空正文、旧占位符或内部协议允许一次带原生工具的重试，不能把格式错误当成“查询已完成”。MiMo `web_search` 的一次强制重试属于同一供应商搜索请求，不占用本地工具轮次。
 
 不预设任务属于今日课程，也不强制读取概览。每个回合只预载核对版本后仍有效的缓存事实，其余查询由模型自主选择。`GET_CURRENT_OVERVIEW` 和周课表的课程行包含真实 ID、完整可编辑字段、实际日期以及原教学周，任一入口定位的对象都可用于准备修改。缓存只保存读取结果，不保存模型决策或执行授权。实际 token 和延迟以供应商 usage 与遥测为准。
 
@@ -16,14 +20,14 @@
 
 | 类型 | 工具 | 本轮策略 |
 | --- | --- | --- |
-| 一次性事实快照 | `GET_CURRENT_OVERVIEW`、`GET_WEEK_SCHEDULE`、`GET_SEMESTER_SCHEDULE`、`GET_PERIODS`、`GET_SETTINGS`、`GET_SCHEDULE_ADJUSTMENTS`、`GET_SCHEDULES` | 成功调用后从下一轮工具 schema 移除，结果继续保留在上下文 |
+| 一次性事实快照 | `GET_CURRENT_OVERVIEW`、`GET_WEEK_SCHEDULE`、`GET_SEMESTER_SCHEDULE`、`GET_PERIODS`、`GET_SETTINGS`、`GET_SCHEDULE_ADJUSTMENTS`、`GET_SCHEDULES`、`GET_CAMPUS_EXAMS`、`GET_CAMPUS_GRADES`、`GET_CAMPUS_CREDITS` | 成功调用后从下一轮工具 schema 移除，结果继续保留在上下文 |
 | 可重复检索 | `SEARCH_COURSES` | 一次组合关键词、记录 ID、精确名称/教师/地点、星期、节次与教学周；同参数结果走本轮缓存 |
 | 功能说明 | `GET_ACTION_GUIDE` | 按课程、作息、设置、调休、多课表、导航六个分区加载格式；可与必要事实同轮查询 |
 | 计划自检 | `PROPOSE_ACTIONS` | 单独提交完整数组；失败返回字段与原因供模型修正，成功直接结束本轮并展示确认卡 |
 | 低频写入 | `UPDATE_MEMORY` | 最多提供一次；仍受每日授权和频率 gate 控制 |
 | 外部公开事实 | MiMo `web_search` | 仅官方支持端点提供，不替代本地课表事实 |
 
-`GET_PERIODS` 是逐节精确时间的唯一来源；`GET_SETTINGS` 只输出设置键与结构化事实，并指向 `GET_PERIODS`，避免同一条计划依赖两份可能不同步的节次事实。`GET_SCHEDULE_ADJUSTMENTS` 提供调休整表，`GET_SCHEDULES` 提供多课表 ID/名称/当前使用状态。询问调休日期时直接使用调休结果或已核对版本的缓存回答；没有保存安排时说明未配置。只有明确要求进入页面时才提出导航，不能用 `OPEN_SETTINGS` 代替查询答案。
+`GET_PERIODS` 是逐节精确时间的唯一来源；`GET_SETTINGS` 只输出设置键与结构化事实，并指向 `GET_PERIODS`，避免同一条计划依赖两份可能不同步的节次事实。`GET_SCHEDULE_ADJUSTMENTS` 提供调休整表，`GET_SCHEDULES` 提供多课表 ID/名称/当前使用状态。询问调休日期时直接使用调休结果或已核对版本的缓存回答；没有保存安排时说明未配置。`GET_CAMPUS_EXAMS`、`GET_CAMPUS_GRADES` 与 `GET_CAMPUS_CREDITS` 读取本地已缓存的校园生活考试（待考倒计时与往期分学期）、成绩（加权绩点、加权均分与学期明细）及学分进度/课表自动更新摘要；`DayAgentRepository` 仅从 `CampusCacheStore` 装配只读 `AgentCampusSnapshot` 并将缓存时间戳纳入 `sourceHash`（从不读取凭据存储）。只有明确要求进入页面时才提出导航，不能用 `OPEN_SETTINGS` 代替查询答案。
 
 ## 写入原语
 
@@ -33,7 +37,7 @@
 
 生成计划后，本地先检查 JSON/schema、真实对象、原始周次/节次、目标范围、重复和互斥操作，再预演完整结果。失败返回 `local_plan_validation` JSON，含从零开始的 `actionIndex`（能定位时）、`field`、`message` 和 `executed=false`；模型在同一回合检查刚生成的内容并修正完整计划，不要求用户手动修 JSON。正文中的旧 `<agent_actions>` 计划也必须经过这一步，不能绕过原生工具自检。
 
-修正受最多六轮任务循环约束；最终收敛输出失败时再允许一次修正，仍失败则只说明未保存，不生成确认按钮。相同调用（包括失败调用）复用结果，不反复执行；参数真正修正后允许再次校验。预览中的时间冲突作为可见警告，不擅自删除课程。自检通过不代表执行成功：用户确认后仍走事务、过期检查和数据库回读。
+修正共用同一轮数上限。最终收敛输出失败时再允许一次修正，仍失败则只说明未保存，不生成确认按钮。相同调用（包括失败调用）复用结果，不反复执行；参数真正修正后允许再次校验。预览中的时间冲突作为可见警告，不擅自删除课程。自检通过不代表执行成功：用户确认后仍走事务、过期检查和数据库回读。
 
 普通对话中的 `get_action_guide`、`propose_actions` 和正文旧计划，先经过一次独立的只读语义判断。仅当当前用户明确提出操作，且判断结果引用当前用户消息中的原文时放行；闲聊、愿望和纠正助手理解不构成修改授权。旧助手提案不作为授权依据，拒绝后回到正常回答。只在尝试提出操作时增加这次请求，纯查询不增加请求；导入草稿工作区沿用已明确发起的导入修改语义。
 
@@ -74,7 +78,9 @@ Responses 使用 `store=false` 时继续完整重放模型返回的 output items
 
 ## 共享传输层
 
-导入与助手的 HTTP/SSE 骨架统一在 `feature/importing/AiTransport.kt`（连接构造、鉴权头、超时、状态码/错误格式化、`data:` 行循环）。`AiHttp.kt` 保留 `AiImportHttpTrace` 埋点与 `AiServiceResponseException`；agent 侧的 `DayAgentChatTransport`/`AgentOpenAiResponses` 保留各自的 temperature、`store=false`、`tool_choice` 与 `IllegalStateException`。两边差异（reasoning effort、strict 函数、`response_format`）因此保持不变，wire 协议无任何变化。
+导入与助手共用 `feature/importing/AiTransport.kt` 的连接、鉴权头、超时、状态码处理和 SSE 行读取。`AiHttp.kt` 管理导入请求、进度回调与 `AiImportHttpTrace`。`ChatCompletionSseAccumulator.kt` 和 `ResponsesSseAccumulator.kt` 分别组装两种协议的流式消息与工具调用，`AiProviderResponse.kt` 校验完成状态并解析正文和摘要。
+
+助手侧的 `DayAgentChatTransport` 和 `AgentOpenAiResponses` 保留各自的 temperature、`store=false`、`tool_choice` 与异常处理。调整 reasoning effort、strict 函数或 `response_format` 时分别核对两条请求链路。
 
 MiMo 联网搜索属于供应商服务端插件，不属于 SleepDown 本地函数工具。只有官方 MiMo 端点与支持的模型可以启用该类型；若模型先返回函数形态的 `web_search` 意图，解析层将其识别为供应商搜索请求而不是“未知本地工具”，随后最多重试一次并把同一请求的 `force_search` 设为 `true`。只有响应中的 `annotations`、`usage.web_search_usage` 或搜索后的正文才算真实搜索证据。有效正文可直接作为本轮答复；若还带有本地工具调用则随模型消息继续规划，不能提升为系统指令或替代本地课表事实。其他未知工具名以失败结果回传模型修正，不能因为兼容 MiMo 而被吞掉。
 
@@ -86,6 +92,9 @@ MiMo 联网搜索属于供应商服务端插件，不属于 SleepDown 本地函�
 - 总览、批量或跨周修改：`GET_SEMESTER_SCHEDULE`。
 - 节次和作息：`GET_PERIODS`。
 - 设置：`GET_SETTINGS`。
+- 校园考试：`GET_CAMPUS_EXAMS`。
+- 校园成绩与绩点：`GET_CAMPUS_GRADES`。
+- 学分进度与课表自动更新状态：`GET_CAMPUS_CREDITS`。
 - 节次结构可能改变课程实际时间时，在同一轮读取 `GET_PERIODS`、`GET_SETTINGS` 和所需课程范围。
 
 不使用 Kotlin 关键词路由裁掉模型尚未读取的能力；动态收窄只发生在不可变事实已经返回之后，因此不会因为中文表达差异漏掉必要工具。
@@ -107,7 +116,7 @@ MiMo 联网搜索属于供应商服务端插件，不属于 SleepDown 本地函�
 
 ## 轻量遥测
 
-ChatGPT 账号调用沿用同一工具会话、预演与确认流程，通过官方 Responses 的 `sleepdown` 命名空间声明实际函数，并保留完整 output/reasoning 与 call_id 回传。若首轮没有工具调用且模型声称无法使用本地工具，最多在当前受限循环中纠正一次；不会强制执行无关查询，也不会绕过用户确认。图片能力缺失元数据不等于明确不支持。实现、验证及真实账号验收边界见[2026-10-20 收口报告](../reports/2026-10-20-architecture-completion-and-ai-fixes.md)。
+ChatGPT 账号调用沿用同一工具会话、预演与确认流程，通过官方 Responses 的 `sleepdown` 命名空间声明实际函数，并保留完整 output/reasoning 与 call_id 回传。若首轮没有工具调用且模型声称无法使用本地工具，最多在当前受限循环中纠正一次；不会强制执行无关查询，也不会绕过用户确认。图片能力缺失元数据不等于明确不支持。回合边界与验证范围见[助理和导入回合记录](../reports/2026-12-15-agent-loop.md)。
 
 每个用户回合结束时通过 `DayAgentMetrics` 记录决策轮数、每轮工具调用数、总请求数、工具结果字符数、输入/输出 token、缓存输入 token、reasoning token 和最终回答延迟。token 字段仅在供应商响应提供 usage 时累加，不落库，也不记录课程正文或用户问题。
 

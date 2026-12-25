@@ -8,13 +8,13 @@ import org.junit.Test
 class WidgetRefreshActionTest {
     @Test
     fun refreshesAfterClockOrTimezoneChanges() {
-        assertTrue(MiuixTodayWidgetRenderer.isRefreshAction(Intent.ACTION_DATE_CHANGED))
-        assertTrue(MiuixTodayWidgetRenderer.isRefreshAction(Intent.ACTION_TIME_CHANGED))
-        assertTrue(MiuixTodayWidgetRenderer.isRefreshAction(Intent.ACTION_TIMEZONE_CHANGED))
+        assertTrue(WidgetUpdates.isRefreshAction(Intent.ACTION_DATE_CHANGED))
+        assertTrue(WidgetUpdates.isRefreshAction(Intent.ACTION_TIME_CHANGED))
+        assertTrue(WidgetUpdates.isRefreshAction(Intent.ACTION_TIMEZONE_CHANGED))
     }
 
     @Test
     fun ignoresUnrelatedBroadcasts() {
-        assertFalse(MiuixTodayWidgetRenderer.isRefreshAction(Intent.ACTION_AIRPLANE_MODE_CHANGED))
+        assertFalse(WidgetUpdates.isRefreshAction(Intent.ACTION_AIRPLANE_MODE_CHANGED))
     }
 }

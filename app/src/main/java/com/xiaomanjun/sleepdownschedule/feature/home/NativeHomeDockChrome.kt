@@ -1,15 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
 import android.util.Log
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import com.itos.coui.backdrop.CouiBackdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.performance.DockEntranceContainer
-import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
@@ -26,9 +24,8 @@ internal fun NativeHomeDockChrome(
     config: ScheduleConfigEntity,
     couiBackdrop: CouiBackdrop?,
     onSelect: (Int) -> Unit, onOpenMenu: (DockImportSource) -> Unit,
-    onPlusPositioned: (Rect) -> Unit = {},
+    onPlusPositioned: (HomeDockPlusAnchor) -> Unit = {},
     fallback: State<@Composable () -> Unit>,
-    phase: StartupPhase,
     modifier: Modifier = Modifier
 ) {
     if (!visible) return
@@ -37,7 +34,7 @@ internal fun NativeHomeDockChrome(
         Log.i("SleepDownCOUI", "Dock commit: selected=$selectedIndex, dark=$dark, hidden=$buttonHidden, " +
             "coui=${couiBackdrop != null}")
     }
-    DockEntranceContainer(phase, modifier.homeCountdownShockwave(0.85f)) {
+    Box(modifier.homeCountdownShockwave(0.85f)) {
         val effects = LocalVisualEffects.current
         if (effects.usesCouiDock && couiBackdrop != null &&
             CouiHomeDock(
@@ -53,7 +50,7 @@ internal fun NativeHomeDockChrome(
                 onOpenMenu = onOpenMenu,
                 onPlusPositioned = onPlusPositioned,
             )
-        ) return@DockEntranceContainer
+        ) return@Box
         NativeDockFallback(fallback)
     }
 }

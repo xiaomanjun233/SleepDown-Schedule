@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
-import com.kyant.backdrop.effects.RefractionShape
+import com.sleepdown.backdrop.effects.RefractionShape
 
 /** Keep the host's exact outline while supplying its explicit radii to liquid refraction. */
 @Composable

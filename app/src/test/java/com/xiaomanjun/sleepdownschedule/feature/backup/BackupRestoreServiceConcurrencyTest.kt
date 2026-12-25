@@ -10,7 +10,7 @@ import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.data.local.createAppDatabase
 import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import java.io.File
 import java.nio.file.Files
 import java.util.UUID
@@ -240,7 +240,7 @@ class BackupRestoreServiceConcurrencyTest {
         }
 
     @Test
-    fun startupRecoveryCanReplayUncertainCommitWithoutReenteringThePublicGate() =
+    fun startupRecoveryFinishesCommittedRestoreWithoutReplayingOverLaterEdits() =
         runBlocking(Dispatchers.IO) {
             val operationId = "uncertain-commit"
             restoreThroughPreferenceCommit(operationId)
@@ -248,16 +248,35 @@ class BackupRestoreServiceConcurrencyTest {
             val committed = journal.readMarker()!!
             // Model a process death after Room commits but before its journal acknowledgment.
             journal.writeMarker(committed.copy(state = BackupRestoreState.STAGED, dbCommitStarted = true))
+            val scheduleId = database.scheduleProfileDao().getProfiles().first().id
+            database.scheduleProfileDao().renameProfile(scheduleId, "恢复后改名")
 
             val results = withTimeout(TIMEOUT_MILLIS) { newService().resumePending() }
             val result = results.single()
             assertEquals(operationId, result.operationId)
+            assertEquals("恢复后改名", database.scheduleProfileDao().getProfiles().first { it.id == scheduleId }.name)
             assertTrue("Recovery did not finish the data commit: $result",
                 result.state >= BackupRestoreState.PREFS_COMMITTED)
             // Generic Application deliberately omits app-owned widget/reminder infrastructure.
             // Their cleanup warnings may keep PREFS_COMMITTED; Room and files must still agree.
             assertCommittedWallpaperExists()
         }
+
+    @Test
+    fun legacyUncertainCommitDoesNotReplaceDataOrDeleteLiveWallpaper() = runBlocking(Dispatchers.IO) {
+        val operationId = "legacy-uncertain"
+        restoreThroughPreferenceCommit(operationId)
+        val journal = journal(operationId)
+        val marker = journal.readMarker()!!
+        journal.writeMarker(marker.copy(state = BackupRestoreState.STAGED, dbCommitStarted = true, commitToken = null))
+        val id = database.scheduleProfileDao().getProfiles().first().id
+        database.scheduleProfileDao().renameProfile(id, "保留")
+        val result = newService().resumePending().single()
+        assertTrue(result.warnings.isNotEmpty())
+        assertEquals("保留", database.scheduleProfileDao().getProfiles().first { it.id == id }.name)
+        assertCommittedWallpaperExists()
+        assertFalse(journal.directory.exists())
+    }
 
     @Test
     fun retainedCommittedJournalBlocksAnotherOperationButAllowsItsOwnRetry() =

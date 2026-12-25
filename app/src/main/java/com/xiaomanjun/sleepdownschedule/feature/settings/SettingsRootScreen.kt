@@ -1,8 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
-import android.provider.Settings
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,115 +25,93 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
-import com.kyant.shapes.RoundedRectangle
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsRootScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
-import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
-import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsRootScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
-import com.xiaomanjun.sleepdownschedule.feature.settings.about.SleepDownReleasesUrl
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
-import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
-import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialogHost
-import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import java.io.File
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.icons.CouiIcons
-import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsSearch
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsListLayout
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsContentPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsArrowPreference
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsSearch
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsListLayout
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsArrowPreference
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 @Composable
 fun SettingsRootScreen(
     state: AppState,
-    backdrop: Backdrop?,
+    @Suppress("UNUSED_PARAMETER") backdrop: Backdrop?,
     selectedPage: SettingsPage? = null,
     onPageChange: (SettingsPage) -> Unit
 ) {
-    val inheritedBackdrop = backdrop
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    val searchResults = remember(searchQuery) { settingsSearchResults(searchQuery) }
     val context = LocalContext.current
+    val searchResults = remember(context, searchQuery) { settingsSearchResults(context.resources, searchQuery) }
     val darkTheme = appUsesDarkTheme(state.config)
     val versionName = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
         }.getOrDefault("1.0")
     }
-    val appName = remember {
-        runCatching {
-            context.packageManager.getApplicationLabel(context.applicationInfo).toString()
-        }.getOrDefault("SleepDown课程表")
-    }
+    val appName = context.getString(R.string.app_product_name)
 
     val updateAvailable by GiteeAppUpdater.updateAvailable.collectAsStateWithLifecycle()
     LaunchedEffect(versionName) {
         GiteeAppUpdater.restoreCachedStatus(context, versionName)
     }
     CouiSettingsRootScaffold(
-        title = "设置",
+        title = context.getString(R.string.settings_root),
         config = state.config,
         search = CouiSettingsSearch(searchQuery, searchExpanded, { searchQuery = it }, { expanded ->
             searchExpanded = expanded
             if (!expanded) searchQuery = ""
         })
     ) { innerPadding, pageBackdrop, list, scrollEnabled, scrollToTop ->
-        val backdrop = if (BuildConfig.SLEEPDOWN_COUI_SETTINGS && android.os.Build.VERSION.SDK_INT < 31) null
-            else if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) pageBackdrop else inheritedBackdrop
-        CompositionLocalProvider(LocalCouiSettingsListLayout provides BuildConfig.SLEEPDOWN_COUI_SETTINGS) {
+        val backdrop = if (android.os.Build.VERSION.SDK_INT < 31) null else pageBackdrop
+        CompositionLocalProvider(LocalCouiSettingsListLayout provides true) {
         SleepDownLazyColumn(
             state = list,
             userScrollEnabled = scrollEnabled,
             onScrollToTop = scrollToTop,
-            overscrollEffect = if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) rememberCouiOverscrollEffect()
-                else androidx.compose.foundation.rememberOverscrollEffect(),
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier
                 .fillMaxSize()
-                .consumeWindowInsets(LocalCouiSettingsContentPadding.current ?: innerPadding)
-                .then(if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) Modifier else Modifier.overScrollVertical()),
+                .consumeWindowInsets(LocalCouiSettingsContentPadding.current ?: innerPadding),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = innerPadding.calculateTopPadding() + if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) 0.dp else 8.dp,
+                top = innerPadding.calculateTopPadding(),
                 bottom = DockScrollPadding
             ),
-            verticalArrangement = Arrangement.spacedBy(if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) 0.dp else 12.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-        if (BuildConfig.SLEEPDOWN_COUI_SETTINGS && searchQuery.isNotBlank()) {
+        if (searchQuery.isNotBlank()) {
             if (searchResults.isEmpty()) item(key = "search-empty") {
-                Text("没有找到相关设置", modifier = Modifier.padding(16.dp),
+                Text(context.getString(R.string.settings_no_results), modifier = Modifier.padding(16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (searchResults.isNotEmpty()) item(key = "settings-search-results") {
                 SettingsGroup(backdrop = backdrop, config = state.config, topSpacing = 12.dp) {
                     searchResults.forEachIndexed { index, entry ->
                         if (index > 0) SettingsDivider()
-                        SettingsNavigationRow(title = entry.title, subtitle = "设置",
+                        SettingsNavigationRow(title = context.getString(entry.title), subtitle = context.getString(R.string.settings_root),
                             selected = selectedPage == entry.page, onClick = { onPageChange(entry.page) })
                     }
                 }
@@ -144,7 +122,10 @@ fun SettingsRootScreen(
                 topSpacing = 12.dp) {
                 SettingsArrowPreference(
                     title = appName,
-                    summary = "版本 $versionName" + if (updateAvailable) " · 发现新版本" else "",
+                        summary = context.getString(
+                            if (updateAvailable) R.string.settings_version_update else R.string.settings_version,
+                            versionName
+                        ),
                     iconSize = 56.dp,
                     startAction = {
                         Image(painter = painterResource(currentIconResId(context, darkTheme)),
@@ -160,7 +141,7 @@ fun SettingsRootScreen(
         item {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth().homeSwitchGroup()) {
                     SettingsNavigationRow(
-                        "通用设置",
+                        context.getString(R.string.settings_general),
                         leadingIcon = CouiIcons.Filled.Setting,
                         leadingIconTint = ComposeColor(0xFF0A84FF),
                         selected = selectedPage == SettingsPage.General,
@@ -168,7 +149,7 @@ fun SettingsRootScreen(
                     )
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
-                        "小组件设置",
+                        context.getString(R.string.settings_widgets),
                         leadingIcon = CouiIcons.Filled.Grid,
                         leadingIconTint = ComposeColor(0xFFFF9500),
                         selected = selectedPage == SettingsPage.Widgets,
@@ -176,24 +157,25 @@ fun SettingsRootScreen(
                     )
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
-                        "当前课表设置",
-                        leadingIcon = CouiIcons.Outlined.SliderCustom,
+                        context.getString(R.string.settings_current),
+                        leadingIcon = ImageVector.vectorResource(R.drawable.ic_settings_current_schedule),
                         leadingIconTint = ComposeColor(0xFF5856D6),
                         selected = selectedPage == SettingsPage.Schedule,
                         minHeight = 52.dp, onClick = { onPageChange(SettingsPage.Schedule) }
                     )
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
-                        "自动刷新课表",
-                        leadingIcon = Icons.Rounded.Sync,
+                        context.getString(R.string.settings_auto_refresh_schedule),
+                        leadingIcon = ImageVector.vectorResource(R.drawable.ic_settings_campus_life),
                         leadingIconTint = ComposeColor(0xFF34C759),
-                        badgeText = "实验功能",
+                        badgeText = context.getString(R.string.campus_beta_badge),
+                        badgeOutlined = true,
                         selected = selectedPage == SettingsPage.AutoRefreshSchedule,
                         minHeight = 52.dp, onClick = { onPageChange(SettingsPage.AutoRefreshSchedule) }
                     )
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
-                        "通知设置",
+                        context.getString(R.string.settings_notifications),
                         leadingIcon = CouiIcons.Filled.Bell,
                         leadingIconTint = ComposeColor(0xFF0A84FF),
                         selected = selectedPage == SettingsPage.Notifications,
@@ -204,7 +186,7 @@ fun SettingsRootScreen(
         item {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth().homeSwitchGroup()) {
                     SettingsNavigationRow(
-                        "AI 设置",
+                        context.getString(R.string.settings_ai_import),
                         leadingIcon = CouiIcons.Filled.AI,
                         leadingIconTint = ComposeColor.Unspecified,
                         selected = selectedPage == SettingsPage.AiImport,
@@ -212,8 +194,8 @@ fun SettingsRootScreen(
                     )
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
-                        "AI 助理",
-                        leadingIcon = CouiIcons.Filled.Headset,
+                        context.getString(R.string.settings_day_agent),
+                        leadingIcon = ImageVector.vectorResource(R.drawable.ic_settings_day_agent),
                         leadingIconTint = ComposeColor(0xFF00A9C7),
                         selected = selectedPage == SettingsPage.DayAgent,
                         minHeight = 52.dp, onClick = { onPageChange(SettingsPage.DayAgent) }
@@ -223,7 +205,7 @@ fun SettingsRootScreen(
         item {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth().homeSwitchGroup()) {
                     SettingsNavigationRow(
-                        "备份与恢复",
+                        context.getString(R.string.settings_backup_restore),
                         leadingIcon = Icons.Rounded.SettingsBackupRestore,
                         leadingIconTint = ComposeColor(0xFF0A84FF),
                         selected = selectedPage == SettingsPage.BackupRestore,
@@ -231,7 +213,7 @@ fun SettingsRootScreen(
                     )
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
-                        "捐赠支持",
+                        context.getString(R.string.settings_donate),
                         leadingIcon = Icons.Rounded.Favorite,
                         leadingIconTint = ComposeColor(0xFFFF2D55),
                         selected = selectedPage == SettingsPage.Donate,
@@ -239,7 +221,7 @@ fun SettingsRootScreen(
                     )
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
-                        "问题反馈",
+                        context.getString(R.string.settings_feedback),
                         leadingIcon = Icons.Rounded.Feedback,
                         leadingIconTint = ComposeColor(0xFF0A84FF),
                         selected = selectedPage == SettingsPage.Feedback,

@@ -3,14 +3,12 @@ package com.xiaomanjun.sleepdownschedule.transition.legacy
 import com.xiaomanjun.sleepdownschedule.*
 import android.app.Activity
 import android.content.Intent
-import android.os.Build
 import androidx.compose.ui.geometry.Rect
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 
 const val ScheduleCustomizeIdExtra = "schedule_customize_id"
-const val ScheduleEntrySnapshotExtra = "schedule_entry_snapshot"
 private const val AnchoredSourceLeftExtra = "anchored_source_left"
 private const val AnchoredSourceTopExtra = "anchored_source_top"
 private const val AnchoredSourceRightExtra = "anchored_source_right"
@@ -19,31 +17,6 @@ private const val AnchoredCollapseLeftExtra = "anchored_collapse_left"
 private const val AnchoredCollapseTopExtra = "anchored_collapse_top"
 private const val AnchoredCollapseRightExtra = "anchored_collapse_right"
 private const val AnchoredCollapseBottomExtra = "anchored_collapse_bottom"
-
-fun Activity.installScheduleDepthTransitions() {
-    if (Build.VERSION.SDK_INT >= 34) {
-        overrideActivityTransition(
-            Activity.OVERRIDE_TRANSITION_OPEN,
-            R.anim.schedule_depth_enter,
-            R.anim.schedule_depth_exit
-        )
-        overrideActivityTransition(
-            Activity.OVERRIDE_TRANSITION_CLOSE,
-            R.anim.schedule_depth_pop_enter,
-            R.anim.schedule_depth_pop_exit
-        )
-    }
-}
-
-fun Activity.applyLegacyScheduleDepthCloseTransition() {
-    if (Build.VERSION.SDK_INT < 34) {
-        @Suppress("DEPRECATION")
-        overridePendingTransition(R.anim.schedule_depth_pop_enter, R.anim.schedule_depth_pop_exit)
-    }
-}
-
-fun android.content.Intent.putScheduleCustomizeId(scheduleId: Int): android.content.Intent =
-    putExtra(ScheduleCustomizeIdExtra, scheduleId)
 
 fun Intent.putAnchoredSourceBounds(bounds: Rect): Intent = apply {
     putExtra(AnchoredSourceLeftExtra, bounds.left)

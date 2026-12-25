@@ -8,6 +8,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.courseQuietWindows
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
@@ -74,8 +75,8 @@ class TimetableReminderSchedulingTest {
                     assertTrue("live start for $date $hour", start in triggers)
                     assertTrue("live end for $date $hour", start + 45 * 60_000L in triggers)
                 }
-                val payloads = NotificationScheduler.coursePayloadsForDate(state, date, preferences, zone)
-                assertEquals(start, NotificationScheduler.selectImmediateCoursePayload(payloads, start + 60_000, 10)?.startAtMillis())
+                val payloads = ReminderPlan.coursePayloadsForDate(state, date, preferences, zone)
+                assertEquals(start, ReminderPlan.selectImmediateCoursePayload(payloads, start + 60_000, 10)?.startAtMillis())
             }
         }
     }
@@ -106,6 +107,21 @@ class TimetableReminderSchedulingTest {
         assertEquals("记得检查并设置闹钟 · 08:00开始 · 第一节：高等数学 · 一班 · 东楼 · A101", status.detailText)
     }
 
+    @Test fun immediateTomorrowAndScheduledAlarmsUseTheSameTwoDatesAndClock() {
+        val prefs = preferences.copy(tomorrowReminderEnabled = true)
+        val enabled = state.copy(config = state.config.copy(notificationMode = NotificationMode.LIVE_UPDATE))
+        // Choose the second day to make this independent of today's actual wall clock.
+        val trigger = overrideDate.atTime(prefs.tomorrowReminderTime).atZone(zone).toInstant().toEpochMilli()
+        val alarms = mutableListOf<ReminderPlan.Alarm>()
+        ReminderPlan.forEachAlarm(enabled, prefs, overrideDate, trigger - 1, zone, false, alarms::add)
+        val tomorrow = alarms.filter { it.payload.muteKey == "tomorrow:$baselineDate" }
+        assertEquals(listOf(trigger, trigger + 300_000L), tomorrow.map { it.trigger })
+        assertEquals(2, tomorrow.map { it.requestCode }.distinct().size)
+        assertEquals(null, ReminderPlan.immediateTomorrowPayload(enabled, prefs, trigger - 1, zone))
+        assertEquals(tomorrow.first().payload, ReminderPlan.immediateTomorrowPayload(enabled, prefs, trigger, zone))
+        assertEquals(null, ReminderPlan.immediateTomorrowPayload(enabled, prefs, trigger + 300_000L, zone))
+    }
+
     @Test fun automaticQuietWindowsFollowDateRulesAndTheIndependentScheme() {
         val windows = courseQuietWindows(state, CourseQuietSettings(soundEnabled = true), overrideDate, zone)
         fun window(date: LocalDate, hour: Int): CourseQuietWindow {
@@ -118,7 +134,7 @@ class TimetableReminderSchedulingTest {
 
     @Test fun signaturesReactToDateRulesAndReferencedBells() {
         fun signature(value: TimetableCatalog) =
-            NotificationScheduler.scheduleSignature(state.copy(timetableCatalog = value), overrideDate)
+            ReminderPlan.scheduleSignature(state.copy(timetableCatalog = value), overrideDate)
         val original = signature(catalog)
         assertNotEquals(original, signature(catalog.copy(rules = catalog.rules.map {
             it.copy(endDate = baselineDate.toString())
@@ -129,6 +145,78 @@ class TimetableReminderSchedulingTest {
             })))
         }
         assertEquals(original, signature(catalog.copy(times = catalog.times + PeriodSchemeTimeEntity(99, 1, "07:00", "07:45"))))
+    }
+
+    @Test fun examAndTodoRemindersScheduleIndependentlyEvenWhenClassRemindersDisabled() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java))
+        val exam = lesson(10, "线性代数期末", baselineDate).copy(
+            itemType = CourseItemType.EXAM,
+            location = "逸夫楼 201",
+            customStartTime = "09:00",
+            customEndTime = "11:00",
+        )
+        val todoCustomLead = lesson(11, "提交实验报告", baselineDate).copy(
+            itemType = CourseItemType.TODO,
+            customStartTime = "14:00",
+            customEndTime = "14:30",
+            reminderEnabled = true,
+            reminderLeadMinutes = 5,
+        )
+        val todoOnTime = lesson(12, "组会签到", baselineDate).copy(
+            itemType = CourseItemType.TODO,
+            customStartTime = "16:00",
+            customEndTime = "16:30",
+            reminderEnabled = true,
+            reminderLeadMinutes = 0,
+        )
+        val todoMuted = lesson(13, "免打扰待办", baselineDate).copy(
+            itemType = CourseItemType.TODO,
+            customStartTime = "18:00",
+            customEndTime = "18:30",
+            reminderEnabled = false,
+            reminderLeadMinutes = 15,
+        )
+        val regularClass = lesson(14, "普通课程", baselineDate)
+        val mixedState = state.copy(
+            config = state.config.copy(
+                notificationsEnabled = false,
+                notificationLeadMinutes = 10,
+                notificationMode = NotificationMode.STANDARD,
+            ),
+            courses = listOf(exam, todoCustomLead, todoOnTime, todoMuted, regularClass),
+        )
+        val examPrefs = preferences.copy(
+            tomorrowReminderEnabled = true,
+            examReminderEnabled = true,
+            examLeadMinutes = 45,
+        )
+        NotificationScheduler.scheduleToday(context, mixedState, examPrefs)
+        val scheduledByName = alarm.scheduledAlarms.mapNotNull { entry ->
+            val payload = NotificationScheduler.payloadFromIntent(shadowOf(entry.operation).savedIntent)
+                ?: return@mapNotNull null
+            payload.name to (entry.triggerAtTime to payload)
+        }.toMap()
+
+        val examStart = baselineDate.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        val todoLeadStart = baselineDate.atTime(14, 0).atZone(zone).toInstant().toEpochMilli()
+        val todoOnTimeStart = baselineDate.atTime(16, 0).atZone(zone).toInstant().toEpochMilli()
+
+        assertEquals(examStart - 45 * 60_000L, scheduledByName["线性代数期末"]?.first)
+        assertEquals(com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind.EXAM, scheduledByName["线性代数期末"]?.second?.kind)
+        assertEquals(todoLeadStart - 5 * 60_000L, scheduledByName["提交实验报告"]?.first)
+        assertEquals(com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind.TODO, scheduledByName["提交实验报告"]?.second?.kind)
+        assertEquals(todoOnTimeStart, scheduledByName["组会签到"]?.first)
+        assertTrue("muted todo should not schedule", "免打扰待办" !in scheduledByName)
+        assertTrue("disabled class reminders should not schedule courses", "普通课程" !in scheduledByName)
+        assertTrue("tomorrow class reminder should not fire when class reminders are off", scheduledByName.keys.none { it.startsWith("明天有") })
+
+        val payloads = ReminderPlan.coursePayloadsForDate(mixedState, baselineDate, examPrefs, zone)
+        assertEquals("线性代数期末", ReminderPlan.selectImmediateCoursePayload(payloads, examStart - 40 * 60_000L, 10)?.name)
+        assertEquals(null, ReminderPlan.selectImmediateCoursePayload(payloads, todoLeadStart - 8 * 60_000L, 10))
+        assertEquals("提交实验报告", ReminderPlan.selectImmediateCoursePayload(payloads, todoLeadStart - 5 * 60_000L, 10)?.name)
+        assertEquals(null, ReminderPlan.selectImmediateCoursePayload(payloads, todoOnTimeStart - 60_000L, 10))
+        assertEquals("组会签到", ReminderPlan.selectImmediateCoursePayload(payloads, todoOnTimeStart, 10)?.name)
     }
 
     private fun lesson(id: Long, name: String, date: LocalDate) = CourseEntity(

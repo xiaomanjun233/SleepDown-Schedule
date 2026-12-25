@@ -4,7 +4,8 @@ import androidx.room.withTransaction
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
-import com.xiaomanjun.sleepdownschedule.feature.widget.*
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 
 /**
  * Room-only read snapshot used by the backup adapter. It deliberately contains entities, not a
@@ -312,7 +313,8 @@ object BackupExportMapper {
                 hideFromRecents = config.hideFromRecents,
                 autoCheckUpdates = config.autoCheckUpdates,
                 homeChromeBlurScale = config.homeChromeBlurScale,
-                homeChromeSamplingScale = config.homeChromeSamplingScale
+                // Old assistant plans could store a retired value outside the backup schema.
+                homeChromeSamplingScale = config.homeChromeSamplingScale.takeIf { it in 0.5f..1f } ?: 1f
             )
         }
 
@@ -366,7 +368,11 @@ object BackupExportMapper {
                     independentPeriodSchemeId = course.independentPeriodSchemeId?.let(schemeIds::getValue),
                     credit = course.credit, timingReviewReason = course.timingReviewReason,
                     legacyTimingSourceJson = course.legacyTimingSourceJson,
-                    sourcePaletteIndex = course.sourcePaletteIndex
+                    sourcePaletteIndex = course.sourcePaletteIndex,
+                    itemType = course.itemType.name,
+                    externalKey = course.externalKey,
+                    reminderEnabled = course.reminderEnabled,
+                    reminderLeadMinutes = course.reminderLeadMinutes
                 )
             }
             val backupSessions = snapshot.agentDailySessions

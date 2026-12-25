@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.*
 
 import com.xiaomanjun.sleepdownschedule.model.backup.BackupAiImportHistoryEntry
@@ -12,6 +13,11 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.normalizeAiImportReport
 
 data class AiImportHistoryEntry(
     val id: String,
@@ -54,7 +60,7 @@ object AiImportHistoryStore {
                 ?: existing.firstOrNull { it.context?.let { previous -> sameCheckpointLineage(previous, progress) } == true }
         }
         if (sameTask != null && progress != null) {
-            update(context, sameTask.id, draft, progress)
+            updateEntry(context, existing, sameTask, draft, progress)
             return
         }
         val selected = selectedHistoryDraft(draft, progress)
@@ -66,6 +72,7 @@ object AiImportHistoryStore {
         }
         val newest = existing.firstOrNull()
         if (!standardImport && newest != null && newest.payload == payload &&
+            newest.context?.taskId.isNullOrBlank() && progress?.taskId.isNullOrBlank() &&
             System.currentTimeMillis() - newest.createdAt < 10_000L) {
             progress?.let { writeContext(context, newest.id, it) }
             return
@@ -82,7 +89,7 @@ object AiImportHistoryStore {
             context = progress
         )
         val next = (listOf(entry) + existing).take(10)
-        save(context, next)
+        save(context, next, changed = entry)
     }
 
     @Synchronized fun load(context: Context): List<AiImportHistoryEntry> {
@@ -226,17 +233,27 @@ object AiImportHistoryStore {
     ) {
         val existing = load(context)
         val current = existing.firstOrNull { it.id == id } ?: return
-        val retainedProgress = newerCheckpointProgress(current.context, progress)
-        val selected = selectedHistoryDraft(draft, retainedProgress)
+        updateEntry(context, existing, current, draft, progress)
+    }
+
+    private fun updateEntry(
+        context: Context,
+        existing: List<AiImportHistoryEntry>,
+        current: AiImportHistoryEntry,
+        draft: ImportDraft,
+        progress: AiEduImportProgress
+    ) {
+        if (newerCheckpointProgress(current.context, progress) !== progress) return
+        val selected = selectedHistoryDraft(draft, progress)
         val updated = current.copy(
             title = selected.courses.firstOrNull()?.name?.let { "$it 等 ${selected.courses.size} 门课" }
                 ?: "AI 课表导入",
-            prompt = retainedProgress.userPrompt.take(500),
-            sourceSummary = retainedProgress.attachmentTitle.ifBlank { retainedProgress.routeLabel }.take(300),
+            prompt = progress.userPrompt.take(500),
+            sourceSummary = progress.attachmentTitle.ifBlank { progress.routeLabel }.take(300),
             payload = validatedHistoryPayload(selected),
-            context = retainedProgress
+            context = progress
         )
-        save(context, existing.map { if (it.id == id) updated else it })
+        save(context, existing.map { if (it.id == current.id) updated else it }, changed = updated)
     }
 
     @Synchronized fun updateMatching(
@@ -249,9 +266,9 @@ object AiImportHistoryStore {
         val entries = load(context)
         val entry = entries.firstOrNull { progress.taskId.isNotBlank() && it.context?.taskId == progress.taskId }
             ?: entries.firstOrNull { it.context?.let { previous -> sameCheckpointLineage(previous, progress) } == true }
-            ?: entries.firstOrNull { it.payload == previousPayload }
+            ?: entries.firstOrNull { it.context?.taskId.isNullOrBlank() && it.payload == previousPayload }
         if (entry == null) record(context, revisedDraft, progress)
-        else update(context, entry.id, revisedDraft, progress)
+        else updateEntry(context, entries, entry, revisedDraft, progress)
     }
 
     @Synchronized fun clear(context: Context) {
@@ -267,7 +284,7 @@ object AiImportHistoryStore {
                 draft.copy(source = if (standardImport) ImportDraftSource.STANDARD else ImportDraftSource.AI_EDU)
             }
 
-    private fun save(context: Context, entries: List<AiImportHistoryEntry>) {
+    private fun save(context: Context, entries: List<AiImportHistoryEntry>, changed: AiImportHistoryEntry? = null) {
         val array = JSONArray().apply {
             entries.take(10).forEach { entry ->
                 put(
@@ -281,7 +298,9 @@ object AiImportHistoryStore {
                 )
             }
         }
-        entries.forEach { entry -> entry.context?.let { writeContext(context, entry.id, it) } }
+        // List entries are metadata-only snapshots. Re-encoding other conversations here
+        // would strip unrecognized fields and rewrite files unrelated to this operation.
+        changed?.context?.let { writeContext(context, changed.id, it) }
         context.getSharedPreferences(PrefsName, Context.MODE_PRIVATE).edit().putString(KeyEntries, array.toString()).apply()
         val retainedIds = entries.mapTo(mutableSetOf()) { it.id }
         cleanupUnreferencedContextFiles(context, retainedIds)
@@ -416,7 +435,9 @@ internal fun boundedImportConversationTurns(turns: List<AiEduImportConversationT
         }) }
 
 private fun importReportsJson(reports: List<AiImportReport>) = JSONArray().apply {
-    reports.takeLast(MaxAiImportReports).forEach { put(JSONObject().put("text", it.text).put("kind", it.kind.name)) }
+    reports.takeLast(MaxAiImportReports).forEach { report ->
+        put(JSONObject().put("text", report.text).put("kind", report.kind.name).put("phase", report.phase?.name))
+    }
 }
 
 private fun importReportsFromJson(reports: JSONArray?): List<AiImportReport> = buildList {
@@ -424,7 +445,9 @@ private fun importReportsFromJson(reports: JSONArray?): List<AiImportReport> = b
     for (index in maxOf(0, reports.length() - MaxAiImportReports) until reports.length()) {
         val report = reports.optJSONObject(index) ?: continue
         val kind = runCatching { AiImportReportKind.valueOf(report.optString("kind")) }.getOrNull() ?: continue
-        val normalized = normalizeAiImportReport(AiImportReport(report.optString("text"), kind))
+        val phase = if (kind == AiImportReportKind.EXECUTION)
+            AgentItemPhase.entries.firstOrNull { it.name == report.optString("phase") } else null
+        val normalized = normalizeAiImportReport(AiImportReport(report.optString("text"), kind, phase))
         if (normalized.text.isNotBlank()) add(normalized)
     }
 }

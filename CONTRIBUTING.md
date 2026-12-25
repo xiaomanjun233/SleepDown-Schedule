@@ -24,22 +24,21 @@ git switch -c fix/my-change upstream/main
 
 ## 本地构建与验证
 
-使用 JDK 17、仓库 Gradle Wrapper 与 Android SDK，SDK 版本读取 `app/build.gradle.kts`。Miuix 使用官方 `v0.9.3`，在干净源码上应用**唯一完整补丁** `patches/miuix-0.9.3-sleepdown.patch`；不要重复应用历史增量补丁，也不要把已纳入源码的 Kyant 补丁再次打到 `third-party/kyant-backdrop/`。
-
-完整准备命令见 [README 的 Miuix 步骤](README.md#本地构建的-miuix-依赖)，补丁基线与验证见 [patches/README.md](patches/README.md)。使用 `-Psleepdown.miuixSourcePath=<绝对路径>` 覆盖维护者本机依赖路径，无需修改或提交个人路径。
+使用 JDK 17、仓库 Gradle Wrapper 与 Android SDK，SDK 版本读取 `app/build.gradle.kts`。全部 UI 与渲染模块（`:sleepdown-coui`、`:sleepdown-backdrop`、`:schedule-domain`、`:agent-runtime`）均随仓库自包含提供，**无需克隆或手动打补丁任何外部源码目录**。
 
 | 改动 | 本地验证 |
 | --- | --- |
 | Kotlin / Compose | `compileGithubReleaseKotlin` |
 | 资源、Manifest、依赖或打包 | 外部贡献者运行 `assembleGithubDebug`；维护者按正式流程验证签名 Release |
 | 解析、日期、数据库、状态机 | 按实际风险另选相关定向测试或真实场景证据 |
+| 架构与本地化 | `python scripts/check_architecture.py` 与 `python scripts/check_localization.py` |
 | 文档 | 检查内容、链接和 diff，无需 Android 构建 |
 
 例如，在 PowerShell 中执行编译；需要测试时将占位符替换为相关类或方法，不默认运行所有测试：
 
 ```powershell
-.\gradlew.bat compileGithubReleaseKotlin "-Psleepdown.miuixSourcePath=<绝对路径>" --console=plain --no-parallel --max-workers=2
-.\gradlew.bat testGithubDebugUnitTest --tests '<相关测试类或方法>' "-Psleepdown.miuixSourcePath=<绝对路径>" --console=plain --no-parallel --max-workers=2
+.\gradlew.bat compileGithubReleaseKotlin --console=plain --no-parallel --max-workers=2
+.\gradlew.bat testGithubDebugUnitTest --tests '<相关测试类或方法>' --console=plain --no-parallel --max-workers=2
 ```
 
 无法执行的验证说明原因和替代证据。Fork 的 PR CI 无需正式签名、模型 Key 或维护者凭据；其中的打包步骤为 Debug，不生成官方签名发布包。

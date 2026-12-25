@@ -69,7 +69,7 @@ class PersonalizationBenchmark {
     private fun androidx.benchmark.macro.MacrobenchmarkScope.openPersonalization() {
         requireNotNull(
             device.wait(
-                Until.findObject(By.desc("benchmark_personalize_button")),
+                Until.findObject(By.desc("个性化设置")),
                 UI_TIMEOUT_MILLIS
             )
         ) { "Personalization button is not exposed to UiAutomator" }.click()

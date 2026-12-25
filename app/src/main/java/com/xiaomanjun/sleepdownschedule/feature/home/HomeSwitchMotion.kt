@@ -43,11 +43,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen
-import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSampleRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 
 private const val SwitchGroupCount = HomeMotionSpec.FollowGroups
 
@@ -320,7 +321,7 @@ internal fun HomeSwitchPane(
         contentAlignment = contentAlignment
     ) {
         val parentFrozen = LocalGlassCoordinatesFrozen.current
-        val parentKey = LocalGlassSampleRecordKey.current
+        val parentKey = LocalBackdropRecordKey.current
         val hiddenKey = remember { Any() }
         val currentVisible = rememberUpdatedState(visible)
         val currentParentFrozen = rememberUpdatedState(parentFrozen)
@@ -350,7 +351,7 @@ internal fun HomeSwitchPane(
             LocalSwitchPages provides pages,
             LocalHomePaneVisible provides paneVisible,
             LocalGlassCoordinatesFrozen provides frozen,
-            LocalGlassSampleRecordKey provides sampleKey,
+            LocalBackdropRecordKey provides sampleKey,
             LocalHomeBackgroundFrozen provides backgroundFrozen,
             LocalHomeTextContrastFrozen provides textFrozen
         ) { content() }
@@ -371,7 +372,7 @@ internal fun HomeDayPageDrawingScope(pager: PagerState, page: Int, content: @Com
         }
     }
     val parentFrozen = LocalGlassCoordinatesFrozen.current
-    val parentKey = LocalGlassSampleRecordKey.current
+    val parentKey = LocalBackdropRecordKey.current
     val hiddenKey = remember(page) { Any() }
     val currentVisible = rememberUpdatedState(visible)
     val currentParentFrozen = rememberUpdatedState(parentFrozen)
@@ -400,7 +401,7 @@ internal fun HomeDayPageDrawingScope(pager: PagerState, page: Int, content: @Com
     }
     CompositionLocalProvider(
         LocalGlassCoordinatesFrozen provides frozen,
-        LocalGlassSampleRecordKey provides sampleKey,
+        LocalBackdropRecordKey provides sampleKey,
         LocalHomePaneVisible provides paneVisible,
         LocalHomeBackgroundFrozen provides backgroundFrozen,
         LocalHomeTextContrastFrozen provides textFrozen

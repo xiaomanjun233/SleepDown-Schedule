@@ -31,7 +31,11 @@ internal object ColorOSCourseMapper {
     ): ColorOSCourseExport {
         val exported = mutableListOf<ExportedCourse>()
         var skippedCount = 0
-        coursesForDate(state, date).forEach { course ->
+        projectedCoursesForDate(state, date).forEach { course ->
+            if (course.isHiddenByPeriodAlignment()) {
+                skippedCount++
+                return@forEach
+            }
             val sessions = exportSessions(course, state.periods, colorForCourse(course))
             if (sessions.isEmpty()) {
                 skippedCount++
@@ -65,51 +69,13 @@ internal object ColorOSCourseMapper {
         periodDefinitions: List<PeriodEntity>,
         color: Int
     ): List<ExportedCourse> {
-        if (course.arrangementProjection != null) {
-            val sessions = courseReminderSessions(course, periodDefinitions)
-            val anchors = sessions.map { it.periods.minOrNull() ?: 0 }.toSet()
-            val used = mutableSetOf<Int>()
-            return sessions.mapNotNull { session ->
-                val start = courseStartTime(session, periodDefinitions) ?: return@mapNotNull null
-                val end = courseEndTime(session, periodDefinitions) ?: return@mapNotNull null
-                val anchor = session.periods.minOrNull() ?: 0
-                // Exact-time fragments can share a display anchor, but the provider needs distinct IDs.
-                val key = if (anchor !in used) anchor else (1..999).first { it !in anchors && it !in used }
-                used += key
-                exportedCourse(session, key, start, end, color)
-            }
+        return courseReminderSessions(course, periodDefinitions).mapNotNull { session ->
+            // Each fragment retains the full source course. Its own first lesson identifies it
+            // even when earlier lessons disappear or two exact times share a display row.
+            val times = courseTimeSegments(session, periodDefinitions)
+            val first = times.minByOrNull { it.start } ?: return@mapNotNull null
+            exportedCourse(session, first.index, first.start, times.maxOf { it.end }, color)
         }
-        course.customTimeRangeOrNull()?.let { (start, end) ->
-            return listOf(exportedCourse(course, course.periods.minOrNull() ?: 0, start, end, color))
-        }
-
-        val timesByPeriod = periodDefinitions.associateBy(PeriodEntity::periodIndex)
-        if (course.periods.isEmpty() || course.periods.any { it !in timesByPeriod }) return emptyList()
-        return contiguousPeriodGroups(course.periods, periodDefinitions).mapNotNull { group ->
-            val start = runCatching { LocalTime.parse(timesByPeriod.getValue(group.first()).startTime) }.getOrNull()
-                ?: return@mapNotNull null
-            val end = runCatching { LocalTime.parse(timesByPeriod.getValue(group.last()).endTime) }.getOrNull()
-                ?: return@mapNotNull null
-            if (!end.isAfter(start)) return@mapNotNull null
-            exportedCourse(course, group.first(), start, end, color)
-        }
-    }
-
-    private fun contiguousPeriodGroups(
-        selectedPeriods: List<Int>,
-        periodDefinitions: List<PeriodEntity>
-    ): List<List<Int>> {
-        val selected = selectedPeriods.toSet()
-        val groups = mutableListOf<MutableList<Int>>()
-        var previousPosition = -2
-        periodDefinitions.sortedBy(PeriodEntity::periodIndex).forEachIndexed { position, period ->
-            if (period.periodIndex in selected) {
-                if (position != previousPosition + 1) groups.add(mutableListOf())
-                groups.last() += period.periodIndex
-                previousPosition = position
-            }
-        }
-        return groups
     }
 
     private fun exportedCourse(

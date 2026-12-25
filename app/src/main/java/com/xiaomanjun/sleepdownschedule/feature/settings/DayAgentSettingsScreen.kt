@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.settingsPreferencePadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.settingsPreferencePadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,24 +20,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.DialogCapsuleField
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceSection
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalSettingsPopupBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsActionRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogCapsuleField
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
 import kotlin.math.max
 import kotlin.math.min
@@ -46,7 +46,6 @@ import kotlin.math.min
 fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(DayAgentPreferences.isEnabled(context)) }
-    var weekAssistantEnabled by remember { mutableStateOf(DayAgentPreferences.isWeekAssistantEnabled(context)) }
     var weatherEnabled by remember { mutableStateOf(DayAgentPreferences.isWeatherEnabled(context)) }
     var memoryEnabled by remember { mutableStateOf(DayAgentPreferences.isMemoryEnabled(context)) }
     var memoryText by remember { mutableStateOf(DayAgentPreferences.memory(context)) }
@@ -62,16 +61,16 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
         contentBottomPadding = detailContentBottomPadding()
     ) {
         item {
-            GlassPreferenceSection("AI 助理") {
+            GlassPreferenceSection(context.getString(R.string.settings_detail_assistant)) {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsInfoRow(
-                        "AI 助理",
-                        "日视图展示今日安排，周视图下拉即可进入对话并接收课前提醒，两处共享同一份对话记录。"
+                        context.getString(R.string.settings_detail_assistant),
+                        context.getString(R.string.settings_detail_assistant_summary)
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = "启用 AI 助理",
-                        subtitle = "展示课程、空闲时段、天气与问答入口",
+                        title = context.getString(R.string.settings_detail_enable_assistant),
+                        subtitle = context.getString(R.string.settings_detail_enable_assistant_summary),
                         checked = enabled,
                         backdrop = backdrop,
                         onCheckedChange = {
@@ -81,20 +80,8 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = "周视图 AI 助理",
-                        subtitle = "允许在周视图下拉唤起 AI 助理",
-                        checked = weekAssistantEnabled,
-                        backdrop = backdrop,
-                        enabled = enabled,
-                        onCheckedChange = {
-                            weekAssistantEnabled = it
-                            DayAgentPreferences.setWeekAssistantEnabled(context, it)
-                        }
-                    )
-                    SettingsDivider()
-                    SettingsToggleRow(
-                        title = "天气提醒",
-                        subtitle = "根据设备大致位置获取当地天气信息",
+                        title = context.getString(R.string.settings_detail_weather),
+                        subtitle = context.getString(R.string.settings_detail_weather_summary),
                         checked = weatherEnabled,
                         backdrop = backdrop,
                         enabled = enabled,
@@ -105,8 +92,8 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = "助理记忆",
-                        subtitle = "跨天记住你的偏好设置与常用信息",
+                        title = context.getString(R.string.settings_detail_memory),
+                        subtitle = context.getString(R.string.settings_detail_memory_summary),
                         checked = memoryEnabled,
                         backdrop = backdrop,
                         onCheckedChange = {
@@ -116,13 +103,13 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     )
                     SettingsDivider()
                     SettingsNavigationRow(
-                        title = "查看与编辑记忆",
+                        title = context.getString(R.string.settings_detail_view_edit_memory),
                         subtitle = memoryText
                             .lineSequence()
                             .firstOrNull { it.isNotBlank() }
                             ?.take(42)
-                            ?: "当前没有已保存的记忆",
-                        badgeText = if (memoryEnabled) "已启用" else "已关闭",
+                            ?: context.getString(R.string.settings_detail_no_memory),
+                        badgeText = if (memoryEnabled) context.getString(R.string.settings_detail_enabled) else context.getString(R.string.settings_detail_disabled),
                         onClick = {
                             memoryDraft = DayAgentPreferences.memory(context)
                             showMemoryEditor = true
@@ -132,12 +119,12 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
             }
         }
         item {
-            GlassPreferenceSection("导入历史") {
+            GlassPreferenceSection(context.getString(R.string.settings_detail_import_history)) {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SleepDownLiquidDropdownPreference(
-                        items = listOf("7 天后", "30 天后", "90 天后", "不自动清理"),
+                        items = listOf(7, 30, 90).map { context.getString(R.string.settings_detail_retention_days, it) } + context.getString(R.string.settings_detail_retention_never),
                         selectedIndex = AiImportHistoryStore.retentionOptions.indexOf(historyRetentionDays).coerceAtLeast(1),
-                        title = "自动清理导入历史",
+                        title = context.getString(R.string.settings_detail_auto_clear_history),
                         backdrop = backdrop,
                         config = state.config,
                         modifier = Modifier.fillMaxWidth(),
@@ -150,23 +137,23 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                             ]
                             AiImportHistoryStore.setRetentionDays(context, historyRetentionDays)
                             historyMessage = if (historyRetentionDays == 0) {
-                                "导入历史将不会自动清理"
+                                context.getString(R.string.settings_detail_history_never_clear)
                             } else {
-                                "导入历史将在 $historyRetentionDays 天后自动删除"
+                                context.getString(R.string.settings_detail_history_clear_after, historyRetentionDays)
                             }
                         }
                     )
                     SettingsDivider()
                     SettingsActionRow(
-                        title = "清空导入历史",
-                        subtitle = "清除本地保存的导入记录，不会删除已导入的课表",
-                        buttonText = "清空",
+                        title = context.getString(R.string.settings_detail_clear_import_history),
+                        subtitle = context.getString(R.string.settings_detail_clear_import_history_summary),
+                        buttonText = context.getString(R.string.settings_detail_clear),
                         iconRes = R.drawable.ic_delete_history,
                         backdrop = backdrop,
                         destructive = true,
                         onClick = {
                             AiImportHistoryStore.clear(context)
-                            historyMessage = "导入历史已清空"
+                            historyMessage = context.getString(R.string.settings_detail_history_cleared)
                         }
                     )
                     historyMessage?.let {
@@ -185,15 +172,15 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
 
     SleepDownPickerDialog(
         show = showMemoryEditor,
-        title = "助手记忆",
-        contentPadding = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+        title = context.getString(R.string.settings_detail_assistant_memory),
+        contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         onDismissRequest = { showMemoryEditor = false },
         config = state.config,
         adjustForIme = true,
         actions = listOf(
-            LiquidAlertAction("清空", LiquidAlertActionStyle.Destructive, dismissOnClick = false) { memoryDraft = "" },
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showMemoryEditor = false },
-            LiquidAlertAction("保存", LiquidAlertActionStyle.Primary) {
+            LiquidAlertAction(context.getString(R.string.settings_detail_clear), LiquidAlertActionStyle.Destructive, dismissOnClick = false) { memoryDraft = "" },
+            LiquidAlertAction(context.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel) { showMemoryEditor = false },
+            LiquidAlertAction(context.getString(R.string.action_save), LiquidAlertActionStyle.Primary) {
                 DayAgentPreferences.saveMemory(context, memoryDraft)
                 memoryText = DayAgentPreferences.memory(context)
                 memoryDraft = memoryText
@@ -202,7 +189,7 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
         )
     ) {
         Text(
-            "此处保存跨天使用的长期记忆，可直接修改。关闭记忆后仅暂停使用与更新，原有内容仍会保留。",
+            context.getString(R.string.settings_detail_memory_editor_summary),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -213,11 +200,11 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 300.dp),
-            placeholder = "例如：默认只修改本周，跨校区课程之间预留 30 分钟",
+            placeholder = context.getString(R.string.settings_detail_memory_placeholder),
             minLines = 6,
         )
         Text(
-            "${memoryDraft.length}/1200",
+            context.getString(R.string.settings_detail_memory_length, memoryDraft.length),
             modifier = Modifier.align(Alignment.End),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

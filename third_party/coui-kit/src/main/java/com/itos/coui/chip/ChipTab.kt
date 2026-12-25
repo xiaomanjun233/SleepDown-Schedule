@@ -87,6 +87,7 @@ fun ChipTab(
     selectedColor: Color? = null,
     selectedContentColor: Color = contentColor,
     themeTint: Color = CouiTheme.materialTintFor(dark),
+    blurRadiusOverride: Float? = null,
 ) {
     ChipSurface(
         modifier = modifier,
@@ -103,6 +104,7 @@ fun ChipTab(
         selectedColor = selectedColor,
         selectedContentColor = selectedContentColor,
         themeTint = themeTint,
+        blurRadiusOverride = blurRadiusOverride,
     ) {
         if (icon != null) Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { icon() }
         Text(modifier = Modifier.widthIn(max = 200.dp), text = label, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -161,6 +163,7 @@ private fun ChipSurface(
     selectedColor: Color?,
     selectedContentColor: Color,
     themeTint: Color,
+    blurRadiusOverride: Float? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val alpha = remember { ChipSelectionAlpha(selected) }
@@ -207,7 +210,10 @@ private fun ChipSurface(
         .couiFloatingSurface(
             backdrop = backdrop,
             renderer = renderer,
-            material = CouiChipTabDefaults.material(dark = dark, checkedFraction = fraction).copy(themeTint = themeTint),
+            material = CouiChipTabDefaults.material(dark = dark, checkedFraction = fraction).let { base ->
+                val tinted = base.copy(themeTint = themeTint)
+                if (blurRadiusOverride != null) tinted.copy(blurRadius = blurRadiusOverride) else tinted
+            },
             shadow = CouiChipTabDefaults.shadow(dark = dark, density = density, checkedFraction = fraction, caustic = contour),
             shape = CouiCapsuleShape,
             contentLayer = contentLayer,

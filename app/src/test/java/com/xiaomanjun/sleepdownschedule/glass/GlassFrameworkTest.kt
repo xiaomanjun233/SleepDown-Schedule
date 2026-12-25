@@ -8,10 +8,8 @@ import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax
 import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMenuDestinationTrajectoryGeometry
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.homePersonalizationTrajectoryGeometry
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.homeThreeDotMenuTrajectoryGeometry
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.legacyHomeMenuDestinationMorphSpec
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.legacyPersonalizationMorphSpec
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.legacyThreeDotMenuMorphSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -144,6 +142,22 @@ class GlassFrameworkTest {
         assertFalse(GlassMaterialSpec.lens().depthEffect)
         assertTrue(GlassMaterialSpec.popup(14.dp).depthEffect)
         assertFalse(GlassEffectFrame(blur = null).depthEffect)
+    }
+
+    @Test
+    fun meowDesignRimAndMaterialTiersStayCanonical() {
+        val light = GlassRimSpec.control(dark = false)
+        val dark = GlassRimSpec.control(dark = true)
+        assertEquals(0.48f, light.alpha)
+        assertEquals(0.62f, dark.alpha)
+        assertEquals(2.2.dp, light.width)
+        assertEquals(1.9.dp, GlassRimSpec.control(dark = false, circle = true).width)
+        assertEquals(0.095f, light.innerGlow)
+        assertEquals(0.04f, dark.innerGlow)
+        assertEquals(GlassMaterialTier.None, GlassMaterialSpec(GlassMaterialRole.Control,
+            0.dp, 0.dp, 0.dp, 0f, 0f).materialTier)
+        assertEquals(GlassMaterialTier.Dock, GlassMaterialSpec(GlassMaterialRole.Control,
+            0.dp, 0.dp, 0.dp, 0f, 0f, materialTier = GlassMaterialTier.Dock).materialTier)
     }
 
     @Test
@@ -289,7 +303,7 @@ class GlassFrameworkTest {
             diagnosticsEnabled = true,
             backendPolicy = GlassBackendPolicy.ReferenceOnly
         )
-        assertEquals(GlassRendererKind.KyantReference, state.rendererFor(descriptor))
+        assertEquals(GlassRendererKind.Standard, state.rendererFor(descriptor))
     }
 
     @Test
@@ -337,7 +351,7 @@ class GlassFrameworkTest {
             )
         }
         assertEquals(
-            GlassRendererKind.KyantReference,
+            GlassRendererKind.Standard,
             state.rendererFor(descriptor("home-personalization"))
         )
         assertEquals(
@@ -491,20 +505,6 @@ class GlassFrameworkTest {
         val target = Rect(620f, 150f, 900f, 650f)
         val collapse = Rect(850f, 82f, 898f, 130f)
         val progressPoints = listOf(0f, 0.02f, 0.08f, 0.13f, 0.28f, 0.40f, 0.82f, 0.999f, 1f)
-        val threeDotSpec = legacyThreeDotMenuMorphSpec(
-            source = source,
-            target = target,
-            sourceCornerRadiusPx = 21f,
-            targetCornerRadiusPx = 30f,
-            sourcePressedScale = 1.05f,
-            openingPinchDiameterPx = 18f,
-            openingMinimumDropPx = 36f,
-            openingMaximumDropPx = 72f,
-            openingMaximumArcPx = 90f,
-            verticalReboundAmplitudePx = 12f,
-            closingSinkOffsetPx = 6f,
-            closingControlDropPx = 14f
-        )
         val personalizationSpec = legacyPersonalizationMorphSpec(
             source = source,
             target = target,
@@ -526,25 +526,6 @@ class GlassFrameworkTest {
 
         listOf(false, true).forEach { closing ->
             progressPoints.forEach { progress ->
-                assertEquals(
-                    homeThreeDotMenuTrajectoryGeometry(
-                        source = source,
-                        target = target,
-                        rawProgress = progress,
-                        closing = closing,
-                        sourceCornerRadiusPx = 21f,
-                        targetCornerRadiusPx = 30f,
-                        sourcePressedScale = 1.05f,
-                        openingPinchDiameterPx = 18f,
-                        openingMinimumDropPx = 36f,
-                        openingMaximumDropPx = 72f,
-                        openingMaximumArcPx = 90f,
-                        verticalReboundAmplitudePx = 12f,
-                        closingSinkOffsetPx = 6f,
-                        closingControlDropPx = 14f
-                    ),
-                    threeDotSpec.homeGeometry(source, target, progress, closing)
-                )
                 assertEquals(
                     homePersonalizationTrajectoryGeometry(
                         source = source,

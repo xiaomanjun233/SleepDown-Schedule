@@ -1,8 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.feature.home.day.visibleWeekdaysForBuckets
 import com.xiaomanjun.sleepdownschedule.feature.agent.buildDayAgentFacts
 import org.junit.Assert.*
 import org.junit.Test
@@ -71,6 +69,45 @@ class ScheduleAdjustmentsTest {
         )))
     private val state = AppState(courses = listOf(regular), config = config)
 
+    @Test fun dayCardsUseTheSameSourceAsTheGridWithoutChangingRealAttendance() {
+        val rest = scheduleDisplayDay(state, source)
+        val makeup = scheduleDisplayDay(state, target)
+        assertTrue(rest.readOnly && rest.cancelled)
+        assertTrue(makeup.readOnly && !makeup.cancelled)
+        assertEquals(2, makeup.week)
+        assertEquals(6, makeup.courses.single().weekday)
+        assertEquals(regular.id, rest.courses.single().id)
+        assertTrue(coursesForDate(state, source).isEmpty())
+        for (day in listOf(rest, makeup)) {
+            val week = requireNotNull(scheduleWeekForDateOrNull(config, day.date))
+            val grid = weekCourseBuckets(state.courses, week, config, day.date, state.timetableCatalog, day.periods)
+            assertEquals(grid.byWeekday.getValue(day.date.dayOfWeek.value), day.courses)
+        }
+    }
+
+    @Test fun manualWeekUsesTheBrowsedDateAsTheMakeupAnchorEvenWithSundayStart() {
+        val manual = config.copy(autoCurrentWeek = false, weekStartsOnSunday = true, currentWeek = 3)
+        val day = scheduleDisplayDay(state.copy(config = manual), target)
+        assertEquals(2, day.week)
+        assertEquals(regular.id, day.courses.single().id)
+        assertEquals(regular.weekday, state.courses.single().weekday)
+    }
+
+    @Test fun dayProjectionHonorsOverridesSortsByClockAndDoesNotClampToTermEdges() {
+        val monday = LocalDate.parse("2026-08-31")
+        val repeated = regular.copy(weeks = listOf(1, 2), weekParity = WeekParity.ALL)
+        val replacement = repeated.copy(id = 43, location = "B202", weeks = listOf(1))
+        val later = repeated.copy(id = 44, name = "A", periods = listOf(2))
+        val earlier = repeated.copy(id = 45, name = "B")
+        val other = replacement.copy(id = 46, weekday = 2)
+        val sample = state.copy(courses = listOf(later, repeated, replacement, earlier, other))
+        val day = scheduleDisplayDay(sample, monday)
+        assertTrue(!day.readOnly && !day.cancelled)
+        assertEquals(listOf(45L, 43L, 44L), day.courses.map { it.id })
+        assertTrue(scheduleDisplayDay(sample, monday.minusWeeks(1)).courses.isEmpty())
+        assertTrue(scheduleDisplayDay(sample, monday.plusWeeks(20)).courses.isEmpty())
+    }
+
     @Test fun restDayIsEmptyAndMakeupUsesOriginalWeekAndParity() {
         assertTrue(coursesForDate(state, source).isEmpty())
         assertEquals(listOf(regular), coursesForDate(state, target).map { it.arrangementForWrite() })
@@ -100,7 +137,8 @@ class ScheduleAdjustmentsTest {
 
     @Test fun agentUsesSameMakeupCourseOnActualDate() {
         val facts = buildDayAgentFacts(state.courses, state.periods, config, target, null)
-        assertEquals(listOf(regular), facts.today.map { it.course })
+        assertEquals(coursesForDate(state, target), facts.today.map { it.course })
+        assertEquals(regular, facts.today.single().course.arrangementForWrite())
         assertEquals(target, facts.today.single().date)
         assertEquals(3, facts.currentWeek)
         assertEquals(2, facts.currentTeachingWeek)
@@ -143,10 +181,23 @@ class ScheduleAdjustmentsTest {
         assertEquals(listOf(regular), coursesForDate(state.copy(config = chained), target).map { it.arrangementForWrite() })
     }
 
-    @Test fun outsideTermCannotExposeMakeupCourses() {
-        val outside = LocalDate.parse("2026-08-30")
-        val cfg = config.copy(scheduleAdjustmentsJson = encodeScheduleAdjustments(listOf(ScheduleAdjustment(outside.toString(), source.toString()))))
-        assertTrue(coursesForDate(state.copy(config = cfg), outside).isEmpty())
+    @Test fun explicitMakeupOutsideTermResolvesValidSourceAndExtendsNavigationRange() {
+        val beforeTerm = LocalDate.parse("2026-08-30")
+        val afterTerm = LocalDate.parse("2027-02-01")
+        val invalidSource = LocalDate.parse("2026-08-29")
+        val cfg = config.copy(
+            totalWeeks = 16,
+            scheduleAdjustmentsJson = encodeScheduleAdjustments(listOf(
+                ScheduleAdjustment(afterTerm.toString(), source.toString(), "期末补课"),
+                ScheduleAdjustment(beforeTerm.toString(), invalidSource.toString(), "无效来源"),
+            ))
+        )
+        assertEquals(listOf(regular), coursesForDate(state.copy(config = cfg), afterTerm).map { it.arrangementForWrite() })
+        assertTrue(coursesForDate(state.copy(config = cfg), afterTerm.plusDays(1)).isEmpty())
+        assertTrue(coursesForDate(state.copy(config = cfg), beforeTerm).isEmpty())
+        val range = requireNotNull(scheduleDayNavigationRange(cfg, today = source))
+        assertTrue(afterTerm in range)
+        assertFalse(beforeTerm in range)
     }
 
     @Test fun olderConfigAndEmptyBackupValueKeepRegularSchedule() {

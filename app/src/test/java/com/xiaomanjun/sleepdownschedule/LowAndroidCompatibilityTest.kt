@@ -18,10 +18,10 @@ import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeMode
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeScreen
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.createOnboardingBloomWarpWarmupEffect
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateNotificationRenderer
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayload
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateSegment
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 import com.xiaomanjun.sleepdownschedule.feature.update.UpdateDownloadForegroundService
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
 import com.xiaomanjun.sleepdownschedule.glass.ui.platformMotionBlurRenderEffect

@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
-/** ColorOS 凝光视效的独立开关，与液态玻璃视效档位相互隔离。 */
+/** 凝光视效的独立开关，与液态玻璃视效档位相互隔离。 */
 object GlowMaterialPreferences {
     private const val Prefs = "glow_material_preferences"
     private const val VisualBlurKey = "visual_blur_enabled"

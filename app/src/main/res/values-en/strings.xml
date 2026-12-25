@@ -1,0 +1,48 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">@string/app_product_name</string>
+    <string name="app_product_name">SleepDown Schedule</string>
+    <string name="version_welcome_headline">A fresh new look</string>
+    <string name="onboarding_welcome_headline">Welcome to</string>
+    <string name="version_welcome_continue">Continue</string>
+    <string name="backup_open_with_label">Restore with SleepDown</string>
+    <string name="widget_today_courses_description">See today’s classes</string>
+    <string name="widget_today_courses_name">Today’s classes</string>
+    <string name="widget_today_courses_square_description">See today’s classes (2×2)</string>
+    <string name="widget_today_courses_square_name">Today’s classes</string>
+    <string name="widget_today_tomorrow_name">Today and tomorrow</string>
+    <string name="widget_today_tomorrow_description">See today’s and tomorrow’s classes together</string>
+    <string name="widget_week_schedule_name">This week</string>
+    <string name="widget_week_schedule_description">See this week’s schedule in a resizable widget</string>
+    <string name="widget_today_assistant_name">AI assistant</string>
+    <string name="widget_today_assistant_description">Check upcoming classes, weather and alerts. Tap to chat.</string>
+    <string name="widget_preview_next_course">Next class</string>
+    <string name="widget_preview_materials_chemistry">Materials Chemistry</string>
+    <string name="widget_preview_countdown">In 68 min</string>
+    <string name="widget_preview_location" tools:ignore="TypographyDashes">North Campus | J8-0302</string>
+    <string name="widget_preview_today_count">1 class today</string>
+    <string name="widget_preview_weather">☀️ 25°C Clear</string>
+    <string name="widget_preview_assistant_hint">Tap to chat with your AI assistant</string>
+    <string name="widget_preview_today_thursday">Today · Thu</string>
+    <string name="widget_preview_week_three">Week 3</string>
+    <string name="widget_preview_morning_time">10:05\n11:40</string>
+    <string name="widget_preview_materials_detail" tools:ignore="TypographyDashes">Materials Chemistry\nPeriods 3–4 | North J8-0302</string>
+    <string name="widget_preview_afternoon_time">14:30\n16:05</string>
+    <string name="widget_preview_signal_detail" tools:ignore="TypographyDashes">Digital Signal Processing\nPeriods 7–8 | South B0203</string>
+    <string name="widget_preview_tomorrow">Tomorrow</string>
+    <string name="widget_preview_animation_detail">Animation\n10:00 · A-105</string>
+    <string name="widget_preview_japanese_detail">Intro to Japanese\n14:00 · B-208</string>
+    <string name="widget_preview_schedule_name">Year 2, Fall</string>
+    <string name="widget_preview_today_label">Today · Thu</string>
+    <string name="widget_preview_tomorrow_label">Tomorrow · Fri</string>
+    <string name="widget_preview_data_visualization">Data Visualization\n13:30 · Main Building</string>
+    <string name="widget_preview_software_lab">Software Engineering Lab\n20:30 · Lab 11</string>
+    <string name="widget_preview_drone_lab">Drone Lab\n13:30 · Lab 12</string>
+    <string name="widget_preview_week_title">Week 4 · Week</string>
+    <string name="widget_preview_week_range">3.23–3.29</string>
+    <string name="widget_preview_weekdays">Mon　 Tue　 Wed　 Thu　 Fri</string>
+    <string name="widget_preview_advanced_math">Calculus</string>
+    <string name="widget_preview_software_engineering">Software Engineering</string>
+    <string name="widget_preview_data_visualization_name">Data Visualization</string>
+    <string name="widget_preview_college_english">College English</string>
+    <string name="widget_preview_laboratory_course">Lab</string>
+</resources>

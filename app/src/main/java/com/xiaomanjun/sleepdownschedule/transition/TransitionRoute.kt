@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.transition
 
-import com.xiaomanjun.sleepdownschedule.R
 
 /** Stable wire identifiers used in Intents and structured transition diagnostics. */
 enum class TransitionRouteId(val wireName: String) {
@@ -22,7 +21,6 @@ enum class TransitionRouteId(val wireName: String) {
     WelcomeToHome("welcome_to_home"),
     SettingsToSettingsDetail("settings_to_settings_detail"),
     SettingsToScheduleAdjustments("settings_to_schedule_adjustments"),
-    ScheduleManagerToSettingsDetail("schedule_manager_to_settings_detail"),
     HomeToEduImport("home_to_edu_import"),
     HomeDockToImport("home_dock_to_import"),
     SchoolSelectToEduImport("school_select_to_edu_import"),
@@ -249,16 +247,6 @@ object TransitionRouteCatalog {
             TransitionRouteId.SettingsToScheduleAdjustments,
             "$PackageName.feature.settings.ScheduleAdjustmentsActivity",
             LegacyTransitionProfile.PlatformDefault
-        ),
-        TransitionRouteSpec(
-            TransitionRouteId.ScheduleManagerToSettingsDetail,
-            "$PackageName.SettingsDetailActivity",
-            LegacyTransitionProfile.Depth(
-                R.anim.schedule_depth_enter,
-                R.anim.schedule_depth_exit,
-                R.anim.schedule_depth_pop_enter,
-                R.anim.schedule_depth_pop_exit
-            )
         ),
         TransitionRouteSpec(
             id = TransitionRouteId.HomeToEduImport,

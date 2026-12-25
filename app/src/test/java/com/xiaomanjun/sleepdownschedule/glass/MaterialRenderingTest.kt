@@ -14,9 +14,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import com.xiaomanjun.sleepdownschedule.backdrop.MaterialSamplingDiagnostics
 import com.xiaomanjun.sleepdownschedule.model.*
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.core.performance.*
 import org.junit.*
 import org.junit.Assert.*
@@ -34,7 +35,14 @@ class MaterialRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = RuntimeEnvironment.getApplication()
 
+    private val previousMode = AppMaterialPreferences.activeVisualEffectMode
+
+    @Before fun useLiquidGlass() {
+        AppMaterialPreferences.syncVisualEffectMode(VisualEffectMode.LiquidGlass)
+    }
+
     @After fun cleanup() {
+        AppMaterialPreferences.syncVisualEffectMode(previousMode)
         MaterialSamplingDiagnostics.enabled = false
         AppMaterialPreferences.setLevel(context, AppMaterialLevel.QUALITY)
     }

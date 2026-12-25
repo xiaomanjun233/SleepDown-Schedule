@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -29,6 +31,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,33 +41,27 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.xiaomanjun.sleepdownschedule.glass.sleepDownGlassSurface
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidBottomTabsDarkSurface
-import com.kyant.backdrop.catalog.components.liquidBottomTabsContainerMaterial
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.liquidBottomTabsContainerMaterial
+import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockGlassBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockGlassLensAmount
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockGlassLensHeight
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeFollowLightRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlSegments
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlSegments
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeFollowLightRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SegmentControlRequest
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SegmentControlRequest
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassEffectFrame
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
+import com.xiaomanjun.sleepdownschedule.glass.GlassRimSpec
 import com.xiaomanjun.sleepdownschedule.glass.flatControlColor
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Sidebar
 
 internal val HomeSidebarTabHeight = 52.dp
 internal val HomeSidebarTabCorner = 26.dp
@@ -72,7 +69,7 @@ internal val HomeSidebarTabCorner = 26.dp
 /** Compact HD navigation shares the sidebar's destinations. */
 @Composable
 internal fun HomeSidebarTabBar(
-    tabs: List<Pair<HomeSidebarDestination, String>>,
+    tabs: List<Pair<HomeSidebarDestination, Int>>,
     selected: HomeSidebarDestination,
     enabled: Boolean,
     lightGlass: Boolean,
@@ -82,10 +79,11 @@ internal fun HomeSidebarTabBar(
     onNavigate: (HomeSidebarDestination) -> Unit,
     onExpand: () -> Unit
 ) {
+    val strings = LocalContext.current.resources
     Box(modifier.fillMaxWidth().height(HomeSidebarTabHeight)) {
         ControlSegments(
             SegmentControlRequest(
-                labels = tabs.map { it.second },
+                labels = tabs.map { strings.getString(it.second) },
                 selected = tabs.indexOfFirst { it.first == selected }.coerceAtLeast(0),
                 onSelected = { onNavigate(tabs[it].first) },
                 modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
@@ -99,12 +97,12 @@ internal fun HomeSidebarTabBar(
         )
         // Keep the full toggle hit area above the indicator's pressed overflow.
         HomeSidebarIconButton(
-            description = "展开侧栏", dark = !lightGlass, enabled = enabled,
+            description = strings.getString(R.string.home_expand), dark = !lightGlass, enabled = enabled,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp)
                 .width(48.dp).zIndex(1f),
             height = 48.dp, onClick = onExpand
         ) {
-            Icon(MiuixIcons.Sidebar, null, tint = ink, modifier = Modifier.size(20.dp))
+            Icon(painterResource(R.drawable.ic_sidebar), null, tint = ink, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -131,27 +129,32 @@ internal fun HomeNavigationSurface(
         ), content
     ) == true
     if (rendered) return
-    val blur = homeChromeBlur(HomeDockGlassBlur, config)
-    val material = remember(blur) {
+    val blur = homeChromeBlur(LiquidChrome.blur, config)
+    val liveShader = !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectivePolicy.solidSurfacesOnly &&
+        com.sleepdown.backdrop.isRuntimeShaderSupported()
+    val material = remember(blur, lightGlass) {
         liquidBottomTabsContainerMaterial(
-            blur, HomeDockGlassLensHeight, HomeDockGlassLensAmount,
-            chromaticAberration = true, shadowEnabled = true
+            blur, LiquidChrome.lensHeight, LiquidChrome.lensAmount,
+            chromaticAberration = false, shadowEnabled = true
+        ).copy(
+            materialTier = GlassMaterialTier.Container,
+            rim = GlassRimSpec.container(!lightGlass)
         )
     }
     val tint by animateColorAsState(
-        targetValue = (if (lightGlass) HomeLightGlassSurfaceColor else LiquidBottomTabsDarkSurface)
-            .copy(alpha = homeChromeGlassSurfaceAlpha(lightGlass)),
+        targetValue = LiquidChrome.fill(lightGlass),
         animationSpec = tween(220), label = "HomeNavigationTint"
     )
     val descriptor = rememberGlassSurfaceDescriptor("HomeNavigation", domain, material.role)
     Box(modifier.sleepDownGlassSurface(
         backdrop = backdrop, descriptor = descriptor, material = material, shape = shape,
         fallbackColor = flatControlColor(!lightGlass),
+        darkOverride = !lightGlass,
         effectFrame = GlassEffectFrame(blur, material.lensHeight, material.lensAmount,
-            useVibrancy = true, chromaticAberration = true),
-        highlightOverride = { Highlight.Default },
-        shadowOverride = { Shadow.Default },
-        onDrawSurface = { drawRect(tint) }
+            useVibrancy = true, chromaticAberration = false),
+        highlightOverride = null,
+        shadowOverride = { LiquidChrome.actionShadow(!lightGlass) },
+        onDrawSurface = if (liveShader) null else ({ drawRect(tint) })
     )) { content() }
 }
 

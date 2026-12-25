@@ -19,7 +19,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.layout
-import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSampleRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,16 +40,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
+import com.sleepdown.backdrop.Backdrop
+import androidx.compose.ui.draw.drawWithContent
+import com.itos.coui.effect.CouiSpotlightTouch
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
-import com.xiaomanjun.sleepdownschedule.feature.home.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.feature.home.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import kotlin.math.roundToInt
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseCardTextContent
 
 @Composable
 internal fun WeekEditOverlayHost(
@@ -97,22 +101,14 @@ internal fun WeekEditOverlayHost(
     val nativeCourse = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode.current?.enabled == true
     val cardCoordinates = remember(req) { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val cardGlowDiameterDp = with(density) { (cardGlowRadiusPx * 2f).toDp() }
-    val target by remember(req, motion) { derivedStateOf { when (req.mode) {
-        WeekEditOverlayMode.Move -> weekCourseEditTarget(
-            periodIndexes = req.periodIndexes,
-            weekday = req.weekdayAfterMove(motion.offsetX),
-            startPeriod = req.startPeriodAfterMove(motion.gridOffsetY),
-            span = req.currentSpan,
-            weekdayCount = req.weekdayCount
-        )
-        WeekEditOverlayMode.Resize -> weekCourseEditTarget(
-            periodIndexes = req.periodIndexes,
-            weekday = req.dayIndex,
-            startPeriod = req.periodIndex,
-            span = req.spanForHeight(motion.height),
-            weekdayCount = req.weekdayCount
-        )
-    } } }
+    val target by remember(req, motion) {
+        derivedStateOf {
+            when (req.mode) {
+                WeekEditOverlayMode.Move -> req.moveTarget(motion.offsetX, motion.gridOffsetY)
+                WeekEditOverlayMode.Resize -> req.resizeTarget(motion.height)
+            }
+        }
+    }
     val invalidTarget = !target.valid
     val previewLeft = req.sourceBounds.left - host.left + req.columnDeltaTo(target.weekday) * req.gridColumnWidthPx
     val previewTop = req.sourceBounds.top - host.top +
@@ -134,7 +130,7 @@ internal fun WeekEditOverlayHost(
         label = "week-edit-preview-height"
     )
     val elevationPx = with(density) { 18.dp.toPx() }
-    val parentRedraw = rememberUpdatedState(LocalGlassSampleRecordKey.current)
+    val parentRedraw = rememberUpdatedState(LocalBackdropRecordKey.current)
     val tuckActive = motion.tuckUnderActive
     val dipMaxPx = (heightPx * 0.78f).coerceIn(
         with(density) { 80.dp.toPx() },
@@ -151,7 +147,7 @@ internal fun WeekEditOverlayHost(
         // Placement and transforms do not invalidate a retained drawing on their own.
         motion.offsetX; motion.offsetY; motion.height; motion.scale; motion.rotation; motion.liftProgress; motion.tuckUnderProgress
     } }
-    CompositionLocalProvider(LocalGlassSampleRecordKey provides redraw) {
+    CompositionLocalProvider(LocalBackdropRecordKey provides redraw) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -301,7 +297,6 @@ internal fun WeekEditOverlayHost(
                         com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapBadge(
                             count = motion.tuckUnderOverlapCount,
                             cardCorner = hostCorner,
-                            backdrop = backdrop,
                             config = config,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
@@ -335,15 +330,22 @@ private fun WeekEditCardGlow(config: ScheduleConfigEntity, pressed: Boolean,
     radiusPx: Float, spotAlpha: Float, fallbackAlpha: Float, modifier: Modifier) {
     // The halo belongs to the lifted card; touch coordinates only drive the editing gesture.
     val position = Offset(radiusPx, radiusPx)
+    val dark = com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme(config)
     val native = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeFollowLightRenderer.current
     if (native?.invoke(com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeFollowLightRequest(
-            modifier, com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme(config),
-            position, pressed, radiusPx)) == true) return
-    val scope = rememberCoroutineScope()
-    val highlight = remember(scope, radiusPx, spotAlpha, fallbackAlpha) {
-        InteractiveHighlight(scope, radius = { radiusPx }, ambientAlpha = 0f,
-            spotAlpha = spotAlpha, fallbackAlpha = fallbackAlpha)
-    }
-    LaunchedEffect(position, pressed) { highlight.updateExternal(position, pressed, followPointerExactly = true) }
-    Box(modifier.then(highlight.modifier))
+            modifier, dark, position, pressed, radiusPx)) == true) return
+    val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance
+    val (input, light) = rememberCouiSpotlight(
+        interactive = !superPerformance,
+        preset = SpotlightPreset.OpaqueMedium2,
+        dark = dark,
+        intensity = 1.2f,
+        startRadius = radiusPx,
+        endRadius = radiusPx,
+        externalTouch = { CouiSpotlightTouch(position, pressed) },
+    )
+    Box(modifier.then(input).then(if (light != null) Modifier.drawWithContent {
+        drawContent()
+        light.invoke(this)
+    } else Modifier))
 }

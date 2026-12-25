@@ -4,18 +4,20 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.core.os.BundleCompat
 import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentLiveUpdateIconResId
 import com.xiaomanjun.sleepdownschedule.core.identity.matchesAppNotificationIcon
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateKind
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayload
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePhase
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateStatus
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateStatus
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 
@@ -114,9 +116,9 @@ internal object XiaomiSuperIsland {
         if (!isEnabled(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(NotificationChannel(
-            ChannelId, "课程提醒超级岛", NotificationManager.IMPORTANCE_HIGH
+            ChannelId, context.getString(R.string.notification_channel_super_island), NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "课程提醒超级岛通知"
+            description = context.getString(R.string.notification_channel_super_island_desc)
             setShowBadge(true)
             // Match Nexio: an app-managed course DND rule must not suppress its own island.
             if (manager.isNotificationPolicyAccessGranted) setBypassDnd(true)
@@ -161,12 +163,12 @@ internal object XiaomiSuperIsland {
         payload: LiveUpdatePayload,
         status: LiveUpdateStatus,
         shortText: String,
-        actionTitle: String = "开启勿扰"
+        actionTitle: String = context.getString(R.string.notification_live_dnd_on)
     ) {
         if (!isEnabled(context)) return
         notification.extras.putString(FocusParameter, parameters(
             payload, status, shortText, System.currentTimeMillis(), options(context), actionTitle,
-            nextSequence(context)
+            nextSequence(context), context.resources
         ))
         notification.extras.putBundle(FocusPictures, iconPictures(context, currentLiveUpdateIconResId(context)))
     }
@@ -210,7 +212,8 @@ internal object XiaomiSuperIsland {
         nowMillis: Long = System.currentTimeMillis(),
         options: Options = Options(),
         actionTitle: String = "开启勿扰",
-        sequenceValue: Long = sequence.incrementAndGet()
+        sequenceValue: Long = sequence.incrementAndGet(),
+        resources: Resources? = null
     ): String {
         val beforeClass = status.phase == LiveUpdatePhase.BEFORE_CLASS
         val timerAt = status.nextTransitionAtMillis?.takeIf {
@@ -219,32 +222,67 @@ internal object XiaomiSuperIsland {
             )
         }
         val timerTarget = when (status.phase) {
-            LiveUpdatePhase.BEFORE_CLASS, LiveUpdatePhase.BREAK -> "上课"
-            LiveUpdatePhase.IN_CLASS -> if (timerAt != payload.endAtMillis()) "课间" else "下课"
+            LiveUpdatePhase.BEFORE_CLASS -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_island_target_exam) ?: "开考"
+                LiveUpdateKind.TODO -> resources?.getString(R.string.notification_island_target_todo) ?: "开始"
+                else -> resources?.getString(R.string.notification_island_target_class) ?: "上课"
+            }
+            LiveUpdatePhase.BREAK ->
+                resources?.getString(R.string.notification_island_target_class) ?: "上课"
+            LiveUpdatePhase.IN_CLASS -> when {
+                payload.kind == LiveUpdateKind.EXAM || payload.kind == LiveUpdateKind.TODO ->
+                    resources?.getString(R.string.notification_island_target_end) ?: "结束"
+                timerAt != payload.endAtMillis() ->
+                    resources?.getString(R.string.notification_island_target_break) ?: "课间"
+                else ->
+                    resources?.getString(R.string.notification_island_target_dismiss) ?: "下课"
+            }
             else -> ""
         }
-        val courseName = payload.name.ifBlank { shortText }
         val tomorrow = payload.kind == LiveUpdateKind.TOMORROW
+        val courseName = when {
+            tomorrow && resources != null && payload.tomorrowCourseCount > 0 ->
+                resources.getString(R.string.notification_live_tomorrow_title, payload.tomorrowCourseCount)
+            else -> payload.name.ifBlank { shortText }
+        }
+        val localizedTimeText = if (tomorrow && resources != null && payload.timeText.endsWith("开始")) {
+            val raw = payload.timeText.removeSuffix("开始").trim()
+            if (raw.isNotEmpty()) resources.getString(R.string.notification_live_starts_at, raw) else payload.timeText
+        } else {
+            payload.timeText
+        }
         val location = payload.location.takeUnless { tomorrow && payload.tomorrowFirstCourseName == null }.orEmpty()
         val inClass = status.phase == LiveUpdatePhase.IN_CLASS
         val rightTimer = timerAt != null && (inClass || options.right == 2)
         val islandStatus = when (status.phase) {
             LiveUpdatePhase.BEFORE_CLASS -> location
-            LiveUpdatePhase.IN_CLASS -> "已上课"
-            LiveUpdatePhase.BREAK -> "课间"
-            LiveUpdatePhase.FINISHED -> "已下课"
-            LiveUpdatePhase.TOMORROW -> "明日课程"
+            LiveUpdatePhase.IN_CLASS -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_live_in_exam) ?: "考试中"
+                LiveUpdateKind.TODO -> resources?.getString(R.string.notification_live_in_todo) ?: "进行中"
+                else -> resources?.getString(R.string.notification_live_in_class) ?: "已上课"
+            }
+            LiveUpdatePhase.BREAK -> resources?.getString(R.string.notification_live_break) ?: "课间"
+            LiveUpdatePhase.FINISHED -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_live_exam_finished) ?: "考试已结束"
+                LiveUpdateKind.TODO -> resources?.getString(R.string.notification_live_todo_finished) ?: "待办已结束"
+                else -> resources?.getString(R.string.notification_live_finished) ?: "已下课"
+            }
+            LiveUpdatePhase.TOMORROW -> resources?.getString(R.string.notification_live_tomorrow_chip) ?: "明日课程"
         }
         // The left text component cannot run a system timer. Show the next milestone there;
         // the expanded card and optional right digit component own the live countdown.
-        val nextMilestoneText = if (timerAt != null) "距$timerTarget" else islandStatus
+        val nextMilestoneText = if (timerAt != null) {
+            resources?.getString(R.string.notification_island_until_prefix, timerTarget) ?: "距$timerTarget"
+        } else {
+            islandStatus
+        }
         val islandText: (Int) -> String = { mode -> when (mode) {
             0 -> courseName
             1 -> location.ifBlank { courseName }
             else -> nextMilestoneText
         } }
         val leftText = if (inClass) courseName else islandText(options.left)
-        val rightText = if (tomorrow) payload.timeText else islandText(options.right)
+        val rightText = if (tomorrow) localizedTimeText else islandText(options.right)
         val aodText = if (options.aod == 1) location.ifBlank { courseName } else courseName
         val left = JSONObject().put("type", 1).put("textInfo", JSONObject()
             .put("title", leftText).put("content", "")
@@ -256,8 +294,13 @@ internal object XiaomiSuperIsland {
                 .put("content", "")
                 .put("showHighlightColor", false).put("narrowFont", false))
         if (rightTimer) {
+            val digitLabel = if (inClass) {
+                resources?.getString(R.string.notification_island_after_prefix, timerTarget) ?: "后$timerTarget"
+            } else {
+                timerTarget
+            }
             bigIsland.put("sameWidthDigitInfo", JSONObject()
-                .put("content", if (inClass) "后$timerTarget" else timerTarget)
+                .put("content", digitLabel)
                 .put("showHighlightColor", false)
                 .put("timerInfo", timerInfo(timerAt, nowMillis)))
         }
@@ -271,8 +314,10 @@ internal object XiaomiSuperIsland {
                 .put("type", 1).put("pic", SmallPicture)
                 .put("picDark", "miui.focus.pic_small_dark")))
         val detail = if (tomorrow) {
-            val firstCourseText = payload.tomorrowFirstCourseName?.let { "第一节：$it" } ?: payload.location
-            listOf(firstCourseText, payload.timeText)
+            val firstCourseText = payload.tomorrowFirstCourseName?.let {
+                resources?.getString(R.string.notification_live_first_class, it) ?: "第一节：$it"
+            } ?: payload.location
+            listOf(firstCourseText, localizedTimeText)
         } else {
             listOf(payload.timeText, location)
         }.filter(String::isNotBlank).joinToString(" · ")
@@ -283,16 +328,48 @@ internal object XiaomiSuperIsland {
             .put("showDivider", true).put("showContentDivider", false)
             .put("colorTitle", "#111111").put("colorTitleDark", "#ffffff")
             .put("colorContent", "#333333").put("colorContentDark", "#cccccc")
+        val hintStatusText = when {
+            resources == null -> status.statusText
+            status.phase == LiveUpdatePhase.TOMORROW -> resources.getString(R.string.notification_live_tomorrow_status)
+            beforeClass -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> if (status.minutesToTransition <= 0) {
+                    resources.getString(R.string.notification_live_ready_for_exam)
+                } else {
+                    resources.getString(R.string.notification_live_minutes_until_exam, status.minutesToTransition)
+                }
+                LiveUpdateKind.TODO -> if (status.minutesToTransition <= 0) {
+                    resources.getString(R.string.notification_live_ready_for_todo)
+                } else {
+                    resources.getString(R.string.notification_live_minutes_until_todo, status.minutesToTransition)
+                }
+                else -> if (status.minutesToTransition <= 0) {
+                    resources.getString(R.string.notification_live_ready_for_class)
+                } else {
+                    resources.getString(R.string.notification_live_minutes_until_class, status.minutesToTransition)
+                }
+            }
+            else -> status.statusText
+        }
         val hint = JSONObject()
             .put("type", 2)
             .put("content", when {
-                timerAt != null -> if (beforeClass) "即将上课" else "距离$timerTarget"
-                status.phase == LiveUpdatePhase.TOMORROW -> status.statusText
-                beforeClass -> status.statusText
-                else -> "现在"
+                timerAt != null -> if (beforeClass) {
+                    when (payload.kind) {
+                        LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_island_hint_exam_soon) ?: "即将开考"
+                        LiveUpdateKind.TODO -> resources?.getString(R.string.notification_island_hint_todo_soon) ?: "即将开始"
+                        else -> resources?.getString(R.string.notification_island_hint_soon) ?: "即将上课"
+                    }
+                } else {
+                    resources?.getString(R.string.notification_island_hint_until, timerTarget) ?: "距离$timerTarget"
+                }
+                status.phase == LiveUpdatePhase.TOMORROW -> hintStatusText
+                beforeClass -> hintStatusText
+                else -> resources?.getString(R.string.notification_island_hint_now) ?: "现在"
             })
             .put("title", if (timerAt != null) "" else islandStatus)
-            .put("subContent", if (tomorrow && location.isBlank()) "" else "地点")
+            .put("subContent", if (tomorrow && location.isBlank()) "" else {
+                resources?.getString(R.string.notification_island_location_label) ?: "地点"
+            })
             .put("subTitle", location)
             .put("colorContent", "#666666").put("colorContentDark", "#aaaaaa")
             .put("colorTitle", "#222222").put("colorTitleDark", "#eeeeee")

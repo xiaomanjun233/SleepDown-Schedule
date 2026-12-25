@@ -1,6 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
 
+import android.content.res.Resources
 import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,21 +34,21 @@ import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.sheet.BottomSheet
 import com.itos.coui.sheet.CouiSheetDefaults
 import com.itos.coui.theme.LocalCouiMaterialEnabled
-import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalCenteredDialogSceneBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.centeredDialogSceneProducer
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.rememberCenteredDialogSceneBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceSection
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiLiquidMaterial
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalSettingsPopupBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDatePickerRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsEditorSheetToolbar
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDatePickerRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -102,7 +106,7 @@ internal fun HolidayAdjustmentPreviewSheet(
         visible = sheetVisibleState,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
-        dismissDescription = "关闭调休预览",
+        dismissDescription = stringResource(R.string.adjustments_preview_dismiss_desc),
         dark = dark,
         draggable = !saving,
         showDragHandle = false,
@@ -145,9 +149,9 @@ internal fun HolidayAdjustmentPreviewSheet(
             }
             Box(Modifier.fillMaxWidth().onSizeChanged { toolbarHeight = it.height }) {
                 SettingsEditorSheetToolbar(
-                    title = "调休预览", dark = dark, backdrop = underlay,
+                    title = stringResource(R.string.adjustments_preview_title), dark = dark, backdrop = underlay,
                     enabled = visible && !saving, onCancel = onDismiss,
-                    actionLabel = "采用", onAction = onApply, actionEnabled = selectedCount > 0,
+                    actionLabel = stringResource(R.string.adjustments_preview_apply), onAction = onApply, actionEnabled = selectedCount > 0,
                 )
             }
         }
@@ -167,24 +171,27 @@ private fun LazyListScope.holidayAdjustmentPreviewItems(
     onMakeupSource: (Int, Int, String) -> Unit,
 ) {
     item("preview-summary") {
+        val resources = LocalContext.current.resources
         SettingsGroup(backdrop, config) {
             val summary = buildString {
-                append("已选 $selectedCount 天")
-                if (replacementCount > 0) append(" · 将替换 $replacementCount 天已有安排")
-                append("\n请按学校安排核对补课对应的原课程日期。")
+                append(resources.getString(R.string.adjustments_preview_selected_days, selectedCount))
+                if (replacementCount > 0) append(resources.getString(R.string.adjustments_preview_replace_days, replacementCount))
+                append('\n')
+                append(resources.getString(R.string.adjustments_preview_verify_hint))
             }
-            SettingsInfoRow("${preview.year} 年节假日", summary)
+            SettingsInfoRow(stringResource(R.string.adjustments_preview_year_title, preview.year), summary)
         }
     }
     preview.reviews.forEachIndexed { planIndex, review ->
         item("holiday-$planIndex") {
+            val resources = LocalContext.current.resources
             GlassPreferenceSection(review.plan.name) {
                 SettingsGroup(backdrop, config) {
                     val rests = review.plan.restDates
                     if (rests.isNotEmpty()) {
                         SettingsToggleRow(
-                            title = "停课 · ${rests.size} 天",
-                            subtitle = adjustmentDateRange(rests),
+                            title = stringResource(R.string.adjustments_preview_rest_days, rests.size),
+                            subtitle = adjustmentDateRange(resources, rests),
                             checked = review.restSelected,
                             backdrop = backdrop,
                             enabled = enabled,
@@ -195,11 +202,11 @@ private fun LazyListScope.holidayAdjustmentPreviewItems(
                         if (rests.isNotEmpty() || makeupIndex > 0) SettingsDivider()
                         val source = parseScheduleDate(makeup.source)
                         SettingsToggleRow(
-                            title = "补课 · ${adjustmentDateLabel(makeup.date)}",
+                            title = stringResource(R.string.adjustments_preview_makeup_date, adjustmentDateLabel(makeup.date)),
                             subtitle = when {
-                                source == null -> "待选择原课程日期"
+                                source == null -> stringResource(R.string.adjustments_preview_source_pending)
                                 makeup.selected -> coursePreview(makeup.source).substringBefore('\n')
-                                else -> "补 ${adjustmentDateLabel(source)} 的课"
+                                else -> stringResource(R.string.adjustments_makeup_source_label, adjustmentDateLabel(source))
                             },
                             checked = makeup.selected,
                             backdrop = backdrop,
@@ -208,7 +215,7 @@ private fun LazyListScope.holidayAdjustmentPreviewItems(
                         )
                         if (makeup.selected) {
                             SettingsDatePickerRow(
-                                title = "原课程日期",
+                                title = stringResource(R.string.adjustments_source_date),
                                 value = source?.let(::adjustmentDateLabel).orEmpty(),
                                 onValueChange = { onMakeupSource(planIndex, makeupIndex, it) },
                                 backdrop = backdrop,
@@ -224,12 +231,16 @@ private fun LazyListScope.holidayAdjustmentPreviewItems(
     }
     if (preview.alreadyAdded.isNotEmpty()) {
         item("already-added") {
-            GlassPreferenceSection("已添加") {
+            val resources = LocalContext.current.resources
+            GlassPreferenceSection(stringResource(R.string.adjustments_preview_already_added)) {
                 SettingsGroup(backdrop, config) {
                     preview.alreadyAdded.forEachIndexed { index, plan ->
                         if (index > 0) SettingsDivider()
                         val dates = (plan.restDates + plan.makeups.map { it.date }).sorted()
-                        SettingsInfoRow(plan.name, "${adjustmentDateRange(dates)} · ${dates.size} 天")
+                        SettingsInfoRow(
+                            plan.name,
+                            stringResource(R.string.adjustments_preview_added_summary, adjustmentDateRange(resources, dates), dates.size)
+                        )
                     }
                 }
             }
@@ -237,6 +248,6 @@ private fun LazyListScope.holidayAdjustmentPreviewItems(
     }
 }
 
-private fun adjustmentDateRange(dates: List<LocalDate>): String =
+private fun adjustmentDateRange(resources: Resources, dates: List<LocalDate>): String =
     if (dates.size == 1) adjustmentDateLabel(dates.single())
-    else "${adjustmentDateLabel(dates.first())} 至 ${adjustmentDateLabel(dates.last())}"
+    else resources.getString(R.string.adjustments_date_range, adjustmentDateLabel(dates.first()), adjustmentDateLabel(dates.last()))

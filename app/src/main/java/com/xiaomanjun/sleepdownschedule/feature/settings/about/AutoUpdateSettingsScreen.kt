@@ -6,46 +6,50 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
+import androidx.compose.ui.res.stringResource
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
+import com.xiaomanjun.sleepdownschedule.model.AutoUpdateSettingsSlice
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 
 @Composable
 internal fun AutoUpdateSettingsScreen(
-    config: ScheduleConfigEntity,
+    slice: AutoUpdateSettingsSlice,
     backdrop: Backdrop?,
-    onUpdateConfig: (ScheduleConfigEntity) -> Unit,
+    onUpdateAutoCheck: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    var automaticCheck by remember(config.autoCheckUpdates) { mutableStateOf(config.autoCheckUpdates) }
+    var automaticCheck by remember(slice.autoCheckUpdates) { mutableStateOf(slice.autoCheckUpdates) }
     var includeBeta by remember(context) { mutableStateOf(GiteeAppUpdater.includesBeta(context)) }
     SleepDownSecondaryPageList(
         contentTopPadding = detailContentTopPadding(),
         contentBottomPadding = detailContentBottomPadding(),
     ) {
         item(key = "app-update-preferences") {
-            SettingsGroup(backdrop, config) {
+            SettingsGroup(backdrop, slice.toVisualConfig()) {
                 SettingsToggleRow(
-                    title = "自动检查更新",
-                    subtitle = "每天首次打开应用时自动检查新版本",
+                    title = stringResource(R.string.update_auto_check_title),
+                    subtitle = stringResource(R.string.update_auto_check_summary),
                     checked = automaticCheck,
                     backdrop = backdrop,
                     onCheckedChange = {
                         automaticCheck = it
-                        onUpdateConfig(config.copy(autoCheckUpdates = it))
+                        onUpdateAutoCheck(it)
                     },
                 )
                 SettingsDivider()
                 SettingsToggleRow(
-                    title = "接收 Beta 版更新",
-                    subtitle = if (includeBeta) "当前接收正式版与 Beta 版，同版本正式版发布时也会提示"
-                        else "当前仅接收正式版，开启后可提前体验测试版本",
+                    title = stringResource(R.string.update_beta_title),
+                    subtitle = stringResource(
+                        if (includeBeta) R.string.update_beta_summary_on
+                        else R.string.update_beta_summary_off
+                    ),
                     checked = includeBeta,
                     backdrop = backdrop,
                     onCheckedChange = {

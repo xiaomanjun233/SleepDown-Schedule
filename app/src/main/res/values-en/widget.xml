@@ -1,0 +1,36 @@
+<resources>
+    <string name="widget_manual_add_title">How to add manually</string>
+    <string name="widget_manual_add_message">Return to the home screen and long-press an empty space, open “Widgets”, find SleepDown under Android Widgets, and choose a style such as “Today’s classes 2×2”. Menu names vary by launcher.</string>
+    <string name="widget_got_it">Got it</string>
+    <string name="widget_variant_courses_square">Today’s classes 2×2</string>
+    <string name="widget_add_to_home">Add widget</string>
+    <string name="widget_preview_generate_failed">Couldn’t generate widget preview. Try again later.</string>
+    <string name="widget_custom_background">Background</string>
+    <string name="widget_current_section">Current widget</string>
+    <string name="widget_use_custom_bg">Use custom background</string>
+    <string name="widget_use_custom_bg_empty">Choose a background image first</string>
+    <string name="widget_use_custom_bg_desc">Applies to all home screen widgets of this type; turning off keeps the image and crop</string>
+    <string name="widget_wallpaper_blur">Wallpaper blur</string>
+    <string name="widget_wallpaper_brightness">Wallpaper brightness</string>
+    <string name="widget_reset_default">Reset to default</string>
+    <string name="widget_reset_default_desc">Clear the custom background for this widget type</string>
+    <string name="widget_reset_button">Reset</string>
+    <string name="widget_image_process_failed">Couldn’t process image. Choose another one.</string>
+    <string name="widget_editor_pick_prompt">Choose an image</string>
+    <string name="widget_editor_title">Background</string>
+    <string name="widget_editor_choose_image">Choose image</string>
+    <string name="widget_editor_clear_wallpaper">Clear wallpaper</string>
+    <string name="widget_editor_gesture_hint">Pinch to zoom · Drag to adjust</string>
+    <string name="widget_pin_unsupported">This launcher doesn’t support direct pinning. Long-press the home screen and select Widgets → SleepDown.</string>
+    <string name="widget_pin_requested">Pin request sent to launcher. Confirm on the home screen or check manual steps if no prompt appears.</string>
+    <string name="widget_pin_rejected">Launcher declined the pin request. Long-press the home screen to add a SleepDown widget.</string>
+    <string name="widget_pin_blocked">System blocked the request. Allow adding home screen widgets in app permissions and try again.</string>
+    <string name="widget_pin_foreground_required">Keep this screen open and try adding the widget again.</string>
+    <string name="widget_pin_added">Added to Home screen</string>
+    <string name="widget_tt_today">Today</string>
+    <string name="widget_tt_tomorrow">Tomorrow</string>
+    <string name="widget_tt_empty_today">No classes today</string>
+    <string name="widget_tt_empty_tomorrow">No classes tomorrow</string>
+    <string name="widget_week_schedule_title">Weekly schedule</string>
+    <string name="widget_week_conflict">Conflict</string>
+</resources>

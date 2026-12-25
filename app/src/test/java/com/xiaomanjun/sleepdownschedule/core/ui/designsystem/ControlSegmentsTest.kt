@@ -30,6 +30,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlSegments
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SegmentControlRequest
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -42,7 +44,7 @@ class ControlSegmentsTest {
         val selected = mutableIntStateOf(0)
         var selections = 0
         compose.setContent {
-            val mode = if (glow.value) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass
+            val mode = if (glow.value) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(mode, mode, true)) {
                 MaterialTheme {
                     val source = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "segments-test")

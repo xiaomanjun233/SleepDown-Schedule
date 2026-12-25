@@ -11,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 class NotificationSchedulingTest {
     @Test fun alignmentModeAndEffectiveSegmentsInvalidateOldAlarmsEvenWithTheSameAnchors() {
@@ -22,8 +23,8 @@ class NotificationSchedulingTest {
         val byIndex = com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangement(raw, index, bells)
         val byTime = com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangement(raw, time, bells)
         assertEquals(byIndex.periods, byTime.periods)
-        assertNotEquals(NotificationScheduler.scheduleSignature(AppState(courses = listOf(byIndex), config = index, periods = bells)),
-            NotificationScheduler.scheduleSignature(AppState(courses = listOf(byTime), config = time, periods = bells)))
+        assertNotEquals(ReminderPlan.scheduleSignature(AppState(courses = listOf(byIndex), config = index, periods = bells)),
+            ReminderPlan.scheduleSignature(AppState(courses = listOf(byTime), config = time, periods = bells)))
     }
     @Test
     fun lateNightPreviewRemainsVisibleUntilTomorrowInsteadOfExpiringImmediately() {
@@ -74,7 +75,7 @@ class NotificationSchedulingTest {
     }
 
     @Test
-    fun triggerEpochUsesProvidedSystemZoneAndClampsNegativeLeadTime() {
+    fun triggerEpochSubtractsOnlyNonNegativeLeadTime() {
         val date = LocalDate.of(2026, 9, 2)
         val time = LocalTime.of(8, 0)
         val zone = ZoneId.of("Asia/Shanghai")
@@ -86,11 +87,11 @@ class NotificationSchedulingTest {
 
         assertEquals(
             expected - 10 * 60_000L,
-            NotificationScheduler.notificationTriggerEpochMillis(date, time, 10, zone)
+            ReminderPlan.notificationTriggerEpochMillis(expected, 10)
         )
         assertEquals(
             expected,
-            NotificationScheduler.notificationTriggerEpochMillis(date, time, -5, zone)
+            ReminderPlan.notificationTriggerEpochMillis(expected, -5)
         )
     }
 
@@ -114,11 +115,11 @@ class NotificationSchedulingTest {
         val config = defaultConfig()
         val today = LocalDate.of(2026, 9, 2)
 
-        val before = NotificationScheduler.scheduleSignature(
+        val before = ReminderPlan.scheduleSignature(
             AppState(courses = listOf(course), config = config, periods = periods),
             today = today
         )
-        val after = NotificationScheduler.scheduleSignature(
+        val after = ReminderPlan.scheduleSignature(
             AppState(courses = listOf(course.copy(location = "教学楼 B202")), config = config, periods = periods),
             today = today
         )
@@ -131,11 +132,11 @@ class NotificationSchedulingTest {
         val config = defaultConfig()
         val periods = listOf(PeriodEntity(1, "08:00", "08:45"))
 
-        val firstDay = NotificationScheduler.scheduleSignature(
+        val firstDay = ReminderPlan.scheduleSignature(
             AppState(config = config, periods = periods),
             today = LocalDate.of(2026, 9, 2)
         )
-        val nextDay = NotificationScheduler.scheduleSignature(
+        val nextDay = ReminderPlan.scheduleSignature(
             AppState(config = config, periods = periods),
             today = LocalDate.of(2026, 9, 3)
         )
@@ -155,12 +156,12 @@ class NotificationSchedulingTest {
             tomorrowReminderTime = LocalTime.of(22, 0)
         )
 
-        val first = NotificationScheduler.scheduleSignature(
+        val first = ReminderPlan.scheduleSignature(
             AppState(config = config, periods = periods),
             today = today,
             liveUpdatePreferences = before
         )
-        val changed = NotificationScheduler.scheduleSignature(
+        val changed = ReminderPlan.scheduleSignature(
             AppState(config = config, periods = periods),
             today = today,
             liveUpdatePreferences = before.copy(tomorrowReminderTime = LocalTime.of(21, 30))
@@ -185,7 +186,7 @@ class NotificationSchedulingTest {
             note = null
         )
 
-        val afterClass = NotificationScheduler.tomorrowReminderTriggerEpochMillis(
+        val afterClass = ReminderPlan.tomorrowReminderTriggerEpochMillis(
             targetDate = targetDate,
             reminderTime = LocalTime.of(22, 0),
             previousDayCourses = listOf(lateCourse),
@@ -197,7 +198,7 @@ class NotificationSchedulingTest {
             afterClass
         )
 
-        val capped = NotificationScheduler.tomorrowReminderTriggerEpochMillis(
+        val capped = ReminderPlan.tomorrowReminderTriggerEpochMillis(
             targetDate = targetDate,
             reminderTime = LocalTime.of(22, 0),
             previousDayCourses = listOf(lateCourse),
@@ -216,7 +217,7 @@ class NotificationSchedulingTest {
 
         assertEquals(
             trigger + 5 * 60_000L,
-            NotificationScheduler.tomorrowReminderExpiryEpochMillis(trigger)
+            ReminderPlan.tomorrowReminderExpiryEpochMillis(trigger)
         )
     }
 }

@@ -26,8 +26,8 @@ class PersonalizationSliderBenchmark {
         iterations = 5,
         setupBlock = { startBenchmarkHome() }
     ) {
-        requireNotNull(device.wait(Until.findObject(By.desc("benchmark_personalize_button")), UI_TIMEOUT_MILLIS)).click()
-        val slider = requireNotNull(device.wait(Until.findObject(By.desc("benchmark_personalization_blur_slider")), UI_TIMEOUT_MILLIS))
+        requireNotNull(device.wait(Until.findObject(By.desc("个性化设置")), UI_TIMEOUT_MILLIS)).click()
+        val slider = requireNotNull(device.wait(Until.findObject(By.desc("壁纸模糊度")), UI_TIMEOUT_MILLIS))
         val bounds = slider.visibleBounds
         val y = bounds.centerY()
         device.swipe(bounds.left + 8, y, bounds.right - 8, y, 24)

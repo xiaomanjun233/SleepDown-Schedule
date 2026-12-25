@@ -1,7 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
 
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +29,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +40,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -47,6 +47,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -54,21 +57,15 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
-import com.xiaomanjun.sleepdownschedule.R
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuLiquidItem
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMenuRowRenderer
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.AddMenuLiquidItem
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMenuSurfaceRenderer
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuItem
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuRowRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuSurfaceRequest
-import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.material.homeMaterialNeutralTint
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
@@ -96,17 +93,17 @@ internal fun HomeAddMenuMorphPanel(
     actionItemHeight: Dp = HomeAddMenuActionItemHeightDp.dp,
     compactActions: Boolean = false,
     shadowEnabled: Boolean = true,
-    externalSurface: Boolean = false
+    externalSurface: Boolean = false,
+    contentScaleProvider: () -> Float = { 1f },
+    contentOffsetProvider: () -> Float = { 0f },
 ) {
     var highlightedIndex by remember { mutableIntStateOf(-1) }
-    var nativeListActive by remember { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val itemStepPx = with(density) {
         (actionItemHeight + HomeAddMenuActionGapDp.dp).toPx()
     }
     val contentTopPadding = if (compactActions) CourseShortcutContentPaddingDp.dp else HomeAddMenuContentTopPaddingDp.dp
-    val contentTopPaddingPx = with(density) { contentTopPadding.toPx() }
     val modeHeightPx = with(density) { if (showModeSwitch) HomeAddMenuModeHeightDp.dp.toPx() else 0f }
     val actionTopPx = with(density) {
         if (!showModeSwitch) 0f else (
@@ -120,6 +117,13 @@ internal fun HomeAddMenuMorphPanel(
     }
     val lightGlass = glassUsesLightStyle(menuConfig)
     val textColor = homeStyle?.foreground?.let { Color(it) } ?: glassForegroundColor(menuConfig)
+    val contentHorizontalPadding = if (compactActions) {
+        (CourseShortcutContentPaddingDp + 1f - HomeAddMenuActionColumnInsetDp).dp
+    } else {
+        (HomeAddMenuConcentricInsetDp - HomeAddMenuActionColumnInsetDp).dp
+    }
+    val contentTopPaddingPx = with(density) { contentTopPadding.toPx() }
+    val contentHorizontalPaddingPx = with(density) { contentHorizontalPadding.toPx() }
     val showSurface by remember(retainSurface, surfaceAlphaProvider, backdrop) {
         derivedStateOf { retainSurface || backdrop == null || surfaceAlphaProvider() > 0.005f }
     }
@@ -129,8 +133,7 @@ internal fun HomeAddMenuMorphPanel(
         // Keep one continuous action hit region below the mode switch. The divider is decoration,
         // not a separate pointer target, and row spacing is assigned to the preceding row.
         return homeAddMenuHitIndex(
-            // Shortcut input is attached inside the padded content column.
-            y = y - if (compactActions) 0f else contentTopPaddingPx,
+            y = y - contentTopPaddingPx,
             modeHeight = modeHeightPx,
             actionTop = actionTopPx,
             actionStep = itemStepPx,
@@ -138,7 +141,7 @@ internal fun HomeAddMenuMorphPanel(
         )
     }
 
-    val unifiedMenuGestureModifier = if (interactive && !nativeListActive) {
+    val unifiedMenuGestureModifier = if (interactive) {
         Modifier.pointerInput(actions, homeMode, showModeSwitch, actionItemHeight, compactActions) {
             awaitEachGesture {
                 val down = awaitFirstDown(
@@ -146,7 +149,7 @@ internal fun HomeAddMenuMorphPanel(
                     pass = PointerEventPass.Initial
                 )
                 highlightedIndex = hitIndex(down.position.y)
-                if (!showModeSwitch) down.consume()
+                down.consume()
                 var lastPosition = down.position
                 var completedNormally = false
                 try {
@@ -155,12 +158,12 @@ internal fun HomeAddMenuMorphPanel(
                         val change = event.changes.firstOrNull { it.id == down.id }
                             ?: break
                         lastPosition = change.position
-                        if (!showModeSwitch) change.consume()
+                        change.consume()
                         if (!change.pressed) {
                             completedNormally = change.changedToUpIgnoreConsumed()
                             break
                         }
-                        val nextIndex = if (!showModeSwitch && change.position.x !in 0f..size.width.toFloat()) {
+                        val nextIndex = if (change.position.x !in 0f..size.width.toFloat()) {
                             -1
                         } else hitIndex(change.position.y)
                         if (nextIndex != highlightedIndex) {
@@ -171,15 +174,15 @@ internal fun HomeAddMenuMorphPanel(
                         }
                     }
                 } finally {
-                    val index = if (!showModeSwitch) {
-                        if (lastPosition.x in 0f..size.width.toFloat()) hitIndex(lastPosition.y) else -1
-                    } else highlightedIndex
+                    val index = if (lastPosition.x in 0f..size.width.toFloat()) hitIndex(lastPosition.y) else -1
                     highlightedIndex = -1
                     if (completedNormally) {
                         val innerY = lastPosition.y - contentTopPaddingPx
-                        if (showModeSwitch && innerY in 0f..modeHeightPx) {
+                        val innerX = lastPosition.x - contentHorizontalPaddingPx
+                        val innerWidth = (size.width - contentHorizontalPaddingPx * 2f).coerceAtLeast(1f)
+                        if (showModeSwitch && innerY in 0f..modeHeightPx && lastPosition.x in 0f..size.width.toFloat()) {
                             val targetMode = HomeMode.entries[
-                                ((lastPosition.x / size.width) * HomeMode.entries.size)
+                                ((innerX / innerWidth) * HomeMode.entries.size)
                                     .toInt()
                                     .coerceIn(HomeMode.entries.indices)
                             ]
@@ -207,11 +210,16 @@ internal fun HomeAddMenuMorphPanel(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clickable(enabled = interactive && nativeListActive) {
-                        if (homeMode != mode) onHomeModeChange(mode)
-                    }
                     .graphicsLayer { alpha = if (selected) 1f else 0.62f }
-                    .clearAndSetSemantics { },
+                    .clearAndSetSemantics {
+                        contentDescription = label
+                        this.selected = selected
+                        role = androidx.compose.ui.semantics.Role.Tab
+                        if (interactive) onClick(label) {
+                            if (!selected) onHomeModeChange(mode)
+                            true
+                        } else disabled()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -235,6 +243,9 @@ internal fun HomeAddMenuMorphPanel(
                 .graphicsLayer {
                     val contentAlpha = contentAlphaProvider()
                     alpha = contentAlpha
+                    scaleX = contentScaleProvider()
+                    scaleY = scaleX
+                    translationY = contentOffsetProvider()
                     val blurPx = if (contentAlpha > 0.01f) {
                         contentBlurRadiusPxProvider()
                     } else {
@@ -251,13 +262,13 @@ internal fun HomeAddMenuMorphPanel(
                         null
                     }
                 }
+                .then(unifiedMenuGestureModifier)
                 .padding(
-                    start = if (compactActions) (CourseShortcutContentPaddingDp + 1f - HomeAddMenuActionColumnInsetDp).dp else (HomeAddMenuConcentricInsetDp - HomeAddMenuActionColumnInsetDp).dp,
+                    start = contentHorizontalPadding,
                     top = contentTopPadding,
-                    end = if (compactActions) (CourseShortcutContentPaddingDp + 1f - HomeAddMenuActionColumnInsetDp).dp else (HomeAddMenuConcentricInsetDp - HomeAddMenuActionColumnInsetDp).dp,
+                    end = contentHorizontalPadding,
                     bottom = if (compactActions) CourseShortcutContentPaddingDp.dp else (HomeAddMenuConcentricInsetDp - HomeAddMenuSelectionVerticalInsetDp).dp
                 )
-                .then(unifiedMenuGestureModifier)
         ) {
             CompositionLocalProvider(LocalContentColor provides textColor) {
                 if (showModeSwitch) {
@@ -268,8 +279,8 @@ internal fun HomeAddMenuMorphPanel(
                             .height(HomeAddMenuModeHeightDp.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        ModeTile(HomeMode.Day, R.drawable.ic_day_view, "日视图")
-                        ModeTile(HomeMode.Week, R.drawable.ic_week_view, "周视图")
+                        ModeTile(HomeMode.Day, R.drawable.ic_day_view, stringResource(R.string.home_day_view))
+                        ModeTile(HomeMode.Week, R.drawable.ic_week_view, stringResource(R.string.home_week_view))
                     }
                     Spacer(Modifier.height(HomeAddMenuSectionGapDp.dp))
                     Box(
@@ -287,59 +298,22 @@ internal fun HomeAddMenuMorphPanel(
                         .padding(horizontal = HomeAddMenuActionColumnInsetDp.dp),
                     verticalArrangement = Arrangement.spacedBy(HomeAddMenuActionGapDp.dp)
                 ) {
-                    val nativeList = !compactActions &&
-                        com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMenuListRenderer.current?.invoke(
-                            com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuListRequest(
-                                items = actions.map { action -> NativeMenuItem(
-                                    title = action.label, iconRes = action.iconRes,
-                                    foreground = (action.textTint ?: textColor).toArgb(),
-                                    iconTint = (action.iconTint ?: textColor).toArgb(), onClick = action.onClick
-                                ) },
-                                dark = homeStyle?.dark ?: !lightGlass,
-                                modifier = Modifier.fillMaxWidth().height(actionItemHeight * actions.size +
-                                    HomeAddMenuActionGapDp.dp * (actions.size - 1).coerceAtLeast(0)),
-                                enabled = interactive,
-                                rowHeight = actionItemHeight,
-                                rowGap = HomeAddMenuActionGapDp.dp,
-                                externalHighlightedIndex = externalHighlightedIndex,
-                                rowContent = { index ->
-                                    AddMenuLiquidItem(config = menuConfig, action = actions[index],
-                                        itemHeight = actionItemHeight, highlighted = false, foreground = textColor)
-                                }
-                            )
-                        ) == true
-                    nativeListActive = nativeList
-                    if (!nativeList) {
                     actions.forEachIndexed { index, action ->
-                        val itemModifier = Modifier.semantics {
-                            contentDescription = action.label
-                            onClick(action.label) {
-                                if (interactive) action.onClick()
-                                interactive
-                            }
-                        }
-                        val highlighted = externalHighlightedIndex == index || highlightedIndex == index
-                        val nativeRow = (action.imageVector == null || action.iconRes != null) &&
-                            LocalNativeMenuRowRenderer.current?.invoke(NativeMenuRowRequest(
-                                item = NativeMenuItem(title = action.label, iconRes = action.iconRes,
-                                    foreground = (action.textTint ?: textColor).toArgb(),
-                                    iconTint = (action.iconTint ?: textColor).toArgb()),
-                                dark = homeStyle?.dark ?: !lightGlass,
-                                modifier = itemModifier.fillMaxWidth().height(actionItemHeight),
-                                pressed = highlighted
-                            )) == true
-                        if (!nativeRow) {
                         AddMenuLiquidItem(
                             config = menuConfig,
                             action = action,
                             itemHeight = actionItemHeight,
                             compactCapsule = compactActions,
                             foreground = textColor,
-                            modifier = if (!showModeSwitch) itemModifier else Modifier,
-                            highlighted = highlighted
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                role = androidx.compose.ui.semantics.Role.Button
+                                if (interactive) onClick(action.label) {
+                                    action.onClick()
+                                    true
+                                } else disabled()
+                            },
+                            highlighted = externalHighlightedIndex == index || highlightedIndex == index
                         )
-                        }
-                    }
                     }
                 }
             }
@@ -350,7 +324,9 @@ internal fun HomeAddMenuMorphPanel(
         modifier = modifier,
         contentAlignment = Alignment.TopEnd
     ) {
-        if (showSurface || externalSurface) {
+        if (externalSurface && LocalNativeMenuSurfaceRenderer.current == null) {
+            MenuContent()
+        } else if (showSurface || externalSurface) {
             val surfaceModifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -384,18 +360,18 @@ internal fun HomeAddMenuMorphPanel(
                     // fillMaxSize already fixes the surface dimensions. Reading the animated
                     // target here used to recompose the entire source menu during handoff.
                     contentPadding = PaddingValues(0.dp),
-                    blurRadius = 8.dp,
-                    lensHeight = 12.dp,
-                    lensAmount = 24.dp,
+                    blurRadius = LiquidChrome.popupBlur,
+                    lensHeight = LiquidChrome.popupLensHeight,
+                    lensAmount = LiquidChrome.lensAmount,
+                    darkOverride = !lightGlass,
                     shadowEnabled = shadowEnabled,
+                    shadowStyle = LiquidChrome.menuShadow,
                     pressExpansion = if (compactActions) 1.5.dp else 3.dp,
                     highlightRadiusMultiplier = 0.65f,
                     shape = shape,
                     surfaceColor = homeStyle?.let {
                         com.xiaomanjun.sleepdownschedule.core.ui.material.homeMaterialNeutralTint(it.dark)
-                    } ?: (
-                        if (lightGlass) HomeLightGlassSurfaceColor else Color(0xFF050505)
-                        ).copy(alpha = if (lightGlass) 0.28f else 0.40f)
+                    } ?: LiquidChrome.popupTint(!lightGlass)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         MenuContent()

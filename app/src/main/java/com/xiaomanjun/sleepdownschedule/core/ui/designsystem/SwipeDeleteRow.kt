@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -116,6 +117,7 @@ internal fun SwipeDeleteRow(
     val maxVelocity = with(density) { defaults.itemMaxVelocity.toPx() }
     val revealStart = (actionWidth + followingPx) * defaults.fusedRevealStart
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
+    val showDeleteActionsLabel = stringResource(R.string.ui_show_delete_actions)
     val motion = remember(rowKey) { Animatable(0f) }
     val collapse = remember(rowKey) { Animatable(0f) }
     var distance by remember(rowKey) { mutableFloatStateOf(0f) }
@@ -140,7 +142,7 @@ internal fun SwipeDeleteRow(
     val lidProgress by animateFloatAsState(
         targetValue = if (pastDeleteThreshold) 1f else 0f,
         animationSpec = tween(120, delayMillis = if (pastDeleteThreshold) 16 else 0, easing = FastOutSlowInEasing),
-        label = "删除桶盖",
+        label = "delete-lid",
     )
     val following by rememberCouiMetaballFollowingTranslation({ distance }, actionWidth, followingPx)
 
@@ -330,7 +332,7 @@ internal fun SwipeDeleteRow(
                 }
                 .semantics {
                     if (atRest && swipeEnabled && !confirming) customActions = listOf(
-                        CustomAccessibilityAction("显示删除操作") {
+                        CustomAccessibilityAction(showDeleteActionsLabel) {
                             latestRevealChange(true)
                             settle(restPx)
                             true
@@ -374,7 +376,7 @@ internal fun SwipeDeleteRow(
 private fun SwipeDeleteIcon(openProgress: () -> Float) {
     Icon(
         painterResource(R.drawable.ic_delete_history),
-        "删除",
+        stringResource(R.string.ui_delete),
         Modifier.size(24.dp).drawWithContent {
             val gap = size.height * (7.3f / 24f)
             clipRect(top = gap) { this@drawWithContent.drawContent() }

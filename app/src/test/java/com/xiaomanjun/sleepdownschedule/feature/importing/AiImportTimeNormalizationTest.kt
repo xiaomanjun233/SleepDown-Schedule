@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentImportWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.draftrevision.AgentImportWorkspace
 import com.xiaomanjun.sleepdownschedule.feature.agent.decodeAgentToolCall
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
@@ -24,10 +24,10 @@ class AiImportTimeNormalizationTest {
                 customStartTime = start, customEndTime = end)
         ))
 
-    @Test fun exactBellRangeSurvivesAiParsingAndStageRestoreAsOrdinaryPeriods() = runBlocking {
+    @Test fun legacyRedundantClocksBecomeOrdinaryPeriodsThroughAiParsingAndStageRestore() = runBlocking {
         for (source in listOf(draft(), draft(end = "08:45", periods = listOf(1)))) {
             val result = AiImportRepairManager.parseWithRepair(
-                AiScheduleImportResult(draftToPayload(source).toString(), "test"), source.config,
+                AiScheduleImportResult(draftToLegacyPayload(source).toString(), "test"), source.config,
                 requestRepair = { _, _, _ -> error("Valid time range must not request repair") }
             ).getOrThrow()
             val restored = AiImportCheckpoint.create("matching-bells", result.draft, "识别结果").restore().getOrThrow()
@@ -82,15 +82,40 @@ class AiImportTimeNormalizationTest {
         assertEquals(listOf(1, 2), stages.single().courses.single().periods)
     }
 
-    @Test fun invalidBellSchemeFailsAtAiParsingBeforePreviewPublication() {
+    @Test fun explicitCustomTimesSurviveCanonicalAiParsingAndStageRestore() {
         val source = draft()
+        for (periods in listOf(
+            source.periods,
+            source.periods.filterNot { it.periodIndex == 2 },
+            source.periods.map { if (it.periodIndex == 2) it.copy(startTime = "08:40") else it }
+        )) {
+            val parsed = ScheduleImportParser.parseAiResponse(
+                draftToPayload(source.copy(periods = periods)).toString(), source.config
+            ).getOrThrow()
+            val restored = AiImportCheckpoint.create("explicit", parsed, "识别结果").restore().getOrThrow()
+            val course = restored.courses.single()
+            assertEquals("08:00", course.customStartTime)
+            assertEquals("09:40", course.customEndTime)
+            assertEquals(listOf(1, 2), course.periods)
+        }
+    }
+
+    @Test fun invalidBellSchemeFailsAtAiParsingBeforePreviewPublication() {
+        val original = draft()
+        val source = original.copy(courses = listOf(
+            original.courses.single().copy(customStartTime = null, customEndTime = null)
+        ))
         for (periods in listOf(
             source.periods.map { if (it.periodIndex == 2) it.copy(startTime = "08:40") else it },
             source.periods.filterNot { it.periodIndex == 2 }
         )) {
             assertTrue(ScheduleImportParser.parseAiResponse(
-                draftToPayload(source.copy(periods = periods)).toString(), source.config
+                draftToLegacyPayload(source.copy(periods = periods)).toString(), source.config
             ).isFailure)
         }
+        val missingEnd = source.copy(periods = source.periods.filterNot { it.periodIndex == 2 })
+        assertTrue(ScheduleImportParser.parseAiResponse(
+            draftToPayload(missingEnd).toString(), source.config
+        ).isFailure)
     }
 }

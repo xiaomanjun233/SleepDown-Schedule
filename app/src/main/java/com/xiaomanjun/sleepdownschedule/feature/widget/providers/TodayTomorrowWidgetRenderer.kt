@@ -1,89 +1,37 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
 import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.text.TextPaint
-import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.courseEndTime
 import com.xiaomanjun.sleepdownschedule.courseStartTime
 import com.xiaomanjun.sleepdownschedule.coursesForDate
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.widget.TodayTomorrowWidgetLayoutMetrics
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceEntity
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceVariant
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundRenderer
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetBackgroundResult
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetDefaultAppearanceId
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import com.xiaomanjun.sleepdownschedule.feature.widget.todayTomorrowWidgetLayoutMetrics
-import com.xiaomanjun.sleepdownschedule.feature.widget.widgetRenderSizes
-import com.xiaomanjun.sleepdownschedule.feature.widget.widgetResponsiveViews
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.scheduleWeekForDateOrNull
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
-
-internal fun remainingCoursesForTodayWidget(
-    courses: List<CourseEntity>,
-    periods: List<PeriodEntity>,
-    now: LocalTime
-): List<CourseEntity> = courses.filter { course ->
-    courseEndTime(course, periods)?.isAfter(now) != false
-}
 
 internal object TodayTomorrowWidgetRenderer {
-    fun refresh(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        refreshAsync(context, manager, ids)
-    }
-
-    internal fun refreshAsync(
-        context: Context,
-        manager: AppWidgetManager,
-        ids: IntArray
-    ): Job = launchWidgetWork(context) {
-        refreshNow(context, manager, ids)
-    }
-
-    internal suspend fun refreshNow(
-        context: Context,
-        manager: AppWidgetManager,
-        ids: IntArray
-    ) {
-        if (ids.isEmpty()) return
-        val app = context.applicationContext as CourseScheduleApp
-        app.repository.ensureDefaults()
-        val state = app.repository.activeSnapshot()
-        ids.forEach { id ->
-            val type = WidgetAppearanceVariant.TODAY_TOMORROW
-            val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)
-            val sizes = widgetRenderSizes(manager, id, type)
-            val views = sizes.map { size -> size to buildViews(context, state, appearance, size) }
-            val result = widgetResponsiveViews(views)
-            runCatching { manager.updateAppWidget(id, result) }
-                .onFailure { Log.e("ScheduleWidget", "Failed to update today/tomorrow widget $id", it) }
-        }
-    }
+    private fun localizedWeekday(context: Context, date: LocalDate): String =
+        context.resources.weekdayName(date.dayOfWeek.value)
 
     internal fun buildViews(
         context: Context,
@@ -101,10 +49,10 @@ internal object TodayTomorrowWidgetRenderer {
             context.resources.configuration.fontScale
         )
         val allCourses = dates.mapIndexed { index, date ->
-            val courses = MiuixTodayWidgetRenderer.coursesForDate(state, date)
+            val courses = coursesForDate(state, date)
             if (index == 0) remainingCoursesForTodayWidget(courses, state.periods, now) else courses
         }
-        val dark = MiuixTodayWidgetRenderer.usesDarkTheme(context, state.config)
+        val dark = widgetUsesDarkTheme(context)
         val shownCourses = allCourses.map { it.take(metrics.maxCoursesPerDay.coerceAtMost(6)) }
         val custom = WidgetBackgroundRenderer.render(
             context = context,
@@ -155,10 +103,12 @@ internal object TodayTomorrowWidgetRenderer {
             setWidgetHeight(R.id.widget_tt_header, metrics.headerHeightDp)
             setWidgetHeight(R.id.widget_tt_today_title, metrics.dayHeaderHeightDp)
             setWidgetHeight(R.id.widget_tt_tomorrow_title, metrics.dayHeaderHeightDp)
-            setTextViewText(R.id.widget_tt_schedule, "今明课程")
-            setTextViewText(R.id.widget_tt_meta, "第${week}周")
-            setTextViewText(R.id.widget_tt_today_title, "今天 · ${shortChineseWeekday(today)}")
-            setTextViewText(R.id.widget_tt_tomorrow_title, "明天 · ${shortChineseWeekday(dates.last())}")
+            setTextViewText(R.id.widget_tt_schedule, context.getString(R.string.widget_today_tomorrow_title))
+            setTextViewText(R.id.widget_tt_meta, context.getString(R.string.widget_week_number, week))
+            setTextViewText(R.id.widget_tt_today_title, context.getString(R.string.widget_today_label, localizedWeekday(context, today)))
+            setTextViewText(R.id.widget_tt_tomorrow_title, context.getString(R.string.widget_tomorrow_label, localizedWeekday(context, dates.last())))
+            setTextViewText(R.id.widget_tt_today_empty, context.getString(R.string.widget_tt_empty_today))
+            setTextViewText(R.id.widget_tt_tomorrow_empty, context.getString(R.string.widget_tt_empty_tomorrow))
             setTextColor(R.id.widget_tt_schedule, primary)
             setTextColor(R.id.widget_tt_meta, secondary)
             setTextColor(R.id.widget_tt_today_title, primary)
@@ -263,7 +213,7 @@ internal object TodayTomorrowWidgetRenderer {
                 courseEndTime(course, state.periods)?.format(WidgetTimeFormatter).orEmpty()
             )
             setTextViewText(nameId, course.name)
-            setTextViewText(detailId, widgetCourseDetail(course))
+            setTextViewText(detailId, widgetCourseDetail(context, course))
             setWidgetTextSize(startId, (9.8f * metrics.textScale).coerceAtLeast(8f))
             setWidgetTextSize(endId, (9.8f * metrics.textScale).coerceAtLeast(8f))
             setWidgetTextSize(nameId, (12.4f * metrics.textScale).coerceAtLeast(9.5f))
@@ -276,260 +226,6 @@ internal object TodayTomorrowWidgetRenderer {
             setTextColor(endId, secondary)
             setTextColor(nameId, primary)
             setTextColor(detailId, secondary)
-        }
-    }
-
-    private fun drawTodayTomorrow(
-        bitmap: Bitmap,
-        blurred: Bitmap?,
-        state: AppState,
-        size: WidgetRenderSize,
-        dates: List<LocalDate>,
-        allCourses: List<List<CourseEntity>>,
-        metrics: TodayTomorrowWidgetLayoutMetrics,
-        surface: ExpandedWidgetSurface,
-        courseColors: Map<String, Int>
-    ) {
-        val canvas = Canvas(bitmap)
-        val sx = bitmap.width / size.widthDp.toFloat()
-        val sy = bitmap.height / size.heightDp.toFloat()
-        val unit = minOf(sx, sy)
-        fun x(dp: Float) = dp * sx
-        fun y(dp: Float) = dp * sy
-        fun u(dp: Float) = dp * unit
-
-        val regular = Typeface.create("sans-serif", Typeface.NORMAL)
-        val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = surface.primary
-            textSize = u(16.5f * metrics.textScale)
-            typeface = medium
-            textAlign = Paint.Align.LEFT
-        }
-        val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = surface.secondary
-            textSize = u(10f * metrics.textScale)
-            typeface = regular
-            textAlign = Paint.Align.RIGHT
-        }
-        val horizontalPadding = metrics.horizontalPaddingDp.toFloat()
-        val verticalPadding = metrics.verticalPaddingDp.toFloat()
-        val headerRect = RectF(
-            x(horizontalPadding),
-            y(verticalPadding),
-            x(size.widthDp - horizontalPadding),
-            y(verticalPadding + metrics.headerHeightDp)
-        )
-        canvas.drawText("今明课程", headerRect.left, centeredTextBaseline(headerRect, titlePaint), titlePaint)
-        val week = scheduleWeekForDateOrNull(state.config, dates.first())
-            ?: effectiveCurrentWeek(state.config, dates.first())
-        canvas.drawText(
-            "第${week}周 · ${dates.first().format(WidgetShortDateFormatter)}–${dates.last().format(WidgetShortDateFormatter)}",
-            headerRect.right,
-            centeredTextBaseline(headerRect, metaPaint),
-            metaPaint
-        )
-
-        val panelTopDp = verticalPadding + metrics.headerHeightDp + metrics.headerGapDp
-        val panelBottomDp = size.heightDp - verticalPadding
-        val panelGapDp = 7f
-        val panelWidthDp = (
-            size.widthDp - horizontalPadding * 2f - panelGapDp
-        ) / 2f
-        dates.forEachIndexed { index, date ->
-            val panelLeftDp = horizontalPadding + index * (panelWidthDp + panelGapDp)
-            val panelRect = RectF(
-                x(panelLeftDp),
-                y(panelTopDp),
-                x(panelLeftDp + panelWidthDp),
-                y(panelBottomDp)
-            )
-            if (panelRect.width() <= u(28f) || panelRect.height() <= u(34f)) return@forEachIndexed
-            drawNeutralGlassSurface(
-                canvas,
-                blurred,
-                panelRect,
-                u(15f),
-                sx,
-                sy,
-                surface.dark,
-                strong = true
-            )
-
-            val innerLeft = panelRect.left + u(7f)
-            val innerRight = panelRect.right - u(7f)
-            val dayHeaderTop = panelRect.top + u(6f)
-            val dayHeaderHeight = u(27f)
-            val chipRect = RectF(
-                innerLeft,
-                dayHeaderTop,
-                innerLeft + u(22f),
-                dayHeaderTop + u(22f)
-            )
-            val chipColor = if (index == 0) surface.accent else Color.rgb(122, 92, 255)
-            canvas.drawContinuousRoundRect(
-                chipRect,
-                u(7f),
-                u(7f),
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = chipColor }
-            )
-            val chipPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                color = Color.WHITE
-                textSize = u(10.5f * metrics.textScale)
-                typeface = medium
-                textAlign = Paint.Align.CENTER
-            }
-            canvas.drawText(
-                if (index == 0) "今" else "明",
-                chipRect.centerX(),
-                centeredTextBaseline(chipRect, chipPaint),
-                chipPaint
-            )
-            val dayPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                color = surface.primary
-                textSize = u(11.5f * metrics.textScale)
-                typeface = medium
-                textAlign = Paint.Align.LEFT
-            }
-            val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                color = surface.secondary
-                textSize = u(8.4f * metrics.textScale)
-                typeface = regular
-                textAlign = Paint.Align.LEFT
-            }
-            val dayTextX = chipRect.right + u(6f)
-            canvas.drawText(
-                shortChineseWeekday(date),
-                dayTextX,
-                dayHeaderTop - dayPaint.fontMetrics.ascent,
-                dayPaint
-            )
-            canvas.drawText(
-                "${date.monthValue}月${date.dayOfMonth}日",
-                dayTextX,
-                dayHeaderTop + u(13f) - datePaint.fontMetrics.ascent,
-                datePaint
-            )
-
-            val courses = allCourses[index]
-            val shown = courses.take(metrics.maxCoursesPerDay)
-            val overflow = courses.size - shown.size
-            if (overflow > 0) {
-                val overflowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                    color = surface.secondary
-                    textSize = u(8.5f * metrics.textScale)
-                    typeface = medium
-                    textAlign = Paint.Align.RIGHT
-                }
-                canvas.drawText(
-                    "+$overflow",
-                    innerRight,
-                    dayHeaderTop + u(5f) - overflowPaint.fontMetrics.ascent,
-                    overflowPaint
-                )
-            }
-
-            val rowsTop = dayHeaderTop + dayHeaderHeight
-            val rowsBottom = panelRect.bottom - u(7f)
-            if (shown.isEmpty()) {
-                val emptyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                    color = surface.secondary
-                    textSize = u(10.5f * metrics.textScale)
-                    typeface = regular
-                    textAlign = Paint.Align.CENTER
-                }
-                val emptyRect = RectF(innerLeft, rowsTop, innerRight, rowsBottom)
-                canvas.drawText(
-                    if (index == 0) "今天没有课程" else "明天没有课程",
-                    emptyRect.centerX(),
-                    centeredTextBaseline(emptyRect, emptyPaint),
-                    emptyPaint
-                )
-                return@forEachIndexed
-            }
-
-            val rowGap = u(metrics.rowGapDp.toFloat())
-            val availableRowsHeight = rowsBottom - rowsTop - rowGap * (shown.size - 1)
-            val rowHeight = minOf(
-                u(metrics.rowHeightDp.toFloat()),
-                availableRowsHeight / shown.size.toFloat()
-            ).coerceAtLeast(u(20f))
-            val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                color = surface.primary
-                textSize = u(11.4f * metrics.textScale)
-                typeface = medium
-                textAlign = Paint.Align.LEFT
-            }
-            val detailPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                color = surface.secondary
-                textSize = u(8.5f * metrics.textScale)
-                typeface = regular
-                textAlign = Paint.Align.LEFT
-            }
-            shown.forEachIndexed { rowIndex, course ->
-                val top = rowsTop + rowIndex * (rowHeight + rowGap)
-                val rowRect = RectF(innerLeft, top, innerRight, top + rowHeight)
-                drawNeutralGlassSurface(
-                    canvas,
-                    blurred,
-                    rowRect,
-                    minOf(u(11f), rowHeight * 0.28f),
-                    sx,
-                    sy,
-                    surface.dark
-                )
-                val courseColor = WidgetCourseColors.color(state.config, course, courseColors)
-                val indicatorWidth = u(3.4f)
-                val indicatorRect = RectF(
-                    rowRect.left + u(5f),
-                    rowRect.top + u(6f),
-                    rowRect.left + u(5f) + indicatorWidth,
-                    rowRect.bottom - u(6f)
-                )
-                canvas.drawContinuousRoundRect(
-                    indicatorRect,
-                    indicatorWidth / 2f,
-                    indicatorWidth / 2f,
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = courseColor }
-                )
-                val textLeft = indicatorRect.right + u(5f)
-                val textRight = rowRect.right - u(5f)
-                val textWidth = (textRight - textLeft).coerceAtLeast(1f)
-                val start = courseStartTime(course, state.periods)?.format(WidgetTimeFormatter)
-                val end = courseEndTime(course, state.periods)?.format(WidgetTimeFormatter)
-                val time = when {
-                    start != null && end != null -> "$start–$end"
-                    start != null -> start
-                    else -> ""
-                }
-                val detail = listOfNotNull(
-                    course.location?.takeIf(String::isNotBlank),
-                    time.takeIf(String::isNotBlank)
-                ).joinToString(" · ")
-                if (detail.isBlank() || rowHeight < u(31f)) {
-                    canvas.drawText(
-                        ellipsizedWidgetText(course.name, namePaint, textWidth),
-                        textLeft,
-                        centeredTextBaseline(rowRect, namePaint),
-                        namePaint
-                    )
-                } else {
-                    val nameBaseline = rowRect.top + u(4.5f) - namePaint.fontMetrics.ascent
-                    canvas.drawText(
-                        ellipsizedWidgetText(course.name, namePaint, textWidth),
-                        textLeft,
-                        nameBaseline,
-                        namePaint
-                    )
-                    canvas.drawText(
-                        ellipsizedWidgetText(detail, detailPaint, textWidth),
-                        textLeft,
-                        (nameBaseline - namePaint.fontMetrics.descent + u(1f) - detailPaint.fontMetrics.ascent)
-                            .coerceAtMost(rowRect.bottom - u(4f)),
-                        detailPaint
-                    )
-                }
-            }
         }
     }
 

@@ -1,13 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduLoginHistoryStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.eduWebOrigin
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduWebOrigin
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.shouldRememberEduUrl
 import java.net.URI
 import java.util.Locale
 
 internal object AutoRefreshLoginRoutes {
     fun isSessionPage(url: String?): Boolean {
-        val value = url?.takeIf(EduLoginHistoryStore::shouldRememberUrl) ?: return false
+        val value = url?.takeIf(::shouldRememberEduUrl) ?: return false
         val uri = runCatching { URI(value) }.getOrNull() ?: return false
         if (eduWebOrigin(value) == null || uri.userInfo != null) return false
         val path = uri.path.orEmpty().lowercase(Locale.ROOT)

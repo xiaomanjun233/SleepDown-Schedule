@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
 import android.annotation.SuppressLint
+import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
@@ -24,6 +25,11 @@ internal object AutoRefreshWebSession {
     fun flush(webView: WebView) {
         if (isSupported()) WebViewCompat.getProfile(webView).cookieManager.flush()
     }
+
+    /** Returns the CookieManager already bound to [webView] without re-calling `setProfile`. */
+    fun cookieManager(webView: WebView, profileName: String?): CookieManager =
+        if (profileName != null && isSupported()) WebViewCompat.getProfile(webView).cookieManager
+        else CookieManager.getInstance()
 
     /** Run on application startup, before any WebView can load a refresh profile. */
     fun pruneRetiredProfiles(activeName: String?) {

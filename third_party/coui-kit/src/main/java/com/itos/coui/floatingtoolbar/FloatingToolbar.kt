@@ -45,6 +45,7 @@ import com.itos.coui.effect.CouiFloatingSurface
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiFloatingSurface
 import com.itos.coui.effect.couiToolbarFeedback
+import com.itos.coui.effect.drawCouiFloatingSpotlight
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.menu.CouiMenuDefaults
 import com.itos.coui.motion.couiPressMotion
@@ -106,25 +107,27 @@ internal fun ToolbarSurface(
             override val minimumTouchTargetSize = DpSize.Zero
         }
     }
+    fun currentSurface(): CouiFloatingSurface {
+        val x = motion.translationX.value
+        val y = motion.translationY.value
+        return CouiFloatingSurface(
+            bounds = Rect(x, y, x + width, y + height),
+            scaleX = (motion.scaleX.value + press.scale.value - 1f) * visibility.scale.value,
+            scaleY = (motion.scaleY.value + press.scale.value - 1f) * visibility.scale.value,
+            cornerWeight = (shape as? CouiShape)?.cornerWeight ?: if (single) 2f else 1f,
+            cornerRadius = cornerRadius,
+            alpha = visibility.alpha.value.coerceIn(0f, 1f),
+            visible = visibility.isPresent && width > 0f,
+        )
+    }
     Layout(modifier = modifier.height(CouiFloatingToolbarDefaults.height), content = {
         Box(Modifier.then(input).then(if (visible) Modifier else Modifier.clearAndSetSemantics {}
             .focusProperties { canFocus = false }.onPreviewKeyEvent { true })
             // 增删时胶囊边缘会落在像素之间。材质仍采样下层投影与光晕，只将可见前景叠回页面。
             .couiFloatingSurface(backdrop, renderer, style.material, style.shadow, shape,
-                contentLayer, style.contourGlowEnabled, foregroundComposition = true, beforeContent = null,
-                useMenuLightEdge = false, sampleDrawnSurfaces = true) {
-            val x = motion.translationX.value
-            val y = motion.translationY.value
-            CouiFloatingSurface(
-                bounds = Rect(x, y, x + width, y + height),
-                scaleX = (motion.scaleX.value + press.scale.value - 1f) * visibility.scale.value,
-                scaleY = (motion.scaleY.value + press.scale.value - 1f) * visibility.scale.value,
-                cornerWeight = (shape as? CouiShape)?.cornerWeight ?: if (single) 2f else 1f,
-                cornerRadius = cornerRadius,
-                alpha = visibility.alpha.value.coerceIn(0f, 1f),
-                visible = visibility.isPresent && width > 0f,
-            )
-        }) {
+                contentLayer, style.contourGlowEnabled, foregroundComposition = true,
+                beforeContent = { clip -> drawCouiFloatingSpotlight(currentSurface(), clip, drawLight) },
+                useMenuLightEdge = false, sampleDrawnSurfaces = true) { currentSurface() }) {
             CompositionLocalProvider(
                 LocalCouiFloatingToolbarStyle provides style,
                 LocalToolbarSingle provides single,
@@ -146,7 +149,7 @@ internal fun ToolbarSurface(
                             contentLayer.renderEffect = visibility.foregroundBlurEffect
                             contentLayer.record { this@drawWithContent.drawContent() }
                         }
-                        .clip(shape).drawBehind { drawLight?.invoke(this) },
+                        .clip(shape),
                     animation = animation,
                     batch = batch,
                     onGeometry = { w, h ->

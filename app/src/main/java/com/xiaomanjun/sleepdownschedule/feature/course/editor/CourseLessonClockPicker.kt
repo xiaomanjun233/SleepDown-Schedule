@@ -1,7 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,21 +26,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownDesignTokens
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsMinutePickerContent
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsPickerValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTimePickerContent
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsMinutePickerContent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsPickerValueRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import java.time.LocalTime
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker as NumberPicker
-import top.yukonga.miuix.kmp.basic.NumberPickerDefaults
 
-private enum class LessonClockField(val title: String) {
-    START("开始时间"), COUNT("节数"), CLASS("单节时长"), BREAK("课间时长")
+private enum class LessonClockField(@androidx.annotation.StringRes val title: Int) {
+    START(R.string.course_start_time), COUNT(R.string.course_period_count), CLASS(R.string.course_duration), BREAK(R.string.course_break_length)
 }
 
 @Composable
@@ -49,9 +50,9 @@ internal fun CourseLessonClockPicker(
     minimumStartTime: LocalTime?,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    renderInRootScaffold: Boolean,
     onChange: (CourseLessonClockDraft) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val maximumCount = courseLessonPickerIndices(preferredIndices, availableIndices).size
     val preview = runCatching { draft.times(preferredIndices, availableIndices) }.getOrNull()
     val rowModifier = Modifier.clip(Capsule())
@@ -79,27 +80,27 @@ internal fun CourseLessonClockPicker(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        SettingsPickerValueRow("开始时间", draft.start, {
+        SettingsPickerValueRow(strings.getString(R.string.course_start_time), draft.start, {
             open(LessonClockField.START, startMinute(draft.start))
         }, modifier = rowModifier, compact = true)
-        SettingsPickerValueRow("节数", "${draft.count} 节 · 最多 $maximumCount 节", {
+        SettingsPickerValueRow(strings.getString(R.string.course_period_count), strings.getString(R.string.course_maximum, draft.count, maximumCount), {
             open(LessonClockField.COUNT, draft.count.toIntOrNull()?.coerceIn(1, maximumCount.coerceAtLeast(1)) ?: 1)
         }, modifier = rowModifier, compact = true, enabled = maximumCount > 0, valueBelowTitle = true)
         Box(rowModifier) {
-            SettingsToggleRow("逐节设置", "", draft.individually, backdrop, compact = true) {
+            SettingsToggleRow(strings.getString(R.string.course_individual), "", draft.individually, backdrop, compact = true) {
                 onChange(draft.copy(individually = it))
             }
         }
         if (!draft.individually) {
-            SettingsPickerValueRow("单节时长", "${draft.classMinutes} 分钟", {
+            SettingsPickerValueRow(strings.getString(R.string.course_duration), strings.getString(R.string.duration_minutes, draft.classMinutes), {
                 open(LessonClockField.CLASS, draft.classMinutes.toIntOrNull() ?: 45)
             }, modifier = rowModifier, compact = true)
-            SettingsPickerValueRow("课间时长", "${draft.breakMinutes} 分钟", {
+            SettingsPickerValueRow(strings.getString(R.string.course_break_length), strings.getString(R.string.duration_minutes, draft.breakMinutes), {
                 open(LessonClockField.BREAK, draft.breakMinutes.toIntOrNull() ?: 10)
             }, modifier = rowModifier, compact = true)
         } else {
             Text(
-                "各节默认自动衔接，也可单独指定开始时间。",
+                strings.getString(R.string.course_time_hint),
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalContentColor.current.copy(alpha = 0.66f)
@@ -108,19 +109,19 @@ internal fun CourseLessonClockPicker(
                 val row = draft.lesson(index)
                 HorizontalDivider(Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                     color = LocalContentColor.current.copy(alpha = 0.14f))
-                Text("第 ${index + 1} 节",
+                Text(strings.getString(R.string.course_period_item, index + 1),
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.titleSmall)
-                SettingsPickerValueRow("开始时间", row.startOverride.ifBlank {
-                    preview?.getOrNull(index)?.start?.let { "自动 · $it" } ?: "自动衔接"
+                SettingsPickerValueRow(strings.getString(R.string.course_start_time), row.startOverride.ifBlank {
+                    preview?.getOrNull(index)?.start?.let { strings.getString(R.string.course_auto_time, it) } ?: strings.getString(R.string.course_auto)
                 }, {
                     open(LessonClockField.START, startMinute(row.startOverride, index), index)
                 }, modifier = rowModifier, compact = true)
-                SettingsPickerValueRow("单节时长", "${row.classMinutes} 分钟", {
+                SettingsPickerValueRow(strings.getString(R.string.course_duration), strings.getString(R.string.duration_minutes, row.classMinutes), {
                     open(LessonClockField.CLASS, row.classMinutes.toIntOrNull() ?: 45, index)
                 }, modifier = rowModifier, compact = true)
                 if (index < (draft.count.toIntOrNull() ?: 0) - 1) {
-                    SettingsPickerValueRow("课间时长", "${row.breakMinutes} 分钟", {
+                    SettingsPickerValueRow(strings.getString(R.string.course_break_length), strings.getString(R.string.duration_minutes, row.breakMinutes), {
                         open(LessonClockField.BREAK, row.breakMinutes.toIntOrNull() ?: 10, index)
                     }, modifier = rowModifier, compact = true)
                 }
@@ -138,18 +139,18 @@ internal fun CourseLessonClockPicker(
     // One retained secondary picker for the whole form; cancel never writes a partial value.
     SleepDownPickerDialog(
         show = showPicker,
-        title = lessonIndex?.let { "第 ${it + 1} 节 · ${field.title}" } ?: field.title,
+        title = lessonIndex?.let { strings.getString(R.string.course_field, it + 1, strings.getString(field.title)) } ?: strings.getString(field.title),
         onDismissRequest = { showPicker = false },
         config = config,
         actions = listOfNotNull(
             if (field == LessonClockField.START && lessonIndex != null)
-                LiquidAlertAction("自动衔接", LiquidAlertActionStyle.Secondary) {
+                LiquidAlertAction(strings.getString(R.string.course_auto), LiquidAlertActionStyle.Secondary) {
                     val index = requireNotNull(lessonIndex)
                     onChange(draft.withLesson(index, draft.lesson(index).copy(startOverride = "")))
                     showPicker = false
                 } else null,
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showPicker = false },
-            LiquidAlertAction("确定", LiquidAlertActionStyle.Primary,
+            LiquidAlertAction(strings.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel) { showPicker = false },
+            LiquidAlertAction(strings.getString(R.string.action_ok), LiquidAlertActionStyle.Primary,
                 enabled = field != LessonClockField.COUNT || maximumCount > 0) {
                 val index = lessonIndex
                 val time = LocalTime.of(pendingValue.coerceIn(0, 1439) / 60, pendingValue.coerceIn(0, 1439) % 60).toString()
@@ -188,16 +189,10 @@ internal fun CourseLessonClockPicker(
                         value = pendingValue.coerceIn(1, maximumCount),
                         onValueChange = { pendingValue = it },
                         range = 1..maximumCount,
-                        visibleItemCount = 3,
-                        label = { "$it 节" },
-                        colors = NumberPickerDefaults.colors(
-                            selectedTextColor = foreground,
-                            unselectedTextColor = foreground.copy(alpha = 0.34f)
-                        ),
-                        textStyle = MaterialTheme.typography.titleLarge.copy(color = foreground),
+                        label = { strings.getString(R.string.course_count, it) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                } else Text("当前作息没有可选择的节次", color = foreground)
+                } else Text(strings.getString(R.string.course_no_period), color = foreground)
             }
         }
 

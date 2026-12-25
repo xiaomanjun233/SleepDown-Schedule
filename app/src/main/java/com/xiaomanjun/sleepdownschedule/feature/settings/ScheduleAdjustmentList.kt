@@ -15,16 +15,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.xiaomanjun.sleepdownschedule.R
 import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCardMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCorners
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceCategory
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceCategory
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import java.time.LocalDate
@@ -73,11 +75,14 @@ internal fun LazyListScope.scheduleAdjustmentItems(
     onDeleteFailed: (Exception) -> Unit,
 ) {
     item("adjustment-list-heading") {
-        GlassPreferenceCategory(if (entries.isEmpty()) "调休安排" else "调休安排 · ${entries.size} 天")
+        GlassPreferenceCategory(
+            if (entries.isEmpty()) stringResource(R.string.adjustments_list_heading)
+            else stringResource(R.string.adjustments_list_heading_count, entries.size)
+        )
     }
     if (entries.isEmpty()) {
         item("adjustment-empty") {
-            SettingsGroup(backdrop = null, config = config) { SettingsInfoRow("暂无调休安排", "") }
+            SettingsGroup(backdrop = null, config = config) { SettingsInfoRow(stringResource(R.string.adjustments_list_empty), "") }
         }
         return
     }
@@ -121,12 +126,12 @@ internal fun LazyListScope.scheduleAdjustmentItems(
                 Box(slide) {
                     val source = entry.sourceDate?.let(LocalDate::parse)
                     val subtitle = listOfNotNull(
-                        source?.let { "补 ${adjustmentDateLabel(it)} 的课" },
+                        source?.let { stringResource(R.string.adjustments_makeup_source_label, adjustmentDateLabel(it)) },
                         entry.label.takeIf { it.isNotBlank() },
-                        "全天占位".takeIf { entry.allDayPlaceholder },
+                        stringResource(R.string.adjustments_all_day_placeholder).takeIf { entry.allDayPlaceholder },
                     ).joinToString(" · ")
                     SettingsNavigationRow(
-                        title = "${adjustmentDateLabel(LocalDate.parse(entry.date))} · ${if (source == null) "停课" else "补课"}",
+                        title = "${adjustmentDateLabel(LocalDate.parse(entry.date))} · ${stringResource(if (source == null) R.string.adjustments_type_rest else R.string.adjustments_type_makeup)}",
                         subtitle = subtitle.ifBlank { null },
                         minHeight = 68.dp,
                         enabled = enabled && !blocked,
@@ -144,6 +149,6 @@ internal fun LazyListScope.scheduleAdjustmentItems(
         }
     }
     item("adjustment-list-hint") {
-        GlassPreferenceCategory("点按修改，侧滑删除", Modifier.padding(top = AdjustmentSeparation))
+        GlassPreferenceCategory(stringResource(R.string.adjustments_list_hint), Modifier.padding(top = AdjustmentSeparation))
     }
 }

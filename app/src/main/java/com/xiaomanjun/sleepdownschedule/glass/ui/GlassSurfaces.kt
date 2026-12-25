@@ -26,11 +26,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
@@ -40,6 +41,8 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassHighlightStyle
 import com.xiaomanjun.sleepdownschedule.glass.GlassInnerShadowFrame
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
+import com.xiaomanjun.sleepdownschedule.glass.GlassRimSpec
 import com.xiaomanjun.sleepdownschedule.glass.glassMorphContent
 import com.xiaomanjun.sleepdownschedule.glass.insetShapeFor
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
@@ -128,18 +131,36 @@ fun GlassSurface(
     val pressProgress by animateFloatAsState(if (pressed) 1f else 0f, label = "glass-press")
     val lightGlass = glassUsesLightStyle(config)
     val hasWallpaper = config.hasAnyWallpaper()
-    val base = baseSurfaceColorOverride ?: if (lightGlass) Color.White else Color(0xFF050505)
+    val usesControlDefaults = tokens.role != GlassMaterialRole.SimpleBlur && tokens.materialTier == GlassMaterialTier.None
+    val base = baseSurfaceColorOverride ?: if (lightGlass) Color(0xFFF5F5F7) else Color(0xFF262628)
     val selectedColor = if (useGlass) {
-        if (lightGlass) Color.Black.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.08f)
+        if (lightGlass) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.12f)
     } else {
         MaterialTheme.colorScheme.primaryContainer
     }
-    val clearAlpha = tokens.surfaceAlpha * quality
+    val clearAlpha = if (baseSurfaceColorOverride == null &&
+        (tokens.role == GlassMaterialRole.Pill || tokens.role == GlassMaterialRole.Control)
+    ) homeChromeGlassSurfaceAlpha(lightGlass) * quality else tokens.surfaceAlpha * quality
     val surfaceColor = when {
         glowOpaque -> Color(if (lightGlass) 0xFFF5F5F7 else 0xFF262628)
         surfaceColorOverride != null -> surfaceColorOverride
         selected -> selectedColor
         else -> base.copy(alpha = clearAlpha)
+    }
+    val liveOptics = useGlass &&
+        !com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy().solidSurfacesOnly &&
+        com.sleepdown.backdrop.isRuntimeShaderSupported()
+    val resolvedMaterial = remember(tokens, usesControlDefaults, lightGlass, surfaceColor, bottomLitTint, liveOptics) {
+        val baseMaterial = if (usesControlDefaults) {
+            tokens.copy(
+                materialTier = GlassMaterialTier.Control,
+                rim = tokens.rim ?: GlassRimSpec.control(!lightGlass),
+                highlightAlpha = 0f,
+            )
+        } else tokens
+        if (liveOptics && baseMaterial.materialTier != GlassMaterialTier.None && !bottomLitTint) {
+            baseMaterial.copy(tint = surfaceColor)
+        } else baseMaterial
     }
     val restHighlightAlpha = if (hasWallpaper) 0f else tokens.highlightAlpha * 0.72f
     val highlightAlpha = if (selected) {
@@ -159,7 +180,10 @@ fun GlassSurface(
         useVibrancy = tokens.useVibrancy,
         depthEffect = tokens.depthEffect,
         chromaticAberration = tokens.chromaticAberration,
-        highlight = GlassHighlightFrame(
+        // Highlight.Plain has its own visible stroke. An unlit blur needs no highlight layer.
+        highlight = if (resolvedMaterial.rim != null ||
+            (tokens.role == GlassMaterialRole.SimpleBlur && tokens.highlightAlpha == 0f)
+        ) null else GlassHighlightFrame(
             style = if (highlightAlpha <= 0.001f) {
                 GlassHighlightStyle.Plain
             } else {
@@ -188,7 +212,7 @@ fun GlassSurface(
         modifier.sleepDownGlassSurface(
             backdrop = glassBackdrop,
             descriptor = descriptor,
-            material = tokens,
+            material = resolvedMaterial,
             fallbackColor = com.xiaomanjun.sleepdownschedule.glass.flatControlColor(!lightGlass),
             shape = shapeProvider ?: { shape },
             effectFrame = effectFrame,
@@ -196,7 +220,8 @@ fun GlassSurface(
             renderBounds = { morphAllocation?.localBounds() },
             allocationPaddingPx = morphAllocation?.paddingPx,
             backdropSampleScale = backdropSampleScale,
-            onDrawSurface = {
+            darkOverride = !lightGlass,
+            onDrawSurface = if (liveOptics && resolvedMaterial.materialTier != GlassMaterialTier.None && !bottomLitTint) null else ({
                 if (bottomLitTint) {
                     drawBottomLitGlassTint(surfaceColor, topTintFloor = bottomLitTintFloor)
                 } else {
@@ -212,7 +237,7 @@ fun GlassSurface(
                         drawRect(Color.White.copy(alpha = 0.006f + 0.010f * pressProgress))
                     }
                 }
-            }
+            })
         )
     } else {
         modifier
@@ -224,8 +249,6 @@ fun GlassSurface(
                 com.xiaomanjun.sleepdownschedule.glass.flatControlColor(!lightGlass).copy(alpha =
                     com.xiaomanjun.sleepdownschedule.glass.flatMaterialOpacity(tokens.role, tokens.blur.value))
                 else surfaceColor.copy(alpha = surfaceColor.alpha.coerceAtLeast(0.86f)))
-            .then(if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance)
-                Modifier.border(1.dp, com.xiaomanjun.sleepdownschedule.glass.flatControlBorder(!lightGlass), shape) else Modifier)
             .graphicsLayer {
                 val scale = 1f + 0.04f * pressProgress
                 scaleX = scale
@@ -363,11 +386,17 @@ fun GlassDialogSurface(
     shape: Shape = RoundedRectangle(26.dp),
     content: @Composable () -> Unit
 ) {
+    val dark = !glassUsesLightStyle(config)
     if (!com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion()) {
-        val base = if (glassUsesLightStyle(config)) Color.White else Color(0xFF050505)
         MorphDialogSurface(
-            surfaceColor = base.copy(alpha = GlassTokens.dialog().surfaceAlpha * LocalGlassQuality.current),
-            shape = shape, modifier = modifier
+            surfaceColor = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.overlayTint(dark),
+            shape = shape, modifier = modifier,
+            backdrop = backdrop,
+            blurRadius = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.overlayBlur,
+            lensHeight = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.overlayLensHeight,
+            lensAmount = com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome.overlayLensAmount,
+            darkOverride = dark,
+            containerOptics = true
         ) { content() }
         return
     }
@@ -414,6 +443,7 @@ fun BlueStatusGlassPill(
         modifier = modifier, shape = shape, dark = !glassUsesLightStyle(config),
         onDrawTint = nativeTint, blurRadiusScale = 0.6f, backdrop = backdrop
     ), content) == true) return
+    val lightGlass = glassUsesLightStyle(config)
     Box(modifier = modifier) {
         GlassSurface(
             backdrop = backdrop,
@@ -421,8 +451,9 @@ fun BlueStatusGlassPill(
             shape = shape,
             tokens = GlassTokens.pill().copy(
                 blur = 4.dp,
-                // Match the old upper-body tint; contour light below owns the lower edge.
-                surfaceAlpha = 0.30f,
+                // Light mode lifts sampled pixels near white; match the chrome accent tint so
+                // white status text stays crisp on solid light and bright wallpapers alike.
+                surfaceAlpha = if (lightGlass) com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassChromeTintAlpha else 0.30f,
                 highlightAlpha = 0.10f,
                 innerShadowAlpha = 0.10f
             ),
@@ -433,7 +464,7 @@ fun BlueStatusGlassPill(
             Modifier.matchParentSize().statusPillContourLight(
                 accentColor = accentColor,
                 shape = shape,
-                lightGlass = glassUsesLightStyle(config)
+                lightGlass = lightGlass
             )
         )
         content()

@@ -11,8 +11,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 
 /**
  * Makes a backdrop sample the same pixels as a full-screen surface that is
@@ -40,7 +40,7 @@ internal fun rememberScreenScaledBackdrop(
             rootPositionOnScreen = rootPositionOnScreen,
             rootSize = rootSize,
             translation = translation
-        ).also { com.xiaomanjun.sleepdownschedule.glass.GlassSourceDemand.link(it, backdrop) }
+        ).also { com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand.link(it, backdrop) }
     }
 }
 

@@ -1,8 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.history
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
+import android.content.res.Resources
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -35,16 +37,17 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CardSelectionCheck
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsForwardIndicator
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardSelectionCheck
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsForwardIndicator
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
@@ -55,9 +58,8 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-open class AiImportHistoryDetailActivityHost : ComponentActivity() {
+open class AiImportHistoryDetailActivityHost : LocalizedActivity() {
     companion object {
         const val EntryIdExtra = "ai_import_history_entry_id"
     }
@@ -70,7 +72,7 @@ open class AiImportHistoryDetailActivityHost : ComponentActivity() {
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         val entryId = intent.getStringExtra(EntryIdExtra).orEmpty()
-        val app = application as CourseScheduleApp
+        val app = application.scheduleData
         setContent {
             val state by app.repository.state.collectAsStateWithLifecycle(AppState())
             CourseScheduleTheme(config = state.config) {
@@ -125,23 +127,25 @@ private fun AiImportHistoryRecordContent(
     onImportSubmitted: () -> Unit,
     embedded: Boolean = false,
 ) {
+    val context = LocalContext.current
     val entry = record?.entry
     val draft = remember(entry, config.id) { entry?.let { AiImportHistoryStore.restore(it, config).getOrNull() } }
     if (entry == null || draft == null) {
         DetailActivityScaffold(
-            title = "导入历史", config = config, onBack = onBack, compactTopBar = true,
-            centerCompactTitle = true, avoidHomeTabBar = embedded
+            title = stringResource(R.string.import_history), config = config, onBack = onBack,
+            avoidHomeTabBar = embedded
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    if (record != null) "这条导入记录已不存在" else "正在读取导入记录…",
+                    if (record != null) stringResource(R.string.import_history_not_found)
+                    else stringResource(R.string.import_history_loading),
                     color = glassForegroundColor(settingsVisualConfig(config)).copy(alpha = 0.52f)
                 )
             }
         }
         return
     }
-    val progress = remember(entry, draft) { historyConversationProgress(entry, draft) }
+    val progress = remember(entry, draft, context) { historyConversationProgress(entry, draft, context.resources) }
     if (embedded) {
         AiEduImportConversationPane(
             config = config, onClose = onBack, onImportSubmitted = onImportSubmitted,
@@ -189,7 +193,7 @@ internal fun AiImportHistoryRowContent(
             ) {
                 ImportHistoryChip(date, textColor, Icons.Outlined.DateRange)
                 ImportHistoryChip(time, textColor, Icons.Outlined.Schedule)
-                ImportHistoryChip(entry.sourceSummary.ifBlank { "课表导入" }, textColor)
+                ImportHistoryChip(entry.sourceSummary.ifBlank { stringResource(R.string.import_history_default_source) }, textColor)
             }
         }
         if (checkedForDeletion == null) {
@@ -214,7 +218,7 @@ private fun ImportHistoryChip(label: String, textColor: Color, icon: ImageVector
         Text(
             label,
             color = foreground,
-            style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp, lineHeight = 17.sp,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp,
                 platformStyle = PlatformTextStyle(includeFontPadding = false))
         )
     }
@@ -222,7 +226,8 @@ private fun ImportHistoryChip(label: String, textColor: Color, icon: ImageVector
 
 internal fun historyConversationProgress(
     entry: AiImportHistoryEntry,
-    draft: ImportDraft
+    draft: ImportDraft,
+    resources: Resources? = null
 ): AiEduImportProgress {
     entry.context?.let { progress ->
         return progress.copy(
@@ -236,16 +241,35 @@ internal fun historyConversationProgress(
         )
     }
     val regularImport = draft.source == ImportDraftSource.STANDARD
+    val formattedDate = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.createdAt))
     return AiEduImportProgress(
-        routeLabel = entry.sourceSummary.ifBlank { "课表导入" },
-        steps = listOf("已读取导入记录", "已恢复导入结果", "本地校验通过，可继续修改"),
-        requestPreview = "记录时间：${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.createdAt))}",
+        routeLabel = entry.sourceSummary.ifBlank {
+            resources?.getString(R.string.import_history_default_source) ?: "课表导入"
+        },
+        steps = listOf(
+            resources?.getString(R.string.import_history_step_loaded) ?: "已读取导入记录",
+            resources?.getString(R.string.import_history_step_restored) ?: "已恢复导入结果",
+            resources?.getString(R.string.import_history_step_ready) ?: "本地校验通过，可继续修改"
+        ),
+        requestPreview = resources?.getString(R.string.import_history_record_time, formattedDate)
+            ?: "记录时间：$formattedDate",
         pageText = if (regularImport) "" else buildString {
             if (entry.sourceSummary.isNotBlank()) appendLine(entry.sourceSummary)
-            append("已恢复 ${draft.courses.size} 门课程、${draft.periods.size} 个节次、${draft.config.totalWeeks} 周配置。")
+            append(
+                resources?.getString(
+                    R.string.import_history_restored_summary,
+                    draft.courses.size,
+                    draft.periods.size,
+                    draft.config.totalWeeks
+                ) ?: "已恢复 ${draft.courses.size} 门课程、${draft.periods.size} 个节次、${draft.config.totalWeeks} 周配置。"
+            )
         },
-        userPrompt = if (regularImport) "" else entry.prompt.ifBlank { "帮我按规则导入这份课表" },
-        attachmentTitle = if (regularImport) "" else entry.sourceSummary.ifBlank { "历史导入上下文" },
+        userPrompt = if (regularImport) "" else entry.prompt.ifBlank {
+            resources?.getString(R.string.import_history_default_prompt) ?: "帮我按规则导入这份课表"
+        },
+        attachmentTitle = if (regularImport) "" else entry.sourceSummary.ifBlank {
+            resources?.getString(R.string.import_history_default_attachment) ?: "历史导入上下文"
+        },
         requestSent = true,
         finished = true
     )

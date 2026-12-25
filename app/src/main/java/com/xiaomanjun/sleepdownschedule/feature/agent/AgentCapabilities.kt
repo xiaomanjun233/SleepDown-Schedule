@@ -80,7 +80,7 @@ internal fun agentActionGuide(area: String): String {
         AgentCapabilityArea.NAVIGATION -> """
             {"type":"OPEN_SETTINGS","settingsPage":"SCHEDULE"}
             {"type":"OPEN_IMPORT","importText":"用户原文"}
-            页面：GENERAL 通用、PERSONALIZATION 首页外观、LIQUID_GLASS 玻璃、WIDGETS 小组件、AI_IMPORT 模型、DAY_AGENT 助手、SCHEDULE 周数/开学日期/节次、SCHEDULE_ADJUSTMENTS 调休、NOTIFICATIONS 提醒、SCHEDULE_MANAGER 多课表、BACKUP_RESTORE 备份、ABOUT 关于、CHANGELOG 日志、DOWNLOAD 下载、DONATE 捐赠、PRIVACY_POLICY 隐私。
+            可打开的页面有${agentPageLabels.entries.joinToString("、") { (id, label) -> "$id $label" }}。周数、开学日期和节次在 SCHEDULE。
             仅明确要求打开或必须人工完成时导航。壁纸/文件、教务登录、凭据、系统权限经原页面完成；打开不等于成功。导入必须走原预览确认，图片由应用交接，禁止编造本地路径。importText 最多40000字符。
         """
     }

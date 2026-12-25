@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,8 +57,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
@@ -68,6 +70,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 
 private val WallpaperMorphEasing = CubicBezierEasing(0.3f, 0.72f, 0.2f, 1f)
 
@@ -127,7 +130,7 @@ internal fun WallpaperEditorOverlay(
             val appContext = context.applicationContext
             val savedUri = withContext(Dispatchers.IO) { persistWallpaperSource(appContext, uri) }
             if (savedUri == null) {
-                saveError = "壁纸保存失败，请重新选择图片后重试"
+                saveError = appContext.getString(R.string.personalize_wallpaper_save_failed)
                 applying = false
                 return@launch
             }
@@ -229,11 +232,17 @@ internal fun WallpaperEditorOverlay(
                 .graphicsLayer { alpha = ((p - 0.50f) / 0.35f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            WallpaperHeaderButton("取消", backdrop, Color(0xFF4A4A4F).copy(alpha = 0.78f), !applying, onCancel)
-            Spacer(Modifier.weight(1f))
-            Text("调整壁纸", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
-            WallpaperHeaderButton(if (applying) "保存中" else "完成", backdrop, controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.84f), !applying, ::save)
+            WallpaperHeaderButton(stringResource(R.string.ui_cancel), backdrop, Color(0xFF4A4A4F).copy(alpha = 0.78f), !applying, onCancel)
+            Text(
+                text = stringResource(R.string.personalize_wallpaper_editor_title),
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+            )
+            WallpaperHeaderButton(stringResource(if (applying) R.string.home_saving else R.string.ui_done), backdrop, controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.84f), !applying, ::save)
         }
 
         Column(
@@ -253,7 +262,7 @@ internal fun WallpaperEditorOverlay(
                     switchOrientation(WallpaperPreviewOrientation.Landscape)
                 }
             }
-            Text("双指缩放·拖动调整", color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.personalize_wallpaper_gesture_hint), color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

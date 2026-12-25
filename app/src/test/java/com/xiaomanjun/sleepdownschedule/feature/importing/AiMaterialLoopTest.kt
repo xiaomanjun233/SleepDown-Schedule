@@ -3,6 +3,19 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaterialRegion
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ReadImportMaterialTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ViewImportDetailTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
 
 class AiMaterialLoopTest {
     @Test fun steeringArrivingWithATerminalCandidateIsAppliedBeforeCompletionInBothProtocols() {
@@ -17,7 +30,7 @@ class AiMaterialLoopTest {
                 }, AiImportNetworkContext("FILE", interaction = interaction)) { request, _ ->
                     requests++
                     if (requests == 1) {
-                        interaction.mailbox.submit(com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput("地点改成实验楼"),
+                        interaction.mailbox.submit(com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput("地点改成实验楼"),
                             com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox.Mode.STEER)
                     } else {
                         assertTrue(request.toString().contains("地点改成实验楼"))

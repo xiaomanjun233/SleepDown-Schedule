@@ -1,11 +1,33 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import java.util.concurrent.CancellationException
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatus
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityMaxChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityPublisher
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
 
 class AgentImportActivityTest {
+    @Test fun toolCompletionsAreNamedOnceAndSteeringIsNotATool() {
+        val interaction = AiImportInteraction("")
+        val steps = mutableListOf<String>()
+        val phases = mutableListOf<AgentItemPhase?>()
+        interaction.onExecutionStep = { steps += it.stepLabel; phases += it.phase }
+        val tool = AgentRunStatus(AgentRunStatusIcon.SCHEDULE, "读取导入草稿", phase = AgentItemPhase.RUNNING)
+        reportAgentImportStatus(interaction, tool)
+        reportAgentImportStatus(interaction, tool.copy(phase = AgentItemPhase.RETRIEVED, elapsedMillis = 0))
+        reportAgentImportStatus(interaction, AgentRunStatus(AgentRunStatusIcon.THINKING,
+            "已收到补充要求", phase = AgentItemPhase.DONE))
+        assertEquals(listOf(AgentItemPhase.RETRIEVED, AgentItemPhase.DONE), phases)
+        assertEquals(listOf("工具调用 · 读取导入草稿 · 已复用", "已收到补充要求"), steps)
+        interaction.markCancelled()
+    }
+
     @Test fun rapidSemanticEventsAreRetainedWhileTheirIndependentTickerCoalesces() {
         var now = 0L
         val steps = mutableListOf<String>()
@@ -14,7 +36,8 @@ class AgentImportActivityTest {
         val publisher = AiImportActivityPublisher(nanoTime = { now },
             schedule = { _, action -> scheduled += action }, onUpdate = updates::add)
         val interaction = AiImportInteraction("")
-        interaction.onExecutionStep = { step ->
+        interaction.onExecutionStep = { report ->
+            val step = report.stepLabel
             steps += step
             publisher.publish(AiImportActivity(step, AiImportActivitySource.STATUS))
         }
@@ -34,7 +57,7 @@ class AgentImportActivityTest {
         val interaction = AiImportInteraction("")
         val steps = mutableListOf<String>()
         val updates = mutableListOf<AiImportActivity>()
-        interaction.onExecutionStep = steps::add
+        interaction.onExecutionStep = { steps += it.stepLabel }
         interaction.onActivity = updates::add
         reportAgentImportStatus(interaction, AgentRunStatus(AgentRunStatusIcon.THINKING,
             "准备下一步", "已读取 JSON，接下来核对本周课程地点。"))
@@ -50,7 +73,7 @@ class AgentImportActivityTest {
         val interaction = AiImportInteraction("")
         val steps = mutableListOf<String>()
         val reports = mutableListOf<String>()
-        interaction.onExecutionStep = steps::add
+        interaction.onExecutionStep = { steps += it.stepLabel }
         interaction.onProgressReport = reports::add
         reportAgentImportStatus(interaction, AgentRunStatus(AgentRunStatusIcon.THINKING, "正在切换备用配置", "model-name"))
         assertEquals(listOf("正在切换备用配置"), steps)
@@ -75,7 +98,7 @@ class AgentImportActivityTest {
         val reports = mutableListOf<String>()
         val steps = mutableListOf<String>()
         interaction.onProgressReport = reports::add
-        interaction.onExecutionStep = steps::add
+        interaction.onExecutionStep = { steps += it.stepLabel }
         reportAgentImportStatus(interaction, AgentRunStatus(AgentRunStatusIcon.THINKING, "准备下一步", """
             <import_progress>已定位待修改课程。</import_progress>
             <import_progress>已核对原始上课时间。</import_progress>
@@ -119,7 +142,7 @@ class AgentImportActivityTest {
     @Test fun executionChannelIsBoundedAndCancellationRejectsLateEvents() {
         val interaction = AiImportInteraction("")
         val steps = mutableListOf<String>()
-        interaction.onExecutionStep = steps::add
+        interaction.onExecutionStep = { steps += it.stepLabel }
         interaction.reportExecutionStep("读取\n草稿".repeat(100))
         assertEquals(1, steps.size)
         assertTrue(steps.single().length <= AiImportActivityMaxChars)

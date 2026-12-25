@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup.webdav
 
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.content.Context
 import androidx.core.content.edit
 import androidx.work.*
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
-import com.xiaomanjun.sleepdownschedule.feature.backup.BackupCodec
+import com.xiaomanjun.sleepdownschedule.feature.backup.writeVerifiedBackup
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupExportService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +28,8 @@ internal data class WebDavAutomationState(
     val pending: WebDavEntry? = null,
     val acknowledged: String = "",
     val status: String = "",
-    val lastCheckAt: Long = 0
+    val lastCheckAt: Long = 0,
+    val lastUploadedEtag: String? = null
 )
 
 internal fun WebDavEntry.changeKey() = "$name\n${etag.orEmpty()}\n${modified.orEmpty()}\n${size ?: -1}"
@@ -40,7 +41,8 @@ internal fun newestRestoreCandidate(entries: List<WebDavEntry>, state: WebDavAut
     entries.filter { entry ->
         val time = entry.modifiedMillis()
         time != null && time > maxOf(state.lastUploadAt, state.lastReviewedAt) &&
-            entry.name != state.lastUploadedName && entry.changeKey() != state.acknowledged
+            (entry.name != state.lastUploadedName || state.lastUploadedEtag == null ||
+                entry.etag != state.lastUploadedEtag) && entry.changeKey() != state.acknowledged
     }.maxWithOrNull(compareBy<WebDavEntry> { it.modifiedMillis() }.thenBy { it.name })
 
 /** Local opt-ins are intentionally outside the ordinary backup preference whitelist. */
@@ -60,13 +62,14 @@ internal object WebDavAutomation {
             p.getInt("hours", 24).takeIf { value -> frequencies.any { it.first == value } } ?: 24,
             p.getLong("uploadAt", 0), p.getString("uploadedName", "").orEmpty(), p.getLong("reviewedAt", 0),
             pending, p.getString("acknowledged", "").orEmpty(), p.getString("status", "").orEmpty(),
-            p.getLong("checkAt", 0)).also { mutable.value = it }
+            p.getLong("checkAt", 0), p.getString("uploadedEtag", null)).also { mutable.value = it }
     }
 
     @Synchronized fun update(context: Context, transform: (WebDavAutomationState) -> WebDavAutomationState) {
         val next = transform(load(context))
         prefs(context).edit {
             putBoolean("backup", next.backup); putBoolean("restore", next.restoreCheck); putInt("hours", next.intervalHours)
+            putString("uploadedEtag", next.lastUploadedEtag)
             putLong("uploadAt", next.lastUploadAt); putString("uploadedName", next.lastUploadedName)
             putLong("reviewedAt", next.lastReviewedAt); putString("acknowledged", next.acknowledged)
             putString("status", next.status); putLong("checkAt", next.lastCheckAt)
@@ -127,7 +130,7 @@ internal object WebDavAutomation {
 /** WorkManager schedules opportunistically; no exact alarms, wake locks or new sync protocol. */
 class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = mutex.withLock {
-        val app = applicationContext as CourseScheduleApp
+        val app = applicationContext
         val initial = WebDavAutomation.load(app)
         if (!initial.backup && !initial.restoreCheck) return@withLock Result.success()
         try {
@@ -137,20 +140,20 @@ class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : Corou
             if (initial.restoreCheck) {
                 val candidate = newestRestoreCandidate(client.list(), WebDavAutomation.load(app))
                 WebDavAutomation.update(app) { current -> current.copy(lastCheckAt = System.currentTimeMillis(),
-                    pending = if (current.restoreCheck) candidate ?: current.pending else null) }
+                    pending = if (current.restoreCheck) candidate else null) }
             }
             val settings = WebDavAutomation.load(app)
             if (settings.backup && !inputData.getBoolean("checkOnly", false) &&
                 System.currentTimeMillis() - settings.lastUploadAt >= TimeUnit.HOURS.toMillis(settings.intervalHours.toLong())) {
                 val file = withContext(Dispatchers.IO) { File.createTempFile("webdav-auto-", ".sleepdown", app.cacheDir) }
                 try {
-                    val archive = BackupExportService(app, app.database).export()
-                    withContext(Dispatchers.IO) { file.outputStream().use { BackupCodec.write(it, archive) } }
+                    val archive = BackupExportService(app, app.scheduleData.database).export()
+                    withContext(Dispatchers.IO) { file.writeVerifiedBackup(archive) }
                     currentCoroutineContext().ensureActive()
                     val name = "SleepDown-auto-${System.currentTimeMillis()}-${UUID.randomUUID()}.sleepdown"
-                    client.upload(file, name)
+                    val uploadedEtag = client.upload(file, name)
                     WebDavAutomation.update(app) { it.copy(lastUploadAt = System.currentTimeMillis(), lastUploadedName = name,
-                        status = "自动备份已完成") }
+                        lastUploadedEtag = uploadedEtag, status = "自动备份已完成") }
                 } finally { withContext(NonCancellable + Dispatchers.IO) { file.delete() } }
             } else WebDavAutomation.update(app) { it.copy(status = "远端检查已完成") }
             Result.success()

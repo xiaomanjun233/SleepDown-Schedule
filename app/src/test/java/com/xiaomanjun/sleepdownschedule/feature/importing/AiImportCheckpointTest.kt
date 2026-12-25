@@ -6,6 +6,11 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportModelReportChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportReports
 
 class AiImportCheckpointTest {
     private val session = AiEduImportProgressSession
@@ -243,7 +248,7 @@ class AiImportCheckpointTest {
     @Test fun historicalImportConsumptionPreservesAnotherLiveWorkspace() {
         start("live")
         val checkpoint = session.publishCheckpoint("live", draft("保留的工作区")).getOrThrow()
-        session.requestFinalImport(draft("历史课表"), false)
+        session.requestFinalImport(draft("历史课表"), false, expectedScheduleId = 1)
         assertTrue(session.claimFinalImportRequest(checkNotNull(session.finalImportRequest.value)))
         assertNull(session.finalImportRequest.value)
         assertEquals(checkpoint.id, session.progress.value!!.selectedCheckpointId)

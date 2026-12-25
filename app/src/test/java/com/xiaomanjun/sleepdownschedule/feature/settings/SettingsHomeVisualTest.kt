@@ -17,6 +17,8 @@ import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.model.applying
+import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,7 +32,7 @@ import java.io.File
 
 /** 对实际首页做栅格核对，保护用户截图指出的卡片色、行高和应用头部排版。 */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-560dpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-560dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsHomeVisualTest {
     @get:Rule val compose = createComposeRule()
@@ -45,7 +47,7 @@ class SettingsHomeVisualTest {
         compose.setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = if (native) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass)) {
+                    effectiveMode = if (native) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass)) {
                     SettingsRootScreen(AppState(config = config), backdrop = null, onPageChange = {})
                 }
             }
@@ -85,10 +87,14 @@ class SettingsHomeVisualTest {
         compose.setContent {
             MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme()) {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = VisualEffectMode.ColorOsGlow)) {
-                    com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold(
+                    effectiveMode = VisualEffectMode.Glow)) {
+                    com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold(
                         title = "通用设置", config = config, showBack = true) { _, source ->
-                        GeneralSettingsScreen(AppState(config = config), source, onUpdateConfig = { updated = it })
+                        GeneralSettingsScreen(
+                            slice = config.toGeneralSettingsSlice(),
+                            backdrop = source,
+                            onUpdateSlice = { updated = config.applying(it) },
+                        )
                     }
                 }
             }
@@ -105,9 +111,8 @@ class SettingsHomeVisualTest {
 }
 
 internal fun writeSettingsVisualArtifact(name: String, pixels: Bitmap) {
-    val module = File(System.getProperty("user.dir")).canonicalFile
-    val workspace = if (File(module, "settings.gradle.kts").isFile) module else module.parentFile
-    val folder = File(workspace, "tmp/coui-visual-review-20261106")
+    val directory = System.getenv("SLEEPDOWN_VISUAL_OUTPUT_DIR")?.takeIf { it.isNotBlank() } ?: return
+    val folder = File(directory)
     folder.mkdirs()
     File(folder, name).outputStream().use { pixels.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

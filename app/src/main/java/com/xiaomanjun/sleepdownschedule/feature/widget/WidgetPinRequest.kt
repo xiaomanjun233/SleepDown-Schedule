@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
 
 internal fun requiresManualWidgetPin(brand: String, manufacturer: String): Boolean =
@@ -19,26 +20,26 @@ internal fun requestWidgetPin(context: Context, provider: ComponentName, preview
     val manager = AppWidgetManager.getInstance(context)
     val message = try {
         if (!manager.isRequestPinAppWidgetSupported) {
-            "当前桌面不支持直接添加，请长按桌面空白处，选择小组件 → SleepDown"
+            context.getString(R.string.widget_pin_unsupported)
         } else {
             val callback = PendingIntent.getBroadcast(context, provider.className.hashCode(),
                 Intent(context, WidgetPinnedReceiver::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             if (manager.requestPinAppWidget(provider, preview, callback)) {
-                "已向桌面发送添加请求，请在桌面确认；未出现提示时可查看手动添加方法"
-            } else "桌面未接受添加请求，请长按桌面空白处添加 SleepDown 小组件"
+                context.getString(R.string.widget_pin_requested)
+            } else context.getString(R.string.widget_pin_rejected)
         }
     } catch (_: SecurityException) {
-        "系统阻止了添加请求，请在系统应用权限中允许添加桌面小组件后重试"
+        context.getString(R.string.widget_pin_blocked)
     } catch (_: IllegalStateException) {
-        "请保持此页面在前台，然后重试添加小组件"
+        context.getString(R.string.widget_pin_foreground_required)
     }
     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 }
 
 class WidgetPinnedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Toast.makeText(context, "已添加到桌面", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.widget_pin_added), Toast.LENGTH_SHORT).show()
         val pending = goAsync()
         TodayCoursesWidgetProvider.refreshAllAsync(context).invokeOnCompletion { pending.finish() }
     }

@@ -1,0 +1,23 @@
+<resources>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_ok">OK</string>
+    <string name="action_save">Save</string>
+    <string name="calendar_fri">Fri</string>
+    <string name="calendar_mon">Mon</string>
+    <string name="calendar_sat">Sat</string>
+    <string name="calendar_sun">Sun</string>
+    <string name="calendar_thu">Thu</string>
+    <string name="calendar_tue">Tue</string>
+    <string name="calendar_wed">Wed</string>
+    <string name="calendar_weekday">Day %1$s</string>
+    <string name="calendar_mon_full">Monday</string>
+    <string name="calendar_tue_full">Tuesday</string>
+    <string name="calendar_wed_full">Wednesday</string>
+    <string name="calendar_thu_full">Thursday</string>
+    <string name="calendar_fri_full">Friday</string>
+    <string name="calendar_sat_full">Saturday</string>
+    <string name="calendar_sun_full">Sunday</string>
+    <string name="duration_minutes">%1$s min</string>
+</resources>

@@ -5,28 +5,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDatePickerRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsPickerValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTextFieldRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDatePickerRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsPickerValueRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTextFieldRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.model.*
 import java.time.LocalDate
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 
-private enum class CreationPickerPage(val title: String, val step: Int? = null) {
-    DETAILS("新建作息", 1),
-    STRUCTURE("节次与分段", 2),
-    TIMING("上课时间", 3),
-    COUNTS("节数分配"),
-    DURATION("每节课时长"),
-    BREAK("课间时长"),
+private enum class CreationPickerPage(val titleRes: Int, val step: Int? = null) {
+    DETAILS(com.xiaomanjun.sleepdownschedule.R.string.ui_period_create, 1),
+    STRUCTURE(com.xiaomanjun.sleepdownschedule.R.string.ui_period_structure, 2),
+    TIMING(com.xiaomanjun.sleepdownschedule.R.string.ui_class_time, 3),
+    COUNTS(com.xiaomanjun.sleepdownschedule.R.string.ui_period_counts),
+    DURATION(com.xiaomanjun.sleepdownschedule.R.string.ui_class_duration),
+    BREAK(com.xiaomanjun.sleepdownschedule.R.string.ui_break_duration),
 }
 
 private fun creationStarts(session: PeriodTimelineSession): Map<PeriodDayPart, Int> {
@@ -53,12 +59,13 @@ internal fun PeriodSchemeCreationWizard(
     onCreated: (PeriodTimelineSession, List<TimetableDateRuleEntity>) -> Unit,
 ) {
     val config = source.config
+    val resources = LocalContext.current.resources
     val today = remember { LocalDate.now() }
     val startingSession = remember(source, copying) {
         source.timeline(if (copying) source.regularId else source.routineOn(today))
     }
     val active = startingSession.active
-    var name by remember { mutableStateOf(if (copying) active.scheme.name else "新作息") }
+    var name by remember { mutableStateOf(if (copying) active.scheme.name else resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_new_period)) }
     var startDate by remember { mutableStateOf(today) }
     var endDate by remember { mutableStateOf(today) }
     var allocation by remember {
@@ -95,7 +102,7 @@ internal fun PeriodSchemeCreationWizard(
     )
     fun changeParts(value: PeriodSchemeCreationState?) {
         if (value == null) {
-            error = "当前总节数不足，每个启用的分段至少需要 1 节，请先在节数分配中增加总节数。"
+            error = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_creation_count_error)
             return
         }
         allocation = value
@@ -113,10 +120,10 @@ internal fun PeriodSchemeCreationWizard(
 
     fun advanceDetails() {
         error = when {
-            name.isBlank() && (!copying || name != active.scheme.name) -> "请填写作息名称"
-            !copying && startDate > endDate -> "结束日期不能早于开始日期"
+            name.isBlank() && (!copying || name != active.scheme.name) -> resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_enter_period_name)
+            !copying && startDate > endDate -> resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_end_before_start)
             !copying && source.rules.any { it.startDate == startDate.toString() && it.endDate == endDate.toString() } ->
-                "该日期范围已有作息，请调整生效日期"
+                resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_date_conflict)
             else -> null
         }
         if (error == null) page = CreationPickerPage.STRUCTURE
@@ -126,7 +133,7 @@ internal fun PeriodSchemeCreationWizard(
         val resized = if (targetConfig.hasSamePeriodTopology(config)) startingSession
             else if (source.canChangeStructure) resizeTimelineStructure(startingSession, targetConfig) else null
         if (resized == null) {
-            error = "现有作息无法按所选节数排布，请调整节数或时长。"
+            error = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_period_layout_failed)
             return
         }
         val overrides = starts.filter { (part, start) -> start != defaultStarts[part] }
@@ -147,7 +154,8 @@ internal fun PeriodSchemeCreationWizard(
                     repeat(counts.getValue(part)) {
                         val end = cursor + duration
                         if (end > LastMinuteOfDay) {
-                            error = "${part.timelineLabel()}结束时间超出当天，请调整起点或时长"
+                            error = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_daypart_overflow,
+                                resources.getString(part.timelineLabelRes()))
                             return
                         }
                         add(PeriodSchemeTimeEntity(id, size + 1, timelineMinuteText(cursor), timelineMinuteText(end)))
@@ -183,7 +191,7 @@ internal fun PeriodSchemeCreationWizard(
         visible = false
     }
     SleepDownPickerDialog(
-        visible, page.title,
+        visible, stringResource(page.titleRes),
         onDismissRequest = ::back, config = visualConfig,
         onDismissFinished = { created?.let { (session, rules) -> onCreated(session, rules) } ?: onDismiss() },
         scrollableContent = true,
@@ -197,14 +205,14 @@ internal fun PeriodSchemeCreationWizard(
                 backdrop, visualConfig,
                 onCancel = ::back,
                 cancelText = when (shownPage.step) {
-                    1 -> "取消"
-                    2, 3 -> "上一步"
-                    else -> "返回"
+                    1 -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_cancel)
+                    2, 3 -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_previous_step)
+                    else -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_back)
                 },
                 confirmText = when (shownPage.step) {
-                    1, 2 -> "下一步"
-                    3 -> "开始编辑"
-                    else -> "确定"
+                    1, 2 -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_next_step)
+                    3 -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_edit_period)
+                    else -> stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_confirm)
                 },
                 onConfirm = {
                     error = null
@@ -235,7 +243,7 @@ internal fun PeriodSchemeCreationWizard(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 shownPage.step?.let { step ->
                     Text(
-                        text = "第 ${step} 步，共 3 步",
+                        text = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_step_of_three, step),
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -245,13 +253,13 @@ internal fun PeriodSchemeCreationWizard(
                 when (shownPage) {
                     CreationPickerPage.DETAILS -> SettingsGroup(backdrop = null, config = visualConfig, topSpacing = 0.dp) {
                         if (copying && sourceName != null) {
-                            SettingsInfoRow("来源课表", sourceName)
+                            SettingsInfoRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_source_schedule), sourceName)
                             SettingsDivider()
                         }
-                        SettingsTextFieldRow("作息名称", name, { name = it.take(60); error = null })
+                        SettingsTextFieldRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_period_name), name, { name = it.take(60); error = null })
                         if (!copying) {
                             SettingsDivider()
-                            SettingsDatePickerRow("开始日期", formatScheduleDate(startDate), { value ->
+                            SettingsDatePickerRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_start_date), formatScheduleDate(startDate), { value ->
                                 parseScheduleDate(value)?.let { day ->
                                     if (endDate == startDate || endDate < day) endDate = day
                                     startDate = day
@@ -259,7 +267,7 @@ internal fun PeriodSchemeCreationWizard(
                                 }
                             }, backdrop, visualConfig)
                             SettingsDivider()
-                            SettingsDatePickerRow("结束日期", formatScheduleDate(endDate), { value ->
+                            SettingsDatePickerRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_end_date), formatScheduleDate(endDate), { value ->
                                 parseScheduleDate(value)?.let { day -> endDate = day; error = null }
                             }, backdrop, visualConfig)
                         }
@@ -268,31 +276,31 @@ internal fun PeriodSchemeCreationWizard(
                         val split = PeriodDayPart.AFTERNOON in enabledParts
                         val canChange = source.canChangeStructure
                         SettingsGroup(backdrop = null, config = visualConfig, topSpacing = 0.dp) {
-                            SettingsToggleRow("上午 / 下午分段", "", split, backdrop, enabled = canChange) {
+                            SettingsToggleRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_morning_afternoon_split), "", split, backdrop, enabled = canChange) {
                                 changeParts(allocation.withSplitEnabled(it))
                             }
                             if (split) {
                                 SettingsDivider()
-                                SettingsToggleRow("启用中午分段", "", PeriodDayPart.NOON in enabledParts, backdrop, enabled = canChange) {
+                                SettingsToggleRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_enable_noon), "", PeriodDayPart.NOON in enabledParts, backdrop, enabled = canChange) {
                                     val part = PeriodDayPart.NOON
                                     changeParts(allocation.withEnabledParts(if (it) enabledParts + part else enabledParts - part))
                                 }
                                 SettingsDivider()
-                                SettingsToggleRow("启用晚上分段", "", PeriodDayPart.EVENING in enabledParts, backdrop, enabled = canChange) {
+                                SettingsToggleRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_enable_evening), "", PeriodDayPart.EVENING in enabledParts, backdrop, enabled = canChange) {
                                     val part = PeriodDayPart.EVENING
                                     changeParts(allocation.withEnabledParts(if (it) enabledParts + part else enabledParts - part))
                                 }
                             }
                             SettingsDivider()
-                            SettingsPickerValueRow("节数分配", "共 $total 节", enabled = canChange, onClick = {
+                            SettingsPickerValueRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_period_counts), stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_total_periods, total), enabled = canChange, onClick = {
                                 pendingCounts = counts
                                 page = CreationPickerPage.COUNTS
                             })
                         }
                         if (!canChange || !targetConfig.hasSamePeriodTopology(config)) {
                             Text(
-                                if (canChange) "节次和分段应用于本课表的全部作息。"
-                                else "这张课表的原始节次不连续，可在时间轴调整已有节次的时间。",
+                                if (canChange) stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_period_applies_all)
+                                else stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_period_non_contiguous),
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -302,7 +310,7 @@ internal fun PeriodSchemeCreationWizard(
                     CreationPickerPage.TIMING -> {
                         SettingsGroup(backdrop = null, config = visualConfig, topSpacing = 0.dp) {
                             SettingsPickerValueRow(
-                                "时段起点", parts.joinToString(" · ") { timelineMinuteText(starts.getValue(it)) },
+                                stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_part_start), parts.joinToString(" · ") { timelineMinuteText(starts.getValue(it)) },
                                 valueBelowTitle = parts.size > 2,
                                 onClick = {
                                     pendingStarts = starts
@@ -311,12 +319,12 @@ internal fun PeriodSchemeCreationWizard(
                                 },
                             )
                             SettingsDivider()
-                            SettingsPickerValueRow("每节课时长", "$duration 分钟", onClick = {
+                            SettingsPickerValueRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_class_duration), stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, duration), onClick = {
                                 pendingMinutes = duration
                                 page = CreationPickerPage.DURATION
                             })
                             SettingsDivider()
-                            SettingsPickerValueRow("课间时长", "$gap 分钟", onClick = {
+                            SettingsPickerValueRow(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_break_duration), stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, gap), onClick = {
                                 pendingMinutes = gap
                                 page = CreationPickerPage.BREAK
                             })
@@ -324,10 +332,10 @@ internal fun PeriodSchemeCreationWizard(
                     }
                     CreationPickerPage.COUNTS -> PeriodQuickCountContent(parts, pendingCounts) { pendingCounts = it }
                     CreationPickerPage.DURATION -> PeriodQuickSingleWheel(
-                        pendingMinutes, { pendingMinutes = it }, gap.coerceAtLeast(1)..300, { "${it} 分钟" }
+                        pendingMinutes, { pendingMinutes = it }, gap.coerceAtLeast(1)..300, { resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, it) }
                     )
                     CreationPickerPage.BREAK -> PeriodQuickSingleWheel(
-                        pendingMinutes, { pendingMinutes = it }, 0..duration, { "${it} 分钟" }
+                        pendingMinutes, { pendingMinutes = it }, 0..duration, { resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_minutes, it) }
                     )
                 }
                 error?.let {
@@ -341,14 +349,14 @@ internal fun PeriodSchemeCreationWizard(
     if (startsPickerMounted) {
         SleepDownPickerDialog(
             show = startsPickerVisible,
-            title = "时段起点",
+            title = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_period_start_picker),
             onDismissRequest = { startsPickerVisible = false },
             onDismissFinished = { startsPickerMounted = false },
             config = visualConfig,
             contentPadding = CouiPickerFormPadding,
             actions = listOf(
-                LiquidAlertAction("返回", LiquidAlertActionStyle.Cancel) { startsPickerVisible = false },
-                LiquidAlertAction("确定", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_back), LiquidAlertActionStyle.Cancel) { startsPickerVisible = false },
+                LiquidAlertAction(stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_confirm), LiquidAlertActionStyle.Primary) {
                     starts = starts + constrainAutomaticPartStarts(prepared.config, template, pendingStarts)
                     startsPickerVisible = false
                 },

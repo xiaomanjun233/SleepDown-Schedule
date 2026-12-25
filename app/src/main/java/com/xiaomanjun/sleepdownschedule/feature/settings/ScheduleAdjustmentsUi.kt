@@ -11,35 +11,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsTabletDetailPaneScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTabletDetailPaneScaffold
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
 import java.io.IOException
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 
-private val WeekdayLabels = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
-
 internal fun adjustmentDateLabel(date: LocalDate): String =
-    "${date.monthValue}月${date.dayOfMonth}日 ${WeekdayLabels[date.dayOfWeek.value - 1]}"
+    DateTimeFormatter.ofPattern(if (Locale.getDefault().language == "en") "MMM d, EEE" else "M月d日 E", Locale.getDefault()).format(date)
 
 @Composable
 internal fun ScheduleAdjustmentsSettingsRow(
@@ -57,9 +58,9 @@ internal fun ScheduleAdjustmentsSettingsRow(
     }
     val entries = remember(value) { decodeScheduleAdjustments(value) }
     SettingsNavigationRow(
-        title = "调休课表",
-        subtitle = if (entries.isEmpty()) "自定义停课与补课，或获取节假日后确认" else
-            "${entries.count { it.sourceDate == null }} 天停课 · ${entries.count { it.sourceDate != null }} 天补课",
+        title = context.getString(R.string.adjustments_title),
+        subtitle = if (entries.isEmpty()) context.getString(R.string.adjustments_empty_summary) else
+            context.getString(R.string.adjustments_summary, entries.count { it.sourceDate == null }, entries.count { it.sourceDate != null }),
         onClick = {
             if (onOpen != null) onOpen()
             else context.openRegisteredActivity(TransitionRouteId.SettingsToScheduleAdjustments,
@@ -83,6 +84,7 @@ internal fun ScheduleAdjustmentsScreen(
     onSave: suspend (previous: List<ScheduleAdjustment>, updated: List<ScheduleAdjustment>) -> Unit,
     embedded: Boolean = false,
 ) {
+    val context = LocalContext.current
     val latestEntries by rememberUpdatedState(entries)
     val config = state.config
     var year by rememberSaveable {
@@ -117,19 +119,19 @@ internal fun ScheduleAdjustmentsScreen(
     fun inTerm(date: LocalDate): Boolean = !config.autoCurrentWeek || scheduleWeekForDateOrNull(config, date) != null
 
     fun coursePreview(source: String): String {
-        val date = parseScheduleDate(source) ?: return "请选择原课程日期"
-        val week = adjustedTeachingWeekForDate(config, date) ?: return "原课程日期不在学期内"
+        val date = parseScheduleDate(source) ?: return context.getString(R.string.adjustments_select_source)
+        val week = adjustedTeachingWeekForDate(config, date) ?: return context.getString(R.string.adjustments_source_outside_term)
         val courses = coursesForDate(teachingState.copy(config = teachingState.config.copy(currentWeek = week)), date)
-        return "第 $week 周 · ${courses.size} 门课" +
+        return context.getString(R.string.adjustments_week_courses, week, courses.size) +
             courses.takeIf { it.isNotEmpty() }?.joinToString(prefix = "\n", limit = 4) { it.name }.orEmpty()
     }
 
     fun validEntry(target: String, origin: String?, label: String = ""): ScheduleAdjustment {
-        val date = requireNotNull(parseScheduleDate(target)) { "请选择调休日期" }
-        require(inTerm(date)) { "调休日期不在学期内" }
+        val date = requireNotNull(parseScheduleDate(target)) { context.getString(R.string.adjustments_select_date) }
+        require(inTerm(date)) { context.getString(R.string.adjustments_outside_term) }
         if (origin != null) {
-            val source = requireNotNull(parseScheduleDate(origin)) { "请选择原课程日期" }
-            require(adjustedTeachingWeekForDate(config, source) != null) { "原课程日期不在学期内" }
+            val source = requireNotNull(parseScheduleDate(origin)) { context.getString(R.string.adjustments_select_source) }
+            require(adjustedTeachingWeekForDate(config, source) != null) { context.getString(R.string.adjustments_source_outside_term) }
         }
         return scheduleAdjustmentFromInput(target, origin, label)
     }
@@ -162,7 +164,7 @@ internal fun ScheduleAdjustmentsScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                draftError = adjustmentFailureMessage(failure)
+                draftError = adjustmentFailureMessage(context, failure)
             }
         }
     }
@@ -211,7 +213,7 @@ internal fun ScheduleAdjustmentsScreen(
                     else plan.copy(restDates = rests, makeups = makeups)
                 }
                 if (plans.isEmpty()) {
-                    error = "$year 年没有学期内的节假日"
+                    error = context.getString(R.string.adjustments_no_holidays, year)
                     return@launch
                 }
                 val current = latestEntries
@@ -235,9 +237,9 @@ internal fun ScheduleAdjustmentsScreen(
                 throw cancelled
             } catch (failure: Exception) {
                 error = when (failure) {
-                    is IOException -> "连接节假日服务失败，请检查网络后重试"
-                    is SerializationException -> "节假日数据格式异常，请稍后重试"
-                    else -> failure.message ?: "获取失败，请稍后重试"
+                    is IOException -> context.getString(R.string.adjustments_holiday_service_failed)
+                    is SerializationException -> context.getString(R.string.adjustments_holiday_data_failed)
+                    else -> failure.message ?: context.getString(R.string.adjustments_fetch_failed)
                 }
             } finally {
                 loading = false
@@ -273,7 +275,7 @@ internal fun ScheduleAdjustmentsScreen(
                         }
                     }
                 }
-                require(imported.isNotEmpty()) { "请至少选择一个日期" }
+                require(imported.isNotEmpty()) { context.getString(R.string.adjustments_choose_one) }
                 val previous = latestEntries
                 val dates = imported.mapTo(hashSetOf()) { it.date }
                 val updated = (previous.filterNot { it.date in dates } + imported).sortedBy { it.date }
@@ -285,7 +287,7 @@ internal fun ScheduleAdjustmentsScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                error = adjustmentFailureMessage(failure)
+                error = adjustmentFailureMessage(context, failure)
             }
         }
     }
@@ -300,11 +302,11 @@ internal fun ScheduleAdjustmentsScreen(
         ) {
             item("adjustment-actions") {
                 SettingsGroup(backdrop, config) {
-                    SettingsNavigationRow("新增调休日", enabled = !saving) { beginEdit(null) }
+                    SettingsNavigationRow(context.getString(R.string.adjustments_add), enabled = !saving) { beginEdit(null) }
                     SettingsDivider()
                     SettingsNavigationRow(
-                        title = if (loading) "正在获取…" else "获取节假日与调休",
-                        subtitle = "选择年份，预览停课与补课安排",
+                        title = if (loading) context.getString(R.string.adjustments_fetching) else context.getString(R.string.adjustments_fetch),
+                        subtitle = context.getString(R.string.adjustments_fetch_summary),
                         enabled = !loading && !saving,
                         onClick = {
                             queuedFetchYear = null
@@ -330,7 +332,7 @@ internal fun ScheduleAdjustmentsScreen(
                 onRowDisposed = ::finishRemoval,
                 onDeleteFailed = {
                     departing = null
-                    error = adjustmentFailureMessage(it)
+                    error = adjustmentFailureMessage(context, it)
                 },
             )
         }
@@ -364,7 +366,7 @@ internal fun ScheduleAdjustmentsScreen(
         }
 
         if (yearDialogMounted) HolidayYearDialog(
-            show = yearDialogVisible, initialYear = year, backdrop = backdrop, config = config,
+            show = yearDialogVisible, initialYear = year, config = config,
             onDismiss = { yearDialogVisible = false },
             onDismissFinished = {
                 yearDialogMounted = false
@@ -378,17 +380,17 @@ internal fun ScheduleAdjustmentsScreen(
             },
         )
         if (duplicateNotice) LiquidAlertDialog(
-            title = "调休安排已是最新",
-            message = "已有安排与本次获取的安排一致。",
-            actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) { duplicateNotice = false }), config = config, onDismissRequest = { duplicateNotice = false },
+            title = context.getString(R.string.adjustments_latest_title),
+            message = context.getString(R.string.adjustments_latest_message),
+            actions = listOf(LiquidAlertAction(context.getString(R.string.action_ok), LiquidAlertActionStyle.Primary) { duplicateNotice = false }), config = config, onDismissRequest = { duplicateNotice = false },
         )
         deleteConfirmation?.let { confirmation ->
             LiquidAlertDialog(
-                title = "删除这条调休安排？",
-                message = "${adjustmentDateLabel(LocalDate.parse(confirmation.entry.date))}的调休将从当前课表移除。",
+                title = context.getString(R.string.adjustments_delete_title),
+                message = context.getString(R.string.adjustments_delete_message, adjustmentDateLabel(LocalDate.parse(confirmation.entry.date))),
                 actions = listOf(
-                    LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { confirmation.answer.complete(false) },
-                    LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive) { confirmation.answer.complete(true) },
+                    LiquidAlertAction(context.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel) { confirmation.answer.complete(false) },
+                    LiquidAlertAction(context.getString(R.string.settings_detail_delete), LiquidAlertActionStyle.Destructive) { confirmation.answer.complete(true) },
                 ), config = config, onDismissRequest = { confirmation.answer.complete(false) },
             )
         }
@@ -410,14 +412,14 @@ internal fun ScheduleAdjustmentsScreen(
     }
     if (embedded) {
         CouiSettingsTabletDetailPaneScaffold(
-            title = "调休课表", config = config, showBackButton = true, onBack = ::requestBack, content = content
+            title = context.getString(R.string.adjustments_title), config = config, showBackButton = true, onBack = ::requestBack, content = content
         )
     } else {
-        DetailActivityScaffold(title = "调休课表", config = config, onBack = ::requestBack, content = content)
+        DetailActivityScaffold(title = context.getString(R.string.adjustments_title), config = config, onBack = ::requestBack, content = content)
     }
 }
 
-private fun adjustmentFailureMessage(failure: Exception): String =
+private fun adjustmentFailureMessage(context: android.content.Context, failure: Exception): String =
     if (failure is IllegalArgumentException || failure is IllegalStateException)
-        failure.message ?: "无法保存调休安排，请重试"
-    else "无法保存调休安排，请重试"
+        failure.message ?: context.getString(R.string.adjustments_save_failed)
+    else context.getString(R.string.adjustments_save_failed)

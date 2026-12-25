@@ -1,12 +1,14 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.sun.net.httpserver.HttpServer
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.*
 import java.net.InetSocketAddress
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
 
 /** Exercise real request/response continuation without a live model or user credentials. */
 class AgentTaskLoopTest {

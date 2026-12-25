@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,18 +39,18 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
 import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
 import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
@@ -58,10 +59,16 @@ import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.rememberAppUpdateSession
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.couiTransparentButtonMaterial
+import com.xiaomanjun.sleepdownschedule.glow.couiTransparentButtonMaterial
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsBasicComponent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsForwardIndicator
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 
 /** 关于页保留版本入口，更新和历史日志交给独立的全屏页面。 */
 @Composable
@@ -69,6 +76,7 @@ internal fun ColorOsAboutSettingsScreen(
     state: AppState, backdrop: Backdrop?, onDonate: () -> Unit, onPrivacyPolicy: () -> Unit,
     onSoftwareUpdate: () -> Unit,
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
@@ -85,10 +93,10 @@ internal fun ColorOsAboutSettingsScreen(
     val updateAvailable = updates.dialog is AppUpdateDialog.Available ||
         (updates.dialog !is AppUpdateDialog.UpToDate && available)
     val updateLabel = when {
-        updates.dialog is AppUpdateDialog.UpToDate -> "已是最新版本"
-        updateAvailable -> "发现新版本"
-        updates.dialog == AppUpdateDialog.Checking -> "正在检查更新…"
-        else -> "检查更新"
+        updates.dialog is AppUpdateDialog.UpToDate -> stringResource(R.string.about_latest_version)
+        updateAvailable -> stringResource(R.string.about_new_version)
+        updates.dialog == AppUpdateDialog.Checking -> stringResource(R.string.about_checking_update)
+        else -> stringResource(R.string.about_check_update)
     }
     val browser = remember(context) { context.resolveSleepDownCustomTabsPackage() }
     fun open(url: String) = context.openSleepDownCustomTab(url, providerPackage = browser,
@@ -106,43 +114,43 @@ internal fun ColorOsAboutSettingsScreen(
         }
         item(key = "about-github") {
             SettingsGroup(backdrop, state.config) {
-                AboutGitHubRow("关于开发者", "xiaomanjun233", githubIcon) { open(SleepDownDeveloperUrl) }
+                AboutGitHubRow(stringResource(R.string.about_developer), "xiaomanjun233", githubIcon) { open(SleepDownDeveloperUrl) }
                 SettingsDivider()
-                AboutGitHubRow("项目仓库", "SleepDown-Schedule", githubIcon) { open(SleepDownSourceUrl) }
+                AboutGitHubRow(stringResource(R.string.about_repository), "SleepDown-Schedule", githubIcon) { open(SleepDownSourceUrl) }
             }
         }
         item(key = "about-links") {
             SettingsGroup(backdrop, state.config) {
-                SettingsNavigationRow("官方网站", onClick = { open(SleepDownWebsiteUrl) })
+                SettingsNavigationRow(stringResource(R.string.about_website), onClick = { open(SleepDownWebsiteUrl) })
                 SettingsDivider()
-                SettingsNavigationRow("隐私政策", onClick = onPrivacyPolicy)
+                SettingsNavigationRow(stringResource(R.string.about_privacy), onClick = onPrivacyPolicy)
                 SettingsDivider()
-                SettingsNavigationRow("使用许可", onClick = { open("$SleepDownSourceUrl/blob/main/LICENSE.md") })
+                SettingsNavigationRow(stringResource(R.string.about_license), onClick = { open("$SleepDownSourceUrl/blob/main/LICENSE.md") })
                 SettingsDivider()
-                SettingsNavigationRow("支持开发者", onClick = onDonate)
+                SettingsNavigationRow(stringResource(R.string.about_support_developer), onClick = onDonate)
             }
         }
         item(key = "about-open-source") {
-            GlassPreferenceSection("项目致谢") {
+            GlassPreferenceSection(stringResource(R.string.about_acknowledgements)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsGroup(backdrop, state.config) {
-                        SettingsNavigationRow("AndroidLiquidGlass", "Kyant0 · 液态玻璃",
+                        SettingsNavigationRow("AndroidLiquidGlass", stringResource(R.string.about_ack_liquid_glass_summary),
                             leadingIcon = githubIcon, leadingIconTint = Color(0xFF0A84FF), minHeight = 52.dp,
                             onClick = { open(AndroidLiquidGlassUrl) })
                         SettingsDivider(startIndent = 56.dp)
-                        SettingsNavigationRow("MIUIX", "compose-miuix-ui · 界面组件",
+                        SettingsNavigationRow("MIUIX", stringResource(R.string.about_ack_miuix_summary),
                             leadingIcon = githubIcon, leadingIconTint = Color(0xFFFF9500), minHeight = 52.dp,
                             onClick = { open(MiuixUrl) })
                         SettingsDivider(startIndent = 56.dp)
-                        SettingsNavigationRow(VisualEffectMode.ColorOsGlow.label, "COUI-Kit · ItosEO · MPL 2.0",
+                        SettingsNavigationRow(strings.getString(VisualEffectMode.Glow.labelRes), "COUI-Kit · ItosEO · MPL 2.0",
                             leadingIcon = githubIcon, leadingIconTint = Color(0xFF5856D6), minHeight = 52.dp,
                             onClick = { open(CouiKitUrl) })
                         SettingsDivider(startIndent = 56.dp)
-                        SettingsNavigationRow("shiguang_warehouse", "XingHeYuZhuan · 教务适配",
+                        SettingsNavigationRow("shiguang_warehouse", stringResource(R.string.about_ack_shiguang_summary),
                             leadingIcon = githubIcon, leadingIconTint = Color(0xFF34C759), minHeight = 52.dp,
                             onClick = { open(ShiguangWarehouseUrl) })
                         SettingsDivider(startIndent = 56.dp)
-                        SettingsNavigationRow("AI 教务适配仓库", "edu-ai-dock · 与 Nexio 课程表共用",
+                        SettingsNavigationRow(stringResource(R.string.about_ack_ai_edu_title), stringResource(R.string.about_ack_ai_edu_summary),
                             leadingIcon = githubIcon, leadingIconTint = colors.accentOnSurface, minHeight = 52.dp,
                             onClick = { open(AiEduWarehouseUrl) })
                     }
@@ -155,13 +163,13 @@ internal fun ColorOsAboutSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "把课程，安排得刚刚好 ·",
+                            text = stringResource(R.string.about_tagline),
                             style = footerStyle,
                             color = colors.onSurfaceVariant,
                             maxLines = 1,
                         )
                         Text(
-                            text = "撤回同意隐私政策",
+                            text = stringResource(R.string.about_withdraw_consent),
                             modifier = Modifier
                                 .clip(CouiCapsuleShape)
                                 .clickable(onClick = { showWithdrawConsentDialog = true })
@@ -177,13 +185,13 @@ internal fun ColorOsAboutSettingsScreen(
     }
     if (showWithdrawConsentDialog) {
         LiquidAlertDialog(
-            title = "撤回隐私政策同意？",
-            message = "撤回后将保留你的全部课表与设置数据，并重新进入引导协议页；若不同意隐私政策，将无法继续使用应用。",
+            title = stringResource(R.string.about_withdraw_title),
+            message = stringResource(R.string.about_withdraw_message),
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) {
+                LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel) {
                     showWithdrawConsentDialog = false
                 },
-                LiquidAlertAction("撤回并重看", LiquidAlertActionStyle.Destructive) {
+                LiquidAlertAction(stringResource(R.string.about_withdraw_action), LiquidAlertActionStyle.Destructive) {
                     showWithdrawConsentDialog = false
                     OnboardingConsentStore.withdrawConsentAndRestartOnboarding(context)
                 },
@@ -194,7 +202,7 @@ internal fun ColorOsAboutSettingsScreen(
     }
 }
 
-internal const val SleepDownFullName = "SleepDown课程表"
+internal const val SleepDownFullName = "SleepDown Schedule"
 internal const val SleepDownDeveloperUrl = "https://github.com/xiaomanjun233"
 
 @Composable
@@ -235,7 +243,7 @@ private fun AboutVersionHeader(
                 scaleY = scaleX
             }
             .clip(cardShape).background(CouiTheme.colorScheme.container)
-            .clickable(interactionSource = null, indication = null, onClickLabel = "软件更新", onClick = onCheck),
+            .clickable(interactionSource = null, indication = null, onClickLabel = stringResource(R.string.about_update_click), onClick = onCheck),
     ) {
         VersionCardArtwork(Modifier.matchParentSize().then(artworkProducer))
         Column(
@@ -249,7 +257,7 @@ private fun AboutVersionHeader(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
-                Text(SleepDownFullName, color = foreground, textAlign = TextAlign.Center,
+                Text(stringResource(R.string.app_product_name), color = foreground, textAlign = TextAlign.Center,
                     style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 26.sp, lineHeight = 32.sp))
                 Text(version, color = foreground.copy(alpha = .85f), textAlign = TextAlign.Center,
                     style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(

@@ -6,6 +6,7 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.*
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentRunStatusIcon
 
 class AiEduImportProgressSessionTest {
     @Test
@@ -22,18 +23,54 @@ class AiEduImportProgressSessionTest {
     }
 
     @Test
+    fun queuedContinuationCannotReopenARecalledOrReplacedTurn() {
+        val session = AiEduImportProgressSession
+        val completed = AiEduImportProgress(taskId = "original", finished = true, checkpointGeneration = 3L)
+        try {
+            session.update(completed)
+            var accepted = 0
+            session.withCompletedTurn(completed) { accepted++ }
+            session.update(completed.copy(checkpointGeneration = 4L))
+            session.withCompletedTurn(completed) { accepted++ }
+            session.update(completed.copy(taskId = "next"))
+            session.withCompletedTurn(completed) { accepted++ }
+            assertEquals(1, accepted)
+            assertEquals("next", session.progress.value?.taskId)
+        } finally {
+            session.update(null)
+        }
+    }
+
+    @Test
+    fun closedOrReplacedTasksRejectInputBeforeItReachesTheInbox() {
+        val session = AiEduImportProgressSession
+        var accepted = 0
+        fun send() = session.acceptActiveInput("initial") { accepted++; true }
+        try {
+            session.beginTask(AiEduImportProgress(taskId = "initial"))
+            assertEquals(true, send())
+            session.updateActiveTask("initial") { it.copy(finished = true) }
+            assertEquals(false, send())
+            session.beginTask(AiEduImportProgress(taskId = "replacement"))
+            assertEquals(false, send())
+            assertEquals(1, accepted)
+        } finally {
+            session.update(null)
+        }
+    }
+
+    @Test
     fun choosingAnActionConsumesEveryCallback() {
         var confirmCount = 0
         var cancelCount = 0
-        AiEduImportProgressSession.clearActions()
-        AiEduImportProgressSession.setActions(
+        val id = AiEduImportProgressSession.beginConfirmation(AiEduImportProgress(),
             onConfirm = { confirmCount++ },
             onCancel = { cancelCount++ }
         )
 
-        AiEduImportProgressSession.confirm()
-        AiEduImportProgressSession.confirm()
-        AiEduImportProgressSession.cancel()
+        AiEduImportProgressSession.confirmWithPrompt(id)
+        AiEduImportProgressSession.confirmWithPrompt(id)
+        AiEduImportProgressSession.cancel(id)
 
         assertEquals(1, confirmCount)
         assertEquals(0, cancelCount)
@@ -42,8 +79,7 @@ class AiEduImportProgressSessionTest {
     @Test
     fun terminalProgressReleasesCapturedActions() {
         var invoked = 0
-        AiEduImportProgressSession.clearActions()
-        AiEduImportProgressSession.setActions(onConfirm = { invoked++ })
+        val id = AiEduImportProgressSession.beginConfirmation(AiEduImportProgress(), onConfirm = { invoked++ })
 
         AiEduImportProgressSession.update(
             AiEduImportProgress(
@@ -51,7 +87,7 @@ class AiEduImportProgressSessionTest {
                 finished = true
             )
         )
-        AiEduImportProgressSession.confirm()
+        AiEduImportProgressSession.confirmWithPrompt(id)
 
         assertEquals(0, invoked)
     }

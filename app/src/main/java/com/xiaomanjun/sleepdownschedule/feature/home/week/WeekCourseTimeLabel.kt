@@ -16,7 +16,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeReadableText
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
 
 @Composable
 internal fun weekCourseTimeLabelStyle(fontSize: TextUnit = 8.sp, lineHeight: TextUnit = 9.sp): TextStyle =

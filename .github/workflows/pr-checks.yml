@@ -41,16 +41,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: compose-miuix-ui/miuix
-          ref: c36fab72391801d1e3ea5a00f966bf16bac28d4c
-          path: .ci/miuix
-          persist-credentials: false
-      - name: Apply public Miuix patches
-        shell: bash
-        run: |
-          git -C .ci/miuix apply "$GITHUB_WORKSPACE/patches/miuix-0.9.3-sleepdown.patch"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -62,23 +52,30 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-37.0'
       - name: Compile without release signing
-        run: bash ./gradlew compileGithubReleaseKotlin -Psleepdown.miuixSourcePath="$GITHUB_WORKSPACE/.ci/miuix" -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
-      - name: Verify shared schemes, backups and reminder scheduling
+        run: bash ./gradlew compileGithubReleaseKotlin -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
+      - name: Compile instrumentation tests and run focused unit tests
         run: >-
-          bash ./gradlew testGithubDebugUnitTest
+          bash ./gradlew :agent-runtime:test :schedule-domain:test :app:compileGithubDebugAndroidTestKotlin testGithubDebugUnitTest
           --tests 'com.xiaomanjun.sleepdownschedule.core.web.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.core.identity.AppIdentityTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.HomeResumeEffectTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.home.*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.course.management.RetainedCoursePaneTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsExitStateTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.TabletSettingsNavigationTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdaterTest'
           --tests 'com.xiaomanjun.sleepdownschedule.CourseCardColorAssignmentTest'
           --tests 'com.xiaomanjun.sleepdownschedule.core.performance.WallpaperCachePolicyTest'
           --tests 'com.xiaomanjun.sleepdownschedule.core.performance.AnimationFrameSummaryAggregatorTest'
           --tests 'com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialProviderTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.agent.AgentExecutionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.platform.coloros.VisualEffectModeTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.platform.coloros.ColorOsDockCompositionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.platform.coloros.ColorOsMaterialCornersTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanSequenceTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.model.VisualEffectModeTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.app.ui.VisualMaterialsTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsCapabilityTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferencesTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.glow.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomeAdaptiveMetricsTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomeScheduleVisualTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.home.HomeImportHandoffStateTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.home.PersonalizationLiveStateTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.HomeTextContrastTest'
@@ -98,32 +95,60 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodAlignmentTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTimesTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.course.CourseConflictResolutionTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRegressionTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.widget.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredMorphGeometryTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemesTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustmentsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationAdjustmentSchedulingTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationSchedulingTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayloadCodecTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.CourseSessionReminderTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.CourseQuietControllerTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.SundayWeekStartTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapperTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ImportDraftCompatibilityTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.reminder.*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.ArchitectureReviewRegressionTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.RuntimeOverheadRegressionTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.SettingsSaveCoordinatorsTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSessionMachineTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.model.ScheduleStateSlicesTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CourseQuietHoursTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemeLibraryTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTopologyMappingTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineEditingTest'
           --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineChangesTest'
           --tests 'com.xiaomanjun.sleepdownschedule.DatabaseMigrationCoverageTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.ImportAndOccurrenceRepositoryTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.CoursePeriodAlignmentRepositoryTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.AutoRefreshReviewRepositoryTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshReviewTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.web.*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshLoginRoutesTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.schedule.CourseTimeResolverTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.domain.course.CourseFragmentMergeTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentImageAndRecallTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantPullTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPagerTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.DayCourseStatusTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.day.DaySecondaryPreviewTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.DayCourseGroupingTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.week.WeekDragPagingTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.WeekEditMotionTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomationTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.home.LiveDockImportSourceViewTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.ai.*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupDocumentExportTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.settings.PeriodSchemeEditorSaveTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleImportCustomCourseTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.WakeUpImportSessionTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangImportSessionCustomTimeTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeLifecycleTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodecTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportDocumentTextTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportTimeNormalizationTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJsonTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportCheckpoint*'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryImagesTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportStreamActivityTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportActivityReportsTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportNotificationIsolationTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportRunsTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportWorkflowTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiLiveReasoningTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportConversationTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSessionTest'
@@ -132,13 +157,15 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiMaterialLoopTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiManagedProtocolRegressionTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentImport*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.draftrevision.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolProtocolTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskLoopTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.ChatGpt*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.core.ai.*Test'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentDecisionLoopTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentPlanSafetyTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.conversation.AgentRunTraceTest'
+          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiImportConversationPreviewUiTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.ChatGptLocalToolsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderModelCatalogTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresetsTest'
-          --tests 'com.xiaomanjun.sleepdownschedule.feature.importing.chatgpt.*Test'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolsTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.agent.AgentSettingPlanExecutorTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleActionsTest'
@@ -155,11 +182,10 @@ jobs:
           --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavClientTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.BackupSettingsCompletenessTest'
           --tests 'com.xiaomanjun.sleepdownschedule.feature.backup.SharedPeriodSchemeBackupTest'
-          -Psleepdown.miuixSourcePath="$GITHUB_WORKSPACE/.ci/miuix"
           -Psleepdown.useMavenMirrors=false
           --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
       - name: Package unsigned debug build
-        run: bash ./gradlew assembleGithubDebug -Psleepdown.miuixSourcePath="$GITHUB_WORKSPACE/.ci/miuix" -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2
+        run: bash ./gradlew assembleGithubDebug -Psleepdown.useMavenMirrors=false --console=plain --no-daemon --no-parallel --max-workers=2
 
   result:
     name: PR checks

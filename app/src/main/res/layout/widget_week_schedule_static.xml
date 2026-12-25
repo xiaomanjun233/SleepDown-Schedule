@@ -105,7 +105,7 @@
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="周一"
+                        android:text="@string/calendar_mon"
                         android:textColor="#FF111111"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />
@@ -138,7 +138,7 @@
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="周二"
+                        android:text="@string/calendar_tue"
                         android:textColor="#FF111111"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />
@@ -171,7 +171,7 @@
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="周三"
+                        android:text="@string/calendar_wed"
                         android:textColor="#FF111111"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />
@@ -204,7 +204,7 @@
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="周四"
+                        android:text="@string/calendar_thu"
                         android:textColor="#FF111111"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />
@@ -237,7 +237,7 @@
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="周五"
+                        android:text="@string/calendar_fri"
                         android:textColor="#FF111111"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />
@@ -270,7 +270,7 @@
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="周六"
+                        android:text="@string/calendar_sat"
                         android:textColor="#FF111111"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />
@@ -303,7 +303,7 @@
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="周日"
+                        android:text="@string/calendar_sun"
                         android:textColor="#FF111111"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />

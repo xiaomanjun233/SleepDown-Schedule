@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduOrigin
 import android.content.Context
 import android.util.AtomicFile
 import kotlinx.serialization.json.*
 import java.io.File
-import java.net.URI
 import java.util.UUID
 
 private const val LocalGeneration = "self-use-v1"
@@ -12,16 +12,6 @@ internal fun EduAdapter.isSelfUseAdapter() = warehouseGeneration == LocalGenerat
 
 internal fun localEduSchoolId(adapterId: String): String =
     "LOCAL_${adapterId.replace("-", "_").uppercase(java.util.Locale.ROOT)}"
-
-/** Exact origins only: sharing a vendor, parent domain or CAS login never proves a school match. */
-internal fun eduOrigin(value: String): String? = runCatching {
-    val uri = URI(value.trim())
-    val scheme = uri.scheme?.lowercase() ?: return null
-    if (scheme !in setOf("http", "https") || uri.userInfo != null) return null
-    val host = uri.host?.lowercase()?.trimEnd('.') ?: return null
-    val port = uri.port.takeIf { it >= 0 } ?: if (scheme == "https") 443 else 80
-    "$scheme://$host:$port"
-}.getOrNull()
 
 internal fun matchingLocalEduAdapters(url: String, adapters: List<EduAdapter>): List<EduAdapter> {
     val origin = eduOrigin(url) ?: return emptyList()

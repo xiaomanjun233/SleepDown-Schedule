@@ -24,34 +24,6 @@ pluginManagement {
     }
 }
 
-val useLocalMiuixBuild = providers.gradleProperty("sleepdown.useLocalMiuix")
-    .map(String::toBoolean)
-    .getOrElse(true)
-val localMiuixBuild = if (useLocalMiuixBuild) {
-    providers.gradleProperty("sleepdown.miuixSourcePath").orNull
-        ?.let(::file)
-        ?.takeIf { it.isDirectory }
-        ?: file("../miuix-reference").takeIf { it.isDirectory }
-} else {
-    null
-}
-
-if (useLocalMiuixBuild && localMiuixBuild == null) {
-    throw GradleException(
-        "SleepDown requires the patched Miuix 0.9.3 source build. " +
-            "Follow the Miuix setup commands in README.md or set sleepdown.miuixSourcePath."
-    )
-}
-
-if (localMiuixBuild != null) {
-    includeBuild(localMiuixBuild) {
-        dependencySubstitution {
-            substitute(module("top.yukonga.miuix.kmp:miuix-ui-android")).using(project(":miuix-ui"))
-            substitute(module("top.yukonga.miuix.kmp:miuix-preference-android")).using(project(":miuix-preference"))
-        }
-    }
-}
-
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -83,10 +55,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "CourseSchedule"
 include(":app")
+include(":agent-runtime")
+include(":schedule-domain")
 include(":sleepdown-coui")
 project(":sleepdown-coui").projectDir = file("third_party/coui-kit")
 include(":benchmark")
 include(":coloros-wakeup-proxy")
-include(":kyant-backdrop")
-project(":kyant-backdrop").projectDir = file("third-party/kyant-backdrop")
+include(":sleepdown-backdrop")
 

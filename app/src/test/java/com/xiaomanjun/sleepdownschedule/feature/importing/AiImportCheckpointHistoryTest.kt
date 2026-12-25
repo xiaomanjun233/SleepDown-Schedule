@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 import android.app.Application
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.history.historyConversationProgress
@@ -27,11 +30,41 @@ class AiImportCheckpointHistoryTest {
         session.beginTask(AiEduImportProgress(taskId = "persisted-task"))
     }
 
+    @Test fun identicalDraftsFromSeparateTasksKeepIndependentHistoryAndRevisions() {
+        val original = draft("同一门课")
+        val first = AiEduImportProgress(taskId = "first", finished = true)
+        val second = AiEduImportProgress(taskId = "second", finished = true)
+        AiImportHistoryStore.record(context, original, first)
+        AiImportHistoryStore.record(context, original, second)
+        assertEquals(setOf("first", "second"), AiImportHistoryStore.load(context).map { it.context?.taskId }.toSet())
+        AiImportHistoryStore.updateMatching(context, original, draft("修改后"), second.copy(taskId = "third"))
+        val entries = AiImportHistoryStore.load(context)
+        assertEquals(3, entries.size)
+        for (entry in entries.filter { it.context?.taskId != "third" }) {
+            assertEquals("同一门课", AiImportHistoryStore.restore(entry, defaultConfig()).getOrThrow().courses.single().name)
+        }
+    }
+
     @After fun cleanup() {
         session.update(null)
         AiImportHistoryStore.clear(context)
     }
 
+    @Test fun toolPhasesSurviveHistoryWithoutInterpretingTheNewLabel() {
+        val reports = listOf(
+            AiImportReport("自定义 · 未完成", AiImportReportKind.EXECUTION, AgentItemPhase.DONE),
+            AiImportReport("读取材料", AiImportReportKind.EXECUTION, AgentItemPhase.FAILED),
+            AiImportReport("查找 · 已复用", AiImportReportKind.EXECUTION)
+        )
+        AiImportHistoryStore.record(context, draft("测试"), session.progress.value!!.copy(activityReports = reports))
+        val restored = AiImportHistoryStore.load(context).single().context!!.activityReports
+        assertEquals(reports, restored)
+        val rows = restored.map { aiImportStepStatus(it.text, it.phase) }
+        assertEquals("自定义 · 未完成", rows.first().text)
+        assertEquals(listOf(AgentItemPhase.DONE, AgentItemPhase.FAILED, AgentItemPhase.RETRIEVED), rows.map { it.phase })
+    }
+
+    @Config(sdk = [28, 35])
     @Test fun successiveMilestonesUpdateOneHistoryRowAndReopenAllValidatedVersions() {
         val firstDraft = draft("第一阶段")
         val first = session.publishCheckpoint("persisted-task", firstDraft).getOrThrow()
@@ -40,6 +73,8 @@ class AiImportCheckpointHistoryTest {
         val secondDraft = draft("第二阶段")
         session.publishCheckpoint("persisted-task", secondDraft).getOrThrow()
         AiImportHistoryStore.updateMatching(context, firstDraft, secondDraft, session.progress.value!!)
+        val revised = AiImportHistoryStore.load(context).single()
+        assertEquals("第二阶段", AiImportHistoryStore.restore(revised, defaultConfig()).getOrThrow().courses.single().name)
         session.selectCheckpoint("persisted-task", first.id).getOrThrow()
         AiImportHistoryStore.updateMatching(context, secondDraft, firstDraft, session.progress.value!!)
         val restored = AiImportHistoryStore.load(context).single()

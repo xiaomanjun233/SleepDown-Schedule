@@ -6,32 +6,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-
-/** Menu data and body rendering only. The caller keeps positioning, transitions and navigation. */
-internal data class NativeMenuItem(
-    val title: String,
-    val iconRes: Int? = null,
-    val description: String? = null,
-    val enabled: Boolean = true,
-    val selected: Boolean = false,
-    val checkable: Boolean = false,
-    val foreground: Int? = null,
-    val iconTint: Int? = null,
-    val children: List<NativeMenuItem> = emptyList(),
-    val onClick: () -> Unit = {}
-)
-
-internal data class NativeMenuRowRequest(
-    val item: NativeMenuItem,
-    val dark: Boolean,
-    val modifier: Modifier,
-    val pressed: Boolean = false,
-    val first: Boolean = false,
-    val last: Boolean = false,
-    val contentVisible: Boolean = true,
-    val indicatorRotation: () -> Float = { 0f }
-)
 
 internal data class NativeMenuSurfaceRequest(
     val surface: NativeMaterialSurfaceRequest,
@@ -59,18 +33,5 @@ internal class NativeMenuTouchSource {
     fun dispatch(event: MotionEvent) { onTouch?.invoke(event) }
 }
 
-internal val LocalNativeMenuRowRenderer =
-    compositionLocalOf<(@Composable (NativeMenuRowRequest) -> Boolean)?> { null }
-
-internal data class NativeMenuListRequest(
-    val items: List<NativeMenuItem>, val dark: Boolean, val modifier: Modifier,
-    val enabled: Boolean,
-    val rowHeight: androidx.compose.ui.unit.Dp,
-    val rowGap: androidx.compose.ui.unit.Dp,
-    val externalHighlightedIndex: Int = -1,
-    val rowContent: @Composable (Int) -> Unit
-)
-internal val LocalNativeMenuListRenderer =
-    compositionLocalOf<(@Composable (NativeMenuListRequest) -> Boolean)?> { null }
 internal val LocalNativeMenuSurfaceRenderer =
     compositionLocalOf<(@Composable (NativeMenuSurfaceRequest, @Composable () -> Unit) -> Boolean)?> { null }

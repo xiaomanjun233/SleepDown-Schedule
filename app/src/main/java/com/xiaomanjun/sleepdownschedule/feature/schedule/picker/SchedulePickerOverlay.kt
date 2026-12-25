@@ -1,11 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.picker
 
-import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
-
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-
-import android.graphics.Bitmap
-import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -18,14 +14,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -38,11 +32,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,10 +43,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,28 +53,21 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -94,567 +75,89 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsPickerValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTextFieldRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsValueRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleShareType
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
-import java.time.LocalDate
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.QuickSheetLiquidAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.max
-import kotlinx.coroutines.flow.distinctUntilChanged
-
-/** One state machine owns every gesture lock and transition in the picker chain. */
-sealed interface CustomizeUiState {
-    data object Home : CustomizeUiState
-    data object ShowingEntryButton : CustomizeUiState
-    data object CapturingSnapshots : CustomizeUiState
-    data object EnteringPicker : CustomizeUiState
-    data object Picker : CustomizeUiState
-    data object SwitchingCombination : CustomizeUiState
-    data object CreatingCombination : CustomizeUiState
-    data object DeletingCombination : CustomizeUiState
-    data object EnteringEditor : CustomizeUiState
-    data object Editor : CustomizeUiState
-    data object ExitingEditor : CustomizeUiState
-    data object Applying : CustomizeUiState
-    data object ExitingPicker : CustomizeUiState
-}
-
-enum class ScheduleShareType { SHORT_CODE, JSON, ICS }
-
-data class QuickScheduleDraft(
-    val scheduleId: Int,
-    val totalWeeks: Int,
-    val currentWeek: Int,
-    val autoCurrentWeek: Boolean,
-    val hideEmptyWeekends: Boolean,
-    val termStartDate: String,
-    val showNonCurrentWeekCourses: Boolean = false,
-    val weekStartsOnSunday: Boolean = false
-)
-
-/** Rebase only fields still equal to the saved baseline, preserving edits in the open sheet. */
-internal fun rebaseQuickScheduleDraft(local: QuickScheduleDraft, before: QuickScheduleDraft, saved: QuickScheduleDraft): QuickScheduleDraft {
-    require(local.scheduleId == before.scheduleId && local.scheduleId == saved.scheduleId)
-    return local.copy(
-        totalWeeks = if (local.totalWeeks == before.totalWeeks) saved.totalWeeks else local.totalWeeks,
-        currentWeek = if (local.currentWeek == before.currentWeek) saved.currentWeek else local.currentWeek,
-        autoCurrentWeek = if (local.autoCurrentWeek == before.autoCurrentWeek) saved.autoCurrentWeek else local.autoCurrentWeek,
-        hideEmptyWeekends = if (local.hideEmptyWeekends == before.hideEmptyWeekends) saved.hideEmptyWeekends else local.hideEmptyWeekends,
-        termStartDate = if (local.termStartDate == before.termStartDate) saved.termStartDate else local.termStartDate,
-        showNonCurrentWeekCourses = if (local.showNonCurrentWeekCourses == before.showNonCurrentWeekCourses) saved.showNonCurrentWeekCourses else local.showNonCurrentWeekCourses,
-        weekStartsOnSunday = if (local.weekStartsOnSunday == before.weekStartsOnSunday) saved.weekStartsOnSunday else local.weekStartsOnSunday
-    )
-}
-
-private fun daysInMonth(year: Int, month: Int): Int =
-    LocalDate.of(year, month, 1).lengthOfMonth()
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 @Stable
-class SchedulePickerState {
-    var phase by mutableStateOf<CustomizeUiState>(CustomizeUiState.Home)
-    var selectedScheduleId by mutableStateOf<Int?>(null)
-    var currentSnapshot by mutableStateOf<Bitmap?>(null)
-    var currentSnapshotScheduleId by mutableStateOf<Int?>(null)
-    var transitionFromSnapshot by mutableStateOf<Bitmap?>(null)
-    var snapshotCoverBitmap by mutableStateOf<Bitmap?>(null)
-    var originalScheduleId by mutableStateOf<Int?>(null)
-    val snapshots = mutableStateMapOf<Int, Bitmap>()
-    val orderIds = mutableStateListOf<Int>()
-    val temporaryIds = mutableStateListOf<Int>()
-    val enterProgress = Animatable(0f)
-    val chromeProgress = Animatable(0f)
-    val pageSpacingProgress = Animatable(0f)
-    val cornerProgress = Animatable(0f)
-    val realHomeRevealProgress = Animatable(0f)
-    var deletingScheduleId by mutableStateOf<Int?>(null)
-    var deleteReveal by mutableFloatStateOf(0f)
-    var deleteScale by mutableFloatStateOf(1f)
-    var deleteAlpha by mutableFloatStateOf(1f)
-    var animatedTargetScheduleId by mutableStateOf<Int?>(null)
-    var preparingExit by mutableStateOf(false)
-    var renamingScheduleId by mutableStateOf<Int?>(null)
-    var renameDraft by mutableStateOf("")
+internal class SchedulePickerRenameSession {
+    var scheduleId by mutableStateOf<Int?>(null)
+        private set
+    var draft by mutableStateOf("")
+        private set
 
-    val overlayVisible: Boolean
-        get() = phase !is CustomizeUiState.Home && phase !is CustomizeUiState.ShowingEntryButton
+    val active: Boolean
+        get() = scheduleId != null
 
-    val interactionsLocked: Boolean
-        get() = phase !is CustomizeUiState.Picker
+    fun start(profile: ScheduleProfileEntity) {
+        scheduleId = profile.id
+        draft = profile.name
+    }
 
-    fun reset() {
-        phase = CustomizeUiState.Home
-        selectedScheduleId = null
-        currentSnapshot = null
-        currentSnapshotScheduleId = null
-        transitionFromSnapshot = null
-        snapshotCoverBitmap = null
-        originalScheduleId = null
-        deletingScheduleId = null
-        deleteReveal = 0f
-        deleteScale = 1f
-        deleteAlpha = 1f
-        animatedTargetScheduleId = null
-        preparingExit = false
-        renamingScheduleId = null
-        renameDraft = ""
-        orderIds.clear()
-        temporaryIds.clear()
+    fun updateDraft(input: String) {
+        draft = input.take(30)
+    }
+
+    fun cancel() {
+        scheduleId = null
+        draft = ""
+    }
+
+    fun commit(onRename: (Int, String) -> Unit) {
+        val id = scheduleId ?: return
+        val name = draft.trim()
+        if (name.isNotEmpty()) onRename(id, name)
+        cancel()
     }
 }
 
-@Composable
-fun QuickScheduleSettingsSheets(
-    draft: QuickScheduleDraft?,
-    config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
-    onDraftChange: (QuickScheduleDraft) -> Unit,
-    onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
-    onSave: (QuickScheduleDraft, () -> Unit) -> Unit,
-    suppressDetailedButton: Boolean = false,
-    onDetailedSettings: (Int, () -> Rect?, android.view.Window?, android.view.View?, ((() -> Unit) -> Unit)) -> Unit,
-    savedDraft: QuickScheduleDraft? = draft,
-    managerScene: Backdrop? = null
+/** Unified dismissal order shared by the visible Cancel action and system Back inside the picker. */
+internal fun handleSchedulePickerDismiss(
+    interactionsLocked: Boolean,
+    hasDeleteConfirmDialog: Boolean,
+    hasShareOptionsDialog: Boolean,
+    renameSession: SchedulePickerRenameSession,
+    pickerState: SchedulePickerState,
+    onDismissDeleteDialog: () -> Unit,
+    onDismissShareDialog: () -> Unit,
+    onHideKeyboard: () -> Unit,
+    onExitManager: () -> Unit,
 ) {
-    // One composition lifetime per opening, including the full exit. Keeping the sheet's
-    // Animatables and gesture state mounted in the home page would carry them into a reopen;
-    // keying form fields on nullable draft also cleared them while that exit was still drawing.
-    var openingDraft by remember { mutableStateOf(draft) }
-    if (draft != null && draft.scheduleId != openingDraft?.scheduleId) openingDraft = draft
-    val opening = openingDraft ?: return
-    key(opening.scheduleId) {
-        // Already a root popup sibling. Render the sheet here without another Scaffold/DialogLayout
-        // registration: its own slide/drag controller owns the full opening and closing lifetime.
-        QuickScheduleSettingsSheetSession(
-            initialDraft = opening,
-            draft = draft,
-            savedDraft = savedDraft,
-            config = config,
-            backdrop = backdrop,
-            managerScene = managerScene,
-            onDraftChange = onDraftChange,
-            onDismiss = onDismiss,
-            onDismissFinished = {
-                openingDraft = null
-                onDismissFinished()
-            },
-            onSave = onSave,
-            suppressDetailedButton = suppressDetailedButton,
-            onDetailedSettings = onDetailedSettings
-        )
+    if (interactionsLocked && !pickerState.entering) return
+    when {
+        hasDeleteConfirmDialog -> onDismissDeleteDialog()
+        hasShareOptionsDialog -> onDismissShareDialog()
+        renameSession.active -> {
+            renameSession.cancel()
+            onHideKeyboard()
+        }
+        pickerState.clearDeleteReveal() -> Unit
+        else -> onExitManager()
     }
 }
 
-@Composable
-private fun QuickScheduleSettingsSheetSession(
-    initialDraft: QuickScheduleDraft,
-    draft: QuickScheduleDraft?,
-    savedDraft: QuickScheduleDraft?,
-    config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
-    managerScene: Backdrop?,
-    onDraftChange: (QuickScheduleDraft) -> Unit,
-    onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
-    onSave: (QuickScheduleDraft, () -> Unit) -> Unit,
-    suppressDetailedButton: Boolean,
-    onDetailedSettings: (Int, () -> Rect?, android.view.Window?, android.view.View?, ((() -> Unit) -> Unit)) -> Unit
-) {
-    var retainedDraft by remember { mutableStateOf(initialDraft) }
-    var saving by remember { mutableStateOf(false) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var dateYear by remember { mutableIntStateOf(LocalDate.now().year) }
-    var dateMonth by remember { mutableIntStateOf(LocalDate.now().monthValue) }
-    var dateDay by remember { mutableIntStateOf(LocalDate.now().dayOfMonth) }
-    var totalWeeksText by remember { mutableStateOf(initialDraft.totalWeeks.toString()) }
-    var currentWeekText by remember { mutableStateOf(initialDraft.currentWeek.toString()) }
-    var savedBaseline by remember { mutableStateOf(savedDraft ?: initialDraft) }
-    LaunchedEffect(savedDraft) {
-        val saved = savedDraft?.takeIf { it.scheduleId == initialDraft.scheduleId } ?: return@LaunchedEffect
-        val before = retainedDraft
-        val next = rebaseQuickScheduleDraft(before, savedBaseline, saved)
-        if (totalWeeksText == before.totalWeeks.toString()) totalWeeksText = next.totalWeeks.toString()
-        if (currentWeekText == before.currentWeek.toString()) currentWeekText = next.currentWeek.toString()
-        savedBaseline = saved
-        retainedDraft = next
-        if (next != before) onDraftChange(next)
-    }
-    var detailButtonAnchor by remember { mutableStateOf<QuickSheetDetailAnchor?>(null) }
-    var detailLaunching by remember { mutableStateOf(false) }
-    val homeView = androidx.compose.ui.platform.LocalView.current
-    val sheetDiagnostics = remember { android.util.Log.isLoggable("SleepDownSheet", android.util.Log.DEBUG) }
-    val sheetDraws = remember { intArrayOf(0) }
-    val density = LocalDensity.current
-
-    fun latestDraft(): QuickScheduleDraft? = retainedDraft
-
-    fun commitDraft(next: QuickScheduleDraft) {
-        // Update the sheet-owned source of truth before notifying its parent. Otherwise another
-        // control clicked before the parent's next composition can copy an older draft and undo
-        // the preceding date/toggle change.
-        retainedDraft = next
-        onDraftChange(next)
-    }
-
-    fun beginDateSelection(value: String) {
-        val date = runCatching { LocalDate.parse(value) }.getOrNull() ?: LocalDate.now()
-        dateYear = date.year
-        dateMonth = date.monthValue
-        dateDay = date.dayOfMonth
-        showDatePicker = true
-    }
-
-    fun confirmDateSelection() {
-        val safeDay = dateDay.coerceAtMost(daysInMonth(dateYear, dateMonth))
-        latestDraft()?.let {
-            val nextDate = "%04d-%02d-%02d".format(dateYear, dateMonth, safeDay)
-            val nextWeek = resolveScheduleCurrentWeek(
-                config.copy(weekStartsOnSunday = it.weekStartsOnSunday),
-                it.totalWeeks,
-                it.currentWeek,
-                nextDate,
-                it.autoCurrentWeek
-            )
-            currentWeekText = nextWeek.toString()
-            commitDraft(it.copy(termStartDate = nextDate, currentWeek = nextWeek))
-        }
-        showDatePicker = false
-    }
-
-    fun saveAndDismiss() {
-        val raw = latestDraft() ?: return
-        if (saving) return
-        val total = totalWeeksText.toIntOrNull()?.coerceIn(1, 60) ?: raw.totalWeeks
-        val manual = currentWeekText.toIntOrNull()?.coerceIn(1, total) ?: raw.currentWeek.coerceIn(1, total)
-        val current = resolveScheduleCurrentWeek(config.copy(weekStartsOnSunday = raw.weekStartsOnSunday), total, manual, raw.termStartDate, raw.autoCurrentWeek)
-        val value = raw.copy(totalWeeks = total, currentWeek = current, autoCurrentWeek = true)
-        saving = true
-        onSave(value) {
-            saving = false
-            onDismiss()
-        }
-    }
-
-    SleepDownFloatingSheet(
-        show = draft != null,
-        title = "课表设置",
-        config = config,
-        materialScene = managerScene,
-        startAction = {
-            QuickSheetLiquidAction(
-                label = "取消",
-                enabled = !saving,
-                backdrop = backdrop,
-                config = config,
-                height = 38.dp,
-                onClick = ::saveAndDismiss
-            )
-        },
-        endAction = {
-            QuickSheetLiquidAction(
-                label = if (saving) "保存中" else "完成",
-                enabled = !saving,
-                backdrop = backdrop,
-                config = config,
-                primary = true,
-                height = 38.dp,
-                onClick = ::saveAndDismiss
-            )
-        },
-        onDismissRequest = { if (!saving) saveAndDismiss() },
-        onDismissFinished = onDismissFinished,
-        allowDismiss = !saving,
-        contentModifier = Modifier.heightIn(max = 590.dp).semantics { testTag = "quick_schedule_sheet" }
-            .then(if (sheetDiagnostics) Modifier.onGloballyPositioned { coords ->
-                android.util.Log.i("SleepDownSheet", "layout size=${coords.size} root=${coords.boundsInRoot()} window=${coords.positionInWindow()}")
-            }.drawWithContent {
-                if (sheetDraws[0]++ < 3) {
-                    @Suppress("DEPRECATION")
-                    val matrix = drawContext.canvas.nativeCanvas.matrix
-                    android.util.Log.i("SleepDownSheet", "draw size=$size matrix=$matrix")
-                }
-                drawContent()
-            } else Modifier)) {
-        val sourceWindow = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogWindow.current
-        val contentView = androidx.compose.ui.platform.LocalView.current
-        retainedDraft.let { value ->
-            Column(
-                Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    QuickScheduleSettingsGroup(backdrop, config) {
-                        SettingsTextFieldRow(
-                            title = "总周数",
-                            compact = true,
-                            value = totalWeeksText,
-                            onValueChange = { input ->
-                                totalWeeksText = input.filter(Char::isDigit).take(2)
-                                totalWeeksText.toIntOrNull()?.coerceIn(1, 60)?.let { total ->
-                                    val latest = latestDraft() ?: return@let
-                                    val nextWeek = resolveScheduleCurrentWeek(
-                                        config.copy(weekStartsOnSunday = latest.weekStartsOnSunday),
-                                        total,
-                                        latest.currentWeek.coerceAtMost(total),
-                                        latest.termStartDate,
-                                        latest.autoCurrentWeek
-                                    )
-                                    currentWeekText = nextWeek.toString()
-                                    commitDraft(latest.copy(totalWeeks = total, currentWeek = nextWeek))
-                                }
-                            },
-                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-                        )
-                        SettingsValueRow(
-                            "当前周", scheduleTermStatusDescription(
-                                config.copy(
-                                    totalWeeks = value.totalWeeks,
-                                    currentWeek = value.currentWeek,
-                                    autoCurrentWeek = true,
-                                    weekStartsOnSunday = value.weekStartsOnSunday,
-                                    termStartDate = value.termStartDate.ifBlank { null }
-                                ), LocalDate.now()
-                            ), compact = true, valueOnRight = true
-                        )
-                        SettingsToggleRow(
-                            title = "周日作为周首日",
-                            subtitle = "",
-                            compact = true,
-                            checked = value.weekStartsOnSunday,
-                            backdrop = backdrop,
-                            onCheckedChange = { checked ->
-                                latestDraft()?.let { latest ->
-                                    commitDraft(latest.copy(weekStartsOnSunday = checked))
-                                }
-                            }
-                        )
-                        SettingsToggleRow(
-                            title = "隐藏空周末",
-                            compact = true,
-                            subtitle = "",
-                            checked = value.hideEmptyWeekends,
-                            backdrop = backdrop,
-                            onCheckedChange = { checked ->
-                                latestDraft()?.let { latest ->
-                                    commitDraft(latest.copy(hideEmptyWeekends = checked))
-                                }
-                            }
-                        )
-                        SettingsToggleRow(
-                            title = "显示非本周课程",
-                            compact = true,
-                            subtitle = "",
-                            checked = value.showNonCurrentWeekCourses,
-                            backdrop = backdrop,
-                            onCheckedChange = { checked ->
-                                latestDraft()?.let { commitDraft(it.copy(showNonCurrentWeekCourses = checked)) }
-                            }
-                        )
-                        SettingsPickerValueRow(
-                            title = "学期开始日期",
-                            compact = true,
-                            valueBelowTitle = true,
-                            value = value.termStartDate,
-                            onClick = { beginDateSelection(value.termStartDate) }
-                        )
-                    }
-                }
-                if (!suppressDetailedButton) LiveTransitionButton(Modifier.fillMaxWidth().then(if (LocalControlDialogSurface.current)
-                    Modifier.padding(horizontal = com.itos.coui.dialog.CouiDialogDefaults.buttonEdgePadding) else Modifier)) { sourceView ->
-                    if (backdrop != null) LiquidButton(
-                        onClick = {
-                            val raw = latestDraft() ?: return@LiquidButton
-                            val anchor = detailButtonAnchor ?: return@LiquidButton
-                            if (saving || detailLaunching) return@LiquidButton
-                            val total = totalWeeksText.toIntOrNull()?.coerceIn(1, 60) ?: raw.totalWeeks
-                            val current = currentWeekText.toIntOrNull()?.coerceIn(1, total)
-                                ?: raw.currentWeek.coerceIn(1, total)
-                            val value = raw.copy(totalWeeks = total, currentWeek = current)
-                            detailLaunching = true
-                            onDetailedSettings(value.scheduleId, anchor::resolve, sourceWindow, sourceView) { afterSaved ->
-                                saving = true
-                                onSave(value) {
-                                    saving = false
-                                    detailLaunching = false
-                                    afterSaved()
-                                }
-                            }
-                        },
-                        backdrop = backdrop,
-                        enabled = !saving && !detailLaunching,
-                        preserveMaterialWhenDisabled = true,
-                        nativeDarkOverride = appUsesDarkTheme(config),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { coordinates ->
-                                detailButtonAnchor = QuickSheetDetailAnchor(coordinates, contentView, homeView)
-                            },
-                        height = 52.dp,
-                        blurRadius = 12.dp,
-                        lensHeight = 30.dp,
-                        lensAmount = 42.dp,
-                        surfaceColor = if (appUsesDarkTheme(config)) {
-                            Color(0xFF272C36).copy(alpha = 0.86f)
-                        } else {
-                            Color(0xFFF3F6FB).copy(alpha = 0.84f)
-                        },
-                        contentPadding = PaddingValues(horizontal = 24.dp)
-                    ) {
-                        Text("详细设置", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                    } else Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .onGloballyPositioned { coordinates ->
-                                detailButtonAnchor = QuickSheetDetailAnchor(coordinates, contentView, homeView)
-                            }
-                            .clip(Capsule())
-                            .background(
-                                if (appUsesDarkTheme(config)) Color(0xFF30343D)
-                                else Color(0xFFE8ECF3)
-                            )
-                            .clickable(enabled = !saving && !detailLaunching) {
-                                val raw = latestDraft() ?: return@clickable
-                                val anchor = detailButtonAnchor ?: return@clickable
-                                if (saving || detailLaunching) return@clickable
-                                val total = totalWeeksText.toIntOrNull()?.coerceIn(1, 60) ?: raw.totalWeeks
-                                val current = totalWeeksText.toIntOrNull()?.let {
-                                    currentWeekText.toIntOrNull()?.coerceIn(1, total)
-                                } ?: raw.currentWeek.coerceIn(1, total)
-                                val updated = raw.copy(totalWeeks = total, currentWeek = current)
-                                detailLaunching = true
-                                onDetailedSettings(updated.scheduleId, anchor::resolve, sourceWindow, sourceView) { afterSaved ->
-                                    saving = true
-                                    onSave(updated) {
-                                        saving = false
-                                        detailLaunching = false
-                                        afterSaved()
-                                    }
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("详细设置", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                    }
-                } else Spacer(Modifier.fillMaxWidth().height(52.dp))
-            }
-        }
-    }
-
-    SleepDownFloatingSheet(
-        show = showDatePicker && draft != null,
-        title = if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) "" else "选择日期",
-        config = config,
-        actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { showDatePicker = false },
-            LiquidAlertAction("确定", LiquidAlertActionStyle.Primary, onClick = ::confirmDateSelection)
-        ),
-        startAction = {
-            QuickSheetLiquidAction(
-                label = "取消",
-                enabled = true,
-                backdrop = backdrop,
-                config = config,
-                onClick = { showDatePicker = false }
-            )
-        },
-        endAction = {
-            QuickSheetLiquidAction(
-                label = "确定",
-                enabled = true,
-                backdrop = backdrop,
-                config = config,
-                primary = true,
-                onClick = ::confirmDateSelection
-            )
-        },
-        onDismissRequest = { showDatePicker = false },
-        contentModifier = Modifier.heightIn(max = 330.dp)) {
-        val maxDay = daysInMonth(dateYear, dateMonth)
-        LaunchedEffect(maxDay) {
-            if (dateDay > maxDay) dateDay = maxDay
-        }
-        if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDatePickerContent(
-                dateYear, dateMonth, dateDay, { dateYear = it }, { dateMonth = it }, { dateDay = it })
-        } else Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
-                value = dateYear,
-                onValueChange = { dateYear = it },
-                range = 2000..2100,
-                visibleItemCount = 3,
-                label = { "${it}年" },
-                textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
-                modifier = Modifier.weight(1.25f)
-            )
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
-                value = dateMonth,
-                onValueChange = { dateMonth = it },
-                range = 1..12,
-                visibleItemCount = 3,
-                label = { "${it}月" },
-                textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
-                modifier = Modifier.weight(1f)
-            )
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
-                value = dateDay.coerceAtMost(maxDay),
-                onValueChange = { dateDay = it },
-                range = 1..maxDay,
-                visibleItemCount = 3,
-                label = { "${it}日" },
-                textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickScheduleSettingsGroup(
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
-) {
-    if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-        com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsTheme(config) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiSettingsRowShape provides com.itos.coui.shape.CouiCapsuleShape) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), content = content)
-            }
-        }
-    } else Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), content = content)
-}
-
-@Composable
-fun rememberSchedulePickerState(): SchedulePickerState = remember { SchedulePickerState() }
-
-fun AppState.forSchedule(scheduleId: Int): AppState {
-    val targetConfig = allConfigs.firstOrNull { it.id == scheduleId } ?: defaultConfig(scheduleId)
-    val targetPeriods = allPeriods.filter { it.scheduleId == scheduleId }.ifEmpty { defaultPeriods(scheduleId) }
-    return copy(
-        courses = allCourses.filter { it.scheduleId == scheduleId },
-        config = targetConfig,
-        periods = targetPeriods,
-        loaded = true
-    )
-}
+/** One state machine owns every gesture lock and transition in the picker chain. */
 
 @Composable
 fun SchedulePickerOverlay(
@@ -674,27 +177,64 @@ fun SchedulePickerOverlay(
     dialogBackdrop: Backdrop? = backdrop,
     contentStartInset: Dp = 0.dp,
     contentEndInset: Dp = 0.dp,
-    contentTopInset: Dp = 0.dp
+    contentTopInset: Dp = 0.dp,
+    preparePreviews: suspend (List<Int>) -> Unit = {},
+    preloadDiskPreviews: suspend (List<Int>) -> Unit = {}
 ) {
+    val strings = LocalContext.current.resources
     if (!pickerState.overlayVisible) return
 
     val orderedProfiles = pickerState.orderIds.mapNotNull { id -> allState.schedules.firstOrNull { it.id == id } }
-    val selectedId = pickerState.selectedScheduleId ?: orderedProfiles.firstOrNull()?.id ?: return
-    val selectedConfig = allState.allConfigs.firstOrNull { it.id == selectedId } ?: defaultConfig(selectedId)
+    val selectedId = pickerState.selectedScheduleId ?: orderedProfiles.firstOrNull()?.id
+    val renameSession = remember { SchedulePickerRenameSession() }
+    var deleteConfirmTarget by remember { mutableStateOf<ScheduleProfileEntity?>(null) }
+    var shareTarget by remember { mutableStateOf<Int?>(null) }
+    val showShareOptions = shareTarget != null
+    val softwareKeyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(pickerState.phase) {
+        if (pickerState.phase !is CustomizeUiState.Picker && renameSession.active) {
+            renameSession.cancel()
+            softwareKeyboardController?.hide()
+        }
+    }
+
+    val dismissAction: (() -> Unit) -> Unit = { onExitManager ->
+        handleSchedulePickerDismiss(
+            interactionsLocked = pickerState.interactionsLocked,
+            hasDeleteConfirmDialog = deleteConfirmTarget != null,
+            hasShareOptionsDialog = showShareOptions,
+            renameSession = renameSession,
+            pickerState = pickerState,
+            onDismissDeleteDialog = { deleteConfirmTarget = null },
+            onDismissShareDialog = { shareTarget = null },
+            onHideKeyboard = { softwareKeyboardController?.hide() },
+            onExitManager = onExitManager,
+        )
+    }
+    val latestSystemBackAction by rememberUpdatedState(newValue = {
+        val currentId = selectedId
+        dismissAction {
+            if (currentId != null) onBack(currentId) else onClose()
+        }
+    })
+    // Register before the unpopulated-selection early return and before action dialogs so
+    // CapturingSnapshots intercepts system Back, an open dialog still wins first, and Cancel
+    // shares the exact same priority order.
+    BackHandler(enabled = pickerState.overlayVisible) {
+        latestSystemBackAction()
+    }
+
+    if (selectedId == null) return
     val initialPage = orderedProfiles.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = initialPage) { orderedProfiles.size }
     val visualProfile = orderedProfiles.getOrNull(pagerState.currentPage)
         ?: orderedProfiles.firstOrNull { it.id == selectedId }
-    val visualConfig = visualProfile?.id
-        ?.let { id -> allState.allConfigs.firstOrNull { it.id == id } ?: defaultConfig(id) }
-        ?: selectedConfig
-    val scope = rememberCoroutineScope()
     val managerBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.PickerScene,
         providerId = "schedule-picker-manager"
     )
-    var deleteConfirmTarget by remember { mutableStateOf<ScheduleProfileEntity?>(null) }
-    var showShareOptions by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var targetCardBounds by remember { mutableStateOf<Rect?>(null) }
     // 凝光 only: the centred card lights the button row below it, mirroring the ColorOS
     // personalisation page. The visible light is the card's own snapshot bitmap.
@@ -704,41 +244,18 @@ fun SchedulePickerOverlay(
     // The light switches on after a card settles and drops out before the next one arrives, which
     // is also what keeps it from lingering while the stack is swiped.
     val renameFocusRequester = remember { FocusRequester() }
-    val softwareKeyboardController = LocalSoftwareKeyboardController.current
-    val renameEditing = pickerState.renamingScheduleId != null
+    val renameEditing = renameSession.active
     val phaseInputEnabled = !pickerState.interactionsLocked
     val pagerInputEnabled = phaseInputEnabled && pickerState.deletingScheduleId == null && !renameEditing
-    val glowSettled = cardGlowEnabled &&
-        pagerInputEnabled &&
-        !pagerState.isScrollInProgress &&
-        pickerState.animatedTargetScheduleId == null &&
+    val selectedSchedule = remember(allState, selectedId) { allState.forSchedule(selectedId) }
+    val actionsEnabled = pagerInputEnabled && selectedSchedule != null && !pagerState.isScrollInProgress &&
+        pickerState.snapshots[selectedId] != null &&
         orderedProfiles.getOrNull(pagerState.settledPage)?.id == selectedId &&
-        pickerState.phase is CustomizeUiState.Picker
+        visualProfile?.id == selectedId
+    val glowSettled = cardGlowEnabled && actionsEnabled
     val glowAnimation = rememberCardLightAnimation(glowSettled, selectedId)
-    // Second half of the original button: ColorOS samples the colour band behind its capsule and
-    // stacks `all_theme_button_shape_background` (#4DFFFFFF → #1AFFFFFF, 270°) on the material.
-    // The wash remains when the card light fades, keeping the controls visible during paging.
-    val couiButtons = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
-    val pickerButtonSheen: (() -> Brush?)? = if (cardGlowEnabled && !couiButtons) remember {
-        val wash = Brush.verticalGradient(listOf(Color(0x4DFFFFFF), Color(0x1AFFFFFF)))
-        val sheen: () -> Brush? = { wash }
-        sheen
-    } else null
-
-    fun cancelRename() {
-        pickerState.renamingScheduleId = null
-        pickerState.renameDraft = ""
-    }
-
-    fun commitRename() {
-        val id = pickerState.renamingScheduleId ?: return
-        val name = pickerState.renameDraft.trim()
-        if (name.isNotEmpty()) onRename(id, name)
-        cancelRename()
-    }
-
-    LaunchedEffect(pickerState.renamingScheduleId) {
-        if (pickerState.renamingScheduleId != null) {
+    LaunchedEffect(renameSession.scheduleId) {
+        if (renameSession.active) {
             withFrameNanos { }
             withFrameNanos { }
             renameFocusRequester.requestFocus()
@@ -746,38 +263,42 @@ fun SchedulePickerOverlay(
         }
     }
 
-    fun cancelDeleteReveal(): Boolean {
-        if (pickerState.deletingScheduleId == null) return false
-        pickerState.deletingScheduleId = null
-        pickerState.deleteReveal = 0f
-        return true
-    }
+    SchedulePickerPagerSync(
+        pagerState = pagerState,
+        orderedProfiles = orderedProfiles,
+        selectedId = selectedId,
+        pagerInputEnabled = pagerInputEnabled,
+        onPageSelected = onPageSelected,
+    )
 
-    LaunchedEffect(pagerState, pagerInputEnabled, orderedProfiles) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { page ->
-                if (pagerInputEnabled) orderedProfiles.getOrNull(page)?.id?.let(onPageSelected)
-            }
+    // Warm disk hits immediately on enter and during scrolling (pure IO, never touches Home),
+    // and capture uncached off-center cards in distance order whenever the pager settles.
+    val profileIds = orderedProfiles.map { it.id }
+    val latestPreparePreviews by rememberUpdatedState(preparePreviews)
+    val latestPreloadDiskPreviews by rememberUpdatedState(preloadDiskPreviews)
+    val preloadEnabled = pickerState.entering || pickerState.phase is CustomizeUiState.Picker
+    LaunchedEffect(pagerState, preloadEnabled, profileIds, allState.loaded) {
+        if (profileIds.isEmpty() || !preloadEnabled || !allState.loaded) return@LaunchedEffect
+        snapshotFlow {
+            val center = pagerState.currentPage.coerceIn(0, (profileIds.lastIndex).coerceAtLeast(0))
+            prioritizedPreviewIds(
+                profileIds = profileIds,
+                centerIndex = center,
+                visibleIndices = pagerState.layoutInfo.visiblePagesInfo.map { it.index }
+            )
+        }.collectLatest { ids -> if (ids.isNotEmpty()) latestPreloadDiskPreviews(ids) }
     }
-    LaunchedEffect(selectedId, orderedProfiles.map { it.id }, pickerState.animatedTargetScheduleId) {
-        val targetPage = orderedProfiles.indexOfFirst { it.id == selectedId }
-        if (targetPage >= 0 && targetPage != pagerState.currentPage) {
-            if (pickerState.animatedTargetScheduleId == selectedId) {
-                pagerState.animateScrollToPage(
-                    targetPage,
-                    animationSpec = tween(
-                        durationMillis = 520,
-                        easing = CubicBezierEasing(0.2f, 0.72f, 0.2f, 1f)
-                    )
-                )
-                pickerState.animatedTargetScheduleId = null
-            } else {
-                pagerState.scrollToPage(targetPage)
-            }
-        } else if (targetPage >= 0 && pickerState.animatedTargetScheduleId == selectedId) {
-            pickerState.animatedTargetScheduleId = null
-        }
+    LaunchedEffect(pagerState, pickerState.phase, selectedId, profileIds) {
+        if (profileIds.isEmpty() || pickerState.phase !is CustomizeUiState.Picker) return@LaunchedEffect
+        snapshotFlow {
+            val center = pagerState.settledPage
+            if (pagerState.isScrollInProgress || profileIds.getOrNull(center) != selectedId) emptyList()
+            else prioritizedPreviewIds(
+                profileIds = profileIds,
+                centerIndex = center,
+                visibleIndices = pagerState.layoutInfo.visiblePagesInfo.map { it.index }
+            )
+        }.collectLatest { ids -> if (ids.isNotEmpty()) latestPreparePreviews(ids) }
     }
 
     // Keep the picker in the Activity's root composition. A platform Popup is a separate window:
@@ -835,7 +356,7 @@ fun SchedulePickerOverlay(
                 .pointerInput(phaseInputEnabled, pickerState.deletingScheduleId) {
                     detectTapGestures(onTap = {
                         if (pickerState.phase is CustomizeUiState.Picker) {
-                            cancelDeleteReveal()
+                            pickerState.clearDeleteReveal()
                         }
                     })
                 }
@@ -843,13 +364,8 @@ fun SchedulePickerOverlay(
             // 黑底和投光组成同一个下层源，按钮与卡片留在源外，避免空源及自采样。
             // Use the whole viewport so the native light can reach the controls below the pager.
             if (cardGlowEnabled) {
-                val glowSnapshot = if (pickerState.currentSnapshotScheduleId == selectedId) {
-                    pickerState.currentSnapshot
-                } else {
-                    pickerState.snapshots[selectedId]
-                }
                 ScheduleCardGlow(
-                    bitmap = glowSnapshot,
+                    bitmap = pickerState.currentSnapshot,
                     cardBounds = {
                         (targetCardBounds ?: Rect.Zero).translate(-pickerOrigin.x, -pickerOrigin.y)
                     },
@@ -880,14 +396,13 @@ fun SchedulePickerOverlay(
                     .padding(horizontal = 18.dp).height(if (landscape) 52.dp else 92.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PickerHeaderButton("取消", phaseInputEnabled, managerBackdrop, visualConfig) {
-                    if (renameEditing) cancelRename() else if (!cancelDeleteReveal()) onClose()
+                PickerHeaderButton(strings.getString(R.string.action_cancel), phaseInputEnabled || pickerState.entering, managerBackdrop) {
+                    dismissAction(onClose)
                 }
-                Spacer(Modifier.weight(1f))
                 if (renameEditing) {
                     BasicTextField(
-                        value = pickerState.renameDraft,
-                        onValueChange = { pickerState.renameDraft = it.take(24) },
+                        value = renameSession.draft,
+                        onValueChange = renameSession::updateDraft,
                         singleLine = true,
                         textStyle = MaterialTheme.typography.titleLarge.copy(
                             color = Color.White,
@@ -896,8 +411,8 @@ fun SchedulePickerOverlay(
                         ),
                         cursorBrush = SolidColor(Color.White),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { commitRename() }),
-                        modifier = Modifier.width(150.dp).focusRequester(renameFocusRequester)
+                        keyboardActions = KeyboardActions(onDone = { renameSession.commit(onRename) }),
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).focusRequester(renameFocusRequester)
                     )
                 } else {
                     Text(
@@ -905,22 +420,20 @@ fun SchedulePickerOverlay(
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable(enabled = pagerInputEnabled) {
-                            visualProfile?.let {
-                                pickerState.renamingScheduleId = it.id
-                                pickerState.renameDraft = it.name
-                            }
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).clickable(enabled = actionsEnabled) {
+                            visualProfile?.let(renameSession::start)
                         }
                     )
                 }
-                Spacer(Modifier.weight(1f))
                 PickerHeaderButton(
-                    label = if (renameEditing) "完成" else "应用",
-                    enabled = if (renameEditing) phaseInputEnabled else pagerInputEnabled,
+                    label = if (renameEditing) strings.getString(R.string.action_done) else strings.getString(R.string.home_apply),
+                    enabled = if (renameEditing) phaseInputEnabled else actionsEnabled,
                     backdrop = managerBackdrop,
-                    config = visualConfig,
                     primary = true
-                ) { if (renameEditing) commitRename() else onApply(selectedId) }
+                ) { if (renameEditing) renameSession.commit(onRename) else onApply(selectedId) }
             }
 
             BoxWithConstraints(
@@ -928,7 +441,10 @@ fun SchedulePickerOverlay(
                     .weight(1f)
                     .fillMaxSize(),
                 contentAlignment = Alignment.Center
-            ) {
+            ) pager@{
+                // Prepare the controls and disk previews while Home is being captured.
+                // The pager only needs layout for the first frame of the morph.
+                if (pickerState.phase is CustomizeUiState.CapturingSnapshots) return@pager
                 // The centered card stays in the right pane, while the pager's viewport spans
                 // the whole window so preceding cards can pass behind the floating sidebar.
                 val endPadding = if (landscape) (rightPanelWidth - cardWidth) / 2 + contentEndInset + 12.dp
@@ -987,62 +503,55 @@ fun SchedulePickerOverlay(
                                 spotShadowColor = Color.Black.copy(alpha = 0.24f + 0.12f * stackDepth)
                             }
                     ) {
-                        if (profile != null) {
-                            val config = allState.allConfigs.firstOrNull { it.id == profile.id } ?: defaultConfig(profile.id)
-                            val courses = allState.allCourses.filter { it.scheduleId == profile.id }
-                            val periods = allState.allPeriods.filter { it.scheduleId == profile.id }.ifEmpty { defaultPeriods(profile.id) }
-                            val snapshot = if (
-                                profile.id == selectedId &&
-                                pickerState.currentSnapshotScheduleId == profile.id
-                            ) {
-                                pickerState.currentSnapshot
-                            } else {
-                                pickerState.snapshots[profile.id]
-                            }
+                        val cardState = if (profile?.id == selectedId) selectedSchedule else {
+                            remember(allState, profile?.id) { profile?.let { allState.forSchedule(it.id) } }
+                        }
+                        if (profile != null && cardState != null) {
+                            val snapshot = pickerState.snapshots[profile.id]
                             // Keep the card node stable while a newly captured bitmap replaces
                             // its fallback. Crossfading the whole card duplicated the expensive
                             // glass/card tree for several frames and produced a visible flash.
                             ScheduleCarouselCard(
                                 profile = profile,
-                                config = config,
-                                courses = courses,
-                                periods = periods,
                                 backdrop = managerBackdrop,
                                 snapshot = snapshot,
-                                selected = profile.id == allState.schedules.firstOrNull { it.isActive }?.id,
-                                isCentered = page == pagerState.currentPage && pagerInputEnabled,
+                                // Only the selected card owns a loader. Stacked neighbours
+                                // otherwise expose a second moving ring along the card edge.
+                                showLoading = snapshot == null &&
+                                    (profile.id == selectedId || page == pagerState.currentPage),
+                                previewUnavailable = profile.id in pickerState.unavailablePreviews,
+                                lowerLayerAmount = lowerLayerAmount,
+                                isCentered = page == pagerState.currentPage && actionsEnabled,
+                                canDelete = orderedProfiles.size > 1,
+                                interactive = actionsEnabled,
                                 deleteReveal = if (profile.id == pickerState.deletingScheduleId) pickerState.deleteReveal else 0f,
-                                snapshotFallbackOnly = !landscape,
                                 modifier = Modifier.fillMaxSize(),
                                 onTap = {
-                                    if (pagerInputEnabled) {
+                                    if (actionsEnabled) {
                                         if (page == pagerState.currentPage && profile.id == selectedId) {
                                             onApply(profile.id)
                                         } else {
-                                            pickerState.animatedTargetScheduleId = profile.id
-                                            onPageSelected(profile.id)
+                                            scope.launch {
+                                                pagerState.animateScrollToPage(
+                                                    page,
+                                                    animationSpec = tween(
+                                                        durationMillis = 520,
+                                                        easing = CubicBezierEasing(0.2f, 0.72f, 0.2f, 1f)
+                                                    )
+                                                )
+                                            }
                                         }
                                     }
                                 },
                                 onLongPress = {
-                                    if (pagerInputEnabled && orderedProfiles.size > 1) {
-                                        pickerState.deletingScheduleId = profile.id
-                                        pickerState.deleteReveal = 1f
+                                    if (actionsEnabled && orderedProfiles.size > 1) {
+                                        pickerState.startDeleteReveal(profile.id)
                                     }
                                 },
-                                onDeleteReveal = { pickerState.deleteReveal = it },
                                 onDeleteClick = { deleteConfirmTarget = profile }
                             )
-                            if (lowerLayerAmount > 0f) {
-                                Box(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedRectangle(34.dp))
-                                        .background(Color(0xFF7A7A80).copy(alpha = 0.055f * lowerLayerAmount))
-                                )
-                            }
                             androidx.compose.animation.AnimatedVisibility(
-                                visible = profile.id == selectedId && pickerState.preparingExit,
+                                visible = profile.id == selectedId && snapshot != null && pickerState.preparingExit,
                                 enter = androidx.compose.animation.fadeIn(tween(120)),
                                 exit = androidx.compose.animation.fadeOut(tween(100)),
                                 modifier = Modifier.align(Alignment.Center).zIndex(30f)
@@ -1054,14 +563,15 @@ fun SchedulePickerOverlay(
                                         .background(Color.Black.copy(alpha = 0.38f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        modifier = Modifier.size(26.dp),
                                         color = Color.White,
-                                        size = 28.dp,
                                         strokeWidth = 2.5.dp,
-                                        orbitingDotSize = 2.5.dp
                                     )
                                 }
                             }
+                        } else if (profile != null) {
+                            Text(strings.getString(R.string.home_data_not_ready), color = Color.White, modifier = Modifier.align(Alignment.Center))
                         }
                     }
                 }
@@ -1079,42 +589,46 @@ fun SchedulePickerOverlay(
                     SleepDownPagerIndicator(pagerState, orderedProfiles.size, enabled = pagerInputEnabled,
                         backdrop = managerBackdrop)
                 }
-                BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 24.dp)
+                val actionInset = if (pagerWidth < 360.dp) 12.dp else 24.dp
+                BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = actionInset)
                     .onGloballyPositioned { lightReceiverBounds = it.boundsInRoot() }, contentAlignment = Alignment.Center) {
                     val compact = maxWidth < 360.dp
                     val customizeWidth = if (compact) 160.dp else 176.dp
                     val buttonSize = if (compact) 48.dp else 52.dp
-                    val sideOffset = customizeWidth / 2 + if (compact) 52.dp else 58.dp
-                    PickerIconLiquidButton(
-                        icon = R.drawable.ic_share_schedule,
-                        description = "分享课表",
-                        enabled = pagerInputEnabled,
-                        backdrop = managerBackdrop,
-                        config = visualConfig,
-                        tint = Color(0xFF34C759),
-                        sheen = pickerButtonSheen,
-                        modifier = Modifier.align(Alignment.Center).offset(x = -sideOffset).size(buttonSize)
-                    ) { showShareOptions = true }
-                    PickerTextButton(
-                        "课表设置",
-                        pagerInputEnabled,
-                        managerBackdrop,
-                        visualConfig,
-                        sheen = pickerButtonSheen,
-                        modifier = Modifier.width(customizeWidth)
+                    // Keep the original centers when they fit. On narrower windows compress
+                    // the two gaps first, then let only the middle label give up width.
+                    val preferredGap = if (compact) 28.dp else 32.dp
+                    val gap = ((maxWidth - customizeWidth) / 2 - buttonSize).coerceIn(8.dp, preferredGap)
+                    Row(
+                        Modifier.width(customizeWidth + (buttonSize + gap) * 2),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        onCustomize(selectedId)
+                        PickerIconLiquidButton(
+                            icon = R.drawable.ic_share_schedule,
+                            description = strings.getString(R.string.home_share),
+                            enabled = actionsEnabled,
+                            backdrop = managerBackdrop,
+                            tint = Color(0xFF34C759),
+                            modifier = Modifier.size(buttonSize)
+                        ) { shareTarget = selectedId }
+                        PickerTextButton(
+                            strings.getString(R.string.settings_schedule),
+                            actionsEnabled,
+                            managerBackdrop,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            onCustomize(selectedId)
+                        }
+                        PickerIconLiquidButton(
+                            icon = R.drawable.ic_add_course,
+                            description = strings.getString(R.string.home_new),
+                            enabled = actionsEnabled,
+                            backdrop = managerBackdrop,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(buttonSize)
+                        ) { onCreate() }
                     }
-                    PickerIconLiquidButton(
-                        icon = R.drawable.ic_add_course,
-                        description = "新建课表",
-                        enabled = pagerInputEnabled,
-                        backdrop = managerBackdrop,
-                        config = visualConfig,
-                        tint = MaterialTheme.colorScheme.primary,
-                        sheen = pickerButtonSheen,
-                        modifier = Modifier.align(Alignment.Center).offset(x = sideOffset).size(buttonSize)
-                    ) { onCreate() }
                 }
             }
         }
@@ -1127,11 +641,7 @@ fun SchedulePickerOverlay(
                     pickerState.phase is CustomizeUiState.ExitingPicker
                 ))
         if (morphVisible) {
-            pickerState.currentSnapshot
-                ?.takeIf {
-                    isExiting || pickerState.currentSnapshotScheduleId == selectedId
-                }
-                ?.let { bitmap ->
+            pickerState.currentSnapshot?.let { bitmap ->
                 val bounds = targetCardBounds
                 val targetWidth = bounds?.let { with(density) { it.width.toDp() } } ?: cardWidth
                 val targetHeight = bounds?.let { with(density) { it.height.toDp() } } ?: cardHeight
@@ -1193,33 +703,110 @@ fun SchedulePickerOverlay(
 
     }
 
+    SchedulePickerActionDialogs(
+        deleteConfirmTarget = deleteConfirmTarget,
+        showShareOptions = showShareOptions,
+        selectedId = shareTarget ?: selectedId,
+        allConfigs = allState.allConfigs,
+        dialogBackdrop = dialogBackdrop,
+        onDismissDelete = { deleteConfirmTarget = null },
+        onConfirmDelete = { profileId ->
+            deleteConfirmTarget = null
+            onDeleteRequest(profileId)
+        },
+        onDismissShare = { shareTarget = null },
+        onSelectShare = { shareType ->
+            val target = shareTarget
+            shareTarget = null
+            if (target != null) onShare(target, shareType)
+        },
+    )
+}
+
+private fun prioritizedPreviewIds(
+    profileIds: List<Int>,
+    centerIndex: Int,
+    visibleIndices: List<Int>
+): List<Int> {
+    if (profileIds.isEmpty() || centerIndex !in profileIds.indices) return emptyList()
+    return buildList(profileIds.size) {
+        add(profileIds[centerIndex])
+        for (distance in 1..profileIds.lastIndex) {
+            profileIds.getOrNull(centerIndex + distance)?.let(::add)
+            profileIds.getOrNull(centerIndex - distance)?.let(::add)
+        }
+        visibleIndices.forEach { index ->
+            profileIds.getOrNull(index)?.let(::add)
+        }
+    }.distinct()
+}
+
+@Composable
+private fun SchedulePickerPagerSync(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    orderedProfiles: List<ScheduleProfileEntity>,
+    selectedId: Int,
+    pagerInputEnabled: Boolean,
+    onPageSelected: (Int) -> Unit,
+) {
+    val ids = orderedProfiles.map { it.id }
+    val latestSelection by rememberUpdatedState(onPageSelected)
+    LaunchedEffect(pagerState, selectedId, ids, pagerInputEnabled) {
+        // Programmatic selection (creation or deletion) wins over the previous page index.
+        val target = ids.indexOf(selectedId)
+        if (target < 0) return@LaunchedEffect
+        if (pagerState.currentPage != target) pagerState.scrollToPage(target)
+        if (!pagerInputEnabled) return@LaunchedEffect
+        // Both gestures and side-card taps publish the page that actually settled, even
+        // when a user interrupts the animation and returns to the starting card.
+        snapshotFlow { if (pagerState.isScrollInProgress) null else pagerState.settledPage }
+            .collect { page ->
+                val id = page?.let(ids::getOrNull)
+                if (id != null && id != selectedId) latestSelection(id)
+            }
+    }
+}
+
+@Composable
+private fun SchedulePickerActionDialogs(
+    deleteConfirmTarget: ScheduleProfileEntity?,
+    showShareOptions: Boolean,
+    selectedId: Int,
+    allConfigs: List<ScheduleConfigEntity>,
+    dialogBackdrop: Backdrop?,
+    onDismissDelete: () -> Unit,
+    onConfirmDelete: (Int) -> Unit,
+    onDismissShare: () -> Unit,
+    onSelectShare: (ScheduleShareType) -> Unit,
+) {
+    val strings = LocalContext.current.resources
     deleteConfirmTarget?.let { profile ->
         LiquidAlertDialog(
-            title = "删除课表",
-            message = "确定要删除「${profile.name}」吗？该课表内的课程会一起删除。",
+            title = strings.getString(R.string.home_delete_schedule),
+            message = strings.getString(R.string.home_confirm_delete, profile.name),
             actions = listOf(
-                LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel) { deleteConfirmTarget = null },
-                LiquidAlertAction("删除", LiquidAlertActionStyle.Destructive) {
-                    deleteConfirmTarget = null
-                    onDeleteRequest(profile.id)
+                LiquidAlertAction(strings.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel, onClick = onDismissDelete),
+                LiquidAlertAction(strings.getString(R.string.home_delete), LiquidAlertActionStyle.Destructive) {
+                    onConfirmDelete(profile.id)
                 }
             ),
-            config = allState.allConfigs.firstOrNull { it.id == profile.id } ?: defaultConfig(profile.id),
-            onDismissRequest = { deleteConfirmTarget = null }
+            config = allConfigs.firstOrNull { it.id == profile.id } ?: defaultConfig(profile.id),
+            onDismissRequest = onDismissDelete
         )
     }
-    val shareConfig = allState.allConfigs.firstOrNull { it.id == selectedId } ?: defaultConfig(selectedId)
+    val shareConfig = allConfigs.firstOrNull { it.id == selectedId } ?: defaultConfig(selectedId)
     SleepDownPickerDialog(
         show = showShareOptions,
-        title = "分享课表",
-        onDismissRequest = { showShareOptions = false },
+        title = strings.getString(R.string.home_share),
+        onDismissRequest = onDismissShare,
         config = shareConfig,
-        contentPadding = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+        contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         scrollableContent = true,
-        contentSpacing = 12.dp) {
+        contentSpacing = 12.dp
+    ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickSheetLiquidAction(
-                label = "分享短口令",
+                label = strings.getString(R.string.home_share_code),
                 enabled = true,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
@@ -1227,41 +814,37 @@ fun SchedulePickerOverlay(
                 primary = true,
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                showShareOptions = false
-                onShare(selectedId, ScheduleShareType.SHORT_CODE)
+                onSelectShare(ScheduleShareType.SHORT_CODE)
             }
             QuickSheetLiquidAction(
-                label = "分享 JSON 文件",
+                label = strings.getString(R.string.home_share_json),
                 enabled = true,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                showShareOptions = false
-                onShare(selectedId, ScheduleShareType.JSON)
+                onSelectShare(ScheduleShareType.JSON)
             }
             QuickSheetLiquidAction(
-                label = "分享 ICS 文件",
+                label = strings.getString(R.string.home_share_ics),
                 enabled = true,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                showShareOptions = false
-                onShare(selectedId, ScheduleShareType.ICS)
+                onSelectShare(ScheduleShareType.ICS)
             }
             QuickSheetLiquidAction(
-                label = "取消",
+                label = strings.getString(R.string.action_cancel),
                 enabled = true,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
-                height = SleepDownDesignTokens.CenteredDialog.ActionHeight
-            ) {
-                showShareOptions = false
-            }
+                height = SleepDownDesignTokens.CenteredDialog.ActionHeight,
+                onClick = onDismissShare
+            )
         }
     }
 }
@@ -1271,7 +854,6 @@ private fun PickerHeaderButton(
     label: String,
     enabled: Boolean,
     backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
     primary: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -1306,9 +888,7 @@ private fun PickerIconLiquidButton(
     description: String,
     enabled: Boolean,
     backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
     tint: Color,
-    sheen: (() -> Brush?)? = null,
     modifier: Modifier,
     onClick: () -> Unit
 ) {
@@ -1331,11 +911,11 @@ private fun PickerIconLiquidButton(
             lensAmount = 44.dp,
             contentPadding = PaddingValues(0.dp)
         ) {
-            Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
+            Icon(com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
         }
     } else {
         Box(modifier.clip(Capsule()).background(tint.copy(alpha = 0.5f)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
+            Icon(com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
         }
     }
 }
@@ -1345,35 +925,31 @@ private fun PickerTextButton(
     label: String,
     enabled: Boolean,
     backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    sheen: (() -> Brush?)? = null,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
     onClick: () -> Unit
 ) {
     val latestEnabled by rememberUpdatedState(enabled)
     val latestOnClick by rememberUpdatedState(onClick)
-    val buttonModifier = if (modifier == Modifier) Modifier.width(176.dp) else modifier
     if (backdrop != null) {
         LiquidButton(
             onClick = { if (latestEnabled) latestOnClick() },
             enabled = enabled,
             preserveMaterialWhenDisabled = true,
             backdrop = backdrop,
-            modifier = buttonModifier,
+            modifier = modifier,
             height = 52.dp,
             // This overlay deliberately uses white text in both application themes.
             nativeDarkOverride = true,
-            surfaceSheen = sheen,
-            nativeLightBackdrop = sheen != null,
             blurRadius = 10.dp,
             lensHeight = 26.dp,
             lensAmount = 34.dp,
             chromaticAberration = false,
             contentPadding = PaddingValues(horizontal = 16.dp)
         ) {
-            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     } else {
-        Text(label, color = Color.White.copy(alpha = if (enabled) 1f else 0.42f), fontWeight = FontWeight.Medium, modifier = buttonModifier.clip(Capsule()).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp))
+        Text(label, color = Color.White.copy(alpha = if (enabled) 1f else 0.42f), fontWeight = FontWeight.Medium, modifier = modifier.clip(Capsule()).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp))
     }
 }

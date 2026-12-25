@@ -1,10 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.model
 
-import java.time.LocalTime
-
-/** A course clock value shared by saved courses and domain projections. */
-data class CoursePeriodTime(val index: Int, val start: LocalTime, val end: LocalTime)
-
 /** Only this immutable, non-Room projection contains clipped/rebound period numbers. */
 data class AlignedCourseTime(val time: CoursePeriodTime, val exact: Boolean)
 

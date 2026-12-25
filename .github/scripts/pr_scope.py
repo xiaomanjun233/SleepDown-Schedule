@@ -7,7 +7,7 @@ import subprocess
 
 
 def android_change(path: str) -> bool:
-    return path.startswith(("app/", "benchmark/", "coloros-wakeup-proxy/", "third-party/", "patches/", "gradle/")) or path in {
+    return path.startswith(("app/", "agent-runtime/", "schedule-domain/", "benchmark/", "coloros-wakeup-proxy/", "sleepdown-backdrop/", "third_party/", "patches/", "gradle/")) or path in {
         "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradlew", "gradlew.bat",
         ".github/workflows/pr-checks.yml", ".github/scripts/pr_scope.py",
         "scripts/check_architecture.py",
@@ -17,7 +17,7 @@ def android_change(path: str) -> bool:
 def forbidden_path(path: str) -> bool:
     parts = PurePosixPath(path.lower()).parts
     return bool(parts) and (
-        parts[0] in {"sleepdown-server", "tmp", "debug-artifacts", ".gradle-user-home", ".sleepdown-secrets"}
+        parts[0] in {"sleepdown-server", "tmp", "debug-artifacts", ".gradle-user-home", ".sleepdown-secrets", ".codex-attachments"}
         or any(part in {"build", ".gradle", ".kotlin"} for part in parts)
         or PurePosixPath(path.lower()).suffix in {".jks", ".keystore", ".apk", ".aab", ".db", ".sqlite", ".sqlite3"}
         or parts[-1] in {"local.properties", ".env", "ui.xml"}

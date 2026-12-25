@@ -22,25 +22,24 @@ import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.segmentbutton.CouiSegmentedControl
 import com.itos.coui.diagnostic.CouiRenderDiagnostics
 import com.itos.coui.theme.LocalCouiMaterialEnabled
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.platform.coloros.rememberGlowButtonMaterial
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
-import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.ScheduleNameDialog
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.glow.rememberGlowButtonMaterial
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.settings.AiImportSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.GlassSourceDemand
+import com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import org.junit.Assert.*
@@ -51,9 +50,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.PickerDialogRequest
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionButton
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDatePickerContent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-420dpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-420dpi", application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CouiMigrationUiTest {
     @get:Rule val compose = createComposeRule()
@@ -82,7 +93,7 @@ class CouiMigrationUiTest {
         val config = defaultConfig().copy(darkMode = false, followSystemDarkMode = false)
         AiImportSettingsStore.save(RuntimeEnvironment.getApplication(), AiImportSettings(AiProviderPresets.deepSeek))
         compose.setContent {
-            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.ColorOsGlow)) {
+            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
                 CouiSettingsPageScaffold(title = "AI 设置", config = config, showBack = true) { _, backdrop ->
                     AiImportSettingsScreen(state = AppState(config = config), backdrop = backdrop)
                 }
@@ -107,7 +118,7 @@ class CouiMigrationUiTest {
             source = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "glow-test")
             Box(Modifier.size(140.dp)) {
                 Box(Modifier.matchParentSize().glassBackdropProducer(source).background(Color.Blue))
-                ProvideCouiMaterials(couiControlsEnabled = true) {
+                ProvideVisualMaterials(glowEnabled = true) {
                     if (visible) {
                         val renderer = checkNotNull(LocalNativeMaterialSurfaceRenderer.current)
                         check(renderer(NativeMaterialSurfaceRequest(
@@ -123,16 +134,16 @@ class CouiMigrationUiTest {
         }
         compose.onNodeWithTag("glow-surface-content").assertExists()
         compose.runOnIdle {
-            assertTrue(GlassSourceDemand.required(source))
+            assertTrue(BackdropDemand.required(source))
             visible = false
         }
-        compose.runOnIdle { assertFalse(GlassSourceDemand.required(source)) }
+        compose.runOnIdle { assertFalse(BackdropDemand.required(source)) }
     }
 
     @Test fun cardProjectionConstructsItsPublicShadersWithACardSnapshot() {
         val bitmap = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
         compose.setContent {
-            ProvideCouiMaterials(couiControlsEnabled = true) {
+            ProvideVisualMaterials(glowEnabled = true) {
                 val renderer = checkNotNull(LocalNativeCardLightRenderer.current)
                 check(renderer(NativeCardLightRequest(
                     bitmap = bitmap,
@@ -309,7 +320,7 @@ class CouiMigrationUiTest {
             pixelsPerDp = LocalDensity.current.density
             MaterialTheme {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = VisualEffectMode.ColorOsGlow, couiKitAvailable = true)) {
+                    effectiveMode = VisualEffectMode.Glow, couiKitAvailable = true)) {
                     ProvideCouiMenuBackdrop { source ->
                         Box(Modifier.fillMaxSize().then(source)) {
                             ControlPickerDialog(PickerDialogRequest(true, "选择时间", false, {}, null, null,
@@ -339,19 +350,19 @@ class CouiMigrationUiTest {
             override fun DrawScope.drawBackdrop(density: Density, coordinates: LayoutCoordinates?,
                 layerBlock: (GraphicsLayerScope.() -> Unit)?) { drawRect(Color(0xFF104050)) }
         }
-        val draft = mutableStateOf<com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft?>(
-            com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleDraft(1, 20, 1, true, false, "2026-09-01"))
+        val draft = mutableStateOf<com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft?>(
+            com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft(1, 20, 1, true, false, "2026-09-01"))
         var saves = 0
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = VisualEffectMode.ColorOsGlow, couiKitAvailable = true)) {
-                    ProvideCouiMaterials(couiControlsEnabled = true) {
+                    effectiveMode = VisualEffectMode.Glow, couiKitAvailable = true)) {
+                    ProvideVisualMaterials(glowEnabled = true) {
                         ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                             Box(Modifier.fillMaxSize().then(source)) {
                                 com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets(
                                     draft.value, defaultConfig(), backdrop, { draft.value = it }, { draft.value = null }, {},
-                                    { _, done -> saves++; done() }, suppressDetailedButton = false,
+                                { _, _, done -> saves++; done(null) }, suppressDetailedButton = false,
                                     onDetailedSettings = { _, _, _, _, _ -> })
                             }
                         }
@@ -361,7 +372,7 @@ class CouiMigrationUiTest {
         }
         compose.onNodeWithText("课表设置").assertExists()
         val detail = compose.onNode(hasText("详细设置") and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        val cancel = compose.onNode(hasText("取消") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val cancel = compose.onNode(hasText("返回") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         val done = compose.onNode(hasText("完成") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         assertEquals(cancel.left, detail.left, 2f)
         assertEquals(done.right, detail.right, 2f)
@@ -446,7 +457,7 @@ class CouiMigrationUiTest {
         val year = mutableIntStateOf(2024)
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                effectiveMode = VisualEffectMode.ColorOsGlow, couiKitAvailable = true)) {
+                effectiveMode = VisualEffectMode.Glow, couiKitAvailable = true)) {
                 MaterialTheme {
                     SettingsDatePickerContent(year.intValue, 2, 31,
                         { changes++ }, { changes++ }, { changes++ })
@@ -472,12 +483,14 @@ class CouiMigrationUiTest {
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = if (glow.value) VisualEffectMode.ColorOsGlow else VisualEffectMode.LiquidGlass,
+                    effectiveMode = if (glow.value) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass,
                     couiKitAvailable = true)) {
-                    ProvideCouiMaterials(couiControlsEnabled = glow.value) {
+                    ProvideVisualMaterials(glowEnabled = glow.value) {
                         ProvideCouiMenuBackdrop { source ->
                             Box(Modifier.fillMaxSize().then(source)) {
-                                ScheduleNameDialog("命名", "原名", null, defaultConfig(), submissions::add, {})
+                                com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlNameDialog(
+                                    "命名", "原名", false, null, {}, submissions::add
+                                )
                             }
                         }
                     }

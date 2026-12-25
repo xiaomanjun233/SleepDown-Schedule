@@ -1,0 +1,23 @@
+<resources>
+    <string name="action_back">返回</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_done">完成</string>
+    <string name="action_ok">确定</string>
+    <string name="action_save">保存</string>
+    <string name="calendar_fri">周五</string>
+    <string name="calendar_mon">周一</string>
+    <string name="calendar_sat">周六</string>
+    <string name="calendar_sun">周日</string>
+    <string name="calendar_thu">周四</string>
+    <string name="calendar_tue">周二</string>
+    <string name="calendar_wed">周三</string>
+    <string name="calendar_weekday">周%1$s</string>
+    <string name="calendar_mon_full">星期一</string>
+    <string name="calendar_tue_full">星期二</string>
+    <string name="calendar_wed_full">星期三</string>
+    <string name="calendar_thu_full">星期四</string>
+    <string name="calendar_fri_full">星期五</string>
+    <string name="calendar_sat_full">星期六</string>
+    <string name="calendar_sun_full">星期日</string>
+    <string name="duration_minutes">%1$s 分钟</string>
+</resources>

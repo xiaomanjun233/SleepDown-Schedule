@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
@@ -55,16 +56,16 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeReleaseInfo
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.couiUpdateCardMaterial
-import com.xiaomanjun.sleepdownschedule.glass.couiUpdateCardOutline
+import com.xiaomanjun.sleepdownschedule.glow.couiUpdateCardMaterial
+import com.xiaomanjun.sleepdownschedule.glow.couiUpdateCardOutline
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import kotlin.math.roundToInt
@@ -200,13 +201,13 @@ private fun SoftwareUpdateStatus(
             SoftwareUpdateChecking(Color.White, Modifier.fillMaxWidth())
         } else {
             val (heading, summary) = when (dialog) {
-                is AppUpdateDialog.UpToDate -> "已是最新版本" to version
-                is AppUpdateDialog.Available -> "发现新版本" to version
-                is AppUpdateDialog.Downloading -> "正在下载" to version
-                is AppUpdateDialog.Error -> "检查更新失败" to dialog.message
-                is AppUpdateDialog.NoApk -> "本次发布未附带安装包" to dialog.release.name
-                AppUpdateDialog.InstallPermissionRequired -> "安装包已下载" to "允许安装此来源的应用后继续。"
-                else -> "软件版本" to version
+                is AppUpdateDialog.UpToDate -> stringResource(R.string.update_up_to_date) to version
+                is AppUpdateDialog.Available -> stringResource(R.string.update_available) to version
+                is AppUpdateDialog.Downloading -> stringResource(R.string.update_downloading) to version
+                is AppUpdateDialog.Error -> stringResource(R.string.update_check_failed) to dialog.message
+                is AppUpdateDialog.NoApk -> stringResource(R.string.update_no_apk) to dialog.release.name
+                AppUpdateDialog.InstallPermissionRequired -> stringResource(R.string.update_downloaded) to stringResource(R.string.update_allow_install)
+                else -> stringResource(R.string.update_version) to version
             }
             Column(Modifier.fillMaxWidth().padding(24.dp)) {
                 Text(heading, color = Color.White,
@@ -245,21 +246,21 @@ internal fun SoftwareUpdateVersionNotes(
     val headingStyle = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = 19.sp, lineHeight = 26.sp)
     val bodyStyle = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(fontSize = 15.sp, lineHeight = 23.sp)
     Column(Modifier.fillMaxWidth().padding(18.dp)) {
-        Text("软件版本", color = foreground, style = headingStyle)
+        Text(stringResource(R.string.update_version), color = foreground, style = headingStyle)
         Text(version, Modifier.padding(top = 5.dp), color = body, style = bodyStyle)
         if (downloadError != null) Text(downloadError, Modifier.padding(top = 8.dp), color = body, style = bodyStyle)
         Box(Modifier.padding(top = 18.dp, bottom = 14.dp).fillMaxWidth().height(.5.dp)
             .background(divider))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("更新说明", color = foreground, style = headingStyle)
+            Text(stringResource(R.string.update_notes), color = foreground, style = headingStyle)
             CouiCapsuleButton(
                 modifier = Modifier.width(36.dp), height = 36.dp,
                 onClick = { expanded = !expanded }, dark = !lightFrame,
                 colors = if (lightFrame) CouiButtonDefaults.secondaryColors(dark = false) else SoftwareUpdateToolbarColors,
                 contentPadding = PaddingValues(0.dp), pressFeedback = true,
             ) {
-                Icon(Icons.Rounded.ExpandMore, if (expanded) "收起更新说明" else "展开更新说明",
+                Icon(Icons.Rounded.ExpandMore, if (expanded) stringResource(R.string.update_collapse_notes) else stringResource(R.string.update_expand_notes),
                     Modifier.size(23.dp).rotate(arrowRotation), tint = foreground)
             }
         }
@@ -270,7 +271,7 @@ internal fun SoftwareUpdateVersionNotes(
         ) {
             Column(Modifier.padding(top = 7.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 if (sections.isEmpty()) {
-                    Text("此版本暂无更新说明。", color = body, style = bodyStyle)
+                    Text(stringResource(R.string.update_no_notes), color = body, style = bodyStyle)
                 }
                 sections.forEach { section ->
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

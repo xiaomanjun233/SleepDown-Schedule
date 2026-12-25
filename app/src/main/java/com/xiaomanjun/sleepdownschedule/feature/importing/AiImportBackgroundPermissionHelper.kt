@@ -13,11 +13,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.kyant.backdrop.Backdrop
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 
 /** One-time, non-blocking guidance for OEM background network restrictions. */
 internal object AiImportBackgroundPermissionHelper {
@@ -120,21 +121,20 @@ internal fun rememberAiImportBackgroundPermissionGate(): AiImportBackgroundPermi
 @Composable
 internal fun AiImportBackgroundPermissionTip(
     state: AiImportBackgroundPermissionGateState,
-    backdrop: Backdrop?,
     config: ScheduleConfigEntity
 ) {
     if (!state.showTip) return
     LiquidAlertDialog(
-        title = "建议允许后台运行",
-        message = "AI 教务导入通常需要几十秒完成处理。为防止切到后台后系统限制网络导致中断，建议允许应用后台运行。",
+        title = stringResource(R.string.import_bg_perm_title),
+        message = stringResource(R.string.import_bg_perm_message),
         actions = listOf(
             LiquidAlertAction(
-                label = "取消",
+                label = stringResource(R.string.action_cancel),
                 style = LiquidAlertActionStyle.Cancel,
                 onClick = state::cancelAndContinue
             ),
             LiquidAlertAction(
-                label = "去开启",
+                label = stringResource(R.string.import_bg_perm_enable),
                 style = LiquidAlertActionStyle.Primary,
                 onClick = state::requestPermission
             )

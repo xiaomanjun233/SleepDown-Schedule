@@ -4,7 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.webkit.WebView
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
-import com.xiaomanjun.sleepdownschedule.feature.agent.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
@@ -15,6 +15,23 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiTaskWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduPrimaryTools
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.EduWorkspaceTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.ReadImportMaterialTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.TaskWorkspaceTool
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportClarificationRequired
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)

@@ -36,12 +36,15 @@ internal data class HomeDropletFrame(
     val contentAlpha: Float,
     val sourceAlpha: Float,
     val motionBlur: Float,
-    val menuBlend: Float
+    val menuBlend: Float,
+    val contentScale: Float = 1f,
+    val contentOffset: Float = 0f,
 )
 
 internal fun HomeDropletFrame.curveValues(): FloatArray = floatArrayOf(
     glass.drop.left, glass.drop.top, glass.drop.right, glass.drop.bottom,
-    glass.dropRadius, glass.dropTaper, contentAlpha, sourceAlpha, motionBlur, menuBlend
+    glass.dropRadius, glass.dropTaper, contentAlpha, sourceAlpha, motionBlur, menuBlend,
+    glass.radiusX, glass.exponent, contentScale, contentOffset
 )
 
 internal fun HomeDropletFrame.withCurveContinuity(curve: MorphCurveContinuity, p: Float): HomeDropletFrame {
@@ -51,9 +54,11 @@ internal fun HomeDropletFrame.withCurveContinuity(curve: MorphCurveContinuity, p
     val top = v(1, glass.drop.top)
     return copy(glass = glass.copy(
         drop = Rect(left, top, v(2, glass.drop.right).coerceAtLeast(left + 1f), v(3, glass.drop.bottom).coerceAtLeast(top + 1f)),
-        dropRadius = v(4, glass.dropRadius).coerceAtLeast(0f), dropTaper = v(5, glass.dropTaper)
+        dropRadius = v(4, glass.dropRadius).coerceAtLeast(0f), dropTaper = v(5, glass.dropTaper),
+        radiusX = v(10, glass.radiusX).coerceAtLeast(0f), exponent = v(11, glass.exponent).coerceAtLeast(2f)
     ), contentAlpha = v(6, contentAlpha).coerceIn(0f, 1f), sourceAlpha = v(7, sourceAlpha).coerceIn(0f, 1f),
-        motionBlur = v(8, motionBlur).coerceAtLeast(0f), menuBlend = v(9, menuBlend).coerceIn(0f, 1f))
+        motionBlur = v(8, motionBlur).coerceAtLeast(0f), menuBlend = v(9, menuBlend).coerceIn(0f, 1f),
+        contentScale = v(12, contentScale), contentOffset = v(13, contentOffset))
 }
 
 /** One continuous volume: contraction overlaps travel, then height leads the lateral opening. */
@@ -126,8 +131,7 @@ internal fun homeDropletFrame(
         center.x + width / 2f, center.y + height / 2f)
     return HomeDropletFrame(
         glass = GlassDropletGeometry(
-            body = Rect.Zero, bodyRadius = 0f, drop = rect, dropRadius = corner,
-            joinRadius = 0f, dropTaper = taper
+            drop = rect, dropRadius = corner, dropTaper = taper
         ), contentAlpha = contentAlpha, sourceAlpha = sourceAlpha,
         motionBlur = motion * 3f * density * if (closing) 1f else openingStretch,
         menuBlend = menuBlend

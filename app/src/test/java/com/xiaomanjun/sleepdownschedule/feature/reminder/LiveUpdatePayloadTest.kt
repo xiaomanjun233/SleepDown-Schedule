@@ -9,6 +9,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 class LiveUpdatePayloadTest {
     private val zone = ZoneId.of("Asia/Shanghai")
@@ -179,7 +183,8 @@ class LiveUpdatePayloadTest {
 
         val status = payload.statusAt(firstEnd)
         assertEquals(LiveUpdatePhase.IN_CLASS, status.phase)
-        assertEquals(0, status.progressPercent)
+        assertEquals(45, status.progressPercent)
+        assertEquals(secondEnd, status.nextTransitionAtMillis)
         assertNull(payload.copy(segments = emptyList()).statusAt(firstStart).progressPercent)
     }
 
@@ -203,5 +208,37 @@ class LiveUpdatePayloadTest {
         assertNull(payload.statusAt(epoch(22, 0)).progressPercent)
         assertFalse(payload.shouldStop(expiry - 1))
         assertTrue(payload.shouldStop(expiry))
+    }
+
+    @Test
+    fun contiguousZeroBreakPeriodsMergeIntoOneEndCountdown() {
+        val start = epoch(8, 30)
+        val seam = epoch(9, 15)
+        val end = epoch(10, 0)
+        val laterStart = epoch(10, 10)
+        val laterEnd = epoch(10, 55)
+        val contiguous = coursePayload().copy(
+            timeText = "08:30 - 10:00",
+            segments = listOf(LiveUpdateSegment(start, seam), LiveUpdateSegment(seam, end)),
+            expiresAtMillis = end,
+        )
+        assertEquals(listOf(start, end), contiguous.refreshBoundaries())
+        val mid = contiguous.statusAt(epoch(8, 50))
+        assertEquals(LiveUpdatePhase.IN_CLASS, mid.phase)
+        assertEquals("10:00下课 · 还有70分钟", mid.detailText)
+        assertEquals(end, mid.nextTransitionAtMillis)
+        assertEquals(LiveUpdatePhase.IN_CLASS, contiguous.statusAt(seam).phase)
+
+        val mixed = contiguous.copy(
+            segments = listOf(
+                LiveUpdateSegment(start, seam),
+                LiveUpdateSegment(seam, end),
+                LiveUpdateSegment(laterStart, laterEnd),
+            ),
+            expiresAtMillis = laterEnd,
+        )
+        assertEquals(listOf(start, end, laterStart, laterEnd), mixed.refreshBoundaries())
+        assertEquals("10:00课间 · 还有70分钟", mixed.statusAt(epoch(8, 50)).detailText)
+        assertEquals(LiveUpdatePhase.BREAK, mixed.statusAt(end).phase)
     }
 }

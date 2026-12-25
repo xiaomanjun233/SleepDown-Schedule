@@ -10,6 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetDefaultAppearanceId
 
 class WidgetCustomizationLogicTest {
     @Test
@@ -423,14 +426,17 @@ class WidgetCustomizationLogicTest {
 
     @Test
     fun sharedWallpaperIsDeletedOnlyAfterLastReferenceDisappears() {
-        val shared = "file:///shared.jpg"
-        val other = "file:///other.jpg"
-        val first = WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_LARGE).copy(wallpaperUri = shared)
-        val second = WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_SQUARE, 7).copy(wallpaperUri = shared)
+        val shared = java.io.File("shared.jpg").absoluteFile
+        val other = java.io.File("other.jpg").absoluteFile
+        val uri = shared.toURI().toString()
+        val first = WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_LARGE).copy(wallpaperUri = uri)
+        val second = WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_SQUARE, 7).copy(wallpaperUri = uri)
 
-        assertFalse(shared in unreferencedWidgetWallpaperUris(listOf(first, second), listOf(shared, other)))
-        assertTrue(other in unreferencedWidgetWallpaperUris(listOf(first, second), listOf(shared, other)))
-        assertTrue(shared in unreferencedWidgetWallpaperUris(emptyList(), listOf(shared)))
+        fun candidates(vararg appearances: WidgetAppearanceEntity) =
+            unreferencedWallpaperFiles(appearances.mapNotNull { it.wallpaperUri }, listOf(shared, other))
+        assertEquals(setOf(other), candidates(first, second))
+        assertEquals(setOf(other), candidates(second))
+        assertEquals(setOf(shared, other), candidates())
     }
 
     @Test

@@ -92,6 +92,7 @@ class CouiBackdrop internal constructor(
     private var isolateWhenIdle = true
     private var activeConsumers by mutableIntStateOf(0)
     private var recordWhenIdle by mutableStateOf(true)
+    private var invalidateSourceDraw: (() -> Unit)? = null
     private val redrawSignal = mutableStateOf(Unit, neverEqualPolicy())
     private val sourceToTarget = Matrix()
     // 首次采样可能先于源绘制, 就绪状态必须唤醒已等待的消费者。
@@ -127,11 +128,19 @@ class CouiBackdrop internal constructor(
         }
     }
 
+    internal fun attachSourceDrawInvalidator(invalidator: (() -> Unit)?) {
+        invalidateSourceDraw = invalidator
+    }
+
     private fun retain() {
+        val wasIdle = activeConsumers == 0
         activeConsumers++
         retainExternal()
         parent?.retain()
         updateCompositingStrategy()
+        if (wasIdle && !recordWhenIdle) {
+            invalidateSourceDraw?.invoke()
+        }
     }
 
     private fun release() {
@@ -273,10 +282,14 @@ private data class BackdropElement(val backdrop: CouiBackdrop) : ModifierNodeEle
         if (node.backdrop === backdrop) return
         val coordinates = node.backdrop.coordinates
         CouiRenderDiagnostics.detachSource(node.backdrop)
+        node.backdrop.attachSourceDrawInvalidator(null)
         node.backdrop.detach()
         node.backdrop = backdrop
         backdrop.coordinates = coordinates
-        if (node.isAttached) CouiRenderDiagnostics.attachSource(backdrop) { node.invalidateDraw() }
+        if (node.isAttached) {
+            backdrop.attachSourceDrawInvalidator { node.invalidateDraw() }
+            CouiRenderDiagnostics.attachSource(backdrop) { node.invalidateDraw() }
+        }
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -291,6 +304,7 @@ private class BackdropNode(var backdrop: CouiBackdrop) : Modifier.Node(), DrawMo
     override fun onAttach() {
         // Dialog 内必须从实际节点取得 View, 不使用外层 Composition 的 LocalView。
         observer = requireView().viewTreeObserver.also { it.addOnPreDrawListener(this) }
+        backdrop.attachSourceDrawInvalidator { invalidateDraw() }
         if (CouiRenderDiagnostics.enabled) {
             observer?.addOnWindowFocusChangeListener(this)
             CouiRenderDiagnostics.attachSource(backdrop) { invalidateDraw() }
@@ -301,6 +315,7 @@ private class BackdropNode(var backdrop: CouiBackdrop) : Modifier.Node(), DrawMo
         val current = observer?.takeIf { it.isAlive } ?: requireView().viewTreeObserver
         current.removeOnPreDrawListener(this)
         current.removeOnWindowFocusChangeListener(this)
+        backdrop.attachSourceDrawInvalidator(null)
         CouiRenderDiagnostics.detachSource(backdrop)
         observer = null
         backdrop.detach()

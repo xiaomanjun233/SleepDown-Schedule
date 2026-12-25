@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.day
 
+import com.xiaomanjun.sleepdownschedule.feature.home.homeTextShadowStrength
+import com.xiaomanjun.sleepdownschedule.feature.home.visibleWallpaperLuminance
+
 import org.junit.Assert.*
 import org.junit.Test
 

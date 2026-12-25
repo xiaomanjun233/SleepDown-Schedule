@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import com.xiaomanjun.sleepdownschedule.R
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -51,7 +53,7 @@ import com.itos.coui.search.rememberCouiSearchBarState
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.text.rememberCouiTextStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.CouiFormTabs
+import com.xiaomanjun.sleepdownschedule.ui.controls.CouiFormTabs
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSelectionDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.InlineRegularImportHostState
@@ -61,10 +63,11 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWareh
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal data class OnboardingImportFooterState(
-    val label: String = "选择文件导入",
+    val label: String,
     val enabled: Boolean = true,
     val onClick: () -> Unit = {},
 )
@@ -92,16 +95,15 @@ internal fun OnboardingImportContentPage(
     onFooterStateChanged: (OnboardingImportFooterState) -> Unit,
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    rehearsal: FirstLaunchGuideRehearsal? = null,
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val pageColors = onboardingCouiPageColors()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
 
-    var userSelectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val selectedTab = if (rehearsal?.showEducation == true) 1 else userSelectedTab
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var parsedDraft by remember { mutableStateOf<ImportDraft?>(null) }
     var createNewSchedule by rememberSaveable(state.schedules.size) {
         mutableStateOf(state.schedules.isNotEmpty() && !hasExistingCourses)
@@ -137,32 +139,35 @@ internal fun OnboardingImportContentPage(
     }
 
     fun refreshWarehouse(manual: Boolean) {
-        if (rehearsal != null || warehouseRefreshing) return
+        if (warehouseRefreshing) return
         warehouseRefreshing = true
-        if (manual) warehouseStatus = "正在更新高校适配列表…"
+        if (manual) warehouseStatus = strings.getString(R.string.guide_updating_schools)
         scope.launch {
-            runCatching {
-                if (manual) ShiguangWarehouseUpdater.refresh(context)
+            try {
+                val result = if (manual) ShiguangWarehouseUpdater.refresh(context)
                 else ShiguangWarehouseUpdater.refreshIfStale(context)
-            }.onSuccess { result ->
                 if (result?.changed == true) warehouseGeneration += 1
                 if (manual) {
-                    warehouseStatus = if (result?.changed == true) "高校适配列表已更新" else "已是最新高校适配列表"
+                    warehouseStatus = if (result?.changed == true) strings.getString(R.string.guide_updated) else strings.getString(R.string.guide_up_to_date)
                 }
-            }.onFailure { err ->
-                if (manual) warehouseStatus = "更新失败：${err.message ?: "请检查网络连接"}"
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
+                if (manual) warehouseStatus = strings.getString(R.string.guide_update_error,
+                    err.message ?: strings.getString(R.string.guide_network_error))
+            } finally {
+                warehouseRefreshing = false
             }
-            warehouseRefreshing = false
         }
     }
 
-    LaunchedEffect(selectedTab, rehearsal) {
-        if (rehearsal == null && selectedTab == 1 && ShiguangWarehouseUpdater.isRefreshStale(context)) {
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1 && ShiguangWarehouseUpdater.isRefreshStale(context)) {
             refreshWarehouse(manual = false)
         }
     }
 
-    var regularFooter by remember { mutableStateOf(OnboardingImportFooterState()) }
+    var regularFooter by remember { mutableStateOf(OnboardingImportFooterState(strings.getString(R.string.guide_choose_file))) }
     val latestOnFinished by rememberUpdatedState(onFinished)
     val latestOnCommit by rememberUpdatedState(onCommitImportDraft)
 
@@ -170,7 +175,7 @@ internal fun OnboardingImportContentPage(
         selectedTab == 0 && parsedDraft != null -> {
             val draft = parsedDraft!!
             OnboardingImportFooterState(
-                label = if (submitting) "正在导入…" else "确认导入",
+                label = if (submitting) strings.getString(R.string.guide_importing) else strings.getString(R.string.guide_confirm_import),
                 enabled = !submitting,
                 onClick = {
                     if (!submitting) {
@@ -181,7 +186,7 @@ internal fun OnboardingImportContentPage(
                             createNewSchedule,
                             { err ->
                                 submitting = false
-                                saveError = err.message ?: "保存失败，请重试"
+                                saveError = err.message ?: strings.getString(R.string.guide_save_failed)
                             },
                             {
                                 submitting = false
@@ -195,12 +200,12 @@ internal fun OnboardingImportContentPage(
         }
         selectedTab == 0 -> regularFooter
         hasExistingCourses -> OnboardingImportFooterState(
-            label = "完成设置",
+            label = strings.getString(R.string.guide_finish),
             enabled = true,
             onClick = latestOnFinished,
         )
         else -> OnboardingImportFooterState(
-            label = if (warehouseRefreshing) "更新中…" else "更新高校列表",
+            label = if (warehouseRefreshing) strings.getString(R.string.guide_updating) else strings.getString(R.string.guide_update_list),
             enabled = !warehouseRefreshing,
             onClick = { refreshWarehouse(manual = true) },
         )
@@ -221,13 +226,13 @@ internal fun OnboardingImportContentPage(
                 .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 4.dp),
         ) {
             CouiFormTabs(
-                labels = listOf("口令与文件", "教务系统"),
+                labels = listOf(strings.getString(R.string.guide_codes_files), strings.getString(R.string.guide_edu_portal)),
                 selectedIndex = selectedTab,
                 onSelected = { idx ->
-                    if (rehearsal == null && idx != selectedTab && !submitting) {
+                    if (idx != selectedTab && !submitting) {
                         focusManager.clearFocus(force = true)
                         keyboard?.hide()
-                        userSelectedTab = idx
+                        selectedTab = idx
                     }
                 },
                 dark = false,
@@ -238,10 +243,10 @@ internal fun OnboardingImportContentPage(
         if (selectedTab == 0) {
             val form: @Composable (InlineRegularImportHostState) -> Unit = { host ->
                     val nextFooter = when {
-                        host.resolving -> OnboardingImportFooterState("正在识别…", false) {}
-                        host.text.isNotBlank() -> OnboardingImportFooterState("识别并预览", host.enabled, host.onParse)
-                        hasExistingCourses -> OnboardingImportFooterState("完成设置", true, latestOnFinished)
-                        else -> OnboardingImportFooterState("选择文件导入", host.enabled, host.onUpload)
+                        host.resolving -> OnboardingImportFooterState(strings.getString(R.string.guide_recognizing), false) {}
+                        host.text.isNotBlank() -> OnboardingImportFooterState(strings.getString(R.string.guide_preview), host.enabled, host.onParse)
+                        hasExistingCourses -> OnboardingImportFooterState(strings.getString(R.string.guide_finish), true, latestOnFinished)
+                        else -> OnboardingImportFooterState(strings.getString(R.string.guide_choose_file), host.enabled, host.onUpload)
                     }
                     SideEffect {
                         if (parsedDraft == null && selectedTab == 0) {
@@ -251,253 +256,54 @@ internal fun OnboardingImportContentPage(
 
                     val draft = parsedDraft
                     if (draft == null) {
-                        val groupFooter = host.message?.takeIf { it.isNotBlank() }
-                            ?: "粘贴口令后可点击底部「识别并预览」，标准分享口令会自动识别"
-                        CouiGroup(
-                            title = "口令或文本导入",
-                            footer = groupFooter,
-                            colors = pageColors,
-                            shape = OnboardingTokens.CardShape,
-                            topSpacing = 12.dp,
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            ) {
-                                BasicTextField(
-                                    value = host.text,
-                                    onValueChange = host.onTextChange,
-                                    enabled = host.enabled,
-                                    minLines = 4,
-                                    maxLines = 6,
-                                    textStyle = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(
-                                        color = pageColors.title,
-                                        fontWeight = FontWeight.Normal,
-                                    ),
-                                    cursorBrush = SolidColor(OnboardingTokens.AccentBlue),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .semantics { contentDescription = "课表口令输入框" },
-                                    decorationBox = { inner ->
-                                        Box {
-                                            if (host.text.isEmpty()) {
-                                                BasicText(
-                                                    text = "粘贴 SleepDown / WakeUp / 星链分享口令，或直接输入课程信息",
-                                                    style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(
-                                                        color = pageColors.summary.copy(alpha = 0.72f),
-                                                    ),
-                                                )
-                                            }
-                                            inner()
-                                        }
-                                    },
-                                )
-                            }
-                            CouiDivider(color = pageColors.divider)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.End),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (host.text.isNotBlank()) {
-                                    BasicText(
-                                        text = "清空",
-                                        style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
-                                            color = pageColors.summary,
-                                            fontWeight = FontWeight.Medium,
-                                        ),
-                                        modifier = Modifier
-                                            .clickable(enabled = host.enabled) { host.onTextChange("") }
-                                            .padding(vertical = 2.dp),
-                                    )
-                                }
-                                BasicText(
-                                    text = "从剪贴板粘贴",
-                                    style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
-                                        color = OnboardingTokens.AccentBlue,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    modifier = Modifier
-                                        .clickable(enabled = host.enabled) {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                            val clipText = cm?.primaryClip?.takeIf { it.itemCount > 0 }
-                                                ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                                            if (clipText.isNotBlank()) host.onTextChange(clipText)
-                                        }
-                                        .padding(vertical = 2.dp),
-                                )
-                            }
-                        }
-
-                        CouiGroup(
-                            title = "从文件导入",
-                            footer = "支持课表截图、PDF、Excel、JSON 与 ICS 日历文件",
-                            colors = pageColors,
-                            shape = OnboardingTokens.CardShape,
-                        ) {
-                            CouiItem(
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AttachFile,
-                                        contentDescription = null,
-                                        tint = OnboardingTokens.AccentBlue,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                },
-                                title = {
-                                    CouiText(
-                                        text = "选择本地课表文件",
-                                        kind = CouiTextKind.ItemTitle,
-                                        color = pageColors.title,
-                                    )
-                                },
-                                summary = {
-                                    CouiText(
-                                        text = host.selectedFileName ?: "本地提取或由 AI 智能整理课程、节次与周次",
-                                        kind = CouiTextKind.ItemSummary,
-                                        color = pageColors.summary,
-                                    )
-                                },
-                                trailing = {
-                                    Icon(
-                                        imageVector = CouiIcons.Next,
-                                        contentDescription = null,
-                                        tint = pageColors.summary.copy(alpha = 0.65f),
-                                        modifier = Modifier.size(width = 11.dp, height = 20.dp),
-                                    )
-                                },
-                                enabled = host.enabled,
-                                onClick = host.onUpload,
-                                dark = false,
-                                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            )
-                        }
+                        OnboardingRegularImportInputSection(
+                            host = host,
+                            context = context,
+                        )
                     } else {
-                        val previewFooter = saveError ?: buildString {
-                            if (draft.courses.size > 6) append("仅展示前 6 门，确认导入后将完整保存全部 ${draft.courses.size} 门课程")
-                            else append("核对无误后点击底部「确认导入」即可写入本地课表")
-                        }
-                        CouiGroup(
-                            title = "课表识别预览",
-                            footer = previewFooter,
-                            colors = pageColors,
-                            shape = OnboardingTokens.CardShape,
-                            topSpacing = 12.dp,
-                        ) {
-                            CouiItem(
-                                title = {
-                                    CouiText(
-                                        text = "共识别 ${draft.courses.size} 门课程",
-                                        kind = CouiTextKind.ItemTitle,
-                                        color = OnboardingTokens.AccentBlue,
-                                    )
-                                },
-                                summary = {
-                                    CouiText(
-                                        text = "${draft.periods.size} 节课作息 · 共 ${draft.config.totalWeeks} 周",
-                                        kind = CouiTextKind.ItemSummary,
-                                        color = pageColors.summary,
-                                    )
-                                },
-                                dark = false,
-                                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            )
-                            if (state.schedules.isNotEmpty()) {
-                                CouiDivider(color = pageColors.divider)
-                                OnboardingCouiSwitchItem(
-                                    title = "创建为新课表",
-                                    summary = if (createNewSchedule) "保留原有课表并新建一份课表" else "覆盖当前课表的课程与作息",
-                                    checked = createNewSchedule,
-                                    enabled = !submitting,
-                                    onCheckedChange = { createNewSchedule = it },
-                                )
-                            }
-                            draft.courses.take(6).forEach { course ->
-                                CouiDivider(color = pageColors.divider)
-                                CouiItem(
-                                    title = {
-                                        CouiText(
-                                            text = course.name.ifBlank { "未命名课程" },
-                                            kind = CouiTextKind.ItemTitle,
-                                            color = pageColors.title,
-                                        )
-                                    },
-                                    summary = {
-                                        CouiText(
-                                            text = formatOnboardingCoursePreviewSummary(course),
-                                            kind = CouiTextKind.ItemSummary,
-                                            color = pageColors.summary,
-                                        )
-                                    },
-                                    dark = false,
-                                    contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
-                                )
-                            }
-                            CouiDivider(color = pageColors.divider)
-                            CouiItem(
-                                title = {
-                                    CouiText(
-                                        text = "重新输入或换一种方式",
-                                        kind = CouiTextKind.ItemTitle,
-                                        color = pageColors.summary,
-                                    )
-                                },
-                                enabled = !submitting,
-                                onClick = {
-                                    parsedDraft = null
-                                    saveError = null
-                                },
-                                dark = false,
-                                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                            )
-                        }
+                        OnboardingRegularImportPreviewSection(
+                            draft = draft,
+                            hasSchedules = state.schedules.isNotEmpty(),
+                            createNewSchedule = createNewSchedule,
+                            submitting = submitting,
+                            saveError = saveError,
+                            onCreateNewScheduleChange = { createNewSchedule = it },
+                            onResetDraft = {
+                                parsedDraft = null
+                                saveError = null
+                            },
+                        )
                     }
             }
-            if (rehearsal != null) {
-                val emptyForm = remember {
-                    InlineRegularImportHostState(
-                        text = "", onTextChange = {}, enabled = true, resolving = false,
-                        hasPreview = false, message = null, hasError = false, selectedFileName = null,
-                        onParse = {}, onUpload = {}, preview = {},
-                    )
-                }
-                form(emptyForm)
-            } else {
-                NormalizedAiManualImportScreen(
-                    state = state,
-                    backdrop = null,
-                    onCancel = {},
-                    inlinePreview = { _ -> },
-                    inlineHasPreview = parsedDraft != null,
-                    inlineSubmitting = submitting,
-                    onInlineTextChange = {
-                        parsedDraft = null
-                        saveError = null
-                    },
-                    onParsed = { draft ->
-                        parsedDraft = draft
-                        saveError = null
-                    },
-                    inlineFormOverride = form,
-                )
-            }
+            NormalizedAiManualImportScreen(
+                state = state,
+                backdrop = null,
+                onCancel = {},
+                inlinePreview = { _ -> },
+                inlineHasPreview = parsedDraft != null,
+                inlineSubmitting = submitting,
+                onInlineTextChange = {
+                    parsedDraft = null
+                    saveError = null
+                },
+                onParsed = { draft ->
+                    parsedDraft = draft
+                    saveError = null
+                },
+                inlineFormOverride = form,
+            )
         } else {
             val shownSchools = remember(groupedSchools) { groupedSchools.take(16) }
             val schoolFooter = when {
-                groupedSchools.isEmpty() -> "未找到匹配高校，可尝试更新适配列表或切换到「口令与文件」导入"
-                groupedSchools.size > shownSchools.size -> "当前显示前 ${shownSchools.size} 所，共 ${groupedSchools.size} 所高校匹配，请输入关键词精确筛选"
-                else -> "共收录 ${groupedSchools.size} 所高校，点击学校后登录教务系统即可同步课表"
+                groupedSchools.isEmpty() -> strings.getString(R.string.guide_no_school)
+                groupedSchools.size > shownSchools.size -> strings.getString(R.string.guide_top_schools, shownSchools.size, groupedSchools.size)
+                else -> strings.getString(R.string.guide_schools, groupedSchools.size)
             }
-            var userSearchExpanded by rememberSaveable { mutableStateOf(false) }
-            val searchExpanded = rehearsal?.searchExpanded ?: userSearchExpanded
+            var searchExpanded by rememberSaveable { mutableStateOf(false) }
             val searchBarState = rememberCouiSearchBarState(searchExpanded)
-            if (rehearsal != null) SideEffect { rehearsal.searchState = searchBarState }
             val resolvedBackdrop = searchBackdrop ?: rememberCouiBackdrop(diagnosticName = "onboarding-edu-search-fallback")
-            BackHandler(searchExpanded && rehearsal == null) {
-                userSearchExpanded = false
+            BackHandler(searchExpanded) {
+                searchExpanded = false
                 focusManager.clearFocus(force = true)
                 keyboard?.hide()
             }
@@ -509,25 +315,25 @@ internal fun OnboardingImportContentPage(
                 query = schoolQuery,
                 onQueryChange = { schoolQuery = it },
                 onExpandedChange = { expandedNow ->
-                    userSearchExpanded = expandedNow
+                    searchExpanded = expandedNow
                     if (!expandedNow) {
                         focusManager.clearFocus(force = true)
                         keyboard?.hide()
                     }
                 },
-                placeholder = "搜索学校或教务工具…",
-                cancelText = if (schoolQuery.isBlank()) "取消" else "搜索",
-                clearDescription = "清空搜索",
+                placeholder = strings.getString(R.string.guide_search_hint),
+                cancelText = if (schoolQuery.isBlank()) strings.getString(R.string.action_cancel) else strings.getString(R.string.guide_search),
+                clearDescription = strings.getString(R.string.guide_clear_search),
                 dark = false,
                 backdrop = resolvedBackdrop,
-                requestInputFocus = rehearsal == null,
+                requestInputFocus = true,
                 onSearch = {
                     focusManager.clearFocus(force = true)
                     keyboard?.hide()
                 },
                 onAction = {
                     if (schoolQuery.isBlank()) {
-                        userSearchExpanded = false
+                        searchExpanded = false
                     } else {
                         focusManager.clearFocus(force = true)
                         keyboard?.hide()
@@ -535,7 +341,7 @@ internal fun OnboardingImportContentPage(
                 },
             )
             CouiGroup(
-                title = "搜索高校教务系统",
+                title = strings.getString(R.string.guide_search_schools),
                 footer = schoolFooter,
                 colors = pageColors,
                 shape = OnboardingTokens.CardShape,
@@ -545,14 +351,14 @@ internal fun OnboardingImportContentPage(
                     CouiItem(
                         title = {
                             CouiText(
-                                text = "未找到匹配高校",
+                                text = strings.getString(R.string.guide_no_matches),
                                 kind = CouiTextKind.ItemTitle,
                                 color = pageColors.title,
                             )
                         },
                         summary = {
                             CouiText(
-                                text = "请更换学校名称或关键词后再试",
+                                text = strings.getString(R.string.guide_try_name),
                                 kind = CouiTextKind.ItemSummary,
                                 color = pageColors.summary,
                             )
@@ -575,7 +381,7 @@ internal fun OnboardingImportContentPage(
                         },
                         summary = {
                             CouiText(
-                                text = if (group.size == 1) group.first().adapterName else "包含 ${group.size} 个教务适配方案",
+                                text = if (group.size == 1) group.first().adapterName else strings.getString(R.string.guide_adapters, group.size),
                                 kind = CouiTextKind.ItemSummary,
                                 color = pageColors.summary,
                             )
@@ -601,21 +407,21 @@ internal fun OnboardingImportContentPage(
             }
 
             CouiGroup(
-                title = "适配仓库",
+                title = strings.getString(R.string.guide_adapter_source),
                 colors = pageColors,
                 shape = OnboardingTokens.CardShape,
             ) {
                 CouiItem(
                     title = {
                         CouiText(
-                            text = "更新高校适配列表",
+                            text = strings.getString(R.string.guide_update_schools),
                             kind = CouiTextKind.ItemTitle,
                             color = pageColors.title,
                         )
                     },
                     summary = {
                         CouiText(
-                            text = warehouseStatus ?: "当前共 ${adapters.size} 个可用教务适配",
+                            text = warehouseStatus ?: strings.getString(R.string.guide_adapter_count, adapters.size),
                             kind = CouiTextKind.ItemSummary,
                             color = pageColors.summary,
                         )
@@ -651,22 +457,235 @@ internal fun OnboardingImportContentPage(
     }
 }
 
-private fun formatOnboardingCoursePreviewSummary(course: CourseEntity): String {
-    val weekdayName = when (course.weekday) {
-        1 -> "周一"
-        2 -> "周二"
-        3 -> "周三"
-        4 -> "周四"
-        5 -> "周五"
-        6 -> "周六"
-        7 -> "周日"
-        else -> "周${course.weekday}"
+@Composable
+private fun OnboardingRegularImportInputSection(
+    host: InlineRegularImportHostState,
+    context: Context,
+) {
+    val strings = LocalContext.current.resources
+    val pageColors = onboardingCouiPageColors()
+    val groupFooter = host.message?.takeIf { it.isNotBlank() }
+        ?: strings.getString(R.string.guide_paste_hint)
+    CouiGroup(
+        title = strings.getString(R.string.guide_code_text),
+        footer = groupFooter,
+        colors = pageColors,
+        shape = OnboardingTokens.CardShape,
+        topSpacing = 12.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        ) {
+            BasicTextField(
+                value = host.text,
+                onValueChange = host.onTextChange,
+                enabled = host.enabled,
+                minLines = 4,
+                maxLines = 6,
+                textStyle = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(
+                    color = pageColors.title,
+                    fontWeight = FontWeight.Normal,
+                ),
+                cursorBrush = SolidColor(OnboardingTokens.AccentBlue),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = strings.getString(R.string.guide_code_input) },
+                decorationBox = { inner ->
+                    Box {
+                        if (host.text.isEmpty()) {
+                            BasicText(
+                                text = strings.getString(R.string.guide_code_hint),
+                                style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(
+                                    color = pageColors.summary.copy(alpha = 0.72f),
+                                ),
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
+        CouiDivider(color = pageColors.divider)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (host.text.isNotBlank()) {
+                BasicText(
+                    text = strings.getString(R.string.guide_clear),
+                    style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
+                        color = pageColors.summary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = Modifier
+                        .clickable(enabled = host.enabled) { host.onTextChange("") }
+                        .padding(vertical = 2.dp),
+                )
+            }
+            BasicText(
+                text = strings.getString(R.string.guide_clipboard),
+                style = rememberCouiTextStyle(CouiTextKind.ItemValue).copy(
+                    color = OnboardingTokens.AccentBlue,
+                    fontWeight = FontWeight.Medium,
+                ),
+                modifier = Modifier
+                    .clickable(enabled = host.enabled) {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        val clipText = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        if (clipText.isNotBlank()) host.onTextChange(clipText)
+                    }
+                    .padding(vertical = 2.dp),
+            )
+        }
     }
+
+    CouiGroup(
+        title = strings.getString(R.string.guide_file_import),
+        footer = strings.getString(R.string.guide_file_hint),
+        colors = pageColors,
+        shape = OnboardingTokens.CardShape,
+    ) {
+        CouiItem(
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.AttachFile,
+                    contentDescription = null,
+                    tint = OnboardingTokens.AccentBlue,
+                    modifier = Modifier.size(22.dp),
+                )
+            },
+            title = {
+                CouiText(
+                    text = strings.getString(R.string.guide_local_file),
+                    kind = CouiTextKind.ItemTitle,
+                    color = pageColors.title,
+                )
+            },
+            summary = {
+                CouiText(
+                    text = host.selectedFileName ?: strings.getString(R.string.guide_local_hint),
+                    kind = CouiTextKind.ItemSummary,
+                    color = pageColors.summary,
+                )
+            },
+            trailing = {
+                Icon(
+                    imageVector = CouiIcons.Next,
+                    contentDescription = null,
+                    tint = pageColors.summary.copy(alpha = 0.65f),
+                    modifier = Modifier.size(width = 11.dp, height = 20.dp),
+                )
+            },
+            enabled = host.enabled,
+            onClick = host.onUpload,
+            dark = false,
+            contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun OnboardingRegularImportPreviewSection(
+    draft: ImportDraft,
+    hasSchedules: Boolean,
+    createNewSchedule: Boolean,
+    submitting: Boolean,
+    saveError: String?,
+    onCreateNewScheduleChange: (Boolean) -> Unit,
+    onResetDraft: () -> Unit,
+) {
+    val strings = LocalContext.current.resources
+    val pageColors = onboardingCouiPageColors()
+    val previewFooter = saveError ?: buildString {
+        if (draft.courses.size > 6) append(strings.getString(R.string.guide_first_six, draft.courses.size))
+        else append(strings.getString(R.string.guide_confirm_hint))
+    }
+    CouiGroup(
+        title = strings.getString(R.string.guide_schedule_preview),
+        footer = previewFooter,
+        colors = pageColors,
+        shape = OnboardingTokens.CardShape,
+        topSpacing = 12.dp,
+    ) {
+        CouiItem(
+            title = {
+                CouiText(
+                    text = strings.getString(R.string.guide_found, draft.courses.size),
+                    kind = CouiTextKind.ItemTitle,
+                    color = OnboardingTokens.AccentBlue,
+                )
+            },
+            summary = {
+                CouiText(
+                    text = strings.getString(R.string.guide_periods, draft.periods.size, draft.config.totalWeeks),
+                    kind = CouiTextKind.ItemSummary,
+                    color = pageColors.summary,
+                )
+            },
+            dark = false,
+            contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        )
+        if (hasSchedules) {
+            CouiDivider(color = pageColors.divider)
+            OnboardingCouiSwitchItem(
+                title = strings.getString(R.string.guide_as_new),
+                summary = if (createNewSchedule) strings.getString(R.string.guide_keep_current) else strings.getString(R.string.guide_overwrite),
+                checked = createNewSchedule,
+                enabled = !submitting,
+                onCheckedChange = onCreateNewScheduleChange,
+            )
+        }
+        draft.courses.take(6).forEach { course ->
+            CouiDivider(color = pageColors.divider)
+            CouiItem(
+                title = {
+                    CouiText(
+                        text = course.name.ifBlank { strings.getString(R.string.guide_untitled) },
+                        kind = CouiTextKind.ItemTitle,
+                        color = pageColors.title,
+                    )
+                },
+                summary = {
+                    CouiText(
+                        text = formatOnboardingCoursePreviewSummary(course, strings),
+                        kind = CouiTextKind.ItemSummary,
+                        color = pageColors.summary,
+                    )
+                },
+                dark = false,
+                contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 12.dp),
+            )
+        }
+        CouiDivider(color = pageColors.divider)
+        CouiItem(
+            title = {
+                CouiText(
+                    text = strings.getString(R.string.guide_retry_input),
+                    kind = CouiTextKind.ItemTitle,
+                    color = pageColors.summary,
+                )
+            },
+            enabled = !submitting,
+            onClick = onResetDraft,
+            dark = false,
+            contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+        )
+    }
+}
+
+private fun formatOnboardingCoursePreviewSummary(course: CourseEntity, strings: android.content.res.Resources): String {
+    val weekdayName = strings.weekdayName(course.weekday)
     val sortedPeriods = course.periods.sorted()
     val periodText = when {
-        sortedPeriods.isEmpty() -> "未定节次"
-        sortedPeriods.size == 1 -> "第${sortedPeriods.first()}节"
-        else -> "第${sortedPeriods.first()}–${sortedPeriods.last()}节"
+        sortedPeriods.isEmpty() -> strings.getString(R.string.guide_unknown_period)
+        sortedPeriods.size == 1 -> strings.getString(R.string.course_period, sortedPeriods.first())
+        else -> strings.getString(R.string.course_range, sortedPeriods.first(), sortedPeriods.last())
     }
     return listOfNotNull(
         "$weekdayName · $periodText",

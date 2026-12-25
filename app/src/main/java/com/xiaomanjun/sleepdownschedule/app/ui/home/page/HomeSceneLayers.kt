@@ -1,0 +1,419 @@
+package com.xiaomanjun.sleepdownschedule.app.ui.home.page
+
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.unit.roundToIntSize
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeFrozenBlurSampleScale
+import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.campusBlurSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.util.lerp
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.ceil
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeOverlayDepth
+import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
+import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneRecorder
+import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundZoomRestScale
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentHomeBackdropBlur
+import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusControlMotion
+import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusPullState
+import com.xiaomanjun.sleepdownschedule.feature.campus.ui.buildCampusPanelBlurEffect
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeBackgroundBlurLayer
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeBackgroundZoomLayer
+import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutController
+import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapController
+import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState
+import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerState
+import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
+
+/** The schedule manager sits inside zoom but outside recording and blur. */
+@Composable
+internal fun HomeSceneLayers(
+    depth: HomeOverlayDepth,
+    dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
+    courseShortcuts: CourseShortcutController,
+    courseOverlapPreview: ScheduleOverlapController,
+    pickerState: SchedulePickerState,
+    recorder: HomeSceneRecorder,
+    motion: HomePageMotion,
+    frozen: Boolean,
+    key: String,
+    scheduleId: Int,
+    prompts: HomeLaunchPrompts,
+    campusPull: CampusPullState? = null,
+    campusPanelBackdrop: LayerBackdrop? = null,
+    manager: @Composable BoxScope.() -> Unit,
+    page: @Composable BoxScope.() -> Unit
+) {
+    val density = LocalDensity.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (campusPanelBackdrop != null) {
+                    Modifier.glassBackdropProducer(
+                        backdrop = campusPanelBackdrop,
+                        enabled = campusPull?.selectedService != null,
+                    )
+                } else Modifier
+            )
+    ) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .graphicsLayer {
+                val zoom = dayAgentBackgroundMotionState.backgroundZoom.value
+                val depthProgress =
+                    ((1f - zoom) / (1f - DayAgentBackgroundZoomRestScale)).coerceIn(0f, 1f)
+                val assistantBlurPx = with(density) { DayAgentHomeBackdropBlur.toPx() } * depthProgress
+                renderEffect = if (assistantBlurPx > 0.001f) BlurEffect(assistantBlurPx, assistantBlurPx, TileMode.Mirror) else null
+            }
+            .then(
+                if (campusPull?.visible == true &&
+                    Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance
+                ) campusPanelFilter(
+                    pull = campusPull,
+                    retainedScene = recorder.layer,
+                    retainedSceneReady = { pickerState.phase is CustomizeUiState.Home && recorder.matches(key) },
+                    backgroundZoom = { dayAgentBackgroundMotionState.backgroundZoom.value },
+                ) else Modifier
+            )
+    ) {
+        val usingFastCampusPanel = campusPull?.visible == true &&
+            pickerState.phase is CustomizeUiState.Home && Build.VERSION.SDK_INT >= 31 &&
+            !AppMaterialPreferences.effectiveSuperPerformance
+        // Reflect the edges around the same fixed centre as the scaled home and its card samples.
+        // Skipped when campusPanelFilter owns the pre-recorded mirrored downsampled surface.
+        if (!usingFastCampusPanel) Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val campusProgress = campusPull?.clampedExpand ?: 0f
+                    if (campusProgress <= 0.001f) return@drawBehind
+                    if (pickerState.phase !is CustomizeUiState.Home) return@drawBehind
+                    val layer = recorder.layer
+                    if (layer.size.width <= 0 || layer.size.height <= 0) return@drawBehind
+                    val w = size.width
+                    val h = size.height
+                    val zoom = dayAgentBackgroundMotionState.backgroundZoom.value
+                    val campusScale = lerp(1f, CampusControlMotion.BackgroundRestScale, campusProgress)
+                    val s = zoom * campusScale
+                    withTransform({
+                        translate(w * 0.5f, h * 0.5f)
+                        scale(s, s, Offset.Zero)
+                        translate(-w * 0.5f, -h * 0.5f)
+                    }) {
+                        for (iy in -1..1) {
+                            for (ix in -1..1) {
+                                if (ix == 0 && iy == 0) continue
+                                withTransform({
+                                    translate(ix * w, iy * h)
+                                    if (ix != 0 || iy != 0) {
+                                        scale(
+                                            scaleX = if (ix != 0) -1f else 1f,
+                                            scaleY = if (iy != 0) -1f else 1f,
+                                            pivot = Offset(w * 0.5f, h * 0.5f),
+                                        )
+                                    }
+                                }) {
+                                    drawLayer(layer)
+                                }
+                            }
+                        }
+                    }
+                }
+        )
+        // The live home surface owns shared depth for source-anchored overlays. Consumers render
+        // outside this layer and compensate through rememberScreenScaledBackdrop, keeping the
+        // liquid sampling coordinates aligned without blurring the foreground panel itself.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val campusProgress = campusPull?.clampedExpand ?: 0f
+                    val zoom = dayAgentBackgroundMotionState.backgroundZoom.value
+                    val campusScale = lerp(1f, CampusControlMotion.BackgroundRestScale, campusProgress)
+                    scaleX = zoom * campusScale
+                    scaleY = zoom * campusScale
+                }
+        ) {
+            HomeBackgroundZoomLayer(
+                zoom = depth.zoom,
+                dimProgress = { maxOf(depth.blur(), courseShortcuts.dimProgress, courseOverlapPreview.backgroundBlurProgress) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                HomeBackgroundBlurLayer(
+                    blurProgress = { maxOf(depth.blur(), courseShortcuts.backgroundProgress, courseOverlapPreview.backgroundBlurProgress) },
+                    useFrozenHomeScene = { frozen && !motion.sidebar.moving },
+                    retainedScene = recorder.layer,
+                    replayUnblurredScene = campusPull?.visible == true,
+                    // The settled manager covers the entire page. The recorder can still prepare
+                    // a different schedule for a preview, without drawing Home behind the manager.
+                    sceneVisible = { pickerState.phase !is CustomizeUiState.Picker },
+                    prepareScene = { freeze ->
+                        recorder.prepare(this, freeze, prompts.ready, motion, scheduleId, key)
+                    },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Box(Modifier.fillMaxSize(), content = page)
+                }
+                manager()
+            }
+        }
+    }
+    }
+}
+
+// Pre-bake a 2-level 1/3-res mirrored blur pyramid (mid 5dp + full 18dp) ONCE per size/source.
+// Every drag/spring frame performs only smooth continuous GPU alpha + scale updates with zero
+// per-frame RenderEffect rebuilds, zero discrete blur stepping, and 100% opaque flat FBO output
+// so nested secondary-page gradient blurs never clip or darken screen edges.
+@androidx.annotation.RequiresApi(31)
+@Composable
+private fun campusPanelFilter(
+    pull: CampusPullState,
+    retainedScene: GraphicsLayer,
+    retainedSceneReady: () -> Boolean,
+    backgroundZoom: () -> Float,
+): Modifier {
+    val radius = with(LocalDensity.current) { CampusControlMotion.BackgroundMaxBlurDp.toPx() }
+    val clear = rememberGraphicsLayer()
+    val rawPadded = rememberGraphicsLayer()
+    val midStage = rememberGraphicsLayer()
+    val fullStage = rememberGraphicsLayer()
+    val midBaked = rememberGraphicsLayer()
+    val fullBaked = rememberGraphicsLayer()
+    val recordedSize = remember { AtomicReference(IntSize.Zero) }
+    val recordedSource = remember { AtomicReference<GraphicsLayer?>(null) }
+    val recordedMirrored = remember { AtomicBoolean(false) }
+    val recordedPaddedSize = remember { AtomicReference(IntSize.Zero) }
+    var recordTrigger by remember { mutableIntStateOf(0) }
+    val midEffect = remember(radius) {
+        buildCampusPanelBlurEffect(radius * 0.30f * HomeFrozenBlurSampleScale, 0.35f)?.asComposeRenderEffect()
+    }
+    val fullEffect = remember(radius) {
+        buildCampusPanelBlurEffect(radius * HomeFrozenBlurSampleScale, 1f)?.asComposeRenderEffect()
+    }
+    val blurPad = remember(radius) {
+        ceil(radius * HomeFrozenBlurSampleScale * 1.5f).toInt().coerceAtLeast(12)
+    }
+
+    return Modifier.graphicsLayer {
+        val full = size.roundToIntSize()
+        if (full.width <= 0 || full.height <= 0) return@graphicsLayer
+        val p = pull.blurFraction.coerceIn(0f, 1f)
+        val expand = pull.clampedExpand.coerceIn(0f, 1f)
+        val t1Raw = (p / 0.35f).coerceIn(0f, 1f)
+        val t1 = t1Raw * t1Raw * (3f - 2f * t1Raw)
+        val t2Raw = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
+        val t2 = t2Raw * t2Raw * (3f - 2f * t2Raw)
+        val reduced = full.campusBlurSize()
+        val sx = reduced.width.toFloat() / full.width
+        val sy = reduced.height.toFloat() / full.height
+        val wantRetained = retainedSceneReady() &&
+            retainedScene.size.width > 0 && retainedScene.size.height > 0
+        if (wantRetained && (!recordedMirrored.get() || recordedSize.get() != full || recordedSource.get() !== retainedScene)) {
+            androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { recordTrigger++ }
+        }
+        // Always derive transforms from the ACTUAL geometry currently baked inside midBaked/fullBaked
+        // so graphicsLayer and drawWithContent can never desync across frame boundaries.
+        val hasMirrored = recordedMirrored.get() && recordedPaddedSize.get().let { it.width > 0 && it.height > 0 }
+        fullBaked.alpha = if (t2 > 0f) 1f else 0f
+        midBaked.alpha = if (t1 > 0f || expand > 0f) 1f - t2 else 0f
+        clear.alpha = 1f - t1
+        if (hasMirrored) {
+            val padded = recordedPaddedSize.get()
+            val campusScale = lerp(1f, CampusControlMotion.BackgroundRestScale, expand)
+            val totalScale = backgroundZoom() * campusScale
+            clear.pivotOffset = Offset(full.width * 0.5f, full.height * 0.5f)
+            clear.scaleX = totalScale
+            clear.scaleY = totalScale
+            clear.translationX = 0f
+            clear.translationY = 0f
+            val pivot = Offset(padded.width * 0.5f, padded.height * 0.5f)
+            val tx = (full.width - padded.width) * 0.5f
+            val ty = (full.height - padded.height) * 0.5f
+            val scaleX = totalScale / sx
+            val scaleY = totalScale / sy
+            midBaked.pivotOffset = pivot
+            midBaked.scaleX = scaleX
+            midBaked.scaleY = scaleY
+            midBaked.translationX = tx
+            midBaked.translationY = ty
+            fullBaked.pivotOffset = pivot
+            fullBaked.scaleX = scaleX
+            fullBaked.scaleY = scaleY
+            fullBaked.translationX = tx
+            fullBaked.translationY = ty
+        } else {
+            clear.pivotOffset = Offset.Zero
+            clear.scaleX = 1f
+            clear.scaleY = 1f
+            clear.translationX = 0f
+            clear.translationY = 0f
+            midBaked.pivotOffset = Offset.Zero
+            midBaked.scaleX = 1f / sx
+            midBaked.scaleY = 1f / sy
+            midBaked.translationX = 0f
+            midBaked.translationY = 0f
+            fullBaked.pivotOffset = Offset.Zero
+            fullBaked.scaleX = 1f / sx
+            fullBaked.scaleY = 1f / sy
+            fullBaked.translationX = 0f
+            fullBaked.translationY = 0f
+        }
+    }.drawWithContent {
+        // Subscribe to one-shot upgrade trigger when retainedScene becomes ready after frame 1.
+        @Suppress("UNUSED_VARIABLE")
+        val trigger = recordTrigger
+        val full = size.roundToIntSize()
+        if (full.width <= 0 || full.height <= 0) return@drawWithContent
+        var useRetained = retainedSceneReady() &&
+            retainedScene.size.width > 0 && retainedScene.size.height > 0
+        if (!useRetained) {
+            // Drawing live content once also lets HomeBackgroundBlurLayer populate retainedScene.
+            clear.record(size = full) { this@drawWithContent.drawContent() }
+            useRetained = retainedSceneReady() &&
+                retainedScene.size.width > 0 && retainedScene.size.height > 0
+        }
+        if (!useRetained) {
+            recordedSize.set(IntSize.Zero)
+            recordedMirrored.set(false)
+            recordedPaddedSize.set(IntSize.Zero)
+            val target = full.campusBlurSize()
+            val sx = target.width.toFloat() / full.width
+            val sy = target.height.toFloat() / full.height
+            rawPadded.record(size = target) {
+                withTransform({ scale(sx, sy, Offset.Zero) }) { drawLayer(clear) }
+            }
+            midStage.renderEffect = midEffect
+            midStage.compositingStrategy = CompositingStrategy.Offscreen
+            midStage.record(size = target) { drawLayer(rawPadded) }
+            fullStage.renderEffect = fullEffect
+            fullStage.compositingStrategy = CompositingStrategy.Offscreen
+            fullStage.record(size = target) { drawLayer(rawPadded) }
+            midBaked.renderEffect = null
+            midBaked.compositingStrategy = CompositingStrategy.Offscreen
+            midBaked.record(size = target) { drawLayer(midStage) }
+            fullBaked.renderEffect = null
+            fullBaked.compositingStrategy = CompositingStrategy.Offscreen
+            fullBaked.record(size = target) { drawLayer(fullStage) }
+            drawLayer(fullBaked)
+            drawLayer(midBaked)
+            drawLayer(clear)
+            return@drawWithContent
+        }
+        if (!recordedMirrored.get() || recordedSize.get() != full || recordedSource.get() !== retainedScene) {
+            val reduced = full.campusBlurSize()
+            val sx = reduced.width.toFloat() / full.width
+            val sy = reduced.height.toFloat() / full.height
+            // Generous mirrored padding covers both the 3% border exposed at 0.94x zoom and the
+            // full 1/3-res blur kernel radius so zero transparent edge pixels ever enter the filter.
+            val padX = ceil(reduced.width * 0.04f).toInt().coerceAtLeast(2) + blurPad
+            val padY = ceil(reduced.height * 0.04f).toInt().coerceAtLeast(2) + blurPad
+            val paddedSize = IntSize(reduced.width + padX * 2, reduced.height + padY * 2)
+            val w = full.width.toFloat()
+            val h = full.height.toFloat()
+            clear.record(size = full) { drawLayer(retainedScene) }
+            rawPadded.record(size = paddedSize) {
+                withTransform({
+                    translate(padX.toFloat(), padY.toFloat())
+                    scale(sx, sy, Offset.Zero)
+                }) {
+                    drawLayer(retainedScene)
+                    for (iy in -1..1) {
+                        for (ix in -1..1) {
+                            if (ix == 0 && iy == 0) continue
+                            withTransform({
+                                translate(ix * w, iy * h)
+                                scale(
+                                    scaleX = if (ix != 0) -1f else 1f,
+                                    scaleY = if (iy != 0) -1f else 1f,
+                                    pivot = Offset(w * 0.5f, h * 0.5f),
+                                )
+                            }) {
+                                drawLayer(retainedScene)
+                            }
+                        }
+                    }
+                }
+            }
+            midStage.renderEffect = midEffect
+            midStage.compositingStrategy = CompositingStrategy.Offscreen
+            midStage.record(size = paddedSize) { drawLayer(rawPadded) }
+            fullStage.renderEffect = fullEffect
+            fullStage.compositingStrategy = CompositingStrategy.Offscreen
+            fullStage.record(size = paddedSize) { drawLayer(rawPadded) }
+            // Flatten each blurred stage once into an effect-free Offscreen texture so nested
+            // secondary-page gradient blurs sample an opaque bitmap instead of re-clipping a RenderEffect.
+            midBaked.renderEffect = null
+            midBaked.compositingStrategy = CompositingStrategy.Offscreen
+            midBaked.record(size = paddedSize) { drawLayer(midStage) }
+            fullBaked.renderEffect = null
+            fullBaked.compositingStrategy = CompositingStrategy.Offscreen
+            fullBaked.record(size = paddedSize) { drawLayer(fullStage) }
+            recordedPaddedSize.set(paddedSize)
+            recordedMirrored.set(true)
+            recordedSize.set(full)
+            recordedSource.set(retainedScene)
+            // Apply initial mirrored transform immediately in case graphicsLayer ran before baking.
+            val campusScale = lerp(1f, CampusControlMotion.BackgroundRestScale, pull.clampedExpand.coerceIn(0f, 1f))
+            val totalScale = backgroundZoom() * campusScale
+            val pivot = Offset(paddedSize.width * 0.5f, paddedSize.height * 0.5f)
+            val tx = (full.width - paddedSize.width) * 0.5f
+            val ty = (full.height - paddedSize.height) * 0.5f
+            val scaleX = totalScale / sx
+            val scaleY = totalScale / sy
+            clear.pivotOffset = Offset(full.width * 0.5f, full.height * 0.5f)
+            clear.scaleX = totalScale
+            clear.scaleY = totalScale
+            clear.translationX = 0f
+            clear.translationY = 0f
+            midBaked.pivotOffset = pivot
+            midBaked.scaleX = scaleX
+            midBaked.scaleY = scaleY
+            midBaked.translationX = tx
+            midBaked.translationY = ty
+            fullBaked.pivotOffset = pivot
+            fullBaked.scaleX = scaleX
+            fullBaked.scaleY = scaleY
+            fullBaked.translationX = tx
+            fullBaked.translationY = ty
+        }
+        // Do not read animation state on steady-state frames: updates happen purely in graphicsLayer.
+        drawLayer(fullBaked)
+        drawLayer(midBaked)
+        drawLayer(clear)
+    }
+}

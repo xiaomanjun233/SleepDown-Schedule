@@ -3,6 +3,9 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiReasoningStreamPublisher
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ResponsesSseAccumulator
 
 class AiLiveReasoningTest {
     @After fun resetSession() = AiEduImportProgressSession.update(null)
@@ -25,6 +28,18 @@ class AiLiveReasoningTest {
         publisher.publish(stream.reasoning)
         assertEquals(4_000, updates.last().length)
         assertEquals(5_009, stream.reasoning.length)
+    }
+
+    @Test fun skippedFramesDoNotBuildSnapshotsAndTheFinalUpdateIsAlwaysDelivered() {
+        val updates = mutableListOf<String>()
+        val publisher = AiReasoningStreamPublisher(updates::add) { 0L }
+        var snapshots = 0
+        repeat(100) { index ->
+            publisher.publish { snapshots++; "片段$index" }
+        }
+        publisher.publish(force = true) { snapshots++; "完成" }
+        assertEquals(2, snapshots)
+        assertEquals(listOf("片段0", "完成"), updates)
     }
 
     @Test fun responsesReasoningDeltasReachTheSameReadingWindow() {

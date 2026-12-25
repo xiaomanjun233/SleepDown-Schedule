@@ -34,9 +34,10 @@ import androidx.compose.ui.unit.sp
 import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.itos.coui.layout.CouiPageDefaults
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsBasicComponent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsBasicComponent
 
 private val changelogReleaseDates = mapOf(
+    "2.1.0" to "2026-12-25",
     "2.0.5.2" to "2026-12-07",
     "2.0.5.1" to "2026-12-06",
     "2.0.5" to "2026-12-06",
@@ -156,7 +157,10 @@ internal fun CollapsibleChangelogRow(version: String, body: String) {
                 }
                 Icon(
                     painter = painterResource(R.drawable.ic_chevron_left),
-                    contentDescription = if (expanded) "折叠 $version" else "展开 $version",
+                    contentDescription = androidx.compose.ui.res.stringResource(
+                        if (expanded) R.string.changelog_collapse_desc else R.string.changelog_expand_desc,
+                        version
+                    ),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp).graphicsLayer(rotationZ = arrowRotation),
                 )

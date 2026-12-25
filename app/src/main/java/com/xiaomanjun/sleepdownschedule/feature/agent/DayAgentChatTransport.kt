@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 
 import com.xiaomanjun.sleepdownschedule.*
 
@@ -14,6 +13,29 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
+import com.xiaomanjun.sleepdownschedule.core.ai.agentTextFromJson
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.isOfficialOpenAIBaseUrl
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizeAiBaseUrlForProvider
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizedForRequest
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.putChatSamplingAndReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.toProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.usesMimoProtocol
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.finishAiImportStream
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.forEachSseDataLine
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.formatAiRequestError
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.openAiPostConnection
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseSseJsonObject
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.postJson
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.readAiBoundedText
 
 private val AgentChatJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -97,7 +119,7 @@ internal class DayAgentChatTransport(
                 val content = parseFullChatContent(response)
                 onDelta(content)
                 finishAiImportStream(content, publishFinal = {
-                    interaction?.publishStream(false, content, force = true)
+                    interaction?.publishStream(false, force = true) { content }
                 }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
             } else {
                 val result = StringBuilder()
@@ -110,10 +132,10 @@ internal class DayAgentChatTransport(
                         firstEvent = false
                         phase(AiImportHttpPhase.FIRST_EVENT)
                     }
-                    importStream?.consume(data)
+                    val event = (if (importStream == null) parseSseJsonObject(data) else importStream.consumeEvent(data))
+                        ?: return@forEachSseDataLine
                     importStream?.activities?.forEach { interaction?.publishActivity(it) }
-                    importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty(), it.courseOutput) }
-                    val event = parseSseJsonObject(data) ?: return@forEachSseDataLine
+                    importStream?.let { interaction?.publishStream(it.reasoning.isNotEmpty()) { it.courseOutput } }
                     val usage = agentTokenUsage(event)
                     if (!usage.isEmpty) onUsage(usage)
                     val content = runCatching {
@@ -137,7 +159,7 @@ internal class DayAgentChatTransport(
                 check(finishReason == "stop" || (finishReason.isEmpty() && hasFinalContent)) { "AI 最终回复未正常结束，请重试。" }
                 if (!hasFinalContent) throw MissingAgentBodyException()
                 finishAiImportStream(result.toString(), publishFinal = {
-                    interaction?.publishStream(importStream?.reasoning?.isNotEmpty() == true, result.toString(), force = true)
+                    interaction?.publishStream(importStream?.reasoning?.isNotEmpty() == true, force = true) { result.toString() }
                 }, onEnd = { phase(AiImportHttpPhase.STREAM_END) })
             }
         } catch (error: Throwable) {
@@ -180,7 +202,7 @@ internal class DayAgentChatTransport(
         forceMiMoWebSearch: Boolean = false,
         excludedTools: Set<AgentToolName> = emptySet(),
         importWorkspace: Boolean = false,
-        materials: com.xiaomanjun.sleepdownschedule.feature.importing.AiMaterialWorkspace? = null
+        materials: com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace? = null
     ): String = buildJsonObject {
         val config = settings.toProviderConfig().normalizedForRequest()
         put("model", config.model)

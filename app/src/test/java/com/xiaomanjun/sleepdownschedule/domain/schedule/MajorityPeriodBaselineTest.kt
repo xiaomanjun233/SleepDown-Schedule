@@ -5,11 +5,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangImportSession
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferencesSnapshot
-import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderPlan
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
@@ -108,7 +107,7 @@ class MajorityPeriodBaselineTest {
             periods = defaultPeriods(),
             courses = frozenCampusSchedule(),
         )
-        repository.importDraft(draft, createNewSchedule = false)
+        repository.importDraft(draft, createNewSchedule = false, expectedScheduleId = 1)
         val state = repository.snapshot()
         assertEquals((1..10).toList(), state.periods.map { it.periodIndex })
         assertEquals("08:30", state.periods.first().startTime)
@@ -125,7 +124,7 @@ class MajorityPeriodBaselineTest {
         // Reminders always resolve real clocks regardless of regular vs custom.
         val zone = ZoneId.of("Asia/Shanghai")
         val fridayWeek15 = LocalDate.of(2026, 12, 11)
-        val payloads = NotificationScheduler.coursePayloadsForDate(
+        val payloads = ReminderPlan.coursePayloadsForDate(
             state,
             fridayWeek15,
             LiveUpdatePreferencesSnapshot(
@@ -146,8 +145,7 @@ class MajorityPeriodBaselineTest {
         val frozen = frozenCampusSchedule()
         val scheduleId = repository.importDraft(
             ImportDraft(defaultConfig(), listOf(PeriodEntity(1, "08:00", "08:45")), emptyList()),
-            createNewSchedule = false,
-        )
+            createNewSchedule = false, expectedScheduleId = 1)
         database.courseDao().insertCourses(frozen.map { it.copy(scheduleId = scheduleId) })
         // Seed default 12-period scheme explicitly so import normalization wasn't run on courses.
         val routinesBefore = repository.loadScheduleRoutines(scheduleId)
@@ -222,11 +220,10 @@ class MajorityPeriodBaselineTest {
         val winterDate = LocalDate.of(2026, 11, 16)
 
         val summerPeriods = resolveWeekTimetable(state.config, state.periods, state.timetableCatalog, 2, summerDate).periods
-        val winterPeriods = resolveWeekTimetable(state.config, state.periods, state.timetableCatalog, 12, winterDate).periods
+        val (winterPeriods, winterBuckets) = scheduleDisplayWeek(state, 12, winterDate)
         assertEquals("09:55", summerPeriods.first { it.periodIndex == 3 }.startTime)
         assertEquals("09:50", winterPeriods.first { it.periodIndex == 3 }.startTime)
 
-        val winterBuckets = weekCourseBuckets(state.courses, 12, state.config, winterDate, state.timetableCatalog, winterPeriods)
         val pe = winterBuckets.visibleCourses.single { it.name == "大学体育" }
         val lab = winterBuckets.visibleCourses.single { it.name == "冬令自定义实验" }
         assertFalse(pe.hasCustomTime())

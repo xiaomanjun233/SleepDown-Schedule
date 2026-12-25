@@ -9,6 +9,7 @@ import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 
 class AutoRefreshTimingPreservationTest {
     private val currentPeriods = listOf(

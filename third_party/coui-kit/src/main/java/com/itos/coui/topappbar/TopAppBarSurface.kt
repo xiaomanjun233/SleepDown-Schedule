@@ -45,7 +45,7 @@ import com.itos.coui.effect.drawCouiGradientBackdrop
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 
-internal val LocalCouiToolbarBackdrop = staticCompositionLocalOf<CouiBackdrop?> { null }
+val LocalCouiToolbarBackdrop = staticCompositionLocalOf<CouiBackdrop?> { null }
 internal val LocalCouiToolbarOverlay = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
 internal val LocalUseCouiTopAppBarBlur = compositionLocalOf { false }
@@ -110,13 +110,16 @@ fun TopAppBarSurface(
         return
     }
     val density = LocalDensity.current.density
-    val destination = rememberCouiBackdrop(parent = backdrop)
+    val opacity = backgroundAlpha.coerceIn(0f, 1f)
+    // Full-opacity API 33+ gradient blur fills the entire top-bar box opaquely, so toolbar
+    // buttons/pills sampling destination do not need to replay the underlying page backdrop behind it.
+    val opaqueDestination = opacity >= 0.999f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val destination = rememberCouiBackdrop(parent = if (opaqueDestination) null else backdrop)
     // 按钮采样复用顶栏背景的绘制指令。
     SideEffect { destination.setIsolateWhenIdle(false) }
     val resolvedGradientColor = gradientColor.takeOrElse {
         CouiTopAppBarDefaults.defaultBackgroundColor(CouiTheme.colorSchemeFor(dark).background)
     }.takeOrElse { Color.Transparent }
-    val opacity = backgroundAlpha.coerceIn(0f, 1f)
     val backgroundModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val tint = CouiGradientTint(resolvedGradientColor, opacity, dark)
         if (useCouiBlur) {

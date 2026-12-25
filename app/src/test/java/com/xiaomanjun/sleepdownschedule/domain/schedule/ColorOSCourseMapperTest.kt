@@ -50,6 +50,7 @@ class ColorOSCourseMapperTest {
         val invalid = course(id = 30, name = "无效节次", periods = listOf(99))
         val state = AppState(courses = listOf(ordinary, custom, invalid), config = config, periods = periods)
 
+        assertEquals(listOf(10L, 20L), coursesForDate(state, wednesday).map { it.id })
         val export = ColorOSCourseMapper.export(wednesday, state, ZoneId.of("Asia/Shanghai"))
         val rows = Json.parseToJsonElement(export.json).jsonArray.map { it.jsonObject }
 
@@ -85,7 +86,9 @@ class ColorOSCourseMapperTest {
         )
         val state = AppState(courses = listOf(course), config = adjustedConfig, periods = periods)
 
-        assertEquals(0, ColorOSCourseMapper.export(wednesday, state).exportedCount)
+        val cancelled = ColorOSCourseMapper.export(wednesday, state)
+        assertEquals(0, cancelled.exportedCount)
+        assertEquals(0, cancelled.skippedCount)
         assertEquals(1, ColorOSCourseMapper.export(saturday, state).exportedCount)
         assertTrue(ColorOSCourseMapper.export(wednesday.plusWeeks(1), state).json == "[]")
     }

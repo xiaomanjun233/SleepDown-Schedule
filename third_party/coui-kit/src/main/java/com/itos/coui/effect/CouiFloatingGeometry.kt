@@ -24,6 +24,8 @@ data class CouiFloatingSurface(
         }
     }
 
+    val transformedBounds: Rect get() = mapRect(Rect(Offset.Zero, bounds.size))
+
     internal val resolvedCornerRadius: Float
         get() {
             val limit = (min(bounds.width, bounds.height) * 0.5f).coerceAtLeast(0f)

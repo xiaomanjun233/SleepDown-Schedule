@@ -161,4 +161,84 @@ class CourseEditorSessionsTest {
         a.motion.phase = CourseEditorOverlayPhase.Disposing
         assertEquals(1, releases)
     }
+
+    @Test fun hostSessionGuardsDuplicateCreateCopyAndIsolatesStaleCallbacks() {
+        val firstSession = CourseEditorHostSession()
+        val course = request(10).course.copy(scheduleId = 2)
+        var createCalls = 0
+        var firstCallback: ((Boolean) -> Unit)? = null
+        var dismissed = 0
+
+        firstSession.submitSave(
+            originals = emptyList(),
+            edited = listOf(course),
+            creating = true,
+            copyDraft = null,
+            sourceScheduleId = 2,
+            targetWeek = 1,
+            onSave = { _, _, _ -> fail("create should not call onSave") },
+            onCreate = { courses, onResult ->
+                createCalls++
+                assertEquals(listOf(course.copy(id = 0, scheduleId = 2)), courses)
+                firstCallback = onResult
+            }
+        )
+        assertTrue(firstSession.saving)
+        assertEquals(1, createCalls)
+
+        // Duplicate save and dismiss while saving must be ignored.
+        firstSession.submitSave(
+            originals = emptyList(),
+            edited = listOf(course),
+            creating = true,
+            copyDraft = null,
+            sourceScheduleId = 2,
+            targetWeek = 1,
+            onSave = { _, _, _ -> },
+            onCreate = { _, _ -> createCalls++ }
+        )
+        firstSession.requestDismiss { dismissed++ }
+        firstSession.dismissDirectly { dismissed++ }
+        assertEquals(1, createCalls)
+        assertEquals(0, dismissed)
+
+        // A new editor session has independent saving state; stale callback from old session cannot touch it.
+        val secondSession = CourseEditorHostSession()
+        var handlerInvoked = 0
+        secondSession.updateDismissHandler { handlerInvoked++ }
+        firstCallback!!.invoke(false)
+        assertFalse(firstSession.saving)
+        assertFalse(secondSession.saving)
+
+        secondSession.requestDismiss { dismissed++ }
+        assertEquals(1, handlerInvoked)
+        assertEquals(0, dismissed)
+
+        secondSession.updateDismissHandler(null)
+        secondSession.requestDismiss { dismissed++ }
+        assertEquals(1, dismissed)
+    }
+
+    @Test fun pageSyncRetainsOtherDirtyPagesAndMergePreservesTheirDrafts() {
+        val sync = CourseEditorPageSync()
+        sync.dirtyGroupCourseIds = mapOf(10L to setOf(10L, 11L), 20L to setOf(20L))
+        assertTrue(sync.hasOtherDirtyPages(listOf(request(10L).course, request(11L).course)))
+        sync.markSaved(listOf(request(10L).course, request(11L).course))
+        assertEquals(setOf(20L), sync.dirtyGroupCourseIds.keys)
+        assertFalse(sync.hasOtherDirtyPages(listOf(request(20L).course)))
+
+        val periods = listOf(1, 2)
+        val baseA = courseEditorDraft(listOf(request(10L).course), periods, 16)
+        val baseB = courseEditorDraft(listOf(request(20L).course), periods, 16)
+        val dirtyB = baseB.copy(location = "B202")
+        val freshA = baseA.copy(location = "A303")
+        val merged = mergeCourseEditorDrafts(
+            previousBaseline = mapOf(10L to baseA, 20L to baseB),
+            previousDrafts = mapOf(10L to baseA.copy(location = "A303"), 20L to dirtyB),
+            incoming = mapOf(10L to freshA, 20L to baseB),
+            forceCleanKeys = setOf(10L),
+        )
+        assertEquals("A303", merged.getValue(10L).location)
+        assertEquals("B202", merged.getValue(20L).location)
+    }
 }

@@ -4,10 +4,11 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
-internal const val APP_DATABASE_VERSION = 50
+internal const val APP_DATABASE_VERSION = 53
 
 @Database(
     entities = [
+        com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt::class,
         com.xiaomanjun.sleepdownschedule.model.StoredCourseEntity::class,
         com.xiaomanjun.sleepdownschedule.model.CourseSectionEntity::class,
         com.xiaomanjun.sleepdownschedule.model.CourseWeekEntity::class,
@@ -21,7 +22,7 @@ internal const val APP_DATABASE_VERSION = 50
         com.xiaomanjun.sleepdownschedule.model.PeriodSchemeLibraryMigrationEntity::class,
         com.xiaomanjun.sleepdownschedule.model.AgentDailySessionEntity::class,
         com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity::class,
-        com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceEntity::class
+        com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity::class
     ],
     views = [com.xiaomanjun.sleepdownschedule.model.PeriodEntity::class],
     version = APP_DATABASE_VERSION,
@@ -29,11 +30,12 @@ internal const val APP_DATABASE_VERSION = 50
 )
 @TypeConverters(com.xiaomanjun.sleepdownschedule.data.local.ScheduleConverters::class)
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun commitReceiptDao(): com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceiptDao
     abstract fun timetableDao(): com.xiaomanjun.sleepdownschedule.data.local.TimetableDao
     abstract fun courseDao(): com.xiaomanjun.sleepdownschedule.data.local.CourseDao
     abstract fun configDao(): com.xiaomanjun.sleepdownschedule.data.local.ConfigDao
     abstract fun periodSchemeDao(): com.xiaomanjun.sleepdownschedule.data.local.PeriodSchemeDao
     abstract fun scheduleProfileDao(): com.xiaomanjun.sleepdownschedule.data.local.ScheduleProfileDao
-    abstract fun widgetAppearanceDao(): com.xiaomanjun.sleepdownschedule.feature.widget.WidgetAppearanceDao
+    abstract fun widgetAppearanceDao(): com.xiaomanjun.sleepdownschedule.data.local.WidgetAppearanceDao
     abstract fun agentDao(): com.xiaomanjun.sleepdownschedule.data.local.AgentDao
 }

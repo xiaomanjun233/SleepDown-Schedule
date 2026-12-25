@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,33 +46,35 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.EduImportActivity
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.TopGlassIconButton
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownDesignTokens
+import com.xiaomanjun.sleepdownschedule.ui.chrome.TopGlassIconButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsTabletDetailPaneScaffold
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTabletDetailPaneScaffold
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.course.management.HomeMenuActivitySourceFallback
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgress
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchoolPickerScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryBackgroundCapture
 import com.xiaomanjun.sleepdownschedule.feature.importing.ConfirmScheduleScreen
@@ -116,7 +118,7 @@ internal fun unifiedImportIntent(context: Context, text: String? = null, files: 
             }
         }
 
-open class EduSchoolSelectActivityHost : ComponentActivity() {
+open class EduSchoolSelectActivityHost : LocalizedActivity() {
     companion object {
         const val UnifiedImportExtra = "unified_schedule_import"
     }
@@ -131,9 +133,9 @@ open class EduSchoolSelectActivityHost : ComponentActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         val unifiedImport = intent.getBooleanExtra(UnifiedImportExtra, false)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
             val viewModel: ScheduleViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository)
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
             val state by viewModel.state.collectAsStateWithLifecycle()
             val form: UnifiedImportFormState = androidx.lifecycle.viewmodel.compose.viewModel()
@@ -182,9 +184,11 @@ internal fun UnifiedImportPage(
     onImported: (Int) -> Unit,
     unifiedImport: Boolean = true,
     embedded: Boolean = false,
+    active: Boolean = true,
 ) {
     val context = LocalContext.current
-    BackHandler(enabled = form.submitting) { }
+    val scheduleProfiles by viewModel.scheduleProfiles.collectAsStateWithLifecycle()
+    BackHandler(enabled = active && form.submitting) { }
     val schoolSelected = !unifiedImport || form.selectedTab == 1
     val dark by rememberUpdatedState(appUsesDarkTheme(state.config))
     val retainedTabs = rememberSaveableStateHolder()
@@ -205,7 +209,7 @@ internal fun UnifiedImportPage(
         if (historyEntryId != null) historyEntryId = null
         else showHistoryPane = false
     }
-    BackHandler(enabled = embedded && showHistoryPane, onBack = ::backFromHistory)
+    BackHandler(enabled = active && embedded && showHistoryPane, onBack = ::backFromHistory)
     var historyBounds by remember { mutableStateOf(Rect.Zero) }
     var historyOpening by remember { mutableStateOf(false) }
     var historyHidden by remember { mutableStateOf(false) }
@@ -309,7 +313,8 @@ internal fun UnifiedImportPage(
             }.onFailure { error ->
                 if (manual) {
                     warehouseRefreshResultMessage =
-                        "更新失败，继续使用当前适配列表：${error.message ?: "网络请求失败"}"
+                        context.getString(R.string.ui_refresh_failed_keep_current,
+                            error.message ?: context.getString(R.string.ui_network_request_failed))
                 }
             }
             warehouseRefreshing = false
@@ -327,7 +332,7 @@ internal fun UnifiedImportPage(
                 backdrop = topBackdrop,
                 config = settingsVisualConfig(state.config),
                 iconRes = R.drawable.ic_refresh,
-                contentDescription = if (warehouseRefreshing) "正在更新适配器" else "更新适配器",
+                contentDescription = if (warehouseRefreshing) stringResource(R.string.ui_refreshing_adapter) else stringResource(R.string.ui_refresh_adapter),
                 onClick = { refreshWarehouse(manual = true) },
                 modifier = Modifier.size(SleepDownDesignTokens.SecondaryPage.BackButtonSize),
                 buttonHeight = 42.dp
@@ -338,7 +343,7 @@ internal fun UnifiedImportPage(
                         backdrop = topBackdrop,
                         config = settingsVisualConfig(state.config),
                         iconRes = R.drawable.ic_history,
-                        contentDescription = "导入历史",
+                        contentDescription = stringResource(R.string.ui_import_history),
                         onClick = { openHistory(sourceView) },
                         modifier = Modifier.size(SleepDownDesignTokens.SecondaryPage.BackButtonSize)
                     )
@@ -396,22 +401,37 @@ internal fun UnifiedImportPage(
                     inlineHeader = { Box(Modifier.padding(bottom = 10.dp)) { importTabs() } },
                     inlineHasPreview = form.draft != null,
                     inlineSubmitting = form.submitting,
-                    onInlineTextChange = { form.input = it; form.draft = null; form.saveError = null },
-                    onParsed = { form.draft = it; form.saveError = null },
+                    onInlineTextChange = { form.input = it; form.replaceDraft(null) },
+                    onParsed = { form.replaceDraft(it) },
                     inlinePreview = { header ->
                         form.draft?.let { draft ->
+                            val targetSnapshot = remember(form.draft != null) {
+                                val activeName = scheduleProfiles.firstOrNull { it.id == state.config.id }?.name
+                                    ?: context.getString(R.string.import_current_schedule_fallback)
+                                com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget(
+                                    scheduleId = state.config.id,
+                                    scheduleName = activeName,
+                                    existingCourseCount = state.courses.size,
+                                    existingPeriodCount = state.periods.size,
+                                    hasCustomTimetable = state.config.activeTimetableComboId != null,
+                                    currentScheduleId = state.config.id,
+                                )
+                            }
+                            val overwriteTarget = targetSnapshot.copy(currentScheduleId = state.config.id)
                             ConfirmScheduleScreen(
                                 draft = draft, backdrop = backdrop, submitting = form.submitting,
                                 errorMessage = form.saveError,
-                                onCancel = { if (!form.submitting) form.draft = null },
-                                onDraftChanged = { form.draft = it },
+                                overwriteTarget = overwriteTarget,
+                                onCancel = { if (!form.submitting) form.replaceDraft(null) },
+                                sourceProgress = form.revision,
+                                onDraftChanged = form::replaceDraft,
                                 onConfirm = confirm@{ createNew ->
                                     if (form.submitting) return@confirm
                                     form.submitting = true
                                     form.saveError = null
-                                    viewModel.importDraft(draft, createNew, onFailure = {
+                                    viewModel.importDraft(draft, createNew, overwriteTarget.scheduleId, onFailure = {
                                         form.submitting = false
-                                        form.saveError = it.message ?: "保存失败，请重试"
+                                        form.saveError = it.message ?: context.getString(R.string.ui_save_failed_retry)
                                     }) { scheduleId ->
                                         form.submitting = false
                                         form.reset()
@@ -427,11 +447,11 @@ internal fun UnifiedImportPage(
         }
         if (warehouseManualRefreshing) {
             LiquidAlertDialog(
-                title = "正在更新适配器",
-                message = "正在获取最新适配列表。现在可以返回或退到桌面，更新会在后台继续。",
+                title = stringResource(R.string.ui_adapter_refreshing_title),
+                message = stringResource(R.string.ui_adapter_refreshing_message),
                 actions = listOf(
                     LiquidAlertAction(
-                        "后台继续",
+                        stringResource(R.string.ui_continue_in_background),
                         LiquidAlertActionStyle.Secondary,
                         onClick = { warehouseManualRefreshing = false }
                     )
@@ -442,9 +462,9 @@ internal fun UnifiedImportPage(
         }
         warehouseRefreshResultMessage?.let { result ->
             LiquidAlertDialog(
-                title = "适配器刷新结果",
+                title = stringResource(R.string.ui_adapter_refresh_result),
                 message = result,
-                actions = listOf(LiquidAlertAction("知道了", LiquidAlertActionStyle.Primary) {
+                actions = listOf(LiquidAlertAction(stringResource(R.string.ui_got_it), LiquidAlertActionStyle.Primary) {
                     warehouseRefreshResultMessage = null
                 }),
                 config = state.config,
@@ -452,7 +472,7 @@ internal fun UnifiedImportPage(
             )
         }
     }
-    val title = if (unifiedImport) "导入课表" else "选择学校"
+    val title = if (unifiedImport) stringResource(R.string.ui_schedule_import) else stringResource(R.string.ui_school_select)
     if (embedded) {
         Crossfade(
             targetState = showHistoryPane to historyEntryId,
@@ -510,9 +530,17 @@ internal class UnifiedImportFormState(private val savedState: SavedStateHandle) 
     var input by mutableStateOf("")
     var initialFiles by mutableStateOf<List<Uri>>(emptyList())
     var draft by mutableStateOf<ImportDraft?>(null)
+        private set
+    var revision by mutableStateOf<AiEduImportProgress?>(null)
+        private set
     var submitting by mutableStateOf(false)
     var saveError by mutableStateOf<String?>(null)
 
+    fun replaceDraft(value: ImportDraft?, source: AiEduImportProgress? = null) {
+        draft = value
+        revision = source
+        saveError = null
+    }
     fun selectTab(index: Int) {
         selectedTab = index
         savedState["import_tab"] = index
@@ -535,7 +563,6 @@ internal class UnifiedImportFormState(private val savedState: SavedStateHandle) 
         selectTab(0)
         input = ""
         initialFiles = emptyList()
-        draft = null
-        saveError = null
+        replaceDraft(null)
     }
 }

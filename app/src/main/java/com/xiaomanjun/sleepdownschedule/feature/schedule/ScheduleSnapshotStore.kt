@@ -1,54 +1,214 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule
 
 import android.content.Context
+import android.content.res.Configuration
+import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.RectF
-import androidx.core.graphics.createBitmap
-import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** Disk is only a second-level visual cache; Room entities remain bitmap-free. */
 object ScheduleSnapshotStore {
+    data class LoadedSnapshot(val bitmap: Bitmap, val isExact: Boolean)
+
+    /** Owned by the Home composition, across picker sessions. The disk key also
+     * validates the in-memory image. Eviction never recycles a displayed bitmap. */
+    class PreviewCache(val appearance: String) {
+        internal val images = android.util.LruCache<File, Bitmap>(6)
+    }
+
     // v4 includes native home chrome in the page capture; old previews omitted the COUI Dock.
     private fun directory(context: Context): File = File(context.filesDir, "schedule_snapshots_v4").apply { mkdirs() }
 
-    fun file(context: Context, scheduleId: Int): File = File(directory(context), "schedule-$scheduleId.jpg")
+    private val writes = Dispatchers.IO.limitedParallelism(1)
+    private fun modeTag(mode: HomeMode): String = mode.name.lowercase(java.util.Locale.ROOT)
+    private fun fallbackFile(context: Context, scheduleId: Int, mode: HomeMode): File =
+        File(directory(context), "schedule-$scheduleId.${modeTag(mode)}.fallback.jpg")
 
-    suspend fun load(context: Context, scheduleId: Int): Bitmap? = withContext(Dispatchers.IO) {
-        runCatching { BitmapFactory.decodeFile(file(context, scheduleId).absolutePath) }.getOrNull()
+    private fun file(context: Context, scheduleId: Int, state: AppState, mode: HomeMode, appearance: String?): File? {
+        if (!state.loaded) return null
+        // Home observes just the active timetable. Use the same inputs as the full
+        // picker query without keeping a second Room subscription alive at startup.
+        val activeOnly = state.schedules.isEmpty() && state.allConfigs.isEmpty() &&
+            state.allPeriods.isEmpty() && state.config.id == scheduleId
+        val config = if (activeOnly) state.config else state.allConfigs.firstOrNull { it.id == scheduleId } ?: return null
+        val periods = (if (activeOnly) state.periods else state.allPeriods.filter { it.scheduleId == scheduleId })
+            .sortedBy { it.periodIndex }
+        if (periods.isEmpty()) return null
+        val courses = (if (activeOnly) state.courses else state.allCourses.filter { it.scheduleId == scheduleId })
+            .sortedBy { it.id }
+        // Enum hash codes change across processes. Only persist a digest of the rendered inputs.
+        val window = context.resources.configuration
+        val inputs = listOf(config, periods, courses,
+            java.time.LocalDate.now(), window.uiMode, window.screenWidthDp, window.screenHeightDp,
+            window.densityDpi, window.fontScale, window.locales.toLanguageTags(), mode.name, appearance,
+            state.timetableCatalog.takeIf { config.activeTimetableComboId != null })
+        val signature = java.util.UUID.nameUUIDFromBytes(inputs.toString().toByteArray())
+        return File(directory(context), "schedule-$scheduleId.${modeTag(mode)}.$signature.jpg")
     }
 
-    suspend fun save(context: Context, scheduleId: Int, bitmap: Bitmap) = withContext(Dispatchers.IO) {
-        runCatching {
-            val destination = file(context, scheduleId)
-            val temporary = File(destination.parentFile, "${destination.name}.tmp")
-            FileOutputStream(temporary).use { output ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)
-                output.fd.sync()
+    private fun decodeSnapshotFile(
+        source: File,
+        scheduleId: Int,
+        maxEdgePx: Int,
+        cache: PreviewCache?,
+        expectedLandscape: Boolean? = null,
+    ): Bitmap? {
+        if (!source.isFile) return null
+        val images = cache?.images?.takeIf { maxEdgePx == 960 }
+        images?.get(source)?.takeIf { !it.isRecycled }?.let { cached ->
+            if (expectedLandscape == null || (cached.width > cached.height) == expectedLandscape) {
+                return cached
             }
-            if (destination.exists()) destination.delete()
-            if (!temporary.renameTo(destination)) {
-                temporary.copyTo(destination, overwrite = true)
-                temporary.delete()
+        }
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(source.absolutePath, bounds)
+            val width = bounds.outWidth
+            val height = bounds.outHeight
+            if (width <= 0 || height <= 0) return null
+            if (expectedLandscape != null && (width > height) != expectedLandscape) return null
+            var sampleSize = 1
+            val targetMax = maxEdgePx.coerceAtLeast(360)
+            while ((width / (sampleSize * 2)) >= targetMax || (height / (sampleSize * 2)) >= targetMax) {
+                sampleSize *= 2
             }
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            BitmapFactory.decodeFile(source.absolutePath, options)?.also { images?.put(source, it) }
+        } catch (error: OutOfMemoryError) {
+            android.util.Log.w("SchedulePicker", "OOM loading schedule preview $scheduleId", error)
+            null
         }
     }
 
-    suspend fun delete(context: Context, scheduleId: Int) = withContext(Dispatchers.IO) {
-        runCatching { file(context, scheduleId).delete() }
+    suspend fun load(
+        context: Context,
+        scheduleId: Int,
+        state: AppState,
+        mode: HomeMode,
+        maxEdgePx: Int = 960,
+        cache: PreviewCache? = null,
+    ): Bitmap? = withContext(Dispatchers.IO) {
+        val source = file(context, scheduleId, state, mode, cache?.appearance) ?: return@withContext null
+        decodeSnapshotFile(source, scheduleId, maxEdgePx, cache)
+    }
+
+    /**
+     * Loads the exact snapshot when valid, or falls back to the newest orientation-compatible
+     * persisted snapshot for [scheduleId] so cold launches show other schedules immediately
+     * without spinning while any stale preview refreshes silently in the background.
+     */
+    suspend fun loadWithFallback(
+        context: Context,
+        scheduleId: Int,
+        state: AppState,
+        mode: HomeMode,
+        maxEdgePx: Int = 960,
+        cache: PreviewCache? = null,
+    ): LoadedSnapshot? = withContext(Dispatchers.IO) {
+        val exactFile = file(context, scheduleId, state, mode, cache?.appearance)
+        if (exactFile != null) {
+            decodeSnapshotFile(exactFile, scheduleId, maxEdgePx, cache)?.let {
+                return@withContext LoadedSnapshot(it, isExact = true)
+            }
+        }
+        val cfg = context.resources.configuration
+        val expectedLandscape = cfg.screenWidthDp > cfg.screenHeightDp ||
+            cfg.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val prefix = "schedule-$scheduleId."
+        val preferredPrefix = "schedule-$scheduleId.${modeTag(mode)}."
+        val candidates = directory(context).listFiles().orEmpty()
+            .filter { it.isFile && it.name.startsWith(prefix) && it.extension == "jpg" && it != exactFile }
+            .sortedWith(
+                compareByDescending<File> { it.name.startsWith(preferredPrefix) }
+                    .thenByDescending { it.lastModified() }
+            )
+        for (candidate in candidates) {
+            decodeSnapshotFile(candidate, scheduleId, maxEdgePx, cache, expectedLandscape = expectedLandscape)?.let {
+                return@withContext LoadedSnapshot(it, isExact = false)
+            }
+        }
+        null
+    }
+
+    suspend fun save(
+        context: Context, scheduleId: Int, bitmap: Bitmap, state: AppState, mode: HomeMode,
+        cache: PreviewCache? = null,
+    ) = withContext(writes + NonCancellable) {
+        val destination = file(context, scheduleId, state, mode, cache?.appearance) ?: return@withContext
+        val temporary = File(destination.parentFile, "${destination.name}.tmp")
+        var copied: Bitmap? = null
+        try {
+            if (bitmap.isRecycled) return@withContext
+            val encodable = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false)?.also { copied = it } ?: return@withContext
+            } else {
+                bitmap
+            }
+            FileOutputStream(temporary).use { output ->
+                if (!encodable.compress(Bitmap.CompressFormat.JPEG, 90, output)) return@withContext
+                output.fd.sync()
+            }
+            if (temporary.renameTo(destination)) {
+                if (bitmap.config == Bitmap.Config.RGB_565 && maxOf(bitmap.width, bitmap.height) <= 960) {
+                    cache?.images?.put(destination, bitmap)
+                }
+                // Retain the exact other-mode snapshot if still current; otherwise demote the
+                // newest stale other-mode file to a `.fallback.jpg` so cold launches never lose
+                // the other mode's preview while strict `load()` still rejects stale signatures.
+                val valid = HomeMode.entries.mapNotNullTo(mutableSetOf(destination)) { other ->
+                    if (other == mode) null else file(context, scheduleId, state, other, cache?.appearance)
+                }
+                for (other in HomeMode.entries) {
+                    if (other == mode) continue
+                    val exactOther = file(context, scheduleId, state, other, cache?.appearance)
+                    if (exactOther != null && exactOther.isFile) continue
+                    val otherPrefix = "schedule-$scheduleId.${modeTag(other)}."
+                    val targetFallback = fallbackFile(context, scheduleId, other)
+                    val newestOther = directory(context).listFiles().orEmpty()
+                        .filter { it.isFile && it.name.startsWith(otherPrefix) && it.extension == "jpg" }
+                        .maxByOrNull { it.lastModified() }
+                    if (newestOther != null) {
+                        if (newestOther != targetFallback) {
+                            targetFallback.delete()
+                            if (newestOther.renameTo(targetFallback)) valid += targetFallback
+                        } else {
+                            valid += targetFallback
+                        }
+                    }
+                }
+                removeSnapshots(context, scheduleId, except = valid)
+            }
+        } catch (error: java.io.IOException) {
+            android.util.Log.w("SchedulePicker", "Unable to save schedule preview", error)
+        } catch (error: OutOfMemoryError) {
+            android.util.Log.w("SchedulePicker", "OOM saving schedule preview", error)
+        } finally {
+            copied?.recycle()
+            temporary.delete()
+        }
+    }
+
+    private fun removeSnapshots(context: Context, id: Int, except: Set<File> = emptySet()) {
+        directory(context).listFiles().orEmpty().filter {
+            it !in except && it.name.startsWith("schedule-$id.") && it.extension == "jpg"
+        }.forEach { it.delete() }
+    }
+
+    suspend fun delete(context: Context, scheduleId: Int) = withContext(writes) {
+        removeSnapshots(context, scheduleId)
     }
 
     suspend fun cleanupUnreferenced(context: Context, referencedScheduleIds: Collection<Int>) =
-        withContext(Dispatchers.IO) {
+        withContext(writes) {
             val referenced = referencedScheduleIds.toSet()
             directory(context).listFiles().orEmpty().forEach { snapshot ->
                 if (!snapshot.isFile) return@forEach
@@ -56,40 +216,9 @@ object ScheduleSnapshotStore {
                     .removePrefix("schedule-")
                     .substringBefore('.')
                     .toIntOrNull()
-                if (scheduleId == null || scheduleId !in referenced) {
+                if (scheduleId !in referenced || snapshot.name == "schedule-$scheduleId.jpg" || snapshot.extension == "tmp") {
                     runCatching { snapshot.delete() }
                 }
             }
         }
-
-    fun createEmptySchedulePlaceholder(context: Context, width: Int, height: Int, dark: Boolean): Bitmap {
-        val safeWidth = width.coerceAtLeast(1)
-        val safeHeight = height.coerceAtLeast(1)
-        val output = createBitmap(safeWidth, safeHeight)
-        val canvas = Canvas(output)
-        canvas.drawColor(if (dark) Color.rgb(8, 8, 10) else Color.rgb(242, 246, 252))
-        val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(if (dark) 92 else 72, 255, 255, 255) }
-        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(72, 255, 255, 255); strokeWidth = safeWidth / 360f }
-        val margin = safeWidth * 0.045f
-        val topBarTop = safeHeight * 0.055f
-        canvas.drawContinuousRoundRect(RectF(margin, topBarTop, safeWidth - margin, topBarTop + safeHeight * 0.065f), safeWidth * 0.04f, safeWidth * 0.04f, glass)
-        val gridTop = safeHeight * 0.20f
-        val gridBottom = safeHeight * 0.88f
-        canvas.drawContinuousRoundRect(RectF(margin, gridTop, safeWidth - margin, gridBottom), safeWidth * 0.035f, safeWidth * 0.035f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(36, 255, 255, 255) })
-        repeat(6) { column ->
-            val x = margin + (safeWidth - margin * 2) * column / 5f
-            canvas.drawLine(x, gridTop, x, gridBottom, line)
-        }
-        repeat(9) { row ->
-            val y = gridTop + (gridBottom - gridTop) * row / 8f
-            canvas.drawLine(margin, y, safeWidth - margin, y, line)
-        }
-        canvas.drawContinuousRoundRect(
-            RectF(safeWidth * 0.34f, safeHeight * 0.91f, safeWidth * 0.66f, safeHeight * 0.965f),
-            safeWidth * 0.04f,
-            safeWidth * 0.04f,
-            glass
-        )
-        return output
-    }
 }

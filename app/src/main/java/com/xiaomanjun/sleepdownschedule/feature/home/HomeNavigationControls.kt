@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
-import android.app.Activity
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -16,7 +16,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -24,19 +23,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -51,22 +46,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.DockAlignment
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.dockImeCompensationPx
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
-import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassLens
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 import kotlinx.coroutines.delay
@@ -80,6 +70,7 @@ fun ScheduleManagerEntryPill(
     onClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalContext.current.resources
     BackHandler(enabled = visible) {
         onDismiss()
     }
@@ -122,25 +113,33 @@ fun ScheduleManagerEntryPill(
                 alpha = entryAlpha
                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             }
-            val lightGlass = glassUsesLightStyle(config)
+            val adaptiveGlass = LocalAdaptiveGlass.current
+            val homeStyle = LocalHomeMaterialStyle.current
+            val dark = homeStyle?.dark ?: !adaptiveGlass.lightGlass
+            val lightGlass = !dark
+            val contentColor = homeStyle?.foreground?.let(::ComposeColor) ?: adaptiveGlass.contentColor
             if (backdrop != null) {
                 LiquidButton(
                     onClick = onClick,
                     backdrop = backdrop,
                     modifier = entryModifier.width(140.dp),
                     height = 48.dp,
-                    blurRadius = 2.dp,
-                    lensHeight = 12.dp,
-                    lensAmount = 24.dp,
-                        surfaceColor = if (lightGlass) HomeLightGlassSurfaceColor.copy(alpha = 0.075f) else ComposeColor(0xFF121212).copy(alpha = 0.075f),
-                        chromaticAberration = false,
-                        shadowEnabled = false,
-                        highlightEnabled = true,
-                        contentPadding = PaddingValues(horizontal = 18.dp)
+                    blurRadius = LiquidChrome.blur,
+                    lensHeight = LiquidChrome.lensHeight,
+                    lensAmount = LiquidChrome.lensAmount,
+                    nativeDarkOverride = dark,
+                    darkOverride = dark,
+                    nativePrimaryColor = ComposeColor.Unspecified,
+                    surfaceColor = LiquidChrome.fill(lightGlass),
+                    chromaticAberration = false,
+                    shadowEnabled = lightGlass,
+                    shadowStyle = LiquidChrome.buttonShadow,
+                    highlightEnabled = true,
+                    contentPadding = PaddingValues(horizontal = 18.dp)
                 ) {
                     Text(
-                        "多课表管理",
-                        color = glassForegroundColor(config),
+                        strings.getString(R.string.home_schedules),
+                        color = contentColor,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
@@ -157,8 +156,8 @@ fun ScheduleManagerEntryPill(
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            "多课表管理",
-                            color = glassForegroundColor(config),
+                            strings.getString(R.string.home_schedules),
+                            color = contentColor,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
@@ -171,7 +170,7 @@ fun ScheduleManagerEntryPill(
 }
 
 @Composable
-fun DockBackdropContinuityPatch(config: ScheduleConfigEntity, modifier: Modifier = Modifier) {
+fun DockBackdropContinuityPatch(modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val bottomInset = with(density) { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).getBottom(this).toDp() }
     val height = (bottomInset + 92.dp).coerceAtLeast(92.dp)

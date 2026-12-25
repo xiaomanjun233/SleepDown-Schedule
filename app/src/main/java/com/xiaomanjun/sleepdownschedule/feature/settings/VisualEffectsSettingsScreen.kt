@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,21 +33,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.DefaultHomeChromeBlurScale
-import com.xiaomanjun.sleepdownschedule.DefaultWallpaperStyle
-import com.xiaomanjun.sleepdownschedule.DockAlignment
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
+import com.xiaomanjun.sleepdownschedule.model.VisualEffectsSettingsSlice
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -58,7 +57,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.normalizedHomeChromeBlurScale
 import kotlin.math.abs
 import kotlin.math.pow
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import androidx.compose.ui.draw.clip
+import com.itos.coui.shape.CouiShape
 
 private const val HomeChromeBlurSliderAnchor = 0.5f
 private const val HomeChromeBlurSliderSnapThreshold = 0.025f
@@ -115,42 +115,38 @@ private fun homeChromeBlurSliderFromScale(scale: Float): Float {
 
 @Composable
 fun VisualEffectsSettingsScreen(
-    state: AppState,
+    slice: VisualEffectsSettingsSlice,
     backdrop: Backdrop?,
     onUpdateBlurScale: (Float) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val superPerformance = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.isSuperPerformance
     val effects = LocalVisualEffects.current
     if (effects.usesGlowMaterials || superPerformance) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = if (effects.usesGlowMaterials) "当前使用凝光视效，无需单独调节" else "当前为流畅优先档位，已关闭液态玻璃",
+                text = if (effects.usesGlowMaterials) strings.getString(R.string.settings_detail_glow_active) else strings.getString(R.string.settings_detail_liquid_disabled),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         return
     }
-    var previewBlurScale by remember(state.config.id) {
-        mutableFloatStateOf(normalizedHomeChromeBlurScale(state.config.homeChromeBlurScale))
+    var previewBlurScale by remember(slice.scheduleId) {
+        mutableFloatStateOf(normalizedHomeChromeBlurScale(slice.homeChromeBlurScale))
     }
-    LaunchedEffect(state.config.homeChromeBlurScale) {
-        previewBlurScale = normalizedHomeChromeBlurScale(state.config.homeChromeBlurScale)
+    LaunchedEffect(slice.homeChromeBlurScale) {
+        previewBlurScale = normalizedHomeChromeBlurScale(slice.homeChromeBlurScale)
     }
 
     val topPadding = detailContentTopPadding()
-    val darkTheme = appUsesDarkTheme(state.config)
-    val previewConfig = state.config.copy(
-        wallpaperUri = null,
-        defaultWallpaperStyle = DefaultWallpaperStyle.NONE,
-        dockAlignment = DockAlignment.CENTER,
-        homeChromeBlurScale = previewBlurScale
-    )
+    val darkTheme = appUsesDarkTheme(slice.toThemeSlice())
+    val previewConfig = slice.toPreviewConfig(previewBlurScale)
 
     SleepDownSecondaryPageList(
         modifier = Modifier.fillMaxSize(),
-        contentTopPadding = topPadding + if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) 16.dp else 32.dp,
+        contentTopPadding = topPadding + 16.dp,
         contentBottomPadding = detailContentBottomPadding(),
-        sectionSpacing = if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) 16.dp else 24.dp,
+        sectionSpacing = 16.dp,
     ) {
         item(key = "liquid-glass-preview") {
             LiquidGlassDockPreview(
@@ -172,7 +168,7 @@ fun VisualEffectsSettingsScreen(
                 ) {
                     GlassBlurEndpointIcon(
                         filled = false,
-                        modifier = Modifier.semantics { contentDescription = "更通透" }
+                        modifier = Modifier.semantics { contentDescription = strings.getString(R.string.settings_detail_more_transparent) }
                     )
                     LiquidControlSlider(
                         value = homeChromeBlurSliderFromScale(previewBlurScale),
@@ -196,11 +192,11 @@ fun VisualEffectsSettingsScreen(
                     )
                     GlassBlurEndpointIcon(
                         filled = true,
-                        modifier = Modifier.semantics { contentDescription = "更模糊" }
+                        modifier = Modifier.semantics { contentDescription = strings.getString(R.string.settings_detail_more_blur) }
                     )
                 }
                 Text(
-                    text = "向左调节更通透，向右调节会提高模糊度与不透明度，增强文字与控件对比度",
+                    text = strings.getString(R.string.settings_detail_blur_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -259,6 +255,7 @@ private fun LiquidGlassDockPreview(
     config: ScheduleConfigEntity,
     darkTheme: Boolean
 ) {
+    val strings = androidx.compose.ui.platform.LocalContext.current.resources
     val previewBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.Background,
         providerId = "liquid-glass-settings-preview"
@@ -277,7 +274,7 @@ private fun LiquidGlassDockPreview(
                 .align(Alignment.Center)
                 .width(previewWidth)
                 .height(previewHeight)
-                .squircleClip(32.dp)
+                .clip(CouiShape(32.dp))
         ) {
             Box(
                 modifier = Modifier
@@ -289,7 +286,7 @@ private fun LiquidGlassDockPreview(
                         if (darkTheme) R.drawable.liquid_glass_preview_dark
                         else R.drawable.liquid_glass_preview_light
                     ),
-                    contentDescription = "液态玻璃预览壁纸",
+                    contentDescription = strings.getString(R.string.settings_detail_glass_preview),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

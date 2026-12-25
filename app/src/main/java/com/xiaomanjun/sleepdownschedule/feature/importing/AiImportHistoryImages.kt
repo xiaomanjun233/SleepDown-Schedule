@@ -1,11 +1,15 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
-import android.util.AtomicFile
 import android.util.Base64
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFileBytes
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
 
 /** Compressed source pages are private assets; the bounded conversation JSON keeps references only. */
 internal object AiImportHistoryImages {
@@ -48,13 +52,16 @@ internal object AiImportHistoryImages {
 }
 
 internal fun writeHistoryAsset(target: File, bytes: ByteArray) {
-    val atomic = AtomicFile(target)
-    val output = atomic.startWrite()
+    // The history store serializes writers. A failed replacement must reach the caller
+    // before the index advances or images from the previous checkpoint are removed.
+    val pending = File(target.parentFile, "${target.name}.new")
     try {
-        output.write(bytes)
-        atomic.finishWrite(output)
-    } catch (error: Throwable) {
-        atomic.failWrite(output)
-        throw error
+        FileOutputStream(pending).use { output ->
+            output.write(bytes)
+            output.fd.sync()
+        }
+        Files.move(pending.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        pending.delete()
     }
 }

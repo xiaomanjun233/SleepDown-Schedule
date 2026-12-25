@@ -1,8 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.glass
 
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseTextureEffects
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax
@@ -40,6 +42,59 @@ enum class GlassMaterialRole {
     SimpleBlur
 }
 
+/** Optical colour tier used by the current MeowDesign liquid-glass model. */
+enum class GlassMaterialTier(internal val shaderValue: Float) {
+    None(0f),
+    Control(1f),
+    Container(2f),
+    Dock(3f)
+}
+
+/** Directional contour rim shared by liquid-glass controls. */
+@Immutable
+data class GlassRimSpec(
+    val alpha: Float,
+    val width: Dp,
+    val topRatio: Float = 1f,
+    val innerGlow: Float = 0f,
+    val opacity: Float = 1f
+) {
+    init {
+        require(alpha in 0f..1f)
+        require(width.value >= 0f)
+        require(topRatio in 0f..1f)
+        require(innerGlow in 0f..1f)
+        require(opacity in 0f..1f)
+    }
+
+    val enabled: Boolean
+        get() = alpha > 0.001f && width.value > 0f && opacity > 0.001f
+
+    fun resolve(
+        samplesBackdrop: Boolean,
+        dark: Boolean,
+        enabled: Boolean = true,
+        opacity: Float = 1f
+    ): GlassRimSpec {
+        val opaqueSoftening = if (samplesBackdrop) 1f else if (dark) 0.40f else 0.62f
+        val disabledSoftening = if (enabled) 1f else 0.35f
+        return copy(opacity = (this.opacity * opaqueSoftening * disabledSoftening * opacity)
+            .coerceIn(0f, 1f))
+    }
+
+    companion object {
+        val None = GlassRimSpec(alpha = 0f, width = 0.dp)
+
+        fun control(dark: Boolean, circle: Boolean = false): GlassRimSpec = GlassRimSpec(
+            alpha = if (dark) 0.62f else 0.48f,
+            width = if (circle) 1.9.dp else 2.2.dp,
+            innerGlow = if (dark) 0.04f else 0.095f
+        )
+
+        fun container(dark: Boolean): GlassRimSpec = control(dark)
+    }
+}
+
 enum class GlassRenderPhase {
     Preparing,
     Moving,
@@ -63,7 +118,7 @@ enum class GlassRenderPhase {
 }
 
 enum class GlassRendererKind {
-    KyantReference,
+    Standard,
     GroupedExperimental,
     StableEnvelopeExperimental
 }
@@ -96,16 +151,16 @@ data class GlassBackendPolicy(
         GlassRendererKind.GroupedExperimental -> if (sceneKey in groupedSceneAllowlist) {
             GlassRendererKind.GroupedExperimental
         } else {
-            GlassRendererKind.KyantReference
+            GlassRendererKind.Standard
         }
 
         GlassRendererKind.StableEnvelopeExperimental -> if (sceneKey in stableEnvelopeRouteAllowlist) {
             GlassRendererKind.StableEnvelopeExperimental
         } else {
-            GlassRendererKind.KyantReference
+            GlassRendererKind.Standard
         }
 
-        GlassRendererKind.KyantReference -> GlassRendererKind.KyantReference
+        GlassRendererKind.Standard -> GlassRendererKind.Standard
     }
 
     companion object {
@@ -133,7 +188,15 @@ data class GlassMaterialSpec(
     val innerShadowAlpha: Float = 0.12f,
     val chromaticAberration: Boolean = false,
     val depthEffect: Boolean = true,
-    val useVibrancy: Boolean = true
+    val useVibrancy: Boolean = true,
+    /** Optical colour blend tier. None preserves the legacy sampled output. */
+    val materialTier: GlassMaterialTier = GlassMaterialTier.None,
+    /** Directional contour rim. Null keeps the legacy highlight policy. */
+    val rim: GlassRimSpec? = null,
+    /** Base tint is applied after the optical blend and before the edge highlights. */
+    val tint: Color = Color.Unspecified,
+    /** Virtual grouped-row edge mode: 0 = Whole, 1 = First, 2 = Middle, 3 = Last. */
+    val groupEdge: Int = 0
 ) {
     companion object {
         fun pill(intensity: Float = 1f, reduceTransparency: Boolean = false) = GlassMaterialSpec(
@@ -236,26 +299,33 @@ data class GlassInnerShadowFrame(
 @Immutable
 data class GlassEffectFrame(
     val blur: Dp?,
-    val lensHeight: Dp? = null,
-    val lensAmount: Dp? = null,
-    val useVibrancy: Boolean = false,
+    override val lensHeight: Dp? = null,
+    override val lensAmount: Dp? = null,
+    override val useVibrancy: Boolean = false,
     // Matches Backdrop 2.0 lens() default. Token-backed surfaces opt in explicitly.
-    val depthEffect: Boolean = false,
-    val chromaticAberration: Boolean = false,
+    override val depthEffect: Boolean = false,
+    override val chromaticAberration: Boolean = false,
     val highlight: GlassHighlightFrame? = null,
     val shadowAlpha: Float? = null,
     val innerShadow: GlassInnerShadowFrame? = null,
     /** Null means no layerBlock at all; 1f keeps an existing identity transform node. */
     val layerScale: Float? = null
-)
+) : CourseTextureEffects
 
 @Immutable
 data class GlassSurfaceDescriptor(
     val id: String,
     val domain: GlassBackdropDomain,
     val materialRole: GlassMaterialRole,
-    val requestedRenderer: GlassRendererKind = GlassRendererKind.KyantReference,
+    val requestedRenderer: GlassRendererKind = GlassRendererKind.Standard,
     val sceneKey: String = id
+)
+
+@Immutable
+data class GlassOpticsModulation(
+    val lensScale: Float = 1f,
+    val zoomX: Float = 1f,
+    val zoomY: Float = 1f
 )
 
 @Immutable

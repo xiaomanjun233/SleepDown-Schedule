@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.picker
 
+import com.xiaomanjun.sleepdownschedule.model.rebaseQuickScheduleDraft
+import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import org.junit.Assert.*
 import org.junit.Test
 

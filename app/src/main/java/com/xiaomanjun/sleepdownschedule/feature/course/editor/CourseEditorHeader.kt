@@ -11,15 +11,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidDialogHeader
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidDialogHeader
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
@@ -57,6 +58,9 @@ fun NormalizedDialogHeader(
     LiquidDialogHeader(title, onCancel, backdrop, config, onConfirm = onSave)
 }
 
+/** Allows the morphing editor host to defer the header's heavy variable-radius shader until Open. */
+internal val LocalCourseEditorHeaderBlurEnabled = compositionLocalOf { true }
+
 /** Fixed glass header for add/edit forms; only the fields beneath it are scrollable. */
 @Composable
 internal fun CourseEditorFixedHeader(
@@ -69,30 +73,34 @@ internal fun CourseEditorFixedHeader(
     contentModifier: Modifier = Modifier,
     gradientBackdrop: Backdrop? = backdrop
 ) {
+    val headerBlurEnabled = LocalCourseEditorHeaderBlurEnabled.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(82.dp)
     ) {
         // Fade the header's backdrop into the form rather than drawing a hard horizontal strip.
-        ProgressiveBackdropBlur(
-            backdrop = gradientBackdrop,
-            modifier = Modifier.fillMaxSize(),
-            tintColor = ComposeColor.Transparent,
-            height = 82.dp,
-            blurRadius = 26.dp,
-            tintIntensity = 0f,
-            direction = ProgressiveBlurDirection.TopToBottom,
-            topMaskFadeStart = 0.30f,
-            topMaskFadeEnd = 1f,
-            topTintFadeStart = 0.30f,
-            topTintFadeEnd = 1f,
-            radiusFadeStart = 0.42f,
-            fallbackTintStops = listOf(
-                0f to ComposeColor.Transparent,
-                1f to ComposeColor.Transparent
+        // Skip the 32-tap variable-radius pass while the shell is actively morphing (matching Glow).
+        if (headerBlurEnabled) {
+            ProgressiveBackdropBlur(
+                backdrop = gradientBackdrop,
+                modifier = Modifier.fillMaxSize(),
+                tintColor = ComposeColor.Transparent,
+                height = 82.dp,
+                blurRadius = 26.dp,
+                tintIntensity = 0f,
+                direction = ProgressiveBlurDirection.TopToBottom,
+                topMaskFadeStart = 0.30f,
+                topMaskFadeEnd = 1f,
+                topTintFadeStart = 0.30f,
+                topTintFadeEnd = 1f,
+                radiusFadeStart = 0.42f,
+                fallbackTintStops = listOf(
+                    0f to ComposeColor.Transparent,
+                    1f to ComposeColor.Transparent
+                )
             )
-        )
+        }
         LiquidDialogHeader(
             title = title,
             onDismiss = onCancel,

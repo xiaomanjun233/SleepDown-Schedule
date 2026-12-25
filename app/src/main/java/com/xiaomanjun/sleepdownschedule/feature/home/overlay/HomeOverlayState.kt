@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphController
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeMenuMotion
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphControllerBridge
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphPhase
 
@@ -36,11 +37,12 @@ internal data class HomeAnchoredOverlayRequest(
     val kind: HomeAnchoredOverlayKind,
     val sourceBoundsInRoot: Rect,
     val sourcePressedScale: Float = 1f,
-    val fromDock: Boolean = false
 )
 
 @Stable
 internal class HomeAnchoredMorphState {
+    var menuMotion by mutableStateOf(HomeMenuMotion.Liquid)
+        internal set
     val progress = Animatable(0f)
     val curveContinuity = com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphCurveContinuity()
     val retarget = com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphRetargetState()
@@ -68,7 +70,7 @@ internal class HomeAnchoredMorphState {
                     if (renderedKind == HomeAnchoredOverlayKind.Add) {
                         val closing = value == HomeAnchoredOverlayPhase.Closing
                         curveContinuity.redirect(progress.value, closing,
-                            if (closing) HomeAddMenuMorphCloseDurationMillis else HomeAddMenuMorphOpenDurationMillis)
+                            if (closing) menuMotion.closeMillis else menuMotion.openMillis)
                     }
                 }
                 else -> Unit

@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -67,6 +66,7 @@ import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.couiFloatingSurface
 import com.itos.coui.effect.couiNavigationFeedback
+import com.itos.coui.effect.drawCouiFloatingSpotlight
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.input.isCouiTouchCancelled
 import com.itos.coui.motion.CouiPressMotion
@@ -207,7 +207,22 @@ fun CouiDockCapsule(
     val contentLayer: GraphicsLayer = rememberGraphicsLayer()
     val motion = rememberCouiTouchMotion(true)
     val press = rememberCouiPressMotion()
+    val (lightInput, drawLight) = rememberCouiSpotlight(
+        interactive = true,
+        preset = SpotlightPreset.OpaqueSmall2,
+        dark = style.dark,
+        intensity = style.followLightIntensity(),
+        color = style.spotLightColor,
+    )
     var boundsSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    fun currentSurface() = CouiFloatingSurface(
+        bounds = Rect(
+            Offset(motion.translationX.value, motion.translationY.value),
+            Size(boundsSize.width.toFloat(), boundsSize.height.toFloat()),
+        ),
+        scaleX = motion.scaleX.value + press.scale.value - 1f,
+        scaleY = motion.scaleY.value + press.scale.value - 1f,
+    )
 
     Box(
         modifier = modifier
@@ -220,16 +235,10 @@ fun CouiDockCapsule(
                 shape = style.shape,
                 contentLayer = contentLayer,
                 contourGlowEnabled = contour,
-            ) {
-                CouiFloatingSurface(
-                    bounds = Rect(
-                        Offset(motion.translationX.value, motion.translationY.value),
-                        Size(boundsSize.width.toFloat(), boundsSize.height.toFloat()),
-                    ),
-                    scaleX = motion.scaleX.value + press.scale.value - 1f,
-                    scaleY = motion.scaleY.value + press.scale.value - 1f,
-                )
-            },
+                beforeContentWithSurface = { surface, clip ->
+                    drawCouiFloatingSpotlight(surface, clip, drawLight)
+                },
+            ) { currentSurface() },
     ) {
         CouiDockMenuContent(
             modifier = Modifier.fillMaxSize(),
@@ -240,11 +249,12 @@ fun CouiDockCapsule(
             onSelection = onSelection,
             motion = motion,
             press = press,
+            lightInput = lightInput,
         )
     }
 }
 
-/** 胶囊和融合底栏共用的菜单内容；外层负责独立或双主体表面。 */
+/** 胶囊和融合底栏共用的菜单内容；跟手光与交互内容共享同一变换节点。 */
 @Composable
 internal fun CouiDockMenuContent(
     modifier: Modifier,
@@ -255,14 +265,8 @@ internal fun CouiDockMenuContent(
     onSelection: (Int) -> Unit,
     motion: CouiTouchMotion,
     press: CouiPressMotion,
+    lightInput: Modifier,
 ) {
-    val (lightInput, drawLight) = rememberCouiSpotlight(
-        interactive = true,
-        preset = SpotlightPreset.OpaqueSmall2,
-        dark = style.dark,
-        intensity = style.followLightIntensity(),
-        color = style.spotLightColor,
-    )
     var previewSelection by remember { mutableIntStateOf(selectedIndex) }
     val currentSelection by rememberUpdatedState(selectedIndex)
     val onSelect by rememberUpdatedState(onSelection)
@@ -279,7 +283,7 @@ internal fun CouiDockMenuContent(
         }.couiTouchMotion(motion, true, cancelOnConsumedMove = false, consumeDrag = true)
             .couiPressMotion(press).then(lightInput)
             .drawWithContent { contentLayer.record { this@drawWithContent.drawContent() } }
-            .clip(style.shape).drawBehind { drawLight?.invoke(this) },
+            .clip(style.shape),
     ) {
         Row(
             Modifier.fillMaxSize().selectableGroup()

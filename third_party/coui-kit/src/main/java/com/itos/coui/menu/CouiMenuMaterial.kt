@@ -52,12 +52,12 @@ internal data class CouiMenuMaterial(
 )
 
 /** 只复用面板材质，不能把父行文字或交互状态录入子面板。 */
-internal class CouiMenuMaterialSource(private val layer: GraphicsLayer, private val shape: Shape) {
+class CouiMenuMaterialSource internal constructor(private val layer: GraphicsLayer, private val shape: Shape) {
     private val matrix = Matrix()
     private val path = Path()
     var coordinates: LayoutCoordinates? by mutableStateOf(null, neverEqualPolicy())
 
-    fun draw(scope: DrawScope, target: LayoutCoordinates) {
+    internal fun draw(scope: DrawScope, target: LayoutCoordinates) {
         val source = coordinates ?: return
         if (!source.isAttached || !target.isAttached || layer.size == IntSize.Zero) return
         matrix.reset()
@@ -83,6 +83,8 @@ internal fun couiMenuMaterial(
     parentTouchMotion: CouiTouchMotion? = null,
     collapseBlend: (() -> Float)? = null,
     mergeSource: CouiMenuMaterialSource? = null,
+    externalTouch: (() -> com.itos.coui.effect.CouiSpotlightTouch)? = null,
+    blurOverride: Boolean? = null,
 ): CouiMenuMaterial {
     // 材质组合覆盖进入、退出和反向动画, 不按 expanded 提前释放背景。
     backdrop.RetainWhileComposed()
@@ -94,9 +96,11 @@ internal fun couiMenuMaterial(
     val themeTint = LocalCouiMenuStyle.current.themeTint
     val effectiveTint = if (themeTintEnabled) resolveCouiThemeTint(themeTint) else Color.Transparent
     val runtimeShaderSupported = Build.VERSION.SDK_INT >= 33
-    val materialBlur = com.itos.coui.effect.rememberCouiMaterialSettings().blur
+    val settingsBlur = com.itos.coui.effect.rememberCouiMaterialSettings().blur
+    val resolvedBlurOverride = blurOverride ?: LocalCouiMenuBlurOverride.current
+    val materialBlur = resolvedBlurOverride ?: settingsBlur
     val surfaceColor = if (materialBlur) surface else surface.copy(alpha = 1f)
-    val blurredBackdrop = if (materialBlur) rememberCouiMenuBlur(backdrop, surfaceColor) else null
+    val blurredBackdrop = if (materialBlur) rememberCouiMenuBlur(backdrop, surfaceColor, ignoreSettings = resolvedBlurOverride == true) else null
     val backgroundLayer = rememberGraphicsLayer()
     val source = remember(backgroundLayer, shape) { CouiMenuMaterialSource(backgroundLayer, shape) }
     val density = LocalDensity.current
@@ -127,12 +131,15 @@ internal fun couiMenuMaterial(
     }
     backgroundLayer.clip = true
     backgroundLayer.topLeft = IntOffset(-blurPadding, -blurPadding)
-    val (spotlightInput, drawSpotlight) = couiMenuSpotlight(interactive, dark, inputTarget)
+    val (spotlightInput, drawSpotlight) = couiMenuSpotlight(interactive, dark, inputTarget, externalTouch)
     var coordinates: LayoutCoordinates? by remember { mutableStateOf(null, neverEqualPolicy()) }
+    val isDynamicShape = shape is CouiDynamicSubRectShape
     val drawing = Modifier
         .graphicsLayer {
-            this.shape = shape
-            clip = true
+            if (!isDynamicShape) {
+                this.shape = shape
+                clip = true
+            }
             compositingStrategy = CompositingStrategy.Offscreen
         }
         .onGloballyPositioned {

@@ -92,3 +92,4 @@ internal val LocalCouiMenuStyle = staticCompositionLocalOf<CouiMenuStyle> {
     error("菜单样式必须由 Menu 提供")
 }
 internal val LocalCouiMenuDiagnostic = staticCompositionLocalOf<((SpotlightDiagnostic) -> Unit)?> { null }
+internal val LocalCouiMenuBlurOverride = staticCompositionLocalOf<Boolean?> { null }

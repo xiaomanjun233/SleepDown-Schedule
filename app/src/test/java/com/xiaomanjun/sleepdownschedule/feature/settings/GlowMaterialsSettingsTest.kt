@@ -31,11 +31,13 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.HomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.model.toGeneralSettingsSlice
+import com.xiaomanjun.sleepdownschedule.model.toThemeSlice
 import androidx.compose.ui.graphics.Color
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -50,7 +52,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-420dpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-420dpi", application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlowMaterialsSettingsTest {
     @get:Rule val compose = createComposeRule()
@@ -62,14 +64,14 @@ class GlowMaterialsSettingsTest {
         AppMaterialPreferences.syncVisualEffectMode(VisualEffectMode.LiquidGlass)
         context.getSharedPreferences("glow_material_preferences", Context.MODE_PRIVATE).edit().clear().commit()
         GlowMaterialPreferences.load(context)
-        VisualEffectsPreferences.get(context).select(VisualEffectMode.ColorOsGlow)
+        VisualEffectsPreferences.get(context).select(VisualEffectMode.Glow)
     }
 
     @Test
-    fun liquidGlassMaterialTierDoesNotAffectColorOsGlow() {
+    fun liquidGlassMaterialTierDoesNotAffectGlow() {
         val context = RuntimeEnvironment.getApplication()
         AppMaterialPreferences.setLevel(context, AppMaterialLevel.SUPER_PERFORMANCE)
-        VisualEffectsPreferences.get(context).select(VisualEffectMode.ColorOsGlow)
+        VisualEffectsPreferences.get(context).select(VisualEffectMode.Glow)
 
         assertTrue(AppMaterialPreferences.glowModeActive)
         assertTrue(AppMaterialPreferences.isSuperPerformance)
@@ -103,14 +105,14 @@ class GlowMaterialsSettingsTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalVisualEffects provides VisualEffectsState(
-                    selectedMode = VisualEffectMode.ColorOsGlow,
-                    effectiveMode = VisualEffectMode.ColorOsGlow,
+                    selectedMode = VisualEffectMode.Glow,
+                    effectiveMode = VisualEffectMode.Glow,
                     couiKitAvailable = true
                 )
             ) {
                 CompositionLocalProvider(LocalCouiMaterialEnabled provides true) {
                     CouiSettingsPageScaffold(title = "质感视效", config = config, showBack = true) { _, backdrop ->
-                        GlowMaterialsSettingsScreen(state = AppState(config = config), backdrop = backdrop)
+                        GlowMaterialsSettingsScreen(theme = config.toThemeSlice(), backdrop = backdrop)
                     }
                 }
             }
@@ -146,17 +148,17 @@ class GlowMaterialsSettingsTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalVisualEffects provides VisualEffectsState(
-                    selectedMode = VisualEffectMode.ColorOsGlow,
-                    effectiveMode = VisualEffectMode.ColorOsGlow,
+                    selectedMode = VisualEffectMode.Glow,
+                    effectiveMode = VisualEffectMode.Glow,
                     couiKitAvailable = true
                 )
             ) {
                 CompositionLocalProvider(LocalCouiMaterialEnabled provides true) {
                     CouiSettingsPageScaffold(title = "通用设置", config = config, showBack = true) { _, backdrop ->
                         GeneralSettingsScreen(
-                            state = AppState(config = config),
+                            slice = config.toGeneralSettingsSlice(),
                             backdrop = backdrop,
-                            onUpdateConfig = {},
+                            onUpdateSlice = {},
                             onOpenGlowMaterials = { openedGlow = true }
                         )
                     }
@@ -199,8 +201,8 @@ class GlowMaterialsSettingsTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalVisualEffects provides VisualEffectsState(
-                    selectedMode = VisualEffectMode.ColorOsGlow,
-                    effectiveMode = VisualEffectMode.ColorOsGlow,
+                    selectedMode = VisualEffectMode.Glow,
+                    effectiveMode = VisualEffectMode.Glow,
                     couiKitAvailable = true
                 ),
                 LocalCouiMaterialEnabled provides false,

@@ -3,19 +3,30 @@ package com.xiaomanjun.sleepdownschedule.feature.course.editor
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
+import com.kyant.shapes.RoundedRectangle
+import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
+import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
+import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
@@ -28,9 +39,9 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.CourseColorDialogStage
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.CourseColorEditorDialog
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -40,19 +51,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-420dpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-420dpi", application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CoursePickerLayoutTest {
     @get:Rule val compose = createComposeRule()
     private var pixelsPerDp = 1f
 
-    private fun show(content: @Composable () -> Unit) {
+    private fun show(mode: VisualEffectMode = VisualEffectMode.Glow, content: @Composable () -> Unit) {
         compose.setContent {
             pixelsPerDp = LocalDensity.current.density
             MaterialTheme {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = VisualEffectMode.ColorOsGlow, couiKitAvailable = true)) {
-                    ProvideCouiMaterials(couiControlsEnabled = true) {
+                    effectiveMode = mode, couiKitAvailable = true)) {
+                    ProvideVisualMaterials(glowEnabled = mode == VisualEffectMode.Glow) {
                         ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                             Box(Modifier.fillMaxSize().then(source).background(Color(0xFF85B6D0))) { content() }
                         }
@@ -101,7 +112,7 @@ class CoursePickerLayoutTest {
         val labels = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
         show {
             CourseEditorPickerOverlay(true, CourseEditorPickerRequest.Grid("选择星期", labels, setOf(0, 2), 7) {},
-                null, defaultConfig(), false, {}, {})
+                null, defaultConfig(), {}, {})
         }
         val first = compose.onNode(hasText("周一") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         val last = compose.onNode(hasText("周日") and hasClickAction()).fetchSemanticsNode().boundsInRoot
@@ -114,7 +125,7 @@ class CoursePickerLayoutTest {
     }
 
     @Test fun paletteKeepsTheCompactAutomaticActionAndTheStandardFooter() {
-        show { CourseColorPicker(true, null, 0xFF6699FFL, null, defaultConfig(), false, {}, {}, {}) }
+        show { CourseColorPicker(true, null, 0xFF6699FFL, null, defaultConfig(), {}, {}, {}) }
         val auto = compose.onNode(hasText("自动") and hasClickAction()).fetchSemanticsNode().boundsInRoot
         val grid = compose.onNodeWithContentDescription("调色盘").fetchSemanticsNode().boundsInRoot
         val cancel = compose.onNode(hasText("取消") and hasClickAction()).fetchSemanticsNode().boundsInRoot
@@ -146,27 +157,117 @@ class CoursePickerLayoutTest {
         compose.onNodeWithContentDescription("调色盘").assertIsDisplayed()
     }
 
-    @Test fun editorFormKeepsItsFixedHeaderAndOpensTheWeekdayPicker() {
-        val periodValues = (1..12).toList()
-        val draft = courseEditorDraft(emptyList(), periodValues, 20)
+    @Composable
+    private fun BoxWithConstraintsScope.editorSize(editing: Boolean): Modifier {
+        val density = LocalDensity.current
+        val rect = courseEditorDialogRect(IntSize(constraints.maxWidth, constraints.maxHeight), density,
+            rememberHomeAdaptiveMetrics(), PaddingValues(0.dp), LocalLayoutDirection.current, editing)
+        return with(density) { Modifier.size(rect.width.toDp(), rect.height.toDp()) }
+    }
+
+    @Test fun newClassHasOneFullWidthNotesCardWhenColorIsAutomatic() {
+        val periods = (1..12).toList()
         show {
-            var picker by remember { mutableStateOf<CourseEditorPickerRequest?>(null) }
-            Box(Modifier.size(328.dp, 600.dp).background(Color(0xFFF0F1F2))) {
-                CourseEditorFormPage(null, "添加课程", emptyList(), null, draft, {},
-                    periodValues, defaultPeriods(1), 20, defaultConfig(), null, null,
-                    onCancel = {}, onSave = {}, onDelete = null, onOpenPicker = { picker = it },
-                    onOpenColorPicker = {}, pageCount = 1)
-            }
-            picker?.let {
-                CourseEditorPickerOverlay(true, it, null, defaultConfig(), false, { picker = null }, {})
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(editorSize(editing = false).background(Color(0xFFF0F1F2), RoundedRectangle(32.dp))) {
+                    CourseEditorFormPage(null, "添加单节课", emptyList(), null,
+                        courseEditorDraft(emptyList(), periods, 20), {}, periods, defaultPeriods(1),
+                        20, defaultConfig().copy(courseCardColorMode = CourseCardColorMode.SOLID), null, null,
+                        onCancel = {}, onSave = {}, onDelete = null, onOpenPicker = {},
+                        onOpenColorPicker = {}, pageCount = 1)
+                }
             }
         }
-        compose.onNodeWithText("添加课程").assertExists()
-        val fields = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
-        assertTrue(fields.size >= 3)
-        assertTrue(fields.zipWithNext().all { (first, next) -> first.boundsInRoot.bottom <= next.boundsInRoot.top })
+        compose.onNodeWithText("课程颜色").assertDoesNotExist()
+        val notes = compose.onNodeWithText("备注").fetchSemanticsNode().boundsInRoot
+        val teacher = compose.onNodeWithText("教师").fetchSemanticsNode().boundsInRoot
+        assertEquals(teacher.right, notes.right, 1f)
+        compose.onNodeWithText("第1节").assertIsDisplayed()
+        compose.onNodeWithText("单双周").assertIsDisplayed()
         com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact(
-            "coui-course-editor-form.png", compose.onRoot().captureToImage().asAndroidBitmap())
+            "course-editor-empty.png", compose.onRoot().captureToImage().asAndroidBitmap())
+    }
+
+    @Test fun glassEditorKeepsTwoColumnsOnTheCourseShell() {
+        showEditor(VisualEffectMode.LiquidGlass)
+    }
+
+    private fun showEditor(mode: VisualEffectMode): State<CourseEditorDraft> {
+        val periodValues = (1..12).toList()
+        val draft = mutableStateOf(courseEditorDraft(emptyList(), periodValues, 20).copy(
+            name = "高等数学", teacher = "李老师", location = "教学楼 A203", credit = "3.5",
+            periodEnd = 2, note = "带上习题册"
+        ))
+        val config = defaultConfig().copy(courseCardColorMode = CourseCardColorMode.COLORFUL)
+        val course = CourseEntity(id = 1, name = draft.value.name, teacher = draft.value.teacher,
+            location = draft.value.location, weekday = 1, periods = listOf(1, 2), weeks = (1..20).toList(),
+            weekParity = WeekParity.ALL, note = draft.value.note)
+        show(mode) {
+            var picker by remember { mutableStateOf<CourseEditorPickerRequest?>(null) }
+            val scene = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "editor-test-scene")
+            val shell = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "editor-test-shell")
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.matchParentSize().glassBackdropProducer(scene)
+                    .background(Brush.linearGradient(listOf(Color(0xFFB2CDE5), Color(0xFFB8B5DB)))))
+                CourseEditorAnimatedContainer(
+                    scene, config, course, muted = false, expandedOutlineLight = false,
+                    shape = RoundedRectangle(32.dp), progressProvider = { 1f }, alpha = 1f,
+                    surfaceAlpha = { 1f }, surfaceBackdrop = shell, modifier = editorSize(editing = true)
+                ) {
+                    CourseEditorFormPage(course, "编辑单节课", listOf(course), null, draft.value, { draft.value = it },
+                        periodValues, defaultPeriods(1), 20, config, shell, null,
+                        onCancel = {}, onSave = {}, onDelete = {}, onOpenPicker = { picker = it },
+                        onOpenColorPicker = {}, pageCount = 1)
+                }
+            }
+            picker?.let {
+                CourseEditorPickerOverlay(true, it, null, defaultConfig(), { picker = null }, {})
+            }
+        }
+        compose.onNodeWithText("编辑单节课").assertIsDisplayed()
+        compose.onNodeWithText("删除课程").assertIsDisplayed()
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        val name = compose.onNodeWithText("课程名称").fetchSemanticsNode().boundsInRoot
+        val teacher = compose.onNodeWithText("教师").fetchSemanticsNode().boundsInRoot
+        assertEquals(name.top, teacher.top, 1f)
+        // Adjacent tap targets meet at a hairline, without a dead strip between columns.
+        assertTrue(name.right <= teacher.left)
+        assertEquals(name.width, teacher.width, 1f)
+        val info = compose.onNodeWithText("课程信息").fetchSemanticsNode().boundsInRoot
+        val notes = compose.onNodeWithText("备注").fetchSemanticsNode().boundsInRoot
+        val times = compose.onNodeWithText("上课时间").fetchSemanticsNode().boundsInRoot
+        val weekday = compose.onNodeWithText("星期").fetchSemanticsNode().boundsInRoot
+        assertTrue(info.bottom < name.top)
+        assertTrue(notes.bottom + 12 * pixelsPerDp < times.top)
+        assertTrue(times.bottom < weekday.top)
+        assertEquals(name.left, weekday.left, 1f)
+        compose.onNodeWithText("课程颜色").assertIsDisplayed()
+        com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact(
+            "course-editor-$mode.png", compose.onRoot().captureToImage().asAndroidBitmap())
+        return draft
+    }
+
+    @Test fun editorFormKeepsItsFixedHeaderAndOpensTheWeekdayPicker() {
+        val draft = showEditor(VisualEffectMode.Glow)
+        compose.onNodeWithText("教师").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("临时改名")
+        compose.onNode(hasText("取消") and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals("李老师", draft.value.teacher) }
+        compose.onNodeWithText("课程名称").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("线性代数")
+        com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact(
+            "course-name-dialog.png", compose.onNode(isDialog()).captureToImage().asAndroidBitmap())
+        compose.onNode(hasText("完成") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("线性代数").assertIsDisplayed()
+        compose.onNodeWithText("学分").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("-1")
+        compose.onNode(hasText("完成") and hasAnyAncestor(isDialog())).assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("2.5")
+        compose.onNode(hasText("完成") and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle {
+            assertEquals("线性代数", draft.value.name)
+            assertEquals("2.5", draft.value.credit)
+        }
         compose.onNodeWithText("星期").performClick()
         compose.onNodeWithText("选择星期").assertExists()
     }

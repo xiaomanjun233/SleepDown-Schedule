@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -259,6 +261,11 @@ internal fun HomeCountdownCinematicOverlay(
     }
 
     val density = LocalDensity.current
+    val countdownDescription = if (phase == DayAgentCinematicPhase.EXPLOSION) {
+        stringResource(R.string.assistant_countdown_finished)
+    } else {
+        stringResource(R.string.assistant_countdown_seconds, effect.seconds)
+    }
     var overlayWindowPosition by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(
         modifier.fillMaxSize()
@@ -267,8 +274,7 @@ internal fun HomeCountdownCinematicOverlay(
                 effect.screenBoundsInWindow = it.boundsInWindow()
             }
             .clearAndSetSemantics {
-                contentDescription = if (phase == DayAgentCinematicPhase.EXPLOSION) "倒计时结束"
-                    else "倒计时 ${effect.seconds} 秒"
+                contentDescription = countdownDescription
             }
     ) {
         val widthPx = with(density) { maxWidth.toPx() }

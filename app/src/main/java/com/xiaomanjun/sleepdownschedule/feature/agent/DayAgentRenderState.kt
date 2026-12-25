@@ -27,6 +27,7 @@ internal object DayAgentRenderCache {
         val date: LocalDate,
         val coursesHash: Int,
         val periodsHash: Int,
+        val timetableHash: Int,
         val configHash: Int,
         val scheduleName: String?,
         val weatherHash: Int,
@@ -59,6 +60,7 @@ internal object DayAgentRenderCache {
             date = date,
             coursesHash = state.courses.hashCode(),
             periodsHash = state.periods.hashCode(),
+            timetableHash = state.timetableCatalog.hashCode(),
             configHash = 31 * state.config.hashCode() + AgentSettingRegistry.snapshot(state.config, scheduleName, context, date).hashCode(),
             scheduleName = scheduleName,
             weatherHash = weather.hashCode(),
@@ -73,6 +75,7 @@ internal object DayAgentRenderCache {
                 weather,
                 scheduleName,
                 settingContext = context.applicationContext,
+                timetableCatalog = state.timetableCatalog,
                 schedules = scheduleSummaries
             )
         }

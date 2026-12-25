@@ -1,8 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.feedback
 
 import android.content.Context
+import android.content.res.Resources
 import android.util.Base64
+import androidx.annotation.StringRes
 import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.R
 import java.io.IOException
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
@@ -25,21 +28,27 @@ import okhttp3.Response
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-internal enum class FeedbackKind(val wire: String, val label: String) {
-    Bug("bug", "问题反馈"),
-    Feature("feature", "功能建议"),
+internal enum class FeedbackKind(val wire: String, val label: String, @StringRes val labelRes: Int) {
+    Bug("bug", "问题反馈", R.string.feedback_bug),
+    Feature("feature", "功能建议", R.string.feedback_feature),
 }
 
-internal enum class FeedbackStatus(val wire: String, val label: String, val step: Int, val sortRank: Int) {
-    Received("received", "已收到", 1, 5),
-    Reviewing("reviewing", "评估中", 2, 4),
-    Planned("planned", "已排期", 3, 3),
-    InProgress("in_progress", "开发中", 4, 2),
-    PendingRelease("pending_release", "待发布", 5, 1),
-    Released("released", "已发布", 6, 6),
-    Rejected("rejected", "暂不采纳", 0, 7),
-    Duplicate("duplicate", "重复反馈", 0, 8),
-    Unknown("", "状态更新", 0, 9);
+internal enum class FeedbackStatus(
+    val wire: String,
+    val label: String,
+    @StringRes val labelRes: Int,
+    val step: Int,
+    val sortRank: Int
+) {
+    Received("received", "已收到", R.string.feedback_status_received, 1, 5),
+    Reviewing("reviewing", "评估中", R.string.feedback_status_reviewing, 2, 4),
+    Planned("planned", "已排期", R.string.feedback_status_planned, 3, 3),
+    InProgress("in_progress", "开发中", R.string.feedback_in_progress, 4, 2),
+    PendingRelease("pending_release", "待发布", R.string.feedback_pending_release, 5, 1),
+    Released("released", "已发布", R.string.feedback_released, 6, 6),
+    Rejected("rejected", "暂不采纳", R.string.feedback_rejected, 0, 7),
+    Duplicate("duplicate", "重复反馈", R.string.feedback_status_duplicate, 0, 8),
+    Unknown("", "状态更新", R.string.feedback_status_unknown, 0, 9);
 
     companion object {
         const val StepCount = 6
@@ -69,6 +78,15 @@ internal data class FeedbackItem(
     val stage: FeedbackStatus get() = FeedbackStatus.entries.firstOrNull { it.wire == status } ?: FeedbackStatus.Unknown
     val statusLabel: String
         get() = if (stage == FeedbackStatus.InProgress && kind == FeedbackKind.Bug.wire) "修复中" else stage.label
+
+    fun kindLabel(resources: Resources): String =
+        resources.getString(FeedbackKind.entries.find { it.wire == kind }?.labelRes ?: R.string.feedback_kind_fallback)
+
+    fun statusLabel(resources: Resources): String =
+        resources.getString(
+            if (stage == FeedbackStatus.InProgress && kind == FeedbackKind.Bug.wire) R.string.feedback_status_fixing
+            else stage.labelRes
+        )
 }
 
 @Serializable
@@ -140,7 +158,7 @@ internal class FeedbackClient(
             val value = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
             if (!storage.edit().putString("token", value).commit()) {
                 storage.edit().remove("token").apply()
-                throw FeedbackRequestException("无法保存反馈凭据，请重试")
+                throw FeedbackRequestException(context.getString(R.string.feedback_error_token))
             }
             value
         }
@@ -171,14 +189,16 @@ internal class FeedbackClient(
 
     private fun checkStatus(response: Response) {
         if (!response.isSuccessful) {
-            val message = when (response.code) {
-                400 -> "请检查反馈内容后重试"
-                401 -> "无法识别此设备的反馈凭据"
-                404 -> "暂时找不到这条反馈"
-                409 -> "反馈编号已使用，请重新提交"
-                429 -> "操作太频繁，请稍后重试"
-                else -> "反馈服务暂不可用，请稍后重试"
-            }
+            val message = context.getString(
+                when (response.code) {
+                    400 -> R.string.feedback_error_400
+                    401 -> R.string.feedback_error_401
+                    404 -> R.string.feedback_error_404
+                    409 -> R.string.feedback_error_409
+                    429 -> R.string.feedback_error_429
+                    else -> R.string.feedback_error_server
+                }
+            )
             throw FeedbackRequestException(message, response.code)
         }
     }

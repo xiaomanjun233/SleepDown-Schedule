@@ -2,6 +2,8 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 
 class AiImportConversationTest {
     @Test fun continuingFromAnOlderPreviewDoesNotReplaceTheLatestReplyArtifact() {
@@ -51,19 +53,19 @@ class AiImportConversationTest {
         for (title in listOf("课表.pdf", "课表口令文本")) {
             var sent = 0
             var cancelled = 0
-            AiEduImportProgressSession.update(AiEduImportProgress(attachmentTitle = title, awaitingConfirmation = true))
-            AiEduImportProgressSession.setActions(onConfirm = { sent++ }, onCancel = { cancelled++ })
-            AiEduImportProgressSession.cancel()
-            AiEduImportProgressSession.confirm()
-            AiEduImportProgressSession.cancel()
+            val first = AiEduImportProgressSession.beginConfirmation(AiEduImportProgress(attachmentTitle = title),
+                onConfirm = { sent++ }, onCancel = { cancelled++ })
+            AiEduImportProgressSession.cancel(first)
+            AiEduImportProgressSession.confirmWithPrompt(first)
+            AiEduImportProgressSession.cancel(first)
             val cancelledState = checkNotNull(AiEduImportProgressSession.progress.value)
             assertFalse(cancelledState.awaitingConfirmation)
             assertTrue(cancelledState.returnToBrowser)
             assertEquals(0, sent)
             assertEquals(1, cancelled)
-            AiEduImportProgressSession.update(AiEduImportProgress(attachmentTitle = title, awaitingConfirmation = true))
-            AiEduImportProgressSession.setActions(onConfirm = { sent++ })
-            AiEduImportProgressSession.confirm()
+            val second = AiEduImportProgressSession.beginConfirmation(AiEduImportProgress(attachmentTitle = title),
+                onConfirm = { sent++ })
+            AiEduImportProgressSession.confirmWithPrompt(second)
             assertEquals(1, sent)
         }
         AiEduImportProgressSession.update(null)

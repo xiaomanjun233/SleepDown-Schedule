@@ -1,8 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.visibleWeekdaysForBuckets
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
 import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Test
@@ -45,7 +43,12 @@ class SundayWeekStartTest {
         val course = CourseEntity(id = 1, name = "周日课", teacher = null, location = null, weekday = 7,
             periods = listOf(1), weeks = listOf(2), weekParity = WeekParity.ALL, note = null)
         val state = AppState(config = config, courses = listOf(course))
-        assertEquals(listOf(course), coursesForDate(state, firstMonday.plusDays(6)))
+        val sunday = firstMonday.plusDays(6)
+        val occurrence = coursesForDate(state, sunday).single()
+        assertEquals(course, occurrence.arrangementForWrite())
+        assertEquals(state.periods.first().startTime, courseStartTime(occurrence, state.periods).toString())
+        assertEquals(occurrence, scheduleDisplayDay(state, sunday).courses.single())
+        assertEquals(occurrence, scheduleDisplayWeek(state, 2, sunday).buckets.byWeekday.getValue(7).single())
         assertTrue(coursesForDate(state, firstMonday.plusDays(13)).isEmpty())
         val buckets = weekCourseBuckets(listOf(course), 2, config)
         assertEquals(listOf(7, 1, 2, 3, 4, 5, 6), visibleWeekdaysForBuckets(buckets, false, true))

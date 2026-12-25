@@ -69,7 +69,7 @@ const drain = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
   assert.throws(() => vm.runInContext('validateYearInput("2026")', context), /is not defined/);
   assert.equal(win._shiguangValidatePrompt(yearPrompt.callbackId, '2026'), false);
   assert.equal(win._shiguangValidatePrompt(yearPrompt.callbackId, '26'), '请输入四位数字的学年！');
-  const ui = fs.readFileSync(path.join(dir, '../EduSchoolSelectionUi.kt'), 'utf8');
+  const ui = fs.readFileSync(path.join(dir, '../EduBridgeInteractionDialog.kt'), 'utf8');
   const validation = ui.match(/private fun validateEduBridgePrompt[\s\S]*?val script = """([\s\S]*?)"""/)[1];
   const validateYear = value => vm.runInContext(validation
     .replace('${JSONObject.quote(request.requestId)}', JSON.stringify(yearPrompt.callbackId))

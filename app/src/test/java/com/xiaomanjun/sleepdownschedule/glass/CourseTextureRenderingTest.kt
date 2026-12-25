@@ -20,8 +20,10 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.BackdropDiagnostics
-import com.kyant.backdrop.backdrops.MaterialBackdrop
+import com.sleepdown.backdrop.BackdropDiagnostics
+import com.sleepdown.backdrop.backdrops.MaterialBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
+import com.xiaomanjun.sleepdownschedule.backdrop.courseTexture
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 import kotlinx.coroutines.runBlocking
 import org.junit.*

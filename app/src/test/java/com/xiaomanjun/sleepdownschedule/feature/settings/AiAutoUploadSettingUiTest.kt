@@ -20,11 +20,11 @@ import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettings
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.importing.OwnApiEduScriptSaveDialog
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import org.junit.After
@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-420dpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-420dpi", application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AiAutoUploadSettingUiTest {
     @get:Rule val compose = createComposeRule()
@@ -60,7 +60,7 @@ class AiAutoUploadSettingUiTest {
         AiImportSettingsStore.save(context, AiImportSettings(AiProviderPresets.dailyFree))
 
         compose.setContent {
-            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.ColorOsGlow)) {
+            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
                 CompositionLocalProvider(LocalCouiMaterialEnabled provides true) {
                     CouiSettingsPageScaffold(title = "AI 设置", config = config, showBack = true) { _, backdrop ->
                         AiImportSettingsScreen(state = AppState(config = config), backdrop = backdrop)
@@ -107,7 +107,7 @@ class AiAutoUploadSettingUiTest {
         var action: String? = null
 
         compose.setContent {
-            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.ColorOsGlow)) {
+            CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
                 if (open.value) {
                     key(generation.intValue) {
                         OwnApiEduScriptSaveDialog(

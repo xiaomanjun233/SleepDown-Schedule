@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -33,11 +35,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.feature.home.WeekCourseAdditionCorner
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.WeekCourseAdditionCorner
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseCreationGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.weekdayLabel
@@ -99,6 +101,7 @@ internal fun WeekCourseAddPreview(
     backdrop: Backdrop?,
     onConfirm: (WeekCourseAddTarget) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val target = selection.preview ?: return
     val editorOwnsPreview = selection.editorOwnsPreview
     val visible = selection.target === target && !editorOwnsPreview
@@ -125,7 +128,7 @@ internal fun WeekCourseAddPreview(
     if (editorOwnsPreview) return
     Box(Modifier.fillMaxSize().onGloballyPositioned { hostBounds = it.boundsInRoot() }) {
         if (!hostBounds.isEmpty) {
-            val description = "添加周${weekdayLabel(target.weekday)}第${target.period}节课程"
+            val description = strings.getString(R.string.home_add, strings.weekdayName(target.weekday), target.period)
             CourseCreationGlass(
                 backdrop = backdrop,
                 config = config,

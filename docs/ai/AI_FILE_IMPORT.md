@@ -1,6 +1,6 @@
 # AI 文件导入与服务能力
 
-更新：2026-11-03
+运行框架与工作记录见[AI 运行框架](AGENT_HARNESS.md)。共享模型、文件处理、请求传输和账号配置在 [feature/ai](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/ai/)。导入调度与草稿修改的职责见[跨功能流程](../architecture/PROJECT_STRUCTURE.md#其他跨功能流程)。
 
 ## 统一处理顺序
 
@@ -113,4 +113,4 @@ Office/ODS 解包只读取与正文有关的 XML，并限制 ZIP 条目数、单
 
 DeepSeek 模型预设按 2026-10-15 官方模型页更新，图片能力按所选模型判断。自定义端点不自动改写其模型名称。
 
-MiMo 与 DeepSeek 的预置官方地址可通过各自已填写的 API Key 请求 `/models`，模型选择器使用官方列表和离线缓存；失败保留原列表，当前选中 ID 不被自动改写。自定义地址仍使用手填模型。2026-10-20 接入和协议依据见[架构收口与 AI 修复](../reports/2026-10-20-architecture-completion-and-ai-fixes.md)。
+MiMo 与 DeepSeek 的预置官方地址可通过各自已填写的 API Key 请求 `/models`，模型选择器使用官方列表和离线缓存；失败保留原列表，当前选中 ID 不被自动改写。自定义地址仍使用手填模型。模型登录与会话见 [ChatGPT 登录](CHATGPT_SIGN_IN.md)。

@@ -1,0 +1,11 @@
+<resources>
+    <string name="donation_thanks">捐赠致谢</string>
+    <string name="donation_thanks_message">感谢每一份支持。</string>
+    <string name="donation_empty">名单已发布，暂时还没有公开条目。</string>
+    <string name="donation_amount">捐赠金额</string>
+    <string name="donation_support_title">感谢支持</string>
+    <string name="donation_support_body">SleepDown 课程表会继续保持简洁、免费和尽量少打扰。你的捐赠会用于测试设备、应用维护和后续功能适配。捐赠完全自愿，不会影响任何功能使用。</string>
+    <string name="donation_wechat_qr_desc">微信赞赏码</string>
+    <string name="donation_how_to_title">使用方式</string>
+    <string name="donation_how_to_body">打开微信扫一扫，识别上方赞赏码即可。谢谢你愿意支持这个小小的课程表继续变好。</string>
+</resources>

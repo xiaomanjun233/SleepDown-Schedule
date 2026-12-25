@@ -1,12 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 
-
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.widget.*
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 
 class BackupPreviewReportTest {
     @Test

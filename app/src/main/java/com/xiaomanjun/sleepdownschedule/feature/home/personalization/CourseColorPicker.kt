@@ -1,7 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.personalization
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -45,14 +47,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.glass.ui.CoursePaletteGrid
 import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseColorPaletteButton
@@ -112,6 +116,7 @@ internal fun CourseColorModeRow(
     customSelected: Boolean,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    labelWidth: Dp = 64.dp,
     onPresetSelected: (List<Long>) -> Unit,
     onOpenPalette: () -> Unit
 ) {
@@ -137,13 +142,14 @@ internal fun CourseColorModeRow(
             onClick = { onPresetSelected(colors) }
         ) {
             if (mode == CourseCardColorMode.COLORFUL) {
+                val autoColorfulDesc = stringResource(R.string.personalize_auto_colorful_desc)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     // A four-color dot cluster reads instantly as "colorful"; a themed glyph
                     // cannot express the multi-palette idea on its own.
                     Canvas(
                         Modifier
                             .size(19.dp)
-                            .semantics { contentDescription = "自动彩色课程卡" }
+                            .semantics { contentDescription = autoColorfulDesc }
                     ) {
                         val dotRadius = size.minDimension * 0.165f
                         val gap = size.minDimension * 0.235f
@@ -189,7 +195,7 @@ internal fun CourseColorModeRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(labelWidth),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -205,7 +211,9 @@ internal fun CourseColorModeRow(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selectedMode == mode) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
         }
         Row(
@@ -266,18 +274,21 @@ internal fun CourseColorEditorDialog(
     val returnToPicker = { onStageChange(CourseColorDialogStage.Picker) }
     SleepDownPickerDialog(
         show = show,
-        title = if (stage == CourseColorDialogStage.Picker) "选择颜色" else "从壁纸取色",
+        title = stringResource(
+            if (stage == CourseColorDialogStage.Picker) R.string.personalize_pick_color_title
+            else R.string.personalize_pick_from_wallpaper_title
+        ),
         onDismissRequest = if (stage == CourseColorDialogStage.Wallpaper) returnToPicker else onDismiss,
         config = config,
         contentSpacing = 14.dp,
         scrollableContent = true,
-        contentPadding = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+        contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         actions = if (stage == CourseColorDialogStage.Picker) listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismiss),
-            LiquidAlertAction("确认", LiquidAlertActionStyle.Primary, enabled = colors.isNotEmpty(), onClick = onConfirm)
+            LiquidAlertAction(stringResource(R.string.ui_cancel), LiquidAlertActionStyle.Cancel, onClick = onDismiss),
+            LiquidAlertAction(stringResource(R.string.auto_refresh_confirm), LiquidAlertActionStyle.Primary, enabled = colors.isNotEmpty(), onClick = onConfirm)
         ) else listOf(
-            LiquidAlertAction("返回", LiquidAlertActionStyle.Cancel, onClick = returnToPicker),
-            LiquidAlertAction("确认", LiquidAlertActionStyle.Primary, enabled = wallpaperReady, onClick = onConfirm)
+            LiquidAlertAction(stringResource(R.string.ui_back), LiquidAlertActionStyle.Cancel, onClick = returnToPicker),
+            LiquidAlertAction(stringResource(R.string.auto_refresh_confirm), LiquidAlertActionStyle.Primary, enabled = wallpaperReady, onClick = onConfirm)
         ),
         contentTransitionKey = stage,
         titleAction = {
@@ -288,7 +299,7 @@ internal fun CourseColorEditorDialog(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_color_eyedropper),
-                        contentDescription = "从壁纸吸色",
+                        contentDescription = stringResource(R.string.personalize_eyedropper_desc),
                         tint = foreground,
                         modifier = Modifier.size(21.dp)
                     )
@@ -354,7 +365,7 @@ internal fun CourseColorEditorDialog(
                                     ) {
                                         Icon(
                                             Icons.Rounded.Add,
-                                            contentDescription = "添加颜色",
+                                            contentDescription = stringResource(R.string.personalize_add_color_desc),
                                             tint = ComposeColor.White,
                                             modifier = Modifier.size(19.dp)
                                         )
@@ -369,7 +380,7 @@ internal fun CourseColorEditorDialog(
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Rounded.Add,
-                                                contentDescription = "添加颜色",
+                                                contentDescription = stringResource(R.string.personalize_add_color_desc),
                                                 tint = ComposeColor.White,
                                                 modifier = Modifier.size(19.dp)
                                             )

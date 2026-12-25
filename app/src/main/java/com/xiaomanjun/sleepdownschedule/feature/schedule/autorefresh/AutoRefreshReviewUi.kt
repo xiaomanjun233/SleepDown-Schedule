@@ -1,8 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesOutsideShortenedTerm
+import com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import androidx.compose.ui.res.vectorResource
 import android.content.Context
+import android.content.res.Resources
 import android.os.Build
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
@@ -23,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,25 +45,30 @@ import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.LocalCouiLiquidMaterial
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsEditorSheetToolbar
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.core.locale.periodsLabel
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshTerm
-import com.xiaomanjun.sleepdownschedule.domain.schedule.compactPeriodsLabel
-import com.xiaomanjun.sleepdownschedule.domain.schedule.compactWeeksLabel
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
-import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayLabel
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBackdropBlur
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeleteBottomSpace
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardSelectionFloatingAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.sleepDownPanelForegroundColor
 
 private data class ReviewPresentation(val review: PendingScheduleRefresh, val scheduleName: String)
 
@@ -91,12 +102,12 @@ internal fun AutoRefreshReviewHost(
     val review = presentation.review
     val visible = current != null && enabled && lifecycle == Lifecycle.State.RESUMED && deferredId != review.id
     if (visible) SideEffect { retained = current }
-    key(review.id) {
+    key(review.id, "weekly-review-v2") {
         val differences = remember(review) { review.differences }
         var selected by rememberSaveable(stateSaver = listSaver(
             save = { it.toList() }, restore = { it.toSet() },
-        )) { mutableStateOf(emptySet<Int>()) }
-        var useTerm by rememberSaveable { mutableStateOf(false) }
+        )) { mutableStateOf(differences.indices.toSet()) }
+        var useTerm by rememberSaveable { mutableStateOf(review.termChanged) }
         var saving by remember { mutableStateOf(false) }
         val interactive = visible && !saving
         val dark = appUsesDarkTheme(config)
@@ -108,15 +119,33 @@ internal fun AutoRefreshReviewHost(
         ) CouiSheetDefaults.material(dark) else null
         val totalCount = differences.size + if (review.termChanged) 1 else 0
         val selectedCount = selected.size + if (useTerm) 1 else 0
-        val hasSelection = selectedCount > 0
-        val allSelected = hasSelection && selectedCount == totalCount
-        var lastWasAllSelected by remember { mutableStateOf(false) }
-        if (hasSelection) SideEffect { lastWasAllSelected = allSelected }
-        val showClearAction = if (hasSelection) allSelected else lastWasAllSelected
+        val allSelected = totalCount > 0 && selectedCount == totalCount
+        val hiddenTermSummary = remember(review, differences, selected, useTerm) {
+            if (!review.termChanged || !useTerm || review.afterTerm.totalWeeks >= review.beforeTerm.totalWeeks) {
+                null
+            } else {
+                val projected = mergeReviewedRefresh(review.before, differences, selected)
+                    .map { it.entity(review.scheduleId) }
+                val hidden = coursesOutsideShortenedTerm(
+                    projected,
+                    review.scheduleId,
+                    review.beforeTerm.totalWeeks,
+                    review.afterTerm.totalWeeks,
+                )
+                if (hidden.isEmpty()) null else {
+                    val weeks = hidden.flatMap { course ->
+                        course.weeks.filter {
+                            it > review.afterTerm.totalWeeks && parityMatches(course.weekParity, it)
+                        }
+                    }.distinct().sorted()
+                    weeks to hidden.size
+                }
+            }
+        }
         val dismiss = {
             if (interactive) {
-                selected = emptySet()
-                useTerm = false
+                selected = differences.indices.toSet()
+                useTerm = review.termChanged
                 error = null
                 AutoRefreshReviewStore.deferReview(review.id)
             }
@@ -131,7 +160,7 @@ internal fun AutoRefreshReviewHost(
             visible = sheetVisibleState,
             onDismissRequest = dismiss,
             onDismissFinished = { if (!visible) retained = null },
-            dismissDescription = "取消核对课表更新",
+            dismissDescription = stringResource(R.string.auto_refresh_cancel_review),
             dark = dark,
             draggable = !saving,
             dismissOnClickOutside = !saving,
@@ -156,7 +185,7 @@ internal fun AutoRefreshReviewHost(
                 SleepDownSecondaryPageList(
                     contentTopPadding = toolbarHeight + 4.dp,
                     contentBottomPadding = 16.dp + navigationBarPadding +
-                        (if (hasSelection) CardDeleteBottomSpace else 0.dp),
+                        (if (totalCount > 0) CardDeleteBottomSpace else 0.dp),
                     modifier = Modifier.fillMaxSize().glassBackdropProducer(listBackdrop),
                     style = SleepDownSecondaryPageStyle.Content,
                     sectionSpacing = 10.dp,
@@ -164,7 +193,7 @@ internal fun AutoRefreshReviewHost(
                     item("summary") {
                         SettingsGroup(null, config) {
                             SettingsInfoRow("${presentation.scheduleName} · ${review.schoolName}",
-                                "$totalCount 项变更 · 已选 $selectedCount 项")
+                                stringResource(R.string.auto_refresh_change_summary, totalCount, selectedCount))
                         }
                     }
                     error?.let { message -> item("error") {
@@ -172,19 +201,41 @@ internal fun AutoRefreshReviewHost(
                     } }
                     if (review.termChanged) {
                         item("term") {
-                            ReviewCard("学期信息", ReviewChange.Updated, foreground,
-                                termFields(review.beforeTerm, review.afterTerm), useTerm, interactive) { useTerm = it }
+                            ReviewCard(stringResource(R.string.auto_refresh_term_info), ReviewChange.Updated, foreground,
+                                termFields(review.beforeTerm, review.afterTerm, context.resources), useTerm, interactive) { useTerm = it }
+                        }
+                        if (hiddenTermSummary != null) {
+                            val (weeks, count) = hiddenTermSummary
+                            item("term_shorten_warning") {
+                                ChangePreviewSurface(
+                                    foreground = MaterialTheme.colorScheme.error,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    spacing = 4.dp,
+                                    cornerRadius = 16.dp,
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.auto_refresh_shorten_warning,
+                                            review.afterTerm.totalWeeks,
+                                            context.resources.weeksLabel(weeks),
+                                            count,
+                                        ),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
                         }
                     }
                     itemsIndexed(differences, key = { index, _ -> index }) { index, change ->
-                        val before = change.before
+                        val before = change.displayedBefore
                         val after = change.after
                         val kind = when {
                             before == null -> ReviewChange.Added
                             after == null -> ReviewChange.Removed
                             else -> ReviewChange.Updated
                         }
-                        val fields = remember(change) { courseFields(before, after) }
+                        val fields = remember(change) { courseFields(before, after, context.resources) }
                         ReviewCard(checkNotNull(before ?: after).name, kind, foreground,
                             fields, index in selected, interactive) {
                             selected = if (it) selected + index else selected - index
@@ -204,12 +255,12 @@ internal fun AutoRefreshReviewHost(
                 )
                 Box(Modifier.fillMaxWidth().onSizeChanged { toolbarHeightPx = it.height }) {
                     SettingsEditorSheetToolbar(
-                        title = "核对课表更新",
+                        title = stringResource(R.string.auto_refresh_review_title),
                         dark = dark,
                         backdrop = listBackdrop,
                         enabled = interactive,
                         onCancel = dismiss,
-                        actionLabel = if (saving) "保存中…" else "确认",
+                        actionLabel = if (saving) stringResource(R.string.auto_refresh_saving) else stringResource(R.string.auto_refresh_confirm),
                         onAction = {
                             if (!saving) {
                                 saving = true
@@ -220,7 +271,7 @@ internal fun AutoRefreshReviewHost(
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
-                                        error = failure.message ?: "保存失败，请重试"
+                                        error = failure.message ?: context.getString(R.string.ui_save_failed_retry)
                                     } finally {
                                         saving = false
                                     }
@@ -230,11 +281,11 @@ internal fun AutoRefreshReviewHost(
                     )
                 }
                 CardSelectionFloatingAction(
-                    visible = hasSelection,
-                    label = if (showClearAction) "全不选" else "全选",
-                    icon = if (showClearAction) CouiIcons.Close else CouiIcons.Check,
+                    visible = totalCount > 0,
+                    label = if (allSelected) stringResource(R.string.auto_refresh_select_none) else stringResource(R.string.ui_select_all),
+                    icon = if (allSelected) CouiIcons.Close else CouiIcons.Check,
                     ink = foreground,
-                    enabled = interactive && hasSelection,
+                    enabled = interactive && (totalCount > 0),
                     backdrop = listBackdrop,
                 ) {
                     selected = if (allSelected) emptySet() else differences.indices.toSet()
@@ -245,10 +296,10 @@ internal fun AutoRefreshReviewHost(
     }
 }
 
-private enum class ReviewField(val label: String) {
-    Name("名称"), Arrangement("安排"), Weeks("周次"), Time("时间"),
-    Location("地点"), Teacher("教师"), Credit("学分"), Note("备注"),
-    TermStart("开学日期"), TermWeeks("教学周数"), Record("教务记录");
+private enum class ReviewField(val labelRes: Int) {
+    Name(R.string.auto_refresh_name), Arrangement(R.string.auto_refresh_arrangement), Weeks(R.string.auto_refresh_weeks), Time(R.string.auto_refresh_time),
+    Location(R.string.auto_refresh_location), Teacher(R.string.auto_refresh_teacher), Credit(R.string.auto_refresh_credit), Note(R.string.auto_refresh_note),
+    TermStart(R.string.auto_refresh_term_start), TermWeeks(R.string.auto_refresh_term_weeks), Record(R.string.auto_refresh_record);
 
     val icon: ImageVector
         @Composable get() = when (this) {
@@ -257,17 +308,17 @@ private enum class ReviewField(val label: String) {
             Weeks, TermStart, TermWeeks -> CouiIcons.Calendar
             Location -> CouiIcons.Filled.Location
             Teacher -> CouiIcons.Filled.UserCircle
-            Credit -> CouiIcons.Filled.Certificate
+            Credit -> ImageVector.vectorResource(R.drawable.ic_review_credit)
             Name, Note, Record -> CouiIcons.Info
         }
 }
 
 private data class RefreshField(val kind: ReviewField, val before: String?, val after: String?)
 
-private enum class ReviewChange(val label: String, val tone: ChangePreviewTone) {
-    Added("新增", ChangePreviewTone.Add),
-    Removed("移除", ChangePreviewTone.Remove),
-    Updated("变更", ChangePreviewTone.Edit),
+private enum class ReviewChange(val labelRes: Int, val tone: ChangePreviewTone) {
+    Added(R.string.auto_refresh_added, ChangePreviewTone.Add),
+    Removed(R.string.auto_refresh_removed, ChangePreviewTone.Remove),
+    Updated(R.string.auto_refresh_changed, ChangePreviewTone.Edit),
 }
 
 @Composable
@@ -305,7 +356,7 @@ private fun ReviewCard(
             ) {
                 Text(title, color = foreground, modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                ChangePreviewBadge(change.label, change.tone, foreground, shape = RoundedCornerShape(50))
+                ChangePreviewBadge(stringResource(change.labelRes), change.tone, foreground, shape = RoundedCornerShape(50))
             }
             Checkbox(checked = selected, enabled = enabled)
         }
@@ -320,7 +371,7 @@ private fun ReviewCard(
 @Composable
 private fun ReviewSnapshot(fields: List<RefreshField>, before: Boolean, foreground: Color) {
     val ink = if (before) foreground.copy(alpha = 0.72f) else foreground
-    val description = if (before) "原有信息" else "更新后的信息"
+    val description = stringResource(if (before) R.string.auto_refresh_original_info else R.string.auto_refresh_updated_info)
     val values = fields.mapNotNull { field ->
         val value = if (before) field.before else field.after
         value?.let { field.kind to it.lineSequence().joinToString(" ") }
@@ -341,16 +392,14 @@ private fun ReviewSnapshot(fields: List<RefreshField>, before: Boolean, foregrou
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(field.icon, contentDescription = field.label,
+                        Icon(field.icon, contentDescription = stringResource(field.labelRes),
                             tint = ink.copy(alpha = 0.75f), modifier = Modifier.size(15.dp))
                         Text(
                             text = value,
-                            modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE),
+                            modifier = Modifier.weight(1f),
                             color = ink,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (before) FontWeight.Normal else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
                         )
                     }
                 }
@@ -360,14 +409,14 @@ private fun ReviewSnapshot(fields: List<RefreshField>, before: Boolean, foregrou
     }
 }
 
-private fun termFields(before: RefreshTerm, after: RefreshTerm) = listOfNotNull(
-    changedField(ReviewField.TermStart, before.startDate, after.startDate),
-    changedField(ReviewField.TermWeeks, "${before.totalWeeks} 周", "${after.totalWeeks} 周"),
+private fun termFields(before: RefreshTerm, after: RefreshTerm, resources: Resources) = listOfNotNull(
+    changedField(ReviewField.TermStart, before.startDate, after.startDate, resources),
+    changedField(ReviewField.TermWeeks, resources.getString(R.string.auto_refresh_week_count, before.totalWeeks), resources.getString(R.string.auto_refresh_week_count, after.totalWeeks), resources),
 )
 
-private fun courseFields(before: RefreshCourse?, after: RefreshCourse?): List<RefreshField> {
-    val original = before?.details().orEmpty()
-    val updated = after?.details().orEmpty()
+private fun courseFields(before: RefreshCourse?, after: RefreshCourse?, resources: Resources): List<RefreshField> {
+    val original = before?.details(resources).orEmpty()
+    val updated = after?.details(resources).orEmpty()
     if (before == null) return updated.mapNotNull { (kind, value) ->
         value?.let { RefreshField(kind, null, it) }
     }
@@ -375,37 +424,37 @@ private fun courseFields(before: RefreshCourse?, after: RefreshCourse?): List<Re
         value?.let { RefreshField(kind, it, null) }
     }
     return buildList {
-        changedField(ReviewField.Name, before.name, after.name)?.let(::add)
+        changedField(ReviewField.Name, before.name, after.name, resources)?.let(::add)
         updated.forEach { (kind, value) ->
             val previous = original[kind]
             if (previous != value) {
-                add(RefreshField(kind, previous ?: "未设置", value ?: "未设置"))
+                add(RefreshField(kind, previous ?: resources.getString(R.string.auto_refresh_unset), value ?: resources.getString(R.string.auto_refresh_unset)))
             } else if (value != null && kind != ReviewField.Credit && kind != ReviewField.Note) {
                 add(RefreshField(kind, value, value))
             }
         }
-        if (none { it.before != it.after }) add(RefreshField(ReviewField.Record, null, "教务记录已更新"))
+        if (none { it.before != it.after }) add(RefreshField(ReviewField.Record, null, resources.getString(R.string.auto_refresh_record_updated)))
     }
 }
 
-private fun changedField(kind: ReviewField, before: String?, after: String?): RefreshField? =
-    if (before == after) null else RefreshField(kind, before ?: "未设置", after ?: "未设置")
+private fun changedField(kind: ReviewField, before: String?, after: String?, resources: Resources): RefreshField? =
+    if (before == after) null else RefreshField(kind, before ?: resources.getString(R.string.auto_refresh_unset), after ?: resources.getString(R.string.auto_refresh_unset))
 
-private fun RefreshCourse.details(): Map<ReviewField, String?> {
+private fun RefreshCourse.details(resources: Resources): Map<ReviewField, String?> {
     val explicitTime = if (!start.isNullOrBlank() && !end.isNullOrBlank()) "$start–$end" else null
     val periodClock = periodTimes?.takeUnless(String::isBlank) ?: originalTimes.takeIf { explicitTime == null }
     val clock = runCatching { parseCoursePeriodTimes(periodClock) }.getOrDefault(emptyList())
-    val day = "周${if (weekday in 1..7) scheduleWeekdayLabel(weekday) else weekday}"
-    val arrangement = if (clock.isEmpty()) "$day · ${compactPeriodsLabel(periods)}" else day
-    val time = if (clock.isNotEmpty()) reviewTimeLabel(periods, clock) else explicitTime
+    val day = resources.weekdayName(weekday)
+    val arrangement = if (clock.isEmpty()) "$day · ${resources.periodsLabel(periods)}" else day
+    val time = if (clock.isNotEmpty()) reviewTimeLabel(resources, periods, clock) else explicitTime
     val parityLabel = when (parity) {
-        "ODD" -> "（单周）"
-        "EVEN" -> "（双周）"
+        "ODD" -> resources.getString(R.string.auto_refresh_odd_week)
+        "EVEN" -> resources.getString(R.string.auto_refresh_even_week)
         else -> ""
     }
     return linkedMapOf(
         ReviewField.Arrangement to arrangement,
-        ReviewField.Weeks to (compactWeeksLabel(weeks) + parityLabel),
+        ReviewField.Weeks to (resources.weeksLabel(weeks) + parityLabel),
         ReviewField.Time to time,
         ReviewField.Location to location?.trim()?.takeIf(String::isNotEmpty),
         ReviewField.Teacher to teacher?.trim()?.takeIf(String::isNotEmpty),
@@ -414,7 +463,7 @@ private fun RefreshCourse.details(): Map<ReviewField, String?> {
     )
 }
 
-private fun reviewTimeLabel(periods: List<Int>, clock: List<CoursePeriodTime>): String {
+private fun reviewTimeLabel(resources: Resources, periods: List<Int>, clock: List<CoursePeriodTime>): String {
     val times = clock.associateBy(CoursePeriodTime::index)
     val indices = (periods + times.keys).distinct().sorted()
     return buildList {
@@ -423,7 +472,11 @@ private fun reviewTimeLabel(periods: List<Int>, clock: List<CoursePeriodTime>): 
             val next = indices.getOrNull(index + 1)
             val end = times[last]?.end
             if (next != null && next == last + 1 && (next in times) == (end != null)) return@forEachIndexed
-            val label = if (first == last) "第${first}节" else "第$first–${last}节"
+            val label = if (first == last) {
+                resources.getString(R.string.auto_refresh_period_single, first)
+            } else {
+                resources.getString(R.string.auto_refresh_period_range, first, last)
+            }
             add(if (end == null) label else "$label ${times.getValue(first).start}–$end")
             if (next != null) first = next
         }

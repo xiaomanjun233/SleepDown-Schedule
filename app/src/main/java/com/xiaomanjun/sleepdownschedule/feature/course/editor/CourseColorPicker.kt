@@ -1,7 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -34,11 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.QuickSheetLiquidAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownPickerDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.QuickSheetLiquidAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.CoursePaletteGrid
@@ -50,25 +52,27 @@ internal fun CourseColorPicker(
     automaticColorArgb: Long,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    renderInRootScaffold: Boolean,
     onDismissRequest: () -> Unit,
     onDismissFinished: () -> Unit,
-    onColorSelected: (Long?) -> Unit
+    onColorSelected: (Long?) -> Unit,
+    @androidx.annotation.StringRes titleRes: Int = R.string.course_color,
+    @androidx.annotation.StringRes paletteLabelRes: Int = R.string.course_palette,
 ) {
+    val strings = LocalContext.current.resources
     val palette = LocalCourseCardPalette.current.ifEmpty { DefaultCourseCardPalette }
     var pendingColor by remember(show, selectedColorArgb) { mutableStateOf(selectedColorArgb) }
     SleepDownPickerDialog(
         show = show,
-        title = "课程颜色",
+        title = strings.getString(titleRes),
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         config = config,
         contentSpacing = 14.dp,
         scrollableContent = true,
-        contentPadding = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CouiPickerFormPadding,
+        contentPadding = com.xiaomanjun.sleepdownschedule.ui.designsystem.CouiPickerFormPadding,
         actions = listOf(
-            LiquidAlertAction("取消", LiquidAlertActionStyle.Cancel, onClick = onDismissRequest),
-            LiquidAlertAction("确定", LiquidAlertActionStyle.Primary) {
+            LiquidAlertAction(strings.getString(R.string.action_cancel), LiquidAlertActionStyle.Cancel, onClick = onDismissRequest),
+            LiquidAlertAction(strings.getString(R.string.action_ok), LiquidAlertActionStyle.Primary) {
                 onColorSelected(pendingColor)
                 onDismissRequest()
             }
@@ -80,9 +84,9 @@ internal fun CourseColorPicker(
                 Row(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("当前课程色板", color = foreground.copy(alpha = 0.68f),
+                    Text(strings.getString(paletteLabelRes), color = foreground.copy(alpha = 0.68f),
                         style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                    QuickSheetLiquidAction(label = "自动", enabled = true, backdrop = backdrop,
+                    QuickSheetLiquidAction(label = strings.getString(R.string.course_automatic), enabled = true, backdrop = backdrop,
                         config = config, primary = pendingColor == null,
                         modifier = Modifier.width(68.dp), height = 36.dp) {
                         pendingColor = null
@@ -126,6 +130,7 @@ internal fun CourseColorPaletteButton(
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = 34.dp
 ) {
+    val strings = LocalContext.current.resources
     val surfaceColor = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.90f)
     val iconColor = if (selected) Color.White else Color(0xFF1A1A1A)
     if (backdrop != null) {
@@ -144,7 +149,7 @@ internal fun CourseColorPaletteButton(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Filled.Palette,
-                    contentDescription = "打开调色盘",
+                    contentDescription = strings.getString(R.string.course_open_palette),
                     tint = iconColor,
                     modifier = Modifier.size(size * 0.56f)
                 )
@@ -160,7 +165,7 @@ internal fun CourseColorPaletteButton(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Filled.Palette,
-                    contentDescription = "打开调色盘",
+                    contentDescription = strings.getString(R.string.course_open_palette),
                     tint = iconColor,
                     modifier = Modifier.size(size * 0.56f)
                 )

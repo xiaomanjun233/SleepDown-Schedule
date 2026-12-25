@@ -1,17 +1,22 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Immutable
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
-import com.xiaomanjun.sleepdownschedule.feature.home.day.courseWeeksChanged
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeeksChanged
 import com.xiaomanjun.sleepdownschedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import android.content.res.Resources
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import kotlinx.coroutines.flow.map
 import java.time.LocalTime
@@ -40,6 +45,9 @@ data class CourseEditorFormData(
     val timetableCatalog: com.xiaomanjun.sleepdownschedule.model.TimetableCatalog = com.xiaomanjun.sleepdownschedule.model.TimetableCatalog()
 )
 
+internal fun isValidCourseCredit(value: String): Boolean =
+    value.isBlank() || value.toFloatOrNull()?.let { it.isFinite() && it >= 0f } == true
+
 internal data class CourseEditorDraft(
     val name: String,
     val teacher: String,
@@ -58,7 +66,11 @@ internal data class CourseEditorDraft(
     val periodRangeEdited: Boolean = false,
     val independentPeriodSchemeId: Long? = null,
     val credit: String = "",
-    val timingSelectionEdited: Boolean = false
+    val timingSelectionEdited: Boolean = false,
+    val itemType: CourseItemType = CourseItemType.COURSE,
+    val externalKey: String? = null,
+    val reminderEnabled: Boolean = true,
+    val reminderLeadMinutes: Int? = null
 )
 
 internal enum class CourseWeekSelectionMode {
@@ -104,11 +116,12 @@ internal fun CourseWeekSelectionMode.toWeekParity(): WeekParity = when (this) {
     CourseWeekSelectionMode.CUSTOM -> WeekParity.ALL
 }
 
-internal fun courseWeekSelectionModeLabel(mode: CourseWeekSelectionMode): String = when (mode) {
-    CourseWeekSelectionMode.EVERY -> "每周"
-    CourseWeekSelectionMode.ODD -> "单周"
-    CourseWeekSelectionMode.EVEN -> "双周"
-    CourseWeekSelectionMode.CUSTOM -> "自定义"
+@androidx.annotation.StringRes
+internal fun courseWeekSelectionModeLabel(mode: CourseWeekSelectionMode): Int = when (mode) {
+    CourseWeekSelectionMode.EVERY -> R.string.course_every
+    CourseWeekSelectionMode.ODD -> R.string.course_odd
+    CourseWeekSelectionMode.EVEN -> R.string.course_even
+    CourseWeekSelectionMode.CUSTOM -> R.string.course_custom
 }
 
 @Immutable
@@ -132,7 +145,10 @@ internal data class CourseEditorGroupingKey(
     val parity: WeekParity,
     val note: String,
     val independentPeriodSchemeId: Long?,
-    val credit: Float?
+    val credit: Float?,
+    val itemType: CourseItemType,
+    val reminderEnabled: Boolean,
+    val reminderLeadMinutes: Int?
 )
 
 private fun CourseEntity.editorGroupingKey() = CourseEditorGroupingKey(
@@ -150,7 +166,10 @@ private fun CourseEntity.editorGroupingKey() = CourseEditorGroupingKey(
     parity = weekParity,
     note = note.orEmpty().trim(),
     independentPeriodSchemeId = independentPeriodSchemeId,
-    credit = credit
+    credit = credit,
+    itemType = itemType,
+    reminderEnabled = reminderEnabled,
+    reminderLeadMinutes = reminderLeadMinutes
 )
 
 internal fun buildCourseEditorGroups(
@@ -237,22 +256,37 @@ internal fun courseEditorWeekScope(
 internal fun courseEditorOccurrenceLabel(
     course: CourseEntity,
     week: Int,
-    config: ScheduleConfigEntity
-): String = "第${week}周 · 周${weekdayLabel(course.weekday)} · " +
-    scheduleWeekStartDate(config, week).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, course.weekday))
+    config: ScheduleConfigEntity,
+    resources: Resources? = null
+): String {
+    val date = scheduleWeekStartDate(config, week)
+        .plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, course.weekday))
+    return if (resources != null) {
+        "${resources.getString(R.string.home_week_number, week)} · ${resources.weekdayName(course.weekday)} · $date"
+    } else {
+        "第${week}周 · 周${weekdayLabel(course.weekday)} · $date"
+    }
+}
 
 internal fun courseEditorScopeDescription(
     courses: List<CourseEntity>,
-    config: ScheduleConfigEntity
+    config: ScheduleConfigEntity,
+    resources: Resources? = null
 ): String = courses.groupBy(CourseEntity::weekday).toSortedMap().entries.joinToString("\n") { (weekday, entries) ->
     val weeks = entries.flatMap { course ->
         course.weeks.filter { courseEditorHasOccurrence(course, it) }
     }.distinct().sorted()
-    val dates = weeks.joinToString("、") { week ->
+    val separator = resources?.getString(R.string.list_separator) ?: "、"
+    val dates = weeks.joinToString(separator) { week ->
         scheduleWeekStartDate(config, week).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, weekday)).toString()
     }
-    "周${weekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
-        if (dates.isEmpty()) "（没有有效排课）" else "\n$dates"
+    if (resources != null) {
+        "${resources.weekdayName(weekday)} · ${resources.weeksLabel(weeks)}" +
+            if (dates.isEmpty()) resources.getString(R.string.course_no_valid_occurrence) else "\n$dates"
+    } else {
+        "周${weekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
+            if (dates.isEmpty()) "（没有有效排课）" else "\n$dates"
+    }
 }
 
 /** Apply-all includes weekly fragments whose only differing course detail is the exact clock range. */
@@ -266,6 +300,7 @@ internal fun courseApplyAllScope(
         original.customPeriodTimes != edited.customPeriodTimes
     val candidates = (courses + original).filter { candidate ->
         candidate.scheduleId == original.scheduleId &&
+            candidate.itemType == original.itemType &&
             candidate.name.trim() == original.name.trim() &&
             candidate.teacher.orEmpty().trim() == original.teacher.orEmpty().trim() &&
             candidate.location.orEmpty().trim() == original.location.orEmpty().trim() &&
@@ -274,6 +309,8 @@ internal fun courseApplyAllScope(
             candidate.weekParity == original.weekParity &&
             candidate.note.orEmpty().trim() == original.note.orEmpty().trim() &&
             candidate.customColorArgb == original.customColorArgb &&
+            candidate.reminderEnabled == original.reminderEnabled &&
+            candidate.reminderLeadMinutes == original.reminderLeadMinutes &&
             (changingClock || (
                 candidate.customStartTime == original.customStartTime &&
                     candidate.customEndTime == original.customEndTime &&
@@ -314,11 +351,6 @@ internal fun weeksInEditorRange(
 internal fun compactWeekSelectionLabel(weeks: List<Int>): String =
     com.xiaomanjun.sleepdownschedule.domain.schedule.compactWeeksLabel(weeks)
 
-internal fun compactWeekdaySelectionLabel(weekdays: Collection<Int>): String {
-    val labels = weekdays.filter { it in 1..7 }.distinct().sorted().map(::weekdayLabel)
-    return if (labels.isEmpty()) "未选择" else "周${labels.joinToString("、")}"
-}
-
 internal fun courseEditorDraft(
     courses: List<CourseEntity>,
     periodValues: List<Int>,
@@ -350,7 +382,11 @@ internal fun courseEditorDraft(
         parity = selectionMode.toWeekParity(),
         note = course?.note.orEmpty(),
         independentPeriodSchemeId = course?.independentPeriodSchemeId,
-        credit = course?.credit?.toString().orEmpty()
+        credit = course?.credit?.toString().orEmpty(),
+        itemType = course?.itemType ?: CourseItemType.COURSE,
+        externalKey = course?.externalKey,
+        reminderEnabled = course?.reminderEnabled ?: true,
+        reminderLeadMinutes = course?.reminderLeadMinutes
     )
 }
 
@@ -400,10 +436,11 @@ internal fun CourseEditorDraft.toCourses(
             weeks.distinct().sorted()
         }
         if (targetWeeks.isEmpty()) return@mapNotNull null
+        val isSpecial = itemType != CourseItemType.COURSE
         CourseEntity(
             id = original?.id ?: 0,
             name = name.trim(),
-            teacher = teacher.trim().ifBlank { null },
+            teacher = if (isSpecial) null else teacher.trim().ifBlank { null },
             location = location.trim().ifBlank { null },
             weekday = weekday,
             periods = periods,
@@ -425,10 +462,14 @@ internal fun CourseEditorDraft.toCourses(
             },
             scheduleId = original?.scheduleId ?: originals.firstOrNull()?.scheduleId ?: 0,
             independentPeriodSchemeId = independentPeriodSchemeId,
-            credit = credit.toFloatOrNull(),
+            credit = if (isSpecial) null else credit.toFloatOrNull(),
             timingReviewReason = original?.timingReviewReason?.takeIf { timingUnchanged && !timingSelectionEdited },
             legacyTimingSourceJson = original?.legacyTimingSourceJson,
-            sourcePaletteIndex = original?.sourcePaletteIndex
+            sourcePaletteIndex = original?.sourcePaletteIndex,
+            itemType = itemType,
+            externalKey = externalKey ?: original?.externalKey,
+            reminderEnabled = if (itemType == CourseItemType.TODO) reminderEnabled else original?.reminderEnabled ?: true,
+            reminderLeadMinutes = if (itemType == CourseItemType.TODO) reminderLeadMinutes else original?.reminderLeadMinutes
         )
     }
 }

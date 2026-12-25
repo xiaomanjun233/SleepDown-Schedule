@@ -17,16 +17,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceSection
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsActionButton
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsMinutePickerRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SleepDownLiquidDropdownPreference
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionButton
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsMinutePickerRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CourseQuietSoundMode
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.reminder.CourseQuietPreferences
 import com.xiaomanjun.sleepdownschedule.feature.reminder.CourseQuietScheduler
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
@@ -65,48 +66,48 @@ internal fun CourseQuietSettingsGroup(backdrop: Backdrop?, config: ScheduleConfi
                 NotificationScheduler.requestReschedule(context)
             } catch (failure: Exception) {
                 settings = previous
-                error = failure.message ?: "设置保存失败"
+                error = failure.message ?: context.getString(R.string.schedule_save_failed)
             }
             finally { busy = false }
         }
     }
-    GlassPreferenceSection("自动勿扰") {
+    GlassPreferenceSection(context.getString(R.string.settings_detail_auto_dnd)) {
         SettingsGroup(backdrop, config, Modifier.fillMaxWidth()) {
-            SettingsToggleRow("上课自动勿扰", "", settings.doNotDisturbEnabled,
+            SettingsToggleRow(context.getString(R.string.settings_detail_class_auto_dnd), "", settings.doNotDisturbEnabled,
                 backdrop, enabled = !busy, onCheckedChange = { update(settings.copy(doNotDisturbEnabled = it)) })
             SettingsDivider()
-            SettingsToggleRow("自动静音／震动", "上课自动静音或震动，下课恢复；课中手动调过音量会保留", settings.soundEnabled,
+            SettingsToggleRow(context.getString(R.string.settings_detail_sound_vibrate), context.getString(R.string.settings_detail_sound_vibrate_summary), settings.soundEnabled,
                 backdrop, enabled = !busy, onCheckedChange = { update(settings.copy(soundEnabled = it)) })
             AnimatedVisibility(settings.soundEnabled,
                 enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Column {
                     SettingsDivider()
-                    SleepDownLiquidDropdownPreference(items = listOf("静音", "震动"), title = "上课声音模式",
+                    SleepDownLiquidDropdownPreference(items = listOf(context.getString(R.string.settings_detail_silent), context.getString(R.string.settings_detail_vibrate)), title = context.getString(R.string.settings_detail_class_sound_mode),
                         selectedIndex = if (settings.soundMode == CourseQuietSoundMode.SILENT) 0 else 1,
                         backdrop = backdrop, config = config, enabled = !busy,
                         onSelectedIndexChange = { update(settings.copy(soundMode = if (it == 0) CourseQuietSoundMode.SILENT else CourseQuietSoundMode.VIBRATE)) })
                 }
             }
             SettingsDivider()
-            SettingsMinutePickerRow("课前提前开启", settings.advanceMinutes, { update(settings.copy(advanceMinutes = it)) },
+            SettingsMinutePickerRow(context.getString(R.string.settings_detail_before_class), settings.advanceMinutes, { update(settings.copy(advanceMinutes = it)) },
                 backdrop, config, enabled = settings.enabled && !busy, range = 0..30)
             SettingsDivider()
-            SettingsMinutePickerRow("课后延后恢复", settings.delayMinutes, { update(settings.copy(delayMinutes = it)) },
-                backdrop, config, enabled = settings.enabled && !busy, range = 0..30, pickerTitle = "选择恢复延迟")
+            SettingsMinutePickerRow(context.getString(R.string.settings_detail_after_class), settings.delayMinutes, { update(settings.copy(delayMinutes = it)) },
+                backdrop, config, enabled = settings.enabled && !busy, range = 0..30, pickerTitle = context.getString(R.string.settings_detail_restore_delay))
             if (!hasAccess) {
                 SettingsDivider()
-                SettingsInfoRow("需要勿扰权限", "需要开启系统勿扰权限，并建议允许应用后台运行")
+                SettingsInfoRow(context.getString(R.string.settings_detail_dnd_permission), context.getString(R.string.settings_detail_dnd_permission_summary))
                 Row(Modifier.fillMaxWidth().padding(14.dp)) {
-                    SettingsActionButton("授予勿扰访问权限", backdrop, onClick = {
+                    SettingsActionButton(context.getString(R.string.settings_detail_grant_dnd), backdrop, onClick = {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                     }, modifier = Modifier.fillMaxWidth(), monochrome = true)
                 }
             }
             if (!exactAlarms) {
                 SettingsDivider()
-                SettingsInfoRow("定时权限", "开启闹钟与提醒权限后，上下课能更准时切换")
+                SettingsInfoRow(context.getString(R.string.settings_detail_alarm_permission), context.getString(R.string.settings_detail_alarm_permission_summary))
                 Row(Modifier.fillMaxWidth().padding(14.dp)) {
-                    SettingsActionButton("前往授权", backdrop, onClick = {
+                    SettingsActionButton(context.getString(R.string.settings_detail_go_to_authorize), backdrop, onClick = {
                         NotificationScheduler.exactAlarmSettingsIntent(context)?.let(context::startActivity)
                     }, modifier = Modifier.fillMaxWidth(), monochrome = true)
                 }

@@ -3,11 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.home.overlay
 import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry
 import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMenuDestinationTrajectoryGeometry
 
-import com.xiaomanjun.sleepdownschedule.*
-
-
 import androidx.compose.ui.geometry.Rect
-import com.xiaomanjun.sleepdownschedule.glass.GlassSceneKeys
 import com.xiaomanjun.sleepdownschedule.glass.LiquidBackdropDepthFrame
 import com.xiaomanjun.sleepdownschedule.glass.LiquidContentHandoffFrame
 import com.xiaomanjun.sleepdownschedule.glass.LiquidLayerLifecycleFrame
@@ -92,38 +88,6 @@ internal fun LiquidMorphFrame.toHomeAnchoredGeometry(): HomeAnchoredMorphGeometr
         pathProgress = trajectoryProgress,
         expansionProgress = shapeProgress
     )
-
-internal fun legacyThreeDotMenuMorphSpec(
-    source: Rect,
-    target: Rect,
-    sourceCornerRadiusPx: Float?,
-    targetCornerRadiusPx: Float,
-    sourcePressedScale: Float,
-    openingPinchDiameterPx: Float,
-    openingMinimumDropPx: Float,
-    openingMaximumDropPx: Float,
-    openingMaximumArcPx: Float,
-    verticalReboundAmplitudePx: Float,
-    closingSinkOffsetPx: Float,
-    closingControlDropPx: Float
-): LegacyHomeLiquidMorphSpec = LegacyHomeLiquidMorphSpec(GlassSceneKeys.HomeThreeDotMenuMotion) { input ->
-    homeThreeDotMenuTrajectoryGeometry(
-        source = source,
-        target = target,
-        rawProgress = input.rawProgress,
-        closing = input.direction == LiquidMorphDirection.Closing,
-        sourceCornerRadiusPx = sourceCornerRadiusPx,
-        targetCornerRadiusPx = targetCornerRadiusPx,
-        sourcePressedScale = sourcePressedScale,
-        openingPinchDiameterPx = openingPinchDiameterPx,
-        openingMinimumDropPx = openingMinimumDropPx,
-        openingMaximumDropPx = openingMaximumDropPx,
-        openingMaximumArcPx = openingMaximumArcPx,
-        verticalReboundAmplitudePx = verticalReboundAmplitudePx,
-        closingSinkOffsetPx = closingSinkOffsetPx,
-        closingControlDropPx = closingControlDropPx
-    )
-}
 
 internal fun legacyPersonalizationMorphSpec(
     source: Rect,

@@ -14,10 +14,12 @@ internal fun couiMenuSpotlight(
     interactive: Boolean,
     dark: Boolean,
     inputTarget: ((Offset, Boolean) -> LayoutCoordinates?)? = null,
+    externalTouch: (() -> com.itos.coui.effect.CouiSpotlightTouch)? = null,
 ): Pair<Modifier, (DrawScope.() -> Unit)?> =
     rememberCouiSpotlight(
         interactive = interactive,
         inputTarget = inputTarget,
+        externalTouch = externalTouch,
         preset = SpotlightPreset.TranslucentLarge1,
         dark = dark,
         intensity = LocalCouiMenuStyle.current.spotlightIntensity,

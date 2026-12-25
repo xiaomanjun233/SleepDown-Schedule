@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
+import com.xiaomanjun.sleepdownschedule.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -28,13 +30,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertActionStyle
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
+import com.xiaomanjun.sleepdownschedule.core.locale.daysLabel
+import com.xiaomanjun.sleepdownschedule.core.locale.periodsLabel
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalTimeSegments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCustomTimetableTimes
@@ -51,19 +56,12 @@ fun NormalizedCourseEditorScreen(
     onSaveCourses: ((List<CourseEntity>) -> Unit)? = null,
     onDelete: (CourseEntity) -> Unit,
     backdrop: Backdrop?,
-    pickerRenderInRootScaffold: Boolean = true,
     copyDraft: CourseEntity? = null,
     contextMessage: String? = null,
+    pageSync: CourseEditorPageSync? = null,
     onDismissHandlerChange: (((() -> Unit)?) -> Unit)? = null
 ) {
-    val formData = remember(state.config, state.periods, state.courses, state.timetableCatalog) {
-        CourseEditorFormData(
-            config = state.config,
-            periods = state.periods,
-            courses = state.courses,
-            timetableCatalog = state.timetableCatalog
-        )
-    }
+    val formData = rememberCourseEditorFormData(state)
     NormalizedCourseEditorScreen(
         formData = formData,
         initialCourse = initialCourse,
@@ -72,9 +70,9 @@ fun NormalizedCourseEditorScreen(
         onSaveCourses = onSaveCourses,
         onDelete = onDelete,
         backdrop = backdrop,
-        pickerRenderInRootScaffold = pickerRenderInRootScaffold,
         copyDraft = copyDraft,
         contextMessage = contextMessage,
+        pageSync = pageSync,
         onDismissHandlerChange = onDismissHandlerChange
     )
 }
@@ -99,15 +97,16 @@ fun NormalizedCourseEditorScreen(
     onSaveWithOriginal: ((CourseEntity, CourseEntity) -> Unit)? = null,
     onSaveGroup: ((List<CourseEntity>, List<CourseEntity>) -> Unit)? = null,
     onDeleteGroup: ((List<CourseEntity>) -> Unit)? = null,
-    pickerRenderInRootScaffold: Boolean = true,
     renderPagerIndicator: Boolean = true,
     onPagerPresentationChange: ((CourseEditorPagerPresentation) -> Unit)? = null,
     rowEntrance: (Int) -> Float = { _ -> 1f },
     copyDraft: CourseEntity? = null,
     newCourseDraft: CourseEntity? = null,
     contextMessage: String? = null,
+    pageSync: CourseEditorPageSync? = null,
     onDismissHandlerChange: (((() -> Unit)?) -> Unit)? = null
 ) {
+    val strings = LocalContext.current.resources
     val config = formData.config
     val editorGroups = remember(initialCourse, formData.courses) {
         buildCourseEditorGroups(initialCourse?.originalArrangement(), formData.courses.map { it.originalArrangement() })
@@ -121,9 +120,10 @@ fun NormalizedCourseEditorScreen(
         editorGroups.indexOfFirst { group -> group.courses.any { it.id == initialCourse?.id } }.coerceAtLeast(0)
     }
     val pagerState = rememberPagerState(initialPage = initialPage) { editorGroups.size }
-    val initialDrafts = remember(editorGroups, periodValues, config.totalWeeks, copyDraft, newCourseDraft, formData.timetableCatalog) {
-        editorGroups.mapIndexed { index, group ->
-            index to if (newCourseDraft != null && initialCourse == null) {
+    val initialDraftsByKey = remember(editorGroups, periodValues, config.totalWeeks, copyDraft, newCourseDraft, formData.timetableCatalog) {
+        editorGroups.associate { group ->
+            val groupKey = group.representative?.id ?: Long.MIN_VALUE
+            groupKey to if (newCourseDraft != null && initialCourse == null) {
                 courseEditorDraft(listOf(newCourseDraft), periodValues, config.totalWeeks.coerceAtLeast(1))
             } else if (copyDraft != null && initialCourse == null) {
                 // A copy is a new draft, never a member of the source course's edit group.
@@ -135,10 +135,68 @@ fun NormalizedCourseEditorScreen(
                 if (source.independentPeriodSchemeId == null) source
                 else runCatching { source.withCustomTimetableTimes(reference) }.getOrElse { source }
             }, periodValues, config.totalWeeks.coerceAtLeast(1))
+        }
+    }
+    var baselineByKey by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
+        mutableStateOf(initialDraftsByKey)
+    }
+    var draftsByKey by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
+        mutableStateOf(initialDraftsByKey)
+    }
+    var pendingCleanKeys by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
+    LaunchedEffect(initialDraftsByKey) {
+        val merged = mergeCourseEditorDrafts(
+            previousBaseline = baselineByKey,
+            previousDrafts = draftsByKey,
+            incoming = initialDraftsByKey,
+            forceCleanKeys = pendingCleanKeys,
+        )
+        baselineByKey = initialDraftsByKey
+        draftsByKey = merged
+        pendingCleanKeys = emptySet()
+    }
+    val savedNonce = pageSync?.lastSavedPageNonce ?: 0
+    LaunchedEffect(savedNonce) {
+        if (savedNonce == 0) return@LaunchedEffect
+        val savedIds = pageSync?.lastSavedCourseIds.orEmpty()
+        if (savedIds.isEmpty()) return@LaunchedEffect
+        val savedKeys = editorGroups.mapNotNull { group ->
+            val key = group.representative?.id ?: Long.MIN_VALUE
+            key.takeIf { group.courses.any { course -> course.id in savedIds } }
+        }.toSet()
+        if (savedKeys.isNotEmpty()) {
+            val nextDrafts = draftsByKey.toMutableMap()
+            val nextBaseline = baselineByKey.toMutableMap()
+            savedKeys.forEach { key ->
+                val fresh = initialDraftsByKey[key]
+                if (fresh != null) {
+                    nextDrafts[key] = fresh
+                    nextBaseline[key] = fresh
+                }
+            }
+            draftsByKey = nextDrafts
+            baselineByKey = nextBaseline
+            pendingCleanKeys = pendingCleanKeys + savedKeys
+        }
+    }
+    val dirtyGroupCourseIds = remember(editorGroups, draftsByKey, baselineByKey, pendingCleanKeys) {
+        editorGroups.mapNotNull { group ->
+            val key = group.representative?.id ?: Long.MIN_VALUE
+            if (key in pendingCleanKeys) return@mapNotNull null
+            val current = draftsByKey[key] ?: return@mapNotNull null
+            val baseline = baselineByKey[key]
+            if (current != baseline) key to group.courses.mapTo(mutableSetOf()) { it.id } else null
         }.toMap()
     }
-    var drafts by remember(initialDrafts) { mutableStateOf(initialDrafts) }
-    var showExitConfirm by remember(initialDrafts) { mutableStateOf(false) }
+    SideEffect {
+        pageSync?.dirtyGroupCourseIds = dirtyGroupCourseIds
+    }
+    DisposableEffect(pageSync) {
+        onDispose { pageSync?.reset() }
+    }
+    var showExitConfirm by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var pickerRequest by remember { mutableStateOf<CourseEditorPickerRequest?>(null) }
     var pickerVisible by remember { mutableStateOf(false) }
@@ -147,10 +205,23 @@ fun NormalizedCourseEditorScreen(
     val currentPage = pagerState.currentPage.coerceIn(editorGroups.indices)
     val pagerIndicatorVisible = editorGroups.size > 1 && pickerRequest == null && colorPickerPage == null
 
+    fun pageKey(page: Int): Long = editorGroups[page].representative?.id ?: Long.MIN_VALUE
+
+    fun draftForPage(page: Int): CourseEditorDraft {
+        val key = pageKey(page)
+        return draftsByKey[key] ?: initialDraftsByKey.getValue(key)
+    }
+
+    fun updateDraftForPage(page: Int, next: CourseEditorDraft) {
+        val key = pageKey(page)
+        draftsByKey = draftsByKey + (key to next)
+        if (key in pendingCleanKeys) pendingCleanKeys = pendingCleanKeys - key
+    }
+
     fun savePage(page: Int) {
         val group = editorGroups[page]
         val course = group.representative
-        val currentDraft = drafts.getValue(page)
+        val currentDraft = draftForPage(page)
         val edited = currentDraft.toCourses(
             originals = group.courses,
             periodValues = periodValues,
@@ -160,12 +231,19 @@ fun NormalizedCourseEditorScreen(
             customCourseStartError(currentDraft.customStartTime, currentDraft.customPeriodTimes, courseClockOrigin(formData.periods)) else null
         when {
             clockError != null -> error = clockError
-            currentDraft.name.isBlank() -> error = "课程名称不能为空"
-            currentDraft.weekdays.isEmpty() -> error = "请选择星期"
-            currentDraft.weeks.isEmpty() -> error = "请选择周次"
-            currentDraft.independentPeriodSchemeId != null -> error = "旧课程的作息时间不完整，请选择自定义时间或跟随课表作息"
-            currentDraft.credit.isNotBlank() && (currentDraft.credit.toFloatOrNull()?.let { !it.isFinite() || it < 0f } != false) -> error = "请输入有效学分"
-            edited.firstOrNull()?.periods.isNullOrEmpty() && currentDraft.customStartTime == null -> error = "请选择节次或自定义时间"
+            currentDraft.name.isBlank() -> error = strings.getString(
+                when (currentDraft.itemType) {
+                    CourseItemType.TODO -> R.string.course_todo_empty
+                    CourseItemType.EXAM -> R.string.course_exam_empty
+                    CourseItemType.COURSE -> R.string.course_name_empty
+                }
+            )
+            currentDraft.weekdays.isEmpty() -> error = strings.getString(R.string.course_choose_weekday)
+            currentDraft.weeks.isEmpty() -> error = strings.getString(R.string.course_choose_week)
+            currentDraft.independentPeriodSchemeId != null -> error = strings.getString(R.string.course_old_scheme)
+            currentDraft.itemType == CourseItemType.COURSE && !isValidCourseCredit(currentDraft.credit) ->
+                error = strings.getString(R.string.course_credit_invalid)
+            edited.firstOrNull()?.periods.isNullOrEmpty() && currentDraft.customStartTime == null -> error = strings.getString(R.string.course_time_missing)
             group.courses.isNotEmpty() && onSaveGroup != null -> onSaveGroup(group.courses, edited)
             course != null && edited.size == 1 && onSaveWithOriginal != null -> onSaveWithOriginal(course, edited.single())
             onSaveCourses != null -> onSaveCourses(edited)
@@ -178,7 +256,7 @@ fun NormalizedCourseEditorScreen(
         when {
             pickerRequest != null -> pickerVisible = false
             colorPickerPage != null -> colorPickerVisible = false
-            drafts != initialDrafts -> showExitConfirm = true
+            dirtyGroupCourseIds.isNotEmpty() -> showExitConfirm = true
             else -> onCancel()
         }
     }
@@ -212,34 +290,39 @@ fun NormalizedCourseEditorScreen(
         ) { page ->
             val group = editorGroups[page]
             val course = group.representative
-            val draft = drafts.getValue(page)
+            val draft = draftForPage(page)
             val visibleCourse = formData.courses.firstOrNull { it.id == course?.id }
                 ?: initialCourse?.takeIf { it.id == course?.id }
             val hidden = visibleCourse?.arrangementProjection?.hiddenPeriods.orEmpty()
             val originalTimes = course?.originalTimeSegments().orEmpty().joinToString("；") { "${it.start}–${it.end}" }
             val pageContext = listOfNotNull(contextMessage?.takeIf { group.courses.any { it.id == initialCourse?.id } },
                 if (hidden.isNotEmpty()) buildString {
-                    append("原始安排：${course?.periods?.joinToString("、")} 节")
+                            append(strings.getString(R.string.course_original_periods,
+                                course?.periods?.joinToString(strings.getString(R.string.list_separator))))
                     if (originalTimes.isNotBlank()) append(" · $originalTimes")
-                    append("\n${hidden.joinToString("、")} 节当前未显示。")
+                            appendLine()
+                            append(strings.getString(R.string.course_hidden_periods,
+                                hidden.joinToString(strings.getString(R.string.list_separator))))
                 } else null)
                 .takeIf { it.isNotEmpty() }?.joinToString("\n")
             CourseEditorFormPage(
                 course = course,
                 title = when {
-                    copyDraft != null -> "复制课程"
-                    course == null -> "添加单节课"
-                    pageContext != null -> "编辑原课程"
-                    else -> "编辑单节课"
+                    copyDraft != null -> strings.getString(R.string.course_copy)
+                    course == null && draft.itemType == CourseItemType.TODO -> strings.getString(R.string.course_add_todo)
+                    course == null -> strings.getString(R.string.course_add)
+                    draft.itemType == CourseItemType.TODO -> strings.getString(R.string.course_edit_todo)
+                    draft.itemType == CourseItemType.EXAM -> strings.getString(R.string.course_exam_info)
+                    pageContext != null -> strings.getString(R.string.course_original)
+                    else -> strings.getString(R.string.course_edit)
                 },
                 groupedCourses = group.courses,
                 contextMessage = pageContext,
                 draft = draft,
-                onDraftChange = { drafts = drafts + (page to it); error = null },
+                onDraftChange = { updateDraftForPage(page, it); error = null },
                 periodValues = periodValues,
                 periods = formData.periods,
                 totalWeeks = config.totalWeeks.coerceAtLeast(1),
-                timetableCatalog = formData.timetableCatalog,
                 config = config,
                 backdrop = backdrop,
                 error = error.takeIf { page == currentPage },
@@ -259,6 +342,7 @@ fun NormalizedCourseEditorScreen(
                     colorPickerVisible = true
                 },
                 pageCount = editorGroups.size,
+                allowTypeSwitch = course == null && copyDraft == null,
                 rowEntrance = rowEntrance
             )
         }
@@ -279,7 +363,6 @@ fun NormalizedCourseEditorScreen(
                 request = request,
                 backdrop = backdrop,
                 config = config,
-                renderInRootScaffold = pickerRenderInRootScaffold,
                 onDismiss = { pickerVisible = false },
                 onDismissFinished = {
                     if (!pickerVisible) pickerRequest = null
@@ -287,43 +370,78 @@ fun NormalizedCourseEditorScreen(
             )
         }
         colorPickerPage?.let { page ->
+            val pageDraft = draftForPage(page)
+            val colorTitleRes = when (pageDraft.itemType) {
+                CourseItemType.TODO -> R.string.course_todo_color
+                CourseItemType.EXAM -> R.string.course_exam_color
+                CourseItemType.COURSE -> R.string.course_color
+            }
+            val paletteLabelRes = if (pageDraft.itemType == CourseItemType.COURSE) {
+                R.string.course_palette
+            } else {
+                R.string.course_palette_generic
+            }
             CourseColorPicker(
                 show = colorPickerVisible,
-                selectedColorArgb = drafts.getValue(page).customColorArgb,
+                selectedColorArgb = pageDraft.customColorArgb,
                 automaticColorArgb = courseCardBaseColor(
                     config,
                     editorGroups[page].representative?.copy(customColorArgb = null)
                 ).toArgb().toLong() and 0xFFFFFFFFL,
                 backdrop = backdrop,
                 config = config,
-                renderInRootScaffold = pickerRenderInRootScaffold,
+                titleRes = colorTitleRes,
+                paletteLabelRes = paletteLabelRes,
                 onDismissRequest = { colorPickerVisible = false },
                 onDismissFinished = {
                     if (!colorPickerVisible) colorPickerPage = null
                 },
                 onColorSelected = { color ->
-                    drafts = drafts + (page to drafts.getValue(page).copy(customColorArgb = color))
+                    updateDraftForPage(page, draftForPage(page).copy(customColorArgb = color))
                     error = null
                 }
             )
         }
     }
     if (showExitConfirm) {
-        val otherPageChanged = drafts.any { (page, draft) -> page != currentPage && draft != initialDrafts[page] }
+        val currentKey = pageKey(currentPage)
+        val currentItemType = draftForPage(currentPage).itemType
+        val saveQuestionRes = when (currentItemType) {
+            CourseItemType.TODO -> R.string.course_save_todo_question
+            CourseItemType.EXAM -> R.string.course_save_exam_question
+            CourseItemType.COURSE -> R.string.course_save_question
+        }
+        val unsavedMessageRes = when (currentItemType) {
+            CourseItemType.TODO -> R.string.course_todo_unsaved
+            CourseItemType.EXAM -> R.string.course_exam_unsaved
+            CourseItemType.COURSE -> R.string.course_unsaved
+        }
+        val otherDirtyLabels = editorGroups.mapIndexedNotNull { index, group ->
+            val key = group.representative?.id ?: Long.MIN_VALUE
+            if (key == currentKey || key !in dirtyGroupCourseIds) return@mapIndexedNotNull null
+            val rep = group.representative
+            if (rep == null) strings.getString(R.string.course_page_index, index + 1)
+            else "${strings.daysLabel(group.courses.map(CourseEntity::weekday))} ${strings.periodsLabel(rep.periods)}".trim()
+                .ifBlank { strings.getString(R.string.course_page_index, index + 1) }
+        }
         LiquidAlertDialog(
-            title = "保存课程修改？",
-            message = if (otherPageChanged) "其他时间段也有未保存的改动；现在保存仅生效当前页，其余改动不会保存。"
-                else "当前课程有未保存的修改，请选择保存、放弃或继续编辑。",
+            title = strings.getString(saveQuestionRes),
+            message = if (otherDirtyLabels.isNotEmpty()) {
+                strings.getString(
+                    R.string.course_other_changes,
+                    otherDirtyLabels.joinToString(strings.getString(R.string.list_separator))
+                )
+            } else strings.getString(unsavedMessageRes),
             actions = listOf(
-                LiquidAlertAction("保存当前页", LiquidAlertActionStyle.Primary) {
+                LiquidAlertAction(strings.getString(R.string.course_save_current), LiquidAlertActionStyle.Primary) {
                     showExitConfirm = false
                     savePage(currentPage)
                 },
-                LiquidAlertAction("放弃修改", LiquidAlertActionStyle.Destructive) {
+                LiquidAlertAction(strings.getString(R.string.course_discard), LiquidAlertActionStyle.Destructive) {
                     showExitConfirm = false
                     onCancel()
                 },
-                LiquidAlertAction("继续编辑", LiquidAlertActionStyle.Cancel) { showExitConfirm = false }
+                LiquidAlertAction(strings.getString(R.string.course_keep_editing), LiquidAlertActionStyle.Cancel) { showExitConfirm = false }
             ),
             config = config,
             onDismissRequest = { showExitConfirm = false }
@@ -331,10 +449,26 @@ fun NormalizedCourseEditorScreen(
     }
 }
 
+internal fun mergeCourseEditorDrafts(
+    previousBaseline: Map<Long, CourseEditorDraft>,
+    previousDrafts: Map<Long, CourseEditorDraft>,
+    incoming: Map<Long, CourseEditorDraft>,
+    forceCleanKeys: Set<Long> = emptySet(),
+): Map<Long, CourseEditorDraft> = incoming.mapValues { (key, fresh) ->
+    if (key in forceCleanKeys) {
+        fresh
+    } else {
+        val oldBase = previousBaseline[key]
+        val oldDraft = previousDrafts[key]
+        if (oldDraft != null && oldBase != null && oldDraft != oldBase) oldDraft else fresh
+    }
+}
+
 @Composable
 fun MissingCourseScreen(onBack: () -> Unit) {
+    val strings = LocalContext.current.resources
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("请先配置课程表。")
-        Button(onClick = onBack) { Text("返回") }
+        Text(strings.getString(R.string.course_setup))
+        Button(onClick = onBack) { Text(strings.getString(R.string.action_back)) }
     }
 }

@@ -34,7 +34,7 @@ import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.theme.CouiPresets
 import com.itos.coui.topappbar.TopAppBar
 import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -42,6 +42,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsBasicComponent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26], application = Application::class)

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.normalizeEduUrl
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.shouldRememberEduUrl
 import com.xiaomanjun.sleepdownschedule.*
 
 import android.content.Context
@@ -50,22 +52,12 @@ object EduLoginHistoryStore {
                         )
                     )
                 }
-            }.filter { shouldRememberUrl(it.url) }
+            }.filter { shouldRememberEduUrl(it.url) }
         }.getOrDefault(emptyList())
     }
 
-    internal fun shouldRememberUrl(url: String): Boolean {
-        val normalized = normalizeEduUrl(url)
-        if (normalized.isBlank()) return false
-        val uri = runCatching { java.net.URI(normalized) }.getOrNull() ?: return false
-        val scheme = uri.scheme?.lowercase(java.util.Locale.ROOT)
-        if (scheme != "http" && scheme != "https") return false
-        // 复用 WebView 侧的瞬时认证/一次性凭证判定：能记进历史，就必须是可安全重放的目标页。
-        return !eduWebIsTransientAuthUrl(normalized)
-    }
-
     internal fun shouldRememberPage(url: String, pageTitle: String? = null): Boolean {
-        if (!shouldRememberUrl(url)) return false
+        if (!shouldRememberEduUrl(url)) return false
         val title = pageTitle?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
         return ErrorTitleMarkers.none { title.contains(it) }
     }

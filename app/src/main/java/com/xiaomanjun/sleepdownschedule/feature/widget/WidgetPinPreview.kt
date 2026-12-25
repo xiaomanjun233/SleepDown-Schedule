@@ -9,6 +9,7 @@ import android.widget.RemoteViews
 import com.xiaomanjun.sleepdownschedule.R
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 
 internal fun staticWidgetPreview(context: Context, type: WidgetAppearanceVariant) = RemoteViews(context.packageName, when (type) {
     WidgetAppearanceVariant.COURSES_LARGE -> R.layout.widget_preview_today_courses

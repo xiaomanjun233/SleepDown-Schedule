@@ -21,8 +21,11 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -79,6 +82,8 @@ data class CouiFloatingShadow(
     val powerMix: Float = 0.6f,
     val speed: Float = 18f,
     val smoothCorner: Boolean = false,
+    /** Fade a spring-driven attachment without switching the projection layer between translucent and opaque. */
+    val fadeInColor: Boolean = false,
 )
 
 /** 构造时取得所需的着色程序，首次编译失败时由宿主处理。 */
@@ -88,12 +93,18 @@ class CouiFloatingRenderer private constructor(internal val surfaceCount: Int) {
 
     internal val standalone = surfaceCount == 1
     internal val hasThirdBall = surfaceCount == 3
-    internal val materialProgram = when {
-        standalone -> SharedFloatingResources.standalone
-        hasThirdBall -> SharedFloatingResources.threeBall
-        else -> SharedFloatingResources.twoBall
+    /**
+     * RuntimeShader uniforms belong to the shader object.  A RenderEffect does not
+     * provide a per-layer uniform namespace, so sharing one mutable shader between
+     * the menu and its attachment lets the later surface overwrite the earlier one
+     * while a spring is being drawn.  COUI keeps one shader slot per surface.
+     */
+    internal val materialPrograms = if (standalone) {
+        listOf(FloatingShaderProgram(couiFloatingStandaloneShader()))
+    } else {
+        List(surfaceCount) { FloatingShaderProgram(couiFloatingShader(hasThirdBall)) }
     }
-    internal val causticProgram get() = SharedFloatingResources.caustic
+    internal val causticPrograms = List(surfaceCount) { FloatingShaderProgram(CouiCausticShader) }
     internal val shadowRenderer = CouiShadowRenderer.createOrNull(surfaceCount)
     internal val destinationEffect get() = SharedFloatingResources.destinationEffect
 
@@ -117,6 +128,11 @@ internal class FloatingShaderProgram(source: String) {
 
 @RequiresApi(34)
 internal object SharedFloatingResources {
+    /**
+     * Compatibility programs used only by the shader warm-up screen.  Runtime
+     * drawing deliberately uses the per-renderer programs above so a warm-up
+     * or another surface cannot overwrite an animated Dock uniform.
+     */
     val standalone by lazy { FloatingShaderProgram(couiFloatingStandaloneShader()) }
     val twoBall by lazy { FloatingShaderProgram(couiFloatingShader(hasThirdBall = false)) }
     val threeBall by lazy { FloatingShaderProgram(couiFloatingShader(hasThirdBall = true)) }
@@ -157,7 +173,7 @@ private fun floatingMaterialEffect(
         parameters[1] = material.lightColor.green
         parameters[2] = material.lightColor.blue
     }
-    val materialEffect = renderer.materialProgram.createEffect {
+    val materialEffect = renderer.materialPrograms[index].createEffect {
         setFloatUniform("u_size", bounds.width, height)
         setFloatUniform("u_alpha", node.alpha)
         setFloatUniform("uUseMenuLightEdge", if (useMenuLightEdge) 1f else 0f)
@@ -238,9 +254,16 @@ fun Modifier.couiFloatingSurface(
     contourGlowEnabled: Boolean,
     foregroundComposition: Boolean = false,
     beforeContent: (DrawScope.(Path) -> Unit)? = null,
+    beforeContentWithSurface: (DrawScope.(CouiFloatingSurface, Path) -> Unit)? = null,
     surface: () -> CouiFloatingSurface,
 ): Modifier = couiFloatingSurface(backdrop, renderer, material, shadow, shape, contentLayer,
-    contourGlowEnabled, foregroundComposition, beforeContent, useMenuLightEdge = false, surface = surface)
+    contourGlowEnabled = contourGlowEnabled,
+    foregroundComposition = foregroundComposition,
+    beforeContent = beforeContent,
+    useMenuLightEdge = false,
+    surface = surface,
+    beforeContentWithSurface = beforeContentWithSurface,
+)
 
 @RequiresApi(34)
 @Composable
@@ -256,6 +279,8 @@ internal fun Modifier.couiFloatingSurface(
     beforeContent: (DrawScope.(Path) -> Unit)?,
     useMenuLightEdge: Boolean,
     sampleDrawnSurfaces: Boolean = false,
+    beforeContentWithSurface: (DrawScope.(CouiFloatingSurface, Path) -> Unit)? = null,
+    sampleInvalidation: (() -> Unit)? = null,
     surface: () -> CouiFloatingSurface,
 ): Modifier {
     require(renderer.standalone)
@@ -263,7 +288,12 @@ internal fun Modifier.couiFloatingSurface(
         listOf(contentLayer), contourGlowEnabled, foregroundComposition,
         useMenuLightEdge = useMenuLightEdge,
         sampleDrawnSurfaces = sampleDrawnSurfaces,
-        beforeContent = beforeContent?.let { draw -> { _, path -> draw(path) } }) { listOf(surface()) }
+        sampleInvalidation = sampleInvalidation,
+        beforeContent = beforeContent?.let { draw -> { _, path -> draw(path) } },
+        beforeContentWithSurface = beforeContentWithSurface?.let { draw ->
+            { _, surface, path -> draw(surface, path) }
+        },
+    ) { listOf(surface()) }
 }
 
 /** 三主体在同一节点按 Z 排序，同 Z 保留宿主子项顺序；资源与返回的 Modifier 不跨节点复用。菜单 index 1，两侧附件 index 2。 */
@@ -300,6 +330,7 @@ fun Modifier.couiFloatingPair(
     contentLayers: List<GraphicsLayer>,
     contourGlowEnabled: Boolean,
     beforeContent: (DrawScope.(Int, Path) -> Unit)? = null,
+    beforeContentWithSurface: (DrawScope.(Int, CouiFloatingSurface, Path) -> Unit)? = null,
     drawOrder: List<Int> = listOf(0, 1),
     foregroundComposition: Boolean = false,
     shadowAlpha: (() -> Float)? = null,
@@ -313,7 +344,9 @@ fun Modifier.couiFloatingPair(
     require(drawOrder.sorted() == listOf(0, 1))
     return floatingSurfaces(backdrop, renderer, materials, shadows, shapes, contentLayers, contourGlowEnabled,
         foregroundComposition = foregroundComposition,
-        beforeContent = beforeContent, drawOrder = drawOrder,
+        beforeContent = beforeContent,
+        beforeContentWithSurface = beforeContentWithSurface,
+        drawOrder = drawOrder,
         shadowAlpha = shadowAlpha, verticalFusion = verticalFusion,
         firstSurfaceDrawnByHost = firstSurfaceDrawnByHost, surfaces = surfaces)
 }
@@ -353,10 +386,12 @@ private fun Modifier.floatingSurfaces(
     useMenuLightEdge: Boolean = false,
     sampleDrawnSurfaces: Boolean = false,
     beforeContent: (DrawScope.(Int, Path) -> Unit)? = null,
+    beforeContentWithSurface: (DrawScope.(Int, CouiFloatingSurface, Path) -> Unit)? = null,
     drawOrder: List<Int>? = null,
     shadowAlpha: (() -> Float)? = null,
     verticalFusion: Boolean = false,
     firstSurfaceDrawnByHost: Boolean = false,
+    sampleInvalidation: (() -> Unit)? = null,
     surfaces: () -> List<CouiFloatingSurface>,
 ): Modifier {
     backdrop.RetainWhileComposed()
@@ -377,7 +412,7 @@ private fun Modifier.floatingSurfaces(
     val shadowLayers = List(renderer.surfaceCount) { rememberGraphicsLayer() }
     val causticLayers = List(renderer.surfaceCount) { rememberGraphicsLayer() }
     val materialLayers = List(renderer.surfaceCount) { rememberGraphicsLayer() }
-    val underlayLayer = if (renderer.surfaceCount == 2) rememberGraphicsLayer().apply {
+    val underlayLayer = if (renderer.surfaceCount <= 2) rememberGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
         clip = true
     } else null
@@ -454,7 +489,10 @@ private fun Modifier.floatingSurfaces(
                     shape.createOutline(outlineSize, layoutDirection, this)
                 }
             }
-            val beforeClips = if (beforeContent != null) outlines.map { outline ->
+            // Both callbacks consume the same per-surface outline.  The newer
+            // snapshot callback is intentionally allowed without the legacy
+            // callback, so do not leave the clip list empty in that case.
+            val beforeClips = if (beforeContent != null || beforeContentWithSurface != null) outlines.map { outline ->
                 if (outline is Outline.Generic) outline.path else Path().apply { addOutline(outline) }
             } else emptyList()
             val windowOrigin = target.localToWindow(Offset.Zero)
@@ -472,7 +510,7 @@ private fun Modifier.floatingSurfaces(
                     translationY = node.bounds.center.y - node.bounds.height * node.scaleY * 0.5f
                     scaleX = 1f
                     scaleY = 1f
-                    alpha = node.alpha
+                    alpha = if (shadows[index].fadeInColor) 1f else node.alpha
                     clip = false
                     // alpha 不触发按主体尺寸离屏, 避免收放时裁掉外部半影。
                     compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -488,13 +526,14 @@ private fun Modifier.floatingSurfaces(
                     val node = nodes[index]
                     val bounds = node.bounds
                     val shadow = shadows[index]
-                    val shadowColor = if (shadowOpacity == 1f) shadow.color else
-                        shadow.color.copy(alpha = shadow.color.alpha * shadowOpacity)
+                    val opacity = if (shadow.fadeInColor) shadowOpacity * node.alpha else shadowOpacity
+                    val shadowColor = if (opacity == 1f) shadow.color else
+                        shadow.color.copy(alpha = shadow.color.alpha * opacity.coerceIn(0f, 1f))
                     val recordSize = IntSize(ceil(bounds.width * node.scaleX).toInt().coerceAtLeast(1),
                         ceil(bounds.height * node.scaleY).toInt().coerceAtLeast(1))
                     val windowX = windowOrigin.x + layer.translationX
                     val windowY = windowOrigin.y + layer.translationY
-                    // Opacity is modulated via shadowLayers[index].alpha so fade animations keep fast geometry.
+                    // Keep caster geometry opaque for both layer and color fades.
                     trace("COUI floating.recordShadow") {
                         layer.record(density = recordingDensity, layoutDirection = layoutDirection, size = recordSize) {
                             drawIntoCanvas { canvas ->
@@ -529,7 +568,7 @@ private fun Modifier.floatingSurfaces(
                         appendPatch(causticLayers[index], node.causticBounds(shadow),
                             blendMode = if (foregroundComposition) ComposeBlendMode.SrcOver else ComposeBlendMode.Src) { bounds ->
                             trace("COUI floating.causticEffect") {
-                                floatingCausticEffect(renderer.causticProgram, node, shadow, bounds,
+                            floatingCausticEffect(renderer.causticPrograms[index], node, shadow, bounds,
                                     foregroundComposition, shadowOpacity)
                             }
                         }
@@ -552,6 +591,20 @@ private fun Modifier.floatingSurfaces(
                 }
             }
             val drawCommands = commands.toList()
+            fun DrawScope.drawCommand(layer: GraphicsLayer) {
+                val index = if (beforeContentWithSurface != null || beforeContent != null) {
+                    contentLayers.indexOf(layer)
+                } else -1
+                if (index >= 0) {
+                    if (beforeContentWithSurface != null) {
+                        beforeContentWithSurface.invoke(this, index, nodes[index], beforeClips[index])
+                    } else {
+                        beforeContent?.invoke(this, index, beforeClips[index])
+                    }
+                }
+                drawLayer(layer)
+            }
+
             // Both bodies and their caustics read the same scene. Rasterize their union once
             // instead of replaying the timetable or top-bar blur for every material patch.
             val sharedUnderlay = underlayLayer?.takeIf { patches.size > 1 }
@@ -560,6 +613,9 @@ private fun Modifier.floatingSurfaces(
                     patches.maxOf { it.bounds.right }, patches.maxOf { it.bounds.bottom })
             }
             onDrawWithContent {
+                // Subscribe to ancestor press/touch motion so withTransformCompensation re-projects
+                // the stationary backdrop instead of stretching the cached material patch.
+                sampleInvalidation?.invoke()
                 // 子项只录制透明前景; 真实输出遵守 shadow/caustic -> material/content 的 Z 分组顺序。
                 drawContent()
                 trace("COUI floating.recordSamples") {
@@ -576,22 +632,47 @@ private fun Modifier.floatingSurfaces(
                             } else {
                                 translate(-patch.bounds.left, -patch.bounds.top) {
                                     if (sharedUnderlay != null) drawLayer(sharedUnderlay) else backdrop.draw(this, target)
-                                    patch.prefix.forEach { drawLayer(it) }
+                                    // A later Src patch replaces the pixels under its entire
+                                    // rectangle. We are already inside translate(-patch.bounds.topLeft),
+                                    // so reproduce the spotlight in target coordinates (matching drawLayer)
+                                    // without translating the surface bounds a second time.
+                                    patch.prefix.forEach { drawCommand(it) }
                                 }
                             }
                         }
                     }
                 }
-                drawCommands.forEach { layer ->
-                    if (beforeContent != null) {
-                        val index = contentLayers.indexOf(layer)
-                        if (index >= 0) beforeContent.invoke(this, index, beforeClips[index])
-                    }
-                    drawLayer(layer)
-                }
+                drawCommands.forEach { drawCommand(it) }
             }
         } else {
             onDrawWithContent { drawContent() }
+        }
+    }
+}
+
+/**
+ * Draws a floating surface's spotlight inside [beforeContent] using the exact same [CouiFloatingSurface]
+ * bounds, scale, and cached outline clip path as its material and content layers, so spotlight blends
+ * directly against the frosted surface pixels and stays strictly attached to the button body.
+ */
+fun DrawScope.drawCouiFloatingSpotlight(
+    surface: CouiFloatingSurface,
+    clip: Path,
+    drawLight: (DrawScope.() -> Unit)?,
+) {
+    if (drawLight == null || !surface.visible || surface.alpha <= 0.001f ||
+        surface.bounds.width <= 0f || surface.bounds.height <= 0f
+    ) return
+    inset(
+        left = surface.bounds.left,
+        top = surface.bounds.top,
+        right = size.width - surface.bounds.right,
+        bottom = size.height - surface.bounds.bottom,
+    ) {
+        withTransform({ scale(surface.scaleX, surface.scaleY, center) }) {
+            clipPath(clip) {
+                drawLight()
+            }
         }
     }
 }

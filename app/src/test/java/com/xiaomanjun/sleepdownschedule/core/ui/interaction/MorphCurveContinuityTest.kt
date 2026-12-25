@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.core.ui.interaction
 
 import androidx.compose.ui.geometry.Rect
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.legacyCourseEditorMorphSpec
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeMenuMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.curveValues
 import com.xiaomanjun.sleepdownschedule.feature.home.homeDropletFrame
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.legacyPersonalizationMorphSpec
@@ -25,6 +26,7 @@ class MorphCurveContinuityTest {
             earlyOpeningContentHandoff = true).let { spec ->
             { p, closing -> spec.frame(input(from, to, p, closing)).curveValues(0f) }
         }
+        5 -> { p, closing -> HomeMenuMotion.Liquid.frame(from, to, p, closing, 1f, endCorner).curveValues() }
         else -> { p, closing -> homeDropletFrame(from, to, p, closing, 1f, endCorner).curveValues() }
     }
 
@@ -63,7 +65,7 @@ class MorphCurveContinuityTest {
     }
 
     @Test fun completeFlightsKeepEveryOriginalOpenAndReturnSample() {
-        for (kind in 0..2) {
+        for (kind in listOf(0, 1, 2, 5)) {
             val curve = MorphCurveContinuity()
             val original = bind(curve, kind)
             curve.redirect(0f, false, 380)
@@ -71,12 +73,15 @@ class MorphCurveContinuityTest {
             curve.redirect(1f, true, 440)
             assertFalse(curve.isActive)
             for (i in 100 downTo 0) assertArrayEquals(original(i / 100f, true), values(curve, original, i / 100f, true), 0f)
-            assertFalse(original(0.5f, false).contentEquals(original(0.5f, true)))
+            // Personalization retraces the opening path with the same content handoff.
+            // The editor and menu author independent return curves.
+            val sameMidpoint = original(0.5f, false).contentEquals(original(0.5f, true))
+            assertEquals("route=$kind", kind == 1, sameMidpoint)
         }
     }
 
     @Test fun interruptedReturnPlaysTheOriginalExitCurveFromTheCapturedRect() {
-        for (kind in 0..2) for (start in listOf(0.13f, 0.35f, 0.72f)) {
+        for (kind in listOf(0, 1, 2, 5)) for (start in listOf(0.13f, 0.35f, 0.72f)) {
             val curve = MorphCurveContinuity()
             val original = bind(curve, kind)
             val current = original(start, false)
@@ -97,7 +102,7 @@ class MorphCurveContinuityTest {
     }
 
     @Test fun repeatedDirectionChangesCaptureTheActualFrameAndUseTheOriginalDuration() {
-        for (kind in 0..2) {
+        for (kind in listOf(0, 1, 2, 5)) {
             val curve = MorphCurveContinuity()
             val original = bind(curve, kind)
             var p = 0.35f

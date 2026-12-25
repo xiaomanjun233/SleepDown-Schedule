@@ -85,7 +85,7 @@ Codex 的 GitHub 元数据操作使用自带 GitHub plugin，不使用 GitHub CL
 
 工作流源于 [pr-checks.yml](../.github/workflows/pr-checks.yml)：草稿跳过，`ready_for_review` 开始检查；可评审 PR 在打开、重开和推送时检查，同一 PR 的新运行取消旧运行。不要用保持草稿来掩盖待修复的失败；应记录原因和下一步。
 
-是否运行 Android job 依据**整个 PR 相对基线的 diff**，不是最后一笔提交的标题。纯文档 PR 跳过 Android；Android PR 的末尾追加文档仍属于 Android PR。Android job 包含 Release Kotlin 编译、现有定向测试集合和无正式签名的 Debug 打包；不能仅根据 job 名称“Android compile”认为只有编译。确切命令与筛选范围以工作流为准。
+是否运行 Android job 依据**整个 PR 相对基线的 diff**。纯文档 PR 跳过 Android，Android PR 的末尾追加文档仍属于 Android PR。Android job 包含 Release Kotlin 编译、Debug 设备测试源码编译、定向单元测试和无正式签名的 Debug 打包。设备测试仅编译，实机运行结果单独记录。确切命令与筛选范围以工作流为准。
 
 `skipped` 表示未执行，不能当作测试通过。首次 Fork 工作流可能需要维护者批准；批准运行检查不等于批准合并。GitHub 的通知偏好不由 PR 草稿规则代替。
 
@@ -111,7 +111,7 @@ GitHub 三种方式的行为见[官方说明](https://docs.github.com/en/pull-re
 
 ## 6. 发布与清理
 
-合并和发布分别授权。Beta 与正式版按版本规范处理日志、包身份、签名、标签、附件和公开回读。默认从已进入 main 的验证提交发布；确有已授权的例外时，记录源码 SHA、与 main 的关系和回流安排。发布完成后核对发布提交可从 main 到达，未回流时在交接中保留待办，不声称已收口。
+仅授权合并时不发布。用户明确确认发布某个版本时，按 [AGENTS.md](../AGENTS.md) 同步完成对应 PR 的审查、合并和收尾。Beta 与正式版按版本规范处理日志、包身份、签名、标签、附件和公开回读。默认从已进入 main 的验证提交发布；确有已授权的例外时，记录源码 SHA、与 main 的关系和回流安排。发布完成后核对发布提交可从 main 到达，未回流时在交接中保留待办，不声称已收口。
 
 发版收尾时检查依赖本版或已被本版纳入的上下游 PR。回读每个 PR 的 head、base 和剩余 diff，记录已纳入的提交或替代实现后关闭重复 PR。依赖旧分支且仍有独有改动的 PR 改为以最新 `main` 为目标，并核对重定向后的差异和检查状态。
 

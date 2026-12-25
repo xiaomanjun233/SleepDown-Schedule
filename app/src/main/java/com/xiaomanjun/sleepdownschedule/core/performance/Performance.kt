@@ -11,8 +11,6 @@ import android.os.Trace
 import android.util.Log
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,11 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.metrics.performance.JankStats
@@ -350,33 +346,6 @@ private fun performanceTraceName(animation: String): String? = when (animation) 
     "EduImportMorph" -> "SleepDown.AddDestination.EduImport"
     "WeekSwipe", "WeekProgrammaticChange" -> "SleepDown.WeekSwipe"
     else -> null
-}
-
-@Composable
-fun TopBarEntranceContainer(
-    phase: StartupPhase,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(modifier = modifier) { content() }
-}
-
-@Composable
-fun ContentEntranceContainer(
-    phase: StartupPhase,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(modifier = modifier) { content() }
-}
-
-@Composable
-fun DockEntranceContainer(
-    phase: StartupPhase,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(modifier = modifier) { content() }
 }
 
 data class HomeWallpaperImages(

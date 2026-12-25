@@ -10,14 +10,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroupPosition
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroupPosition
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 
 /** 历史日志使用独立全屏页面，保留每个版本的完整内容。 */
 @Composable
@@ -51,7 +51,7 @@ fun ChangelogSettingsScreen(
     }
 }
 
-private val BundledHistoryVersions = listOf(CurrentReleaseVersion, "2.0.5.1", "2.0.4", "2.0.3", "2.0.2", "2.0.1", ConsolidatedReleaseVersion)
+private val BundledHistoryVersions = listOf(CurrentReleaseVersion, "2.0.5.2", "2.0.5.1", "2.0.4", "2.0.3", "2.0.2", "2.0.1", ConsolidatedReleaseVersion)
 private data class ReleaseHistoryEntry(val version: String, val body: String)
 
 private object ArchivedReleaseHistory {

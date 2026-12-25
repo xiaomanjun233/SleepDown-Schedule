@@ -53,6 +53,29 @@ internal fun bottomLitGlassTintBrush(
         )
 }
 
+private fun verticalGlassAccentBorderBrush(
+    lightGlass: Boolean,
+    intensity: Float = 1f,
+    expanded: Boolean = false,
+    lightWallpaper: Boolean = false,
+    startY: Float = 0f,
+    endY: Float = Float.POSITIVE_INFINITY
+): Brush {
+    val whiteStrength = if (lightWallpaper) 0.45f else 1f
+    return Brush.verticalGradient(
+        colorStops = arrayOf(
+            0f to Color.White.copy(alpha = (if (lightGlass) 0.28f else 0.16f) * whiteStrength),
+            0.28f to Color.Transparent,
+            (if (expanded) 0.80f else 0.94f) to Color.Transparent,
+            1f to Color.White.copy(
+                alpha = 0.20f * sqrt(intensity.coerceIn(0f, 1f)) * whiteStrength
+            )
+        ),
+        startY = startY,
+        endY = endY
+    )
+}
+
 internal fun Modifier.verticalGlassAccent(
     accentColor: Color,
     shape: Shape,
@@ -60,14 +83,13 @@ internal fun Modifier.verticalGlassAccent(
     intensity: Float = 1f,
     expanded: Boolean = false,
     morphAllocation: com.xiaomanjun.sleepdownschedule.glass.GlassMorphAllocation? = null,
-    surroundingEdgeGlow: Boolean = false
+    surroundingEdgeGlow: Boolean = false,
 ): Modifier {
     val bounds = morphAllocation?.localBounds()
     if (com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance) return this
     val clipShape = morphAllocation?.let { it.envelope.insetShapeFor(it.geometry()) } ?: shape
     val lightWallpaper = surroundingEdgeGlow && lightGlass
     val edgeColor = accentColor
-    val whiteStrength = if (lightWallpaper) 0.45f else 1f
     return this
             // The stationary course accent must follow the same draw-time outline as its
             // sampled material. A retained clip layer can keep the last tail translation.
@@ -109,15 +131,11 @@ internal fun Modifier.verticalGlassAccent(
             }
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to Color.White.copy(alpha = (if (lightGlass) 0.28f else 0.16f) * whiteStrength),
-                        0.28f to Color.Transparent,
-                        (if (expanded) 0.80f else 0.94f) to Color.Transparent,
-                        1f to Color.White.copy(
-                            alpha = 0.20f * sqrt(intensity.coerceIn(0f, 1f)) * whiteStrength
-                        )
-                    ),
+                brush = verticalGlassAccentBorderBrush(
+                    lightGlass = lightGlass,
+                    intensity = intensity,
+                    expanded = expanded,
+                    lightWallpaper = lightWallpaper,
                     startY = bounds?.top ?: 0f,
                     endY = bounds?.bottom ?: Float.POSITIVE_INFINITY
                 ),

@@ -1,5 +1,6 @@
 package com.itos.coui.search
 
+import android.graphics.Paint
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -65,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.os.trace
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.LocalCouiBackdrop
+import com.itos.coui.effect.CouiContour
+import com.itos.coui.effect.CouiContourStyle
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.CouiFloatingSurface
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
@@ -115,6 +119,8 @@ fun SearchBar(
     themeTint: Color = CouiTheme.materialTintFor(dark),
     requestInputFocus: Boolean = true,
     onAction: (() -> Unit)? = null,
+    surfaceMaterial: com.itos.coui.effect.CouiFloatingMaterial? = null,
+    lightweightSurfaceColor: Color? = null,
 ) {
     val density = LocalDensity.current
     // 设置的搜索位于 AppBarBlurOverlay 之后；采样完成渐进处理的背景，不包含标题/搜索。
@@ -146,7 +152,7 @@ fun SearchBar(
     val shape = CouiSearchBarDefaults.shape
     val bodyLayer = rememberGraphicsLayer()
     val cancelLayer = rememberGraphicsLayer()
-    val renderer = if (Build.VERSION.SDK_INT >= 34) remember {
+    val renderer = if (Build.VERSION.SDK_INT >= 34 && lightweightSurfaceColor == null) remember {
         trace("COUI Search.createRenderer") { CouiFloatingRenderer.pair() }
     } else null
     val bodySource = remember { MutableInteractionSource() }
@@ -214,10 +220,27 @@ fun SearchBar(
     val cancelBlurEffects = if (Build.VERSION.SDK_INT >= 31) {
         remember { createSearchCancelBlurEffects() }
     } else null
+    val baseMaterial = surfaceMaterial ?: CouiTopAppBarButtonDefaults.systemMaterial(dark, true)
+    val lightweightBodyContour = remember(lightweightSurfaceColor, contour) {
+        if (lightweightSurfaceColor != null && contour && Build.VERSION.SDK_INT >= 33) {
+            CouiContour(style = CouiContourStyle.MaterialCapsule)
+        } else null
+    }
+    val lightweightCancelContour = remember(lightweightSurfaceColor, contour) {
+        if (lightweightSurfaceColor != null && contour && Build.VERSION.SDK_INT >= 33) {
+            CouiContour(style = CouiContourStyle.MaterialCapsule)
+        } else null
+    }
+    val lightweightBodyPaint = remember(lightweightBodyContour) {
+        lightweightBodyContour?.let { Paint(Paint.ANTI_ALIAS_FLAG) }
+    }
+    val lightweightCancelPaint = remember(lightweightCancelContour) {
+        lightweightCancelContour?.let { Paint(Paint.ANTI_ALIAS_FLAG) }
+    }
     val surfaceModifier = if (Build.VERSION.SDK_INT >= 34 && renderer != null) Modifier.couiFloatingPair(
-        surfaceBackdrop, renderer, listOf(CouiTopAppBarButtonDefaults.systemMaterial(dark, true).copy(index = 1,
+        surfaceBackdrop, renderer, listOf(baseMaterial.copy(index = 1,
             blurRadius = materialBlurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint),
-            CouiTopAppBarButtonDefaults.systemMaterial(dark, true).copy(index = 2,
+            baseMaterial.copy(index = 2,
                 blurRadius = materialBlurRadius, extension = with(density) { 4.dp.roundToPx() }, themeTint = themeTint)),
         listOf(shadow, shadow), listOf(shape, shape), listOf(bodyLayer, cancelLayer), contour,
         // 原厂 bringChildToFront(functional) 后再提升 searchBarBackgroundView。
@@ -245,6 +268,28 @@ fun SearchBar(
         .then(CouiSearchRelocationBoundary)
         .then(surfaceModifier), content = {
         val recordBody = if (renderer != null) Modifier.drawWithContent { bodyLayer.record { this@drawWithContent.drawContent() } }
+            else if (lightweightSurfaceColor != null) Modifier.clip(shape).drawWithContent {
+                drawRect(lightweightSurfaceColor)
+                if (lightweightBodyContour != null && lightweightBodyPaint != null &&
+                    Build.VERSION.SDK_INT >= 33 && size.width > 1f && size.height > 1f &&
+                    drawContext.canvas.nativeCanvas.isHardwareAccelerated
+                ) {
+                    lightweightBodyPaint.shader = lightweightBodyContour.shader(
+                        size = size,
+                        density = this.density,
+                        radiusPx = size.minDimension * 0.5f,
+                        cornerWeight = 1f,
+                        surfaceColor = Color.Transparent,
+                        innerGlowAlpha = baseMaterial.innerGlowAlpha,
+                        lineAlpha = baseMaterial.edgeAlpha,
+                        effectAlpha = 1f,
+                        lineWidthPx = baseMaterial.edgeWidthDp * this.density,
+                    )
+                    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, lightweightBodyPaint)
+                }
+                bodyLight?.invoke(this)
+                drawContent()
+            }
             else Modifier.background(background, shape).clip(shape).drawWithContent { bodyLight?.invoke(this); drawContent() }
         Box(Modifier.graphicsLayer {
             val node = bodySurface()
@@ -296,6 +341,28 @@ fun SearchBar(
                 })
         }
         val recordCancel = if (renderer != null) Modifier.drawWithContent { cancelLayer.record { this@drawWithContent.drawContent() } }
+            else if (lightweightSurfaceColor != null) Modifier.clip(shape).drawWithContent {
+                drawRect(lightweightSurfaceColor)
+                if (lightweightCancelContour != null && lightweightCancelPaint != null &&
+                    Build.VERSION.SDK_INT >= 33 && size.width > 1f && size.height > 1f &&
+                    drawContext.canvas.nativeCanvas.isHardwareAccelerated
+                ) {
+                    lightweightCancelPaint.shader = lightweightCancelContour.shader(
+                        size = size,
+                        density = this.density,
+                        radiusPx = size.minDimension * 0.5f,
+                        cornerWeight = 1f,
+                        surfaceColor = Color.Transparent,
+                        innerGlowAlpha = baseMaterial.innerGlowAlpha,
+                        lineAlpha = baseMaterial.edgeAlpha,
+                        effectAlpha = 1f,
+                        lineWidthPx = baseMaterial.edgeWidthDp * this.density,
+                    )
+                    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, lightweightCancelPaint)
+                }
+                cancelLight?.invoke(this)
+                drawContent()
+            }
             else Modifier.background(background, shape)
                 .clip(shape).drawWithContent { cancelLight?.invoke(this); drawContent() }
         Box(Modifier.width(with(density) { cancelWidth.toDp() }).height(CouiSearchBarDefaults.surfaceHeight)

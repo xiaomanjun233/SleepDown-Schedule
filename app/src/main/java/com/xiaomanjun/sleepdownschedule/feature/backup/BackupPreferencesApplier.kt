@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryStore
 
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
@@ -9,6 +9,8 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 
 import android.content.Context
 import java.io.File
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 
 /** Applies only the protocol's non-secret preference whitelist after the Room commit. */
 object BackupPreferencesApplier {

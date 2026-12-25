@@ -1,8 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.experimental
 
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateKind
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayload
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateSegment
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

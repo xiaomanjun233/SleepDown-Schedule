@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
-import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePayloadCodec
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
@@ -47,7 +47,7 @@ class LiveUpdateForegroundService : Service() {
                 NotificationScheduler.createChannel(this)
                 val payload = intent?.toLiveUpdatePayload() ?: restorePayload()
                 val renderedAtMillis = System.currentTimeMillis()
-                val notification = payload?.buildNotification(this)
+                val notification = payload?.let { NotificationScheduler.liveUpdateNotification(this, it) }
                     ?: NotificationScheduler.notificationFromIntent(intent ?: Intent())
                 if (notification != null && payload != null) {
                     activePayload = payload
@@ -102,7 +102,7 @@ class LiveUpdateForegroundService : Service() {
                 try {
                     if (!firstFrame) {
                         renderedAtMillis = System.currentTimeMillis()
-                        val notification = payload.buildNotification(this@LiveUpdateForegroundService)
+                        val notification = NotificationScheduler.liveUpdateNotification(this@LiveUpdateForegroundService, payload)
                         NotificationScheduler.postLiveUpdateNotification(this@LiveUpdateForegroundService, notification) { id, value ->
                             startForeground(id, value)
                         }

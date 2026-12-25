@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
 
 import com.xiaomanjun.sleepdownschedule.feature.home.week.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,45 +10,9 @@ import org.junit.Test
 class WeekEditMotionTest {
 
     @Test
-    fun resizeHeightFollowsContinuousPixelsBeforeReleaseQuantization() {
-        val first = weekEditResizeHeightAfterDrag(
-            currentHeightPx = 96f,
-            dragDeltaYPx = 10f,
-            periodRowHeightPx = 50f,
-            maxSpan = 5,
-            resizePaddingPx = 4f
-        )
-        val second = weekEditResizeHeightAfterDrag(
-            currentHeightPx = first,
-            dragDeltaYPx = -4f,
-            periodRowHeightPx = 50f,
-            maxSpan = 5,
-            resizePaddingPx = 4f
-        )
-
-        assertEquals(101.2f, first, 0.001f)
-        assertEquals(99.12f, second, 0.001f)
-    }
-
-    @Test
-    fun resizeSpanChangesOnlyAfterCrossingTheHalfRowThreshold() {
-        assertEquals(2, weekEditResizeTargetSpan(124.9f, 50f, 5))
-        assertEquals(3, weekEditResizeTargetSpan(125f, 50f, 5))
-        assertEquals(5, weekEditResizeTargetSpan(500f, 50f, 5))
-        assertEquals(1, weekEditResizeTargetSpan(-20f, 50f, 5))
-    }
-
-    @Test
     fun liftedCardIsNoticeablyLargerWithoutBecomingDisruptive() {
         assertTrue(WeekEditLiftedScale >= 1.06f)
         assertTrue(WeekEditLiftedScale <= 1.14f)
-    }
-
-    @Test
-    fun releaseProjectionUsesVelocityButCannotSkipUnboundedDistance() {
-        assertEquals(130f, weekEditProjectedOffset(100f, 2_000f, 72f), 0.001f)
-        assertEquals(70f, weekEditProjectedOffset(100f, -2_000f, 72f), 0.001f)
-        assertEquals(101.5f, weekEditProjectedOffset(100f, 100f, 72f), 0.001f)
     }
 
     @Test

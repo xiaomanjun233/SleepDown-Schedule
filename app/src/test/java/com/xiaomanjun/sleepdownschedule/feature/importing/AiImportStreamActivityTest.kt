@@ -6,6 +6,33 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityMaxChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivityPublisher
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportInteraction
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportProgressTracker
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiProviderTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiStreamResponseBudget
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiStreamResponseLimitChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ResponsesSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.aiRequestEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.completedImportAssistantReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.completedImportProgressSummaries
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.continueTruncatedImportText
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.finishAiImportStream
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.forEachAiSsePayload
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.importProgressSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.latestImportProgressSummary
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseResponsesTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.requireUsableChatCompletionStatus
 
 /** Synthetic provider fixtures only: no credentials, uploaded files or paid model calls. */
 class AiImportStreamActivityTest {
@@ -91,6 +118,15 @@ class AiImportStreamActivityTest {
         assertEquals(texts, collected)
     }
 
+    @Test fun absentPreviewSkipsMaterializationButCancellationStillWins() {
+        val interaction = AiImportInteraction("")
+        interaction.publishStream(false) { error("no preview consumer") }
+        interaction.markCancelled()
+        assertThrows(CancellationException::class.java) {
+            interaction.publishStream(false, force = true) { error("cancelled") }
+        }
+    }
+
     @Test fun finalForcedReceiptsPrecedeTerminalLocalPhaseForBothProtocols() {
         val chat = ChatCompletionSseAccumulator().apply {
             consume("""{"choices":[{"delta":{"content":"final"},"finish_reason":"stop"}]}""")
@@ -105,7 +141,7 @@ class AiImportStreamActivityTest {
             interaction.onTransportPhase = { events += it.name }
             val returned = finishAiImportStream(response, publishFinal = {
                 events += "reasoning"
-                interaction.publishStream(false, "final", force = true)
+                interaction.publishStream(false, force = true) { "final" }
             }, onEnd = { interaction.onTransportPhase?.invoke(AiImportHttpPhase.STREAM_END) })
             assertEquals(response, returned)
             assertEquals(listOf("reasoning", "receipt", "STREAM_END"), events)
@@ -120,7 +156,7 @@ class AiImportStreamActivityTest {
         interaction.markCancelled()
         assertTrue(runCatching {
             finishAiImportStream("final", publishFinal = {
-                interaction.publishStream(false, "final", force = true)
+                interaction.publishStream(false, force = true) { "final" }
             }, onEnd = { events += "STREAM_END" })
         }.exceptionOrNull() is CancellationException)
         assertTrue(events.isEmpty())
@@ -334,6 +370,24 @@ class AiImportStreamActivityTest {
         assertTrue(error is CancellationException)
     }
 
+    @Test fun partialCallsDistinguishToolPreparationFromActualScheduleOutput() {
+        val chat = ChatCompletionSseAccumulator()
+        fun fragment(name: String) = """{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"$name"}}]}}]}"""
+        chat.consume(fragment("IMPORT_"))
+        assertEquals("正在准备工具调用", chat.activity?.text)
+        chat.consume(fragment("SCHEDULE"))
+        assertEquals("正在生成结果", chat.activity?.text)
+        val responses = ResponsesSseAccumulator()
+        responses.consume("""{"type":"response.created"}""")
+        assertEquals("正在思考", responses.activity?.text)
+        responses.consume("""{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","name":"READ_DOCUMENT"}}""")
+        assertEquals("正在准备工具调用", responses.activity?.text)
+        responses.consume("""{"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","name":"IMPORT_SCHEDULE"}}""")
+        responses.consume("""{"type":"response.function_call_arguments.delta","output_index":1,"delta":"private payload"}""")
+        assertEquals("正在生成结果", responses.activity?.text)
+        assertEquals("private payload", responses.courseOutput)
+    }
+
     @Test fun chatNativeChannelIsBoundedAndToolJsonNeverBecomesActivity() {
         val stream = ChatCompletionSseAccumulator()
         stream.consume("""{"choices":[{"delta":{"reasoning_content":"核对周次\n核对节次"}}]}""")
@@ -349,6 +403,12 @@ class AiImportStreamActivityTest {
         val stream = ChatCompletionSseAccumulator()
         stream.consume("""{"choices":[{"delta":{"content":"<import_progress>核对周次"}}]}""")
         assertEquals(AiImportActivitySource.STATUS, stream.activity!!.source)
+        assertEquals("正在思考", stream.activity!!.text)
+        val responses = ResponsesSseAccumulator()
+        responses.consume("""{"type":"response.output_text.delta","delta":" <im"}""")
+        assertEquals("正在思考", responses.activity?.text)
+        responses.consume("""{"type":"response.output_text.delta","delta":"port_progress>已核对节次</import_progress>"}""")
+        assertEquals("已核对节次", responses.activity?.text)
         stream.consume("""{"choices":[{"delta":{"content":"</import_progress>\n<import_progress>已核对节次</import_progress>"}}]}""")
         assertEquals(AiImportActivitySource.MODEL_PROGRESS, stream.activity!!.source)
         assertEquals("已核对节次", stream.activity!!.text)

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.onboarding
 
+import com.xiaomanjun.sleepdownschedule.R
 import android.os.Build
 import android.view.View
 import androidx.compose.animation.core.Animatable
@@ -74,10 +75,10 @@ import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.button.rememberCouiCapsuleMaterial
 import com.itos.coui.shape.CouiShape
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
-import com.xiaomanjun.sleepdownschedule.glass.couiIlluminatedCapsuleMaterial
-import com.xiaomanjun.sleepdownschedule.glass.retainGlassSources
+import com.xiaomanjun.sleepdownschedule.glow.couiIlluminatedCapsuleMaterial
+import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
 import kotlin.math.PI
 import kotlin.math.cos
@@ -94,34 +95,21 @@ internal fun OnboardingReadyStage(
     opening: Boolean,
     reducedMotion: Boolean,
     sharedBackdrop: LayerBackdrop?,
-    rehearsalPreview: Boolean = false,
-    onEntranceFinished: (() -> Unit)? = null,
     onReveal: ((Rect?) -> Unit)? = null,
     onContinue: (View?) -> Unit,
 ) {
+    val strings = LocalContext.current.resources
     var revealTriggered by remember { mutableStateOf(false) }
     if (revealTriggered) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val readyClock = remember(rehearsalPreview) {
-        Animatable(
-            when {
-                rehearsalPreview -> 500f
-                reducedMotion -> ReadyDurationMillis
-                else -> 0f
-            },
-        )
+    val readyClock = remember {
+        Animatable(if (reducedMotion) ReadyDurationMillis else 0f)
     }
     var driftPhase by remember { mutableFloatStateOf(0f) }
-    val reportEntranceFinished by rememberUpdatedState(onEntranceFinished)
-    val animateIdleDrift = onReveal == null && !rehearsalPreview
+    val animateIdleDrift = onReveal == null
 
-    LaunchedEffect(lifecycle, reducedMotion, opening, rehearsalPreview) {
+    LaunchedEffect(lifecycle, reducedMotion, opening) {
         if (opening) return@LaunchedEffect
-        if (rehearsalPreview) {
-            readyClock.snapTo(500f)
-            reportEntranceFinished?.invoke()
-            return@LaunchedEffect
-        }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (reducedMotion) {
                 readyClock.snapTo(ReadyDurationMillis)
@@ -131,7 +119,6 @@ internal fun OnboardingReadyStage(
                     readyClock.animateTo(ReadyDurationMillis, tween(remaining, easing = LinearEasing))
                 }
             }
-            reportEntranceFinished?.invoke()
         }
     }
 
@@ -149,7 +136,7 @@ internal fun OnboardingReadyStage(
         }
     }
 
-    val readyLabel = "一切准备就绪"
+    val readyLabel = strings.getString(R.string.guide_ready)
     val visibleChars by remember(readyClock, reducedMotion) {
         derivedStateOf {
             val progress = if (reducedMotion) 1f else smoothSegment(readyClock.value, 180f, 820f)
@@ -201,7 +188,7 @@ internal fun OnboardingReadyStage(
                         .clip(CouiShape(17.dp, 2f)),
                 )
                 BasicText(
-                    text = "SleepDown课程表",
+                    text = strings.getString(R.string.app_product_name),
                     maxLines = 1,
                     softWrap = false,
                     style = TextStyle(
@@ -239,7 +226,7 @@ internal fun OnboardingReadyStage(
             Spacer(Modifier.height(26.dp))
 
             val lightMaterial = if (sharedBackdrop != null && Build.VERSION.SDK_INT >= 31) {
-                retainGlassSources(sharedBackdrop)
+                retainBackdropSources(sharedBackdrop)
                 couiIlluminatedCapsuleMaterial(sharedBackdrop, CouiButtonDefaults.shape)
             } else Modifier
             val interactionSource = remember { MutableInteractionSource() }
@@ -295,7 +282,7 @@ internal fun OnboardingReadyStage(
                                 }
                             },
                         )
-                        .semantics { contentDescription = "进入课表" },
+                        .semantics { contentDescription = strings.getString(R.string.guide_enter) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

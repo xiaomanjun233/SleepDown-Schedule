@@ -7,6 +7,7 @@ import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.icsTextForAi
 
 class IcsScheduleCodecTest {
     @Test fun sundayFirstCalendarRoundTripRetainsSundayWeeksAndActualDates() {

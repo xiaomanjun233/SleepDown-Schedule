@@ -79,7 +79,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -105,16 +104,16 @@ import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.button.rememberCouiCapsuleMaterial
 import com.itos.coui.dialog.CouiLoadingIndicator
 import com.itos.coui.shape.CouiShape
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderText
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.couiIlluminatedCapsuleMaterial
+import com.xiaomanjun.sleepdownschedule.glow.couiIlluminatedCapsuleMaterial
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.xiaomanjun.sleepdownschedule.glass.retainGlassSources
+import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionButton
 import java.text.BreakIterator
 import kotlin.math.roundToInt
@@ -138,10 +137,10 @@ private val WelcomeClockSaver = Saver<Animatable<Float, AnimationVector1D>, Floa
     restore = { Animatable(it) },
 )
 
-internal enum class OnboardingOpeningMessage(val text: String) {
-    Greeting("你好"),
-    Preparing("正在优化应用"),
-    StillPreparing("还需要一点点时间"),
+internal enum class OnboardingOpeningMessage(@androidx.annotation.StringRes val text: Int) {
+    Greeting(R.string.guide_hello),
+    Preparing(R.string.guide_optimizing),
+    StillPreparing(R.string.guide_still_preparing),
 }
 
 @Composable
@@ -156,6 +155,7 @@ internal fun OnboardingOpeningStage(
     onBackgroundRipple: (Offset) -> Unit = {},
     onAdvanceToSteps: () -> Unit,
 ) {
+    val strings = LocalContext.current.resources
     val showContent by remember(elapsedMillis) {
         derivedStateOf { elapsedMillis() >= OnboardingEntranceStartMillis }
     }
@@ -206,7 +206,7 @@ internal fun OnboardingOpeningStage(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     BasicText(
-                        text = "欢迎使用",
+                        text = strings.getString(R.string.onboarding_welcome_headline),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.graphicsLayer {
@@ -276,7 +276,7 @@ internal fun OnboardingOpeningStage(
                         )
                     }
                     BasicText(
-                        text = "SleepDown课程表",
+                        text = strings.getString(R.string.app_product_name),
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.graphicsLayer {
@@ -328,7 +328,7 @@ internal fun OnboardingOpeningStage(
                     contentAlignment = Alignment.Center,
                 ) {
                     val lightMaterial = if (sharedBackdrop != null && Build.VERSION.SDK_INT >= 31) {
-                        retainGlassSources(sharedBackdrop)
+                        retainBackdropSources(sharedBackdrop)
                         couiIlluminatedCapsuleMaterial(sharedBackdrop, CouiButtonDefaults.shape)
                     } else Modifier
                     WelcomeNextArrowButton(
@@ -436,7 +436,7 @@ internal fun ClassicVersionWelcomeStage(
             if (showContinue) {
                 val continueReveal = smoothSegment(elapsedMillis(), WelcomeContinueMillis, WelcomeContinueMillis + 360f)
                 val lightMaterial = if (Build.VERSION.SDK_INT >= 31) {
-                    retainGlassSources(lightBackdrop)
+                    retainBackdropSources(lightBackdrop)
                     couiIlluminatedCapsuleMaterial(lightBackdrop, CouiButtonDefaults.shape)
                 } else Modifier
                 val interactionSource = remember { MutableInteractionSource() }
@@ -494,7 +494,7 @@ private fun OnboardingOpeningStatusText(
     val text: @Composable (OnboardingOpeningMessage) -> Unit = { frame ->
         val isGreeting = frame == OnboardingOpeningMessage.Greeting
         BasicText(
-            text = frame.text,
+            text = stringResource(frame.text),
             modifier = if (isGreeting) Modifier.semantics { heading() } else Modifier,
             style = TextStyle(
                 color = OnboardingTokens.PrimaryText,
@@ -585,14 +585,14 @@ private fun WelcomeNextArrowButton(
                 role = Role.Button,
                 enabled = enabled,
                 onClick = onClick,
-            )
-            .semantics { contentDescription = "继续" },
+            ),
         contentAlignment = Alignment.Center,
     ) {
+        val tint = lerpColor(Color(0xFF777980), OnboardingTokens.PrimaryText, illumination.value)
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-            contentDescription = null,
-            tint = lerpColor(Color(0xFF777980), OnboardingTokens.PrimaryText, illumination.value),
+            Icons.AutoMirrored.Rounded.ArrowForward,
+            contentDescription = stringResource(R.string.onboarding_start),
+            tint = tint,
             modifier = Modifier.size(28.dp),
         )
     }

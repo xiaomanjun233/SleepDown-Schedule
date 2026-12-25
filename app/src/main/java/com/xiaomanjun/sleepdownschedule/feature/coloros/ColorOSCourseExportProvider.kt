@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.coloros
 
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -8,7 +9,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.CourseScheduleApp
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapper
 import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 import kotlinx.coroutines.Dispatchers
@@ -95,8 +95,8 @@ class ColorOSCourseExportProvider : ContentProvider() {
         addRow(arrayOf<Any>(code, data))
     }
 
-    private fun app(): CourseScheduleApp =
-        requireNotNull(context?.applicationContext as? CourseScheduleApp) { "SleepDown application is unavailable" }
+    private fun app(): ScheduleDataOwner =
+        requireNotNull(context?.applicationContext as? ScheduleDataOwner) { "SleepDown application is unavailable" }
 
     override fun getType(uri: Uri): String = "application/json"
 

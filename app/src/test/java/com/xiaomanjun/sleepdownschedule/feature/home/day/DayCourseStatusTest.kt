@@ -28,7 +28,7 @@ class DayCourseStatusTest {
         val state = AppState(config = config, periods = base, timetableCatalog = catalog,
             courses = listOf(projectCourseArrangement(source, config, base, catalog, date)))
         for ((day, expected) in listOf(date to "08:20", date.plusWeeks(1) to "09:00")) {
-            val card = dayDisplayCourses(state, day).single()
+            val card = scheduleDisplayDay(state, day).courses.single()
             val week = weekCourseBuckets(state.courses, if (day == date) 1 else 2, config, day, catalog, base)
                 .byWeekday.getValue(4).single()
             assertEquals(expected, courseStartTime(card, base).toString())

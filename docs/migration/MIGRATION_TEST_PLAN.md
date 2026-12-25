@@ -1,6 +1,6 @@
 # SleepDown 1.1.5 迁移测试计划
 
-状态：Phase B 计划冻结；Phase C codec/assets 已有专项实现与测试，Phase D 已完成 DAO/导出映射/ImportPlan、导出编排、Preview、Room Replace、资源新 URI 和 marker/resume，Phase E 已接入 SAF/UI 入口；剩余真实 Android/发布边界按 Phase D～H 分层推进。
+本页保留 1.1.5 迁移桥的历史验收范围，表中的状态只对应当时版本。验证当前版本请同时核对[应用身份](1_2_0_PACKAGE_MIGRATION.md)、[备份格式](BACKUP_FORMAT_V1.md)和[恢复中断处理](../reports/2026-12-15-stability.md)。
 原则：测试迁移语义、真实文件边界和失败路径，不把 mock happy path 当作完成证明。
 
 ## 1. 交付门槛和状态定义

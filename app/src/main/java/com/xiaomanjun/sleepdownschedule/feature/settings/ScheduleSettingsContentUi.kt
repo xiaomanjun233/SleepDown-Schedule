@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,33 +22,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassPreferenceSection
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsActionButton
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDatePickerRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsInfoRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsLiveUpdateChipTextRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsMinutePickerRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNavigationRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTextFieldRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsTimePickerRow
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
-import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationChoiceRow
-import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationDetails
-import com.xiaomanjun.sleepdownschedule.feature.experimental.ExperimentalNotificationPreview
-import com.xiaomanjun.sleepdownschedule.feature.experimental.rememberExperimentalNotificationUiState
+import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionButton
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDatePickerRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsLiveUpdateChipTextRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsMinutePickerRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTextFieldRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.ExperimentalNotificationChoiceRow
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.ExperimentalNotificationDetails
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.ExperimentalNotificationPreview
+import com.xiaomanjun.sleepdownschedule.feature.settings.experimental.rememberExperimentalNotificationUiState
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferences
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
@@ -56,7 +57,6 @@ import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import java.time.LocalTime
-import kotlinx.coroutines.flow.map
 
 @Composable
 internal fun ScheduleNotificationSettingsContent(
@@ -100,10 +100,10 @@ internal fun ScheduleNotificationSettingsContent(
                 CourseQuietSettingsGroup(backdrop, state.config)
             }
             item(key = "notification-options") {
-                GlassPreferenceSection("课前提醒") {
+                GlassPreferenceSection(stringResource(R.string.notif_section_pre_class)) {
                     SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                         SettingsToggleRow(
-                            title = "课程提醒",
+                            title = stringResource(R.string.notif_course_reminder),
                             subtitle = "",
                             checked = notificationsEnabled,
                             backdrop = backdrop,
@@ -111,7 +111,7 @@ internal fun ScheduleNotificationSettingsContent(
                         )
                         SettingsDivider()
                         SettingsMinutePickerRow(
-                            title = "提前提醒时间",
+                            title = stringResource(R.string.notif_lead_time),
                             value = leadMinutes.toIntOrNull() ?: state.config.notificationLeadMinutes,
                             onValueChange = { onLeadMinutesChange(it.toString()) },
                             backdrop = backdrop,
@@ -139,6 +139,42 @@ internal fun ScheduleNotificationSettingsContent(
                     }
                 }
             }
+            item(key = "notification-exam-todo") {
+                GlassPreferenceSection(stringResource(R.string.notif_section_exam_todo)) {
+                    SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
+                        SettingsToggleRow(
+                            title = stringResource(R.string.notif_exam_reminder),
+                            subtitle = stringResource(R.string.notif_exam_reminder_summary),
+                            checked = livePreferences.examReminderEnabled,
+                            backdrop = backdrop,
+                            onCheckedChange = { enabled ->
+                                updateLivePreferences {
+                                    LiveUpdatePreferences.setExamReminderEnabled(appContext, enabled)
+                                }
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsMinutePickerRow(
+                            title = stringResource(R.string.notif_exam_lead_time),
+                            value = livePreferences.examLeadMinutes,
+                            onValueChange = { minutes ->
+                                updateLivePreferences {
+                                    LiveUpdatePreferences.setExamLeadMinutes(appContext, minutes)
+                                }
+                            },
+                            backdrop = backdrop,
+                            config = state.config,
+                            enabled = livePreferences.examReminderEnabled,
+                            range = 0..180
+                        )
+                        SettingsDivider()
+                        SettingsInfoRow(
+                            title = stringResource(R.string.notif_todo_reminder_title),
+                            body = stringResource(R.string.notif_todo_reminder_hint),
+                        )
+                    }
+                }
+            }
             if (experimentalNotifications.hasDetails) {
                 item(key = "notification-experimental") {
                     ExperimentalNotificationDetails(
@@ -149,26 +185,36 @@ internal fun ScheduleNotificationSettingsContent(
                 }
             }
             if (experimentalNotifications.allowsLiveUpdateOptions(notificationMode)) {
+                val anyLiveToggleEnabled = notificationsEnabled || livePreferences.examReminderEnabled
                 item(key = "notification-live-course") {
                     GlassPreferenceSection(
-                        if (experimentalNotifications.superIslandEnabled) "课程超级岛" else "课程实时活动"
+                        stringResource(
+                            if (experimentalNotifications.superIslandEnabled) R.string.notif_section_course_island
+                            else R.string.notif_section_course_live
+                        )
                     ) {
                         SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                             SettingsToggleRow(
-                                title = if (experimentalNotifications.superIslandEnabled) "提醒按钮" else "实时活动按钮",
-                                subtitle = "在通知中显示「取消提醒」和「开启勿扰」",
+                                title = stringResource(
+                                    if (experimentalNotifications.superIslandEnabled) R.string.notif_island_actions
+                                    else R.string.notif_live_actions
+                                ),
+                                subtitle = stringResource(R.string.notif_live_actions_summary),
                                 checked = liveUpdateActionsEnabled,
                                 backdrop = backdrop,
-                                enabled = notificationsEnabled,
+                                enabled = anyLiveToggleEnabled,
                                 onCheckedChange = onLiveUpdateActionsEnabledChange
                             )
                             SettingsDivider()
                             SettingsToggleRow(
-                                title = if (experimentalNotifications.superIslandEnabled) "上课中超级岛" else "上课中实时活动",
-                                subtitle = "上课时显示当前课程与距下课倒计时",
+                                title = stringResource(
+                                    if (experimentalNotifications.superIslandEnabled) R.string.notif_in_class_island
+                                    else R.string.notif_in_class_live
+                                ),
+                                subtitle = stringResource(R.string.notif_in_class_summary),
                                 checked = livePreferences.duringClassEnabled,
                                 backdrop = backdrop,
-                                enabled = notificationsEnabled,
+                                enabled = anyLiveToggleEnabled,
                                 onCheckedChange = { enabled ->
                                     updateLivePreferences {
                                         LiveUpdatePreferences.setDuringClassEnabled(appContext, enabled)
@@ -177,8 +223,8 @@ internal fun ScheduleNotificationSettingsContent(
                             )
                             SettingsDivider()
                             SettingsToggleRow(
-                                title = "课间提醒",
-                                subtitle = "课间显示距下节课开始的倒计时",
+                                title = stringResource(R.string.notif_break_reminder),
+                                subtitle = stringResource(R.string.notif_break_summary),
                                 checked = livePreferences.breakStatusEnabled,
                                 backdrop = backdrop,
                                 enabled = notificationsEnabled && livePreferences.duringClassEnabled,
@@ -192,11 +238,11 @@ internal fun ScheduleNotificationSettingsContent(
                     }
                 }
                 item(key = "notification-tomorrow") {
-                    GlassPreferenceSection("明日课程") {
+                    GlassPreferenceSection(stringResource(R.string.notif_section_tomorrow)) {
                         SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                             SettingsToggleRow(
-                                title = "睡前提醒",
-                                subtitle = "明天有课时，在指定时间发送次日课程提醒",
+                                title = stringResource(R.string.notif_bedtime_reminder),
+                                subtitle = stringResource(R.string.notif_bedtime_summary),
                                 checked = livePreferences.tomorrowReminderEnabled,
                                 backdrop = backdrop,
                                 enabled = notificationsEnabled,
@@ -208,7 +254,7 @@ internal fun ScheduleNotificationSettingsContent(
                             )
                             SettingsDivider()
                             SettingsTimePickerRow(
-                                title = "提醒时间",
+                                title = stringResource(R.string.notif_reminder_time),
                                 value = livePreferences.tomorrowReminderTime.toString(),
                                 onValueChange = { value ->
                                     val time = runCatching { LocalTime.parse(value) }.getOrNull()
@@ -228,14 +274,14 @@ internal fun ScheduleNotificationSettingsContent(
             item(key = "notification-live-settings") {
                 SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
                     SettingsInfoRow(
-                        title = "系统权限",
-                        body = "请允许通知权限和后台运行，以免错过上课提醒"
+                        title = stringResource(R.string.notif_system_permissions),
+                        body = stringResource(R.string.notif_system_permissions_body)
                     )
                     SettingsDivider()
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SettingsActionButton(
-                            "系统通知设置",
+                            stringResource(R.string.notif_system_settings_btn),
                             backdrop,
                             onClick = {
                                 val intent = if (experimentalNotifications.superIslandEnabled) {
@@ -250,7 +296,7 @@ internal fun ScheduleNotificationSettingsContent(
                             monochrome = true
                         )
                         SettingsActionButton(
-                            "后台运行",
+                            stringResource(R.string.notif_background_btn),
                             backdrop,
                             onClick = {
                                 // 系统后台入口各不相同，统一打开本应用的权限管理页
@@ -272,7 +318,6 @@ internal fun ScheduleNotificationSettingsContent(
                 state = experimentalNotifications,
                 config = state.config,
                 backdrop = previewBackdrop,
-                dialogBackdrop = backdrop,
                 notificationsEnabled = notificationsEnabled,
                 leadMinutes = leadMinutes,
                 notificationMode = notificationMode,
@@ -312,36 +357,41 @@ internal fun ScheduleSettingsContent(
         contentBottomPadding = detailContentBottomPadding(),
     ) {
         item {
-            GlassPreferenceSection("学期与显示") {
+            GlassPreferenceSection(stringResource(R.string.schedule_section_term_display)) {
                 SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
-                    SettingsTextFieldRow("总周数", totalWeeks, { onTotalWeeksChange(it.filter(Char::isDigit)) }, KeyboardType.Number)
+                    com.xiaomanjun.sleepdownschedule.ui.settings.SettingsWeekCountPickerRow(
+                        title = stringResource(R.string.schedule_total_weeks),
+                        value = totalWeeks.toIntOrNull()?.coerceIn(1, 60) ?: draftConfig.totalWeeks.coerceIn(1, 60),
+                        onValueChange = { onTotalWeeksChange(it.toString()) },
+                        config = config
+                    )
                     SettingsDivider()
-                    SettingsTextFieldRow("当前周次", currentWeek, {}, KeyboardType.Number, enabled = false)
+                    SettingsTextFieldRow(stringResource(R.string.schedule_current_week), currentWeek, {}, KeyboardType.Number, enabled = false)
                     SettingsDivider()
-                    SettingsToggleRow("周日为每周第一天", "", draftConfig.weekStartsOnSunday, backdrop,
+                    SettingsToggleRow(stringResource(R.string.schedule_week_starts_sunday), "", draftConfig.weekStartsOnSunday, backdrop,
                         onCheckedChange = onWeekStartsOnSundayChange)
                     SettingsDivider()
-                    SettingsToggleRow("隐藏空周末", "", draftConfig.hideEmptyWeekends, backdrop,
+                    SettingsToggleRow(stringResource(R.string.schedule_hide_empty_weekends), "", draftConfig.hideEmptyWeekends, backdrop,
                         onCheckedChange = onHideEmptyWeekendsChange)
                     SettingsDivider()
-                    SettingsToggleRow("显示非本周课程", "在周视图同时显示非本周课程，重叠时优先展示本周课程",
+                    SettingsToggleRow(stringResource(R.string.schedule_show_non_current_weeks), stringResource(R.string.schedule_show_non_current_weeks_summary),
                         draftConfig.showNonCurrentWeekCourses, backdrop, onCheckedChange = onShowNonCurrentWeekCoursesChange)
                     SettingsDivider()
-                    SettingsDatePickerRow("学期开始日期", draftConfig.termStartDate.orEmpty(), onTermStartDateChange, backdrop, config)
+                    SettingsDatePickerRow(stringResource(R.string.schedule_term_start_date), draftConfig.termStartDate.orEmpty(), onTermStartDateChange, backdrop, config)
                     SettingsDivider()
-                    SettingsNavigationRow("开启新学期", "沿用当前课表设置，创建空课表", onClick = onStartNewTerm)
+                    SettingsNavigationRow(stringResource(R.string.schedule_start_new_term), stringResource(R.string.schedule_start_new_term_summary), onClick = onStartNewTerm)
                 }
             }
         }
         item {
-            GlassPreferenceSection("课程与作息") {
+            GlassPreferenceSection(stringResource(R.string.schedule_section_courses_routines)) {
                 SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                     TimeSlotCoursesSettingsRow(config, onOpenSpecialCourses)
                     SettingsDivider()
                     ScheduleAdjustmentsSettingsRow(draftConfig, scheduleAdjustmentsJson,
                         onScheduleAdjustmentsChange, onOpenScheduleAdjustments)
                     SettingsDivider()
-                    SettingsNavigationRow("作息管理", "编辑课表作息和上课时间", onClick = onOpenPeriodSchemes)
+                    SettingsNavigationRow(stringResource(R.string.schedule_period_schemes), stringResource(R.string.schedule_period_schemes_summary), onClick = onOpenPeriodSchemes)
                 }
             }
         }

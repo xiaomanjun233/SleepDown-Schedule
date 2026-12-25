@@ -32,4 +32,27 @@ class MaterialPolicyTest {
         assertTrue(policy.opacity(12f, 24f) < policy.opacity(18f, 24f))
         assertTrue(policy.opacity(Float.NaN, 24f).isFinite())
     }
+    @Test fun meowDesignThreeTierPolicyRulesHold() {
+        val liquid = EffectiveMaterialPolicy(AppMaterialLevel.QUALITY)
+        assertTrue(liquid.glassRefractionEnabled)
+        assertFalse(liquid.usesFrostedBackdrop)
+        assertFalse(liquid.solidSurfacesOnly)
+        assertTrue(liquid.glassRimEnabled)
+        assertEquals(2.5f, liquid.resolveFrostedBlurDp(2.5f), 0.001f)
+
+        val frosted = EffectiveMaterialPolicy(AppMaterialLevel.PERFORMANCE)
+        assertFalse(frosted.glassRefractionEnabled)
+        assertTrue(frosted.usesFrostedBackdrop)
+        assertFalse(frosted.solidSurfacesOnly)
+        assertTrue(frosted.glassRimEnabled)
+        assertEquals(10f, frosted.resolveFrostedBlurDp(2.5f), 0.001f)
+        assertEquals(16f, frosted.resolveFrostedBlurDp(16f), 0.001f)
+        assertEquals(0f, frosted.resolveFrostedBlurDp(0f), 0.001f)
+
+        val solid = EffectiveMaterialPolicy(AppMaterialLevel.SUPER_PERFORMANCE)
+        assertFalse(solid.glassRefractionEnabled)
+        assertFalse(solid.usesFrostedBackdrop)
+        assertTrue(solid.solidSurfacesOnly)
+        assertFalse(solid.glassRimEnabled)
+    }
 }

@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -40,17 +41,16 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsToolbarButton
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarButton
 import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
 import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.update.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.GlowOverflowMenuButton
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -59,7 +59,7 @@ import kotlinx.coroutines.flow.map
 /** 独立全屏软件更新页，沿用既有检查、下载、安装及底部权限窗口。 */
 @Composable
 internal fun SoftwareUpdateSettingsScreen(
-    state: AppState, backdrop: Backdrop?, showVersionNotes: Boolean, onOpenVersionNotes: () -> Unit,
+    state: AppState, showVersionNotes: Boolean, onOpenVersionNotes: () -> Unit,
 ) {
     val context = LocalContext.current
     val updates = rememberAppUpdateSession()
@@ -114,7 +114,7 @@ internal fun SoftwareUpdateSettingsScreen(
         downloaded = release != null && updates.downloadedReleaseTag == release.tagName,
     )
     if (updates.dialog == AppUpdateDialog.InstallPermissionRequired) {
-        AppUpdateDialogHost(updates, backdrop, state.config,
+        AppUpdateDialogHost(updates, state.config,
             onRetry = { updates.checkForUpdate() }, onOpenRelease = { open(it.releaseUrl) },
             onOpenBackup = { open(SleepDownReleasesUrl); updates.dismiss() })
     }
@@ -128,21 +128,23 @@ internal fun SoftwareUpdateMenu(
     val compact = LocalConfiguration.current.screenWidthDp < 600
     val dark = compact || CouiTheme.isDark
     val openPage by rememberUpdatedState(onOpenPage)
-    val actions = remember {
+    val resources = LocalContext.current.resources
+    val actions = remember(resources) {
         buildList {
             if (AppDistribution.supportsSelfUpdate) {
-                add(AddMenuAction(label = "自动更新设置") { openPage(SettingsPage.AutoUpdate) })
+                add(AddMenuAction(label = resources.getString(R.string.update_menu_auto_settings)) { openPage(SettingsPage.AutoUpdate) })
             }
-            add(AddMenuAction(label = "历史日志") { openPage(SettingsPage.Changelog) })
+            add(AddMenuAction(label = resources.getString(R.string.update_menu_history)) { openPage(SettingsPage.Changelog) })
         }
     }
     val panelColor = if (compact) SoftwareUpdateToolbarColors.surface.compositeOver(SoftwareUpdateBackground)
         else Color.Unspecified
+    val moreLabel = stringResource(R.string.update_menu_more_options)
     GlowOverflowMenuButton(dark, interactive = true, actions, Modifier, containerColor = panelColor,
         menuWidth = 164.dp) { open ->
         if (compact) {
-            SoftwareUpdateToolbarButton(CouiIcons.More, "更多选项", open)
-        } else WideSoftwareUpdateToolbarButton(CouiIcons.More, "更多选项", backdrop, onClick = open)
+            SoftwareUpdateToolbarButton(CouiIcons.More, moreLabel, open)
+        } else WideSoftwareUpdateToolbarButton(CouiIcons.More, moreLabel, backdrop, onClick = open)
     }
 }
 
@@ -193,9 +195,9 @@ internal fun SoftwareUpdatePageContent(
     val compact = screenWidth < 600
     val statusAction: Pair<String, () -> Unit>? = when {
         release != null -> null
-        dialog == null -> "检查更新" to onRetry
-        dialog is AppUpdateDialog.UpToDate && compact -> "重新检查" to onRetry
-        dialog is AppUpdateDialog.Error -> "重试" to onRetry
+        dialog == null -> stringResource(R.string.about_check_update) to onRetry
+        dialog is AppUpdateDialog.UpToDate && compact -> stringResource(R.string.update_recheck) to onRetry
+        dialog is AppUpdateDialog.Error -> stringResource(R.string.update_retry) to onRetry
         else -> null
     }
     val hasBackup = release == null && dialog is AppUpdateDialog.Error
@@ -211,8 +213,8 @@ internal fun SoftwareUpdatePageContent(
                 primary = statusAction,
                 secondary = when {
                     release != null || dialog is AppUpdateDialog.UpToDate || dialog == null ->
-                        "查看更新说明" to onOpenVersionNotes
-                    hasBackup -> "备用下载" to onOpenBackup
+                        stringResource(R.string.update_view_notes) to onOpenVersionNotes
+                    hasBackup -> stringResource(R.string.update_backup_download) to onOpenBackup
                     else -> null
                 },
                 showVersionNotes = showVersionNotes,
@@ -244,7 +246,7 @@ internal fun SoftwareUpdatePageContent(
                     if (!showingNotes && statusAction != null) {
                         SoftwareUpdateAction(statusAction.first, statusAction.second,
                             Modifier.padding(horizontal = 24.dp).widthIn(max = actionWidth).fillMaxWidth())
-                        if (hasBackup) SoftwareUpdateTextButton("备用下载", onOpenBackup)
+                        if (hasBackup) SoftwareUpdateTextButton(stringResource(R.string.update_backup_download), onOpenBackup)
                     }
                 }
             }
@@ -252,11 +254,12 @@ internal fun SoftwareUpdatePageContent(
         if (release != null) {
             val downloading = dialog is AppUpdateDialog.Downloading
             val label = when {
-                downloading -> downloadPercent?.let { "正在下载 · $it%" } ?: "正在下载"
-                release.apkUrl == null -> "查看发布页"
-                downloaded -> "安装更新"
-                downloadError != null -> "重试下载"
-                else -> "下载并安装"
+                downloading -> downloadPercent?.let { stringResource(R.string.update_downloading_percent, it) }
+                    ?: stringResource(R.string.update_downloading)
+                release.apkUrl == null -> stringResource(R.string.update_view_release_page)
+                downloaded -> stringResource(R.string.update_install)
+                downloadError != null -> stringResource(R.string.update_retry_download)
+                else -> stringResource(R.string.update_download_and_install)
             }
             val action: (() -> Unit)? = when {
                 downloading -> null
@@ -285,7 +288,7 @@ private fun SoftwareUpdateHero(version: String, updateAvailable: Boolean) {
     ) {
         VersionCardArtwork(Modifier.matchParentSize())
         if (updateAvailable) {
-            Text("发现新版本", Modifier.align(Alignment.TopCenter).padding(top = 32.dp, start = 16.dp, end = 16.dp),
+            Text(stringResource(R.string.update_available), Modifier.align(Alignment.TopCenter).padding(top = 32.dp, start = 16.dp, end = 16.dp),
                 color = foreground, textAlign = TextAlign.Center,
                 style = rememberCouiTextStyle(CouiTextKind.ItemTitle).copy(fontSize = with(density) { 18.dp.toSp() }))
         }
@@ -320,16 +323,16 @@ private fun SoftwareUpdateDetails(
                 Text(release.name, color = foreground, style = titleStyle)
                 Text(version, color = secondary, style = summaryStyle)
                 if (dialog is AppUpdateDialog.Error) Text(dialog.message, color = secondary, style = summaryStyle)
-                SoftwareUpdateTextButton("查看更新说明", onOpenVersionNotes)
+                SoftwareUpdateTextButton(stringResource(R.string.update_view_notes), onOpenVersionNotes)
             }
         }
         else -> {
             val (title, message) = when (dialog) {
-                is AppUpdateDialog.UpToDate -> "已是最新版本" to version
-                is AppUpdateDialog.NoApk -> "本次发布未附带安装包" to dialog.release.name
-                is AppUpdateDialog.Error -> "检查更新失败" to dialog.message
-                AppUpdateDialog.InstallPermissionRequired -> "安装包已下载" to "允许安装此来源的应用后继续。"
-                else -> "软件版本" to version
+                is AppUpdateDialog.UpToDate -> stringResource(R.string.update_up_to_date) to version
+                is AppUpdateDialog.NoApk -> stringResource(R.string.update_no_apk) to dialog.release.name
+                is AppUpdateDialog.Error -> stringResource(R.string.update_check_failed) to dialog.message
+                AppUpdateDialog.InstallPermissionRequired -> stringResource(R.string.update_downloaded) to stringResource(R.string.update_allow_install)
+                else -> stringResource(R.string.update_version) to version
             }
             Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, color = foreground, style = titleStyle)
@@ -343,10 +346,10 @@ private fun SoftwareUpdateDetails(
                         onClick = onRetry, dark = dark, height = 40.dp, colors = buttonColors,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), pressFeedback = true,
                     ) {
-                        Text("重新检查", color = buttonColors.content,
+                        Text(stringResource(R.string.update_recheck), color = buttonColors.content,
                             style = rememberCouiProgressTextStyle())
                     }
-                    SoftwareUpdateTextButton("查看更新说明", onOpenVersionNotes, raised = true)
+                    SoftwareUpdateTextButton(stringResource(R.string.update_view_notes), onOpenVersionNotes, raised = true)
                 }
             }
         }
@@ -374,7 +377,7 @@ internal fun SoftwareUpdateChecking(foreground: Color, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("正在检查更新…", Modifier.weight(1f), color = foreground,
+        Text(stringResource(R.string.about_checking_update), Modifier.weight(1f), color = foreground,
             style = rememberCouiTextStyle(CouiTextKind.ItemTitle))
         CircularProgressIndicator(Modifier.size(19.5.dp), color = foreground, strokeWidth = 2.dp)
     }

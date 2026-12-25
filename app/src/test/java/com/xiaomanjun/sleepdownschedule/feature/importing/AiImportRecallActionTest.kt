@@ -7,7 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.AiEduImportProgressPage
@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port", shadows = [LayoutShadowWebView::class])
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w411dp-h891dp-port", shadows = [LayoutShadowWebView::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AiImportRecallActionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -108,7 +108,7 @@ class AiImportRecallActionTest {
 
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
+                SleepDownSettingsTheme(config) {
                     AiEduImportProgressPage(config = config, onClose = {}, showHistoryAction = false)
                 }
             }

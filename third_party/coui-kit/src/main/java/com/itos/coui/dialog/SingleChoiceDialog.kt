@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -27,6 +28,7 @@ import com.itos.coui.layout.Item
 import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.radiobutton.CouiRadioButtonDefaults
 import com.itos.coui.radiobutton.RadioButton
+import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
@@ -159,6 +161,7 @@ private fun <T : Any> SingleChoiceList(
                 val interaction = remember { MutableInteractionSource() }
                 Item(
                     modifier = Modifier.heightIn(min = SingleChoiceListDefaults.rowHeight)
+                        .clip(CouiCapsuleShape)
                         .couiButtonFeedback(dark, interaction, enabled, list = true)
                         .selectable(selected, interaction, null, enabled, Role.RadioButton) {
                             // Compose 的语义动作也能直接调用 onClick。

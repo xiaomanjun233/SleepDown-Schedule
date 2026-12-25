@@ -11,17 +11,15 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -33,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,6 +58,15 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionSourceView
 import com.xiaomanjun.sleepdownschedule.transition.captureTransitionPress
 import com.xiaomanjun.sleepdownschedule.core.ui.material.rememberGlowDockAccent
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockCapsuleTrim
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockPlusTrim
+
+private class DockSourceCrop {
+    var width = 0
+    fun left(direction: LayoutDirection, initialWidth: Int, buttonWidth: Int): Float =
+        if (direction == LayoutDirection.Rtl) 0f
+        else ((width.takeIf { it > 0 } ?: initialWidth) - buttonWidth).coerceAtLeast(0).toFloat()
+}
 
 /**
  * 独立的 COUI 导航胶囊 + FAB。两个主体共享采样、材质、阴影和融球链路；
@@ -78,7 +86,7 @@ internal fun CouiHomeDock(
     backdrop: CouiBackdrop,
     onSelect: (Int) -> Unit,
     onOpenMenu: (DockImportSource) -> Unit,
-    onPlusPositioned: (Rect) -> Unit = {},
+    onPlusPositioned: (HomeDockPlusAnchor) -> Unit = {},
     onAttachmentSettled: ((Boolean) -> Unit)? = null,
 ): Boolean {
     if (Build.VERSION.SDK_INT < 34) {
@@ -102,7 +110,7 @@ internal fun CouiHomeDock(
     val effectiveDark = style?.dark ?: dockDark
     val density = LocalDensity.current
     val contour = LocalCouiContourGlowEnabled.current
-    val accent = LocalHomeDockAccent.current ?: rememberGlowDockAccent(config, dark, effectiveDark)
+    val accent = LocalHomeDockAccent.current ?: rememberGlowDockAccent(config, effectiveDark)
     val foreground = (style?.foreground ?: dockForeground)?.let(::Color)
         ?: if (effectiveDark) Color.White else Color.Black
     val selectedColor = Color(accent)
@@ -125,34 +133,31 @@ internal fun CouiHomeDock(
         )
     }
     val plusIcon = requireNotNull(homeActionIcon(R.drawable.ic_add_course))
-    val plusStyle = remember(effectiveDark, selectedColor, density, contour, plusIcon) {
+    val plusLabel = stringResource(R.string.home_import)
+    val plusStyle = remember(effectiveDark, selectedColor, density, contour, plusIcon, plusLabel) {
         CouiDockPlusStyle.reference(
             accent = selectedColor,
             dark = effectiveDark,
             density = density.density,
             contourGlowEnabled = contour,
             icon = plusIcon,
-            iconDescription = "导入课表",
+            iconDescription = plusLabel,
             // OpaqueSmall1 preset light end is 0.6; native 2× is 1.2.
             lightFollowLightIntensity = 1.2f,
             // Colored FAB keeps its own dark preset (0.5); don't force the 2× dark range.
             darkFollowLightIntensity = 0.5f,
+            spotLightColor = if (effectiveDark) selectedColor else Color.White,
         ).let { base -> base.copy(material = com.itos.coui.floatingactionbutton.CouiFabDefaults.translucentMaterial(
             selectedColor, effectiveDark, base.material.extension)) }
     }
-    val dayIcon = requireNotNull(homeActionIcon(R.drawable.ic_day_view))
-    val weekIcon = requireNotNull(homeActionIcon(R.drawable.ic_week_view, selected = false))
-    val selectedWeekIcon = requireNotNull(homeActionIcon(R.drawable.ic_week_view, selected = true))
-    val settingsIcon = requireNotNull(homeActionIcon(R.drawable.ic_settings, selected = false))
-    val selectedSettingsIcon = requireNotNull(homeActionIcon(R.drawable.ic_settings, selected = true))
-    val items = remember(dayIcon, weekIcon, selectedWeekIcon, settingsIcon, selectedSettingsIcon) {
-        listOf(
-            CouiDockItem("今日", dayIcon),
-            CouiDockItem("课程表", weekIcon, selectedIcon = selectedWeekIcon),
-            CouiDockItem("设置", settingsIcon, selectedIcon = selectedSettingsIcon),
-        )
+    val items = HomeDockTab.entries.map { tab ->
+        val label = stringResource(tab.labelRes)
+        val icon = requireNotNull(homeActionIcon(tab.icon, selected = false))
+        val selectedIcon = requireNotNull(homeActionIcon(tab.icon, selected = true))
+        remember(label, icon, selectedIcon) { CouiDockItem(label, icon, selectedIcon = selectedIcon) }
     }
-    val plusVisible = selectedIndex < 2
+    val selection = selectedIndex.coerceIn(items.indices)
+    val plusVisible = HomeDockTab.entries[selection].showsImport
     val plusEnabled = plusVisible && !buttonHidden
     val systemBottom = WindowInsets.navigationBarsIgnoringVisibility.getBottom(density)
     val bottomInset = with(density) { systemBottom.toDp() }
@@ -163,7 +168,18 @@ internal fun CouiHomeDock(
     val haptic = LocalHapticFeedback.current
     val liveLayer = rememberGraphicsLayer()
     val plusView = remember(activity, liveLayer) {
-        activity?.let { LiveTransitionSourceView(it, liveLayer, density, layoutDirection) }
+        activity?.let {
+            LiveTransitionSourceView(it, liveLayer, density, layoutDirection,
+                presentInComposeUntilSharedTransition = true)
+        }
+    }
+    // The source View is laid out in the resting right-hand slot. During the COUI
+    // attachment spring the actual plus surface moves into the capsule, so letting
+    // that fixed View clip the live layer creates a straight seam through the
+    // spotlight. Keep the complete Compose layer visible until the spring settles.
+    var attachmentSettled by remember { mutableStateOf(false) }
+    LaunchedEffect(plusVisible, plusEnabled) {
+        attachmentSettled = false
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -172,13 +188,11 @@ internal fun CouiHomeDock(
             CouiDockDefaults.menuWidth,
             (available - CouiDockDefaults.plusSlot).coerceAtLeast(120.dp),
         )
-        var dockBarWidthPx by remember { mutableIntStateOf(0) }
+        // Width belongs to layout. Feeding each spring sample back into composition also
+        // makes AndroidView.update overwrite the crop already measured for that frame.
+        val crop = remember(plusView) { DockSourceCrop() }
         val plusWidthPx = with(density) { CouiDockDefaults.plusSize.roundToPx() }
-        val expectedCropLeft = if (layoutDirection == LayoutDirection.Ltr) {
-            val totalWidth = if (dockBarWidthPx > 0) dockBarWidthPx
-                else with(density) { (dockWidth + CouiDockDefaults.plusSlot).roundToPx() }
-            (totalWidth - plusWidthPx).coerceAtLeast(0).toFloat()
-        } else 0f
+        val initialWidthPx = with(density) { (dockWidth + CouiDockDefaults.plusSlot).roundToPx() }
         Box(Modifier.align(Alignment.BottomCenter)
             .padding(bottom = bottomInset + 8.dp)
             .graphicsLayer { translationY = imeCompensation.toFloat() }) {
@@ -189,39 +203,46 @@ internal fun CouiHomeDock(
                     factory = { plusView },
                     modifier = Modifier.align(Alignment.CenterEnd).size(CouiDockDefaults.plusSize),
                     update = {
-                        it.updatePresentation(density, layoutDirection, render = plusVisible && !buttonHidden)
-                        it.updateCrop(expectedCropLeft)
+                        it.updatePresentation(
+                            density,
+                            layoutDirection,
+                            render = plusVisible && !buttonHidden && attachmentSettled,
+                        )
+                        it.updateCrop(crop.left(layoutDirection, initialWidthPx, plusWidthPx))
                     },
                 )
             }
             CouiDockBar(
-                modifier = Modifier
+                barModifier = Modifier
                     .onSizeChanged { barSize ->
-                        dockBarWidthPx = barSize.width
-                        val button = plusView?.takeIf { plusVisible }
-                        if (button != null) {
-                            val buttonWidth = button.width.takeIf { it > 0 } ?: plusWidthPx
-                            val left = if (layoutDirection == LayoutDirection.Ltr) {
-                                (barSize.width - buttonWidth).coerceAtLeast(0).toFloat()
-                            } else 0f
-                            button.updateCrop(left)
+                        crop.width = barSize.width
+                        if (plusVisible && plusView != null) {
+                            plusView.updateCrop(crop.left(layoutDirection, initialWidthPx,
+                                plusView.width.takeIf { it > 0 } ?: plusWidthPx))
                         }
                     }
                     .drawWithContent {
-                    val button = plusView?.takeIf { plusVisible && it.isAttachedToWindow && it.width > 0 }
-                    if (button == null && !buttonHidden) {
-                        drawContent()
-                    } else {
+                        val button = plusView?.takeIf {
+                            plusVisible && attachmentSettled && it.isAttachedToWindow && it.width > 0
+                        }
+                        if (button == null && !buttonHidden) {
+                            drawContent()
+                            return@drawWithContent
+                        }
                         val width = button?.width?.toFloat() ?: CouiDockDefaults.plusSize.toPx()
                         val left = if (layoutDirection == LayoutDirection.Ltr) size.width - width else 0f
                         if (button != null) {
-                            // Record the pair once. The original FAB View presents its part of
-                            // that same layer while Compose presents the remaining pixels.
+                            // Draw the complete animated surface in Compose until SharedViewKit
+                            // takes the source slot. The spring can move beyond that slot.
                             liveLayer.record {
                                 withRecordingDensity(density) { this@drawWithContent.drawContent() }
                             }
                             button.updateCrop(left)
-                            clipRect(left, 0f, left + width, size.height, ClipOp.Difference) {
+                            if (button.presentsHardwareFrame) {
+                                clipRect(left, 0f, left + width, size.height, ClipOp.Difference) {
+                                    drawLayer(liveLayer)
+                                }
+                            } else {
                                 drawLayer(liveLayer)
                             }
                         } else {
@@ -229,28 +250,36 @@ internal fun CouiHomeDock(
                                 this@drawWithContent.drawContent()
                             }
                         }
-                    }
-                },
+                    },
                 backdrop = backdrop,
                 renderer = renderer,
                 items = items,
-                selectedIndex = selectedIndex.coerceIn(0, 2),
+                selectedIndex = selection,
                 style = dockStyle,
                 plusStyle = plusStyle,
                 plusVisible = plusVisible,
                 plusEnabled = plusEnabled,
                 menuWidth = dockWidth,
                 showPlusSurface = { plusView?.showsOverflow != false },
+                showPlusOverlay = { plusView?.showsOverflow != false && plusView?.presentsHardwareFrame != true },
                 onSelection = { trace("SleepDown Dock.select") { onSelect(it) } },
-                onAttachmentSettled = onAttachmentSettled,
-                plusInputModifier = Modifier.onGloballyPositioned {
-                    if (plusVisible) onPlusPositioned(it.boundsInRoot())
-                }.then(if (plusEnabled) Modifier.captureTransitionPress(plusView, activity?.window) else Modifier),
+                onAttachmentSettled = { visible ->
+                    attachmentSettled = true
+                    onAttachmentSettled?.invoke(visible)
+                },
+                onPlusPositioned = { bounds, surface -> onPlusPositioned(HomeDockPlusAnchor(bounds, surface)) },
+                plusInputModifier = if (plusEnabled) Modifier.captureTransitionPress(plusView, activity?.window) else Modifier,
                 onPlusClick = { bounds ->
                     if (plusEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenMenu(DockImportSource(bounds, view = plusView))
                     }
+                },
+                menuTopOverlay = {
+                    FestiveDockCapsuleTrim(dockWidth = dockWidth, dark = effectiveDark)
+                },
+                plusTopOverlay = {
+                    FestiveDockPlusTrim(buttonSize = CouiDockDefaults.plusSize, dark = effectiveDark)
                 },
             )
         }

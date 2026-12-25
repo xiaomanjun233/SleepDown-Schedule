@@ -9,10 +9,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
@@ -42,8 +44,9 @@ import com.xiaomanjun.sleepdownschedule.app.ui.rememberInlineNoticeReady
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconStyle
 import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
-import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferences
+import com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact
 import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -61,41 +64,71 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-320dpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-320dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VersionWelcomeUiTest {
     @get:Rule val compose = createComposeRule()
 
+    private fun captureGuide(step: String) {
+        if (System.getenv("SLEEPDOWN_VISUAL_OUTPUT_DIR").isNullOrBlank()) return
+        writeSettingsVisualArtifact("guide-$step.png", compose.onRoot().captureToImage().asAndroidBitmap())
+    }
+
+    @Test fun stylePhonesKeepAnimatingAfterThePageSettles() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { OnboardingStyleSetupPage("选择视觉风格", false, {}) }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.waitForIdle()
+        val first = compose.onRoot().captureToImage().asAndroidBitmap()
+        repeat(60) { compose.mainClock.advanceTimeByFrame() }
+        compose.waitForIdle()
+        val second = compose.onRoot().captureToImage().asAndroidBitmap()
+        assertFalse("The shimmer must still move between frames", first.sameAs(second))
+        writeSettingsVisualArtifact("guide-animated.png", second)
+    }
+
     @Test fun inlineNoticeWaitsForUninterruptedHomeIdleAndResetsForTheNextNotice() {
         val notice = mutableStateOf<Long?>(1L)
         val idle = mutableStateOf(true)
+        // Deliver changes before advancing the paused Compose clock past the notice deadline.
+        fun updateHome(change: () -> Unit) {
+            compose.runOnIdle { Snapshot.withMutableSnapshot(change) }
+            compose.mainClock.advanceTimeByFrame()
+        }
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val ready = rememberInlineNoticeReady(notice.value, idle.value)
-            BasicText(if (ready) "公告可显示" else "首页等待")
+            BasicText(when {
+                ready -> "公告可显示"
+                idle.value -> "首页等待"
+                else -> "首页忙碌"
+            })
         }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("首页等待").assertExists()
-        compose.runOnIdle { idle.value = false }
-        compose.mainClock.advanceTimeByFrame()
+        updateHome { idle.value = false }
+        compose.onNodeWithText("首页忙碌").assertExists()
         compose.mainClock.advanceTimeBy(750)
+        compose.onNodeWithText("首页忙碌").assertExists()
+        updateHome { idle.value = true }
         compose.onNodeWithText("首页等待").assertExists()
-        compose.runOnIdle { idle.value = true }
-        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("首页等待").assertExists()
         compose.mainClock.advanceTimeBy(800)
         compose.onNodeWithText("公告可显示").assertExists()
-        compose.runOnIdle { idle.value = false }
-        compose.mainClock.advanceTimeByFrame()
+        updateHome { idle.value = false }
         compose.onNodeWithText("公告可显示").assertExists()
-        compose.runOnIdle { notice.value = 2L }
-        compose.mainClock.advanceTimeByFrame()
+        updateHome { notice.value = 2L }
+        compose.onNodeWithText("首页忙碌").assertExists()
+        updateHome { idle.value = true }
         compose.onNodeWithText("首页等待").assertExists()
     }
 
-    @Test fun inlineReadyUsesTheCapsuleBoundsAndRespectsReducedMotion() {
-        val reducedMotion = mutableStateOf(false)
+    @Test fun inlineReadyRevealsOnceFromTheCapsuleBounds() = verifyInlineReveal(reducedMotion = false)
+
+    @Test fun inlineReadySkipsTheCapsuleBoundsWithReducedMotion() = verifyInlineReveal(reducedMotion = true)
+
+    private fun verifyInlineReveal(reducedMotion: Boolean) {
         val reveals = mutableListOf<Rect?>()
         var sharedViewRequests = 0
         compose.mainClock.autoAdvance = false
@@ -103,7 +136,7 @@ class VersionWelcomeUiTest {
             com.itos.coui.theme.CouiTheme(darkTheme = false) {
                 OnboardingReadyStage(
                     opening = false,
-                    reducedMotion = reducedMotion.value,
+                    reducedMotion = reducedMotion,
                     sharedBackdrop = null,
                     onReveal = { reveals.add(it) },
                     onContinue = { sharedViewRequests++ },
@@ -113,17 +146,17 @@ class VersionWelcomeUiTest {
         compose.mainClock.advanceTimeBy(900)
         compose.onNodeWithContentDescription("进入课表").performClick()
         compose.runOnIdle {
-            val capsule = checkNotNull(reveals.single())
-            assertTrue(capsule.width > capsule.height && capsule.height > 0f)
-            reducedMotion.value = true
-        }
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithContentDescription("进入课表").performClick()
-        compose.runOnIdle {
-            assertEquals(2, reveals.size)
-            assertEquals(null, reveals.last())
+            val bounds = reveals.single()
+            if (reducedMotion) {
+                assertEquals(null, bounds)
+            } else {
+                val capsule = checkNotNull(bounds)
+                assertTrue(capsule.width > capsule.height && capsule.height > 0f)
+            }
             assertEquals(0, sharedViewRequests)
         }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription("进入课表").assertDoesNotExist()
     }
 
     @Test fun welcomePlaysColorOs17FlowThroughCompletion() {
@@ -162,15 +195,22 @@ class VersionWelcomeUiTest {
         assertTrue(welcomeFrame[centerX, 4].red > 0.78f)
         compose.onNodeWithText("欢迎使用", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("协议与声明").assertDoesNotExist()
-        compose.onNodeWithText("协议与声明", useUnmergedTree = true).assertIsNotDisplayed()
+        compose.onNodeWithText("English").assertDoesNotExist()
         compose.runOnIdle { assertFalse(homePrepared) }
         compose.onNodeWithText("跳过引导", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("你好", useUnmergedTree = true).assertIsDisplayed()
 
-        // Clicking arrow transitions seamlessly into Agreement and only then warms up Home
-        compose.onNodeWithContentDescription("继续").assertIsDisplayed().performClick()
+        // Start opens the language selector and only then warms up Home
+        compose.onNodeWithContentDescription("开始").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle { assertTrue(homePrepared) }
+        compose.onNodeWithText("选择语言").assertIsDisplayed()
+        compose.onNodeWithText("English").assertIsDisplayed()
+        compose.onNodeWithText("简体中文").assertIsDisplayed()
+        compose.onNodeWithText("跟随系统").assertIsDisplayed()
+        compose.onNodeWithText("跳过").assertDoesNotExist()
+        compose.onNodeWithText("继续").performClick()
+        compose.mainClock.advanceTimeBy(500)
 
         fun settleSheet() {
             repeat(5) {
@@ -201,29 +241,34 @@ class VersionWelcomeUiTest {
         // Step 2: Accurate SleepDown Feature Highlights Carousel ("跳过" stays in left bottom bar)
         compose.onNodeWithText("认识 SleepDown").assertIsDisplayed()
         compose.onNodeWithText("日周视图，一屏掌控", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("week")
         compose.onNodeWithText("跳过").assertIsDisplayed()
         compose.onNodeWithText("下一个").performClick()
         compose.mainClock.advanceTimeBy(450)
-        compose.onNodeWithText("今日 AI 与多渠道导入", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("AI 助理与多渠道导入", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("ai")
         compose.onNodeWithText("跳过").assertIsDisplayed()
         compose.onNodeWithText("下一个").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("课前实况，抬眼即见", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("reminder")
         compose.onNodeWithText("下一个").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("凝光质感，自由定制", useUnmergedTree = true).assertIsDisplayed()
+        captureGuide("effects")
         compose.onNodeWithText("继续").performClick()
         compose.mainClock.advanceTimeBy(450)
 
         // Step 3: Visual Style Quick Setup + COUI Back button check
         compose.onNodeWithText("选择视觉风格").assertIsDisplayed()
+        captureGuide("style")
         compose.onNodeWithContentDescription("液态玻璃").performClick()
         compose.mainClock.advanceTimeBy(200)
         val app = RuntimeEnvironment.getApplication()
         assertEquals(VisualEffectMode.LiquidGlass, VisualEffectsPreferences.get(app).mode.value)
         compose.onNodeWithContentDescription("凝光视效").performClick()
         compose.mainClock.advanceTimeBy(200)
-        assertEquals(VisualEffectMode.ColorOsGlow, VisualEffectsPreferences.get(app).mode.value)
+        assertEquals(VisualEffectMode.Glow, VisualEffectsPreferences.get(app).mode.value)
 
         // Back button uses COUI button and navigates back cleanly, then forward through Preferences & Service Setup
         compose.onNodeWithContentDescription("返回上一步").assertIsDisplayed().performClick()
@@ -237,6 +282,7 @@ class VersionWelcomeUiTest {
 
         // Step 4: Preferences Setup (Icon Style, Default View; no preset wallpaper option)
         compose.onNodeWithText("外观与视图").assertIsDisplayed()
+        captureGuide("preferences")
         compose.onNodeWithText("使用默认壁纸", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("图标风格 简约").performClick()
         compose.mainClock.advanceTimeBy(150)
@@ -258,7 +304,8 @@ class VersionWelcomeUiTest {
 
         // Step 5: Notification & Live Activity Setup (separated from AI habits)
         compose.onNodeWithText("通知与实时活动").assertIsDisplayed()
-        compose.onNodeWithText("开启 AI 助手", useUnmergedTree = true).assertDoesNotExist()
+        captureGuide("services")
+        compose.onNodeWithText("开启 AI 助理", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("通知样式").assertIsDisplayed().performClick()
         settleSheet()
         compose.onAllNodesWithText("实时活动").filterToOne(hasClickAction()).performClick()
@@ -283,12 +330,13 @@ class VersionWelcomeUiTest {
         compose.mainClock.advanceTimeBy(450)
 
         // Step 6: Dedicated AI Assistant & Usage Habits Setup (no dead "每日课程摘要" or weather switch here)
-        compose.onNodeWithText("AI 助手与习惯").assertIsDisplayed()
+        compose.onNodeWithText("AI 助理与习惯").assertIsDisplayed()
+        captureGuide("assistant")
         compose.onNodeWithText("日视图 AI 助理卡片").assertIsDisplayed()
         compose.onNodeWithText("记住我的偏好与习惯").assertIsDisplayed()
         compose.onNodeWithText("每日课程摘要", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("今日卡片显示天气", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("开启 AI 助手").assertIsDisplayed().performClick()
+        compose.onNodeWithText("开启 AI 助理").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(150)
         assertTrue(AiImportSettingsStore.isManagedFreeDeclined(app))
         compose.onNodeWithText("继续").performClick()
@@ -296,6 +344,7 @@ class VersionWelcomeUiTest {
 
         // Step 7: Dedicated Permissions Setup (Notifications + Coarse Location for Weather)
         compose.onNodeWithText("权限授权").assertIsDisplayed()
+        captureGuide("permissions")
         compose.onNodeWithText("通知权限").assertIsDisplayed()
         compose.onNodeWithText("位置权限（今日天气）").assertIsDisplayed()
         compose.onNodeWithText("继续").performClick()
@@ -303,6 +352,7 @@ class VersionWelcomeUiTest {
 
         // Step 8: Import choice first (read-only channel overview), then advances to redesigned ImportContent step
         compose.onNodeWithText("导入你的第一张课表").assertIsDisplayed()
+        captureGuide("import")
         compose.onNodeWithText("立即导入第一张课表").assertIsDisplayed()
         compose.onNodeWithText("暂不导入，先进入课表").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(150)
@@ -341,6 +391,29 @@ class VersionWelcomeUiTest {
         compose.runOnIdle { assertTrue(continued) }
     }
 
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h800dp-320dpi")
+    fun startOpensLanguageBeforeConsentAndBackReturnsToLanguage() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            VersionWelcomeScreen(opening = false, onLightBackground = {}, onContinue = {})
+        }
+        compose.mainClock.advanceTimeBy(2_200)
+        compose.onNodeWithText("English").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Start").performClick()
+        compose.mainClock.advanceTimeBy(550)
+        compose.onNodeWithText("Language").assertIsDisplayed()
+        compose.onNodeWithText("System default").assertIsDisplayed()
+        compose.onNodeWithText("English").assertIsDisplayed()
+        compose.onNodeWithText("Skip").assertDoesNotExist()
+        compose.onNodeWithText("Continue").performClick()
+        compose.mainClock.advanceTimeBy(550)
+        compose.onNodeWithText("Terms & privacy").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Go back").performClick()
+        compose.mainClock.advanceTimeBy(550)
+        compose.onNodeWithText("Language").assertIsDisplayed()
+    }
+
     @Test fun declineAgreementAndPostAgreementSkipWorkAsExpected() {
         var declined = false
         compose.mainClock.autoAdvance = false
@@ -354,7 +427,9 @@ class VersionWelcomeUiTest {
         }
         compose.mainClock.advanceTimeBy(1_850)
         compose.onNodeWithText("跳过引导", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("继续").performClick()
+        compose.onNodeWithContentDescription("开始").performClick()
+        compose.mainClock.advanceTimeBy(450)
+        compose.onNodeWithText("继续").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("不同意").assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(declined) }
@@ -379,7 +454,9 @@ class VersionWelcomeUiTest {
             )
         }
         compose.mainClock.advanceTimeBy(1_850)
-        compose.onNodeWithContentDescription("继续").performClick()
+        compose.onNodeWithContentDescription("开始").performClick()
+        compose.mainClock.advanceTimeBy(450)
+        compose.onNodeWithText("继续").performClick()
         compose.mainClock.advanceTimeBy(450)
         compose.onNodeWithText("同意并继续").performClick()
         compose.mainClock.advanceTimeBy(450)
@@ -486,7 +563,7 @@ class VersionWelcomeUiTest {
                 onAdvanceToSteps = { advanced = true },
             )
         }
-        val next = compose.onNodeWithContentDescription("继续")
+        val next = compose.onNodeWithContentDescription("开始")
         val indicator = compose.onNode(
             SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate),
         )

@@ -20,11 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.AiEduImportProgressPage
-import com.xiaomanjun.sleepdownschedule.feature.importing.progress.followAiImportBottom
+import com.xiaomanjun.sleepdownschedule.feature.conversation.followConversationBottom
 import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
@@ -41,9 +41,13 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowWebView
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port", shadows = [LayoutShadowWebView::class])
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w411dp-h891dp-port", shadows = [LayoutShadowWebView::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AiImportConversationPreviewUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -59,7 +63,7 @@ class AiImportConversationPreviewUiTest {
         lateinit var list: LazyListState
         compose.setContent {
             list = rememberLazyListState()
-            LazyColumn(Modifier.fillMaxWidth().height(200.dp).followAiImportBottom(list), state = list) {
+            LazyColumn(Modifier.fillMaxWidth().height(200.dp).followConversationBottom(list), state = list) {
                 items(count.value, key = { it }) { Text("消息 $it", Modifier.height(68.dp)) }
             }
         }
@@ -103,7 +107,7 @@ class AiImportConversationPreviewUiTest {
     }
 
     @Test
-    @Config(qualifiers = "w1280dp-h900dp-land")
+    @Config(qualifiers = "zh-rCN-w1280dp-h900dp-land")
     fun tabletHistoryCanReturnToTheRunningTaskAndStatsRemainAboveTheInput() {
         val context = compose.activity
         AiImportHistoryStore.clear(context)
@@ -113,7 +117,7 @@ class AiImportConversationPreviewUiTest {
         session.beginReasoning("live")
         try {
             compose.setContent {
-                MaterialTheme { GlassMiuixSettingsTheme(config) { AiEduImportProgressPage(config, onClose = {}) } }
+                MaterialTheme { SleepDownSettingsTheme(config) { AiEduImportProgressPage(config, onClose = {}) } }
             }
             compose.waitUntil(10_000) { compose.onAllNodesWithText("历史课程 等 1 门课").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("导入历史").assertExists()
@@ -132,6 +136,37 @@ class AiImportConversationPreviewUiTest {
         } finally { AiImportHistoryStore.clear(context) }
     }
 
+    @Test fun liveToolAndPublicReportRemainVisibleWhenTheNextThinkingPassStarts() {
+        session.beginTask(AiEduImportProgress(
+            taskId = "agent-cycle", userPrompt = "核对课表", requestSent = true,
+            activityReports = listOf(
+                AiImportReport("工具调用 · 读取本次任务文件", AiImportReportKind.EXECUTION),
+                AiImportReport("已检查第一张课表。", AiImportReportKind.MODEL)
+            )
+        ))
+        session.beginReasoning("agent-cycle")("上个回合残留的片段")
+        session.updateActivity("agent-cycle", AiImportActivity("正在思考", AiImportActivitySource.STATUS))
+        compose.setContent {
+            MaterialTheme {
+                SleepDownSettingsTheme(config) {
+                    AiEduImportProgressPage(config, onClose = {}, onImportSubmitted = {}, showHistoryAction = false)
+                }
+            }
+        }
+        compose.waitForIdle()
+        stopFollowing()
+        positionOf(hasText("工具调用 · 读取本次任务文件"))
+        positionOf(hasText("中途报告"))
+        positionOf(hasText("已检查第一张课表。"))
+        positionOf(hasText("正在思考"))
+        compose.onNodeWithText("上个回合残留的片段").assertDoesNotExist()
+        compose.runOnIdle {
+            session.updateActivity("agent-cycle", AiImportActivity("正在生成结果", AiImportActivitySource.STATUS))
+        }
+        positionOf(hasText("正在生成结果"))
+        compose.onNodeWithText("正在思考").assertDoesNotExist()
+    }
+
     @Test fun newDialogueFollowsThePreviousPreviewAndEachArtifactKeepsItsOwnImportSnapshot() {
         session.beginTask(AiEduImportProgress(taskId = "first", userPrompt = "导入课表", finished = true,
             activityReports = listOf(AiImportReport("**已识别课程**，正在核对周次", AiImportReportKind.MODEL),
@@ -141,7 +176,7 @@ class AiImportConversationPreviewUiTest {
         val imported = mutableListOf<Pair<ImportDraft, Boolean>>()
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
+                SleepDownSettingsTheme(config) {
                     AiEduImportProgressPage(config, onClose = {}, onImportSubmitted = {}, showHistoryAction = false,
                         onImportRequested = { draft, create -> imported += draft to create })
                 }
@@ -159,10 +194,10 @@ class AiImportConversationPreviewUiTest {
         compose.onNodeWithText("课表选项").assertDoesNotExist()
         compose.onNodeWithText("查看 / 编辑 JSON").assertDoesNotExist()
         positionOf(hasText("周次：第1–8、10–12周 · 每周"))
-        positionOf(hasText("执行步骤 · 1"))
-        compose.onNodeWithText("执行步骤 · 1").performClick()
+        positionOf(hasText("处理记录 · 1 步"))
+        compose.onNodeWithText("处理记录 · 1 步").performClick()
         positionOf(hasText("本地 JSON 校验完成"))
-        compose.onNodeWithText("执行步骤 · 1").performClick()
+        compose.onNodeWithText("处理记录 · 1 步").performClick()
         compose.onNodeWithText("本地 JSON 校验完成").assertDoesNotExist()
         compose.runOnIdle {
             session.beginTask(first.copy(taskId = "second", userPrompt = "下一句话", finished = false,
@@ -185,6 +220,13 @@ class AiImportConversationPreviewUiTest {
         }
         compose.waitForIdle()
         assertEquals(readingPosition, earlierMessage.fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.runOnIdle {
+            session.updateActivity("second", AiImportActivity("放大核对原材料细节", AiImportActivitySource.STATUS))
+        }
+        positionOf(hasText("放大核对原材料细节"))
+        compose.runOnIdle {
+            session.updateActivity("second", AiImportActivity("**正在抓取", AiImportActivitySource.PROVIDER_SUMMARY))
+        }
         positionOf(hasText("正在抓取"))
         compose.onNodeWithText("**正在抓取").assertDoesNotExist()
         compose.runOnIdle {
@@ -246,7 +288,7 @@ class AiImportConversationPreviewUiTest {
             session.beginTask(AiEduImportProgress(taskId = "browser-task", requestSent = true))
         }
         try {
-            compose.setContent { MaterialTheme { GlassMiuixSettingsTheme(config) { if (visible.value) AiEduImportProgressPage(config, onClose = {}) } } }
+            compose.setContent { MaterialTheme { SleepDownSettingsTheme(config) { if (visible.value) AiEduImportProgressPage(config, onClose = {}) } } }
             compose.onNodeWithContentDescription("教务调试窗口").assertExists()
             val expanded = compose.onNodeWithContentDescription("教务调试窗口").fetchSemanticsNode().boundsInRoot
             val floating = browser.parent
@@ -289,7 +331,7 @@ class AiImportConversationPreviewUiTest {
         var aiImports = 0
         val running = mutableStateOf(false)
         val adapted = mutableStateOf(true)
-        compose.setContent { MaterialTheme { GlassMiuixSettingsTheme(config) {
+        compose.setContent { MaterialTheme { SleepDownSettingsTheme(config) {
             val backdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "dock-test") { drawContent() }
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().glassBackdropProducer(backdrop))
@@ -323,7 +365,7 @@ class AiImportConversationPreviewUiTest {
         session.beginTask(AiEduImportProgress(taskId = taskId, finished = true), baseDraft = original)
         EduVerifiedScripts.record(taskId, name, "https://edu.example.edu/login", "adapter.js", "verified-hash", script)
         try {
-            compose.setContent { MaterialTheme { GlassMiuixSettingsTheme(config) {
+            compose.setContent { MaterialTheme { SleepDownSettingsTheme(config) {
                 AiEduImportProgressPage(config, onClose = {}, onImportRequested = { _, _ -> courseImports++ })
             } } }
             positionOf(hasText("保存并上传"))

@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.course.occupiedTimeIntervals
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.*
 import com.xiaomanjun.sleepdownschedule.model.*
 
 /** Only the timetable renderer consumes these; they never enter calendar/Widget course buckets. */

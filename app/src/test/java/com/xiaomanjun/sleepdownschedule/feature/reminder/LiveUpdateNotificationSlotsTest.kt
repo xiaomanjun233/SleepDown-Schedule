@@ -3,6 +3,8 @@ package com.xiaomanjun.sleepdownschedule.feature.reminder
 import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 
 class LiveUpdateNotificationSlotsTest {
     private val payload = LiveUpdatePayload(

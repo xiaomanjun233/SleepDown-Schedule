@@ -12,8 +12,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.catalog.components.LiquidButton
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +36,7 @@ class ControlButtonTest {
         var clicks = 0
         compose.setContent {
             MaterialTheme {
-                ProvideCouiMaterials(glow.value) {
+                ProvideVisualMaterials(glow.value) {
                     LiquidButton({ clicks++ }, null, Modifier.width(180.dp).testTag("button"),
                         height = 44.dp, enabled = enabled.value) {
                         DisposableEffect(Unit) { mounted++; onDispose { disposed++ } }

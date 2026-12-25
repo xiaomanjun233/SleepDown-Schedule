@@ -33,6 +33,8 @@ class CouiEdge(
     )
     private var lastSize = Size.Zero
     private var lastDensity = 0f
+    private var lastRadius = radiusPx
+    private var lastSampleTop = 0
     private var lastSlightDither = false
     private var cachedEffect: RenderEffect? = null
 
@@ -53,10 +55,23 @@ class CouiEdge(
 
     fun renderEffect(size: Size, density: Float): RenderEffect = renderEffect(size, density, slightDither = false)
 
-    internal fun renderEffect(size: Size, density: Float, slightDither: Boolean): RenderEffect {
+    internal fun renderEffect(size: Size, density: Float, slightDither: Boolean): RenderEffect =
+        renderEffect(size, density, radiusPx, 0, slightDither)
+
+    /** Keep one shader per surface as the radius animates or a tall card scrolls through the window. */
+    fun renderEffect(
+        size: Size,
+        density: Float,
+        radiusPx: Float,
+        sampleTop: Int,
+        slightDither: Boolean = false,
+    ): RenderEffect {
         cachedEffect?.let { effect ->
-            if (size == lastSize && density == lastDensity && slightDither == lastSlightDither) return effect
+            if (size == lastSize && density == lastDensity && slightDither == lastSlightDither &&
+                radiusPx == lastRadius && sampleTop == lastSampleTop) return effect
         }
+        require(radiusPx.isFinite() && radiusPx >= 0f && sampleTop >= 0)
+        shader.setFloatUniform("uSampleTop", sampleTop.toFloat())
         shader.setFloatUniform("uSlightDither", if (slightDither) 1f else 0f)
         shader.setCouiContourUniforms(size, density, radiusPx, cornerWeight, innerGlowAlpha, lineAlpha)
         if (whiteContour) {
@@ -69,6 +84,8 @@ class CouiEdge(
         cachedEffect = effect
         lastSize = size
         lastDensity = density
+        lastRadius = radiusPx
+        lastSampleTop = sampleTop
         lastSlightDither = slightDither
         return effect
     }
@@ -456,10 +473,12 @@ private const val CouiEdgeShader = CouiMaterialShaderFunctions + CouiContourShad
         uniform float4 uMixColor;
         uniform float4 uBlendColor;
         uniform float uSlightDither;
+        uniform float uSampleTop;
         layout(color) uniform half4 uThemeTint;
 
-        half4 main(float2 fragCoord) {
-            half4 sourceColor = content.eval(fragCoord);
+        half4 main(float2 sampleCoord) {
+            half4 sourceColor = content.eval(sampleCoord);
+            float2 fragCoord = sampleCoord + float2(0.0, uSampleTop);
             half4 displayColor = couiMaterial(sourceColor, uMixColor, uBlendColor);
             half4 materialColor = displayColor;
             if (uSlightDither > 0.5) materialColor.rgb += slightDither(fragCoord) * materialColor.a;

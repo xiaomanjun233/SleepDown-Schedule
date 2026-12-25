@@ -39,11 +39,11 @@ internal object CourseEditorMotion {
     // A short overlapping entrance follows the shell; offscreen rows mount only when scrolled in.
     const val FormRevealDurationMillis = 300
     val RowRevealEasing = CubicBezierEasing(0.22f, 0f, 0.30f, 1f)
-    // 需要逐行飞入的行数：固定标题栏 + 表单行（课程名称/教师/地点/星期/节次/周次/单双周/颜色/备注/删除/错误）。
-    const val FormRowCount = 12
+    // Header, summary, information, class times, delete action and validation message.
+    private const val LastFormRowIndex = 5
 
     fun formRowEntrance(rowIndex: Int, progress: Float): Float {
-        val delayMillis = rowIndex.coerceIn(0, FormRowCount) * 8f
+        val delayMillis = rowIndex.coerceIn(0, LastFormRowIndex) * 8f
         val t = ((progress * FormRevealDurationMillis - delayMillis) / 200f)
             .coerceIn(0f, 1f)
         return RowRevealEasing.transform(t)

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
+import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Spacer
 
 import androidx.compose.foundation.layout.Arrangement
@@ -48,27 +50,24 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassLensAmount
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeHeaderGlassLensHeight
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeHeaderGlassTokens
+import com.xiaomanjun.sleepdownschedule.ui.chrome.homeHeaderGlassTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.text.AutoFitSingleLineText
 import com.xiaomanjun.sleepdownschedule.feature.home.homeHeaderBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.homeHeaderTextLayer
-import com.xiaomanjun.sleepdownschedule.feature.home.day.HomeReadableText
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
+import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText
+import com.xiaomanjun.sleepdownschedule.domain.schedule.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.glass.ui.BlueStatusGlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
@@ -81,8 +80,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun WeekSwitchButton(direction: Int, config: ScheduleConfigEntity, backdrop: Backdrop?, enabled: Boolean, onClick: () -> Unit) {
+    val strings = LocalContext.current.resources
     val lightGlass = glassUsesLightStyle(config)
-    val surfaceColor = if (lightGlass) HomeLightGlassSurfaceColor else ComposeColor(0xFF121212)
     val textColor = glassForegroundColor(config)
     if (backdrop != null) {
         LiquidButton(
@@ -94,18 +93,20 @@ fun WeekSwitchButton(direction: Int, config: ScheduleConfigEntity, backdrop: Bac
                 .excludeParentPullGesture()
                 .graphicsLayer(alpha = if (enabled) 1f else 0.35f),
             isInteractive = enabled,
-            surfaceColor = surfaceColor.copy(alpha = homeChromeGlassSurfaceAlpha(lightGlass)),
+            surfaceColor = LiquidChrome.fill(lightGlass),
             height = 34.dp,
             contentPadding = PaddingValues(0.dp),
-            blurRadius = homeChromeBlur(HomeHeaderGlassBlur, config),
-            lensHeight = HomeHeaderGlassLensHeight,
-            lensAmount = HomeHeaderGlassLensAmount,
+            blurRadius = homeChromeBlur(LiquidChrome.blur, config),
+            lensHeight = LiquidChrome.lensHeight,
+            lensAmount = LiquidChrome.lensAmount,
+            shadowEnabled = lightGlass,
+            shadowStyle = LiquidChrome.buttonShadow,
             chromaticAberration = false
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     painter = painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = if (direction < 0) "上一周" else "下一周",
+                    contentDescription = if (direction < 0) strings.getString(R.string.home_previous) else strings.getString(R.string.home_next_week),
                     tint = textColor,
                     modifier = Modifier.size(18.dp).graphicsLayer(rotationZ = if (direction > 0) 180f else 0f)
                 )
@@ -121,7 +122,7 @@ fun WeekSwitchButton(direction: Int, config: ScheduleConfigEntity, backdrop: Bac
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     painter = painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = if (direction < 0) "上一周" else "下一周",
+                    contentDescription = if (direction < 0) strings.getString(R.string.home_previous) else strings.getString(R.string.home_next_week),
                     tint = textColor,
                     modifier = Modifier.size(18.dp).graphicsLayer(rotationZ = if (direction > 0) 180f else 0f)
                 )
@@ -529,7 +530,7 @@ private fun WeekdayHeaderCell(
             verticalArrangement = Arrangement.Center
         ) {
             HomeReadableText(
-                text = "周${weekdayLabel(shown.weekday)}",
+                text = LocalContext.current.resources.weekdayName(shown.weekday),
                 fontSize = if (enlargeWeekdayLabels) 13.sp else 11.sp,
                 lineHeight = if (enlargeWeekdayLabels) 14.sp else 12.sp,
                 fontWeight = FontWeight.ExtraBold,

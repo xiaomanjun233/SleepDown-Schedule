@@ -10,12 +10,13 @@ import math
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
+ARTWORK = ROOT / "app/src/main/icon-artwork"
 RES = ROOT / "app/src/main/res"
 SIZES = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
 
 def prepare(filename, box):
-    with Image.open(ROOT / filename) as source:
+    with Image.open(ARTWORK / filename) as source:
         assert source.width == source.height, "Original must remain square"
         bounds = tuple(round(v * source.width / 1254) for v in box)
         icon = source.convert("RGBA").crop(bounds)

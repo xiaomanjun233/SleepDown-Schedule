@@ -3,6 +3,8 @@ package com.xiaomanjun.sleepdownschedule.feature.agent
 import android.app.Application
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
+import com.xiaomanjun.sleepdownschedule.domain.agent.isCourseWrite
+import com.xiaomanjun.sleepdownschedule.domain.agent.isSettingWrite
 import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
@@ -12,6 +14,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveSchemeTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.totalPeriodCount
 import com.xiaomanjun.sleepdownschedule.domain.schedule.validateResolvedPeriodTimes
 import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
@@ -23,14 +26,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
-private data class DayAgentPreferenceSnapshot(
-    val hasDecision: Boolean,
-    val enabled: Boolean,
-    val weekAssistantEnabled: Boolean,
-    val weatherEnabled: Boolean,
-    val memoryEnabled: Boolean
-)
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 
 /**
  * Executes one confirmed settings plan, including its Room write, preferences, verification and undo.
@@ -40,19 +36,15 @@ internal class AgentSettingPlanExecutor(
     private val app: Application,
     private val repository: ScheduleRepository,
     private val scope: CoroutineScope,
-    private val requestRefresh: () -> Unit
+    private val onGlobalSettingsCommitted: (GlobalSettingsPatch) -> Unit = {},
+    private val requestRefresh: () -> Unit,
 ) {
     fun execute(
         actions: List<AgentValidatedAction>,
         onResult: (AgentPlanExecutionResult) -> Unit = {}
     ) = scope.launch {
-        val settingActions = actions.filter {
-            it.type == AgentValidatedActionType.SET_SETTING ||
-                it.type == AgentValidatedActionType.SET_PERIOD_SETTINGS ||
-                it.type == AgentValidatedActionType.SET_ADJUSTMENTS
-        }
-        val courseActions = actions.filter { it.type in setOf(AgentValidatedActionType.ADD,
-            AgentValidatedActionType.UPDATE, AgentValidatedActionType.REPLACE, AgentValidatedActionType.DELETE) }
+        val settingActions = actions.filter { it.type.isSettingWrite }
+        val courseActions = actions.filter { it.type.isCourseWrite }
         if (settingActions.size + courseActions.size != actions.size || settingActions.isEmpty()) {
             onResult(
                 AgentPlanExecutionResult(false, null, false, "这组操作不是完整的设置计划")
@@ -83,19 +75,33 @@ internal class AgentSettingPlanExecutor(
             return@launch
         }
         val beforeSchemes = repository.loadPeriodSchemes(scheduleId)
-        val beforeName = before.schedules.firstOrNull { it.id == scheduleId }?.name
-        val beforeAgentPreferences = captureDayAgentPreferences()
-        val beforeIcons = settingActions.mapNotNull { it.settingKey }
-            .filter(AgentSettingRegistry::isAppIconSetting).associateWith {
-            AgentSettingRegistry.currentAppIconValue(app, it)
+        val keys = settingActions.mapNotNull { it.settingKey }.toSet()
+        val beforeName = if ("SCHEDULE_NAME" in keys) before.schedules.single { it.id == scheduleId }.name else null
+        val preferenceKeys = keys.filter(AgentSettingRegistry::isPreferenceSetting)
+        val iconKeys = keys.filter(AgentSettingRegistry::isAppIconSetting)
+        fun preferences() = preferenceKeys.associateWith { key ->
+            when (key) {
+                "DAY_AGENT_ENABLED" -> DayAgentPreferences.isEnabled(app)
+                "DAY_AGENT_WEATHER" -> DayAgentPreferences.isWeatherEnabled(app)
+                "DAY_AGENT_MEMORY_ENABLED" -> DayAgentPreferences.isMemoryEnabled(app)
+                else -> error("未知助理设置")
+            }
         }
+        fun decision() = if ("DAY_AGENT_ENABLED" in keys) DayAgentPreferences.hasDecision(app) else null
+        fun icons() = iconKeys.associateWith { AgentSettingRegistry.currentAppIconValue(app, it) }
+        val beforePreferences = preferences()
+        val beforeDecision = decision()
+        val beforeIcons = icons()
         fun restorePreferences() {
-            restoreDayAgentPreferences(beforeAgentPreferences)
-            beforeIcons.forEach { (key, value) -> AgentSettingRegistry.applyAppIcon(app, key, value) }
+            beforePreferences.forEach { (key, value) ->
+                if (key == "DAY_AGENT_ENABLED") DayAgentPreferences.setEnabled(app, value, requireNotNull(beforeDecision))
+                else check(AgentSettingRegistry.applyPreference(app, key, value.toString()))
+            }
+            beforeIcons.forEach { (key, value) -> check(AgentSettingRegistry.applyAppIcon(app, key, value)) }
         }
         var targetConfig = before.config
         var targetPeriods = before.periods
-        var targetName = beforeName
+        var targetName: String? = null
 
         val periodActions = settingActions.filter {
             AgentSettingRegistry.isPeriodTimeSetting(it.settingKey)
@@ -193,11 +199,16 @@ internal class AgentSettingPlanExecutor(
 
         var committed: AppState? = null
         var courseResult: AgentPlanExecutionResult? = null
+        var writingPreferences = false
         val writeError = runCatching {
             val saved = repository.commitAgentSettingPlan(before, targetConfig, targetPeriods,
                 targetSchemes, targetName, courseActions)
             courseResult = saved.first
             committed = saved.second
+            check(preferences() == beforePreferences && decision() == beforeDecision && icons() == beforeIcons) {
+                "设置在确认期间发生变化，请重新生成计划"
+            }
+            writingPreferences = true
             settingActions
                 .filter { AgentSettingRegistry.isPreferenceSetting(it.settingKey) }
                 .forEach { action ->
@@ -216,7 +227,7 @@ internal class AgentSettingPlanExecutor(
         if (writeError != null) {
             val rollback = runCatching {
                 committed?.let { repository.restoreAgentSettingPlan(it, before, beforeSchemes, beforeName) }
-                restorePreferences()
+                if (writingPreferences) restorePreferences()
             }
             requestRefresh()
             onResult(
@@ -278,7 +289,10 @@ internal class AgentSettingPlanExecutor(
             return@launch
         }
 
-        val appliedPreferences = captureDayAgentPreferences()
+        val appliedPreferences = preferences()
+        val appliedDecision = decision()
+        val appliedIcons = icons()
+        onGlobalSettingsCommitted(GlobalSettingsPatch.diffGlobal(before.config, actual.config))
         requestRefresh()
         onResult(
             AgentPlanExecutionResult(
@@ -289,11 +303,14 @@ internal class AgentSettingPlanExecutor(
                 undo = { undoResult ->
                     scope.launch {
                         val restoreError = runCatching {
-                            check(captureDayAgentPreferences() == appliedPreferences) {
+                            check(preferences() == appliedPreferences && decision() == appliedDecision && icons() == appliedIcons) {
                                 "助理偏好已有后续修改，无法覆盖撤销"
                             }
                             repository.restoreAgentSettingPlan(requireNotNull(committed), before, beforeSchemes, beforeName)
                             restorePreferences()
+                            onGlobalSettingsCommitted(
+                                GlobalSettingsPatch.diffGlobal(requireNotNull(committed).config, before.config)
+                            )
                             requestRefresh()
                         }.exceptionOrNull()
                         val restored = restoreError == null
@@ -431,25 +448,4 @@ internal class AgentSettingPlanExecutor(
         }
         return result.map { it.copy(schemeId = schemeId) }
     }
-
-    private fun captureDayAgentPreferences(): DayAgentPreferenceSnapshot =
-        DayAgentPreferenceSnapshot(
-            hasDecision = DayAgentPreferences.hasDecision(app),
-            enabled = DayAgentPreferences.isEnabled(app),
-            weekAssistantEnabled = DayAgentPreferences.isWeekAssistantEnabled(app),
-            weatherEnabled = DayAgentPreferences.isWeatherEnabled(app),
-            memoryEnabled = DayAgentPreferences.isMemoryEnabled(app)
-        )
-
-    private fun restoreDayAgentPreferences(snapshot: DayAgentPreferenceSnapshot) {
-        DayAgentPreferences.setEnabled(
-            app,
-            enabled = snapshot.enabled,
-            markDecided = snapshot.hasDecision
-        )
-        DayAgentPreferences.setWeekAssistantEnabled(app, snapshot.weekAssistantEnabled)
-        DayAgentPreferences.setWeatherEnabled(app, snapshot.weatherEnabled)
-        DayAgentPreferences.setMemoryEnabled(app, snapshot.memoryEnabled)
-    }
-
 }

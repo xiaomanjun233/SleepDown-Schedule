@@ -3,6 +3,16 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import org.junit.Assert.*
 import org.junit.Test
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.groupAiImportReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivity
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportActivitySource
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportWaitPhase
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportModelReportChars
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.aiImportElapsedLabel
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.appendAiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.remainingAiImportPublicText
 
 class AiImportActivityReportsTest {
     @Test fun displayGroupsPreferPublicNarrationWithoutLosingLaterRepeatedOperations() {

@@ -19,7 +19,7 @@ val releaseStorePassword = releaseSecret("sleepdown.releaseStorePassword", "SLEE
 val releaseKeyAlias = releaseSecret("sleepdown.releaseKeyAlias", "SLEEPDOWN_RELEASE_KEY_ALIAS")
 val releaseKeyPassword = releaseSecret("sleepdown.releaseKeyPassword", "SLEEPDOWN_RELEASE_KEY_PASSWORD")
 val remoteConfigSecret = releaseSecret("sleepdown.remoteConfigSecret", "SLEEPDOWN_REMOTE_CONFIG_SECRET").orEmpty()
-val sleepDownVersionName = "2.0.5.2"
+val sleepDownVersionName = "2.1.0"
 val skipReleaseResourceShrink = providers.gradleProperty("sleepdown.skipReleaseResourceShrink")
     .map(String::toBoolean)
     .getOrElse(false)
@@ -71,17 +71,11 @@ android {
     defaultConfig {
         applicationId = "com.xiaomanjun.sleepdownschedule"
         minSdk = 26
-        buildConfigField("boolean", "SLEEPDOWN_COUI_SETTINGS", "true")
         targetSdk = 36
-        versionCode = 43
+        versionCode = 44
         versionName = sleepDownVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SLEEPDOWN_API_BASE_URL", "\"https://api.sleepdownschedule.cn\"")
-        buildConfigField(
-            "boolean",
-            "SLEEPDOWN_LARGE_GLASS_EXPERIMENT",
-            "true"
-        )
     }
 
     sourceSets {
@@ -104,19 +98,12 @@ android {
     }
 
     buildTypes {
-        val glassOcclusionMode = providers.gradleProperty("sleepdown.glassOcclusionMode")
-            .getOrElse("legacy")
-        require(glassOcclusionMode in setOf("legacy", "retained", "live"))
         all {
             buildConfigField("boolean", "SLEEPDOWN_LOCAL_EDU_TEST", "false")
-            buildConfigField("String", "GLASS_OCCLUSION_MODE", "\"legacy\"")
-            buildConfigField("boolean", "GLASS_FIXED_MORPH", "false")
         }
         getByName("debug") {
             buildConfigField("boolean", "SLEEPDOWN_LOCAL_EDU_TEST", (eduAdapterTestAssets != null).toString())
             if (eduAdapterTestAssets != null) versionNameSuffix = "-edu-test"
-            buildConfigField("boolean", "GLASS_FIXED_MORPH", providers.gradleProperty("sleepdown.glassFixedMorph").getOrElse("false").toBoolean().toString())
-            buildConfigField("String", "GLASS_OCCLUSION_MODE", "\"$glassOcclusionMode\"")
             applicationIdSuffix = ".debug"
             buildConfigField("String", "SLEEPDOWN_REMOTE_CONFIG_SECRET", "\"\"")
             buildConfigField("boolean", "SLEEPDOWN_REMOTE_AI_ENABLED", "false")
@@ -134,8 +121,6 @@ android {
         }
         create("benchmark") {
             initWith(getByName("release"))
-            buildConfigField("boolean", "GLASS_FIXED_MORPH", providers.gradleProperty("sleepdown.glassFixedMorph").getOrElse("false").toBoolean().toString())
-            buildConfigField("String", "GLASS_OCCLUSION_MODE", "\"$glassOcclusionMode\"")
             matchingFallbacks += listOf("release")
             applicationIdSuffix = ".benchmark"
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -204,6 +189,8 @@ ksp {
 }
 
 dependencies {
+    implementation(project(":agent-runtime"))
+    implementation(project(":schedule-domain"))
     implementation(project(":sleepdown-coui"))
 
     implementation("androidx.activity:activity-compose:1.13.0")
@@ -229,11 +216,8 @@ dependencies {
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     "githubImplementation"("gsai.sdk:sharedview-kit:1.0.0.4")
-    implementation(project(":kyant-backdrop"))
+    implementation(project(":sleepdown-backdrop"))
     implementation("io.github.kyant0:shapes:1.2.0")
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.3")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.3")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.3")
     add("githubImplementation", "dev.rikka.shizuku:api:13.1.5")
     add("githubImplementation", "dev.rikka.shizuku:provider:13.1.5")
     implementation("androidx.room:room-runtime:2.8.3")

@@ -105,4 +105,36 @@ class SeamlessSourcePixelsTest {
             output.recycle()
         }
     }
+
+    @Test
+    fun cardBottomExtensionNeverStretchesInteriorCapsuleIntoCornerWingsOrTail() {
+        val source = Bitmap.createBitmap(160, 100, Bitmap.Config.ARGB_8888)
+        val output = Bitmap.createBitmap(320, 300, Bitmap.Config.ARGB_8888)
+        try {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            Canvas(source).apply {
+                drawColor(Color.RED)
+                paint.color = Color.WHITE
+                drawRoundRect(0f, 0f, 160f, 100f, 20f, 20f, paint)
+                // Interior pill/capsule sitting 12px above the bottom edge (inside the 20px radius band).
+                paint.color = Color.MAGENTA
+                drawRoundRect(12f, 66f, 148f, 88f, 11f, 11f, paint)
+            }
+            SeamlessSourcePixels(source, Rect(0f, 0f, 160f, 100f), radiusPx = 20f, density = 1f)
+                .draw(Canvas(output), Rect(0f, 0f, 320f, 300f))
+
+            // Capsule interior stays intact and crisp.
+            assertEquals(Color.MAGENTA, output.getPixel(160, 154))
+            // Left and right margins beside the capsule stay clean card WHITE (never smeared MAGENTA).
+            assertEquals(Color.WHITE, output.getPixel(10, 162))
+            assertEquals(Color.WHITE, output.getPixel(310, 162))
+            // Bottom extension stays clean card WHITE across the full width.
+            for (x in listOf(6, 40, 160, 280, 314)) {
+                assertEquals("Tail pixel ($x,240) leaked capsule or corner", Color.WHITE, output.getPixel(x, 240))
+            }
+        } finally {
+            source.recycle()
+            output.recycle()
+        }
+    }
 }

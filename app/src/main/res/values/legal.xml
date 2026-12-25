@@ -1,0 +1,32 @@
+<resources>
+    <string name="privacy_title">SleepDown 课程表隐私政策</string>
+    <string name="privacy_short_title">隐私政策</string>
+    <string name="privacy_meta">版本 2.0 · 生效与更新于 2026 年 12 月 4 日</string>
+    <string name="privacy_section_1_title">一、引言与适用范围</string>
+    <string name="privacy_section_1_body">感谢您使用 SleepDown 课程表。本政策说明我们如何处理信息，并适用于 Android 应用、sleepdownschedule.cn 官网及配套接口。SleepDown 是本地优先的课表工具，多课表、课程、作息、主题和液态玻璃设置默认保存在设备本地，不设强制账号，不追踪广告标识。</string>
+    <string name="privacy_section_2_title">二、开发者信息与联系方式</string>
+    <string name="privacy_section_2_body">应用名称：SleepDown 课程表
+包名：com.xiaomanjun.sleepdownschedule
+开发者：小漫君（xiaomanjun233）
+官网：https://sleepdownschedule.cn
+项目与反馈：https://github.com/xiaomanjun233/SleepDown-Schedule
+您可以通过应用内问题反馈或 GitHub Issues 联系我们。</string>
+    <string name="privacy_section_3_title">三、我们如何收集和使用信息</string>
+    <string name="privacy_section_3_body">联网时，服务端可能接收随机安装编号摘要、设备与系统基础信息，用于去标识化统计、兼容性维护和下发公告。您创建、导入或编辑的课表、课程、作息、壁纸、主题、小组件快照、AI 记忆和导入历史保存在本机。只有当您主动使用 AI、教务导入、天气、短口令、反馈或 WebDAV 时，必要内容才会发送给您选定的服务。使用免费 AI 导课并保持自动共享开启（免费额度使用条件）时，课表保存成功后应用会在后台向 SleepDown 提交仅含页面解析规则的适配脚本（不含个人课表、账号或密码），用于完善同校导课库；您可在 AI 设置关闭该开关（同时停用免费 AI），或改用常规教务导入与自有 API。API Key、ChatGPT OAuth 凭据和 WebDAV 密码会加密保存在本机，不写入普通课表备份。</string>
+    <string name="privacy_section_4_title">四、应用权限清单及使用目的</string>
+    <string name="privacy_section_4_body">网络用于在线配置、更新、导入、天气、同步、分享和 AI。通知、振动、精确闹钟和开机自启动用于课程提醒。勿扰访问用于上课自动勿扰。大致位置仅用于天气。前台服务和唤醒锁用于实时活动、OAuth 回调和 AI 长任务。文件、安装和电池优化权限仅在对应功能且经您主动确认后使用。</string>
+    <string name="privacy_section_5_title">五、第三方服务清单</string>
+    <string name="privacy_section_5_body">SleepDown 服务端处理去标识化统计、免费 AI 额度摘要、短口令、主动提交的反馈，以及开启自动共享后提交的学校导课解析规则（不含个人课表、账号或密码），并下发配置。您选用的 AI 服务商处理您主动发送的对话和识别材料。天气、节假日、学校教务网站、GitHub/Gitee 适配仓库及您选择的 WebDAV 网盘只在对应功能启用时通信。应用未接入广告、商业统计或第三方崩溃采集 SDK。</string>
+    <string name="privacy_section_6_title">六、信息的存储与保护</string>
+    <string name="privacy_section_6_body">课表和个性化数据存储在设备本地。短口令仅在有效期内临时保留，统计和反馈在实现目的所需期间保留。自建请求使用 HTTPS，远程共享 AI 配置加密下发，本机 API Key、WebDAV 凭据和 OAuth 令牌加密保存。互联网并非绝对安全，请勿在公开反馈或 AI 对话中填写敏感身份信息。</string>
+    <string name="privacy_section_7_title">七、信息的共享、转让与公开披露</string>
+    <string name="privacy_section_7_body">我们不会出售或出租您的信息，也不会将其转让给无关的公司、组织或个人。只有您主动开启天气、AI、短口令、WebDAV 或教务导入时，必要参数才会发送给对应服务；使用免费 AI 导课且保持自动共享开启时，仅不含个人课表与账号密码的页面解析规则会自动提交给 SleepDown，用于维护共享学校适配库。除您明确同意公开的捐赠致谢信息和上述导课解析规则外，我们不会公开披露您的信息，法律强制要求除外。</string>
+    <string name="privacy_section_8_title">八、您的权利</string>
+    <string name="privacy_section_8_body">您可以浏览、更正、导出和删除本机课表与设置，也可以删除课程、课表、AI 历史和反馈记录。您可以在系统设置关闭权限，或在设置中撤回隐私政策同意。若要查询或删除与随机安装编号关联的服务端记录，请通过问题反馈或 GitHub Issues 联系我们。</string>
+    <string name="privacy_section_9_title">九、未成年人保护</string>
+    <string name="privacy_section_9_body">本应用面向各学段学生。未满 14 周岁的用户应在监护人陪同和同意下使用，尤其是 AI、反馈和捐赠等联网功能。请勿在 AI 对话或公开致谢名单中填写真实姓名、班级、联系方式或其他敏感身份信息。</string>
+    <string name="privacy_section_10_title">十、本政策的更新</string>
+    <string name="privacy_section_10_body">我们会随着功能或法律变化更新本政策，并在应用内和官网同步日期。若信息范围、权限或第三方服务发生实质变化，我们会提升版本号并再次展示政策，经您同意后生效。本次更新日期为 2026 年 12 月 4 日，版本 v2.0。</string>
+    <string name="privacy_section_11_title">十一、联系我们</string>
+    <string name="privacy_section_11_body">如您对本政策或数据权利有疑问、意见、建议或投诉，请通过应用内设置 - 问题反馈、GitHub Issues（https://github.com/xiaomanjun233/SleepDown-Schedule/issues）或官网 https://sleepdownschedule.cn 联系开发者。</string>
+</resources>

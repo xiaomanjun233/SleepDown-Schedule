@@ -1,14 +1,28 @@
 package com.xiaomanjun.sleepdownschedule.app.ui
 
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPage
+import android.content.Context
+import android.content.Intent
+import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
+import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
+import com.xiaomanjun.sleepdownschedule.transition.legacy.ScheduleCustomizeIdExtra
+import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
 
 sealed interface Screen {
     data object Home : Screen
     data object Config : Screen
+}
+
+internal fun Context.openHomeSettingsDetail(page: SettingsPage, scheduleId: Int) {
+    val intent = Intent(this, SettingsDetailActivity::class.java)
+        .putExtra(SettingsDetailPageExtra, page.name)
+    if (page == SettingsPage.Schedule) intent.putExtra(ScheduleCustomizeIdExtra, scheduleId)
+    openRegisteredActivity(
+        if (page == SettingsPage.Feedback) TransitionRouteId.SettingsToFeedback
+        else TransitionRouteId.HomeToSettingsDetail,
+        intent
+    )
 }
 
 internal fun agentSettingsPage(value: String?): SettingsPage? = when (value) {
@@ -21,7 +35,6 @@ internal fun agentSettingsPage(value: String?): SettingsPage? = when (value) {
     "SCHEDULE" -> SettingsPage.Schedule
     "AUTO_REFRESH_SCHEDULE" -> SettingsPage.AutoRefreshSchedule
     "NOTIFICATIONS" -> SettingsPage.Notifications
-    "SCHEDULE_MANAGER" -> SettingsPage.ScheduleManager
     "BACKUP_RESTORE" -> SettingsPage.BackupRestore
     // Keep the published protocol names while opening the corresponding full-screen page.
     "ABOUT" -> SettingsPage.About

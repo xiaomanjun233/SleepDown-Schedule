@@ -12,33 +12,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownSecondaryPageList
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsDivider
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsGroup
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
+import com.xiaomanjun.sleepdownschedule.model.toSettingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import androidx.compose.ui.draw.clip
+import com.itos.coui.shape.CouiShape
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 
-/** ColorOS「质感视效」设置页：独立控制视觉模糊与流光轮廓，使用原生视觉效果预览图演示。 */
+/** 凝光视效设置页，独立控制视觉模糊与流光轮廓。 */
 @Composable
 fun GlowMaterialsSettingsScreen(
-    state: AppState,
+    theme: AppThemeSlice,
     backdrop: Backdrop?,
 ) {
     val context = LocalContext.current
     val topPadding = detailContentTopPadding()
-    val visualConfig = settingsVisualConfig(state.config)
-    val darkTheme = appUsesDarkTheme(state.config)
+    val visualConfig = settingsVisualConfig(theme.toSettingsVisualConfig())
+    val darkTheme = appUsesDarkTheme(theme)
     val visualBlur = GlowMaterialPreferences.visualBlurEnabled
     val contourGlow = GlowMaterialPreferences.contourGlowEnabled
 
@@ -54,8 +57,8 @@ fun GlowMaterialsSettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 SettingsToggleRow(
-                    title = "视觉模糊",
-                    subtitle = "底栏、弹窗和卡片开启磨砂模糊，关闭后改为纯色显示",
+                    title = context.getString(R.string.settings_detail_visual_blur),
+                    subtitle = context.getString(R.string.settings_detail_visual_blur_summary),
                     checked = visualBlur,
                     backdrop = backdrop,
                     onCheckedChange = {
@@ -64,8 +67,8 @@ fun GlowMaterialsSettingsScreen(
                 )
                 SettingsDivider()
                 SettingsToggleRow(
-                    title = "流光轮廓",
-                    subtitle = "为底栏、弹窗和按钮边缘增加柔和流光",
+                    title = context.getString(R.string.settings_detail_contour_glow),
+                    subtitle = context.getString(R.string.settings_detail_contour_glow_summary),
                     checked = contourGlow,
                     backdrop = backdrop,
                     onCheckedChange = {
@@ -96,13 +99,14 @@ private fun GlowMaterialsPreviewCard(
         contourGlow -> R.drawable.glow_material_stroke_on_light
         else -> R.drawable.glow_material_stroke_off_light
     }
+    val previewDescription = stringResource(R.string.settings_detail_material_preview)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(174.dp)
-            .squircleClip(20.dp)
-            .semantics { contentDescription = "质感视效控件实时预览" },
+            .clip(CouiShape(20.dp))
+            .semantics { contentDescription = previewDescription },
     ) {
         Crossfade(
             targetState = previewRes,

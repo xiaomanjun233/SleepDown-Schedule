@@ -4,6 +4,23 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiAuthType
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.managedAiAuthType
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizedForRequest
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.putResponsesReasoning
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.usesMimoProtocol
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiServiceResponseException
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ChatCompletionSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ResponsesSseAccumulator
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseResponsesTextResult
 
 class AiManagedProtocolRegressionTest {
     private fun config(provider: String = AiProviderPresets.dailyFree.id) = AiProviderConfig(
@@ -65,10 +82,10 @@ class AiManagedProtocolRegressionTest {
         assertEquals("https://gateway.example/endpoint", c.resolveRequestEndpoint())
     }
 
-    @Test fun thinkingImportAndPatchUseAutoForBothProtocols() {
+    @Test fun thinkingImportAndScriptUseAutoForBothProtocols() {
         for (endpoint in listOf(AiEndpointStyle.CHAT_COMPLETIONS, AiEndpointStyle.RESPONSES)) {
             val c = config(AiProviderPresets.deepSeek.id).copy(endpointStyle = endpoint)
-            for (tool in listOf(ScheduleImportToolName, SchedulePatchToolName)) {
+            for (tool in listOf(ScheduleImportToolName, "RUN_SCRIPT")) {
                 assertEquals(if (endpoint == AiEndpointStyle.CHAT_COMPLETIONS) null else JsonPrimitive("auto"), scheduleToolChoice(c, tool))
                 val forced = scheduleToolChoice(c.copy(reasoningEffort = AiReasoningEffort.NONE), tool)!!.jsonObject
                 assertEquals(JsonPrimitive("function"), forced["type"])

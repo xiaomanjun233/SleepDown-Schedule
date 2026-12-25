@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
-import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen
 
 import androidx.compose.foundation.pager.PagerState
@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible
-import com.xiaomanjun.sleepdownschedule.glass.LocalGlassSampleRecordKey
+import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -255,7 +255,7 @@ internal fun WeekPageSamplingScope(
     jump: AdjacentWeekJump? = null,
     content: @Composable () -> Unit
 ) {
-    val parentKey = LocalGlassSampleRecordKey.current
+    val parentKey = LocalBackdropRecordKey.current
     val parentFrozen = LocalGlassCoordinatesFrozen.current
     val hd = LocalHomeAdaptiveMetrics.current?.isLargeScreen == true
     val movingSample = remember(motion, page) { Any() }
@@ -287,7 +287,7 @@ internal fun WeekPageSamplingScope(
     CompositionLocalProvider(
         LocalWeekPageSlot provides page,
         LocalGlassCoordinatesFrozen provides frozen,
-        LocalGlassSampleRecordKey provides sampleKey,
+        LocalBackdropRecordKey provides sampleKey,
         LocalHomeTextContrastFrozen provides textFrozen
     ) {
         content()

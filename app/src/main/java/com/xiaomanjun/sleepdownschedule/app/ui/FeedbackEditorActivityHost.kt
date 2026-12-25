@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.app.ui
 
 import android.app.Activity
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +16,7 @@ import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackClient
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.CrossActivityTransitionHost
 
-open class FeedbackEditorActivityHost : ComponentActivity() {
+open class FeedbackEditorActivityHost : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ActivityTransitionCoordinator.prepareDestinationBeforeOnCreate(this)
         super.onCreate(savedInstanceState)

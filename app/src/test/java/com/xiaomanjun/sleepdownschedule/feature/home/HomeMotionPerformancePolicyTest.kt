@@ -4,13 +4,15 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeMenuDestinationEdu
 
 import com.xiaomanjun.sleepdownschedule.app.ui.*
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.*
-import com.xiaomanjun.sleepdownschedule.feature.home.*
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.*
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.HomeProgressiveBackdropBlurStepCount
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
+import com.xiaomanjun.sleepdownschedule.transition.legacy.homeOverlayDepthProgress
 
 class HomeMotionPerformancePolicyTest {
     @Test

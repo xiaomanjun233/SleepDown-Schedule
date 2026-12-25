@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +28,8 @@ internal data class PendingScheduleRefresh(
     val after: List<RefreshCourse>,
     val beforeTerm: RefreshTerm,
     val afterTerm: RefreshTerm,
-    val timingKey: String
+    val timingKey: String,
+    val manuallyOpened: Boolean = false
 ) {
     val differences get(): List<RefreshDifference> {
         // Legacy rows may not yet carry a clock snapshot. Compare their actual current clock,
@@ -41,25 +43,66 @@ internal data class PendingScheduleRefresh(
     val remoteKey get() = refreshDigest(listOf(scheduleId, schoolId, adapterId,
         after.map { it.contentKey().toString() }.sorted(), afterTerm).toString())
 
-    fun belongsTo(profile: AutoRefreshScheduleProfile?): Boolean = profile != null &&
-        bindingId == profile.bindingId && profile.matches(schoolId, adapterId, scheduleId)
+    val isCampusPackReview get() = bindingId?.startsWith(CampusBindingPrefix) == true
 
-    fun rebase(state: AppState) = copy(id = UUID.randomUUID().toString(),
-        before = state.courses.map(RefreshCourse::from), beforeTerm = RefreshTerm.from(state.config),
-        beforeOriginalTimes = comparisonClocks(state),
-        timingKey = refreshTimingKey(state.config, state.periods))
+    fun belongsTo(profile: AutoRefreshScheduleProfile?): Boolean = when {
+        isCampusPackReview -> true
+        else -> profile != null && bindingId == profile.bindingId && profile.matches(schoolId, adapterId, scheduleId)
+    }
+
+    fun rebase(state: AppState): PendingScheduleRefresh {
+        val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
+        return copy(id = UUID.randomUUID().toString(),
+            before = classCourses.map(RefreshCourse::from), beforeTerm = RefreshTerm.from(state.config),
+            beforeOriginalTimes = comparisonClocks(classCourses, state),
+            timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog))
+    }
 
     companion object {
-        fun create(profile: AutoRefreshScheduleProfile, state: AppState,
-            courses: List<CourseEntity>, config: ScheduleConfigEntity) = PendingScheduleRefresh(
-            scheduleId = profile.scheduleId, schoolId = profile.schoolId, adapterId = profile.adapterId,
-            bindingId = profile.bindingId,
-            schoolName = profile.schoolName, before = state.courses.map(RefreshCourse::from),
-            beforeOriginalTimes = comparisonClocks(state),
-            after = courses.map(RefreshCourse::from), beforeTerm = RefreshTerm.from(state.config),
-            afterTerm = RefreshTerm.from(config), timingKey = refreshTimingKey(state.config, state.periods))
+        const val CampusBindingPrefix = "campus:"
 
-        private fun comparisonClocks(state: AppState) = state.courses.associate { course ->
+        fun create(profile: AutoRefreshScheduleProfile, state: AppState,
+            courses: List<CourseEntity>, config: ScheduleConfigEntity,
+            manuallyOpened: Boolean = false): PendingScheduleRefresh {
+            val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
+            return PendingScheduleRefresh(
+                scheduleId = profile.scheduleId, schoolId = profile.schoolId, adapterId = profile.adapterId,
+                bindingId = profile.bindingId,
+                schoolName = profile.schoolName, before = classCourses.map(RefreshCourse::from),
+                beforeOriginalTimes = comparisonClocks(classCourses, state),
+                after = courses.filter { it.itemType == CourseItemType.COURSE }.map(RefreshCourse::from),
+                beforeTerm = RefreshTerm.from(state.config),
+                afterTerm = RefreshTerm.from(config),
+                timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog),
+                manuallyOpened = manuallyOpened)
+        }
+
+        fun createForCampusPack(
+            packId: String,
+            schoolName: String,
+            state: AppState,
+            courses: List<CourseEntity>,
+            config: ScheduleConfigEntity,
+            manuallyOpened: Boolean = true,
+        ): PendingScheduleRefresh {
+            val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
+            return PendingScheduleRefresh(
+                scheduleId = state.config.id,
+                schoolId = "$CampusBindingPrefix$packId",
+                adapterId = packId,
+                bindingId = "$CampusBindingPrefix$packId",
+                schoolName = schoolName,
+                before = classCourses.map(RefreshCourse::from),
+                beforeOriginalTimes = comparisonClocks(classCourses, state),
+                after = courses.filter { it.itemType == CourseItemType.COURSE }.map(RefreshCourse::from),
+                beforeTerm = RefreshTerm.from(state.config),
+                afterTerm = RefreshTerm.from(config),
+                timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog),
+                manuallyOpened = manuallyOpened,
+            )
+        }
+
+        private fun comparisonClocks(courses: List<CourseEntity>, state: AppState) = courses.associate { course ->
             course.id to captureOriginalPeriodTimes(course, state.periods).originalPeriodTimes
         }
     }
@@ -70,7 +113,10 @@ internal enum class RefreshReviewDecision { Keep, Replace, Clear }
 internal fun decideRefreshReview(
     previous: PendingScheduleRefresh?, incoming: PendingScheduleRefresh, manual: Boolean, reviewed: Boolean
 ): RefreshReviewDecision = when {
-    incoming.count == 0 || (!manual && reviewed) -> RefreshReviewDecision.Clear
+    incoming.count == 0 -> RefreshReviewDecision.Clear
+    !manual && reviewed && previous?.manuallyOpened == true && previous.remoteKey == incoming.remoteKey ->
+        RefreshReviewDecision.Keep
+    !manual && reviewed -> RefreshReviewDecision.Clear
     previous?.remoteKey == incoming.remoteKey && previous.before == incoming.before &&
         previous.beforeTerm == incoming.beforeTerm && previous.timingKey == incoming.timingKey -> RefreshReviewDecision.Keep
     else -> RefreshReviewDecision.Replace

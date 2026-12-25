@@ -35,7 +35,11 @@ internal class FloatingInputInsets(
     val bottom: Dp get() = with(density) { bottomPx.toDp() }
 
     val viewportModifier: Modifier = Modifier.onGloballyPositioned { coordinates ->
-        val bottom = (coordinates.positionOnScreen().y + coordinates.size.height).roundToInt()
+        // A temporarily unmapped window has no screen origin. Keep the last valid IME baseline.
+        if (!coordinates.isAttached || coordinates.size.height <= 0) return@onGloballyPositioned
+        val top = coordinates.positionOnScreen().y
+        if (!top.isFinite()) return@onGloballyPositioned
+        val bottom = (top + coordinates.size.height).roundToInt()
         currentBottom = bottom
         if (!isKeyboardRaised) closedBottom = bottom
     }

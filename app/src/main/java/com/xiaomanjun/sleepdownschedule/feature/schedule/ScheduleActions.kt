@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.schedule
 
 import android.content.Context
 import android.util.Log
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.cleanupUnreferencedScheduleWallpapers
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import kotlinx.coroutines.CancellationException
@@ -18,34 +19,47 @@ internal class ScheduleActions(
     private val requestRefresh: () -> Unit,
     private val onMessage: (String) -> Unit = {}
 ) {
-    fun createSchedule(name: String = "新课表", activate: Boolean = true, onCreated: ((Int) -> Unit)? = null) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.createSchedule name=$name")
-        val scheduleId = repository.createSchedule(name)
-        Log.d("ScheduleManager", "repository.createSchedule created id=$scheduleId")
-        if (activate) repository.activateSchedule(scheduleId)
-        requestRefresh()
-        onCreated?.invoke(scheduleId)
-    }
-
-    fun activateSchedule(scheduleId: Int, finish: (() -> Unit)? = null) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.activateSchedule id=$scheduleId")
-        repository.activateSchedule(scheduleId)
-        requestRefresh()
-        finish?.invoke()
-    }
-
     fun renameSchedule(scheduleId: Int, name: String) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.renameSchedule id=$scheduleId name=$name")
-        repository.renameSchedule(scheduleId, name)
+        try {
+            repository.renameSchedule(scheduleId, name)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            onMessage(failure.message ?: context.getString(R.string.schedule_rename_failed))
+        }
+    }
+    internal suspend fun createScheduleProfile(
+        name: String,
+        activate: Boolean,
+        verify: suspend (Int) -> Unit = {},
+    ): Int {
+        val scheduleId = repository.createSchedule(name)
+        if (activate) repository.activateSchedule(scheduleId)
+        verify(scheduleId)
+        requestRefresh()
+        return scheduleId
     }
 
-    fun deleteSchedule(scheduleId: Int) = scope.launch {
-        Log.d("ScheduleManager", "viewModel.deleteSchedule id=$scheduleId")
+    internal suspend fun activateScheduleProfile(
+        scheduleId: Int,
+        verify: suspend () -> Unit = {},
+    ) {
+        repository.activateSchedule(scheduleId)
+        verify()
+        requestRefresh()
+    }
+
+    internal suspend fun deleteScheduleProfile(
+        scheduleId: Int,
+        verify: suspend () -> Unit = {},
+    ) {
         repository.deleteSchedule(scheduleId)
+        requestRefresh()
+        verify()
+        ScheduleSnapshotStore.delete(context, scheduleId)
         withContext(Dispatchers.IO) {
             cleanupUnreferencedScheduleWallpapers(context, repository.referencedWallpaperUris())
         }
-        requestRefresh()
     }
 
     suspend fun commitScheduleAdjustments(scheduleId: Int, original: String, updated: String) {
@@ -57,13 +71,13 @@ internal class ScheduleActions(
         onSuccess: (() -> Unit)? = null, onFailure: (() -> Unit)? = null) = scope.launch {
         try {
             commitScheduleAdjustments(scheduleId, original, updated)
-            onMessage("调休安排已保存")
+            onMessage(context.getString(R.string.schedule_adjustments_saved))
             onSuccess?.invoke()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
             Log.w("ScheduleActions", "Schedule adjustments rejected", error)
-            onMessage(error.message ?: "课程操作失败，请重试")
+            onMessage(error.message ?: context.getString(R.string.schedule_course_op_failed))
             onFailure?.invoke()
         }
     }

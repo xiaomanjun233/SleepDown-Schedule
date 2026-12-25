@@ -5,7 +5,7 @@ import com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
+import com.xiaomanjun.sleepdownschedule.domain.schedule.weekCourseBuckets
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate

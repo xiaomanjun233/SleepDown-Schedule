@@ -84,31 +84,31 @@
                 <TextView
                     android:id="@+id/widget_week_day_name_1"
                     style="@style/WidgetWeekScrollableDay"
-                    android:text="周一" />
+                    android:text="@string/calendar_mon" />
                 <TextView
                     android:id="@+id/widget_week_day_name_2"
                     style="@style/WidgetWeekScrollableDay"
-                    android:text="周二" />
+                    android:text="@string/calendar_tue" />
                 <TextView
                     android:id="@+id/widget_week_day_name_3"
                     style="@style/WidgetWeekScrollableDay"
-                    android:text="周三" />
+                    android:text="@string/calendar_wed" />
                 <TextView
                     android:id="@+id/widget_week_day_name_4"
                     style="@style/WidgetWeekScrollableDay"
-                    android:text="周四" />
+                    android:text="@string/calendar_thu" />
                 <TextView
                     android:id="@+id/widget_week_day_name_5"
                     style="@style/WidgetWeekScrollableDay"
-                    android:text="周五" />
+                    android:text="@string/calendar_fri" />
                 <TextView
                     android:id="@+id/widget_week_day_name_6"
                     style="@style/WidgetWeekScrollableDay"
-                    android:text="周六" />
+                    android:text="@string/calendar_sat" />
                 <TextView
                     android:id="@+id/widget_week_day_name_7"
                     style="@style/WidgetWeekScrollableDay"
-                    android:text="周日" />
+                    android:text="@string/calendar_sun" />
             </LinearLayout>
 
             <ListView

@@ -58,7 +58,7 @@ class AutoRefreshReviewRepositoryTest {
         val pending = Json.decodeFromString<PendingScheduleRefresh>(Json.encodeToString(review()))
         assertEquals(before, db.courseDao().getCourses(1))
         repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
-            mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), null)
+            mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), null, pending.id)
         val current = db.courseDao().getCourses(1).single()
         assertEquals(before.single().id, current.id)
         assertEquals("202", current.location)
@@ -67,13 +67,46 @@ class AutoRefreshReviewRepositoryTest {
         assertEquals(pending.beforeTerm.totalWeeks, db.configDao().getConfig(1)!!.totalWeeks)
     }
 
+    @Test fun acceptingTheLastWeekDoesNotDuplicateTheLessonOrRewriteEarlierWeeks() = runBlocking {
+        val regular = db.courseDao().getCourses(1).single().copy(weeks = (1..13).toList(), periods = listOf(1, 2, 3),
+            originalPeriodTimes = null)
+        db.courseDao().updateCourse(regular)
+        repository.addCourse(regular.copy(id = 0, weeks = listOf(14), periods = listOf(1), customColorArgb = 321))
+        val state = repository.scheduleSnapshot(1)
+        val shortId = state.courses.single { it.weeks == listOf(14) }.id
+        val remote = captureOriginalPeriodTimes(regular.copy(id = 0, weeks = (1..14).toList()), state.periods)
+        val profile = AutoRefreshScheduleProfile("test", "学校", "a", "入口", 1)
+        val pending = PendingScheduleRefresh.create(profile, state, listOf(remote), state.config)
+        assertEquals(1, pending.count)
+        val selection = mergeReviewedRefresh(pending.before, pending.differences, setOf(0))
+        repository.applyReviewedRefresh(1, pending.before, pending.timingKey, selection, null, pending.id)
+        val saved = db.courseDao().getCourses(1)
+        assertEquals(regular, saved.single { it.id == regular.id })
+        val last = saved.single { 14 in it.weeks }
+        assertEquals(shortId, last.id)
+        assertEquals(321L, last.customColorArgb)
+        assertEquals(regular.periods, last.periods)
+        assertEquals(0, pending.rebase(repository.scheduleSnapshot(1)).count)
+    }
+
+    @Test fun retryAfterCommitOnlyCompletesBookkeeping() = runBlocking {
+        val pending = review()
+        val selection = mergeReviewedRefresh(pending.before, pending.differences, setOf(0))
+        assertTrue(repository.applyReviewedRefresh(1, pending.before, pending.timingKey, selection, null, pending.id))
+        val stored = db.courseDao().getCourses(1).single()
+        repository.updateCourse(stored, stored.copy(note = "核对后的修改"))
+        assertFalse(repository.applyReviewedRefresh(1, pending.before, pending.timingKey, selection, null, pending.id))
+        assertEquals("核对后的修改", db.courseDao().getCourses(1).single().note)
+    }
+
     @Test fun staleReviewCannotOverwriteNewEditsOrPartiallyUpdateTerm() = runBlocking {
         val pending = review()
-        val edited = db.courseDao().getCourses(1).single().copy(note = "核对期间新笔记")
-        repository.updateCourse(edited)
+        val original = db.courseDao().getCourses(1).single()
+        val edited = original.copy(note = "核对期间新笔记")
+        repository.updateCourse(original, edited)
         val result = runCatching {
             repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
-                mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), pending.afterTerm)
+                mergeReviewedRefresh(pending.before, pending.differences, setOf(0)), pending.afterTerm, pending.id)
         }
         assertTrue(result.exceptionOrNull() is ScheduleRefreshStaleException)
         assertEquals("核对期间新笔记", db.courseDao().getCourses(1).single().note)
@@ -86,10 +119,48 @@ class AutoRefreshReviewRepositoryTest {
         val before = db.courseDao().getCourses(1)
         val config = db.configDao().getConfig(1)!!
         db.configDao().upsertConfig(config.copy(cardAlpha = 0.55f))
-        repository.applyReviewedRefresh(1, pending.before, pending.timingKey, pending.before, pending.afterTerm)
+        repository.applyReviewedRefresh(1, pending.before, pending.timingKey, pending.before, pending.afterTerm, pending.id)
         assertEquals(before, db.courseDao().getCourses(1))
         assertEquals(18, db.configDao().getConfig(1)!!.totalWeeks)
         assertEquals(0.55f, db.configDao().getConfig(1)!!.cardAlpha)
+    }
+
+    @Test fun invalidIncomingTimeCannotReplaceCoursesOrConsumeTheReview() = runBlocking {
+        val pending = review()
+        val original = db.courseDao().getCourses(1)
+        val invalid = pending.after.single().copy(periods = listOf(99), originalTimes = null)
+        val failure = runCatching {
+            repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
+                listOf(invalid), pending.afterTerm, pending.id)
+        }
+        assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(original, db.courseDao().getCourses(1))
+        assertEquals(pending.beforeTerm.totalWeeks, db.configDao().getConfig(1)!!.totalWeeks)
+
+        val valid = invalid.copy(periods = emptyList(), start = "10:30", end = "11:20")
+        assertTrue(repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
+            listOf(valid), pending.afterTerm, pending.id))
+        assertEquals("11:20", db.courseDao().getCourses(1).single().customEndTime)
+    }
+
+    @Test fun reviewingATermDoesNotRevalidateUnchangedLegacyCourses() = runBlocking {
+        val legacy = db.courseDao().getCourses(1).single().copy(periods = listOf(99), originalPeriodTimes = null)
+        db.courseDao().updateCourse(legacy)
+        val pending = review()
+        assertTrue(repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
+            pending.before, pending.afterTerm, pending.id))
+        assertEquals(legacy, db.courseDao().getCourses(1).single())
+    }
+
+    @Test fun conflictingChangesToOneStoredRowCannotSilentlyReplaceEachOther() = runBlocking {
+        val pending = review()
+        val row = pending.before.single()
+        val duplicate = listOf(row.copy(location = "201"), row.copy(location = "202"))
+        val failure = runCatching {
+            repository.applyReviewedRefresh(1, pending.before, pending.timingKey, duplicate, null, pending.id)
+        }
+        assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("101", db.courseDao().getCourses(1).single().location)
     }
 
     @Test fun legacyMissingClockDoesNotProduceAFalseDifference() = runBlocking {
@@ -105,7 +176,7 @@ class AutoRefreshReviewRepositoryTest {
 
     @Test fun rebaseKeepsIncomingDraftAndRechecksCurrentStoredContents() = runBlocking {
         val pending = review()
-        repository.updateCourse(db.courseDao().getCourses(1).single().copy(location = "303"))
+        db.courseDao().getCourses(1).single().let { repository.updateCourse(it, it.copy(location = "303")) }
         val rebased = pending.rebase(repository.scheduleSnapshot(1))
         assertNotEquals(pending.id, rebased.id)
         assertEquals(pending.after, rebased.after)
@@ -140,7 +211,7 @@ class AutoRefreshReviewRepositoryTest {
         assertEquals(state.courses.map { it.originalArrangement() }.sortedBy { it.id },
             db.courseDao().getCourses(1).sortedBy { it.id })
         repository.applyReviewedRefresh(1, pending.before, pending.timingKey,
-            mergeReviewedRefresh(pending.before, pending.differences, selected), null)
+            mergeReviewedRefresh(pending.before, pending.differences, selected), null, pending.id)
         val result = db.courseDao().getCourses(1)
         assertEquals(setOf("数学", "英语"), result.map { it.name }.toSet())
         assertEquals(math.originalArrangement(), result.single { it.name == "数学" })

@@ -17,6 +17,21 @@ class CourseTimeResolverTest {
         combos=listOf(TimetableComboEntity(10,"夏季",1)),
         rules=listOf(TimetableDateRuleEntity(10,0,2,"2026-05-01","2026-09-30")))
 
+    @Test fun agentTomorrowUsesNextWeeksBellsAndInvalidatesFacts() {
+        val sunday = LocalDate.parse("2026-09-06")
+        val seasonal = config.copy(activeTimetableComboId = 10, termStartDate = "2026-08-31",
+            autoCurrentWeek = true, weekStartsOnSunday = false)
+        val monday = sunday.plusDays(1)
+        val special = catalog.copy(rules = listOf(TimetableDateRuleEntity(10, 0, 2, monday.toString(), monday.toString())))
+        fun facts(table: TimetableCatalog) = com.xiaomanjun.sleepdownschedule.feature.agent.buildDayAgentFacts(
+            listOf(course), grid, seasonal, sunday, null, timetableCatalog = table)
+        val usual = facts(special.copy(rules = emptyList()))
+        val changed = facts(special)
+        assertEquals("08:00", usual.tomorrow.single().start.toString())
+        assertEquals("08:20", changed.tomorrow.single().start.toString())
+        assertNotEquals(usual.sourceHash, changed.sourceHash)
+    }
+
     @Test fun independentBuildingBellsDoNotChangeGridNumbersOrStoredClocks() {
         val source = course.copy(independentPeriodSchemeId=2)
         val result = projectCourseArrangement(source,config,grid,catalog)

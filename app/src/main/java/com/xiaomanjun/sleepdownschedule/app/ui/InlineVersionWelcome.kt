@@ -205,17 +205,28 @@ internal fun InlineVersionWelcome(
                             !morphPipelineWarmed
                         ) {
                             morphPipelineWarmed = true
-                            // Warm the hardware-RRect-clipped TextureOp + shadow/veil/border shaders
+                            // Warm both veil+halo and mid-morph RRect-clipped TextureOp branches
                             // behind the split-rect Ready backdrop so the 520ms reveal has 0 misses.
                             drawInlineHomeRevealCard(
                                 viewport = viewport,
                                 source = warmSource,
-                                progress = 0.14f,
+                                progress = 0.02f,
                                 screenCornerPx = screenCornerPx,
                                 auroraBrush = auroraBrush,
                                 borderStroke = borderStroke,
                                 homeLayer = homeLayer,
                             )
+                            drawInlineHomeRevealCard(
+                                viewport = viewport,
+                                source = warmSource,
+                                progress = 0.36f,
+                                screenCornerPx = screenCornerPx,
+                                auroraBrush = auroraBrush,
+                                borderStroke = borderStroke,
+                                homeLayer = homeLayer,
+                            )
+                            homeLayer.clip = false
+                            homeLayer.setRectOutline()
                         }
                         drawContent()
                         return@onDrawWithContent
@@ -267,7 +278,7 @@ internal fun InlineVersionWelcome(
             onSaveNotificationConfig = onSaveNotificationConfig,
             importState = state,
             onCommitImportDraft = { draft, createNew, onFailure, onSuccess ->
-                viewModel.importDraft(draft, createNew, onFailure = onFailure) { scheduleId ->
+                viewModel.importDraft(draft, createNew, state.config.id, onFailure = onFailure) { scheduleId ->
                     PendingImportSetupStore.put(activity, scheduleId)
                     onSuccess(scheduleId)
                 }

@@ -9,7 +9,6 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.homeAnchoredCloseMotio
 import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeMorphEasingStyle
 import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry
 import com.xiaomanjun.sleepdownschedule.transition.legacy.homeAnchoredMorphGeometry
-import com.xiaomanjun.sleepdownschedule.transition.legacy.lerpHomeMorph
 import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeMenuDestinationLegacyMotion
 import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMenuDestinationContentAlpha
 import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMenuDestinationRenderedCornerRadiusPx
@@ -17,7 +16,6 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMenuDestinationTra
 
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.HomeAddMenuSelectionCornerDp
 import com.xiaomanjun.sleepdownschedule.feature.home.*
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.*
 import com.xiaomanjun.sleepdownschedule.transition.legacy.anchoredStableContentOffsetPx
 
 import androidx.compose.ui.geometry.Rect
@@ -26,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.calculateHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
 
 class HomeAnchoredMorphGeometryTest {
     private val source = Rect(880f, 48f, 922f, 90f)
@@ -72,13 +72,40 @@ class HomeAnchoredMorphGeometryTest {
     }
 
     @Test
-    fun threeDotMenuOpeningStartsAtSourceAndEndsAtTarget() {
-        val start = addMenuGeometry(0f, false)
-        val end = addMenuGeometry(1f, false)
+    fun liquidMenuKeepsTheAnchorAndPanelAtBothHandoffs() {
+        for (panel in listOf(target, menuRect, destination)) {
+            for (closing in listOf(false, true)) {
+                val atButton = HomeMenuMotion.Liquid.frame(source, panel, 0f, closing, 1f, 30f)
+                val atPanel = HomeMenuMotion.Liquid.frame(source, panel, 1f, closing, 1f, 30f)
+                assertRectEquals(source, atButton.glass.drop)
+                assertEquals(source.height / 2f, atButton.glass.dropRadius, Tolerance)
+                assertEquals(1f, atButton.sourceAlpha, Tolerance)
+                assertEquals(0f, atButton.contentAlpha, Tolerance)
+                assertRectEquals(panel, atPanel.glass.drop)
+                assertEquals(30f, atPanel.glass.dropRadius, Tolerance)
+                assertEquals(2.5f, atPanel.glass.exponent, Tolerance)
+                assertEquals(1f, atPanel.contentAlpha, Tolerance)
+                assertEquals(1f, atPanel.contentScale, Tolerance)
+                assertEquals(0f, atPanel.contentOffset, Tolerance)
+                assertEquals(0f, atPanel.motionBlur, Tolerance)
+            }
+        }
+    }
 
-        assertRectEquals(source, start.rect)
-        assertRectEquals(target, end.rect)
-        assertEquals(HomeAddMenuTargetCornerDp, end.cornerRadiusPx, Tolerance)
+    @Test
+    fun liquidMenuSettlesVerticallyBeforeItsWidthAndUsesAnIndependentReturn() {
+        val motion = HomeMenuMotion.Liquid
+        fun opening(ms: Float) = motion.frame(source, target, ms / motion.openMillis, false, 1f, 30f)
+        assertEquals(.5f, opening(40f).contentAlpha, Tolerance)
+        assertEquals(1.18f, opening(40f).contentScale, Tolerance)
+        assertEquals(source.center.y + (target.center.y - source.center.y) * 1.10f,
+            opening(175f).glass.drop.center.y, Tolerance)
+        assertEquals(target.width * 254f / 250f, opening(275f).glass.drop.width, Tolerance)
+        val returning = motion.frame(source, target, 1f - 60f / motion.closeMillis, true, 1f, 30f)
+        assertEquals(source.center.y + (target.center.y - source.center.y) * 1.08f,
+            returning.glass.drop.center.y, Tolerance)
+        assertTrue(returning.motionBlur > 0f)
+        assertTrue(returning.contentOffset > 0f)
     }
 
     @Test
@@ -94,207 +121,10 @@ class HomeAnchoredMorphGeometryTest {
     }
 
     @Test
-    fun addMenuHandsTheOuterClipBackToTheSettledKyantSurface() {
+    fun addMenuHandsTheOuterClipBackToTheSettledGlassSurface() {
         assertTrue(homeAddMenuShellClipEnabled(HomeAnchoredOverlayPhase.Opening))
         assertTrue(!homeAddMenuShellClipEnabled(HomeAnchoredOverlayPhase.Open))
         assertTrue(homeAddMenuShellClipEnabled(HomeAnchoredOverlayPhase.Closing))
-    }
-
-    @Test
-    fun threeDotMenuOpeningPinchesInPlaceWhileFalling() {
-        val early = addMenuGeometry(ThreeDotMenuMotion.OpenPinchFraction / 2f, false).rect
-        val droplet = addMenuGeometry(ThreeDotMenuMotion.OpenPinchFraction, false).rect
-
-        assertEquals(source.center.x, early.center.x, Tolerance)
-        assertTrue(early.center.y > source.center.y)
-        assertTrue(early.width < source.width)
-        assertTrue(early.height < source.height)
-        assertEquals(18f, droplet.width, Tolerance)
-        assertEquals(18f, droplet.height, Tolerance)
-        assertEquals(source.center.x, droplet.center.x, Tolerance)
-        assertEquals(source.center.y + 36f, droplet.center.y, Tolerance)
-    }
-
-    @Test
-    fun threeDotMenuOpeningPinchShrinksContinuously() {
-        var previous = addMenuGeometry(0f, false).rect
-        for (step in 1..28) {
-            val progress = ThreeDotMenuMotion.OpenPinchFraction * step / 28f
-            val current = addMenuGeometry(progress, false).rect
-            assertEquals(source.center.x, current.center.x, Tolerance)
-            assertTrue(current.center.y >= previous.center.y - Tolerance)
-            assertTrue(current.width <= previous.width + Tolerance)
-            assertTrue(current.height <= previous.height + Tolerance)
-            assertTrue(current.width > 0f)
-            assertTrue(current.height > 0f)
-            previous = current
-        }
-    }
-
-    @Test
-    fun threeDotMenuOpeningExpansionStartsWithoutABoundaryJump() {
-        val boundary = ThreeDotMenuMotion.OpenPinchFraction
-        val epsilon = 0.00001f
-        val before = addMenuGeometry(boundary - epsilon, false).rect
-        val atBoundary = addMenuGeometry(boundary, false).rect
-        val after = addMenuGeometry(boundary + epsilon, false).rect
-
-        assertTrue(kotlin.math.abs(atBoundary.left - before.left) < 0.05f)
-        assertTrue(kotlin.math.abs(atBoundary.top - before.top) < 0.05f)
-        assertTrue(kotlin.math.abs(after.left - atBoundary.left) < 0.05f)
-        assertTrue(kotlin.math.abs(after.top - atBoundary.top) < 0.05f)
-        assertTrue(kotlin.math.abs(after.right - atBoundary.right) < 0.05f)
-        assertTrue(kotlin.math.abs(after.bottom - atBoundary.bottom) < 0.05f)
-    }
-
-    @Test
-    fun threeDotMenuOpeningRestoresTheGoldenExpansionCurves() {
-        val earlyPosition = threeDotMenuOpeningPositionProgress(0.20f)
-        val earlySize = threeDotMenuOpeningSizeProgress(0.20f)
-        val latePosition = threeDotMenuOpeningPositionProgress(0.80f)
-        val lateSize = threeDotMenuOpeningSizeProgress(0.80f)
-
-        assertTrue(earlyPosition > earlySize)
-        assertTrue(earlyPosition > 0.45f)
-        assertTrue(latePosition > 0.95f)
-        assertTrue(lateSize > 0.90f)
-        assertEquals(1f, threeDotMenuOpeningPositionProgress(1f), Tolerance)
-        assertEquals(1f, threeDotMenuOpeningSizeProgress(1f), Tolerance)
-    }
-
-    @Test
-    fun threeDotMenuOpeningExpansionUsesRightEdgeAnchoring() {
-        val expansion = 0.50f
-        val raw = ThreeDotMenuMotion.OpenPinchFraction +
-            expansion * (1f - ThreeDotMenuMotion.OpenPinchFraction)
-        val geometry = addMenuGeometry(raw, false)
-        val sizeProgress = threeDotMenuOpeningSizeProgress(expansion)
-        val dropletRight = source.center.x + 9f
-        val expectedRight = lerpHomeMorph(dropletRight, target.right, sizeProgress)
-
-        assertEquals(expectedRight, geometry.rect.right, Tolerance)
-        assertTrue(geometry.rect.center.x < source.center.x)
-        assertTrue(geometry.rect.center.y > source.center.y + 36f)
-    }
-
-    @Test
-    fun threeDotMenuOpeningExpansionGrowsContinuouslyToTheCurrentMenu() {
-        var previous = addMenuGeometry(ThreeDotMenuMotion.OpenPinchFraction, false).rect
-        val pulseStart = ThreeDotMenuMotion.OpenPinchFraction +
-            0.82f * (1f - ThreeDotMenuMotion.OpenPinchFraction)
-        var progress = ThreeDotMenuMotion.OpenPinchFraction + 0.01f
-        while (progress <= pulseStart) {
-            val current = addMenuGeometry(progress, false).rect
-            assertTrue(
-                "width shrank at $progress: ${previous.width} -> ${current.width}",
-                current.width >= previous.width - 0.02f
-            )
-            assertTrue(
-                "height shrank at $progress: ${previous.height} -> ${current.height}",
-                current.height >= previous.height - 0.02f
-            )
-            previous = current
-            progress += 0.01f
-        }
-
-        var maximumWidth = previous.width
-        var maximumHeight = previous.height
-        while (progress <= 1f + Tolerance) {
-            val current = addMenuGeometry(progress.coerceAtMost(1f), false).rect
-            maximumWidth = maxOf(maximumWidth, current.width)
-            maximumHeight = maxOf(maximumHeight, current.height)
-            progress += 0.01f
-        }
-        assertTrue(maximumWidth > target.width)
-        assertTrue(maximumHeight > target.height)
-        assertTrue(maximumWidth < target.width * 1.01f)
-        assertTrue(maximumHeight < target.height * 1.01f)
-        assertRectEquals(target, addMenuGeometry(1f, false).rect)
-    }
-
-    @Test
-    fun threeDotMenuOpeningReboundPeaksDuringExpansionAndSettles() {
-        val peakRaw = ThreeDotMenuMotion.OpenPinchFraction +
-            ThreeDotMenuMotion.OpenReboundPeakFraction *
-            (1f - ThreeDotMenuMotion.OpenPinchFraction)
-        val peak = addMenuGeometry(peakRaw, false)
-        val peakWithoutRebound = addMenuGeometry(
-            progress = peakRaw,
-            closing = false,
-            verticalReboundAmplitudePx = 0f
-        )
-
-        assertEquals(12f, peak.rect.center.y - peakWithoutRebound.rect.center.y, Tolerance)
-        assertTrue(peak.rect.width > 18f)
-        assertTrue(peak.rect.width < target.width)
-        assertTrue(peak.expansionProgress in 0.39f..0.41f)
-        assertRectEquals(target, addMenuGeometry(1f, false).rect)
-    }
-
-    @Test
-    fun threeDotMenuClosingSinksBeforeReturning() {
-        val start = addMenuGeometry(1f, true).rect
-        val sink = addMenuGeometry(0.94f, true).rect
-
-        assertEquals(target.center.x, sink.center.x, Tolerance)
-        assertTrue(sink.center.y > start.center.y)
-        assertTrue(sink.height < start.height)
-        assertTrue(sink.width >= start.width - Tolerance)
-    }
-
-    @Test
-    fun threeDotMenuClosingSinkOverlapsTheReturnCurve() {
-        var maximumCenterY = target.center.y
-        var raw = 1f
-        while (raw >= 0.70f) {
-            maximumCenterY = maxOf(maximumCenterY, addMenuGeometry(raw, true).rect.center.y)
-            raw -= 0.002f
-        }
-
-        assertTrue(maximumCenterY > target.center.y + 12f)
-        val beforeBlend = addMenuGeometry(0.921f, true).rect.center
-        val afterBlend = addMenuGeometry(0.919f, true).rect.center
-        assertTrue(kotlin.math.abs(afterBlend.x - beforeBlend.x) < 2f)
-        assertTrue(kotlin.math.abs(afterBlend.y - beforeBlend.y) < 2f)
-    }
-
-    @Test
-    fun threeDotMenuClosingUsesAnIndependentTrajectoryAndReturnsExactly() {
-        val openingMiddle = addMenuGeometry(0.50f, false).rect
-        val closingMiddle = addMenuGeometry(0.50f, true).rect
-
-        assertTrue(kotlin.math.abs(openingMiddle.center.x - closingMiddle.center.x) > 8f)
-        assertTrue(kotlin.math.abs(openingMiddle.center.y - closingMiddle.center.y) > 8f)
-        assertRectEquals(target, addMenuGeometry(1f, true).rect)
-        assertRectEquals(source, addMenuGeometry(0f, true).rect)
-    }
-
-    @Test
-    fun threeDotMenuOpeningStartsAtPressedSourceFootprint() {
-        val pressed = 1.047f
-        val geometry = addMenuGeometry(0f, false, pressed)
-        val expected = Rect(
-            left = source.center.x - source.width * pressed / 2f,
-            top = source.center.y - source.height * pressed / 2f,
-            right = source.center.x + source.width * pressed / 2f,
-            bottom = source.center.y + source.height * pressed / 2f
-        )
-
-        assertRectEquals(expected, geometry.rect)
-        assertEquals(1f, geometry.sourceScale, Tolerance)
-    }
-
-    @Test
-    fun threeDotMenuSourceCloneShrinksWithThePressedShell() {
-        val pressed = 1.047f
-        val droplet = addMenuGeometry(ThreeDotMenuMotion.OpenPinchFraction, false, pressed)
-        val expanding = addMenuGeometry(0.50f, false, pressed)
-        val expectedScale = 18f / (source.width * pressed)
-
-        assertEquals(expectedScale, droplet.sourceScale, Tolerance)
-        assertEquals(expectedScale, expanding.sourceScale, Tolerance)
-        assertEquals(1f, droplet.sourceAlpha, Tolerance)
-        assertTrue(expanding.sourceAlpha < 1f)
     }
 
     @Test
@@ -475,37 +305,6 @@ class HomeAnchoredMorphGeometryTest {
     }
 
     @Test
-    fun centeredSharedTrajectoryUsesItsBezierCenterRatherThanTheMenuTrailingEdge() {
-        val raw = ThreeDotMenuMotion.OpenPinchFraction +
-            0.50f * (1f - ThreeDotMenuMotion.OpenPinchFraction)
-        val centered = homeCenteredSharedObjectTrajectoryGeometry(
-            source = source,
-            target = target,
-            rawProgress = raw,
-            closing = false,
-            sourceCornerRadiusPx = 21f,
-            targetCornerRadiusPx = 32f,
-            openingPinchDiameterPx = 18f,
-            openingMinimumDropPx = 36f,
-            openingMaximumDropPx = 72f,
-            openingMaximumArcPx = 48f,
-            verticalReboundAmplitudePx = 12f,
-            closingSinkOffsetPx = 12f,
-            closingControlDropPx = 28f
-        )
-        val trailingEdge = addMenuGeometry(raw, false)
-
-        assertTrue(kotlin.math.abs(centered.rect.center.x - trailingEdge.rect.center.x) > 8f)
-        assertEquals(target.center.x, homeCenteredSharedObjectTrajectoryGeometry(
-            source = source,
-            target = target,
-            rawProgress = 1f,
-            closing = false,
-            targetCornerRadiusPx = 32f
-        ).rect.center.x, Tolerance)
-    }
-
-    @Test
     fun openingUsesANonLinearCubicAndKeepsMovingThroughTheRebound() {
         val atTwentyPercent = homeAnchoredOpenMotionProgress(0.20f)
         val atFortyPercent = homeAnchoredOpenMotionProgress(0.40f)
@@ -537,54 +336,8 @@ class HomeAnchoredMorphGeometryTest {
 
     @Test
     fun bothOverlayCloseDurationsAreShorterThanOpening() {
-        assertTrue(HomeAddMenuMorphCloseDurationMillis < HomeAnchoredMorphOpenDurationMillis)
+        assertTrue(HomeMenuMotion.Liquid.closeMillis < HomeMenuMotion.Liquid.openMillis)
         assertTrue(AnchoredPanelMotion.CloseDurationMillis < HomeAnchoredMorphOpenDurationMillis)
-    }
-
-    @Test
-    fun verticalReboundOvershootsDuringOpeningAndReturnsExactlyToTarget() {
-        val peakBase = geometry(
-            progress = HomeAnchoredMorphPinchFraction +
-                0.40f * (1f - HomeAnchoredMorphPinchFraction)
-        )
-        val peak = homeMorphWithVerticalRebound(
-            geometry = peakBase,
-            closing = false,
-            overshootPx = 12f,
-            peakProgress = 0.40f
-        )
-        val endpoint = homeMorphWithVerticalRebound(
-            geometry = geometry(progress = 1f),
-            closing = false,
-            overshootPx = 12f,
-            peakProgress = 0.40f
-        )
-
-        assertTrue(peak.rect.top > peakBase.rect.top)
-        assertRectEquals(target, endpoint.rect)
-    }
-
-    @Test
-    fun reboundFinishesAtItsBoundaryAndIsNotReplayedOnClose() {
-        val settleRawProgress = HomeAnchoredMorphPinchFraction +
-            HomeAnchoredOpenSettleStartFraction * (1f - HomeAnchoredMorphPinchFraction)
-        val settleBase = geometry(progress = settleRawProgress)
-        val settled = homeMorphWithVerticalRebound(
-            geometry = settleBase,
-            closing = false,
-            overshootPx = 12f,
-            peakProgress = 0.40f
-        )
-        assertRectEquals(settleBase.rect, settled.rect)
-
-        val closingBase = geometry(progress = 0.58f, closing = true)
-        val closingWithRebound = homeMorphWithVerticalRebound(
-            geometry = closingBase,
-            closing = true,
-            overshootPx = 12f,
-            peakProgress = 0.40f
-        )
-        assertRectEquals(closingBase.rect, closingWithRebound.rect)
     }
 
     @Test
@@ -739,28 +492,6 @@ class HomeAnchoredMorphGeometryTest {
         maximumDropPx = 72f,
         maximumArcPx = 48f,
         targetCornerRadiusPx = 26f
-    )
-
-    private fun addMenuGeometry(
-        progress: Float,
-        closing: Boolean,
-        sourcePressedScale: Float = 1f,
-        verticalReboundAmplitudePx: Float = 12f
-    ): HomeAnchoredMorphGeometry = homeThreeDotMenuTrajectoryGeometry(
-        source = source,
-        target = target,
-        rawProgress = progress,
-        closing = closing,
-        sourceCornerRadiusPx = 21f,
-        targetCornerRadiusPx = HomeAddMenuTargetCornerDp,
-        sourcePressedScale = sourcePressedScale,
-        openingPinchDiameterPx = 18f,
-        openingMinimumDropPx = 36f,
-        openingMaximumDropPx = 72f,
-        openingMaximumArcPx = 48f,
-        verticalReboundAmplitudePx = verticalReboundAmplitudePx,
-        closingSinkOffsetPx = 12f,
-        closingControlDropPx = 28f
     )
 
     private fun destinationTrajectoryGeometry(

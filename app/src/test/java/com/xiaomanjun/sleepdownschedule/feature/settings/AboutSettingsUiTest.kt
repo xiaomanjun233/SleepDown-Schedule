@@ -22,7 +22,7 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.AutoUpdateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.ColorOsAboutSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateMenu
@@ -32,6 +32,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.about.ChangelogSettings
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeReleaseInfo
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
+import com.xiaomanjun.sleepdownschedule.model.toAutoUpdateSlice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,9 +42,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-560dpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w360dp-h800dp-560dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AboutSettingsUiTest {
     @get:Rule val compose = createComposeRule()
@@ -56,7 +58,7 @@ class AboutSettingsUiTest {
         compose.setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
-                    effectiveMode = VisualEffectMode.ColorOsGlow)) {
+                    effectiveMode = VisualEffectMode.Glow)) {
                     var page by remember { mutableStateOf(SettingsPage.About) }
                     var showingNotes by remember { mutableStateOf(false) }
                     val back: () -> Unit = {
@@ -82,7 +84,11 @@ class AboutSettingsUiTest {
                             SettingsPage.About -> ColorOsAboutSettingsScreen(AppState(config = config), source, {}, {},
                                 onSoftwareUpdate = { page = SettingsPage.SoftwareUpdate })
                             SettingsPage.Changelog -> ChangelogSettingsScreen(AppState(config = config), source)
-                            SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(config, source, onUpdateConfig = {})
+                            SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(
+                                slice = config.toAutoUpdateSlice(),
+                                backdrop = source,
+                                onUpdateAutoCheck = {},
+                            )
                             else -> SoftwareUpdatePageContent("2.0", AppUpdateDialog.UpToDate("2.0"),
                                 {}, {}, {}, {}, onOpenVersionNotes = { notesOpens++; showingNotes = true },
                                 showVersionNotes = showingNotes)
@@ -147,6 +153,9 @@ class AboutSettingsUiTest {
         compose.onNodeWithContentDescription("返回").performClick()
         more.performClick()
         compose.onNodeWithText("历史日志").performClick()
+        compose.onNodeWithText("节日装扮", substring = true).assertExists()
+        compose.onNodeWithText("2.1.0").performClick()
+        compose.onNodeWithText("2.0.5.2").performClick()
         compose.onNodeWithText("自动计算当前周次", substring = true).assertExists()
         compose.onNodeWithText("2.0.5.2").performClick()
         compose.onNodeWithText("2.0.5.1").performClick()

@@ -26,8 +26,8 @@ import com.itos.coui.effect.rememberCouiMaterialSettings
 import kotlin.math.ceil
 
 @Composable
-fun rememberCouiMenuBlur(backdrop: CouiBackdrop, background: Color): CouiMenuBlur? =
-    rememberCouiKawaseBlur(backdrop, background, CouiMenuBlurRadius)
+fun rememberCouiMenuBlur(backdrop: CouiBackdrop, background: Color, ignoreSettings: Boolean = false): CouiMenuBlur? =
+    rememberCouiKawaseBlur(backdrop, background, CouiMenuBlurRadius, ignoreSettings = ignoreSettings)
 
 /** 菜单固定 radius160; 弹窗使用原厂 integer/coui_dialog_blur_radius = 200。 */
 private const val CouiMenuBlurRadius = 160
@@ -82,8 +82,10 @@ internal fun rememberCouiKawaseBlur(
     backdrop: CouiBackdrop,
     background: Color,
     radius: Int,
+    ignoreSettings: Boolean = false,
 ): CouiMenuBlur? {
-    if (Build.VERSION.SDK_INT < 33 || !rememberCouiMaterialSettings().blur) return null
+    val blurEnabled = rememberCouiMaterialSettings().blur || ignoreSettings
+    if (Build.VERSION.SDK_INT < 33 || !blurEnabled) return null
     val spec = remember(radius) { fastKawaseSpec(radius) }
     val layerCount = if (radius <= 0) 0 else spec.downsampleCount + spec.kawasePasses.coerceAtLeast(1)
     val layers = key(layerCount) { List(layerCount) { rememberGraphicsLayer() } }

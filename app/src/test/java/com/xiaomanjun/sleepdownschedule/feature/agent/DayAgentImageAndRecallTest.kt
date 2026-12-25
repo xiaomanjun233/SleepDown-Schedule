@@ -9,7 +9,6 @@ import android.util.Base64
 import androidx.room.Room
 import com.sun.net.httpserver.HttpServer
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -23,10 +22,63 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiTaskWorkspace
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.encodeAgentImageAttachment
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class DayAgentImageAndRecallTest {
+    @Test
+    fun cleanupFailsOnlyAbandonedInputsEvenWhenALiveRequestIsOld() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.agentDao()
+            val user = AgentMessageEntity(scheduleId = 1, sessionDate = "2026-12-15", role = "user",
+                content = "提问", createdAt = 100, status = "PENDING")
+            val live = dao.insertMessage(user)
+            val stale = dao.insertMessage(user.copy(createdAt = 110))
+            val recent = dao.insertMessage(user.copy(createdAt = 210))
+            dao.failPendingMessagesBefore(200, listOf(live))
+            val statuses = dao.getAllMessages().associate { it.id to it.status }
+            assertEquals(mapOf(live to "PENDING", stale to "FAILED", recent to "PENDING"), statuses)
+            dao.failPendingMessagesBefore(200, emptyList())
+            assertEquals("FAILED", dao.getAllMessages().single { it.id == live }.status)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun aTurnCannotPublishAnAnswerAfterASupplementWasRecalled() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.agentDao()
+            val user = AgentMessageEntity(scheduleId = 1, sessionDate = "2026-12-15", role = "user",
+                content = "提问", createdAt = 100, status = "PENDING")
+            val first = dao.insertMessage(user)
+            val extra = dao.insertMessage(user.copy(content = "补充", createdAt = 200))
+            val answer = user.copy(role = "assistant", content = "回答", createdAt = 300, status = "READY")
+            dao.deleteMessagesByIds(listOf(extra))
+            val failed = runCatching { dao.completeTurn(listOf(first, extra), answer) }
+            assertTrue(failed.isFailure)
+            assertEquals("PENDING", dao.getAllMessages().single().status)
+            dao.completeTurn(listOf(first), answer)
+            dao.failPendingInput(first, 1, user.sessionDate)
+            assertEquals(listOf("READY", "READY"), dao.getAllMessages().map { it.status })
+        } finally {
+            db.close()
+        }
+    }
+
     @Test
     fun encodeAgentImageAttachmentNormalizesLargePngToJpegWithinLimit() {
         val bitmap = Bitmap.createBitmap(2400, 1400, Bitmap.Config.ARGB_8888)

@@ -1,8 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
-import com.xiaomanjun.sleepdownschedule.core.ui.text.unclippedMarquee
-
-
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,8 +8,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,22 +19,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
@@ -53,78 +50,41 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
+import com.xiaomanjun.sleepdownschedule.core.ui.text.unclippedMarquee
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.domain.course.WeekConflictGroup
-import com.xiaomanjun.sleepdownschedule.domain.course.WeekCourseSegment
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
-import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeekDisplayFragments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
-import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekGrid
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
-import com.xiaomanjun.sleepdownschedule.feature.home.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.feature.home.currentWindowSizeDp
-import com.xiaomanjun.sleepdownschedule.feature.home.day.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.home.day.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyPhase
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyPlaceholder
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyTap
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseRemoval
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapEntry
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapSlot
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseCopyGridTap
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseShortcutPivot
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.layoutScheduleOverlapSlots
-import com.xiaomanjun.sleepdownschedule.feature.home.overlay.overlapEntryKey
-import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.TimeSlotGlassSurface
-import com.xiaomanjun.sleepdownschedule.glass.ui.MutedCourseLightColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
 import kotlinx.coroutines.flow.map
 
-internal data class WeekOverlapSegmentMeta(
-    val key: String,
-    val course: CourseEntity,
-    val startSlot: Double,
-    val endSlot: Double,
-    val isTopInGrid: Boolean
-)
-
-internal data class WeekRenderedSegment(
-    val groupIndex: Int,
-    val group: WeekConflictGroup,
-    val segment: WeekCourseSegment,
-    val overlapKey: String = "",
-    val stackOrder: Int = 0,
-    val showOverlapBadge: Boolean = false,
-    val overlapGroup: List<WeekOverlapSegmentMeta> = emptyList()
-)
-
-internal const val WeekCustomTimeLabelGap = 1f
-private val WeekCourseCardInset = 2.dp
 private val LightTimeSlotShadow = Shadow(
     radius = 8.dp,
     color = ComposeColor.Black.copy(alpha = 0.16f),
@@ -142,469 +102,32 @@ private val LightLiquidTimeSlotRim = Brush.verticalGradient(
     listOf(ComposeColor.White, ComposeColor.White.copy(alpha = 0.20f))
 )
 
-internal fun weekCardVerticalBounds(
-    segment: WeekCourseSegment,
-    periods: List<PeriodEntity>,
-    cardHeight: Dp,
-    timeGrid: WeekTimeSlotGrid? = null,
-    edgeLabelHeight: Float = 12f,
-    useRailClocks: Boolean = false,
-): Pair<Float, Float> {
-    val customRange = segment.course.customTimeRangeOrNull()
-    val actual = if (useRailClocks) courseTimeSegments(segment.course, periods) else emptyList()
-    val first = actual.minByOrNull { it.start }
-    val last = actual.maxByOrNull { it.end }
-    val timeRange = if (first != null && last != null) first.start to last.end else customRange
-    timeRange?.let { (start, end) ->
-        val overallRange = actual.size == 1 && segment.course.periods.size > 1
-        val firstLesson = if (overallRange) segment.course.periods.minOrNull() else first?.index
-        val lastLesson = if (overallRange) segment.course.periods.maxOrNull() else last?.index
-        val top = timeGrid?.clockPosition(start, firstLesson)
-        val bottom = timeGrid?.clockPosition(end, lastLesson)
-        if (top != null && bottom != null) {
-            val from = if (bottom > top) top else if (top >= timeGrid.totalHeight) timeGrid.rowTops.lastOrNull() ?: 0f else top
-            val to = if (bottom > top) bottom else (from + cardHeight.value).coerceAtMost(timeGrid.totalHeight)
-            val labelSpace = if (customRange != null) edgeLabelHeight else WeekCourseCardInset.value
-            val inset = minOf(labelSpace, ((to - from) - 18f).coerceAtLeast(0f) / 2)
-            return (from + inset) to (to - inset).coerceAtLeast(from + inset + 1f)
-        }
-    }
-    val exact = exactTimeWeekPlacement(segment.course, periods)
-    val startRow = exact?.topRows ?: segment.startPosition.toFloat()
-    val endRow = startRow + (exact?.heightRows ?: segment.span.toFloat())
-    return weekGridCardBounds(startRow, endRow, cardHeight, timeGrid, insetPeriod = exact == null)
-}
-
-private fun weekGridCardBounds(
-    startRow: Float,
-    endRow: Float,
-    cardHeight: Dp,
-    timeGrid: WeekTimeSlotGrid?,
-    insetPeriod: Boolean = true
-): Pair<Float, Float> {
-    val inset = if (insetPeriod) WeekCourseCardInset.value else 0f
-    val top = (timeGrid?.top(startRow) ?: cardHeight.value * startRow) + inset
-    val bottom = (timeGrid?.bottom(endRow) ?: cardHeight.value * endRow) - inset
-    val height = (bottom - top).coerceAtLeast(if (insetPeriod) 18f else 1f)
-    return top to top + height
-}
-
-private fun weekGlassCandidateId(
-    dayIndex: Int,
-    segment: WeekCourseSegment,
-    groupIndex: Int
-): String = "$dayIndex:${segment.course.id}:${segment.startPosition}:${segment.endPosition}:$groupIndex"
-
-private fun weekSupplementaryTailKey(dayIndex: Int, courseId: Long, index: Int): String =
-    "$dayIndex:supplementary:$courseId:$index"
-
-private fun weekReferenceTailKey(dayIndex: Int, card: NonCurrentWeekCard): String =
+internal fun weekReferenceTailKey(dayIndex: Int, card: NonCurrentWeekCard): String =
     "$dayIndex:reference:${card.course.id}:${card.top.toBits()}:${card.bottom.toBits()}"
-
-private fun weekReferenceSupplementaryTailKey(dayIndex: Int, courseId: Long, index: Int): String =
-    "$dayIndex:reference-supplementary:$courseId:$index"
-
-private fun renderedWeekSegments(
-    weekday: Int,
-    periods: List<PeriodEntity>,
-    conflictGroups: List<WeekConflictGroup>,
-    conflictFocusCourseId: Long?,
-    conflictFocusCourseKey: String?
-): List<WeekRenderedSegment> {
-    data class RawCandidate(
-        val key: String,
-        val groupIndex: Int,
-        val group: WeekConflictGroup,
-        val segment: WeekCourseSegment,
-        val startSlot: Double,
-        val endSlot: Double,
-        val slot: ScheduleOverlapSlot
-    )
-
-    val rawCandidates = mutableListOf<RawCandidate>()
-    var preferredTopKey: String? = null
-
-    conflictGroups.forEachIndexed { groupIndex, group ->
-        val courseCount = group.courses.size
-        group.courses.forEachIndexed { courseIndex, course ->
-            val courseSegments = group.segments.filter { it.course.id == course.id }
-            val segments = if (course.hasCustomTime() && course.arrangementProjection == null) {
-                courseSegments.minByOrNull { it.startPosition }?.let(::listOf).orEmpty()
-            } else {
-                courseSegments
-            }
-            val matchesFocus = course.id == conflictFocusCourseId ||
-                (conflictFocusCourseKey != null && course.occurrenceOverrideKey() == conflictFocusCourseKey)
-            segments.forEach { segment ->
-                val exact = exactTimeWeekPlacement(segment.course, periods)
-                val startSlot = exact?.topRows?.toDouble() ?: segment.startPosition.toDouble()
-                val endSlot = exact?.let { (it.topRows + it.heightRows).toDouble() }
-                    ?: (segment.endPosition + 1).toDouble()
-                val entryKey = overlapEntryKey(segment.course, weekday, startSlot, endSlot)
-                if (matchesFocus && preferredTopKey == null) {
-                    preferredTopKey = entryKey
-                }
-                rawCandidates += RawCandidate(
-                    key = entryKey,
-                    groupIndex = groupIndex,
-                    group = group,
-                    segment = segment,
-                    startSlot = startSlot,
-                    endSlot = endSlot,
-                    slot = ScheduleOverlapSlot(
-                        id = entryKey,
-                        weekday = weekday,
-                        start = startSlot,
-                        end = endSlot,
-                        stableOrder = courseCount - courseIndex
-                    )
-                )
-            }
-        }
-    }
-
-    if (rawCandidates.isEmpty()) return emptyList()
-    val candidateById = rawCandidates.associateBy { it.key }
-    val placements = layoutScheduleOverlapSlots(
-        slots = rawCandidates.map { it.slot },
-        preferredTopId = preferredTopKey
-    )
-    return placements.mapNotNull { placement ->
-        val candidate = candidateById[placement.slot.id] ?: return@mapNotNull null
-        val groupMetas = placement.previewGroup.mapNotNull { groupSlot ->
-            val groupCandidate = candidateById[groupSlot.id] ?: return@mapNotNull null
-            WeekOverlapSegmentMeta(
-                key = groupSlot.id,
-                course = groupCandidate.segment.course,
-                startSlot = groupCandidate.startSlot,
-                endSlot = groupCandidate.endSlot,
-                isTopInGrid = groupSlot.id == placement.previewGroup.last().id
-            )
-        }
-        WeekRenderedSegment(
-            groupIndex = candidate.groupIndex,
-            group = candidate.group,
-            segment = candidate.segment,
-            overlapKey = candidate.key,
-            stackOrder = placement.stackOrder,
-            showOverlapBadge = placement.showOverlapBadge,
-            overlapGroup = groupMetas
-        )
-    }
-}
-
-internal fun resolveLiveOverlapEntriesForDay(
-    courses: List<CourseEntity>,
-    periods: List<PeriodEntity>,
-    config: ScheduleConfigEntity,
-    week: Int,
-    weekday: Int,
-    anchorCourseIds: Set<Long>
-): List<ScheduleOverlapEntry> {
-    if (anchorCourseIds.isEmpty()) return emptyList()
-    val weekCourses = com.xiaomanjun.sleepdownschedule.feature.home.day.coursesVisibleInWeek(courses, week)
-    val dayCourses = weekCourses.flatMap { courseWeekDisplayFragments(it, periods) }.filter { it.weekday == weekday }
-    if (dayCourses.isEmpty()) return emptyList()
-    val periodIndexes = periods.map { it.periodIndex }
-    val segments = renderedWeekSegments(
-        weekday = weekday,
-        periods = periods,
-        conflictGroups = buildWeekConflictGroups(dayCourses, periodIndexes, periods),
-        conflictFocusCourseId = null,
-        conflictFocusCourseKey = null
-    )
-    val startDate = scheduleWeekStartDate(config, week)
-    val adjustment = com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(
-        config,
-        startDate.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, weekday))
-    )
-    val editingAllowed = adjustment == null
-    val muted = adjustment != null && adjustment.sourceDate == null
-    val adjustmentLabel = if (!editingAllowed) if (muted) "停" else "补" else null
-    val adjustedDate = if (editingAllowed) null else adjustment?.let {
-        startDate.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, weekday))
-    }
-    val matchedGroup = segments
-        .filter { it.overlapGroup.any { meta -> meta.course.id in anchorCourseIds } }
-        .maxByOrNull { it.overlapGroup.size }
-        ?.overlapGroup
-        .orEmpty()
-    if (matchedGroup.size <= 1) return emptyList()
-    return matchedGroup.map { meta ->
-        ScheduleOverlapEntry(
-            key = meta.key,
-            course = meta.course,
-            weekday = weekday,
-            week = week,
-            startSlot = meta.startSlot,
-            endSlot = meta.endSlot,
-            editingAllowed = editingAllowed,
-            muted = muted,
-            adjustmentLabel = adjustmentLabel,
-            adjustedOccurrenceDate = adjustedDate,
-            isTopInGrid = meta.isTopInGrid
-        )
-    }
-}
-
-@Composable
-private fun WeekDayColumn(
-    courses: List<CourseEntity>,
-    referenceCards: List<NonCurrentWeekCard> = emptyList(),
-    holidayLabel: String? = null,
-    renderedSegments: List<WeekRenderedSegment>,
-    visibleCardBounds: List<Pair<Float, Float>>,
-    tailCardOrder: Map<String, Float>,
-    tailColumnFraction: Float?,
-    periods: List<PeriodEntity>,
-    cardHeight: Dp,
-    cardColor: ComposeColor,
-    emptyBackground: ComposeColor,
-    timeGrid: WeekTimeSlotGrid,
-    timeLabelHeight: Float,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    shortcutPivotX: Float,
-    weekMotionDirection: Int = 0,
-    weekMotionOutgoing: Boolean = false,
-    dayIndex: Int = 1,
-    gridColumnWidth: Dp = 0.dp,
-    periodRowHeight: Dp = cardHeight,
-    layerOffset: Animatable<Float, AnimationVector1D>? = null,
-    layerTravel: Float = 1f,
-    editMode: Boolean = false,
-    editActivation: State<Float>,
-    editingAllowed: Boolean = true,
-    muted: Boolean = false,
-    editWeek: Int = 1,
-    allWeekCourses: List<CourseEntity> = emptyList(),
-    weekdayCount: Int = 7,
-    onEnterEditMode: () -> Unit = {},
-    onUpdateSingleWeekCourse: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
-    conflictFocusCourseId: Long? = null,
-    conflictFocusCourseKey: String? = null,
-    onResolveCourseConflict: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
-    onDeleteSingleWeekCourse: (CourseEntity) -> Unit = {},
-    onCourseClick: (CourseEntity, Rect?) -> Unit,
-    onDragStateChanged: (dayIndex: Int?, courseId: Long?) -> Unit = { _, _ -> },
-    draggingCourseId: Long? = null,
-    activeOverlayCourseId: Long? = null,
-    activeOverlayTargetKey: String? = null,
-    activeOverlayTargetWeek: Int = 0,
-    onStartWeekEditOverlay: (WeekEditOverlayRequest) -> Unit = {},
-    onDragWeekEditOverlay: (Offset) -> Unit = {},
-    onFinishMoveOverlay: (Velocity) -> Unit = {},
-    onFinishResizeOverlay: (Velocity) -> Unit = {},
-    onCancelWeekEditOverlay: () -> Unit = {}
-) {
-    val density = LocalDensity.current
-    val periodIndexes = remember(periods) { periods.map { it.periodIndex } }
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(timeGrid.totalHeight.dp)
-    ) {
-        val measuredCardLayoutWidth = (maxWidth - 4.dp).coerceAtLeast(1.dp)
-        if (emptyBackground.alpha > 0f) {
-            Box(Modifier.fillMaxSize()) {
-                periods.forEachIndexed { index, _ -> if (index !in timeGrid.collapsedRows) Box(Modifier.offset(y = timeGrid.rowTops[index].dp)) { EmptyWeekCell(timeGrid.rowHeights[index].dp, emptyBackground) } }
-            }
-        }
-        if (holidayLabel != null) {
-            Box(Modifier.fillMaxSize().padding(2.dp)
-                .clip(RoundedRectangle(14.dp)).background(MutedCourseLightColor.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.TopCenter) {
-                Text(holidayLabel, Modifier.padding(horizontal = 4.dp, vertical = 18.dp),
-                    color = homeForegroundColor(config).copy(alpha = 0.6f),
-                    textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-        referenceCards.forEach { card ->
-            key(card.course.id, card.top, card.bottom) {
-                val tailKey = weekReferenceTailKey(dayIndex, card)
-                val height = (card.bottom - card.top).dp
-                val corner = adaptiveWeekCardCornerRadius(measuredCardLayoutWidth, height,
-                    currentWindowSizeDp().width, currentWindowSizeDp().height, config.weekCardCornerProgress)
-                CourseGlassCard(backdrop = backdrop, config = config, course = card.course,
-                    muted = true, shape = RoundedRectangle(corner), onClick = null,
-                    modifier = Modifier.offset(y = card.top.dp).fillMaxWidth()
-                        .padding(horizontal = WeekCourseCardInset).height(height)
-                        .weekPageTail(tailKey, tailCardOrder[tailKey], tailColumnFraction)
-                        .homeSwitchGroup(tailCardOrder[tailKey]),
-                    ) {
-                    WeekCourseOverlayCardContent(card.course, config, muted = true)
-                }
-            }
-        }
-        renderedSegments.forEachIndexed { renderedIndex, rendered ->
-            val groupIndex = rendered.groupIndex
-            val group = rendered.group
-            val segment = rendered.segment
-            val glassCandidateId = weekGlassCandidateId(dayIndex, segment, groupIndex)
-            val overlapController = LocalCourseOverlapPreview.current
-            val hiddenByOverlap = overlapController?.hides(segment.course, dayIndex, editWeek) == true
-            val overlapAdjustmentLabel = if (!editingAllowed) if (muted) "停" else "补" else null
-            val overlapAdjustedDate = if (editingAllowed) null else
-                scheduleWeekStartDate(config, editWeek).plusDays(
-                    com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, dayIndex)
-                )
-            val overlapEntries = remember(
-                rendered.overlapGroup, dayIndex, editWeek, editingAllowed, muted,
-                overlapAdjustmentLabel, overlapAdjustedDate
-            ) {
-                rendered.overlapGroup.map { meta ->
-                    ScheduleOverlapEntry(
-                        key = meta.key,
-                        course = meta.course,
-                        weekday = dayIndex,
-                        week = editWeek,
-                        startSlot = meta.startSlot,
-                        endSlot = meta.endSlot,
-                        editingAllowed = editingAllowed,
-                        muted = muted,
-                        adjustmentLabel = overlapAdjustmentLabel,
-                        adjustedOccurrenceDate = overlapAdjustedDate,
-                        isTopInGrid = meta.isTopInGrid
-                    )
-                }
-            }
-            val bounds = visibleCardBounds[renderedIndex]
-            val segmentTop = bounds.first.dp
-            val segmentHeight = (bounds.second - bounds.first).dp
-            Box(
-                modifier = Modifier
-                    .offset(y = segmentTop)
-                    .fillMaxWidth()
-                    .padding(horizontal = WeekCourseCardInset)
-                    .height(segmentHeight)
-                    .weekPageTail(
-                        cardKey = glassCandidateId,
-                        cardOrderFraction = tailCardOrder[glassCandidateId],
-                        columnOrderFraction = tailColumnFraction
-                    )
-                    // Keep the custom clock labels on the same moving surface as their card.
-                    .homeSwitchGroup(tailCardOrder[glassCandidateId])
-                    .zIndex(
-                        if (LocalCourseRemoval.current?.matches(segment.course, editWeek) == true) 20f
-                        else groupIndex.toFloat() + rendered.stackOrder * 0.01f
-                    )
-            ) {
-                WeekCourseBlock(
-                    course = segment.course,
-                    periods = periods,
-                    height = segmentHeight,
-                    topInGrid = segmentTop,
-                    cardColor = cardColor,
-                    backdrop = backdrop,
-                    config = config,
-                    weekMotionDirection = weekMotionDirection,
-                    weekMotionOutgoing = weekMotionOutgoing,
-                    dayIndex = dayIndex,
-                    periodIndex = periodIndexes[segment.startPosition],
-                    shortcutPivotX = shortcutPivotX,
-                    gridColumnWidth = gridColumnWidth,
-                    cardLayoutWidth = measuredCardLayoutWidth,
-                    periodRowHeight = periodRowHeight,
-                    layerOffset = layerOffset,
-                    layerTravel = layerTravel,
-                    stackIndex = groupIndex,
-                    cardOrderFraction = tailCardOrder[glassCandidateId],
-                    columnOrderFraction = tailColumnFraction,
-                    overlapEntries = overlapEntries,
-                    overlapEntryKey = rendered.overlapKey,
-                    showOverlapBadge = rendered.showOverlapBadge,
-                    editingAllowed = editingAllowed,
-                    muted = muted,
-                    editMode = editMode,
-                    editActivation = editActivation,
-                    editWeek = editWeek,
-                    allWeekCourses = allWeekCourses,
-                    weekdayCount = weekdayCount,
-                    onEnterEditMode = onEnterEditMode,
-                    onUpdateSingleWeekCourse = onUpdateSingleWeekCourse,
-                    onDeleteSingleWeekCourse = onDeleteSingleWeekCourse,
-                    onCourseClick = onCourseClick,
-                    onDragStateChanged = onDragStateChanged,
-                    activeOverlayCourseId = activeOverlayCourseId,
-                    activeOverlayTargetKey = activeOverlayTargetKey,
-                    activeOverlayTargetWeek = activeOverlayTargetWeek,
-                    onStartWeekEditOverlay = onStartWeekEditOverlay,
-                    onDragWeekEditOverlay = onDragWeekEditOverlay,
-                    onFinishMoveOverlay = onFinishMoveOverlay,
-                    onFinishResizeOverlay = onFinishResizeOverlay,
-                    onCancelWeekEditOverlay = onCancelWeekEditOverlay
-                )
-                if (!hiddenByOverlap) segment.course.customTimeRangeOrNull()?.let { (start, end) ->
-                    val labelColor = glassForegroundColor(config)
-                    WeekCourseTimeLabel(
-                                text = start.toString(),
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset(y = -(timeLabelHeight + WeekCustomTimeLabelGap).dp)
-                                    .zIndex(12f),
-                                color = labelColor,
-                                fontSize = 8.sp,
-                                lineHeight = 9.sp,
-                    )
-                    WeekCourseTimeLabel(
-                                text = end.toString(),
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .offset(y = (timeLabelHeight + WeekCustomTimeLabelGap).dp)
-                                    .zIndex(12f),
-                                color = labelColor,
-                                fontSize = 8.sp,
-                                lineHeight = 9.sp,
-                    )
-                }
-            }
-        }
-
-    }
-}
 
 @Composable
 internal fun WeekCourseColumnsLayer(
     modifier: Modifier = Modifier,
     courses: List<CourseEntity>,
     referenceCourses: List<CourseEntity> = emptyList(),
-    onRenderedCardCountChanged: ((Int) -> Unit)? = null,
-    showSupplementaryRows: Boolean = false,
     weekdays: List<Int>,
     periods: List<PeriodEntity>,
     cardHeight: Dp,
     cardColor: ComposeColor,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
-    weekMotionDirection: Int,
-    outgoing: Boolean,
-    layerOffset: Animatable<Float, AnimationVector1D>,
-    gestureOffset: () -> Float = { 0f },
-    editMode: Boolean = false,
-    editWeek: Int = 1,
-    allWeekCourses: List<CourseEntity> = emptyList(),
+    motion: WeekLayerMotion,
+    editState: WeekGridEditState = WeekGridEditState(),
+    editActions: WeekGridEditActions = WeekGridEditActions(),
     editScrollState: ScrollState? = null,
-    onEnterEditMode: () -> Unit = {},
-    onUpdateSingleWeekCourse: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
-    conflictFocusCourseId: Long? = null,
-    conflictFocusCourseKey: String? = null,
-    onResolveCourseConflict: (CourseEntity, CourseEntity) -> Unit = { _, _ -> },
-    onDeleteSingleWeekCourse: (CourseEntity) -> Unit = {},
-    activeOverlayCourseId: Long? = null,
-    activeOverlayTargetKey: String? = null,
-    activeOverlayTargetWeek: Int = 0,
-    onStartWeekEditOverlay: (WeekEditOverlayRequest) -> Unit = {},
-    onDragWeekEditOverlay: (Offset) -> Unit = {},
-    onFinishMoveOverlay: (Velocity) -> Unit = {},
-    onFinishResizeOverlay: (Velocity) -> Unit = {},
-    onCancelWeekEditOverlay: () -> Unit = {},
-    canSelectAddSlot: Boolean = false,
-    onBlankLongPress: () -> Unit = {},
-    railClockDay: Int? = null,
-    railClockPeriods: List<PeriodEntity> = emptyList(),
-    railClockCourseId: Long? = null,
-    onCourseClick: (CourseEntity, Rect?) -> Unit
+    railClock: WeekRailClockSpec = WeekRailClockSpec(),
+    onRenderedCardCountChanged: ((Int) -> Unit)? = null
 ) {
+    val editMode = editState.editMode
+    val editWeek = editState.editWeek
+    val outgoing = motion.outgoing
+    val layerOffset = motion.layerOffset
+    val gestureOffset = motion.gestureOffset
     val density = LocalDensity.current
     val editActivation = animateFloatAsState(
         targetValue = if (editMode) 1f else 0f,
@@ -612,9 +135,10 @@ internal fun WeekCourseColumnsLayer(
         label = "week-edit-activation"
     )
     val flightRegistry = LocalCourseEditorFlightRegistry.current
+    val resources = LocalContext.current.resources
     val courseCopy = LocalCourseCopy.current
     val addition = LocalWeekCourseAddition.current
-    val additionEnabled = canSelectAddSlot && addition != null && courseCopy?.active != true
+    val additionEnabled = editState.canSelectAddSlot && addition != null && courseCopy?.active != true
     val copyHaptic = LocalHapticFeedback.current
     val copyPicking = courseCopy?.phase == CourseCopyPhase.Selecting && !outgoing
     val selectCopyPosition: (Offset) -> Unit = { point ->
@@ -625,9 +149,9 @@ internal fun WeekCourseColumnsLayer(
             val day = weekdays.getOrNull(if (grid.rightToLeft) weekdays.lastIndex - physicalColumn else physicalColumn)
             if (day != null && com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(config,
                     scheduleWeekStartDate(config, editWeek).plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, day))) != null) {
-                courseCopy.reject("调休日请在原课程日期复制课程")
+                courseCopy.reject(resources.getString(R.string.home_copy_adjusted_day_reject))
             } else {
-                when (courseCopyGridTap(courseCopy, editWeek, grid, weekdays, periods, point)) {
+                when (courseCopyGridTap(courseCopy, editWeek, grid, weekdays, periods, point, resources)) {
                     CourseCopyTap.Selected -> copyHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     CourseCopyTap.Confirmed -> copyHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     CourseCopyTap.Rejected -> Unit
@@ -640,12 +164,7 @@ internal fun WeekCourseColumnsLayer(
     DisposableEffect(flightRegistry, editWeek) {
         onDispose { flightRegistry?.remove(editWeek) }
     }
-    val supplementaryCoursesByDay = remember(courses, periods) {
-        emptyMap<Int,List<CourseEntity>>()
-    }
-    val coursesByWeekday = remember(courses, periods) {
-        courses.flatMap { courseWeekDisplayFragments(it, periods) }.groupBy { it.weekday }
-    }
+    val coursesByWeekday = remember(courses) { courses.groupBy(CourseEntity::weekday) }
     val periodIndexes = remember(periods) { periods.map { it.periodIndex } }
     val inheritedTimeGrid = LocalWeekTimeSlotGrid.current
     val timeGrid = remember(inheritedTimeGrid, config.timeSlotCoursesJson, weekdays, periods, cardHeight, courses, referenceCourses) {
@@ -654,8 +173,8 @@ internal fun WeekCourseColumnsLayer(
             periods.size, cardHeight.value, visibleWeekdays = weekdays, periods = periods,
             clockIntervals = (courses + referenceCourses).flatMap { com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments(it,periods) }.map { it.start to it.end })
     }
-    val railClockGrid = remember(timeGrid, railClockPeriods) {
-        railClockPeriods.takeIf { it.isNotEmpty() }?.let(timeGrid::withLessonClocks)
+    val railClockGrid = remember(timeGrid, railClock.periods) {
+        railClock.periods.takeIf { it.isNotEmpty() }?.let(timeGrid::withLessonClocks)
     }
     val timeLabelStyle = weekCourseTimeLabelStyle()
     val timeLabelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -664,34 +183,34 @@ internal fun WeekCourseColumnsLayer(
             timeLabelMeasurer.measure("00:00", style = timeLabelStyle, softWrap = false, maxLines = 1).size.height
         }.toDp().value
     }
+    val rowTopsPx = remember(timeGrid.rowTops, density) {
+        timeGrid.rowTops.map { with(density) { it.dp.toPx() } }
+    }
+    // Focus only changes which course is in front. Keep grouping independent of focus.
+    val conflictGroupsByDay = remember(coursesByWeekday, weekdays, periodIndexes, periods) {
+        weekdays.associateWith { day ->
+            buildWeekConflictGroups(coursesByWeekday[day].orEmpty(), periodIndexes, periods)
+        }
+    }
     val renderedSegmentsByDay = remember(
-        coursesByWeekday,
-        weekdays,
-        periodIndexes,
-        periods,
-        conflictFocusCourseId,
-        conflictFocusCourseKey
+        conflictGroupsByDay, weekdays, periods, editState.conflictFocusCourseId, editState.conflictFocusCourseKey
     ) {
         weekdays.associateWith { day ->
             renderedWeekSegments(
                 weekday = day,
                 periods = periods,
-                conflictGroups = buildWeekConflictGroups(
-                    coursesByWeekday[day].orEmpty(),
-                    periodIndexes,
-                    periods
-                ),
-                conflictFocusCourseId = conflictFocusCourseId,
-                conflictFocusCourseKey = conflictFocusCourseKey
+                conflictGroups = conflictGroupsByDay.getValue(day),
+                conflictFocusCourseId = editState.conflictFocusCourseId,
+                conflictFocusCourseKey = editState.conflictFocusCourseKey
             )
         }
     }
     val cardBoundsByDay = remember(renderedSegmentsByDay, periods, cardHeight, timeGrid,
-        railClockDay, railClockGrid, railClockCourseId, timeLabelHeight) {
+        railClock.day, railClockGrid, railClock.courseId, timeLabelHeight) {
         renderedSegmentsByDay.mapValues { (day, segments) ->
             segments.map { rendered ->
                 val segment = rendered.segment
-                val rail = railClockGrid.takeIf { day == railClockDay && segment.course.id == railClockCourseId }
+                val rail = railClockGrid.takeIf { day == railClock.day && segment.course.id == railClock.courseId }
                 weekCardVerticalBounds(segment, periods, cardHeight, rail ?: timeGrid,
                     timeLabelHeight + WeekCustomTimeLabelGap, useRailClocks = rail != null)
             }
@@ -768,28 +287,17 @@ internal fun WeekCourseColumnsLayer(
         }
         addition?.select(target)
     }
-    val latestBlankLongPress by rememberUpdatedState(onBlankLongPress)
-    val supplementaryReferencesByDay = remember(referenceCourses, courses, config.showNonCurrentWeekCourses,
-        editWeek, weekdays, adjustmentsByDay, periods) {
-        weekdays.associateWith { day ->
-            if (config.showNonCurrentWeekCourses && adjustmentsByDay[day]?.let { it.sourceDate == null } != true)
-                emptyList<CourseEntity>()
-            else emptyList()
-        }
-    }
+    val latestBlankLongPress by rememberUpdatedState(editActions.onBlankLongPress)
     // Count presentation cards only for animation, never for reminders or course statistics.
     // Adjacent retained weeks must not overwrite the current page's animation policy.
     if (onRenderedCardCountChanged != null) SideEffect {
         onRenderedCardCountChanged(bandRuns.sumOf { it.second.size } + weekdays.sumOf { day ->
             val adjustment = adjustmentsByDay[day]
             if (adjustment?.allDayPlaceholder == true && adjustment.sourceDate == null) 1 else
-                renderedSegmentsByDay[day].orEmpty().size + referencesByDay[day].orEmpty().size +
-                    if (showSupplementaryRows) supplementaryCoursesByDay[day].orEmpty().size +
-                        supplementaryReferencesByDay[day].orEmpty().size else 0
+                renderedSegmentsByDay[day].orEmpty().size + referencesByDay[day].orEmpty().size
         })
     }
-    val tailCardOrder = remember(renderedSegmentsByDay, supplementaryCoursesByDay,
-        referencesByDay, supplementaryReferencesByDay, showSupplementaryRows, weekdays, periods, cardHeight, timeGrid, bandRuns) {
+    val tailCardOrder = remember(renderedSegmentsByDay, referencesByDay, weekdays, periods, cardHeight, timeGrid, bandRuns) {
         val ordinaryCards = weekdays.flatMapIndexed { column, day ->
             val scheduled = renderedSegmentsByDay[day].orEmpty().map { rendered ->
                 val segment = rendered.segment
@@ -800,22 +308,10 @@ internal fun WeekCourseColumnsLayer(
                     column
                 )
             }
-            val supplementary = supplementaryCoursesByDay[day].orEmpty().mapIndexed { index, course ->
-                Triple(
-                    weekSupplementaryTailKey(day, course.id, index),
-                    timeGrid.totalHeight / cardHeight.value + index + 1f,
-                    column
-                )
-            }
             val references = referencesByDay[day].orEmpty().map { card ->
                 Triple(weekReferenceTailKey(day, card), card.top / cardHeight.value, column)
             }
-            val supplementaryReferences = if (showSupplementaryRows)
-                supplementaryReferencesByDay[day].orEmpty().mapIndexed { index, course ->
-                    Triple(weekReferenceSupplementaryTailKey(day, course.id, index),
-                        timeGrid.totalHeight / cardHeight.value + supplementary.size + index + 1f, column)
-                } else emptyList()
-            scheduled + supplementary + references + supplementaryReferences
+            scheduled + references
         }
         val specialRows = bandRuns.filter { it.second.isNotEmpty() }.map { (band, runs) ->
             Triple(weekTimeSlotTailKey(band.slot.id), band.top / cardHeight.value, runs.first().first)
@@ -826,26 +322,22 @@ internal fun WeekCourseColumnsLayer(
             card.first to if (cards.size > 1) index.toFloat() / (cards.size - 1) else 0.5f
         }.toMap()
     }
-    val tailColumnOrder = remember(renderedSegmentsByDay, supplementaryCoursesByDay,
-        referencesByDay, supplementaryReferencesByDay, showSupplementaryRows, weekdays) {
+    val tailColumnOrder = remember(renderedSegmentsByDay, referencesByDay, weekdays) {
         val occupied = weekdays.filter { day ->
             renderedSegmentsByDay[day].orEmpty().isNotEmpty() ||
-                supplementaryCoursesByDay[day].orEmpty().isNotEmpty() ||
-                referencesByDay[day].orEmpty().isNotEmpty() ||
-                (showSupplementaryRows && supplementaryReferencesByDay[day].orEmpty().isNotEmpty())
+                referencesByDay[day].orEmpty().isNotEmpty()
         }
         occupied.mapIndexed { index, day ->
             day to if (occupied.size > 1) index.toFloat() / (occupied.size - 1) else 0.5f
         }.toMap()
     }
     var draggingDayIndex by remember { mutableStateOf<Int?>(null) }
-    var draggingCourseId by remember { mutableStateOf<Long?>(null) }
     // The pager path supplies a zero offset. Keeping a full-grid layer at rest clips the
     // outermost columns' glass differently from the cards in the middle.
-    val gridMoving = layerOffset.isRunning || layerOffset.value != 0f || gestureOffset() != 0f
+    val gridMoving = layerOffset?.isRunning == true || (layerOffset?.value ?: 0f) != 0f || gestureOffset() != 0f
     val gridMotionModifier = if (gridMoving) Modifier.graphicsLayer {
         clip = false
-        translationX = layerOffset.value + gestureOffset()
+        translationX = (layerOffset?.value ?: 0f) + gestureOffset()
     } else Modifier
     BoxWithConstraints(
         modifier = modifier
@@ -865,7 +357,7 @@ internal fun WeekCourseColumnsLayer(
                         with(density) { cardHeight.toPx() }, with(density) { 4.dp.toPx() },
                         periodIndexes, editScrollState, editScrollState?.value ?: 0,
                         flightLayoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl,
-                        rowTops = timeGrid.rowTops.map { with(density) { it.dp.toPx() } }
+                        rowTops = rowTopsPx
                     ))
                 }
             }
@@ -931,6 +423,18 @@ internal fun WeekCourseColumnsLayer(
                 }
             }
         }
+        val gridMetrics = WeekGridMetrics(
+            periods = periods,
+            cardHeight = cardHeight,
+            cardColor = cardColor,
+            emptyBackground = ComposeColor.Transparent,
+            timeGrid = timeGrid,
+            timeLabelHeight = timeLabelHeight,
+            gridColumnWidth = dayColumnWidth,
+            periodRowHeight = cardHeight,
+            weekdayCount = weekdays.size
+        )
+        val columnMotion = motion.copy(layerTravel = travel)
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEachIndexed { columnIndex, day ->
                 val shortcutPivotX = courseShortcutPivot(columnIndex, weekdays.size, layoutDirection)
@@ -938,7 +442,8 @@ internal fun WeekCourseColumnsLayer(
                 val adjustedDay = dayAdjustment != null
                 // Days off keep their regular cards on screen, greyed and read-only.
                 val cancelledDay = adjustedDay && dayAdjustment.sourceDate == null
-                val enterDayEditMode = { if (!adjustedDay) onEnterEditMode() }
+                val dayEditActions = if (adjustedDay) editActions.copy(onEnterEditMode = {}) else editActions
+                val dayEditState = if (adjustedDay && editState.editMode) editState.copy(editMode = false) else editState
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -950,121 +455,29 @@ internal fun WeekCourseColumnsLayer(
                 ) {
                     val fullDayPlaceholder = cancelledDay && dayAdjustment?.allDayPlaceholder == true
                     WeekDayColumn(
-                        courses = coursesByWeekday[day].orEmpty(),
-                        renderedSegments = if (fullDayPlaceholder) emptyList() else renderedSegmentsByDay[day].orEmpty(),
-                        visibleCardBounds = if (fullDayPlaceholder) emptyList() else cardBoundsByDay[day].orEmpty(),
-                        referenceCards = referencesByDay[day].orEmpty(),
-                        holidayLabel = if (fullDayPlaceholder) dayAdjustment?.label.orEmpty().ifBlank { "假期" } else null,
-                        tailCardOrder = tailCardOrder,
-                        tailColumnFraction = tailColumnOrder[day],
-                        periods = periods,
-                        cardHeight = cardHeight,
-                        cardColor = cardColor,
-                        emptyBackground = ComposeColor.Transparent,
-                        timeGrid = timeGrid,
-                        timeLabelHeight = timeLabelHeight,
+                        column = WeekDayColumnData(
+                            dayIndex = day,
+                            renderedSegments = if (fullDayPlaceholder) emptyList() else renderedSegmentsByDay[day].orEmpty(),
+                            visibleCardBounds = if (fullDayPlaceholder) emptyList() else cardBoundsByDay[day].orEmpty(),
+                            referenceCards = referencesByDay[day].orEmpty(),
+                            holidayLabel = if (fullDayPlaceholder) dayAdjustment?.label.orEmpty().ifBlank { stringResource(R.string.home_holiday_default) } else null,
+                            tailCardOrder = tailCardOrder,
+                            tailColumnFraction = tailColumnOrder[day],
+                            shortcutPivotX = shortcutPivotX,
+                            editingAllowed = !adjustedDay,
+                            muted = cancelledDay
+                        ),
+                        grid = gridMetrics,
                         backdrop = backdrop,
                         config = config,
-                        weekMotionDirection = weekMotionDirection,
-                        weekMotionOutgoing = outgoing,
-                        dayIndex = day,
-                        shortcutPivotX = shortcutPivotX,
-                        gridColumnWidth = dayColumnWidth,
-                        periodRowHeight = cardHeight,
-                        layerOffset = layerOffset,
-                        layerTravel = travel,
-                        editMode = editMode && !adjustedDay,
+                        motion = columnMotion,
+                        editState = dayEditState,
                         editActivation = editActivation,
-                        editingAllowed = !adjustedDay,
-                        muted = cancelledDay,
-                        editWeek = editWeek,
-                        allWeekCourses = allWeekCourses,
-                        weekdayCount = weekdays.size,
-                        onEnterEditMode = enterDayEditMode,
-                        onUpdateSingleWeekCourse = onUpdateSingleWeekCourse,
-                        conflictFocusCourseId = conflictFocusCourseId,
-                        conflictFocusCourseKey = conflictFocusCourseKey,
-                        onResolveCourseConflict = onResolveCourseConflict,
-                        onDeleteSingleWeekCourse = onDeleteSingleWeekCourse,
-                        onCourseClick = onCourseClick,
-                        onDragStateChanged = { dayIndex, courseId ->
-                            draggingDayIndex = dayIndex
-                            draggingCourseId = courseId
-                        },
-                        draggingCourseId = draggingCourseId,
-                        activeOverlayCourseId = activeOverlayCourseId,
-                        activeOverlayTargetKey = activeOverlayTargetKey,
-                        activeOverlayTargetWeek = activeOverlayTargetWeek,
-                        onStartWeekEditOverlay = onStartWeekEditOverlay,
-                        onDragWeekEditOverlay = onDragWeekEditOverlay,
-                        onFinishMoveOverlay = onFinishMoveOverlay,
-                        onFinishResizeOverlay = onFinishResizeOverlay,
-                        onCancelWeekEditOverlay = onCancelWeekEditOverlay
+                        editActions = dayEditActions,
+                        onDragStateChanged = { dragDayIndex ->
+                            draggingDayIndex = dragDayIndex
+                        }
                     )
-                    if (showSupplementaryRows) {
-                        Text(
-                            text = if (columnIndex == 0) "其他时间" else "",
-                            modifier = Modifier.height(24.dp).padding(top = 5.dp),
-                            color = glassForegroundColor(config),
-                            fontSize = 9.sp,
-                            maxLines = 1
-                        )
-                        (if (fullDayPlaceholder) emptyList() else supplementaryCoursesByDay[day].orEmpty()).forEachIndexed { index, course ->
-                            val tailKey = weekSupplementaryTailKey(day, course.id, index)
-                            Column(
-                                modifier = Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 2.dp)
-                                    .weekPageTail(
-                                        cardKey = tailKey,
-                                        cardOrderFraction = tailCardOrder[tailKey],
-                                        columnOrderFraction = tailColumnOrder[day]
-                                    )
-                                    .homeSwitchGroup(tailCardOrder[tailKey]),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                WeekCourseTimeLabel(course.customStartTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                    color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                                WeekCourseBlock(
-                                    course = course, periods = periods, height = 64.dp,
-                                    topInGrid = timeGrid.totalHeight.dp + 36.dp + 88.dp * index,
-                                    cardColor = cardColor, backdrop = backdrop,
-                                    config = config, dayIndex = day, gridColumnWidth = dayColumnWidth,
-                                    shortcutPivotX = shortcutPivotX,
-                                    stackIndex = index,
-                                    cardOrderFraction = tailCardOrder[tailKey],
-                                    columnOrderFraction = tailColumnOrder[day],
-                                    editMode = editMode && !adjustedDay, editWeek = editWeek,
-                                    editActivation = editActivation,
-                                    editingAllowed = !adjustedDay,
-                                    muted = cancelledDay,
-                                    allWeekCourses = allWeekCourses,
-                                    onEnterEditMode = enterDayEditMode,
-                                    onDeleteSingleWeekCourse = onDeleteSingleWeekCourse,
-                                    onCourseClick = onCourseClick
-                                )
-                                WeekCourseTimeLabel(course.customEndTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                    color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                            }
-                        }
-                        val supplementaryReferences = supplementaryReferencesByDay[day].orEmpty()
-                        supplementaryReferences.forEachIndexed { index, course ->
-                            val tailKey = weekReferenceSupplementaryTailKey(day, course.id, index)
-                            key(tailKey) {
-                                Column(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 2.dp)
-                                    .weekPageTail(tailKey, tailCardOrder[tailKey], tailColumnOrder[day])
-                                    .homeSwitchGroup(tailCardOrder[tailKey]),
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    WeekCourseTimeLabel(course.customStartTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                        color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                                    CourseGlassCard(backdrop, config, Modifier.fillMaxWidth().height(64.dp),
-                                        course = course, muted = true) {
-                                        WeekCourseOverlayCardContent(course, config, muted = true)
-                                    }
-                                    WeekCourseTimeLabel(course.customEndTime.orEmpty(), fontSize = 8.sp, lineHeight = 10.sp,
-                                        color = glassForegroundColor(config), modifier = Modifier.height(12.dp))
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -1075,7 +488,7 @@ internal fun WeekCourseColumnsLayer(
                 rowHeight = with(density) { cardHeight.toPx() }, gap = with(density) { 4.dp.toPx() },
                 periodIndexes = periodIndexes, scroll = null, scrollAtCapture = 0,
                 rightToLeft = flightLayoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl,
-                rowTops = timeGrid.rowTops.map { with(density) { it.dp.toPx() } }
+                rowTops = rowTopsPx
             ),
             weekdays = weekdays, periods = periods, config = config, onSelect = selectCopyPosition
         )

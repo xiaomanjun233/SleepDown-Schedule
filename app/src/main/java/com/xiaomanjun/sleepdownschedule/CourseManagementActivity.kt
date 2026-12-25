@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import com.xiaomanjun.sleepdownschedule.core.locale.LocalizedActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -29,11 +29,12 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xiaomanjun.sleepdownschedule.app.state.*
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.core.performance.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.CourseManagementCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.core.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.CourseManagementCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
+import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
 import com.xiaomanjun.sleepdownschedule.domain.course.*
 import com.xiaomanjun.sleepdownschedule.feature.course.management.*
@@ -45,8 +46,9 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import java.util.concurrent.atomic.AtomicBoolean
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 
-open class CourseManagementActivity : ComponentActivity() {
+open class CourseManagementActivity : LocalizedActivity() {
     private var stateHandoffToken: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,15 +62,15 @@ open class CourseManagementActivity : ComponentActivity() {
         stateHandoffToken = intent.courseManagementInitialStateTokenOrNull()
         val initialState = CourseManagementStateHandoffStore.get(stateHandoffToken)
         setContent {
-            val app = application as CourseScheduleApp
+            val dataOwner = application.scheduleData
             val viewModel: ScheduleViewModel = viewModel(
-                factory = ScheduleViewModelFactory(app, app.repository)
+                factory = ScheduleViewModelFactory(application, dataOwner.repository)
             )
             val liveState by viewModel.state.collectAsStateWithLifecycle()
             val state = stableCourseManagementState(liveState, initialState)
             CourseScheduleTheme(config = state.config) {
                 CourseManagementColorProvider(state) {
-                    GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
+                    SleepDownSettingsTheme(settingsVisualConfig(state.config)) {
                         Box(Modifier.fillMaxSize()) {
                             CrossActivityTransitionHost(
                                 activity = this@CourseManagementActivity,
@@ -105,7 +107,7 @@ open class CourseManagementActivity : ComponentActivity() {
                                         }
                                 ) {
                                     DetailActivityScaffold(
-                                        title = "课程管理",
+                                        title = getString(R.string.course_management_title),
                                         config = state.config,
                                         onBack = requestClose
                                     ) {

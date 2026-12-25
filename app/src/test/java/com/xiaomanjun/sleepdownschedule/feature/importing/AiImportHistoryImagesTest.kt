@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, application = Application::class, sdk = [28])
@@ -25,6 +26,24 @@ class AiImportHistoryImagesTest {
     private val images = listOf(RenderedPageImage(1, "image/jpeg", "cGFnZTE="), RenderedPageImage(2, "image/png", "cGFnZTI="))
     @Before fun prepare() { AiImportHistoryStore.clear(context); AiImportHistoryStore.setRetentionDays(context, 30) }
     @After fun cleanup() { AiImportHistoryStore.clear(context) }
+
+    @Test fun editingAnotherConversationPreservesUnrecognizedContextFieldsAndImageReferences() {
+        val original = AiEduImportProgress(taskId = "original", screenshotPreviews = images, finished = true)
+        AiImportHistoryStore.record(context, draft, original)
+        val id = AiImportHistoryStore.load(context).single().id
+        val file = File(context.filesDir, "ai_import_history/$id.json")
+        val saved = JSONObject(file.readText()).put("futureField", "keep").toString()
+        file.writeText(saved)
+
+        val other = draft.copy(courses = listOf(draft.courses.single().copy(name = "物理")))
+        val progress = AiEduImportProgress(taskId = "other", finished = true)
+        AiImportHistoryStore.record(context, other, progress)
+        AiImportHistoryStore.updateMatching(context, other, other, progress.copy(userPrompt = "核对"))
+
+        assertEquals("核对", AiImportHistoryStore.load(context).first().prompt)
+        assertEquals(saved, file.readText())
+        assertEquals(images, AiImportHistoryStore.loadEntry(context, id)!!.context!!.screenshotPreviews)
+    }
 
     @Test fun largeOriginalImagesSurviveDiskReloadMetadataUpdatesAndDeleteWithTheirHistory() {
         val large = images + RenderedPageImage(3, "image/png", Base64.encodeToString(ByteArray(MaxAiImportContextBytes + 1), Base64.NO_WRAP))

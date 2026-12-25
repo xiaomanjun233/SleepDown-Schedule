@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.update.DownloadPackageKind
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
 import com.xiaomanjun.sleepdownschedule.feature.update.UpdateDownloadState
@@ -33,7 +34,7 @@ object ColorOSCourseComponentInstaller {
     suspend fun download(context: Context): Result<CourseComponentDownloadCheck> {
         val release = GiteeAppUpdater.findReleaseAsset(
             expectedNames = componentFileNames,
-            displayName = "课程组件",
+            displayName = context.getString(R.string.exp_component_title),
             packageKind = DownloadPackageKind.CourseComponent
         ).getOrElse { return Result.failure(it) }
         val apk = GiteeAppUpdater.downloadApk(context, release).getOrElse { return Result.failure(it) }
@@ -49,24 +50,24 @@ object ColorOSCourseComponentInstaller {
             PackageManager.GET_SIGNATURES
         }
         val downloaded = packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
-            ?: error("下载的文件不是有效的课程组件 APK")
+            ?: error(context.getString(R.string.exp_component_invalid_apk))
         require(downloaded.packageName == ColorOSCourseContract.PROXY_PACKAGE) {
-            "课程组件包名不符，已停止安装"
+            context.getString(R.string.exp_component_package_mismatch)
         }
         require(downloaded.applicationInfo?.metaData?.getString(ColorOSCourseContract.PROXY_METADATA_KEY) ==
             ColorOSCourseContract.PROXY_METADATA_VERSION) {
-            "下载的 APK 缺少 SleepDown 课程组件标识"
+            context.getString(R.string.exp_component_missing_metadata)
         }
         val app = packageManager.getPackageInfo(context.packageName, flags)
         val appSigners = signers(app)
         require(appSigners.isNotEmpty() && signers(downloaded) == appSigners) {
-            "课程组件签名与 SleepDown 不一致，已停止安装"
+            context.getString(R.string.exp_component_signature_mismatch)
         }
         val installed = runCatching {
             packageManager.getPackageInfo(ColorOSCourseContract.PROXY_PACKAGE, flags)
         }.getOrNull()
         require(installed == null || signers(installed) == appSigners) {
-            "已安装的 WakeUp 课程表占用相同包名，无法覆盖"
+            context.getString(R.string.exp_component_wakeup_installed_conflict)
         }
         val downloadedCode = downloaded.longVersionCodeCompat()
         val installedCode = installed?.longVersionCodeCompat()

@@ -1,60 +1,64 @@
-# 开发文档入口
+# SleepDown 开发文档中心
 
-外部贡献从 [CONTRIBUTING.md](../CONTRIBUTING.md)开始。维护者和 AI 接手时先完整阅读 [AGENTS.md](../AGENTS.md)，接续工作再读 [AI_HANDOFF.md](AI_HANDOFF.md)，核对实际 Git 与 PR；分支、提交和合并统一按 [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md)执行。新任务按需查模块文档，无需遍历全部历史报告。
+> 维护原则：规范类文档（第 1–4 节）直接描述**当前架构、模块边界与设计契约**，不按日期追加流水账；阶段调查与历史验证统一留在 `docs/reports/` 归档。事实来源以当前代码、构建配置、Manifest 与实机行为为准。
 
-## 文档职责
+首次参与开发请先阅读 [项目介绍](../README.md) 与 [贡献指南](../CONTRIBUTING.md)；接续开发请先阅读 [协作约定](../AGENTS.md) 与 [当前交接](AI_HANDOFF.md)，再核对工作树、分支与代码。
 
-| 入口 | 负责内容 | 何时更新 |
-| --- | --- | --- |
-| [根 README](../README.md) | 产品介绍、获取源码与构建入口 | 用户可见功能或获取方式变化 |
-| [AGENTS.md](../AGENTS.md) | 人与各类助手共用的长期边界、验证和本机交付方式 | 长期协作约定变化 |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | 外部贡献者的 Fork、构建、PR 与评审入口 | 对外贡献流程变化 |
-| [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md) | 分支、提交、PR、CI、合并、清理和交接的统一流程 | 开发流程变化 |
-| [RELEASE_MODEL.md](RELEASE_MODEL.md) | 版本、渠道、发布规则与注明日期的基线快照 | 发布或 main 回流关系变化 |
-| [AI_HANDOFF.md](AI_HANDOFF.md) | 当前目标、分支/PR、已有授权来源、验证、产物和下一步 | 阶段交付、更换助手或任务结束 |
-| 专项规范 | 对应模块的设计与实现约定 | 模块契约或实现路线变化 |
-| 日期报告、`reports/`、`archive/` | 当时的调查、验收和暂停实验记录 | 形成可追溯的阶段结论；后续纠正需注明时间与新证据 |
-| 根目录 `release-notes/` | 每次 Beta 与正式版的产品更新说明 | 对应发布时 |
+---
 
-[CLAUDE.md](../CLAUDE.md) 与 [GEMINI.md](../GEMINI.md) 只指向上述入口，不各自复制规则。其他助手同样可从 `AGENTS.md` 与交接页开始。交接页是当前状态的摘要，代码、构建配置、实际 Git 和平台状态才是事实来源；用户授权须能追溯到原指令。
+## 1. 架构与模块规范（Normative）
 
-## 按任务查阅
-
-| 任务 | 参考文档 |
+| 文档 | 覆盖范围 |
 | --- | --- |
-| 当前版本、Beta / 正式版与历史实验线 | [RELEASE_MODEL.md](RELEASE_MODEL.md)、[EXP_BRANCH_AND_RELEASES.md](EXP_BRANCH_AND_RELEASES.md) |
-| 换助手、续做与当前待验收事项 | [AI_HANDOFF.md](AI_HANDOFF.md) |
-| 最初十个 Beta 的功能与时间证据 | [EARLY_BETA_HISTORY.md](EARLY_BETA_HISTORY.md) |
-| 每轮开发、PR、收尾与工作树整理 | [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md) |
-| 2026-10-19 的旧 PR、Actions 通知与回流调查 | [仓库整理报告](reports/2026-10-19-repository-pr-actions-cleanup.md) |
-| 1.2.7-r1 修复版发布 | [发布与核验记录](2026-10-19-stable-1.2.7-r1-release.md) |
-| 1.2.7.1 兼容补发与 r1 下架 | [更新识别修复、发布与核验记录](reports/2026-10-20-update-revision-compatibility.md) |
-| 按用户任务查功能与实现入口 | [FEATURE_MAP.md](FEATURE_MAP.md) |
-| 目录、依赖与结构调整 | [PROJECT_STRUCTURE.md](architecture/PROJECT_STRUCTURE.md)、[CODE_ORGANIZATION.md](architecture/CODE_ORGANIZATION.md) |
-| 课程时间、独立与日期作息、Room 50、拾光 JSON 和备份兼容 | [COURSE_TIME_MODEL.md](architecture/COURSE_TIME_MODEL.md) |
-| 全项目架构审查、首批重构与后续顺序 | [2026-10-20 架构审查](reports/2026-10-20-architecture-review.md) |
-| 首页导入状态、通知编解码、自定义课时显示与自动静音续作 | [2026-10-20 续作与课程修复](reports/2026-10-20-architecture-followup-and-course-fixes.md) |
-| 个性化、共享值、事务准备、教务/通知/材质边界及 ChatGPT/模型列表修复 | [2026-10-20 架构收口与 AI 修复](reports/2026-10-20-architecture-completion-and-ai-fixes.md) |
-| 功能内课表状态、共享转场计算与根包别名检查 | [2026-10-21 状态与转场边界续作](reports/2026-10-21-schedule-state-and-transition-boundaries.md) |
-| 动效参数、帧计算及播放职责整理的验证 | [2026-10-21 动效维护整理](reports/2026-10-21-motion-maintainability.md) |
-| 根节点更新会话、生命周期、剩余循环与分支迁移 | [2026-10-21 根节点续作](reports/2026-10-21-root-and-workflow-followup.md) |
-| 金标官方能力调查及旧 Oplus 动画退役 | [接入调查](reports/2026-10-21-sharedviewkit-integration-audit.md)、[首批实现与验证](reports/2026-10-21-sharedviewkit-pilot.md) |
-| 页面、弹窗、选择器与公共控件 | [SLEEPDOWN_DESIGN_SYSTEM.md](architecture/SLEEPDOWN_DESIGN_SYSTEM.md) |
-| 2026-11-11 首页采样、公共材质与动效重构 | [架构梳理与验证](reports/2026-11-11-home-render-architecture.md) |
-| 玻璃采样、渲染和生命周期 | [LIQUID_GLASS_FRAMEWORK.md](performance/LIQUID_GLASS_FRAMEWORK.md) |
-| 可选凝光材质、公共控件协议与运行时门控 | [SLEEPDOWN_COLOROS_FRAMEWORK.md](architecture/SLEEPDOWN_COLOROS_FRAMEWORK.md) |
-| 跨 Activity 转场 | [TRANSITION_FRAMEWORK.md](TRANSITION_FRAMEWORK.md) |
-| 定位动效参数、播放与资源释放边界 | [动效维护入口](architecture/MOTION_MAINTENANCE.md) |
-| AI 文件导入 | [AI_FILE_IMPORT.md](ai/AI_FILE_IMPORT.md) |
-| AI 任务循环、材料／教务工作区、插嘴与排队 | [AGENT_HARNESS.md](ai/AGENT_HARNESS.md) |
-| 临时写脚本、精确编辑与教务注入的本地验证 | [AI_SCRIPT_SMOKE_TEST.md](ai/AI_SCRIPT_SMOKE_TEST.md) |
-| AI助理 | [DAY_AGENT_RUNTIME.md](architecture/DAY_AGENT_RUNTIME.md) |
-| 备份与升级 | [BACKUP_FORMAT_V1.md](migration/BACKUP_FORMAT_V1.md)、[1_2_0_PACKAGE_MIGRATION.md](migration/1_2_0_PACKAGE_MIGRATION.md) |
-| 节次设置 | [PERIOD_SCHEMES_GUIDE.md](PERIOD_SCHEMES_GUIDE.md) |
-| 厂商实验功能的历史与隔离边界 | [EXP_BRANCH_AND_RELEASES.md](EXP_BRANCH_AND_RELEASES.md) |
+| [项目结构与模块边界](architecture/PROJECT_STRUCTURE.md) | 仓库多模块结构（`:app`、`:sleepdown-backdrop`、`:sleepdown-coui`、`:schedule-domain`、`:agent-runtime`）、包依赖方向与稳定 Android 入口 |
+| [代码组织与架构检查](architecture/CODE_ORGANIZATION.md) | 职责边界、拆分规则与 `scripts/check_architecture.py` 自动化校验 |
+| [功能地图与代码入口](FEATURE_MAP.md) | 按用户功能定位源码目录与专题规范 |
+| [课程时间模型与 Room 迁移](architecture/COURSE_TIME_MODEL.md) | 课程原始时间、节次映射与连续数据库迁移契约 |
+| [校园生活架构规范](architecture/CAMPUS_LIFE.md) | 校园控制中心下拉状态机、功能包运行时、成绩/学分/考试、课表自动刷新与渲染约束 |
 
-## 维护方式
+## 2. 视觉、设计系统与动效（Visual & Motion）
 
-长期规则在所属规范维护，其他入口引用；当前状态更新交接页，完整经过引用报告。不要将一次失败、旧测试数量、临时禁令或“本轮不做”追加成全局要求；专项文档也不能阻止用户明确要求修复的功能。
+| 文档 | 覆盖范围 |
+| --- | --- |
+| [SleepDown 设计系统](architecture/SLEEPDOWN_DESIGN_SYSTEM.md) | 公共 Token、二级页壳、双视效装配、`AppOverlayHost`、COUI-Kit Popup/级联菜单、Dialog/Picker/QuickSheet 与 IME 契约 |
+| [凝光（Glow）与 COUI-Kit 规范](architecture/GLOW_FRAMEWORK.md) | 凝光材质装配、应用内开关控制策略（不随系统省电自动关闭）、公共控件协议与采样生命周期 |
+| [COUI-Kit 源码接入架构](../third_party/coui-kit/SLEEPDOWN_INTEGRATION.md) | `:sleepdown-coui` 上游基线、本地扩展、Popup 菜单引擎与回弹工厂 |
+| [液态玻璃与 Backdrop 渲染框架](performance/LIQUID_GLASS_FRAMEWORK.md) | `:sleepdown-backdrop` 与 `glass/` 采样域、大玻璃与分组策略、同 Activity Morph 控制器 |
+| [动效维护入口](architecture/MOTION_MAINTENANCE.md) | 首页、校园生活、课程编辑、Popup、横屏分栏与跨 Activity 动效参数与释放时机 |
+| [跨 Activity 转场框架](TRANSITION_FRAMEWORK.md) | 金标 `SharedViewKit` 能力查询、逐路线门控、渠道隔离与 Legacy 回退 |
+| [性能与视觉基线](PERFORMANCE_VISUAL_BASELINE.md) | 性能优化不可破坏的视觉不变量、参考场景与性能门槛 |
 
-历史工作空间盘点见 [2026-09-25](2026-09-25-workspace-audit.md)和 [2026-10-19](reports/2026-10-19-repository-pr-actions-cleanup.md)，它们不表示今天所有工作树都可清理。Release Notes 是当时交付记录，不自动定义当前代码状态。引用历史结论时核对日期、代码与适用范围。
+## 3. 业务功能与 AI 专项（Features & AI）
+
+| 文档 | 覆盖范围 |
+| --- | --- |
+| [节次与作息方案指南](PERIOD_SCHEMES_GUIDE.md) | 通用作息库、直接时间线编辑、分段起点与课程重映射 |
+| [课程勿扰规范](COURSE_QUIET_HOURS.md) | `AutomaticZenRule` 自动勿扰、媒体音量联动与权限引导 |
+| [AI 任务运行框架](ai/AGENT_HARNESS.md) | 独立 `:agent-runtime` 回合循环、工具回执与输入队列 |
+| [今日助手工具与提示词规范](architecture/DAY_AGENT_RUNTIME.md) | 今日助手请求阶段、工具生命周期、自检与本地写入原语 |
+| [AI 文件导入与预览确认](ai/AI_FILE_IMPORT.md) | 多模态文件解析、格式修复上限、预览与确认写入边界 |
+| [AI 教务脚本冒烟测试](ai/AI_SCRIPT_SMOKE_TEST.md) | 教务适配脚本本地验证入口 |
+| [ChatGPT 账号登录规范](ai/CHATGPT_SIGN_IN.md) | OAuth 授权、会话管理与 Responses 传输约定 |
+
+## 4. 数据兼容、迁移与发布（Data & Release）
+
+| 文档 | 覆盖范围 |
+| --- | --- |
+| [备份格式 V1](migration/BACKUP_FORMAT_V1.md) | `.sleepdown` 备份 Schema、版本兼容与敏感字段排除规则 |
+| [1.2.0 旧包迁移指南](migration/1_2_0_PACKAGE_MIGRATION.md) | 旧身份 `com.example.courseschedule` 经 `.sleepdown` 迁移链路 |
+| [迁移测试计划](migration/MIGRATION_TEST_PLAN.md) · [持久化审计](migration/PERSISTENCE_AUDIT.md) · [签名审计](migration/RELEASE_SIGNING_AUDIT.md) | Room 连续迁移验证、持久化盘点与发布签名核对 |
+| [开发、提交、PR 与合并规范](DEVELOPMENT_WORKFLOW.md) | 分支策略、提交范围、CI 检查、评审合并与交接维护 |
+| [版本基线与发布模型](RELEASE_MODEL.md) | `main` 主线、`github` / `store` 渠道差异、版本编号与发布核对 |
+| [发布说明目录](../release-notes/) · [第三方声明](../THIRD_PARTY_NOTICES.md) · [补丁说明](../patches/README.md) | 历代用户更新日志、第三方开源许可与上游差异说明 |
+
+---
+
+## 5. 历史调查与阶段报告（Archive / Reports）
+
+> 以下带日期的文档记录当时调查结论与验证证据，**不自动构成当前任务的全局约束**；长期规则统一沉淀到上方第 1–4 节的现行规范中。
+
+- **UI、架构与渲染复盘**：[2026-12-19 清理结果](reports/2026-12-19-ui-residue-repair.md) · [2026-12-19 排查](reports/2026-12-19-ui-residue-audit.md) · [2026-12-18 UI 解耦](reports/2026-12-18-ui-decoupling.md) · [2026-12-17 重构评估](reports/2026-12-17-refactor-assessment.md) · [2026-12-15 分层与双外观](reports/2026-12-15-architecture.md) · [2026-12-14 正式基线审计](reports/2026-12-14-sleepdown-audit.md) · [2026-11-11 首页渲染架构](reports/2026-11-11-home-render-architecture.md)
+- **功能与专项排查**：[2026-12-17 课表核对与 Dock](reports/2026-12-17-review-flow.md) · [2026-12-16 AI 对话重构](reports/2026-12-16-conversation.md) · [2026-12-15 助理与导入回合](reports/2026-12-15-agent-loop.md) · [2026-11-13 图标审计](reports/2026-11-13-coui-icon-audit.md) · [2026-10-21 SharedViewKit 接入](reports/2026-10-21-sharedviewkit-integration-audit.md) · [2026-10-18 玻璃对齐](reports/2026-10-18-nexio-glass-parity.md) · [2026-09-22 自动刷新](reports/2026-09-22-auto-refresh-beta9.md)
+- **历史性能与横屏记录**：`docs/performance/2026-09-*.md`、`docs/2026-10-01-pad-landscape-nexio-review.md`、`docs/2026-10-02-landscape-overhaul.md`、[早期 Beta 历史](EARLY_BETA_HISTORY.md)、[历史实验分支说明](EXP_BRANCH_AND_RELEASES.md)
+
+如需追踪已精简的历史版本，请使用 `git log -- docs/<文件名>` 查阅。

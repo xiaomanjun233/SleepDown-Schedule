@@ -16,21 +16,23 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.DefaultAgentContextTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
-import com.xiaomanjun.sleepdownschedule.feature.importing.aiImportElapsedLabel
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.aiImportElapsedLabel
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -54,9 +56,20 @@ internal fun AiImportStatusCapsule(taskId: String, config: ScheduleConfigEntity,
     val contextFraction = usage.contextUsed?.let { it.toDouble() / limit }
     val context = contextFraction?.let { "${(it * 100).roundToInt()}%" } ?: "—"
     val color = LocalAiImportTextColors.current.secondary
+    val unknownText = stringResource(R.string.import_capsule_unknown)
+    val capsuleStateDesc = stringResource(
+        R.string.import_capsule_state_desc,
+        usage.input?.toString() ?: unknownText,
+        usage.output?.toString() ?: unknownText,
+        limit
+    )
+    val speedDesc = stringResource(R.string.import_capsule_speed_desc, speed)
+    val cacheDesc = stringResource(R.string.import_capsule_cache_desc, cache)
+    val contextDesc = stringResource(R.string.import_capsule_context_desc, context)
+    val resources = LocalContext.current.resources
     GlassSurface(backdrop, config, modifier = modifier.widthIn(max = 360.dp).softBlurEnter(taskId)
         .semantics {
-            stateDescription = "输入 ${usage.input?.toString() ?: "未知"}，输出 ${usage.output?.toString() ?: "未知"} tokens；上下文预算 $limit tokens"
+            stateDescription = capsuleStateDesc
         }, nativeMaterial = true, nativeDark = appUsesDarkTheme(config), nativeElasticTouchFeedback = true,
         debugLabel = "AiImportStatusCapsule") {
         Row(Modifier.animateContentSize(spring(dampingRatio = 0.85f, stiffness = 420f))
@@ -69,10 +82,10 @@ internal fun AiImportStatusCapsule(taskId: String, config: ScheduleConfigEntity,
                     MetricValue(value)
                 }
             }
-            metric(R.drawable.ic_ai_timer, elapsed, aiImportElapsedLabel(now, live.startedAtNanos))
-            metric(R.drawable.ic_ai_speed, speed, "平均输出速度 $speed")
-            metric(R.drawable.ic_ai_cache, cache, "缓存命中 $cache")
-            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "上下文占用 $context" },
+            metric(R.drawable.ic_ai_timer, elapsed, aiImportElapsedLabel(now, live.startedAtNanos, resources))
+            metric(R.drawable.ic_ai_speed, speed, speedDesc)
+            metric(R.drawable.ic_ai_cache, cache, cacheDesc)
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = contextDesc },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Canvas(Modifier.size(16.dp).padding(1.dp)) {
                     val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)

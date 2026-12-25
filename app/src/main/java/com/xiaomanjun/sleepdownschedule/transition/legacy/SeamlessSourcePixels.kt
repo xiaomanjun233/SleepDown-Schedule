@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect as BitmapRect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -21,6 +22,8 @@ internal class SeamlessSourcePixels(
 ) {
     private val sourceWidth = source.width.coerceAtLeast(1f)
     private val sourceHeight = source.height.coerceAtLeast(1f)
+    private val cornerRadiusPx = radiusPx.coerceAtLeast(0f)
+    private val cornerSafetyInsetPx = 2f * density
     private val bitmapWidth = bitmap.width
     private val bitmapHeight = bitmap.height
     private val xResolution = bitmapWidth / sourceWidth
@@ -29,6 +32,9 @@ internal class SeamlessSourcePixels(
     private val rowPaint = Paint().apply { isFilterBitmap = false }
     private val texels = BitmapRect()
     private val area = RectF()
+    private val lowerBodyClip = Path()
+    private val lowerBodyRect = RectF()
+    private val lowerBodyRadii = FloatArray(8)
 
     // Sample above the border and clear of the rounded corner curves. Large-radius capsules
     // can have radius == 0.5 * height, so allow cut up to half the height and side up to 0.45 * width
@@ -69,30 +75,42 @@ internal class SeamlessSourcePixels(
         val sampleSpan = minOf(2, sampleRight - sampleLeft)
         if (cut > 0) patch(canvas, 0, 0, bitmapWidth, cut, bounds.left, bounds.top, bounds.right, cutY)
         if (cut < row) {
-            // Keep the transition band [cut..row] vertically continuous across the rounded-corner
-            // wings by extending the adjacent interior columns instead of jumping straight to [row].
-            if (skinLeft > bounds.left) {
-                patch(canvas, sampleLeft, cut, sampleLeft + sampleSpan, row,
-                    bounds.left, fillTop, skinLeft + 0.5f, rowY + 0.5f)
-            }
-            if (skinRight < bounds.right) {
-                patch(canvas, sampleRight - sampleSpan, cut, sampleRight, row,
-                    skinRight - 0.5f, fillTop, bounds.right, rowY + 0.5f)
-            }
-            patch(canvas, sampleLeft, cut, sampleRight, row,
-                skinLeft, fillTop, skinRight, rowY + 0.5f)
-
-            val extTop = (rowY - 0.5f).coerceAtLeast(bounds.top)
+            // Paint the clean bottom interior row across the lower region first so the curved
+            // corner cutouts and downward extension always show pure card surface, never
+            // horizontally smearing interior pills/capsules that sit inside [cut..row].
             if (skinLeft > bounds.left) {
                 patch(canvas, sampleLeft, row, sampleLeft + sampleSpan, row + 1,
-                    bounds.left, extTop, skinLeft + 0.5f, bounds.bottom)
+                    bounds.left, fillTop, skinLeft + 0.5f, bounds.bottom)
             }
             if (skinRight < bounds.right) {
                 patch(canvas, sampleRight - sampleSpan, row, sampleRight, row + 1,
-                    skinRight - 0.5f, extTop, bounds.right, bounds.bottom)
+                    skinRight - 0.5f, fillTop, bounds.right, bounds.bottom)
             }
             patch(canvas, sampleLeft, row, sampleRight, row + 1,
-                skinLeft - 0.5f, extTop, skinRight + 0.5f, bounds.bottom)
+                skinLeft - 0.5f, fillTop, skinRight + 0.5f, bounds.bottom)
+
+            // Draw the real lower body [cut..row] clipped strictly inside the source's bottom
+            // rounded corners so anti-aliased exterior corner pixels are excluded while interior
+            // capsules and footers stay completely crisp and unstretched.
+            val inset = minOf(cornerSafetyInsetPx * scale, bounds.width * 0.25f, bodyHeight * 0.25f)
+            val clipRadius = (cornerRadiusPx * scale - inset).coerceAtLeast(0f)
+            lowerBodyRect.set(
+                bounds.left + inset,
+                bounds.top,
+                bounds.right - inset,
+                bounds.top + bodyHeight - inset
+            )
+            lowerBodyRadii[4] = clipRadius
+            lowerBodyRadii[5] = clipRadius
+            lowerBodyRadii[6] = clipRadius
+            lowerBodyRadii[7] = clipRadius
+            lowerBodyClip.rewind()
+            lowerBodyClip.addRoundRect(lowerBodyRect, lowerBodyRadii, Path.Direction.CW)
+            val saved = canvas.save()
+            canvas.clipPath(lowerBodyClip)
+            patch(canvas, 0, cut, bitmapWidth, row,
+                bounds.left, fillTop, bounds.right, rowY + 0.5f)
+            canvas.restoreToCount(saved)
         } else {
             patch(canvas, sampleLeft, row, sampleRight, row + 1,
                 bounds.left, fillTop, bounds.right, bounds.bottom)

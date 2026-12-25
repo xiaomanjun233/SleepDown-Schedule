@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.CouiSettingsPageScaffold
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodSchemeDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodTimelineSession
 import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDraft
@@ -27,7 +27,7 @@ import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
-import com.xiaomanjun.sleepdownschedule.platform.coloros.ProvideCouiMaterials
+import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26, 35], application = Application::class)
+@Config(sdk = [26, 35], application = Application::class, qualifiers = "zh-rCN")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PeriodSchemeEditorLiquidGlassUiTest {
     @get:Rule val compose = createComposeRule()
@@ -49,9 +49,9 @@ class PeriodSchemeEditorLiquidGlassUiTest {
     }
 
     @Test
-    @Config(sdk = [35])
-    fun periodSchemeEditorOpensAndAddsPeriodInColorOsGlowMode() {
-        verifyEditorOpensAndAddsPeriod(VisualEffectMode.ColorOsGlow)
+    @Config(sdk = [35], qualifiers = "zh-rCN")
+    fun periodSchemeEditorOpensAndAddsPeriodInGlowMode() {
+        verifyEditorOpensAndAddsPeriod(VisualEffectMode.Glow)
     }
 
     private fun verifyEditorOpensAndAddsPeriod(mode: VisualEffectMode) {
@@ -97,7 +97,7 @@ class PeriodSchemeEditorLiquidGlassUiTest {
         )
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides effects) {
-                ProvideCouiMaterials(couiControlsEnabled = effects.usesCouiControls) {
+                ProvideVisualMaterials(glowEnabled = effects.usesCouiControls) {
                     ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false, enabled = true) { source ->
                         Box(Modifier.fillMaxSize().then(source)) {
                             CouiSettingsPageScaffold(title = "作息管理", config = config, showBack = true) { _, _ ->

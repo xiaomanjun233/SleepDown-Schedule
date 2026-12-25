@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import android.Manifest
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -51,7 +52,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -60,14 +60,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
+import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
-import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
+import com.xiaomanjun.sleepdownschedule.glass.GlassRimSpec
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
@@ -76,6 +81,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 import com.xiaomanjun.sleepdownschedule.glass.ui.verticalGlassAccent
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveAssistantCornerOrnament
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.delay
@@ -105,7 +111,6 @@ fun TodayAgentCard(
     state: AppState,
     date: LocalDate,
     backdrop: Backdrop?,
-    textColor: Color,
     collapsed: Boolean,
     isActive: Boolean,
     weatherEnabled: Boolean,
@@ -113,7 +118,6 @@ fun TodayAgentCard(
     activateAvailableAi: () -> Boolean,
     backgroundMotionState: DayAgentBackgroundMotionState,
     onPrepareOpen: suspend () -> Unit,
-    onAgentDismissed: () -> Unit,
     onAgentAction: AgentActionHandler,
     onImportFile: ((List<android.net.Uri>) -> Unit)? = null
 ) {
@@ -149,7 +153,7 @@ fun TodayAgentCard(
         }
     }
 
-    val backgroundFrozen = com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen.current.value
+    val backgroundFrozen = LocalHomeBackgroundFrozen.current.value
     val staticFacts = remember(state.courses, state.periods, state.config, scheduleName, date, weather) {
         DayAgentRenderCache.facts(state, date, weather, scheduleName, context)
     }
@@ -190,6 +194,10 @@ fun TodayAgentCard(
     )
     val cardVisual = presentation.visual
     val activityAccent = presentation.accent
+    // Only the foreground crosses the popup boundary. Glass must sample the live background
+    // at the moving card's bounds, while text and the progress bar keep their original layout.
+    val recordedForeground = remember { CardForeground() }
+    val foregroundLayer = recordedForeground.takeIf { (dialogOpening || dialogOpen) && !inlineTabletConversation }
     val conversationInitialText = presentation.initialText
 
     fun openConversation(question: String?) {
@@ -197,12 +205,13 @@ fun TodayAgentCard(
         dialogOpening = true
         scope.launch {
             try {
-                // Keep the pager-settled barrier, but do not perform a GPU bitmap readback. The
-                // overlay now redraws the real compact card shell at the measured source bounds.
+                // Give Compose one frame to mount and record the source foreground before
+                // the popup is allowed to take ownership of the card.
+                withFrameNanos { }
                 onPrepareOpen()
                 var resolvedBounds = cardBounds?.takeIf { it.width > 2f && it.height > 2f }
                 repeat(8) {
-                    if (resolvedBounds == null) {
+                    if (resolvedBounds == null || (!inlineTabletConversation && recordedForeground.layer == null)) {
                         withFrameNanos { }
                         resolvedBounds = cardBounds?.takeIf { it.width > 2f && it.height > 2f }
                     }
@@ -217,16 +226,22 @@ fun TodayAgentCard(
         }
     }
 
-    val cardShape = RoundedRectangle(if (collapsed) 26.dp else 28.dp)
-    val cardTokens = GlassTokens.dialog(intensity = 1.12f).copy(
-        blur = if (cardIsDark) 5.dp else 6.dp,
-        lensHeight = 20.dp,
-        lensAmount = 40.dp,
-        surfaceAlpha = if (cardIsDark) 0.46f else 0.50f,
-        borderAlpha = 0.34f,
-        highlightAlpha = 0.075f,
-        depthEffect = true,
-        chromaticAberration = false
+    val cardRadius = if (collapsed) 26.dp else 28.dp
+    val cardShape = RoundedRectangle(cardRadius)
+    val cardTint = if (cardIsDark) Color(0xFF1F1F21).copy(alpha = 0.45f) else Color(0xFFF5F5F7).copy(alpha = 0.54f)
+    val cardTokens = GlassTokens.dialog(intensity = 1f).copy(
+        blur = LiquidChrome.blur,
+        lensHeight = LiquidChrome.lensHeight,
+        lensAmount = LiquidChrome.lensAmount,
+        surfaceAlpha = cardTint.alpha,
+        borderAlpha = 0f,
+        highlightAlpha = 0f,
+        depthEffect = false,
+        useVibrancy = false,
+        chromaticAberration = false,
+        materialTier = GlassMaterialTier.Control,
+        rim = GlassRimSpec.control(cardIsDark),
+        tint = cardTint
     )
     Box(
         modifier = Modifier
@@ -248,9 +263,7 @@ fun TodayAgentCard(
             .graphicsLayer {
                 alpha = if (sourceCardHidden) 0f else 1f
             }
-            // Keep source geometry stable for the first/last Morph frame. The generic Liquid
-            // interaction expands the card by 4dp while pressed, but layout bounds and the cached
-            // source bitmap remain unscaled, which creates a visible size jump at handoff.
+            // The first and last frames use these exact unscaled card bounds.
             .clickable(
                 interactionSource = sourceCardInteractionSource,
                 indication = null,
@@ -264,7 +277,7 @@ fun TodayAgentCard(
                                     AgentValidatedAction(
                                         type = AgentValidatedActionType.OPEN_SETTINGS,
                                         settingsPage = "AI_IMPORT",
-                                        summary = "配置 API Key"
+                                        summary = context.getString(R.string.assistant_configure_api_key)
                                     )
                                 )
                             ),
@@ -287,64 +300,76 @@ fun TodayAgentCard(
             tokens = cardTokens,
             nativeBlurRadius = DayAgentCardNativeBlurRadius
         ) {
-        Box {
-            DayAgentCardVisualContent(
-                visual = cardVisual,
-                foreground = foreground,
-                activityAccent = activityAccent,
-                modifier = Modifier.fillMaxWidth(),
-                animated = isActive && !backgroundFrozen && !dialogOpen,
-                onWeatherClick = if (
-                    weatherEnabled &&
-                    weather == null &&
-                    !weatherRepository.hasLocationPermission()
-                ) {
-                    { permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
-                } else null
-            )
-            if (sourceCardPressed && !com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive.current) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .background(
-                            Color.Black.copy(alpha = 0.13f),
-                            cardShape
-                        )
+            Box {
+                Box(Modifier.matchParentSize().dayAgentCardSurface(
+                    cardVisual, activityAccent, cardShape, LocalNativeMaterialSurfaceActive.current
+                ))
+                DayAgentCardVisualContent(
+                    visual = cardVisual,
+                    foreground = foreground,
+                    activityAccent = activityAccent,
+                    modifier = Modifier.fillMaxWidth(),
+                    foregroundLayer = foregroundLayer,
+                    animated = isActive && !backgroundFrozen && !dialogOpen,
+                    onWeatherClick = if (
+                        weatherEnabled &&
+                        weather == null &&
+                        !weatherRepository.hasLocationPermission()
+                    ) {
+                        { permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+                    } else null
                 )
+                if (sourceCardPressed && !LocalNativeMaterialSurfaceActive.current) {
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .background(
+                                Color.Black.copy(alpha = 0.13f),
+                                cardShape
+                            )
+                    )
+                }
             }
         }
-        }
+        FestiveAssistantCornerOrnament(
+            visible = !sourceCardHidden && !dialogOpening && !dialogOpen,
+            dark = cardIsDark,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
     }
 
     val frozenDialogSourceBounds = dialogSourceBounds
     if (dialogOpen && hasApiKey && frozenDialogSourceBounds != null) {
         DayAgentConversationDialog(
-            state = state,
+            config = state.config,
             backdrop = backdrop,
             facts = facts,
             messages = messages,
             repository = repository,
             initialText = conversationInitialText,
             initialQuestion = pendingQuestion,
-            sourceBounds = frozenDialogSourceBounds,
-            sourceCornerRadius = if (collapsed) 26.dp else 28.dp,
-            sourceVisual = cardVisual,
-            sourceForeground = foreground,
-            sourceActivityAccent = activityAccent,
-            sourceGlassTokens = cardTokens,
+            source = DayAgentDialogSourceAppearance(
+                bounds = frozenDialogSourceBounds,
+                cornerRadius = cardRadius,
+                visual = cardVisual,
+                foreground = foreground,
+                activityAccent = activityAccent,
+                glassTokens = cardTokens,
+                foregroundLayer = foregroundLayer,
+            ),
             backgroundMotionState = backgroundMotionState,
             onAgentAction = onAgentAction,
             onImportFile = onImportFile,
             onOverlayReady = {
                 if (!inlineTabletConversation) sourceCardHidden = true
             },
-            onPrepareDismiss = {},
+            // Refresh before the return so any elapsed digits roll on the shared layer.
+            onPrepareDismiss = { now = LocalDateTime.now() },
             onDismiss = {
                 dialogOpen = false
                 sourceCardHidden = false
                 pendingQuestion = null
                 dialogSourceBounds = null
-                onAgentDismissed()
             }
         )
     }
@@ -368,18 +393,26 @@ internal fun weatherEmoji(summary: String): String {
     }
 }
 
-internal fun weatherAlertText(weather: AgentWeatherSnapshot): String? {
+internal fun weatherAlertText(
+    weather: AgentWeatherSnapshot,
+    resources: Resources? = null
+): String? {
     val condition = weather.summary.substringBefore('，').substringBefore(',').trim()
+    fun label(resId: Int, fallback: String): String = resources?.getString(resId) ?: fallback
     val alerts = buildList {
         when {
-            "雷" in condition -> add("雷暴提醒")
-            "雪" in condition -> add("降雪提醒")
-            "暴雨" in condition -> add("强降雨提醒")
-            weather.precipitationProbability >= 60 -> add("降雨提醒")
+            "雷" in condition -> add(label(R.string.assistant_weather_alert_thunder, "雷暴提醒"))
+            "雪" in condition -> add(label(R.string.assistant_weather_alert_snow, "降雪提醒"))
+            "暴雨" in condition -> add(label(R.string.assistant_weather_alert_heavy_rain, "强降雨提醒"))
+            weather.precipitationProbability >= 60 -> add(label(R.string.assistant_weather_alert_rain, "降雨提醒"))
         }
-        if (weather.temperature >= 35 || weather.apparentTemperature >= 38) add("高温提醒")
-        if (weather.temperature <= 5 || weather.apparentTemperature <= 2) add("低温提醒")
-        if (weather.windSpeed >= 35) add("大风提醒")
+        if (weather.temperature >= 35 || weather.apparentTemperature >= 38) {
+            add(label(R.string.assistant_weather_alert_heat, "高温提醒"))
+        }
+        if (weather.temperature <= 5 || weather.apparentTemperature <= 2) {
+            add(label(R.string.assistant_weather_alert_cold, "低温提醒"))
+        }
+        if (weather.windSpeed >= 35) add(label(R.string.assistant_weather_alert_wind, "大风提醒"))
     }
     return alerts.distinct().takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
@@ -393,11 +426,10 @@ internal fun DayAgentCardVisualContent(
     onWeatherClick: (() -> Unit)? = null,
     decorated: Boolean = true,
     animated: Boolean = false,
-    drawSurface: Boolean = true
+    foregroundLayer: CardForeground? = null
 ) {
-    if (!animated) {
-        DayAgentCardVisualCore(visual, foreground, activityAccent, modifier, onWeatherClick, decorated,
-            drawSurface = drawSurface)
+    if (!decorated) {
+        DayAgentCardVisualCore(visual, foreground, activityAccent, modifier, onWeatherClick, decorated)
         return
     }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -406,7 +438,12 @@ internal fun DayAgentCardVisualContent(
     var displayedVisual by remember { mutableStateOf(visual) }
     var outgoing by remember { mutableStateOf<DayAgentCardVisual?>(null) }
     var lastHapticKey by remember { mutableStateOf<Pair<String?, Long?>?>(null) }
-    LaunchedEffect(visual) {
+    LaunchedEffect(visual, animated) {
+        if (!animated) {
+            displayedVisual = visual
+            lastHapticKey = visual.transitionKey to visual.countdownSeconds
+            return@LaunchedEffect
+        }
         val previous = displayedVisual
         val seconds = visual.countdownSeconds
         val hapticKey = visual.transitionKey to seconds
@@ -441,17 +478,9 @@ internal fun DayAgentCardVisualContent(
             }
         }
     }
-    Box(modifier) {
-        if (decorated && drawSurface) {
-            val shape = RoundedRectangle(if (displayedVisual.collapsed) 26.dp else 28.dp)
-            Box(Modifier.matchParentSize().clip(shape)
-                .dayAgentCardSurface(
-                    displayedVisual,
-                    activityAccent,
-                    shape,
-                    nativeMaterial = LocalNativeMaterialSurfaceActive.current
-                ))
-        }
+    // Leave the same composition mounted while the popup draws its foreground. This
+    // preserves digit rolls, font metrics, line breaks and the progress row's transition.
+    Box(foregroundLayer?.record(modifier, enabled = true) ?: modifier) {
         outgoing?.let { old ->
             DayAgentCardVisualCore(old, foreground, activityAccent,
                 Modifier.matchParentSize().graphicsLayer {
@@ -459,7 +488,7 @@ internal fun DayAgentCardVisualContent(
                     alpha = 1f - agentSmoothStep(0.72f, 0.94f, p)
                     val blur = 7.dp.toPx() * agentSmoothStep(0.72f, 0.94f, p)
                     renderEffect = if (blur > 0.01f) BlurEffect(blur, blur, TileMode.Clamp) else null
-                }, null, decorated, shockwaveProgress = { burst.value }, drawSurface = false,
+                }, null, decorated, shockwaveProgress = { burst.value },
                 animateSize = false)
         }
         DayAgentCardVisualCore(displayedVisual, foreground, activityAccent,
@@ -468,8 +497,7 @@ internal fun DayAgentCardVisualContent(
                 alpha = agentSmoothStep(0.76f, 0.98f, p)
                 val blur = 8.dp.toPx() * (1f - agentSmoothStep(0.76f, 0.98f, p))
                 renderEffect = if (blur > 0.01f) BlurEffect(blur, blur, TileMode.Clamp) else null
-            }, onWeatherClick, decorated, animateCountdown = outgoing == null,
-            drawSurface = false)
+            }, onWeatherClick, decorated, animateCountdown = animated && outgoing == null)
         if (outgoing != null) Canvas(Modifier.matchParentSize().clip(
             RoundedRectangle(if (displayedVisual.collapsed) 26.dp else 28.dp)
         )) {
@@ -503,13 +531,14 @@ internal fun Modifier.dayAgentCardSurface(
     activityAccent: Color,
     shape: Shape,
     nativeMaterial: Boolean
-): Modifier = background(
-    if (visual.cardIsDark) Color.Black.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.30f),
-    shape
-).then(
-    // The fluid-cloud mask belongs to the native glass composition; the shared Compose
-    // fallback keeps its original vertical accent only.
-    if (nativeMaterial) Modifier.fluidCloudTop(dark = visual.cardIsDark) else Modifier
+): Modifier = clip(shape).then(
+    if (nativeMaterial) {
+        // The native card uses COUI's material plus the seedling fluid-cloud mask.
+        Modifier.background(
+            if (visual.cardIsDark) Color.Black.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.30f),
+            shape
+        ).fluidCloudTop(dark = visual.cardIsDark)
+    } else Modifier
 ).verticalGlassAccent(
     accentColor = activityAccent,
     shape = shape,
@@ -528,11 +557,9 @@ private fun DayAgentCardVisualCore(
     decorated: Boolean,
     animateCountdown: Boolean = false,
     shockwaveProgress: (() -> Float)? = null,
-    drawSurface: Boolean = true,
     animateSize: Boolean = true
 ) {
     val shape = RoundedRectangle(if (visual.collapsed) 26.dp else 28.dp)
-    val nativeMaterial = LocalNativeMaterialSurfaceActive.current
     val sizeAnimation = if (animateSize) {
         Modifier.animateContentSize(
             animationSpec = spring(dampingRatio = 0.9f, stiffness = 380f)
@@ -563,9 +590,6 @@ private fun DayAgentCardVisualCore(
             // animated height instead of jumping to the target height first. The outgoing burst
             // copy is an overlay and disables its own size animation.
             .clip(shape)
-            .then(if (decorated && drawSurface) Modifier.dayAgentCardSurface(
-                visual, activityAccent, shape, nativeMaterial
-            ) else Modifier)
             .then(sizeAnimation)
             .padding(horizontal = 16.dp, vertical = if (visual.collapsed) 10.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -593,9 +617,9 @@ private fun DayAgentCardVisualCore(
                 } ?: Spacer(Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
                 if (visual.countdownText.isNotBlank()) {
-                    if (animateCountdown && visual.countdownSeconds != null) {
+                    if (decorated && visual.countdownSeconds != null) {
                         AgentCountdownNumber(visual.countdownText, visual.countdownSeconds,
-                            activityAccent, visual.transitionKey)
+                            activityAccent, visual.transitionKey, animated = animateCountdown)
                     } else {
                         Text(
                             visual.countdownText,

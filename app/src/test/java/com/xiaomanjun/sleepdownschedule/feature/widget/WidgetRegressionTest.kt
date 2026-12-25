@@ -18,12 +18,76 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceRepository
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WidgetRegressionTest {
     private val context get() = RuntimeEnvironment.getApplication()
+
+    private fun weekViews(size: WidgetRenderSize): android.widget.RemoteViews {
+        val config = defaultConfig().copy(
+            termStartDate = java.time.LocalDate.now().minusDays(7).toString(),
+            autoCurrentWeek = true,
+            hideEmptyWeekends = false
+        )
+        val courses = (1..7).map { day ->
+            CourseEntity(day.toLong(), "课程$day", null, null, day, listOf(1, 2, 4), (1..4).toList(), WeekParity.ALL, null)
+        }
+        val periods = List(12) { i ->
+            PeriodEntity(i + 1, "%02d:00".format(i + 8), "%02d:45".format(i + 8))
+        }
+        return WeekScheduleWidgetRenderer.buildViews(
+            context, AppState(config = config, courses = courses, periods = periods),
+            WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.WEEK_SCHEDULE), size
+        )
+    }
+
+    @Test fun scrollingWeekBuildsAllTwelveRows() {
+        val views = weekViews(WidgetRenderSize(336, 252))
+        assertEquals(R.layout.widget_week_schedule_adaptive_v8, views.layoutId)
+        val root = views.apply(context, android.appwidget.AppWidgetHostView(context))
+        val list = root.findViewById<android.widget.ListView>(R.id.widget_week_period_list)
+        assertEquals(12, list.count)
+        assertEquals((1L..12L).toList(), (0 until list.count).map { list.getItemIdAtPosition(it) })
+    }
+
+    @Test fun scrollingWeekIncludesPeriodsBeyondTwelve() {
+        val config = defaultConfig().copy(
+            termStartDate = java.time.LocalDate.now().minusDays(7).toString(),
+            autoCurrentWeek = true,
+            hideEmptyWeekends = false,
+        )
+        val courses = listOf(
+            CourseEntity(1L, "晚课", null, null, 1, listOf(13, 14), (1..4).toList(), WeekParity.ALL, null),
+        )
+        val periods = List(14) { i ->
+            val hour = 8 + i
+            PeriodEntity(i + 1, "%02d:00".format(hour), "%02d:45".format(hour))
+        }
+        val views = WeekScheduleWidgetRenderer.buildViews(
+            context,
+            AppState(config = config, courses = courses, periods = periods),
+            WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.WEEK_SCHEDULE),
+            WidgetRenderSize(336, 252),
+        )
+        assertEquals(R.layout.widget_week_schedule_adaptive_v8, views.layoutId)
+        val root = views.apply(context, android.appwidget.AppWidgetHostView(context))
+        val list = root.findViewById<android.widget.ListView>(R.id.widget_week_period_list)
+        assertEquals(14, list.count)
+        assertEquals((1L..14L).toList(), (0 until list.count).map { list.getItemIdAtPosition(it) })
+    }
+
+    @Test @Config(sdk = [30]) fun legacyWeekShowsCourseTextOnlyAtItsFirstVisiblePeriod() {
+        val views = weekViews(WidgetRenderSize(420, 600))
+        assertEquals(R.layout.widget_week_schedule_adaptive_v7, views.layoutId)
+        val root = views.apply(context, android.appwidget.AppWidgetHostView(context))
+        assertEquals("课程1", root.findViewById<TextView>(R.id.widget_week_cell_name_1_1).text.toString())
+        assertEquals("", root.findViewById<TextView>(R.id.widget_week_cell_name_2_1).text.toString())
+    }
 
     @Test fun twoByTwoShowsTwoDistinctCoursesAtCompactHostHeights() = assertCompactCourseRows()
 
@@ -47,7 +111,7 @@ class WidgetRegressionTest {
             val density = local.resources.displayMetrics.density
             for (heightDp in listOf(150, 153, 154)) {
                 val size = WidgetRenderSize(153, heightDp)
-                val remote = MiuixTodayWidgetRenderer.buildViews(
+                val remote = TodayCoursesWidgetRenderer.buildViews(
                     local, state, TodayWidgetVariant.SQUARE,
                     WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_SQUARE), size,
                 )
@@ -127,7 +191,7 @@ class WidgetRegressionTest {
                             listOf(index), listOf(1), WeekParity.ALL, null,
                             customStartTime = "23:00", customEndTime = "23:59")
                     })
-                    val remote = MiuixTodayWidgetRenderer.buildViews(local, state, TodayWidgetVariant.LARGE,
+                    val remote = TodayCoursesWidgetRenderer.buildViews(local, state, TodayWidgetVariant.LARGE,
                         WidgetAppearanceEntity.defaults(WidgetAppearanceVariant.COURSES_LARGE), size)
                     val view = remote.apply(local, FrameLayout(local))
                     val density = local.resources.displayMetrics.density
@@ -171,17 +235,42 @@ class WidgetRegressionTest {
             assertTrue(repo.get(WidgetAppearanceVariant.COURSES_SQUARE, 43).enabled)
             repo.setBackgroundEnabled(type, true)
             assertTrue(repo.get(type, 42).enabled)
+
+            repo.reset(type, 0)
+            repo.reconcile(type, intArrayOf(42))
+            org.junit.Assert.assertNull(repo.get(type, 42).wallpaperUri)
+            val rows = repo.all().filter { it.variant == type.key }
+            assertEquals(0, rows.single().appWidgetId)
+            assertFalse(rows.single().enabled)
+            assertEquals("file:///default.jpg", repo.get(WidgetAppearanceVariant.COURSES_SQUARE, 43).wallpaperUri)
         } finally { database.close() }
     }
 
     @Test fun widgetThemeAlwaysUsesSystemRegardlessOfAppPreference() {
         for (night in listOf(false, true)) {
             RuntimeEnvironment.setQualifiers(if (night) "night" else "notnight")
-            for (appDark in listOf(false, true)) for (follow in listOf(false, true)) {
-                assertEquals(night, MiuixTodayWidgetRenderer.usesDarkTheme(context,
-                    defaultConfig().copy(darkMode = appDark, followSystemDarkMode = follow)))
-            }
+            assertEquals(night, widgetUsesDarkTheme(context))
         }
+    }
+
+    @Test fun eachWidgetKeepsItsOwnAndroidComponentAndRefreshScope() {
+        val expected = mapOf(
+            WidgetAppearanceVariant.COURSES_LARGE to "TodayCoursesWidgetProvider",
+            WidgetAppearanceVariant.COURSES_SQUARE to "TodayCoursesSquareWidgetProvider",
+            WidgetAppearanceVariant.TODAY_TOMORROW to "TodayTomorrowWidgetProvider",
+            WidgetAppearanceVariant.WEEK_SCHEDULE to "WeekScheduleWidgetProvider",
+            WidgetAppearanceVariant.TODAY_ASSISTANT to "TodayAssistantWidgetProvider"
+        )
+        for (type in WidgetAppearanceVariant.entries) {
+            val component = widgetProviderComponent(context, type)
+            assertEquals("com.xiaomanjun.sleepdownschedule." + expected.getValue(type), component.className)
+            assertTrue(Class.forName(component.className).getConstructor().newInstance() is ScheduleWidgetProvider)
+        }
+        assertEquals(
+            listOf(WidgetAppearanceVariant.COURSES_LARGE, WidgetAppearanceVariant.TODAY_TOMORROW,
+                WidgetAppearanceVariant.WEEK_SCHEDULE),
+            WidgetAppearanceVariant.entries.filter { it.handlesWidgetRefreshBroadcasts() }
+        )
     }
 
     @Test fun everyPinPreviewHasIntrinsicSizeWithoutLauncherBounds() {
@@ -189,13 +278,7 @@ class WidgetRegressionTest {
         for (type in ActiveWidgetAppearanceVariants) {
             val appearance = WidgetAppearanceEntity.defaults(type)
             val size = canonicalWidgetPreviewSize(type)
-            val dynamic = when (type) {
-                WidgetAppearanceVariant.COURSES_LARGE -> MiuixTodayWidgetRenderer.buildViews(context, state, TodayWidgetVariant.LARGE, appearance, size)
-                WidgetAppearanceVariant.COURSES_SQUARE -> MiuixTodayWidgetRenderer.buildViews(context, state, TodayWidgetVariant.SQUARE, appearance, size)
-                WidgetAppearanceVariant.TODAY_TOMORROW -> TodayTomorrowWidgetRenderer.buildViews(context, state, appearance, size)
-                WidgetAppearanceVariant.TODAY_ASSISTANT -> TodayAssistantWidgetRenderer.buildViews(context, state, null, appearance, size)
-                else -> error("Not exposed")
-            }
+            val dynamic = renderWidget(context, type, state, appearance, size, weather = null)
             for (source in listOf(dynamic, null)) {
                 val preview = widgetPinPreview(context, type, source).apply(context, FrameLayout(context))
                 preview.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),

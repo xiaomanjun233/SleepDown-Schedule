@@ -4,8 +4,7 @@ import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorDraft
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.toCourses
-import com.xiaomanjun.sleepdownschedule.feature.home.day.weekCourseBuckets
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.MiuixTodayWidgetRenderer
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.remainingCoursesForTodayWidget
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -249,7 +248,7 @@ class CoursePeriodAlignmentTest {
         val monday = LocalDate.parse("2026-10-05")
         val today = coursesForDate(state, monday)
         assertEquals(listOf(7L), today.map { it.id })
-        assertEquals(today, MiuixTodayWidgetRenderer.coursesForDate(state, monday))
+        assertEquals(today, remainingCoursesForTodayWidget(today, state.periods, java.time.LocalTime.MIN))
         assertEquals(today, weekCourseBuckets(state.courses, 1).visibleCourses)
         assertEquals(LocalTime.parse("10:00"), courseStartTime(today.single(), target))
         assertEquals(LocalTime.parse("10:45"), courseEndTime(today.single(), target))
