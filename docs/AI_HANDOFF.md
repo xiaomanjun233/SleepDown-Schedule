@@ -1,5 +1,19 @@
 # 当前工作交接
 
+## 2026-12-25 正式发布 SleepDown 课程表 v2.1.1（versionCode 45）至 GitHub / Gitee
+
+- **分支与标签**：
+  - 发布分支 `codex/release-sleepdown-2.1.1`（`c4b076c1`，`release: prepare SleepDown 2.1.1 (45)`）经 PR #134 合入 `main`，合并提交 `de28f5cd`（含 `dd08d508`：HD 大屏校园生活浮层覆盖侧栏/顶栏、二级内页中部居中布局、Popup 宽度对齐 COUI-Kit）。注释标签 `v2.1.1`（对象 `1597bcc2`，指向 `de28f5cd`）与 `main` 已推送 `origin` 与 `gitee`。
+  - 中途追加的隐私同意门控提交 `d0248201`（含 PR #133 与配套构建）按用户“先发布之前的版本”要求未纳入 2.1.1：PR #133 已关闭、远端分支 `codex/campus-hd-and-popup-sizes` 已删除；本地旧分支仍保留该提交未合入，留待后续单独评估。
+- **更新日志**：`release-notes/v2.1.1.md` 与应用内资源 `app/src/main/assets/release-notes/v2.1.1.md` 共两条（HD 大屏校园生活 UI 修复、弹出菜单宽度修复）；`CurrentReleaseVersion = "2.1.1"`、历史日志列表、发布日期 `2026-12-25` 与 `AboutSettingsUiTest` 已同步。
+- **双平台 Release 与公开回读**（匿名下载字节与本地产物一致）：
+  - **GitHub**：[SleepDown 课程表 2.1.1](https://github.com/xiaomanjun233/SleepDown-Schedule/releases/tag/v2.1.1)（`id=497426748`，`draft=false`，`prerelease=false`）。
+  - **Gitee**：[SleepDown 课程表 2.1.1](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases/tag/v2.1.1)（`id=1515075`，`prerelease=false`，`target_commitish=de28f5cd`）。
+  - **主应用**：`SleepDown-Schedule_v2.1.1.apk`，`com.xiaomanjun.sleepdownschedule` `2.1.1` / `45`，`10,200,699` 字节，SHA-256 `ED569648443694D46DA179F60F266A7A1EFFFC81A50D73A5665C9E6275AB4CDF`（基于 `de28f5cd` 完整 `:app:assembleGithubRelease`，含 R8、资源压缩、`lintVitalGithubRelease`、V2 签名校验；产物时间 `2026-12-25 22:55:33`）。
+  - **独立课程组件**：`SleepDown-ColorOS-Course-Component.apk`（`com.suda.yzune.wakeupschedule` `6.0.19` / `259`，源无改动，复用 v2.1.0 同签名产物），`3,577,334` 字节，SHA-256 `5F5B4C4716C2218CE5277FE336B221CD6F85B85D04DC8EE9F72ECBB8D78AC593`。
+- **验证**：完整 `:app:assembleGithubRelease`（`BUILD SUCCESSFUL in 5m 35s`，`--console=plain --no-parallel --max-workers=2`）；`scripts/check_architecture.py`（955 文件，0 禁止依赖，0 循环边）、`scripts/check_localization.py`（2678 条资源）通过；`AboutSettingsUiTest`（2/2）在含隐私门控提交的临时树上通过，移除该提交后仅重跑完整 Release 构建，未重跑单测；PR #134 的 `PR scope` 检查通过，`Android compile` 在合并时仍进行中未等待（按用户要求立即发布）。
+- **未执行**：ADB 覆盖安装未执行（用户要求先发布，未再连接设备验收）。
+
 ## 2026-12-25 校园生活 HD 浮层覆盖侧栏/顶栏 + 二级内页中部居中布局 + Popup 对齐最新 COUI-Kit 标准尺寸
 
 - **分支**：`codex/campus-hd-and-popup-sizes`（基于 `main` `e565feb5`，未提交、未推送）。
