@@ -49,6 +49,25 @@ class ChatGptSettingsStoreTest {
     }
 
     @Test
+    fun savingAfterAnUnreadableKeyPreservesItUntilExplicitlyCleared() {
+        val id = AiImportSettingsStore.MigratedOpenAiId
+        val stored = "encrypted_api_key_$id"
+        preferences.edit()
+            .putString("provider_id", "openai")
+            .putString("encrypted_api_key_openai", "unreadable-test-value")
+            .commit()
+        val settings = AiImportSettingsStore.load(context)
+        assertEquals(id, settings.profile.id)
+        assertTrue(settings.apiKey.isEmpty())
+        assertTrue(AiImportSettingsStore.hasUnreadableApiKey(context, id))
+        AiImportSettingsStore.save(context, settings)
+        assertEquals("unreadable-test-value", preferences.getString(stored, null))
+        AiImportSettingsStore.clearApiKey(context, id)
+        assertFalse(preferences.contains(stored))
+        assertFalse(AiImportSettingsStore.hasUnreadableApiKey(context, id))
+    }
+
+    @Test
     fun existingOpenAiCompatibleConfigurationAndEncryptedKeyRemainIntact() {
         preferences.edit()
             .putString("provider_id", "openai")

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Android 8-11 fallback matching data_extraction_rules.xml. -->
+    <exclude domain="sharedpref" path="campus_pack_credentials.xml" />
+    <exclude domain="sharedpref" path="ai_import_settings.xml" />
+    <exclude domain="sharedpref" path="edu_login_history.xml" />
+    <exclude domain="sharedpref" path="auto_refresh_schedule.xml" />
+    <exclude domain="sharedpref" path="feedback_identity.xml" />
+    <exclude domain="sharedpref" path="ai_import_history.xml" />
+    <exclude domain="sharedpref" path="sleepdown_installation_analytics.xml" />
+    <exclude domain="database" path="course_schedule.db" />
+    <exclude domain="database" path="course_schedule.db-wal" />
+    <exclude domain="database" path="course_schedule.db-shm" />
+    <exclude domain="file" path="campus" />
+    <exclude domain="file" path="agent_attachments" />
+    <exclude domain="file" path="ai_import_history" />
+    <exclude domain="file" path="shiguang_warehouse" />
+    <exclude domain="file" path="aidock_warehouse" />
+    <exclude domain="file" path="festive" />
+</full-backup-content>

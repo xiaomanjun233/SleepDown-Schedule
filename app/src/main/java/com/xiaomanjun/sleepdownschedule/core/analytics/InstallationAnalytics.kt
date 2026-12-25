@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.core.analytics
 import com.xiaomanjun.sleepdownschedule.*
 
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 
 import android.content.Context
 import android.os.Build
@@ -13,9 +14,12 @@ import java.util.UUID
 internal class InstallationAnalytics(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
-    private val client = RemoteConfigClient()
 
-    fun sync() {
+    fun sync(
+        allowed: () -> Boolean = OnboardingConsentStore.currentConsent(appContext),
+        post: (String, InstallationPayload) -> Boolean = RemoteConfigClient(allowed = allowed)::postInstallation
+    ) {
+        if (!allowed()) return
         val installationId = installationId()
         val payload = InstallationPayload(
             installationId = installationId,
@@ -27,16 +31,17 @@ internal class InstallationAnalytics(context: Context) {
         )
         if (!prefs.getBoolean(KeyRegistered, false)) {
             val registered = runCatching {
-                client.postInstallation("/api/v1/installations/register", payload)
+                post("/api/v1/installations/register", payload)
             }.getOrDefault(false)
+            if (!allowed()) return
             if (registered) prefs.edit { putBoolean(KeyRegistered, true) }
         }
         val today = LocalDate.now().toString()
-        if (!shouldPing(prefs.getString(KeyLastPingDate, null), today)) return
+        if (!shouldPing(prefs.getString(KeyLastPingDate, null), today) || !allowed()) return
         val pinged = runCatching {
-            client.postInstallation("/api/v1/installations/ping", payload)
+            post("/api/v1/installations/ping", payload)
         }.getOrDefault(false)
-        if (pinged) prefs.edit { putString(KeyLastPingDate, today) }
+        if (pinged && allowed()) prefs.edit { putString(KeyLastPingDate, today) }
     }
 
     internal fun installationId(): String {

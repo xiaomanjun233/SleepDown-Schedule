@@ -14,6 +14,7 @@ import androidx.work.workDataOf
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
 import com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh
@@ -378,6 +379,8 @@ class AutoRefreshScheduleWorker(
     parameters: WorkerParameters
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        // Privacy consent is required before any automatic network refresh may run.
+        if (!OnboardingConsentStore.hasPrivacyConsent(applicationContext)) return Result.success()
         return autoRefreshWorkResult(AutoRefreshScheduleCoordinator.refreshSaved(applicationContext,
             scheduledBinding = inputData.getString(BindingKey)), runAttemptCount)
     }

@@ -103,6 +103,11 @@ class FestiveThemeRepositoryTest {
         prefs.decline()
         assertNull(repo.syncIfAllowed(context, today = LocalDate.of(2026, 12, 25), force = true))
         assertEquals(0, calls.get())
+
+        // Even after opting into festive themes, sync stays blocked while overall privacy consent is absent.
+        prefs.acceptAndEnable()
+        assertNull(repo.syncIfAllowed(context, today = LocalDate.of(2026, 12, 25), force = true))
+        assertEquals(0, calls.get())
     }
 
     @Test
@@ -112,6 +117,7 @@ class FestiveThemeRepositoryTest {
             preferencesProvider = { prefs },
             lunarResolver = LunarCalendarResolver { null },
             remotesOverride = listOf("https://gitee.test", "https://github.test"),
+            consentProvider = { true },
             downloader = { url, _ ->
                 requestedUrls += url
                 when {
@@ -139,6 +145,7 @@ class FestiveThemeRepositoryTest {
             preferencesProvider = { prefs },
             lunarResolver = LunarCalendarResolver { null },
             remotesOverride = listOf("https://gitee.test", "https://github.test"),
+            consentProvider = { true },
             downloader = { _, _ -> throw IOException("Offline") },
         )
         offlineRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 25))

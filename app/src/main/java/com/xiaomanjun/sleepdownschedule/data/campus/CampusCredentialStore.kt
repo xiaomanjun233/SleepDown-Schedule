@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusFieldKind
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
 import kotlinx.serialization.json.Json
@@ -28,6 +29,7 @@ object CampusCredentialStore {
     private const val PrefsName = "campus_pack_credentials"
     private const val EntryPrefix = "enc:"
     private const val KeyAlias = "sleepdown_campus_pack_key"
+    private const val LogTag = "CampusCredentialStore"
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
 
@@ -36,13 +38,23 @@ object CampusCredentialStore {
 
     fun load(context: Context, packId: String): Map<String, String> = synchronized(lock) {
         val raw = prefs(context).getString(EntryPrefix + packId, null) ?: return emptyMap()
-        val plaintext = decryptor(raw) ?: return emptyMap()
+        val plaintext = decryptor(raw)
+        if (plaintext == null) {
+            Log.w(LogTag, "Stored campus credentials for $packId could not be decrypted (keystore rotated or restored)")
+            return emptyMap()
+        }
         return runCatching {
             json.parseToJsonElement(plaintext).jsonObject.mapNotNull { (k, v) ->
                 val value = (v as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
                 k to value
             }.toMap()
         }.getOrDefault(emptyMap())
+    }
+
+    /** True when ciphertext exists on disk but the local AndroidKeyStore key can no longer decrypt it. */
+    fun hasUnreadableCredentials(context: Context, packId: String): Boolean = synchronized(lock) {
+        val raw = prefs(context).getString(EntryPrefix + packId, null) ?: return false
+        raw.isNotBlank() && decryptor(raw) == null
     }
 
     fun save(context: Context, packId: String, values: Map<String, String>) = synchronized(lock) {

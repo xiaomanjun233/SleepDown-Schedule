@@ -660,7 +660,6 @@ internal fun CourseEditorContainerOverlayHost(
                 muted = sourceMuted,
                 expandedOutlineLight = !sourceIsWeekCard,
                 followTouch = false,
-                nativeEdgeEffects = false,
                 shape = shellShape,
                 tintHeightPx = sourceBodyHeight,
                 editorSampleScale = 0.5f,

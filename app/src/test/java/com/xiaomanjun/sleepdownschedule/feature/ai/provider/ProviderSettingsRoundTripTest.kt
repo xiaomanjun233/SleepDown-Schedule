@@ -77,14 +77,18 @@ class ProviderSettingsRoundTripTest {
         assertEquals(first, store.loadProvider(context, preset.id).profile)
     }
 
-    @Test fun inactiveDraftKeepsTheOpaqueKeyUntilAnExplicitActiveSaveClearsIt() {
+    @Test fun inactiveDraftKeepsTheOpaqueKeyUntilExplicitlyCleared() {
         val key = "encrypted_api_key_" + custom.id
         prefs.edit().putString(key, "opaque").commit()
         store.saveProvider(context, AiImportSettings(custom, ""))
         assertEquals("opaque", prefs.getString(key, null))
         assertEquals(AiProviderPresets.none.id, store.load(context).profile.id)
         store.save(context, AiImportSettings(custom, ""))
+        assertEquals("opaque", prefs.getString(key, null))
+        assertTrue(store.hasUnreadableApiKey(context, custom.id))
+        store.clearApiKey(context, custom.id)
         assertFalse(prefs.contains(key))
+        assertFalse(store.hasUnreadableApiKey(context, custom.id))
     }
 
     @Test fun migratingLegacyProviderDoesNotEraseOtherProviderIdsWithTheSameSuffix() {

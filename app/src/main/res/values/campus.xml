@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="campus_title">校园生活</string>
-    <string name="campus_pull_hint">下拉打开校园控制中心</string>
     <string name="campus_pull_hint_label">下拉进入校园生活</string>
     <string name="campus_back">返回</string>
 
@@ -99,6 +98,7 @@
     <string name="campus_other_schools_empty">暂无可显示的其他学校</string>
     <string name="campus_setup_open_browser">进入浏览器登录</string>
     <string name="campus_setup_browser_hint">按功能包说明完成登录，再回填 Cookie 并保存。</string>
+    <string name="campus_credentials_unreadable">无法读取已保存的校园账号信息，请重新登录并保存。</string>
     <string name="campus_cookie_filled">已回填 Cookie，请保存或测试登录。</string>
     <string name="campus_setup_credentials_title">账号与参数</string>
     <string name="campus_fast_scroll_desc">字母索引</string>

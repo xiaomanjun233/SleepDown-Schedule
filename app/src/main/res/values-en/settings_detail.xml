@@ -27,6 +27,7 @@
     <string name="settings_detail_official_models">Official model list</string>
     <string name="settings_detail_fetching">Getting models…</string>
     <string name="settings_detail_api_key_saved">API key (saved)</string>
+    <string name="settings_detail_api_key_unreadable">Re-enter unreadable API key</string>
     <string name="settings_detail_api_capabilities">API capabilities</string>
     <string name="settings_detail_responses_enabled">Use the Responses API for all requests</string>
     <string name="settings_detail_responses_unsupported">This model does not support the Responses API. The standard chat API will be used.</string>
@@ -47,7 +48,7 @@
     <string name="settings_detail_free_ai_disabled_title">Free AI will be unavailable</string>
     <string name="settings_detail_free_ai_disabled_message">Free AI is paid for by the developer. Sharing school import rules helps more classmates.
 
-Turning it off disables daily free AI. Your own API key and ChatGPT account are unaffected. Shared content contains only school import rules and never your schedule, account or password.</string>
+Turning it off disables daily free AI. Your own API key and ChatGPT account are unaffected. Sharing includes the script, school, cleaned page URL, adapter notes and ID, course count, random installation ID, app version and platform.</string>
     <string name="settings_detail_enable_adapter_title">Enable school sharing first</string>
     <string name="settings_detail_enable_adapter_message">School connector sharing is off, so daily free AI is unavailable.
 

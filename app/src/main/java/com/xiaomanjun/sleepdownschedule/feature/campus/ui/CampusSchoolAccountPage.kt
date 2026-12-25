@@ -1462,6 +1462,9 @@ private fun CampusPackSetupPage(
                 val storedKeys = remember(pack.id, credentialVersion) {
                     CampusCredentialStore.load(context, pack.id)
                 }
+                val credentialsUnreadable = remember(pack.id, credentialVersion) {
+                    storedKeys.isEmpty() && CampusCredentialStore.hasUnreadableCredentials(context, pack.id)
+                }
                 val draftValues = remember(pack.id) {
                     mutableStateMapOf<String, String>().apply {
                         for (field in pack.fields) {
@@ -1619,10 +1622,12 @@ private fun CampusPackSetupPage(
                                     } else null,
                                 )
                             }
-                            feedback?.let { msg ->
+                            val credentialHint = if (credentialsUnreadable && feedback == null)
+                                stringResource(R.string.campus_credentials_unreadable) else null
+                            (feedback ?: credentialHint)?.let { msg ->
                                 Text(
                                     text = msg,
-                                    color = if (feedbackError) CampusControlTokens.StatusError else CampusControlTokens.StatusSuccess,
+                                    color = if (feedbackError || credentialHint != null) CampusControlTokens.StatusError else CampusControlTokens.StatusSuccess,
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp,
                                 )

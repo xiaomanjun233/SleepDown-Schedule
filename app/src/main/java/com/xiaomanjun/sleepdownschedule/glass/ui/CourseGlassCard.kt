@@ -120,6 +120,8 @@ private fun glassCardMaterialCorners(
         if (corners.topLeft != corners.topRight || corners.topLeft != corners.bottomLeft ||
             corners.topLeft != corners.bottomRight) return null
         corners.topLeft
+    } else if (shape is com.xiaomanjun.sleepdownschedule.glass.UniformMaterialCornerShape) {
+        shape.uniformMaterialCornerRadiusPx(size, density) ?: return null
     } else when (val outline = shape.createOutline(size, direction, density)) {
         is Outline.Rectangle -> 0f
         is Outline.Rounded -> {
@@ -223,7 +225,7 @@ internal fun courseCardGlassEffectFrame(
         tokens.lensAmount * quality * (if (hasWallpaper) 1f else 1.35f) *
             lensShapeFactor
     },
-    // Match Nexio's blur -> lens base; SleepDown tint, outline light and shadows follow it.
+    // Standard blur -> lens base; SleepDown tint, outline light and shadows follow it.
     useVibrancy = false,
     depthEffect = false,
     chromaticAberration = tokens.chromaticAberration,

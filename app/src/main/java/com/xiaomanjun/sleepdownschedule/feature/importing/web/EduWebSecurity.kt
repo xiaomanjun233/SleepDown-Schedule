@@ -24,13 +24,13 @@ internal fun WebView.eduImportCookieManager(standaloneImport: Boolean, profileNa
 
 @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
 internal fun WebView.configureEduImportSecurity(): Boolean {
-    settings.allowContentAccess = true
-    settings.allowFileAccess = true
+    settings.allowContentAccess = false
+    settings.allowFileAccess = false
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         @Suppress("DEPRECATION")
-        settings.allowUniversalAccessFromFileURLs = true
+        settings.allowUniversalAccessFromFileURLs = false
         @Suppress("DEPRECATION")
-        settings.allowFileAccessFromFileURLs = true
+        settings.allowFileAccessFromFileURLs = false
     }
     if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
         return runCatching {

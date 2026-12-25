@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import androidx.core.content.ContextCompat
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -76,6 +77,10 @@ class DayAgentWeatherRepository(private val context: Context) {
     ) == PackageManager.PERMISSION_GRANTED
 
     suspend fun getWeather(forceRefresh: Boolean = false): AgentWeatherSnapshot? = withContext(Dispatchers.IO) {
+        // Without privacy consent only the locally cached snapshot may be shown; no weather request.
+        if (!OnboardingConsentStore.hasPrivacyConsent(context)) {
+            return@withContext if (forceRefresh) null else DayAgentWeatherStore.load(context)
+        }
         if (!forceRefresh) DayAgentWeatherStore.load(context)?.let { return@withContext it }
         runCatching {
             val location = if (hasLocationPermission()) lastKnownLocation() else null

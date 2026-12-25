@@ -111,6 +111,8 @@ internal object ReminderPlan {
                     it.weeks.joinToString(","),
                     it.customStartTime.orEmpty(),
                     it.customEndTime.orEmpty(),
+                    // A fixed clock can match today's bells but differ from a future date rule.
+                    it.customPeriodTimes.orEmpty(),
                     it.independentPeriodSchemeId,
                     courseTimeSegments(it, periods).joinToString(",") { bell -> "${bell.index},${bell.start}-${bell.end}" },
                     it.weekParity.name,

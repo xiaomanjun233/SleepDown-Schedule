@@ -50,7 +50,6 @@ import com.sleepdown.backdrop.effects.textureLensShaderSource
 import com.sleepdown.backdrop.highlight.Highlight
 import com.sleepdown.backdrop.highlight.HighlightStyle
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
-import com.xiaomanjun.sleepdownschedule.glass.ui.nexioProgressiveBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.progressiveBlurShaderSource
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -385,7 +384,7 @@ private fun WarmGlassLensAndHighlightBucket() {
         Canvas(Modifier.matchParentSize().layerBackdrop(backdrop)) {
             drawRect(GlassWarmupBackdropBrush)
         }
-        // Kyant RoundedRectRefraction + HighlightStyle.Ambient.
+        // Backdrop RoundedRectRefraction + HighlightStyle.Ambient.
         Box(
             Modifier.matchParentSize().drawBackdrop(
                 backdrop = backdrop,
@@ -396,7 +395,7 @@ private fun WarmGlassLensAndHighlightBucket() {
                 },
             ),
         )
-        // Kyant RoundedRectDispersion + HighlightStyle.Default.
+        // Backdrop RoundedRectDispersion + HighlightStyle.Default.
         Box(
             Modifier.matchParentSize().drawBackdrop(
                 backdrop = backdrop,
@@ -459,17 +458,7 @@ private fun WarmGlassProgressiveAndTextureBucket(darkTheme: Boolean) {
         Canvas(Modifier.matchParentSize().layerBackdrop(backdrop)) {
             drawRect(GlassWarmupBackdropBrush)
         }
-        // Nexio variable-radius progressive blur (Radial + Denoise).
-        Box(
-            Modifier.matchParentSize().drawBackdrop(
-                backdrop = backdrop,
-                shape = { androidx.compose.ui.graphics.RectangleShape },
-                effects = {
-                    nexioProgressiveBlur(12.dp.toPx(), tintColor, 0.18f, 0.2f)
-                },
-            ),
-        )
-        // Legacy / simplified progressive blur mask (TopToBottom & BottomToTop).
+        // Simplified progressive blur mask (TopToBottom & BottomToTop).
         Box(
             Modifier.matchParentSize().drawBackdrop(
                 backdrop = backdrop,

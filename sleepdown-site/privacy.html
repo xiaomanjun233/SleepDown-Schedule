@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="SleepDown 课程表隐私政策（版本 2.0 · 2026 年 12 月 4 日更新）：本地优先存储、全权限清单、第三方服务清单与用户权利说明。">
+  <meta name="description" content="SleepDown 课程表隐私政策（版本 2.1 · 2026 年 12 月 26 日更新）：本地优先存储、同意门控、系统备份隔离、全权限清单、第三方服务清单与用户权利说明。">
   <meta name="theme-color" content="#f5f7fa">
   <title>隐私政策 · SleepDown 课程表</title>
   <link rel="icon" href="assets/brand/sleepdown-icon-v2-light.webp">
@@ -33,7 +33,7 @@
       <div class="privacy-doc-hero-inner">
         <p class="eyebrow">合规与隐私声明</p>
         <h1>SleepDown 课程表隐私政策</h1>
-        <p class="privacy-doc-meta">版本 2.0 · 生效与更新于 2026 年 12 月 4 日（与应用内「设置 → 关于应用 → 隐私政策」全文一致）</p>
+        <p class="privacy-doc-meta">版本 2.1 · 生效与更新于 2026 年 12 月 26 日（与应用内「设置 → 关于应用 → 隐私政策」核心条款一致）</p>
         <div class="privacy-doc-badges">
           <span>本地优先（Local-First）</span>
           <span>无强制账号</span>
@@ -82,30 +82,31 @@
         <article class="privacy-doc-section" id="sec-3">
           <h2>三、我们如何收集和使用信息</h2>
 
-          <h3>1. 基础安装与活跃统计（自动收集，已去标识化）</h3>
-          <p>为统计安装规模与活跃趋势、排查系统版本兼容问题，并向您下发应用公告、协议提示、捐赠致谢名单与加密后的共享 AI 服务配置，本应用在联网状态下会向 <code>api.sleepdownschedule.cn</code> 发送以下必要信息：</p>
+          <h3>1. 基础安装与活跃统计（仅在同意本政策后收集，假名化处理）</h3>
+          <p>仅在您明确点击同意本政策后（撤回同意后立即停止），为统计安装规模与活跃趋势、排查系统版本兼容问题，并向您下发应用公告、协议提示、捐赠致谢名单与共享 AI 服务配置，本应用在联网状态下才会向 <code>api.sleepdownschedule.cn</code> 发送以下必要信息：</p>
           <ul>
-            <li><strong>随机安装编号（<code>installationId</code>）</strong>：由应用首次运行在本地随机生成的 UUID，与设备硬件无关（非 IMEI、MAC 地址、OAID 或手机号）；清除应用数据或卸载重装后会重新生成。</li>
+            <li><strong>随机安装编号（<code>installationId</code>）</strong>：由应用在同意本政策后于本地随机生成的假名化 UUID，与设备硬件无关（非 IMEI、MAC 地址、OAID 或手机号）；清除应用数据或卸载重装后会重新生成。</li>
             <li><strong>设备与系统基础信息</strong>：设备型号（<code>Build.MODEL</code>）、品牌/制造商（<code>Build.MANUFACTURER</code>）、Android API 等级、应用版本号、版本代码及当日活跃日期。</li>
           </ul>
-          <p>以上信息仅用于去标识化统计与基础兼容性维护，不用于广告推送，也不会与您的课表内容关联。</p>
+          <p>以上信息用于安装活跃统计与基础兼容性维护。随机安装编号还会随教务脚本共享请求发送，并在系统无法提供额度标识时用于免费 AI 额度校验。我们不将这些信息用于广告推送。</p>
 
-          <h3>2. 核心课表、小组件与个性化设置（仅本机存储）</h3>
+          <h3>2. 核心课表、校园生活、小组件与个性化设置（仅本机存储）</h3>
           <ul>
-            <li>您创建、导入或编辑的课表、课程时间、学期调休、壁纸取景、主题/凝光/液态玻璃参数、桌面图标外观、小组件快照、AI 助理记忆及导入历史，均保存在您的设备应用私有目录与本地 Room 数据库中，开发者不会主动上传或读取。</li>
+            <li>您创建、导入或编辑的课表、课程时间、学期调休、壁纸取景、主题/凝光/液态玻璃参数、桌面图标外观、小组件快照、AI 助理记忆、导入历史，以及「校园生活」模块在本地缓存的成绩/考试记录与本地加密保存的学校账号凭据，均仅保存在您的设备应用私有目录与本地数据库中，开发者不会主动上传或读取。</li>
           </ul>
 
           <h3>3. AI 对话、今日助理与 AI 导入（按需开启）</h3>
           <ul>
             <li>仅当您主动发起 AI 对话、使用「今日 AI 助理」或 AI 课表导入时，您输入的文本、当前课表上下文以及您亲手选择的文本/图片/PDF/表格材料，才会直连发往您选定的模型服务商或托管模型接口（PDF 优先在本地提取文字，仅在无可选文字且允许识图时按设置转为图片发送）；SleepDown 服务端仅下发配置，不中转也不留存您的对话正文或导入附件。</li>
-            <li><strong>使用「每日免费 AI」</strong>：为防止免费额度被恶意刷取，应用在本地读取当前应用签名作用域内的 <code>ANDROID_ID</code>，先经单向 SHA-256 摘要转换为不可逆的额度标识后发往 <code>api.sleepdownschedule.cn</code> 校验每日次数（服务端无法反推原始 <code>ANDROID_ID</code>）；若系统未提供可用 <code>ANDROID_ID</code>，则使用随机安装编号。</li>
-            <li><strong>使用自有 API Key 与 ChatGPT OAuth</strong>：自有 API Key 加密存在本机，不会写入普通课表备份；主动使用 ChatGPT OAuth 登录时，仅在授权阶段开启临时本地回环监听（<code>127.0.0.1</code>）以接收 <code>auth.openai.com</code> 回调，获得的授权凭据仅加密保留在本机。</li>
+            <li><strong>使用「每日免费 AI」</strong>：为管理每日免费使用次数，应用在本地读取当前应用签名作用域内的 <code>ANDROID_ID</code>，经单向 SHA-256 摘要转换为额度标识后发往 <code>api.sleepdownschedule.cn</code> 校验每日配额（服务端无法反推原始 <code>ANDROID_ID</code>）；若系统未提供可用 <code>ANDROID_ID</code>，则使用随机安装编号。免费额度依赖共享第三方接口，可能受上游服务商限额或稳定性影响。</li>
+            <li><strong>使用自有 API Key 与 ChatGPT OAuth</strong>：自有 API Key 经 AndroidKeyStore 加密存在本机，且已通过系统备份规则排除云备份、不写入普通 <code>.sleepdown</code> 课表备份；主动使用 ChatGPT OAuth 登录时，仅在授权阶段开启临时本地回环监听（<code>127.0.0.1</code>）以接收 <code>auth.openai.com</code> 回调，获得的授权凭据仅加密保留在 <code>noBackupFilesDir</code>。</li>
           </ul>
 
           <h3>4. 教务系统导入、自动刷新与规则共享（按需使用）</h3>
           <ul>
-            <li>使用教务系统导入时，应用在内置浏览器（WebView）中打开您选择的学校教务网站，您输入的学号、密码与验证码仅直接提交至学校教务系统完成当次登录与课表抓取，本应用不向开发者服务器上传您的教务账号凭据。</li>
-            <li>仅当您手动开启「自动刷新课表」时，应用会按设定周期在后台使用本机已有教务会话请求对应教务页面；仅当您主动预览并确认上传时，才会提交经您审核的教务解析适配规则。</li>
+            <li>使用教务系统导入或校园生活学校功能包时，应用在内置浏览器（WebView）或本地请求中直接与您选择的学校教务/校园网站通信，您输入的学号、密码与验证码仅直接提交至学校系统完成登录与数据获取，本应用不向开发者服务器上传您的账号凭据。</li>
+            <li>仅当您手动开启「自动刷新课表」且保持隐私政策同意状态时，应用才会在后台使用本机已有会话定期检查课表变更。</li>
+            <li><strong>教务解析规则共享</strong>使用自有 API 时，您可以选择只在本机保存，或确认与 SleepDown 共享。使用每日免费 AI 导课并保持「自动上传适配器」开启时，保存课表后会自动共享，用于完善同校导课库。共享时会发送解析脚本、学校、去掉查询参数和片段的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台。请勿在脚本或说明中填写个人信息。可在 AI 设置关闭自动共享（同时停用免费额度），或改用常规教务导入与自有 API。</li>
           </ul>
 
           <h3>5. 备份、WebDAV 同步、短口令分享与导出（按需使用）</h3>
@@ -114,9 +115,10 @@
             <li>使用「短口令」分享课表时，仅当您主动点击生成分享码，您当前课表的节次与课程内容（不含个人信息或设备标识）才会临时提交至 <code>api.sleepdownschedule.cn</code> 中转，并在有效期（15 分钟）届满后自动失效；接收口令、WakeUp/星链导入或 ICS 文件导入均在预览确认后写入课表。</li>
           </ul>
 
-          <h3>6. 位置与天气信息（可选）</h3>
+          <h3>6. 位置与天气、在线节日装扮（均可选）</h3>
           <ul>
-            <li>仅当您开启天气功能并授予大致位置权限后，应用才读取系统最近缓存的大致位置坐标以查询当地天气，并在本机短期缓存；拒绝该权限完全不影响课表核心功能。</li>
+            <li>仅当您开启天气功能并授予大致位置权限且处于隐私政策同意状态时，应用才读取系统最近缓存的大致位置坐标以查询当地天气，并在本机短期缓存；拒绝该权限完全不影响课表核心功能。</li>
+            <li>仅当您明确选择开启「在线节日装扮」且处于隐私政策同意状态时，应用才会从公开静态主题仓库（Gitee / GitHub）拉取不含个人信息的节日视觉素材并经 SHA-256 校验后缓存于本机，您可随时在通用设置中关闭。</li>
           </ul>
 
           <h3>7. 问题反馈（主动提交）</h3>
@@ -147,7 +149,7 @@
             <li><strong>前台服务与唤醒锁（<code>FOREGROUND_SERVICE</code> / <code>FOREGROUND_SERVICE_DATA_SYNC</code> / <code>FOREGROUND_SERVICE_SPECIAL_USE</code> / <code>WAKE_LOCK</code>，可选）</strong>：用于保障实时活动胶囊刷新、ChatGPT OAuth 本地授权回调及 AI 长任务在执行期间可靠完成。</li>
             <li><strong>忽略电池优化引导（<code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code>，可选）</strong>：仅在您需要降低系统后台冻结对提醒准时性的影响时，引导您手动确认。</li>
             <li><strong>外部存储写入（<code>WRITE_EXTERNAL_STORAGE</code>，仅 Android 9 及以下可选）</strong>：仅在旧版系统导出备份或课表文件时使用；Android 10 及以上均通过系统文件/照片选择器（SAF / Photo Picker）按单次您主动挑选的文件授予 URI 访问权。</li>
-            <li><strong>应用内安装权限（<code>REQUEST_INSTALL_PACKAGES</code>，GitHub 发行版可选）</strong>：仅当您主动检查更新并确认下载新版安装包后，用于调起系统安装界面。</li>
+            <li><strong>应用内安装权限（<code>REQUEST_INSTALL_PACKAGES</code>，可选）</strong>：仅当您主动检查更新并确认下载新版安装包后，用于调起系统安装界面。</li>
             <li><strong>厂商联动 / Shizuku 授权（可选，非系统权限）</strong>：部分设备上启用流体云 / YOYO / 超级岛或实验兼容组件时，仅在您明确开启并授权后调用本地接口，不上传系统环境信息。</li>
           </ul>
         </article>
@@ -170,7 +172,7 @@
           <ul>
             <li><strong>存储地点</strong>：您的课表与个性化数据存储在您的设备本地；<code>api.sleepdownschedule.cn</code> 处理的去标识化统计、加密配置与反馈服务均部署于安全受控的服务器环境。</li>
             <li><strong>存储期限</strong>：本机数据由您完全掌控，直至您在应用内删除、清除应用数据或卸载本应用；短口令中转课表仅在有效期内临时保留，过期后自动清理；去标识化安装/活跃统计及公开致谢名单在实现目的必需期间内保留，或至您申请撤下。</li>
-            <li><strong>安全措施</strong>：我们在所有自建网络请求中强制使用 HTTPS 传输，对远程共享 AI 配置实施 AES-256-GCM 客户端加密下发，对免费额度标识执行本地单向摘要，并对本机保存的自有 API Key、WebDAV 凭据及 OAuth 令牌进行加密与备份隔离保护。请理解互联网环境并非绝对安全，切勿在公开反馈、AI 对话或致谢昵称中填写敏感个人身份信息。</li>
+            <li><strong>安全措施</strong>：我们在所有自建服务接口中强制使用 HTTPS 传输，对远程共享 AI 配置实施加密传输下发，对免费额度标识执行本地单向摘要，对本机保存的自有 API Key、校园账号凭据、WebDAV 凭据及 OAuth 令牌实施 AndroidKeyStore / 加密存储，并通过 Android 系统备份排除规则（<code>dataExtractionRules</code> / <code>fullBackupContent</code>）与 <code>noBackupFilesDir</code> 将上述敏感数据、随机安装编号及本地课表数据库排除出系统自动云备份。请理解互联网环境并非绝对安全，切勿在公开反馈、AI 对话或致谢昵称中填写敏感个人身份信息。</li>
           </ul>
         </article>
 
@@ -201,7 +203,7 @@
         <article class="privacy-doc-section" id="sec-10">
           <h2>十、本政策的更新</h2>
           <p>我们可能随应用功能演进或法律法规变化适时修订本政策。更新时我们会在应用内公告/官网同步最新版本与「更新日期」。若涉及信息收集范围、系统权限或第三方服务发生实质性变化，我们将提升政策版本号并在版本引导页再次展示本政策，经您明确点击同意后方生效。</p>
-          <p><strong>本次更新（2026 年 12 月 4 日 · v2.0）：</strong>参照合规标准全面梳理并细化随机安装编号、每日免费 AI 单向摘要、全部系统权限清单（含可选/必需标注）、第三方服务清单与「撤回同意隐私政策」权利说明。</p>
+          <p><strong>本次更新（2026 年 12 月 26 日 · v2.1）：</strong>补充隐私政策同意门控（未同意或撤回后不再发起自动统计与同步）、同步免费 AI 导课共享脚本与附带字段的说明、明确 Android 系统云备份排除规则（排除敏感凭据、安装编号与本地主库），并补齐校园生活与可选在线节日装扮说明。</p>
         </article>
 
         <article class="privacy-doc-section" id="sec-11">

@@ -60,6 +60,7 @@ import com.itos.coui.effect.CouiShaderWarmup
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
@@ -373,7 +374,10 @@ internal fun VersionWelcomeScreen(
             )
             OnboardingStep.Agreement -> OnboardingButtonSpec(
                 label = strings.getString(R.string.guide_agree),
-                onClick = { step = OnboardingStep.Features },
+                onClick = {
+                    OnboardingConsentStore.grantPrivacyConsent(context)
+                    step = OnboardingStep.Features
+                },
             )
             OnboardingStep.Features -> {
                 val hasNextCard = featurePagerState.currentPage < OnboardingFeatureCards.lastIndex

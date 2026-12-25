@@ -5,7 +5,6 @@ import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackParser
 import com.xiaomanjun.sleepdownschedule.domain.campus.browserEntry
 import com.xiaomanjun.sleepdownschedule.domain.campus.campusPortalCookies
-import com.xiaomanjun.sleepdownschedule.domain.campus.campusSchoolKey
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -30,6 +29,8 @@ import java.util.concurrent.atomic.AtomicInteger
 @Config(sdk = [34], application = Application::class)
 class CampusPackRuntimeTest {
     private lateinit var server: MockWebServer
+    private val originalEncryptor = CampusCredentialStore.encryptor
+    private val originalDecryptor = CampusCredentialStore.decryptor
 
     @Before fun setUp() {
         server = MockWebServer()
@@ -38,8 +39,8 @@ class CampusPackRuntimeTest {
 
     @After fun tearDown() {
         server.shutdown()
-        CampusCredentialStore.encryptor = { it }
-        CampusCredentialStore.decryptor = { it }
+        CampusCredentialStore.encryptor = originalEncryptor
+        CampusCredentialStore.decryptor = originalDecryptor
     }
 
     @Test fun cookiePackRunsOrderedPreparationAndRejectsIncompleteWeeks() = runBlocking {
@@ -339,6 +340,11 @@ class CampusPackRuntimeTest {
         CampusCredentialStore.save(context, pack.id, saved)
         val loaded = CampusCredentialStore.load(context, pack.id)
         assertEquals(" sid=abc ", loaded["cookie"])
+        val decode = CampusCredentialStore.decryptor
+        CampusCredentialStore.decryptor = { null }
+        assertTrue(CampusCredentialStore.hasUnreadableCredentials(context, pack.id))
+        CampusCredentialStore.decryptor = decode
+        assertEquals(loaded, CampusCredentialStore.load(context, pack.id))
         val updated = CampusCredentialStore.resolve(pack, loaded, mapOf("user" to "u2", "cookie" to ""))
         assertEquals(" sid=abc ", updated["cookie"])
 
@@ -350,6 +356,7 @@ class CampusPackRuntimeTest {
         repo.signOut(context, pack.id)
         assertEquals(null, repo.activePack(context))
         assertTrue(CampusCredentialStore.load(context, pack.id).isEmpty())
+        assertTrue(!CampusCredentialStore.hasUnreadableCredentials(context, pack.id))
         assertEquals("demo_pack", repo.installedPack(context, pack.id)?.id)
 
         repo.uninstall(context, pack.id)
@@ -357,7 +364,7 @@ class CampusPackRuntimeTest {
         assertTrue(CampusCredentialStore.load(context, pack.id).isEmpty())
     }
 
-    @Test fun portalCookieMergeIsolatesSsoAndAllCataloguePacksParseCleanly() {
+    @Test fun portalCookieMergeIsolatesSsoAndUsesTheCurrentPath() {
         val mergedSameHost = campusPortalCookies(
             entry = "https://ywtb.swu.edu.cn",
             page = "https://ywtb.swu.edu.cn/new-light-app/schedule",
@@ -376,24 +383,5 @@ class CampusPackRuntimeTest {
             if ("ids.swu.edu.cn" in url) "CASTGC=secret-sso" else "portal=ok"
         }
         assertEquals("portal=ok", isolatedCrossHost)
-
-        assertEquals("西南大学", campusSchoolKey("西南大学融合门户"))
-        assertEquals("西南大学", campusSchoolKey("西南大学"))
-
-        val catDir = java.io.File("../tmp/cc1224/catalogue")
-        if (catDir.isDirectory) {
-            val indexFile = java.io.File(catDir, "index.json")
-            val catalogue = CampusPackParser.parseCatalogue(indexFile.readText())
-            assertTrue(catalogue.packs.isNotEmpty())
-            for (summary in catalogue.packs) {
-                val packFile = java.io.File(catDir, summary.path)
-                assertTrue("missing ${summary.path}", packFile.isFile)
-                val pack = CampusPackParser.parsePack(packFile.readText())
-                assertEquals(summary.id, pack.id)
-                if (pack.usesCookieField && pack.fields.any { it.kind == com.xiaomanjun.sleepdownschedule.domain.campus.CampusFieldKind.URL && it.defaultValue.isNotBlank() }) {
-                    assertTrue("browserEntry blank for ${pack.id}", !pack.browserEntry(emptyMap()).isNullOrBlank())
-                }
-            }
-        }
     }
 }

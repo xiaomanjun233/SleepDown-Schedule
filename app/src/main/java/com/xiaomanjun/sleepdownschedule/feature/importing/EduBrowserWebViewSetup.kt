@@ -61,6 +61,7 @@ internal class EduWebViewHost(
     val updateNavigationState: (WebView?) -> Unit,
     val onShowImportGuideIfHidden: () -> Unit,
     val onRememberLoginHistory: (String, String?) -> Unit,
+    val onReceivedSslError: (url: String?, fallbackUrl: String?, primaryError: Int, handler: SslErrorHandler) -> Unit,
     val closePopupWebView: () -> Unit,
 ) {
     val desktopMode: Boolean get() = getDesktopMode()
@@ -88,7 +89,7 @@ internal fun configureEduWebView(
             ViewGroup.LayoutParams.MATCH_PARENT
         )
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        // Keep Nexio's normal window renderer. The Compose sampling boundary isolates
+        // Keep the normal window WebView renderer. The Compose sampling boundary isolates
         // Chromium from repeated backdrop replay without forcing a second WebView layer.
         setLayerType(View.LAYER_TYPE_NONE, null)
         val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -124,7 +125,7 @@ internal fun configureEduWebView(
         val nativeRequestedWithStripped = configureEduImportSecurity()
         enableSystemCredentialAutofill()
         settings.javaScriptCanOpenWindowsAutomatically = true
-        // Keep target="_blank" and window.open inside the active WebView (matching Nexio) so
+        // Keep target="_blank" and window.open inside the active WebView so
         // multi-hop CAS / OAuth portals never lose context or block nested popups.
         settings.setSupportMultipleWindows(false)
         // Match Shiguang: legacy HTTPS teaching pages may load their JS loader over HTTP.
@@ -334,12 +335,21 @@ internal fun configureEduWebView(
                 handler: SslErrorHandler?,
                 error: SslError?
             ) {
-                // University intranets/portals often lack complete intermediate CA chains.
+                if (handler == null) return
+                if (host.windows[view] !== window) {
+                    handler.cancel()
+                    return
+                }
                 Log.w(
                     "EduWebView",
-                    "Proceeding past SSL error=${error?.primaryError} host=${eduWebOrigin(error?.url)}"
+                    "SSL certificate warning error=${error?.primaryError} host=${eduWebOrigin(error?.url ?: view?.url)}"
                 )
-                handler?.proceed()
+                host.onReceivedSslError(
+                    error?.url,
+                    view?.url,
+                    error?.primaryError ?: SslError.SSL_INVALID,
+                    handler
+                )
             }
 
             override fun onRenderProcessGone(

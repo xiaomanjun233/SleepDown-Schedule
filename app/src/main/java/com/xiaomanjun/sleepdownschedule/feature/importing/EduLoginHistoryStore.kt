@@ -9,6 +9,7 @@ import androidx.core.content.edit
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URL
@@ -118,6 +119,7 @@ object EduLoginHistoryStore {
 
     private fun decrypt(value: String): String? = runCatching {
         val payload = Base64.decode(value, Base64.NO_WRAP)
+        require(payload.size > 12)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(
             Cipher.DECRYPT_MODE,
@@ -125,6 +127,8 @@ object EduLoginHistoryStore {
             GCMParameterSpec(128, payload.copyOfRange(0, 12))
         )
         String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
+    }.onFailure { error ->
+        Log.w("EduLoginHistory", "Failed to decrypt portal login history: ${error.javaClass.simpleName}")
     }.getOrNull()
 
     private fun getOrCreateKey(): SecretKey {

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="campus_title">Campus Life</string>
-    <string name="campus_pull_hint">Pull down for Campus Control Center</string>
     <string name="campus_pull_hint_label">Pull down for Campus Life</string>
     <string name="campus_back">Back</string>
 
@@ -99,6 +98,7 @@
     <string name="campus_other_schools_empty">No other schools to display</string>
     <string name="campus_setup_open_browser">Open Browser to Sign In</string>
     <string name="campus_setup_browser_hint">Follow the pack instructions to sign in, import cookies, then save.</string>
+    <string name="campus_credentials_unreadable">Saved school credentials could not be read. Sign in again and save.</string>
     <string name="campus_cookie_filled">Cookies filled in. Save or test your login.</string>
     <string name="campus_setup_credentials_title">Account &amp; Parameters</string>
     <string name="campus_fast_scroll_desc">Alphabet index</string>

@@ -28,6 +28,7 @@
     <string name="settings_detail_official_models">官方模型列表</string>
     <string name="settings_detail_fetching">正在获取…</string>
     <string name="settings_detail_api_key_saved">API Key（已保存）</string>
+    <string name="settings_detail_api_key_unreadable">无法读取密钥，请重新填写</string>
     <string name="settings_detail_api_capabilities">接口能力</string>
     <string name="settings_detail_responses_enabled">开启后统一通过 Responses 接口发送请求</string>
     <string name="settings_detail_responses_unsupported">当前模型不支持 Responses 接口，将使用常规对话接口</string>
@@ -48,7 +49,7 @@
     <string name="settings_detail_free_ai_disabled_title">关闭后无法使用免费 AI</string>
     <string name="settings_detail_free_ai_disabled_message">免费 AI 由开发者承担费用，大家共享的学校导课规则也能帮到更多同校同学。
 
-关闭后将无法使用每日免费 AI（自己的 API Key 或 ChatGPT 账号不受影响）。共享内容只含学校导课规则，绝不会上传你的课表、账号或密码。</string>
+关闭后将无法使用每日免费 AI（自己的 API Key 或 ChatGPT 账号不受影响）。共享内容包括解析脚本、学校、处理后的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台。</string>
     <string name="settings_detail_enable_adapter_title">需要先开启共享学校适配</string>
     <string name="settings_detail_enable_adapter_message">你已关闭「自动共享学校导课适配」，暂时无法使用每日免费 AI。
 

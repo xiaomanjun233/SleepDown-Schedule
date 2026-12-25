@@ -35,6 +35,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiProviderModelCatalog
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
@@ -373,7 +374,12 @@ private fun LazyListScope.aiConfigurableProviderItems(
     val reasoningOptions = selection.reasoningOptions
 
     item(key = "ai-connection") {
-        val strings = LocalContext.current.resources
+        val context = LocalContext.current
+        val strings = context.resources
+        val storeVersion by AiImportSettingsStore.changes.collectAsStateWithLifecycle()
+        val unreadable = remember(context, draft.saved, storeVersion) {
+            draft.saved.apiKey.isBlank() && AiImportSettingsStore.hasUnreadableApiKey(context, draft.saved.profile.id)
+        }
         GlassPreferenceSection(strings.getString(R.string.settings_detail_connection_model)) {
             SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
                 if (controller.isCustomProvider) {
@@ -428,7 +434,11 @@ private fun LazyListScope.aiConfigurableProviderItems(
                     SettingsDivider()
                 }
                 SettingsTextFieldRow(
-                    title = if (draft.saved.apiKey.isBlank()) "API Key" else strings.getString(R.string.settings_detail_api_key_saved),
+                    title = when {
+                        unreadable && draft.apiKeyInput.isBlank() -> strings.getString(R.string.settings_detail_api_key_unreadable)
+                        draft.saved.apiKey.isNotBlank() -> strings.getString(R.string.settings_detail_api_key_saved)
+                        else -> "API Key"
+                    },
                     value = draft.apiKeyInput,
                     onValueChange = { draft.apiKeyInput = it },
                     // Password mode can trigger an OEM secure keyboard and block paste/password-manager

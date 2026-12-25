@@ -7,7 +7,30 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 final class WakeUpSourceResponsePolicy {
+    static final int FIRST_APPLICATION_UID = 10000;
+    static final String SOURCE_PACKAGE = "com.xiaomanjun.sleepdownschedule";
+
     private WakeUpSourceResponsePolicy() {
+    }
+
+    static boolean isAuthorizedReadCaller(
+            int callingUid,
+            String callerPackage,
+            String selfPackage,
+            boolean sleepDownSignatureMatches,
+            boolean callerIsSystemApp) {
+        if (callingUid < FIRST_APPLICATION_UID) return true;
+        if (selfPackage != null && selfPackage.equals(callerPackage)) return true;
+        if (SOURCE_PACKAGE.equals(callerPackage) && sleepDownSignatureMatches) return true;
+        return callerIsSystemApp;
+    }
+
+    static boolean isAuthorizedExpireCaller(
+            String callerPackage,
+            String selfPackage,
+            boolean sleepDownSignatureMatches) {
+        if (selfPackage != null && selfPackage.equals(callerPackage)) return true;
+        return SOURCE_PACKAGE.equals(callerPackage) && sleepDownSignatureMatches;
     }
 
     static boolean isUsable(int code, String data) {

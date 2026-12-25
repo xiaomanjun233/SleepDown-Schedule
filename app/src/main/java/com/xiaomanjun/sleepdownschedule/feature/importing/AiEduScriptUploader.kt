@@ -6,6 +6,8 @@ import android.widget.Toast
 import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +49,8 @@ internal object AiEduScriptUploader {
         courseCount: Int,
         note: String = "",
         baseUrl: String = BuildConfig.SLEEPDOWN_API_BASE_URL,
-        adapterId: String? = null
+        adapterId: String? = null,
+        allowed: () -> Boolean = OnboardingConsentStore.currentConsent(context)
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanSchool = cleanAiEduSchoolName(school)
@@ -55,6 +58,7 @@ internal object AiEduScriptUploader {
             require(adapterId == null || isSleepDownAiEduAdapterId(adapterId)) { "AI 适配 ID 无效" }
             require(script.isNotBlank()) { "脚本内容为空" }
             require(script.toByteArray(Charsets.UTF_8).size <= MaxScriptBytes) { "脚本内容超过 200 KiB" }
+            check(allowed()) { "已取消共享" }
             val installationId = InstallationAnalytics(context.applicationContext).installationId()
             val payload = buildJsonObject {
                 put("school", cleanSchool)
@@ -72,6 +76,7 @@ internal object AiEduScriptUploader {
                 put("platform", "android")
             }.toString()
             val endpoint = baseUrl.trimEnd('/') + Path
+            check(allowed()) { "已取消共享" }
             val (status, responseText) = postRequester(endpoint, payload)
             val parsed = runCatching { json.parseToJsonElement(responseText).jsonObject }.getOrNull()
             if (status !in 200..299) {
@@ -108,6 +113,9 @@ internal object AiEduScriptUploader {
         val previous = verified.submission.begin() ?: return
         val proposal = verified.proposal
         val appContext = context.applicationContext
+        val consent = OnboardingConsentStore.currentConsent(appContext)
+        fun canShare() = consent() && (!verified.usedManagedFreeAi ||
+            AiImportSettingsStore.isAutoUploadEduAdapterEnabled(appContext))
         background.launch {
             var savedName = previous.savedName
             var uploaded = previous.uploaded
@@ -117,9 +125,9 @@ internal object AiEduScriptUploader {
                         id = proposal.adapterId, maintainer = AiEduScriptMaintainer)
                     savedName = cleanSchool
                 }
-                if (uploadAfterSave) {
+                if (uploadAfterSave && canShare()) {
                     upload(appContext, cleanSchool, proposal.url, proposal.source, verified.courseCount,
-                        verified.note, adapterId = proposal.adapterId).getOrThrow()
+                        verified.note, adapterId = proposal.adapterId, allowed = ::canShare).getOrThrow()
                     uploaded = true
                 }
             } catch (cancelled: CancellationException) {
@@ -130,7 +138,7 @@ internal object AiEduScriptUploader {
                 verified.submission.finish(savedName, uploaded)
             }
             val message = when {
-                !uploadAfterSave && savedName != null -> appContext.getString(R.string.import_script_saved_local)
+                (!uploadAfterSave || !canShare()) && savedName != null && !uploaded -> appContext.getString(R.string.import_script_saved_local)
                 uploaded -> appContext.getString(R.string.import_script_saved_uploaded)
                 savedName != null -> appContext.getString(R.string.import_script_saved_upload_failed)
                 else -> appContext.getString(R.string.import_script_save_failed)

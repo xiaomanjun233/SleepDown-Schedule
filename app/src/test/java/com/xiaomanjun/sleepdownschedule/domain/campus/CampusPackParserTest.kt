@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.domain.campus
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -17,6 +18,7 @@ class CampusPackParserTest {
         assertEquals("site=en; session=old", campusPortalCookies(entry, "https://sso.example.edu/", cookies::get))
         assertEquals(null, campusPortalCookies("https://another.example.edu/", entry, cookies::get))
         assertEquals("西南大学", campusSchoolKey("西南大学融合门户"))
+        assertEquals("西南大学", campusSchoolKey("西南大学"))
         assertEquals("临沂大学", campusSchoolKey("临沂大学教务（新版 WebVPN）"))
         assertEquals("福建农林大学金山学院", campusSchoolKey("福建农林大学金山学院"))
     }
@@ -39,12 +41,11 @@ class CampusPackParserTest {
     }
 
     @Test fun parsesAllDownloadedUpstreamPacksWhenFixturePresent() {
-        val indexFile = listOfNotNull(
-            System.getenv("CAMPUS_PACK_FIXTURES")?.let { File(it, "index.json") },
-            File("tmp/campus-packs-fixture/index.json"),
-            File("../tmp/campus-packs-fixture/index.json"),
-        ).firstOrNull { it.isFile } ?: return
-        val fixtureRoot = indexFile.parentFile
+        val configured = System.getenv("CAMPUS_PACK_FIXTURES")?.takeIf { it.isNotBlank() }
+        val fixtureRoot = File(configured ?: "../tmp/campus-packs-fixture")
+        val indexFile = File(fixtureRoot, "index.json")
+        assumeTrue("Optional campus catalogue fixtures unavailable", configured != null || indexFile.isFile)
+        assertTrue("Missing index.json in CAMPUS_PACK_FIXTURES", indexFile.isFile)
         val catalogue = CampusPackParser.parseCatalogue(indexFile.readText(Charsets.UTF_8))
         assertEquals(2, catalogue.protocolVersion)
         assertTrue(catalogue.packs.isNotEmpty())

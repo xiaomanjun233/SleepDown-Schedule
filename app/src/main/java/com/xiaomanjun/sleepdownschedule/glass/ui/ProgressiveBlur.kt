@@ -102,12 +102,11 @@ fun Modifier.progressiveBackdropBlur(
     radiusFadeStart: Float = 0f,
     fallbackTintStops: List<Pair<Float, Color>>
 ): Modifier {
-    // Nexio's performance path uses a single Gaussian blur plus a gradient mask instead
-    // of the variable-radius sampling and denoise shaders. Keep the same tint/fade inputs.
+    // Performance tiers use a single Gaussian blur plus a gradient mask instead of
+    // two-pass variable-radius progressive blur. Keep the same tint/fade inputs.
     val materialPolicy = com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy()
     val useLegacyBlur = LocalLegacyProgressiveBlur.current || materialPolicy.simplifiedProgressiveBlur
-    if (Build.VERSION.SDK_INT >= 34 && backdrop != null && !materialPolicy.solidSurfacesOnly &&
-        com.itos.coui.theme.LocalCouiMaterialEnabled.current) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null && !materialPolicy.solidSurfacesOnly && !useLegacyBlur) {
         return couiProgressiveBackdropBlur(
             backdrop = backdrop,
             tintColor = tintColor,
@@ -142,15 +141,10 @@ fun Modifier.progressiveBackdropBlur(
         val blurShapeBlock: () -> Shape = remember { { RectangleShape } }
         val blurEffects: BackdropEffectScope.() -> Unit = remember(
             blurRadius, direction, tintColor, tintIntensity,
-            topMaskFadeStart, topMaskFadeEnd, topTintFadeStart, topTintFadeEnd, radiusFadeStart, useLegacyBlur
+            topMaskFadeStart, topMaskFadeEnd, topTintFadeStart, topTintFadeEnd
         ) {
             {
-                if (direction == ProgressiveBlurDirection.TopToBottom && !useLegacyBlur) {
-                    // True variable-radius blur, sampled at full resolution. Backdrop 2 owns
-                    // the shader cache per node, so there is no process-global shader registry.
-                    nexioProgressiveBlur(blurRadius.toPx(), tintColor, tintIntensity, radiusFadeStart)
-                } else {
-                    blur(blurRadius.toPx())
+                blur(blurRadius.toPx())
                 runtimeShaderEffect(
                     "ProgressiveBackdropBlur_${direction.name}",
                     progressiveBlurShaderSource(direction),
@@ -164,7 +158,6 @@ fun Modifier.progressiveBackdropBlur(
                     setFloatUniform("maskFadeEnd", topMaskFadeEnd.coerceAtLeast(topMaskFadeStart + 0.01f))
                     setFloatUniform("tintFadeStart", topTintFadeStart.coerceIn(0f, 1f))
                     setFloatUniform("tintFadeEnd", topTintFadeEnd.coerceAtLeast(topTintFadeStart + 0.01f))
-                }
                 }
             }
         }
@@ -260,7 +253,7 @@ internal fun progressiveBlurShaderSource(direction: ProgressiveBlurDirection): S
     """.trimIndent()
 }
 
-@RequiresApi(34)
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun Modifier.couiProgressiveBackdropBlur(
     backdrop: Backdrop,
