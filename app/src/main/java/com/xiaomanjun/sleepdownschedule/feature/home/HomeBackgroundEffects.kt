@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.blur
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 

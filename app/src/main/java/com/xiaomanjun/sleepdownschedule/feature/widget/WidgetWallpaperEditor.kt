@@ -50,8 +50,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AppState

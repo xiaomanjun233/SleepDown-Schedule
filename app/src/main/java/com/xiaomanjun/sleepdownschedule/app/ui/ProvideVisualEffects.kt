@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
+import com.xiaomanjun.sleepdownschedule.glow.CouiHomeMenuSurface
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlMaterialRenderers
@@ -71,7 +72,12 @@ internal fun ProvideVisualMaterials(
 ) {
     val glow = if (Build.VERSION.SDK_INT >= VisualEffectMode.MinGlowApi) remember { glowRenderers() } else null
     val activeGlow = glow?.takeIf { glowEnabled }
-    val renderers = activeGlow ?: ControlMaterialRenderers.LiquidGlass
+    val renderers = activeGlow ?: remember {
+        if (Build.VERSION.SDK_INT >= 31) ControlMaterialRenderers.LiquidGlass.copy(
+            // Keep the Liquid host's original motion. Only replace the sampled menu background.
+            menuSurface = { request, body -> CouiHomeMenuSurface(request.copy(motion = null), body) },
+        ) else ControlMaterialRenderers.LiquidGlass
+    }
     val courseMode = if (activeGlow != null) rememberGlowCourseCardMode() else null
     CompositionLocalProvider(
         LocalGlowMaterialSurfaceRenderer provides glow?.surface,

@@ -248,7 +248,11 @@ object BackupRoomRestoreMapper {
                     independentPeriodSchemeId = course.independentPeriodSchemeId?.let(schemeIds::getValue),
                     credit = course.credit, timingReviewReason = course.timingReviewReason,
                     legacyTimingSourceJson = course.legacyTimingSourceJson,
-                    sourcePaletteIndex = course.sourcePaletteIndex
+                    sourcePaletteIndex = course.sourcePaletteIndex,
+                    itemType = CourseItemType.entries.firstOrNull { it.name == course.itemType } ?: CourseItemType.COURSE,
+                    externalKey = course.externalKey,
+                    reminderEnabled = course.reminderEnabled,
+                    reminderLeadMinutes = course.reminderLeadMinutes
                 )
                 val converted = if (archive.data.dataVersion < 2 && schedule.config.periodAlignmentMode == "TIME")
                     com.xiaomanjun.sleepdownschedule.domain.schedule.freezeLegacyTimeAlignment(source) else source

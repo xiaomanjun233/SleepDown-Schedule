@@ -55,4 +55,13 @@ internal class CouiMenuEdge(private val edge: CouiEdge) {
             cachedEffect = it
         }
     }
+
+    fun renderEffect(size: Size, density: Float, radiusPx: Float): androidx.compose.ui.graphics.RenderEffect {
+        val effect = edge.renderEffect(size, density, radiusPx = radiusPx, sampleTop = 0, slightDither = true)
+        cachedEffect?.let { if (lastEdge === effect) return it }
+        return effect.asComposeRenderEffect().also {
+            lastEdge = effect
+            cachedEffect = it
+        }
+    }
 }

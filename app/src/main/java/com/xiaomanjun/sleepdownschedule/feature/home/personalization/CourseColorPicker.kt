@@ -50,8 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.R

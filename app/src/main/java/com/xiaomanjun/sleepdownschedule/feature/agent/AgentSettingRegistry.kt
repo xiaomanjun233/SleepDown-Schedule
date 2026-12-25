@@ -72,7 +72,6 @@ object AgentSettingRegistry {
         AgentSettingDefinition("APP_ICON_STYLE", "应用图标风格", "MINIMAL/KANBAN", "GENERAL"),
         AgentSettingDefinition("APP_ICON_MODE", "应用图标深浅", "LIGHT/DARK/FOLLOW_DARK_MODE", "GENERAL"),
         AgentSettingDefinition("DAY_AGENT_ENABLED", "AI 助理总开关", "true/false", "DAY_AGENT"),
-        AgentSettingDefinition("DAY_AGENT_WEEK_ENABLED", "周视图 AI 助理", "true/false", "DAY_AGENT"),
         AgentSettingDefinition("DAY_AGENT_WEATHER", "AI 助理天气提醒", "true/false", "DAY_AGENT"),
         AgentSettingDefinition("DAY_AGENT_MEMORY_ENABLED", "AI 助理记忆", "true/false", "DAY_AGENT")
     )
@@ -207,7 +206,6 @@ object AgentSettingRegistry {
         "WALLPAPER_LANDSCAPE_SCALE" to (config.wallpaperLandscapeScale ?: 1f).toString(),
         "WALLPAPER_SOURCE_SIZE" to "${config.wallpaperSourceWidth ?: 0}x${config.wallpaperSourceHeight ?: 0}",
         "DAY_AGENT_ENABLED" to context?.let(DayAgentPreferences::isEnabled).toStringOrUnknown(),
-        "DAY_AGENT_WEEK_ENABLED" to context?.let(DayAgentPreferences::isWeekAssistantEnabled).toStringOrUnknown(),
         "DAY_AGENT_WEATHER" to context?.let(DayAgentPreferences::isWeatherEnabled).toStringOrUnknown(),
         "DAY_AGENT_MEMORY_ENABLED" to context?.let(DayAgentPreferences::isMemoryEnabled).toStringOrUnknown()
     )
@@ -385,7 +383,6 @@ object AgentSettingRegistry {
 
     fun isPreferenceSetting(key: String?): Boolean = key in setOf(
         "DAY_AGENT_ENABLED",
-        "DAY_AGENT_WEEK_ENABLED",
         "DAY_AGENT_WEATHER",
         "DAY_AGENT_MEMORY_ENABLED"
     )
@@ -420,10 +417,6 @@ object AgentSettingRegistry {
         return when (key) {
             "DAY_AGENT_ENABLED" -> {
                 DayAgentPreferences.setEnabled(context, enabled)
-                true
-            }
-            "DAY_AGENT_WEEK_ENABLED" -> {
-                DayAgentPreferences.setWeekAssistantEnabled(context, enabled)
                 true
             }
             "DAY_AGENT_WEATHER" -> {

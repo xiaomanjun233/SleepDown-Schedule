@@ -280,6 +280,7 @@ internal fun Modifier.couiFloatingSurface(
     useMenuLightEdge: Boolean,
     sampleDrawnSurfaces: Boolean = false,
     beforeContentWithSurface: (DrawScope.(CouiFloatingSurface, Path) -> Unit)? = null,
+    sampleInvalidation: (() -> Unit)? = null,
     surface: () -> CouiFloatingSurface,
 ): Modifier {
     require(renderer.standalone)
@@ -287,6 +288,7 @@ internal fun Modifier.couiFloatingSurface(
         listOf(contentLayer), contourGlowEnabled, foregroundComposition,
         useMenuLightEdge = useMenuLightEdge,
         sampleDrawnSurfaces = sampleDrawnSurfaces,
+        sampleInvalidation = sampleInvalidation,
         beforeContent = beforeContent?.let { draw -> { _, path -> draw(path) } },
         beforeContentWithSurface = beforeContentWithSurface?.let { draw ->
             { _, surface, path -> draw(surface, path) }
@@ -389,6 +391,7 @@ private fun Modifier.floatingSurfaces(
     shadowAlpha: (() -> Float)? = null,
     verticalFusion: Boolean = false,
     firstSurfaceDrawnByHost: Boolean = false,
+    sampleInvalidation: (() -> Unit)? = null,
     surfaces: () -> List<CouiFloatingSurface>,
 ): Modifier {
     backdrop.RetainWhileComposed()
@@ -409,7 +412,7 @@ private fun Modifier.floatingSurfaces(
     val shadowLayers = List(renderer.surfaceCount) { rememberGraphicsLayer() }
     val causticLayers = List(renderer.surfaceCount) { rememberGraphicsLayer() }
     val materialLayers = List(renderer.surfaceCount) { rememberGraphicsLayer() }
-    val underlayLayer = if (renderer.surfaceCount == 2) rememberGraphicsLayer().apply {
+    val underlayLayer = if (renderer.surfaceCount <= 2) rememberGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
         clip = true
     } else null
@@ -610,6 +613,9 @@ private fun Modifier.floatingSurfaces(
                     patches.maxOf { it.bounds.right }, patches.maxOf { it.bounds.bottom })
             }
             onDrawWithContent {
+                // Subscribe to ancestor press/touch motion so withTransformCompensation re-projects
+                // the stationary backdrop instead of stretching the cached material patch.
+                sampleInvalidation?.invoke()
                 // 子项只录制透明前景; 真实输出遵守 shadow/caustic -> material/content 的 Z 分组顺序。
                 drawContent()
                 trace("COUI floating.recordSamples") {

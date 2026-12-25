@@ -34,7 +34,8 @@ internal fun CourseEntity.toStoredTiming(): StoredCourseWithTiming {
     return StoredCourseWithTiming(StoredCourseEntity(source.id, source.name, source.teacher, source.location,
         source.weekday, source.note, source.customColorArgb, source.scheduleId, mode,
         source.independentPeriodSchemeId.takeUnless { mode == "CUSTOM" }, source.credit, source.originalPeriodTimes,
-        source.timingReviewReason, source.legacyTimingSourceJson, source.sourcePaletteIndex), numbers.map { CourseSectionEntity(source.id, it) },
+        source.timingReviewReason, source.legacyTimingSourceJson, source.sourcePaletteIndex,
+        source.itemType.name, source.externalKey, source.reminderEnabled, source.reminderLeadMinutes), numbers.map { CourseSectionEntity(source.id, it) },
         activeWeeks.map { CourseWeekEntity(source.id, it) }, clocks)
 }
 
@@ -51,5 +52,9 @@ internal fun StoredCourseWithTiming.toCourse(): CourseEntity {
         customColorArgb = course.customColorArgb, scheduleId = course.scheduleId, customPeriodTimes = perLesson,
         originalPeriodTimes = course.sourcePeriodTimes, independentPeriodSchemeId = course.independentPeriodSchemeId,
         credit = course.credit, timingReviewReason = course.reviewReason, legacyTimingSourceJson = course.legacySourceJson,
-        sourcePaletteIndex = course.paletteIndex)
+        sourcePaletteIndex = course.paletteIndex,
+        itemType = CourseItemType.entries.firstOrNull { it.name == course.itemType } ?: CourseItemType.COURSE,
+        externalKey = course.externalKey,
+        reminderEnabled = course.reminderEnabled,
+        reminderLeadMinutes = course.reminderLeadMinutes)
 }

@@ -3,17 +3,21 @@ package com.xiaomanjun.sleepdownschedule.feature.course.card
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,6 +26,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
+import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.WeekCardContentLayout
 import com.xiaomanjun.sleepdownschedule.WeekCardTextAlignment
@@ -43,7 +49,8 @@ internal fun WeekCourseCardTextContent(
     val courseTextColor = homeCourseTextColor(config, course, homeForegroundColor(config), muted)
     val locationText = course.location.orEmpty()
     val hasLocation = config.weekCardShowLocation && locationText.isNotBlank()
-    val hasTeacher = config.weekCardShowTeacher && !course.teacher.isNullOrBlank()
+    val isSpecialItem = course.itemType != CourseItemType.COURSE
+    val hasTeacher = isSpecialItem || (config.weekCardShowTeacher && !course.teacher.isNullOrBlank())
     val heightDp = textHeight.value
     val widthDp = cardLayoutWidth.value
     val compact = heightDp < 78f
@@ -77,7 +84,7 @@ internal fun WeekCourseCardTextContent(
         return ceil(text.length.toFloat() / charsPerLine).toInt().coerceAtLeast(1)
     }
 
-    val canShowTeacher = hasTeacher && heightDp >= 52f
+    val canShowTeacher = hasTeacher && heightDp >= (if (isSpecialItem) 46f else 52f)
     val teacherLines = if (canShowTeacher) 1 else 0
     val teacherPx = if (teacherLines > 0) with(density) { teacherLineHeight.toPx() } else 0f
     val usablePx = (availableTextPx - teacherPx).coerceAtLeast(0f)
@@ -202,13 +209,15 @@ private fun WeekCardTextBody(
                 overflow = TextOverflow.Ellipsis, textAlign = currentTextAlign,
                 adaptiveContrast = adaptiveContrast)
             if (showTeacher) {
-                CourseCardText(course.teacher.orEmpty(), coloredText = coloredText,
-                    modifier = Modifier.fillMaxWidth(),
-                    fontSize = teacherFont, lineHeight = teacherLineHeight,
-                    fontWeight = if (coloredText) FontWeight.Bold else FontWeight.Normal,
-                    color = textColor.copy(alpha = 0.58f), maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, textAlign = currentTextAlign,
-                    adaptiveContrast = adaptiveContrast)
+                WeekCardTeacherOrTagRow(
+                    course = course,
+                    coloredText = coloredText,
+                    teacherFont = teacherFont,
+                    teacherLineHeight = teacherLineHeight,
+                    textColor = textColor,
+                    textAlign = currentTextAlign,
+                    adaptiveContrast = adaptiveContrast,
+                )
             }
             }
         } else {
@@ -236,16 +245,79 @@ private fun WeekCardTextBody(
                     adaptiveContrast = adaptiveContrast)
                 if (showTeacher) {
                     Spacer(Modifier.height(1.dp))
-                    CourseCardText(course.teacher.orEmpty(), coloredText = coloredText,
-                        modifier = Modifier.fillMaxWidth(),
-                        fontSize = teacherFont, lineHeight = teacherLineHeight,
-                        fontWeight = if (coloredText) FontWeight.Bold else FontWeight.Normal,
-                        color = textColor.copy(alpha = 0.58f), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, textAlign = textAlign,
-                        adaptiveContrast = adaptiveContrast)
+                    WeekCardTeacherOrTagRow(
+                        course = course,
+                        coloredText = coloredText,
+                        teacherFont = teacherFont,
+                        teacherLineHeight = teacherLineHeight,
+                        textColor = textColor,
+                        textAlign = textAlign,
+                        adaptiveContrast = adaptiveContrast,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WeekCardTeacherOrTagRow(
+    course: CourseEntity,
+    coloredText: Boolean,
+    teacherFont: TextUnit,
+    teacherLineHeight: TextUnit,
+    textColor: ComposeColor,
+    textAlign: TextAlign,
+    adaptiveContrast: Boolean,
+) {
+    if (course.itemType == CourseItemType.COURSE) {
+        CourseCardText(
+            course.teacher.orEmpty(),
+            coloredText = coloredText,
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = teacherFont,
+            lineHeight = teacherLineHeight,
+            fontWeight = if (coloredText) FontWeight.Bold else FontWeight.Normal,
+            color = textColor.copy(alpha = 0.58f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = textAlign,
+            adaptiveContrast = adaptiveContrast,
+        )
+        return
+    }
+    val icon = if (course.itemType == CourseItemType.TODO) ScheduleItemIcons.Todo else ScheduleItemIcons.Exam
+    val label = stringResource(
+        if (course.itemType == CourseItemType.TODO) R.string.schedule_item_todo else R.string.schedule_item_exam
+    )
+    val tagColor = textColor.copy(alpha = if (coloredText) 0.84f else 0.72f)
+    val arrangement = when (textAlign) {
+        TextAlign.Center -> Arrangement.spacedBy(2.5.dp, Alignment.CenterHorizontally)
+        TextAlign.End -> Arrangement.spacedBy(2.5.dp, Alignment.End)
+        else -> Arrangement.spacedBy(2.5.dp, Alignment.Start)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = arrangement,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tagColor,
+            modifier = Modifier.size((teacherFont.value * 1.12f).coerceIn(8.5f, 13f).dp),
+        )
+        CourseCardText(
+            text = label,
+            coloredText = coloredText,
+            fontSize = teacherFont,
+            lineHeight = teacherLineHeight,
+            fontWeight = if (coloredText) FontWeight.Bold else FontWeight.Medium,
+            color = tagColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            adaptiveContrast = adaptiveContrast,
+        )
     }
 }
 

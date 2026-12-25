@@ -19,7 +19,8 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderType
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiProviderModelCatalog
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +29,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import top.yukonga.miuix.kmp.basic.Scaffold
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port")
@@ -46,8 +46,8 @@ class AiRuntimePickerAnimationTest {
         val anchorAlignment = mutableStateOf<Alignment>(Alignment.BottomEnd)
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
-                    Scaffold(Modifier.fillMaxSize()) {
+                SleepDownSettingsTheme(config) {
+                    AppOverlayHost(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = anchorAlignment.value) {
                             AiRuntimePicker(state, config, null, embedded = true)
                         }
@@ -103,8 +103,8 @@ class AiRuntimePickerAnimationTest {
         val config = defaultConfig()
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
-                    Scaffold(Modifier.fillMaxSize()) {
+                SleepDownSettingsTheme(config) {
+                    AppOverlayHost(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
                             AiRuntimePicker(state, config, null, embedded = true)
                         }
@@ -121,5 +121,78 @@ class AiRuntimePickerAnimationTest {
         compose.waitForIdle()
         assertEquals("my-custom-mimo-v2", state.settings.profile.defaultModel)
         assertEquals("my-custom-mimo-v2", AiImportSettingsStore.load(context).profile.defaultModel)
+    }
+
+    @Test fun cascadingSubmenuPreservesPrimaryBoundsAndCollapsesCleanly() {
+        val context = RuntimeEnvironment.getApplication()
+        val catalog = listOf(
+            AiModelOption("Live Pro", "mimo-live-pro", supportsImageInput = true, supportsResponses = true),
+            AiModelOption("Live Flash", "mimo-live-flash", supportsImageInput = true, supportsResponses = true),
+        )
+        AiProviderModelCatalog.save(context, AiProviderPresets.mimo, catalog)
+        val settings = AiImportSettings(
+            AiProviderPresets.mimo.copy(
+                defaultModel = "mimo-live-pro",
+                availableModels = listOf("mimo-live-pro", "mimo-live-flash"),
+            )
+        )
+        AiImportSettingsStore.save(context, settings)
+        val state = AiRuntimePickerState(AiImportSettingsStore.loadProvider(context, AiProviderPresets.mimo.id))
+        val config = defaultConfig()
+        compose.setContent {
+            MaterialTheme {
+                SleepDownSettingsTheme(config) {
+                    AppOverlayHost(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                            AiRuntimePicker(state, config, null, embedded = true)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val providerLabel = context.getString(R.string.ai_provider)
+        val modelLabel = context.getString(R.string.ai_model)
+
+        compose.onNodeWithText("mimo-live-pro").performClick()
+        compose.waitForIdle()
+
+        val initialProviderBounds = compose.onNodeWithText(providerLabel).fetchSemanticsNode().boundsInRoot
+        val initialModelBounds = compose.onNodeWithText(modelLabel).fetchSemanticsNode().boundsInRoot
+
+        // Expand provider submenu: header must stay horizontally aligned and same width (no width explosion or left-edge jump).
+        compose.onNodeWithText(providerLabel).performClick()
+        compose.waitForIdle()
+        val expandedProviderBounds = compose.onNodeWithText(providerLabel).fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "Submenu header left must stay aligned with primary menu",
+            initialProviderBounds.left,
+            expandedProviderBounds.left,
+            4f,
+        )
+        assertEquals(
+            "Submenu header width must not explode",
+            initialProviderBounds.width,
+            expandedProviderBounds.width,
+            4f,
+        )
+
+        // Collapse provider submenu via header click: primary menu rows must return to exact initial bounds (no stuck 2x zoom).
+        compose.onNodeWithText(providerLabel).performClick()
+        compose.waitForIdle()
+        val restoredModelBounds = compose.onNodeWithText(modelLabel).fetchSemanticsNode().boundsInRoot
+        assertEquals(initialModelBounds.left, restoredModelBounds.left, 4f)
+        assertEquals(initialModelBounds.width, restoredModelBounds.width, 4f)
+        assertEquals(initialModelBounds.height, restoredModelBounds.height, 4f)
+
+        // Expand model submenu and verify tapping outside collapses submenu first without dismissing the whole popup.
+        compose.onNodeWithText(modelLabel).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("mimo-live-flash").assertIsDisplayed()
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(8f, 8f)) }
+        compose.waitForIdle()
+        assertTrue("First outside tap should collapse secondary submenu, keeping primary popup open", state.expanded)
+        compose.onNodeWithText(providerLabel).assertIsDisplayed()
+        compose.onNodeWithText("mimo-live-flash").assertDoesNotExist()
     }
 }

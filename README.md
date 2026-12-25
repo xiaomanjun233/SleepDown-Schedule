@@ -148,19 +148,20 @@ git clone https://github.com/xiaomanjun233/SleepDown-Schedule.git
 git clone https://gitee.com/xiaomanjun233/SleepDown-Schedule.git
 ```
 
-### 本地构建 Miuix 补丁依赖
+### 开箱即用的本地构建
 
-工程通过 composite build 接入官方 Miuix `v0.9.3` 及本仓库补丁（提供 `Scaffold.underlayModifier`、玻璃弹窗表面与内容裁切等扩展），请先准备好已打补丁的 Miuix 目录（勿在旧目录重复打补丁）：
+所有内置模块（`:sleepdown-coui`、`:sleepdown-backdrop`、`:schedule-domain`、`:agent-runtime`）均随本仓库直接提供，克隆后即可使用 Gradle Wrapper 直接构建（需要 JDK 17 与 Android SDK）：
 
 ```powershell
-git clone --branch v0.9.3 --depth 1 https://github.com/compose-miuix-ui/miuix.git ../miuix-reference
-$miuixPatchRoot = (Resolve-Path ./patches).Path
-git -C ../miuix-reference apply "$miuixPatchRoot/miuix-0.9.3-sleepdown.patch"
-$miuixSourceRoot = (Resolve-Path ../miuix-reference).Path
-.\gradlew.bat assembleGithubDebug "-Psleepdown.miuixSourcePath=$miuixSourceRoot"
+# Debug 打包（无需 Release 签名）
+.\gradlew.bat assembleGithubDebug --console=plain --no-parallel --max-workers=2
+
+# 架构边界与中英文资源检查
+python scripts/check_architecture.py
+python scripts/check_localization.py
 ```
 
-> Release 签名配置位于仓库外，不会随源码分发。补丁范围与基线见 [patches/README.md](patches/README.md)。
+> Release 签名配置位于仓库外，不会随源码分发。第三方模块差异与来源见 [patches/README.md](patches/README.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 项目结构
 
@@ -176,7 +177,8 @@ $miuixSourceRoot = (Resolve-Path ../miuix-reference).Path
 | 底栏、侧栏和日周切换 | [切换规则](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/HomeTabNavigation.kt) · [侧栏操作](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/HomeSidebarHost.kt) · [底栏外观](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/HomeDock.kt) |
 | 从首页导入课表 | [打开导入页](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/HomeImportRoute.kt) · [确认与重试](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/HomeImportSubmission.kt) · [显示新课表](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/page/HomeImportReveal.kt) |
 | 壁纸、配色、顶栏和底栏 | [首页外观](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/) · [个性化面板](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/home/personalization/) · [壁纸处理](app/src/main/java/com/xiaomanjun/sleepdownschedule/core/wallpaper/) |
-| 凝光和液态玻璃 | [切换外观](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects.kt) · [凝光](app/src/main/java/com/xiaomanjun/sleepdownschedule/glow/) · [液态玻璃](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/) · [共享背景采样](app/src/main/java/com/xiaomanjun/sleepdownschedule/backdrop/) |
+| 凝光和液态玻璃 | [切换外观](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/ProvideVisualEffects.kt) · [凝光](app/src/main/java/com/xiaomanjun/sleepdownschedule/glow/) · [液态玻璃](app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/) · [共享背景采样](app/src/main/java/com/xiaomanjun/sleepdownschedule/backdrop/) · [底层渲染引擎](sleepdown-backdrop/) |
+| 校园生活 | [控制中心与二级页](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/campus/) · [缓存与凭据](app/src/main/java/com/xiaomanjun/sleepdownschedule/data/campus/) · [领域与解析](app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/campus/) |
 | 绘制、动画和系统交互 | [首页绘制与缓存](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/scene/) · [跨页面转场](app/src/main/java/com/xiaomanjun/sleepdownschedule/transition/) · [ColorOS 状态栏回顶](app/src/main/java/com/xiaomanjun/sleepdownschedule/platform/coloros/) |
 | 课程卡片、编辑和删除 | [卡片](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/card/) · [首页点击与弹窗](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/course/) · [编辑器](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/editor/) · [课程管理](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/course/management/) |
 | 多课表预览、切换和管理 | [首页切换与快速设置](app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/schedule/) · [课表选择器](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/picker/) · [管理页](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/manager/) |
@@ -203,12 +205,12 @@ CourseSchedule/
 │   │   ├── data/                      # Room、连续迁移、数据读写与偏好
 │   │   ├── domain/                    # 课程、作息、排课和提醒等规则
 │   │   ├── core/                      # 身份、偏好、性能、壁纸、莫奈取色与通用 UI
-│   │   ├── feature/                   # 首页、引导、导入、AI 助理、提醒、小组件与设置
+│   │   ├── feature/                   # 首页、校园生活、引导、导入、AI 助理、提醒、小组件与设置
 │   │   │   └── experimental/          # 厂商实验能力（流体云、超级岛、YOYO）
-│   │   ├── glow/                      # 凝光，使用 COUI-Kit 绘制
-│   │   ├── glass/                     # 液态玻璃、折射和渐进模糊
+│   │   ├── glow/                      # 凝光，基于 COUI-Kit 绘制
+│   │   ├── glass/                     # 液态玻璃组件、折射和渐进模糊
 │   │   ├── backdrop/                  # 两套外观共用的背景采样和课程纹理
-│   │   ├── ui/                        # 公共控件、弹层和页面布局
+│   │   ├── ui/                        # 公共控件、弹层、Popup 与页面壳
 │   │   ├── platform/coloros/          # ColorOS 状态栏点击回顶
 │   │   ├── transition/                # 统一转场、金标 SharedViewKit 与无缝动画回退
 │   │   └── *.kt                       # 稳定 Android 组件入口与兼容门面
@@ -217,15 +219,17 @@ CourseSchedule/
 │   ├── src/main/icon-artwork/         # 图标原稿，生成脚本在 scripts/
 │   ├── src/main/baseline-prof.txt     # 应用热路径 Baseline Profile
 │   └── src/test/ / src/androidTest/   # 单元测试、Room 迁移与 UI 测试
+├── sleepdown-backdrop/                # SleepDown 背景采样与液态玻璃引擎（:sleepdown-backdrop）
+├── schedule-domain/                   # 纯 JVM 课表时间与日期规则模块（:schedule-domain）
+├── agent-runtime/                     # 纯 JVM AI 工具循环与状态机模块（:agent-runtime）
 ├── third_party/
 │   ├── coui-kit/                      # 接入的 COUI-Kit 凝光组件库（:sleepdown-coui）
-│   ├── kyant-backdrop/                # 液态玻璃采样基础模块（:kyant-backdrop）
 │   └── notices/                       # 第三方许可文本
-├── scripts/                           # 本地构建、设备、架构检查与图标工具
+├── scripts/                           # 本地构建、设备、架构与本地化检查、图标工具
 ├── benchmark/                         # Macrobenchmark 与 Baseline Profile 采集
-├── patches/                           # Miuix 0.9.3 组合构建补丁
+├── patches/                           # 上游差异记录与补丁档案
 ├── release-notes/                     # 各正式版与 Beta 面向用户的更新日志
-├── docs/                              # 架构、性能基线、发布模型与交接文档
+├── docs/                              # 标准架构、设计系统、性能基线、发布模型与交接文档
 └── THIRD_PARTY_NOTICES.md             # 第三方项目与许可证声明
 ```
 
@@ -233,18 +237,18 @@ CourseSchedule/
 
 | 类别 | 主要实现 |
 | --- | --- |
-| UI 与设计体系 | Jetpack Compose、Material 3、`COUI-Kit`（凝光）、`Miuix`（补丁版） |
-| 图形与材质 | `kyant/backdrop`、RuntimeShader 渐进模糊、莫奈 HCT 取色、金标 `SharedViewKit` |
-| 数据与持久化 | Room、KSP、Kotlinx Serialization、OkHttp / Okio（WebDAV） |
-| 课表导入 | Android WebView / Custom Tabs、PDF Renderer、ICS 解析、多模型 AI 工具链 |
+| UI 与设计体系 | Jetpack Compose、Material 3、`COUI-Kit`（`:sleepdown-coui` 凝光体系）、自研 `AppOverlayHost` 与 COUI 锚点 Popup |
+| 图形与材质 | `:sleepdown-backdrop`（背景采样与折射）、RuntimeShader 渐进模糊、莫奈 HCT 取色、金标 `SharedViewKit` |
+| 数据与持久化 | Room、KSP、Kotlinx Serialization、WorkManager、OkHttp / Okio（WebDAV） |
+| 课表与校园导入 | Android WebView / Custom Tabs、PDF Renderer、ICS 解析、多模型 AI 工具链、校园功能包引擎 |
 | 提醒与组件 | AlarmManager、Foreground Service、AutomaticZenRule、RemoteViews |
-| 性能优化 | Macrobenchmark、Baseline Profile、首启隐藏预演 |
+| 性能优化 | Macrobenchmark、Baseline Profile、预烘焙模糊金字塔与首启隐藏预演 |
 
 ## 第三方项目与致谢
 
-* [ItosEO/COUI-Kit](https://github.com/ItosEO/COUI-Kit)：凝光视效与公共组件的基础，MPL-2.0（详见 [SLEEPDOWN_INTEGRATION.md](third_party/coui-kit/SLEEPDOWN_INTEGRATION.md)）。
-* [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)：液态玻璃组件与采样基础，Apache-2.0。
-* [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：设置与弹窗组件基础，Apache-2.0。
+* [ItosEO/COUI-Kit](https://github.com/ItosEO/COUI-Kit)：凝光视效、弹出菜单与公共设置组件基础，MPL-2.0（详见 [SLEEPDOWN_INTEGRATION.md](third_party/coui-kit/SLEEPDOWN_INTEGRATION.md)）。
+* [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)：`:sleepdown-backdrop` 采样引擎与液态玻璃控件的上游起源，Apache-2.0（详见 [sleepdown-backdrop/README.md](sleepdown-backdrop/README.md)）。
+* [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：原设置与交互演进参考，仓库保留 3 枚转换后的矢量图标，Apache-2.0。
 * [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule)：渐进顶栏模糊着色器适配参考与共享 AI 教务脚本生态，AGPL-3.0。
 * [ShiGuangSchedule/shiguang_warehouse](https://github.com/ShiGuangSchedule/shiguang_warehouse)：教务系统适配资源，MIT。
 * [RikkaApps/Shizuku-API](https://github.com/RikkaApps/Shizuku-API)（MIT）与 [Square OkHttp / Okio](https://github.com/square/okhttp)（Apache-2.0）。

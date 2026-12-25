@@ -22,7 +22,7 @@ import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.filteredBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources
 

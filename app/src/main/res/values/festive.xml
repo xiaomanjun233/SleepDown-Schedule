@@ -1,0 +1,13 @@
+<resources>
+    <string name="festive_consent_title">开启节日装扮？</string>
+    <string name="festive_consent_message">开启后，应用将在节假日期间联网获取轻量节日装扮（如底栏与首页微装饰、柔和飘落动效）。在您同意前不会发起任何相关请求，后续可随时在「设置 → 通用设置 → 外观」中关闭。</string>
+    <string name="festive_consent_accept">开启装扮</string>
+    <string name="festive_consent_decline">暂不开启</string>
+    <string name="settings_festive_theme">节日装扮</string>
+    <string name="settings_festive_theme_hint">节假日期间联网获取轻量底栏与首页微装扮</string>
+    <string name="settings_festive_theme_active">当前已生效：%1$s</string>
+    <string name="settings_festive_theme_next">已开启 · 下一节日：%1$s</string>
+    <string name="settings_festive_theme_syncing">正在同步节日装扮…</string>
+    <string name="settings_festive_particles">节日飘落动效</string>
+    <string name="settings_festive_particles_hint">首页显示柔和的雪花、花瓣等节日背景微动效</string>
+</resources>

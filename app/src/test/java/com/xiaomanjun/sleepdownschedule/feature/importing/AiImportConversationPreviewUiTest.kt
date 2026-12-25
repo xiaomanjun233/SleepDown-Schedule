@@ -20,7 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.AiEduImportProgressPage
@@ -117,7 +117,7 @@ class AiImportConversationPreviewUiTest {
         session.beginReasoning("live")
         try {
             compose.setContent {
-                MaterialTheme { GlassMiuixSettingsTheme(config) { AiEduImportProgressPage(config, onClose = {}) } }
+                MaterialTheme { SleepDownSettingsTheme(config) { AiEduImportProgressPage(config, onClose = {}) } }
             }
             compose.waitUntil(10_000) { compose.onAllNodesWithText("历史课程 等 1 门课").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("导入历史").assertExists()
@@ -148,7 +148,7 @@ class AiImportConversationPreviewUiTest {
         session.updateActivity("agent-cycle", AiImportActivity("正在思考", AiImportActivitySource.STATUS))
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
+                SleepDownSettingsTheme(config) {
                     AiEduImportProgressPage(config, onClose = {}, onImportSubmitted = {}, showHistoryAction = false)
                 }
             }
@@ -176,7 +176,7 @@ class AiImportConversationPreviewUiTest {
         val imported = mutableListOf<Pair<ImportDraft, Boolean>>()
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
+                SleepDownSettingsTheme(config) {
                     AiEduImportProgressPage(config, onClose = {}, onImportSubmitted = {}, showHistoryAction = false,
                         onImportRequested = { draft, create -> imported += draft to create })
                 }
@@ -288,7 +288,7 @@ class AiImportConversationPreviewUiTest {
             session.beginTask(AiEduImportProgress(taskId = "browser-task", requestSent = true))
         }
         try {
-            compose.setContent { MaterialTheme { GlassMiuixSettingsTheme(config) { if (visible.value) AiEduImportProgressPage(config, onClose = {}) } } }
+            compose.setContent { MaterialTheme { SleepDownSettingsTheme(config) { if (visible.value) AiEduImportProgressPage(config, onClose = {}) } } }
             compose.onNodeWithContentDescription("教务调试窗口").assertExists()
             val expanded = compose.onNodeWithContentDescription("教务调试窗口").fetchSemanticsNode().boundsInRoot
             val floating = browser.parent
@@ -331,7 +331,7 @@ class AiImportConversationPreviewUiTest {
         var aiImports = 0
         val running = mutableStateOf(false)
         val adapted = mutableStateOf(true)
-        compose.setContent { MaterialTheme { GlassMiuixSettingsTheme(config) {
+        compose.setContent { MaterialTheme { SleepDownSettingsTheme(config) {
             val backdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "dock-test") { drawContent() }
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().glassBackdropProducer(backdrop))
@@ -365,7 +365,7 @@ class AiImportConversationPreviewUiTest {
         session.beginTask(AiEduImportProgress(taskId = taskId, finished = true), baseDraft = original)
         EduVerifiedScripts.record(taskId, name, "https://edu.example.edu/login", "adapter.js", "verified-hash", script)
         try {
-            compose.setContent { MaterialTheme { GlassMiuixSettingsTheme(config) {
+            compose.setContent { MaterialTheme { SleepDownSettingsTheme(config) {
                 AiEduImportProgressPage(config, onClose = {}, onImportRequested = { _, _ -> courseImports++ })
             } } }
             positionOf(hasText("保存并上传"))

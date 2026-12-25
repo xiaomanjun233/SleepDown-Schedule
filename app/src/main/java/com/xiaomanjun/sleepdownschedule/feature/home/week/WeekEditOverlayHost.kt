@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import androidx.compose.ui.draw.drawWithContent
 import com.itos.coui.effect.CouiSpotlightTouch
 import com.itos.coui.effect.SpotlightPreset

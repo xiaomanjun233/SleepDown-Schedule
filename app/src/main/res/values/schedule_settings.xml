@@ -56,6 +56,12 @@
     <string name="notif_section_pre_class">课前提醒</string>
     <string name="notif_course_reminder">课程提醒</string>
     <string name="notif_lead_time">提前提醒时间</string>
+    <string name="notif_section_exam_todo">考试与待办提醒</string>
+    <string name="notif_exam_reminder">考试提醒</string>
+    <string name="notif_exam_reminder_summary">考试开始前自动发送考前提醒与考场信息</string>
+    <string name="notif_exam_lead_time">考试提前提醒时间</string>
+    <string name="notif_todo_reminder_title">待办提醒</string>
+    <string name="notif_todo_reminder_hint">可在每条待办的编辑弹窗内独立开启或关闭提醒，并单独设置提前提醒时间。</string>
     <string name="notif_section_course_island">课程超级岛</string>
     <string name="notif_section_course_live">课程实时活动</string>
     <string name="notif_island_actions">提醒按钮</string>

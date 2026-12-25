@@ -14,7 +14,7 @@ class ArchitectureTest(unittest.TestCase):
         scope = runpy.run_path(str(Path(__file__).resolve().parents[2] / ".github/scripts/pr_scope.py"))
         for path in (
             "third_party/coui-kit/src/main/Kit.kt",
-            "third_party/kyant-backdrop/build.gradle.kts",
+            "sleepdown-backdrop/build.gradle.kts",
             "agent-runtime/src/main/kotlin/Run.kt",
             "schedule-domain/src/main/kotlin/ScheduleDateRules.kt",
         ):
@@ -210,12 +210,12 @@ class ArchitectureTest(unittest.TestCase):
                     "val layer = LayerBackdrop(layer)",
                     "val layer = rememberLayerBackdrop { drawContent() }",
                     "Modifier.drawBackdrop(source)",
-                    "import com.kyant.backdrop.drawBackdrop as raw\nModifier.raw(source)",
+                    "import com.sleepdown.backdrop.drawBackdrop as raw\nModifier.raw(source)",
                     "fun display(layer: LayerBackdrop) = rememberGlassLayerBackdrop() // drawBackdrop()",
                 ]):
                     (folder / f"Sample{index}.kt").write_text(code, encoding="utf-8")
             violations = architecture.forbidden_dependencies(architecture.scan(root)[0])
-            self.assertEqual({((base / area / f"Sample{i}.kt").relative_to(root).as_posix(), "kyant.backdrop")
+            self.assertEqual({((base / area / f"Sample{i}.kt").relative_to(root).as_posix(), "sleepdown.backdrop")
                               for area in ("feature/home", "ui") for i in range(4)}, violations)
 
     def test_visual_effects_are_peers_with_no_device_or_sibling_dependency(self):

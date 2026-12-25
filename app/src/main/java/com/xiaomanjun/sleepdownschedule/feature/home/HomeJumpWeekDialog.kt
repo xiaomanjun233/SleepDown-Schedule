@@ -49,12 +49,6 @@ internal fun HomeJumpWeekDialog(
     // theme, independently of the wallpaper brightness used by homepage glass. Text and picker
     // colors must therefore invert against the card itself, not against the sampled wallpaper.
     val textColor = appPanelForegroundColor(config)
-    val pickerColors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-        selectedTextColor = textColor,
-        unselectedTextColor = textColor.copy(alpha = 0.34f),
-        disabledSelectedTextColor = textColor.copy(alpha = 0.55f),
-        disabledUnselectedTextColor = textColor.copy(alpha = 0.22f)
-    )
     SleepDownPickerDialog(
         show = show,
         title = strings.getString(R.string.home_jump),
@@ -93,19 +87,10 @@ internal fun HomeJumpWeekDialog(
             value = selectedWeek,
             onValueChange = { selectedWeek = it },
             range = 1..boundedTotalWeeks,
-            visibleItemCount = 3,
             label = { strings.getString(R.string.home_week_number, it) },
-            colors = pickerColors,
-            textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title1.copy(
-                color = textColor,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.SemiBold
-            ),
-            itemHeight = 46.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls)
-                    com.itos.coui.picker.CouiPickerDefaults.height + com.itos.coui.picker.CouiPickerDefaults.padding * 2 else 138.dp)
+                .height(com.itos.coui.picker.CouiPickerDefaults.height + com.itos.coui.picker.CouiPickerDefaults.padding * 2)
         )
 
     }

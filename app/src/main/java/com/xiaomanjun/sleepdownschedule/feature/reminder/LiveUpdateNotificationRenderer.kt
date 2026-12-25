@@ -50,7 +50,11 @@ internal object LiveUpdateNotificationRenderer {
                 placeText,
                 status.minutesToTransition
             )
-            status.phase == LiveUpdatePhase.FINISHED -> context.getString(R.string.notification_live_finished)
+            status.phase == LiveUpdatePhase.FINISHED -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> context.getString(R.string.notification_live_exam_finished)
+                LiveUpdateKind.TODO -> context.getString(R.string.notification_live_todo_finished)
+                else -> context.getString(R.string.notification_live_finished)
+            }
             else -> liveUpdateCountdownChipText(context, status.minutesToTransition)
         }
         // Chip text is strictly a compact/island presentation choice. The
@@ -138,10 +142,13 @@ internal object LiveUpdateNotificationRenderer {
             .setCategory(android.app.Notification.CATEGORY_EVENT)
             .setColor(Notification.COLOR_DEFAULT)
         status.progressPercent?.takeUnless { superIslandSelected }?.let { progress ->
-            val countdownLine = if (status.phase == LiveUpdatePhase.BREAK) {
-                context.getString(R.string.notification_live_minutes_until_class, status.minutesToTransition)
-            } else {
-                context.getString(R.string.notification_live_minutes_until_dismiss, status.minutesToTransition)
+            val countdownLine = when {
+                status.phase == LiveUpdatePhase.BREAK ->
+                    context.getString(R.string.notification_live_minutes_until_class, status.minutesToTransition)
+                payload.kind == LiveUpdateKind.EXAM || payload.kind == LiveUpdateKind.TODO ->
+                    context.getString(R.string.notification_live_minutes_until_end, status.minutesToTransition)
+                else ->
+                    context.getString(R.string.notification_live_minutes_until_dismiss, status.minutesToTransition)
             }
             val infoLine = "${coursePhaseTargetText(context, payload, status)} · ${payload.timeText}"
             builder
@@ -258,12 +265,16 @@ internal object LiveUpdateNotificationRenderer {
         return when (status.phase) {
             LiveUpdatePhase.BREAK -> context.getString(R.string.notification_live_class_at, time)
             LiveUpdatePhase.IN_CLASS -> {
-                val isBreakNext = payload.breakStatusEnabled &&
-                    payload.endAtMillis()?.let { transition < it } == true
-                if (isBreakNext) {
-                    context.getString(R.string.notification_live_break_at, time)
+                if (payload.kind == LiveUpdateKind.EXAM || payload.kind == LiveUpdateKind.TODO) {
+                    context.getString(R.string.notification_live_end_at, time)
                 } else {
-                    context.getString(R.string.notification_live_dismiss_at, time)
+                    val isBreakNext = payload.breakStatusEnabled &&
+                        payload.endAtMillis()?.let { transition < it } == true
+                    if (isBreakNext) {
+                        context.getString(R.string.notification_live_break_at, time)
+                    } else {
+                        context.getString(R.string.notification_live_dismiss_at, time)
+                    }
                 }
             }
             else -> status.detailText
@@ -275,10 +286,22 @@ internal object LiveUpdateNotificationRenderer {
         payload: LiveUpdatePayload,
         status: LiveUpdateStatus
     ): String = when (status.phase) {
-        LiveUpdatePhase.BEFORE_CLASS -> if (status.minutesToTransition <= 0) {
-            context.getString(R.string.notification_live_ready_for_class)
-        } else {
-            context.getString(R.string.notification_live_minutes_left, status.minutesToTransition)
+        LiveUpdatePhase.BEFORE_CLASS -> when (payload.kind) {
+            LiveUpdateKind.EXAM -> if (status.minutesToTransition <= 0) {
+                context.getString(R.string.notification_live_ready_for_exam)
+            } else {
+                context.getString(R.string.notification_live_minutes_until_exam, status.minutesToTransition)
+            }
+            LiveUpdateKind.TODO -> if (status.minutesToTransition <= 0) {
+                context.getString(R.string.notification_live_ready_for_todo)
+            } else {
+                context.getString(R.string.notification_live_minutes_until_todo, status.minutesToTransition)
+            }
+            else -> if (status.minutesToTransition <= 0) {
+                context.getString(R.string.notification_live_ready_for_class)
+            } else {
+                context.getString(R.string.notification_live_minutes_left, status.minutesToTransition)
+            }
         }
         LiveUpdatePhase.IN_CLASS,
         LiveUpdatePhase.BREAK -> context.getString(
@@ -286,7 +309,11 @@ internal object LiveUpdateNotificationRenderer {
             coursePhaseTargetText(context, payload, status),
             status.minutesToTransition
         )
-        LiveUpdatePhase.FINISHED -> context.getString(R.string.notification_live_finished)
+        LiveUpdatePhase.FINISHED -> when (payload.kind) {
+            LiveUpdateKind.EXAM -> context.getString(R.string.notification_live_exam_finished)
+            LiveUpdateKind.TODO -> context.getString(R.string.notification_live_todo_finished)
+            else -> context.getString(R.string.notification_live_finished)
+        }
         LiveUpdatePhase.TOMORROW -> context.getString(R.string.notification_live_tomorrow_status)
     }
 

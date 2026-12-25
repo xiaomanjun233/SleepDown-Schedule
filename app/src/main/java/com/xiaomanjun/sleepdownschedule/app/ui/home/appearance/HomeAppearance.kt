@@ -53,7 +53,7 @@ internal fun rememberHomeAppearance(
     motion: HomePageMotion,
     homeBackgroundFreezeActive: Boolean,
     personalizationPreviewState: PersonalizationPreviewState,
-    assistantVisible: Boolean,
+    darkOverlayVisible: Boolean,
     versionWelcomeVisible: Boolean
 ): HomeAppearance {
     val homeReadabilityContext = remember(
@@ -101,7 +101,7 @@ internal fun rememberHomeAppearance(
         darkIcons = !homeChromeDark,
         appDarkTheme = appDarkTheme,
         screen = screen,
-        assistantVisible = assistantVisible,
+        assistantVisible = darkOverlayVisible,
         versionWelcomeVisible = versionWelcomeVisible
     )
     val wallpaperLoadFinished = !visualState.config.hasAnyWallpaper() ||

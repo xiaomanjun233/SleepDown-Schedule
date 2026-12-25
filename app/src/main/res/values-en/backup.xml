@@ -60,7 +60,6 @@
     <string name="backup_check_ok_summary">The backup is complete and ready to restore.</string>
     <string name="backup_check_attention_summary">Schedules and settings can be restored. Swipe to review the remaining notes.</string>
     <string name="backup_missing_assets_title">Some images will be skipped</string>
-    <string name="backup_missing_assets_summary">%1$s were not found in the backup. The remaining content can still be restored.</string>
     <string name="backup_restore_hint_title">Restore note</string>
     <string name="backup_reconfigure_title">Set up again after restore</string>
     <string name="backup_prepare_section">Ready to restore</string>

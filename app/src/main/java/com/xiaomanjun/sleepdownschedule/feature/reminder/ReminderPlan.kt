@@ -14,6 +14,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveTimetable
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import com.xiaomanjun.sleepdownschedule.model.NotificationMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
@@ -58,19 +59,24 @@ internal object ReminderPlan {
             for ((course, payload) in day.payloads(config, preferences, zone)) {
                 val start = payload.startAtMillis() ?: continue
                 val end = payload.endAtMillis() ?: start
-                val trigger = notificationTriggerEpochMillis(start, config.notificationLeadMinutes)
+                val effectiveLead = if (payload.leadMinutes >= 0) payload.leadMinutes else config.notificationLeadMinutes
+                val trigger = notificationTriggerEpochMillis(start, effectiveLead)
                 fun alarm(at: Long, index: Int) = Alarm(
                     at, eventRequestCode(day.date, course.id, index, "$EVENT_COURSE:$start"), payload, EVENT_COURSE
                 )
                 // Speculative retries consume the same Doze quota as the next class boundary.
-                if (trigger > now && trigger < end && !cloudHandlesPreClass) register(alarm(trigger, 0))
+                val suppressedByCloud = cloudHandlesPreClass && payload.kind == LiveUpdateKind.COURSE
+                if (trigger > now && trigger < end && !suppressedByCloud) register(alarm(trigger, 0))
                 if (live) {
                     payload.refreshBoundaries().filter { it > now && it != trigger }
                         .forEachIndexed { index, at -> register(alarm(at, 20 + index)) }
                 }
             }
-            if (live && previous != null && preferences.tomorrowReminderEnabled && day.courses.isNotEmpty()) {
-                val (trigger, payload) = tomorrowReminder(previous, day, preferences, zone)
+            val tomorrowCourses = day.courses.filter { it.itemType == CourseItemType.COURSE }
+            if (live && config.notificationsEnabled && previous != null &&
+                preferences.tomorrowReminderEnabled && tomorrowCourses.isNotEmpty()
+            ) {
+                val (trigger, payload) = tomorrowReminder(previous, day.copy(courses = tomorrowCourses), preferences, zone)
                 fun alarm(at: Long, index: Int) = Alarm(
                     at, eventRequestCode(day.date, 0L, index, EVENT_TOMORROW), payload, EVENT_TOMORROW
                 )
@@ -107,7 +113,10 @@ internal object ReminderPlan {
                     it.customEndTime.orEmpty(),
                     it.independentPeriodSchemeId,
                     courseTimeSegments(it, periods).joinToString(",") { bell -> "${bell.index},${bell.start}-${bell.end}" },
-                    it.weekParity.name
+                    it.weekParity.name,
+                    it.itemType.name,
+                    it.reminderEnabled,
+                    it.reminderLeadMinutes
                 ).joinToString(":")
             }
         val periodPart = periods.joinToString(";") { "${it.periodIndex},${it.startTime},${it.endTime}" }
@@ -124,7 +133,7 @@ internal object ReminderPlan {
             .sortedWith(compareBy({ it.schemeId }, { it.periodIndex }))
             .joinToString(";") { "${it.schemeId},${it.periodIndex},${it.startTime},${it.endTime}" }
         return listOf(
-            "live-update-boundaries-v6-tomorrow-course-details",
+            "live-update-boundaries-v7-exam-todo-reminders",
             today.toString(),
             ZoneId.systemDefault().id,
             config.totalWeeks,
@@ -143,6 +152,8 @@ internal object ReminderPlan {
             liveUpdatePreferences?.breakStatusEnabled,
             liveUpdatePreferences?.tomorrowReminderEnabled,
             liveUpdatePreferences?.tomorrowReminderTime,
+            liveUpdatePreferences?.examReminderEnabled,
+            liveUpdatePreferences?.examLeadMinutes,
             config.activeTimetableComboId,
             combo?.baseSchemeId,
             rulesPart,
@@ -178,7 +189,8 @@ internal object ReminderPlan {
                 val start = payload.startAtMillis() ?: return@filter false
                 val end = payload.endAtMillis() ?: start
                 val visibleEnd = if (payload.duringClassEnabled) end else start
-                nowMillis >= start - leadMinutes.coerceAtLeast(0) * 60_000L &&
+                val effectiveLead = if (payload.leadMinutes >= 0) payload.leadMinutes else leadMinutes
+                nowMillis >= start - effectiveLead.coerceAtLeast(0) * 60_000L &&
                     nowMillis < visibleEnd
             }
             .minWithOrNull(compareBy<LiveUpdatePayload> {
@@ -194,7 +206,7 @@ internal object ReminderPlan {
         val firstDelay = 2 * 60_000L
         val interval = 20 * 60_000L
         return payloads.asSequence()
-            .filter { it.kind == LiveUpdateKind.COURSE && it.duringClassEnabled && !it.isPreview() }
+            .filter { it.kind != LiveUpdateKind.TOMORROW && it.duringClassEnabled && !it.isPreview() }
             .flatMap { it.segments.asSequence() }
             .mapNotNull { segment ->
                 val first = segment.startAtMillis + firstDelay
@@ -214,10 +226,25 @@ internal object ReminderPlan {
         preferences: LiveUpdatePreferencesSnapshot,
         zone: ZoneId = ZoneId.systemDefault()
     ): LiveUpdatePayload? {
+        val (kind, leadMinutes, breakStatus) = when (course.itemType) {
+            CourseItemType.COURSE -> {
+                if (!config.notificationsEnabled) return null
+                Triple(LiveUpdateKind.COURSE, config.notificationLeadMinutes.coerceAtLeast(0), preferences.breakStatusEnabled)
+            }
+            CourseItemType.EXAM -> {
+                if (!preferences.examReminderEnabled) return null
+                Triple(LiveUpdateKind.EXAM, preferences.examLeadMinutes.coerceAtLeast(0), false)
+            }
+            CourseItemType.TODO -> {
+                if (!course.reminderEnabled) return null
+                val lead = (course.reminderLeadMinutes ?: config.notificationLeadMinutes).coerceAtLeast(0)
+                Triple(LiveUpdateKind.TODO, lead, false)
+            }
+        }
         val timeline = courseTimeline(date, course, periods, zone)
         val end = timeline.lastOrNull()?.endAtMillis ?: return null
         return LiveUpdatePayload(
-            kind = LiveUpdateKind.COURSE,
+            kind = kind,
             name = course.name,
             timeText = courseTimeLabel(course, periods),
             location = course.location.orEmpty(),
@@ -227,8 +254,9 @@ internal object ReminderPlan {
             chipTextMode = config.liveUpdateChipTextMode,
             segments = timeline,
             duringClassEnabled = preferences.duringClassEnabled,
-            breakStatusEnabled = preferences.breakStatusEnabled,
-            expiresAtMillis = end
+            breakStatusEnabled = breakStatus,
+            expiresAtMillis = end,
+            leadMinutes = leadMinutes
         )
     }
 
@@ -307,11 +335,17 @@ internal object ReminderPlan {
         nowMillis: Long,
         zone: ZoneId
     ): LiveUpdatePayload? {
-        if (!preferences.tomorrowReminderEnabled) return null
+        if (!state.config.notificationsEnabled || !preferences.tomorrowReminderEnabled) return null
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
         val tomorrow = state.day(today.plusDays(1))
-        if (tomorrow.courses.isEmpty()) return null
-        val (trigger, payload) = tomorrowReminder(state.day(today), tomorrow, preferences, zone)
+        val tomorrowCourses = tomorrow.courses.filter { it.itemType == CourseItemType.COURSE }
+        if (tomorrowCourses.isEmpty()) return null
+        val (trigger, payload) = tomorrowReminder(
+            state.day(today),
+            tomorrow.copy(courses = tomorrowCourses),
+            preferences,
+            zone,
+        )
         return payload.takeIf { nowMillis >= trigger && !it.shouldStop(nowMillis) }
     }
 

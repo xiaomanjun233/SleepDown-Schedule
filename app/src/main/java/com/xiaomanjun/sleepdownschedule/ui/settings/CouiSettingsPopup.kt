@@ -19,10 +19,10 @@ import com.itos.coui.layout.Item
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 
-/** COUI 负责设置行，原改版 Miuix 负责锚点展开、玻璃面板和滑动选择。 */
+/** COUI 负责设置行，改编 COUI 菜单引擎负责锚点展开、面板材质、选中态和滑动选择。 */
 @Composable
 internal fun CouiSettingsDropdownPreference(
     items: List<String>, selectedIndex: Int, title: String, modifier: Modifier,
@@ -62,7 +62,7 @@ internal fun CouiSettingsDropdownPreference(
             trailing = {
                 Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.graphicsLayer { alpha = if (transferred) 0f else 1f }) { trigger() }
-                    SettingsMiuixDropdownPopup(items = items, selectedIndex = selectedIndex,
+                    SettingsDropdownPopup(items = items, selectedIndex = selectedIndex,
                         show = expanded, backdrop = backdrop, config = config, maxHeight = maxHeight,
                         onDismiss = { expand(false) }, onDismissFinished = { transferred = false },
                         onSelected = onSelected, collapseContent = trigger)

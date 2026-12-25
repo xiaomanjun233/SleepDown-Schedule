@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import com.xiaomanjun.sleepdownschedule.feature.reminder.CourseQuietScheduler
 
@@ -60,10 +61,23 @@ class CourseAlarmReceiver : BroadcastReceiver() {
             val notification = if (mode == NotificationMode.LIVE_UPDATE) {
                 null
             } else {
+                val (contentTitle, contentText) = when (payload?.kind) {
+                    LiveUpdateKind.EXAM -> context.getString(R.string.notification_exam_soon, name) to
+                        if (location.isBlank()) context.getString(R.string.notification_prepare_exam)
+                        else context.getString(R.string.notification_exam_location, location)
+                    LiveUpdateKind.TODO -> context.getString(R.string.notification_todo_soon, name) to when {
+                        location.isNotBlank() -> context.getString(R.string.notification_location, location)
+                        timeText.isNotBlank() -> context.getString(R.string.notification_todo_time, timeText)
+                        else -> context.getString(R.string.notification_prepare_todo)
+                    }
+                    else -> context.getString(R.string.notification_course_soon, name) to
+                        if (location.isBlank()) context.getString(R.string.notification_prepare_class)
+                        else context.getString(R.string.notification_location, location)
+                }
                 NotificationCompat.Builder(context, NotificationScheduler.channelId())
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(context.getString(R.string.notification_course_soon, name))
-                    .setContentText(if (location.isBlank()) context.getString(R.string.notification_prepare_class) else context.getString(R.string.notification_location, location))
+                    .setContentTitle(contentTitle)
+                    .setContentText(contentText)
                     .setAutoCancel(true)
                     .build()
             }

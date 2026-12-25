@@ -75,6 +75,50 @@ class ScheduleActionsTest {
         actions().deleteScheduleProfile(second)
         assertNull(ScheduleSnapshotStore.load(app, second, changed, HomeMode.Week))
         assertNull(ScheduleSnapshotStore.load(app, second, changed, HomeMode.Day))
+        assertNull(ScheduleSnapshotStore.loadWithFallback(app, second, changed, HomeMode.Week))
+    }
+
+    @Test fun persistedSnapshotsSurviveConfigChangesAndModeSwitchesAsFallback() = runBlocking {
+        val second = repository.createSchedule("B")
+        val snapshot = repository.snapshot()
+        // Portrait bitmap matching default Robolectric portrait orientation.
+        val portrait = Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888)
+        ScheduleSnapshotStore.save(app, second, portrait, snapshot, HomeMode.Week)
+        ScheduleSnapshotStore.save(app, second, portrait, snapshot, HomeMode.Day)
+
+        val exact = ScheduleSnapshotStore.loadWithFallback(app, second, snapshot, HomeMode.Week)
+        assertNotNull(exact)
+        assertTrue(exact!!.isExact)
+
+        // Changing config invalidates strict load() but loadWithFallback() still serves the
+        // persisted preview immediately so the picker does not spin on cold launch.
+        val changed = snapshot.copy(allConfigs = snapshot.allConfigs.map {
+            if (it.id == second) it.copy(hideEmptyWeekends = !it.hideEmptyWeekends) else it
+        })
+        assertNull(ScheduleSnapshotStore.load(app, second, changed, HomeMode.Week))
+        val staleWeek = ScheduleSnapshotStore.loadWithFallback(app, second, changed, HomeMode.Week)
+        assertNotNull(staleWeek)
+        assertFalse(staleWeek!!.isExact)
+
+        // Saving the refreshed Week snapshot demotes stale Day to a fallback file so Day
+        // remains immediately displayable while strict load() still rejects old snapshot state.
+        ScheduleSnapshotStore.save(app, second, portrait, changed, HomeMode.Week)
+        assertNull(ScheduleSnapshotStore.load(app, second, snapshot, HomeMode.Day))
+        val staleDay = ScheduleSnapshotStore.loadWithFallback(app, second, changed, HomeMode.Day)
+        assertNotNull(staleDay)
+        assertFalse(staleDay!!.isExact)
+
+        // Wrong orientation (landscape viewport with only portrait bitmap on disk) is not stretched.
+        val landscapeCfg = android.content.res.Configuration(app.resources.configuration).apply {
+            orientation = android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            screenWidthDp = 915
+            screenHeightDp = 411
+        }
+        assertNull(ScheduleSnapshotStore.loadWithFallback(app.createConfigurationContext(landscapeCfg), second, changed, HomeMode.Week))
+
+        actions().deleteScheduleProfile(second)
+        assertNull(ScheduleSnapshotStore.loadWithFallback(app, second, changed, HomeMode.Week))
+        assertNull(ScheduleSnapshotStore.loadWithFallback(app, second, changed, HomeMode.Day))
     }
 
     @Test fun lastProfileAndMissingProfileFailWithoutRefreshingOrChangingSelection() = runBlocking {

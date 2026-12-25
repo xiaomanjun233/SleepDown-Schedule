@@ -10,9 +10,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.MaterialBackdrop
-import com.kyant.backdrop.backdrops.MaterialBackdropFilter
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.backdrops.MaterialBackdrop
+import com.sleepdown.backdrop.backdrops.MaterialBackdropFilter
 import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalCourseBackdropFilter

@@ -36,6 +36,9 @@ enum class AgentToolName {
     GET_SETTINGS,
     GET_SCHEDULE_ADJUSTMENTS,
     GET_SCHEDULES,
+    GET_CAMPUS_EXAMS,
+    GET_CAMPUS_GRADES,
+    GET_CAMPUS_CREDITS,
     UPDATE_MEMORY,
     UNKNOWN
 }
@@ -83,8 +86,14 @@ internal fun AgentToolName.runStatus(): AgentRunStatus = when (this) {
         AgentRunStatus(AgentRunStatusIcon.SCHEDULE, "读取调休安排")
     AgentToolName.GET_SCHEDULES ->
         AgentRunStatus(AgentRunStatusIcon.SETTINGS, "读取课表列表")
+    AgentToolName.GET_CAMPUS_EXAMS ->
+        AgentRunStatus(AgentRunStatusIcon.SCHEDULE, "读取考试安排")
+    AgentToolName.GET_CAMPUS_GRADES ->
+        AgentRunStatus(AgentRunStatusIcon.OVERVIEW, "读取成绩记录")
+    AgentToolName.GET_CAMPUS_CREDITS ->
+        AgentRunStatus(AgentRunStatusIcon.OVERVIEW, "读取学分进度")
     AgentToolName.UPDATE_MEMORY ->
-        AgentRunStatus(AgentRunStatusIcon.SETTINGS, "更新助手记忆")
+        AgentRunStatus(AgentRunStatusIcon.SETTINGS, "更新助理记忆")
 }
 
 /** Immutable snapshot reads only need to be exposed once per user turn. */
@@ -167,6 +176,21 @@ internal fun agentToolDefinitions(
     if (AgentToolName.GET_SCHEDULES !in excludedTools) add(agentToolDefinition(
         AgentToolName.GET_SCHEDULES,
         "全部课表（含 ID、名称、是否当前使用）；多课表切换、删除或创建后读取。",
+        strict = strictFunctions
+    ))
+    if (AgentToolName.GET_CAMPUS_EXAMS !in excludedTools) add(agentToolDefinition(
+        AgentToolName.GET_CAMPUS_EXAMS,
+        "读取校园生活已缓存的考试安排，包含待考列表（日期、倒计时、时间、考场、座位）及往期考试记录。",
+        strict = strictFunctions
+    ))
+    if (AgentToolName.GET_CAMPUS_GRADES !in excludedTools) add(agentToolDefinition(
+        AgentToolName.GET_CAMPUS_GRADES,
+        "读取校园生活已缓存的课程成绩汇总，包含加权绩点、加权均分、已修学分、未通过数及各学期成绩明细。",
+        strict = strictFunctions
+    ))
+    if (AgentToolName.GET_CAMPUS_CREDITS !in excludedTools) add(agentToolDefinition(
+        AgentToolName.GET_CAMPUS_CREDITS,
+        "读取校园生活已缓存的学分进度与课表自动更新状态，包含毕业/公选课学分要求、分类汇总及最近同步摘要。",
         strict = strictFunctions
     ))
     if (includeMemoryTool && AgentToolName.UPDATE_MEMORY !in excludedTools) {

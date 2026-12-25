@@ -13,7 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.itos.coui.picker.couiPickerSelectionLines
 import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
@@ -21,7 +21,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker as NumberPicker
-import top.yukonga.miuix.kmp.basic.NumberPickerDefaults
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions
@@ -50,21 +49,14 @@ private fun PeriodQuickNumberPicker(
     value: Int, onValueChange: (Int) -> Unit, range: IntRange,
     label: (Int) -> String, modifier: Modifier = Modifier, enabled: Boolean = true
 ) {
-    val foreground = LocalContentColor.current
-    BoxWithConstraints(modifier) {
-        val fontScale = LocalDensity.current.fontScale
-        val textStyle = MaterialTheme.typography.headlineSmall.copy(fontSize = when {
-            maxWidth < 90.dp || fontScale > 1.3f -> 17.sp
-            maxWidth < 140.dp || fontScale > 1.1f -> 20.sp
-            else -> 25.sp
-        })
-        NumberPicker(value.coerceIn(range), onValueChange, modifier = Modifier.fillMaxWidth(), range = range,
-            enabled = enabled, visibleItemCount = 3, label = label, textStyle = textStyle.copy(color = foreground),
-            colors = NumberPickerDefaults.colors(selectedTextColor = foreground,
-                unselectedTextColor = foreground.copy(alpha = 0.34f),
-                disabledSelectedTextColor = foreground.copy(alpha = 0.55f),
-                disabledUnselectedTextColor = foreground.copy(alpha = 0.22f)))
-    }
+    NumberPicker(
+        value = value.coerceIn(range),
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        range = range,
+        enabled = enabled,
+        label = label,
+    )
 }
 
 internal fun allocateQuickPickerCounts(parts: List<PeriodDayPart>, counts: Map<PeriodDayPart, Int>, total: Int): Map<PeriodDayPart, Int> {

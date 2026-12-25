@@ -121,7 +121,7 @@ class HomeAnchoredMorphGeometryTest {
     }
 
     @Test
-    fun addMenuHandsTheOuterClipBackToTheSettledKyantSurface() {
+    fun addMenuHandsTheOuterClipBackToTheSettledGlassSurface() {
         assertTrue(homeAddMenuShellClipEnabled(HomeAnchoredOverlayPhase.Opening))
         assertTrue(!homeAddMenuShellClipEnabled(HomeAnchoredOverlayPhase.Open))
         assertTrue(homeAddMenuShellClipEnabled(HomeAnchoredOverlayPhase.Closing))

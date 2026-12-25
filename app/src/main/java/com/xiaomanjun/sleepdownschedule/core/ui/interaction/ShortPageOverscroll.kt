@@ -28,8 +28,12 @@ import kotlinx.coroutines.launch
 
 /** The real scroll state owns the viewport. COUI also receives drags when the content fits. */
 @Composable
-internal fun Modifier.pageVerticalScroll(state: ScrollState, enabled: Boolean = true): Modifier =
-    couiVerticalScroll(state, enabled = enabled)
+internal fun Modifier.pageVerticalScroll(
+    state: ScrollState,
+    enabled: Boolean = true,
+    firstArrivalTopOnly: Boolean = false,
+): Modifier =
+    couiVerticalScroll(state, enabled = enabled, firstArrivalTopOnly = firstArrivalTopOnly)
 
 /**
  * Keep one gesture owner as the header, insets, or content changes the scroll range.

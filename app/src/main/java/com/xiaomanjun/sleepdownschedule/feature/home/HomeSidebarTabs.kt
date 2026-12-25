@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,9 +41,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.xiaomanjun.sleepdownschedule.glass.sleepDownGlassSurface
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.liquidBottomTabsContainerMaterial
-import com.kyant.backdrop.shadow.Shadow
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.liquidBottomTabsContainerMaterial
+import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
@@ -61,8 +62,6 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialTier
 import com.xiaomanjun.sleepdownschedule.glass.GlassRimSpec
 import com.xiaomanjun.sleepdownschedule.glass.flatControlColor
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassSurfaceDescriptor
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Sidebar
 
 internal val HomeSidebarTabHeight = 52.dp
 internal val HomeSidebarTabCorner = 26.dp
@@ -103,7 +102,7 @@ internal fun HomeSidebarTabBar(
                 .width(48.dp).zIndex(1f),
             height = 48.dp, onClick = onExpand
         ) {
-            Icon(MiuixIcons.Sidebar, null, tint = ink, modifier = Modifier.size(20.dp))
+            Icon(painterResource(R.drawable.ic_sidebar), null, tint = ink, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -132,7 +131,7 @@ internal fun HomeNavigationSurface(
     if (rendered) return
     val blur = homeChromeBlur(LiquidChrome.blur, config)
     val liveShader = !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectivePolicy.solidSurfacesOnly &&
-        com.kyant.backdrop.isRuntimeShaderSupported()
+        com.sleepdown.backdrop.isRuntimeShaderSupported()
     val material = remember(blur, lightGlass) {
         liquidBottomTabsContainerMaterial(
             blur, LiquidChrome.lensHeight, LiquidChrome.lensAmount,

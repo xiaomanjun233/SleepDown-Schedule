@@ -183,36 +183,10 @@ class AgentSettingPlanExecutorTest {
     }
 
     @Test
-    fun weekAssistantPreferenceIsRestoredOnUndo() = runBlocking {
-        assertTrue(DayAgentPreferences.isWeekAssistantEnabled(app))
-        val result = execute(setting("DAY_AGENT_WEEK_ENABLED", "false"))
-
-        assertTrue(result.success)
-        assertFalse(DayAgentPreferences.isWeekAssistantEnabled(app))
-        assertTrue(undo(result).success)
-        assertTrue(DayAgentPreferences.isWeekAssistantEnabled(app))
-    }
-
-    @Test
-    fun laterPreferenceFailureRestoresTheWeekAssistantPreference() = runBlocking {
-        val result = execute(setting("DAY_AGENT_WEEK_ENABLED", "false"),
-            setting("DAY_AGENT_MEMORY_ENABLED", "invalid"))
-
-        assertFalse(result.success)
-        assertTrue(DayAgentPreferences.isWeekAssistantEnabled(app))
-    }
-
-    @Test
-    fun newerWeekPreferenceRejectsUndoBeforeTheDatabaseCanBeRestored() = runBlocking {
-        val result = execute(setting("TOTAL_WEEKS", "24"), setting("DAY_AGENT_WEEK_ENABLED", "true"))
-        DayAgentPreferences.setWeekAssistantEnabled(app, false)
-
-        val undone = undo(result)
-
-        assertFalse(undone.success)
-        assertTrue(undone.message.contains("已有后续修改"))
-        assertEquals(24, repository.snapshot().config.totalWeeks)
-        assertFalse(DayAgentPreferences.isWeekAssistantEnabled(app))
+    fun retiredWeekAssistantSettingIsRejected() = runBlocking {
+        val key = "DAY_AGENT_WEEK_ENABLED"
+        assertNull(AgentSettingRegistry.normalize(key, "false"))
+        assertFalse(execute(setting(key, "false")).success)
     }
 
     @Test

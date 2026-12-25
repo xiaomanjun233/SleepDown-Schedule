@@ -28,11 +28,8 @@
     <string name="course_management_color">Course color</string>
     <string name="course_management_auto">Automatic</string>
     <string name="course_management_custom_color">Custom color</string>
-    <string name="course_management_weekday">Class weekday</string>
     <string name="course_management_choose_weekday">Choose class weekday</string>
-    <string name="course_management_periods">Class periods</string>
     <string name="course_management_choose_periods">Choose periods</string>
-    <string name="course_management_weeks">Class weeks</string>
     <string name="course_management_unfilled">Not set</string>
     <string name="course_management_choose_weeks">Choose class weeks</string>
 </resources>

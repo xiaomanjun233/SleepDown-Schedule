@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -8,9 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidBottomTab
-import com.kyant.backdrop.catalog.components.LiquidBottomTabs
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidBottomTab
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidBottomTabs
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
@@ -35,17 +37,23 @@ internal fun HomeDockTabs(
     lightGlass: Boolean,
     modifier: Modifier = Modifier,
     containerSurfaceEnabled: Boolean = true,
+    topOverlay: (@Composable BoxScope.() -> Unit)? = null,
     onSelect: (Int) -> Unit
 ) {
     val tabs = HomeDockTab.entries
     val dockAccent = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent.current
         ?.let { androidx.compose.ui.graphics.Color(it) }
     if (backdrop == null) {
-        GlassPill(backdrop = null, config = config, modifier = modifier) {
-            Row(Modifier.height(56.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                tabs.forEachIndexed { index, tab ->
-                    DockItem(selectedIndex == index, null, config, tab.icon, stringResource(tab.labelRes)) { onSelect(index) }
+        Box(modifier = modifier) {
+            GlassPill(backdrop = null, config = config) {
+                Row(Modifier.height(56.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    tabs.forEachIndexed { index, tab ->
+                        DockItem(selectedIndex == index, null, config, tab.icon, stringResource(tab.labelRes)) { onSelect(index) }
+                    }
                 }
+            }
+            if (topOverlay != null) {
+                Box(Modifier.matchParentSize(), content = topOverlay)
             }
         }
         return
@@ -64,7 +72,8 @@ internal fun HomeDockTabs(
         lightContainerColor = LiquidChrome.lightTint,
         lightAccentColor = dockAccent ?: HomeLightGlassSelectedAccentColor,
         darkAccentColor = dockAccent ?: androidx.compose.ui.graphics.Color(0xFF0091FF),
-        useOfficialGlassParameters = true, containerSurfaceEnabled = containerSurfaceEnabled
+        useOfficialGlassParameters = true, containerSurfaceEnabled = containerSurfaceEnabled,
+        topOverlay = topOverlay
     ) {
         tabs.forEachIndexed { index, tab ->
             LiquidBottomTab(onClick = { onSelect(index) }) {

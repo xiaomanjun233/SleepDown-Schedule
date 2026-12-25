@@ -1,6 +1,7 @@
 package com.itos.coui.scroll
 
 import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.overscroll
@@ -66,7 +67,8 @@ private const val COLOR_OS_LONG_SCREENSHOT_TOUCH_SOURCE = 0x10001002
  */
 class CouiOverscrollEffect internal constructor(private val scope: CoroutineScope, private val overscrollDistance: Int,
     private val nominalFrameSeconds: Float, private val view: View,
-    private val hapticFeedbackEnabled: Boolean) : OverscrollEffect {
+    private val hapticFeedbackEnabled: Boolean,
+    private val firstArrivalTopOnly: Boolean = false) : OverscrollEffect {
     private var translation by mutableFloatStateOf(0f)
     private var mappingScreenHeight = overscrollDistance
     private val physics = CouiScrollPhysics(1, springBackTensionMultiple = 2.15f, scrollView = false)
@@ -76,6 +78,7 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
     private var disposed = false
     private var overflowFling = false
     private var longScreenshotGesture = false
+    private var topArrivalArmed = false
     override val isInProgress: Boolean get() = translation != 0f || physics.running
     internal val drawsAboveViewport: Boolean get() = translation.toInt() < 0
     override val node: DelegatableNode = EdgeNode()
@@ -84,9 +87,11 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
         if (disposed || longScreenshotGesture) return performScroll(delta)
         if (source != NestedScrollSource.UserInput) {
             val consumed = performScroll(delta)
+            if (consumed.y > 0.5f) topArrivalArmed = true
             val available = delta.y - consumed.y
+            val suppressTop = firstArrivalTopOnly && available > 0f && !topArrivalArmed && translation <= 0f
             val edge = -available.toInt()
-            if (fling != null && edge != 0) {
+            if (fling != null && edge != 0 && !suppressTop) {
                 // ViewFlinger 先绘制本帧剩余位移，再把速度交给 notifyVerticalEdgeReached。
                 physics.returnToBounds(edge, 0, preserveVelocity = true, initialVelocity = 0f)
                 translation = overFlingTranslation(physics.current)
@@ -110,7 +115,11 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
             remaining -= pre
         }
         val consumed = performScroll(Offset(delta.x, remaining))
+        if (consumed.y > 0.5f) topArrivalArmed = true
         val available = remaining - consumed.y
+        if (firstArrivalTopOnly && available > 0f && !topArrivalArmed && translation <= 0f) {
+            return Offset(consumed.x, consumed.y + pre)
+        }
         if (available != 0f) translation += damp(available)
         return Offset(consumed.x, consumed.y + pre + available)
     }
@@ -142,6 +151,7 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
             // stop() 先撤销 owner；旧协程的 finally 不能重新启动新手势已接管的回弹。
             if (fling === job) {
                 fling = null
+                topArrivalArmed = false
                 if (!touched && translation != 0f && animation == null && !disposed) rebound(overFling = overflowFling)
             }
         }
@@ -279,6 +289,7 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
             touched = false
             activePointer = null
             longScreenshotGesture = false
+            topArrivalArmed = false
             stop()
             translation = 0f
         }
@@ -287,17 +298,63 @@ class CouiOverscrollEffect internal constructor(private val scope: CoroutineScop
 
 /** 记住容器独占的回弹；空页和短页通过 couiVerticalScroll 接收完整输入。 */
 @Composable
-fun rememberCouiOverscrollEffect(hapticFeedbackEnabled: Boolean = true): CouiOverscrollEffect {
+fun rememberCouiOverscrollEffect(
+    hapticFeedbackEnabled: Boolean = true,
+    firstArrivalTopOnly: Boolean = false,
+): CouiOverscrollEffect {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    val refresh = checkNotNull(view.display).refreshRate
-    require(refresh.isFinite() && refresh > 0f)
-    val effect = remember(scope, refresh, view, hapticFeedbackEnabled) {
+    val refresh = view.display?.refreshRate?.takeIf { it.isFinite() && it > 0f } ?: 60f
+    val effect = remember(scope, refresh, view, hapticFeedbackEnabled, firstArrivalTopOnly) {
         val height = view.resources.displayMetrics.heightPixels.coerceAtLeast(1)
-        CouiOverscrollEffect(scope, height, 1f / refresh, view, hapticFeedbackEnabled)
+        CouiOverscrollEffect(scope, height, 1f / refresh, view, hapticFeedbackEnabled, firstArrivalTopOnly)
     }
     DisposableEffect(effect) { onDispose { effect.dispose() } }
     return effect
+}
+
+/** 供 LocalOverscrollFactory 使用的 COUI 越界回弹工厂，每个滚动容器获得独立实例。 */
+@Composable
+fun rememberCouiOverscrollFactory(
+    hapticFeedbackEnabled: Boolean = true,
+    firstArrivalTopOnly: Boolean = false,
+): OverscrollFactory {
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val refresh = view.display?.refreshRate?.takeIf { it.isFinite() && it > 0f } ?: 60f
+    return remember(scope, refresh, view, hapticFeedbackEnabled, firstArrivalTopOnly) {
+        CouiOverscrollFactory(scope, refresh, view, hapticFeedbackEnabled, firstArrivalTopOnly)
+    }
+}
+
+private class CouiOverscrollFactory(
+    private val scope: CoroutineScope,
+    private val refreshRate: Float,
+    private val view: View,
+    private val hapticFeedbackEnabled: Boolean,
+    private val firstArrivalTopOnly: Boolean,
+) : OverscrollFactory {
+    override fun createOverscrollEffect(): OverscrollEffect {
+        val height = view.resources.displayMetrics.heightPixels.coerceAtLeast(1)
+        return CouiOverscrollEffect(scope, height, 1f / refreshRate, view, hapticFeedbackEnabled, firstArrivalTopOnly)
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is CouiOverscrollFactory &&
+            other.scope === scope &&
+            other.refreshRate == refreshRate &&
+            other.view === view &&
+            other.hapticFeedbackEnabled == hapticFeedbackEnabled &&
+            other.firstArrivalTopOnly == firstArrivalTopOnly
+
+    override fun hashCode(): Int {
+        var result = System.identityHashCode(scope)
+        result = 31 * result + refreshRate.hashCode()
+        result = 31 * result + System.identityHashCode(view)
+        result = 31 * result + hapticFeedbackEnabled.hashCode()
+        result = 31 * result + firstArrivalTopOnly.hashCode()
+        return result
+    }
 }
 
 
@@ -310,7 +367,8 @@ fun rememberCouiOverscrollEffect(hapticFeedbackEnabled: Boolean = true): CouiOve
 fun Modifier.couiVerticalScroll(
     state: ScrollState,
     enabled: Boolean = true,
-    overscrollEffect: CouiOverscrollEffect? = rememberCouiOverscrollEffect(),
+    firstArrivalTopOnly: Boolean = false,
+    overscrollEffect: CouiOverscrollEffect? = rememberCouiOverscrollEffect(firstArrivalTopOnly = firstArrivalTopOnly),
     interactionSource: MutableInteractionSource? = null,
 ): Modifier {
     // 禁用纵向输入时保留回弹节点，避免移除祖先触摸节点而取消子内容的当前手势。

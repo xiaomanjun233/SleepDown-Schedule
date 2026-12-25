@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.icons.CouiIcons
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
@@ -37,7 +37,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.landscapePageBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
-import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateMenu
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.WideSoftwareUpdateToolbarButton
 import com.xiaomanjun.sleepdownschedule.model.GeneralSettingsSlice
@@ -52,7 +51,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTabletDetailPaneScaffold
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 
 @Composable
 internal fun SettingsScreen(
@@ -76,7 +75,6 @@ internal fun SettingsScreen(
     var backupPreviewUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var showingUpdateNotes by rememberSaveable { mutableStateOf(false) }
     var autoRefreshWarehouseRequest by remember { mutableIntStateOf(0) }
-    val autoRefreshProfile = AutoRefreshScheduleStore.observe(context).collectAsStateWithLifecycle().value
     val latestConfig by rememberUpdatedState(state.config)
     val latestPageConfig by rememberUpdatedState(pageState.config)
     val onUpdateGeneralSlice = remember(onUpdateGeneralConfig) {
@@ -85,7 +83,7 @@ internal fun SettingsScreen(
     val onUpdateAutoCheck = remember(onUpdateGeneralConfig) {
         { enabled: Boolean -> onUpdateGeneralConfig(latestPageConfig.copy(autoCheckUpdates = enabled)) }
     }
-    GlassMiuixSettingsTheme(pageConfig) {
+    SleepDownSettingsTheme(pageConfig) {
         if (adaptiveMetrics.isLargeScreen) {
             var tabletNavigation by rememberSaveable(
                 stateSaver = TabletSettingsNavigationStateSaver
@@ -221,21 +219,24 @@ internal fun SettingsScreen(
                             )
                             return@AnimatedContent
                         }
+                        val campusNavigation = remember(targetPage) {
+                            if (targetPage == SettingsPage.AutoRefreshSchedule) com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusSettingsNavigation() else null
+                        }
                         CouiSettingsTabletDetailPaneScaffold(
-                            title = if (targetPage == SettingsPage.SoftwareUpdate && showingUpdateNotes) strings.getString(R.string.settings_notes) else targetPage.title(),
+                            title = campusNavigation?.title ?: if (targetPage == SettingsPage.SoftwareUpdate && showingUpdateNotes) strings.getString(R.string.settings_notes) else targetPage.title(),
                             config = pageConfig,
                             topBarVisible = targetPage != SettingsPage.Feedback &&
                                 !(targetPage == SettingsPage.Widgets && tabletWidgetEditorVisible),
-                            showBackButton = navigation.detailPages.isNotEmpty() ||
+                            showBackButton = campusNavigation?.onBack != null || navigation.detailPages.isNotEmpty() ||
                                 (targetPage == SettingsPage.SoftwareUpdate && showingUpdateNotes),
-                            onBack = ::popTabletDetailPage,
+                            onBack = campusNavigation?.onBack ?: ::popTabletDetailPage,
                             topBarNavigation = if (targetPage == SettingsPage.SoftwareUpdate &&
                                 (navigation.detailPages.isNotEmpty() || showingUpdateNotes)
                             ) {
                                 { WideSoftwareUpdateToolbarButton(CouiIcons.Back, strings.getString(R.string.action_back), onClick = ::popTabletDetailPage) }
                             } else null,
                             topBarActions = { topBackdrop ->
-                                if (targetPage == SettingsPage.AutoRefreshSchedule && autoRefreshProfile == null) {
+                                if (targetPage == SettingsPage.AutoRefreshSchedule && campusNavigation?.title == null) {
                                     TopGlassIconButton(
                                         backdrop = topBackdrop,
                                         config = pageConfig,
@@ -295,6 +296,7 @@ internal fun SettingsScreen(
                                     showUpdateNotes = showingUpdateNotes,
                                     onOpenUpdateNotes = { showingUpdateNotes = true },
                                     autoRefreshWarehouseRequest = autoRefreshWarehouseRequest,
+                                    campusNavigation = campusNavigation,
                                     renderFeedbackInHost = true,
                                     onFeedbackBack = if (navigation.detailPages.isNotEmpty()) ::popTabletDetailPage else null
                                 )

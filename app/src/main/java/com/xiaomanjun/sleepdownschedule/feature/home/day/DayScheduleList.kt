@@ -21,7 +21,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownTimeSectionDivider
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
@@ -73,6 +73,7 @@ internal fun LazyListScope.dayScheduleItems(
     cardColor: ComposeColor,
     textColor: ComposeColor,
     backdrop: Backdrop?,
+    pillBackdrop: Backdrop? = backdrop,
     tabletFontScale: Float,
     scrolling: () -> Boolean,
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit
@@ -82,7 +83,7 @@ internal fun LazyListScope.dayScheduleItems(
     val secondary = secondaryBadge != null
     val prefix = if (secondary) "secondary" else "primary"
     if (secondaryBadge != null) item(key = "secondary-date-$date") {
-        DayDateSectionHeader(secondaryBadge, backdrop, config)
+        DayDateSectionHeader(secondaryBadge, pillBackdrop, config)
     }
     if (section.remaining.isEmpty()) item(key = "$prefix-empty-$date") {
                 val strings = LocalContext.current.resources
@@ -92,7 +93,7 @@ internal fun LazyListScope.dayScheduleItems(
             day.courses.isEmpty() -> strings.getString(R.string.home_empty)
             else -> strings.getString(R.string.home_finished)
         }
-        DayEmptyCoursePill(message, backdrop, config, textColor)
+        DayEmptyCoursePill(message, pillBackdrop, config, textColor)
     }
     val headerColor = if (secondary) textColor.copy(alpha = 0.82f) else textColor
     section.groups.forEach { (part, courses) ->

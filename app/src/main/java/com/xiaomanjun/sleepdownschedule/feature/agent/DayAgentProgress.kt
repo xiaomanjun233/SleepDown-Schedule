@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
@@ -46,22 +46,17 @@ internal fun agentSettingsPlan(resources: Resources? = null) = AgentPlan(
 /** Keep actual operations visible across the next model request, including sub-frame tool calls. */
 internal fun LazyListScope.dayAgentWork(
     run: DayAgentBackgroundRunState,
-    compact: Boolean,
     foreground: Color
 ) {
     val statuses = run.statuses
     if (!run.running) {
         if (statuses.isEmpty() && !run.stopped) return
         item(key = "active-agent-work") {
-            if (compact) {
-                if (run.stopped) Text(androidx.compose.ui.res.stringResource(com.xiaomanjun.sleepdownschedule.R.string.ai_stopped), color = foreground)
-            } else {
-                var expanded by remember { mutableStateOf(false) }
-                AgentRunTrace(
-                    statuses, expanded, foreground, active = false, onToggle = { expanded = !expanded },
-                    failed = run.error != null, stopped = run.stopped
-                )
-            }
+            var expanded by remember { mutableStateOf(false) }
+            AgentRunTrace(
+                statuses, expanded, foreground, active = false, onToggle = { expanded = !expanded },
+                failed = run.error != null, stopped = run.stopped
+            )
         }
         return
     }
@@ -69,9 +64,7 @@ internal fun LazyListScope.dayAgentWork(
         item(key = "active-agent-work") { AgentRunStatusRow(AgentThinking, foreground, shimmer = true) }
         return
     }
-    val first = if (compact) (statuses.size - 3).coerceAtLeast(0) else 0
-    items(count = statuses.size - first, key = { "agent-step-${first + it}" }) { offset ->
-        val index = first + offset
+    items(count = statuses.size, key = { "agent-step-$it" }) { index ->
         val status = statuses[index]
         if (status.phase == AgentItemPhase.COMMENT) {
             status.detail?.takeIf(String::isNotBlank)?.let { report ->
@@ -95,23 +88,22 @@ internal fun LazyListScope.dayAgentProgress(
     run: DayAgentBackgroundRunState,
     streamingAnswer: String,
     facts: DayAgentFacts,
-    compact: Boolean,
     foreground: Color,
     answerTextStyle: TextStyle,
-    homePresentation: Boolean,
+    fullPageStyle: Boolean,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     attachmentError: String?,
     quota: FreeAiQuotaBucket?,
     onOpenSettings: () -> Unit
 ) {
-    dayAgentWork(run, compact, foreground)
+    dayAgentWork(run, foreground)
     if (streamingAnswer.isNotBlank()) {
         item(key = "agent-stream") {
             val text = remember(streamingAnswer, facts.sourceHash) {
                 parseAgentActions(streamingAnswer, facts).displayText
             }
-            AgentMarkdownText(text, foreground, answerTextStyle, spacious = homePresentation)
+            AgentMarkdownText(text, foreground, answerTextStyle, spacious = fullPageStyle)
         }
     }
     val exhausted = quota?.isExhausted == true

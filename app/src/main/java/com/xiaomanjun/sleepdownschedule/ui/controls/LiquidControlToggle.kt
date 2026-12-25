@@ -9,8 +9,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
 import androidx.compose.material3.MaterialTheme
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidToggle
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidToggle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeSwitchRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeSwitchRequest
 

@@ -123,6 +123,9 @@ class ScheduleRepository(database: AppDatabase) {
     suspend fun addCourses(courses: List<CourseEntity>, expectedScheduleId: Int? = null) =
         courseEdits.addCourses(courses, expectedScheduleId)
 
+    suspend fun syncCampusExams(scheduleId: Int, exams: List<CourseEntity>): Int =
+        courseEdits.syncCampusExams(scheduleId, exams)
+
     suspend fun copyCourses(courses: List<CourseEntity>) =
         courseEdits.copyCourses(courses)
 

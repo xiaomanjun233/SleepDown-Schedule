@@ -1,7 +1,5 @@
 <resources>
     <string name="ai_jump_latest">回到最新</string>
-    <string name="ai_assistant_gestures">下拉进入全屏，上滑关闭 AI 助理</string>
-    <string name="ai_assistant_close">关闭 AI 助理</string>
     <string name="ai_chatgpt_account">ChatGPT 账号</string>
     <string name="ai_provider">供应商</string>
     <string name="ai_model">模型</string>
@@ -40,7 +38,10 @@
     <string name="ai_settings">读取应用设置</string>
     <string name="ai_adjustments">读取调休安排</string>
     <string name="ai_schedules">读取课表列表</string>
-    <string name="ai_memory">更新助手记忆</string>
+    <string name="ai_campus_exams">读取考试安排</string>
+    <string name="ai_campus_grades">读取成绩记录</string>
+    <string name="ai_campus_credits">读取学分进度</string>
+    <string name="ai_memory">更新助理记忆</string>
     <string name="ai_fallback">正在切换备用配置</string>
     <string name="ai_verify">核对操作意图</string>
     <string name="ai_web">联网搜索</string>

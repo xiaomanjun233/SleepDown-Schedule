@@ -82,7 +82,6 @@ internal class AgentSettingPlanExecutor(
         fun preferences() = preferenceKeys.associateWith { key ->
             when (key) {
                 "DAY_AGENT_ENABLED" -> DayAgentPreferences.isEnabled(app)
-                "DAY_AGENT_WEEK_ENABLED" -> DayAgentPreferences.isWeekAssistantEnabled(app)
                 "DAY_AGENT_WEATHER" -> DayAgentPreferences.isWeatherEnabled(app)
                 "DAY_AGENT_MEMORY_ENABLED" -> DayAgentPreferences.isMemoryEnabled(app)
                 else -> error("未知助理设置")

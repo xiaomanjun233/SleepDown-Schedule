@@ -22,7 +22,8 @@
 | AI 助理卡片展开为会话 | `feature/agent/DayAgentMorphGeometry.kt` | `DayAgentConversationDialog.kt` |
 | 跨 Activity 锚点降级，包含教务、课程管理、特殊课程和新增反馈 | `transition/legacy/SharedViewFallbackMotion.kt` | `ActivityTransitionCoordinator.kt`、`CrossActivityTransitionHost.kt` 与 `AnchoredDetailActivityMorph.kt` |
 | 普通 Dialog、Alert、Picker | `ui/designsystem/ControlDialogs.kt` 与 Kit Dialog | 共用窗口、退出和 IME；两种材质通过绘制接口注入 |
-| 常规 Popup | `ui/settings/GlassMiuixPopup.kt` | 保留真实锚点和退出交接，源排除消费者 |
+| 常规与级联 Popup | `ui/settings/SleepDownPopups.kt`、`ui/settings/CouiMorphPopup.kt`、`:sleepdown-coui` `CouiMorphMenu.kt` | 复用 COUI 菜单外观与 `AppOverlayHost` 兄弟层，保留锚点展开、级联弹簧、滑选与选中态 |
+| 校园生活下拉与磁贴 Morph | `feature/campus/ui/CampusPullState.kt`、`CampusControlCenterOverlay.kt` | 下拉弹簧、预烘焙双级模糊金字塔与顶锚点卡片到二级页无缝展开 |
 | QuickSheet 内容切换与尺寸变化 | `ui/designsystem/SleepDownQuickSheet.kt` | 同文件公共 host |
 | 通用弹出缩放/淡入 | `core/ui/interaction/OverlayTransitions.kt` 的 `popEnterTransition` / `popExitTransition` | 各调用者的 AnimatedVisibility |
 | 周视图页尾与课程移除 | `feature/home/week/WeekPageTailMotion.kt`、`overlay/CourseRemovalMotion.kt` | 对应周视图/首页 host |
@@ -44,7 +45,7 @@
 
 **周视图用同一个容器移动卡片和自定义时间标签。** `WeekCourseLayout.kt` 计算切换顺序，`WeekDayColumn.kt` 把切周与首页切换的跟随动效应用到课程片段容器。快速编辑入场由页面共用一个弹簧，静止网格能在拖动时复用绘制结果。普通长按松手打开快捷菜单，长按移动由浮动卡接管。落位回弹由浮动卡完成，保存后交给已就位的真实卡。课程复制的邻卡波纹继续由复制路线驱动。
 
-**先区分时钟和可见进度。** Morph 的 `LinearEasing` 经常只是原始时钟，位置、尺寸、轮廓、内容交接随后分别应用曲线。要改路径节奏，应修改所属路线的纯计算；给时钟再叠一层 easing 会同时改变预热、交接和背景的时间关系。普通 `tween` / `spring` 路线则直接由 Compose 驱动。设置页的 Miuix 曲线包含原有阻尼计算，不用看起来相近的 cubic 替换。
+**先区分时钟和可见进度。** Morph 的 `LinearEasing` 经常只是原始时钟，位置、尺寸、轮廓、内容交接随后分别应用曲线。要改路径节奏，应修改所属路线的纯计算；给时钟再叠一层 easing 会同时改变预热、交接和背景的时间关系。普通 `tween` / `spring` 路线则直接由 Compose 驱动。设置页详情切页的 `DetailPageNavigationEasing` 包含既有阻尼计算，不用看起来相近的 cubic 替换。
 
 卡片原曲线重播使用 Compose tween，独立背景的自定义续接按 `MotionDurationScale` 对帧间时间累加；正常与中断运动遵循相同系统倍率，倍率为 0 时完成到目标并清理运动状态。不能用系统墙钟绕过倍率，也不能在倍率变化时用「总经过时间 / 新倍率」重算整个进度。
 

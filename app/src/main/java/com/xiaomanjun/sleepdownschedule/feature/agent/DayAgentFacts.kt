@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
@@ -76,8 +79,51 @@ data class DayAgentFacts(
     /** Device wall-clock zone captured with [now] for deterministic relative-date answers. */
     val timeZoneId: String = ZoneId.systemDefault().id,
     val utcOffset: String = now.atZone(ZoneId.systemDefault()).offset.id,
-    val weekStartsOnSunday: Boolean = false
+    val weekStartsOnSunday: Boolean = false,
+    /** Read-only snapshot of locally cached Campus Life data (never contains credentials). */
+    val campus: AgentCampusSnapshot = AgentCampusSnapshot()
 )
+
+data class AgentCampusSnapshot(
+    val packId: String? = null,
+    val examsUpdatedAt: Long = 0L,
+    val gradesUpdatedAt: Long = 0L,
+    val creditsUpdatedAt: Long = 0L,
+    val timetableUpdatedAt: Long = 0L,
+    val timetableIntervalHours: Int = 0,
+    val timetableTargetScheduleId: Int? = null,
+    val timetableLastAdded: Int = 0,
+    val timetableLastRemoved: Int = 0,
+    val timetableLastChanged: Int = 0,
+    val timetableLastTotal: Int = 0,
+    val exams: List<CampusExamEntry> = emptyList(),
+    val grades: List<CampusRecord> = emptyList(),
+    val credits: List<CampusRecord> = emptyList()
+)
+
+internal fun loadAgentCampusSnapshot(context: android.content.Context): AgentCampusSnapshot {
+    val meta = CampusCacheStore.loadMeta(context)
+    val selected = meta.selectedPackId?.takeIf { it.isNotBlank() }
+    val examsCache = CampusCacheStore.loadExams(context).takeIf { selected != null && it.packId == selected }
+    val gradesCache = CampusCacheStore.loadGrades(context).takeIf { selected != null && it.packId == selected }
+    val creditsCache = CampusCacheStore.loadCredits(context).takeIf { selected != null && it.packId == selected }
+    return AgentCampusSnapshot(
+        packId = selected,
+        examsUpdatedAt = examsCache?.updatedAt ?: 0L,
+        gradesUpdatedAt = gradesCache?.updatedAt ?: 0L,
+        creditsUpdatedAt = creditsCache?.updatedAt ?: 0L,
+        timetableUpdatedAt = meta.update.lastUpdatedAt,
+        timetableIntervalHours = meta.update.intervalHours,
+        timetableTargetScheduleId = meta.update.targetScheduleId,
+        timetableLastAdded = meta.update.lastAdded,
+        timetableLastRemoved = meta.update.lastRemoved,
+        timetableLastChanged = meta.update.lastChanged,
+        timetableLastTotal = meta.update.lastTotal,
+        exams = examsCache?.exams.orEmpty(),
+        grades = gradesCache?.records.orEmpty(),
+        credits = creditsCache?.records.orEmpty()
+    )
+}
 
 /** Minimal schedule descriptor exposed to the agent for multi-schedule actions. */
 data class AgentScheduleSummary(
@@ -112,7 +158,8 @@ fun buildDayAgentFacts(
     now: LocalDateTime = LocalDateTime.now(),
     settingContext: android.content.Context? = null,
     schedules: List<AgentScheduleSummary> = emptyList(),
-    timetableCatalog: TimetableCatalog = TimetableCatalog()
+    timetableCatalog: TimetableCatalog = TimetableCatalog(),
+    campus: AgentCampusSnapshot = AgentCampusSnapshot()
 ): DayAgentFacts {
     val scheduleCourses = courses.filter { it.scheduleId == config.id }
     val schedulePeriods = periods.filter { it.scheduleId == config.id }
@@ -160,6 +207,13 @@ fun buildDayAgentFacts(
             append(slot.start).append('-').append(slot.end).append(':')
             append(slot.course.location.orEmpty()).append('|')
         }
+        if (campus.packId != null || campus.exams.isNotEmpty() || campus.grades.isNotEmpty() || campus.credits.isNotEmpty()) {
+            append(campus.packId.orEmpty()).append(':')
+                .append(campus.examsUpdatedAt).append(':').append(campus.exams.size).append(':')
+                .append(campus.gradesUpdatedAt).append(':').append(campus.grades.size).append(':')
+                .append(campus.creditsUpdatedAt).append(':').append(campus.credits.size).append(':')
+                .append(campus.timetableUpdatedAt).append(':').append(campus.timetableLastTotal).append('|')
+        }
     }
     return DayAgentFacts(
         date = date,
@@ -185,7 +239,8 @@ fun buildDayAgentFacts(
         scheduleAdjustments = runCatching {
             decodeScheduleAdjustments(config.scheduleAdjustmentsJson)
         }.getOrDefault(emptyList()),
-        schedules = schedules
+        schedules = schedules,
+        campus = campus
     )
 }
 

@@ -72,8 +72,6 @@
     <string name="home_shortcuts">Class actions</string>
     <string name="home_add">Add a class on %1$s, period %2$s</string>
     <string name="home_overlap">" · %1$s at once"</string>
-    <string name="home_exit_full">Exit fullscreen</string>
-    <string name="home_enter_full">Full screen</string>
     <string name="home_prompt">Ask about today…</string>
     <string name="home_stop">Stop response</string>
     <string name="home_send">Send</string>

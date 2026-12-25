@@ -36,8 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.QuickSheetLiquidAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
@@ -54,14 +54,16 @@ internal fun CourseColorPicker(
     config: ScheduleConfigEntity,
     onDismissRequest: () -> Unit,
     onDismissFinished: () -> Unit,
-    onColorSelected: (Long?) -> Unit
+    onColorSelected: (Long?) -> Unit,
+    @androidx.annotation.StringRes titleRes: Int = R.string.course_color,
+    @androidx.annotation.StringRes paletteLabelRes: Int = R.string.course_palette,
 ) {
     val strings = LocalContext.current.resources
     val palette = LocalCourseCardPalette.current.ifEmpty { DefaultCourseCardPalette }
     var pendingColor by remember(show, selectedColorArgb) { mutableStateOf(selectedColorArgb) }
     SleepDownPickerDialog(
         show = show,
-        title = strings.getString(R.string.course_color),
+        title = strings.getString(titleRes),
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         config = config,
@@ -82,7 +84,7 @@ internal fun CourseColorPicker(
                 Row(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings.getString(R.string.course_palette), color = foreground.copy(alpha = 0.68f),
+                    Text(strings.getString(paletteLabelRes), color = foreground.copy(alpha = 0.68f),
                         style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                     QuickSheetLiquidAction(label = strings.getString(R.string.course_automatic), enabled = true, backdrop = backdrop,
                         config = config, primary = pendingColor == null,

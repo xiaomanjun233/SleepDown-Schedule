@@ -37,13 +37,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.DefaultHomeChromeBlurScale
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectsSettingsSlice
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
@@ -57,7 +57,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.normalizedHomeChromeBlurScale
 import kotlin.math.abs
 import kotlin.math.pow
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import androidx.compose.ui.draw.clip
+import com.itos.coui.shape.CouiShape
 
 private const val HomeChromeBlurSliderAnchor = 0.5f
 private const val HomeChromeBlurSliderSnapThreshold = 0.025f
@@ -143,9 +144,9 @@ fun VisualEffectsSettingsScreen(
 
     SleepDownSecondaryPageList(
         modifier = Modifier.fillMaxSize(),
-        contentTopPadding = topPadding + if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) 16.dp else 32.dp,
+        contentTopPadding = topPadding + 16.dp,
         contentBottomPadding = detailContentBottomPadding(),
-        sectionSpacing = if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) 16.dp else 24.dp,
+        sectionSpacing = 16.dp,
     ) {
         item(key = "liquid-glass-preview") {
             LiquidGlassDockPreview(
@@ -273,7 +274,7 @@ private fun LiquidGlassDockPreview(
                 .align(Alignment.Center)
                 .width(previewWidth)
                 .height(previewHeight)
-                .squircleClip(32.dp)
+                .clip(CouiShape(32.dp))
         ) {
             Box(
                 modifier = Modifier

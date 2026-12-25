@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
@@ -46,10 +45,8 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeAppUpdater
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.icons.CouiIcons
-import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsSearch
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsListLayout
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
@@ -59,11 +56,10 @@ import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 @Composable
 fun SettingsRootScreen(
     state: AppState,
-    backdrop: Backdrop?,
+    @Suppress("UNUSED_PARAMETER") backdrop: Backdrop?,
     selectedPage: SettingsPage? = null,
     onPageChange: (SettingsPage) -> Unit
 ) {
-    val inheritedBackdrop = backdrop
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -88,28 +84,25 @@ fun SettingsRootScreen(
             if (!expanded) searchQuery = ""
         })
     ) { innerPadding, pageBackdrop, list, scrollEnabled, scrollToTop ->
-        val backdrop = if (BuildConfig.SLEEPDOWN_COUI_SETTINGS && android.os.Build.VERSION.SDK_INT < 31) null
-            else if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) pageBackdrop else inheritedBackdrop
-        CompositionLocalProvider(LocalCouiSettingsListLayout provides BuildConfig.SLEEPDOWN_COUI_SETTINGS) {
+        val backdrop = if (android.os.Build.VERSION.SDK_INT < 31) null else pageBackdrop
+        CompositionLocalProvider(LocalCouiSettingsListLayout provides true) {
         SleepDownLazyColumn(
             state = list,
             userScrollEnabled = scrollEnabled,
             onScrollToTop = scrollToTop,
-            overscrollEffect = if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) rememberCouiOverscrollEffect()
-                else androidx.compose.foundation.rememberOverscrollEffect(),
+            overscrollEffect = rememberCouiOverscrollEffect(),
             modifier = Modifier
                 .fillMaxSize()
-                .consumeWindowInsets(LocalCouiSettingsContentPadding.current ?: innerPadding)
-                .then(if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) Modifier else Modifier.overScrollVertical()),
+                .consumeWindowInsets(LocalCouiSettingsContentPadding.current ?: innerPadding),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = innerPadding.calculateTopPadding() + if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) 0.dp else 8.dp,
+                top = innerPadding.calculateTopPadding(),
                 bottom = DockScrollPadding
             ),
-            verticalArrangement = Arrangement.spacedBy(if (BuildConfig.SLEEPDOWN_COUI_SETTINGS) 0.dp else 12.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-        if (BuildConfig.SLEEPDOWN_COUI_SETTINGS && searchQuery.isNotBlank()) {
+        if (searchQuery.isNotBlank()) {
             if (searchResults.isEmpty()) item(key = "search-empty") {
                 Text(context.getString(R.string.settings_no_results), modifier = Modifier.padding(16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -173,9 +166,10 @@ fun SettingsRootScreen(
                     SettingsDivider(startIndent = 56.dp)
                     SettingsNavigationRow(
                         context.getString(R.string.settings_auto_refresh_schedule),
-                        leadingIcon = Icons.Rounded.Sync,
+                        leadingIcon = ImageVector.vectorResource(R.drawable.ic_settings_campus_life),
                         leadingIconTint = ComposeColor(0xFF34C759),
-                        badgeText = context.getString(R.string.settings_experimental),
+                        badgeText = context.getString(R.string.campus_beta_badge),
+                        badgeOutlined = true,
                         selected = selectedPage == SettingsPage.AutoRefreshSchedule,
                         minHeight = 52.dp, onClick = { onPageChange(SettingsPage.AutoRefreshSchedule) }
                     )

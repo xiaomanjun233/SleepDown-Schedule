@@ -28,7 +28,7 @@ internal interface HomeMaterialControls {
     @Composable
     fun SearchField(value: String, onValueChange: (String) -> Unit, dark: Boolean,
         bottomOffset: Dp, entranceProgress: Float, largeScreen: Boolean, modifier: Modifier,
-        backdrop: com.kyant.backdrop.Backdrop? = null): Boolean = false
+        backdrop: com.sleepdown.backdrop.Backdrop? = null): Boolean = false
 
     @Composable
     fun ShortcutMenu(session: Any, bounds: Rect, dark: Boolean, actions: List<AddMenuAction>,

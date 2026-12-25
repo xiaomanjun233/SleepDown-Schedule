@@ -15,8 +15,6 @@
     <string name="widget_week_schedule_description">See this week’s schedule in a resizable widget</string>
     <string name="widget_today_assistant_name">AI assistant</string>
     <string name="widget_today_assistant_description">Check upcoming classes, weather and alerts. Tap to chat.</string>
-    <string name="widget_refresh_symbol">&#x21BB;</string>
-    <string name="widget_refresh_description">Refresh classes</string>
     <string name="widget_preview_next_course">Next class</string>
     <string name="widget_preview_materials_chemistry">Materials Chemistry</string>
     <string name="widget_preview_countdown">In 68 min</string>
@@ -24,7 +22,6 @@
     <string name="widget_preview_today_count">1 class today</string>
     <string name="widget_preview_weather">☀️ 25°C Clear</string>
     <string name="widget_preview_assistant_hint">Tap to chat with your AI assistant</string>
-    <string name="widget_preview_tomorrow_friday">Tomorrow · Fri</string>
     <string name="widget_preview_today_thursday">Today · Thu</string>
     <string name="widget_preview_week_three">Week 3</string>
     <string name="widget_preview_morning_time">10:05\n11:40</string>
@@ -48,6 +45,4 @@
     <string name="widget_preview_data_visualization_name">Data Visualization</string>
     <string name="widget_preview_college_english">College English</string>
     <string name="widget_preview_laboratory_course">Lab</string>
-    <string name="widget_today_empty">No classes today</string>
-    <string name="widget_tomorrow_empty">No classes tomorrow</string>
 </resources>

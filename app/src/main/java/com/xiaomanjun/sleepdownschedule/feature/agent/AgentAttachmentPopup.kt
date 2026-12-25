@@ -15,13 +15,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiPopupAlign
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidCascadingPopup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidMenuItem
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 
 /** Shares the model picker's anchored morph, including ownership of the returning trigger. */
 @Composable
@@ -59,7 +59,7 @@ internal fun AgentAttachmentPopup(
             onDismissRequest = onDismiss, backdrop = backdrop, config = config,
             panelMinWidth = 184.dp,
             morphFromAnchor = true, collapseContent = iconContent,
-            alignment = PopupPositionProvider.Align.Start, morphHorizontalInset = 0.dp,
+            alignment = CouiPopupAlign.Start, morphHorizontalInset = 0.dp,
             onDismissFinished = {
                 triggerTransferred = false
                 val action = pendingAction

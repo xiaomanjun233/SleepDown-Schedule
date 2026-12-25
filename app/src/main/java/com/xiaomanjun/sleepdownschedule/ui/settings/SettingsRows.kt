@@ -46,9 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
-import com.kyant.backdrop.shadow.Shadow
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
+import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.itos.coui.icons.CouiIcons
 import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
@@ -61,8 +61,6 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
 import kotlin.math.min
 import kotlinx.coroutines.flow.map
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.input.CouiHapticFeedback
 import com.itos.coui.input.performCouiHapticFeedback
@@ -97,6 +95,7 @@ fun SettingsNavigationRow(
     enabled: Boolean = true,
     minHeight: Dp? = null,
     badgeColor: ComposeColor = MaterialTheme.colorScheme.primary,
+    badgeOutlined: Boolean = false,
     trailingAction: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -106,7 +105,7 @@ fun SettingsNavigationRow(
     ) {
         androidx.compose.ui.graphics.lerp(leadingIconTint, ComposeColor.White, 0.18f)
     } else leadingIconTint
-    if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
+    if ((LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
         SettingsArrowPreference(
             title = title,
             summary = subtitle,
@@ -126,15 +125,24 @@ fun SettingsNavigationRow(
             insideMargin = settingsPreferencePadding(),
             endActions = {
                 if (badgeText != null) {
-                    Text(
-                        badgeText,
-                        color = badgeColor,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier
-                            .clip(Capsule())
-                            .background(badgeColor.copy(alpha = 0.14f))
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
+                    if (badgeOutlined) {
+                        com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge(
+                            text = badgeText,
+                            color = badgeColor,
+                            outlined = true,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                    } else {
+                        Text(
+                            badgeText,
+                            color = badgeColor,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier
+                                .clip(Capsule())
+                                .background(badgeColor.copy(alpha = 0.14f))
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
                 }
                 trailingAction?.invoke()
             },
@@ -170,7 +178,11 @@ fun SettingsNavigationRow(
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (badgeText != null) {
-            Text(
+            if (badgeOutlined) {
+                com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge(
+                    text = badgeText, color = badgeColor, outlined = true,
+                )
+            } else Text(
                 badgeText,
                 color = badgeColor,
                 style = MaterialTheme.typography.labelMedium,
@@ -192,20 +204,11 @@ fun SettingsNavigationRow(
  */
 @Composable
 internal fun SettingsForwardIndicator(modifier: Modifier = Modifier) {
-    if (LocalCouiSettingsEnabled.current) {
-        CouiForwardIndicator(
-            modifier = modifier,
-            tint = ComposeColor(if (com.itos.coui.theme.CouiTheme.isDark) 0x4DFFFFFF else 0x42000000)
-        )
-        return
-    }
-    Image(
-        modifier = modifier.size(width = 10.dp, height = 16.dp),
-        imageVector = MiuixIcons.Basic.ArrowRight,
-        contentDescription = null,
-        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
-            top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceVariantActions
-        )
+    val dark = if (LocalCouiSettingsEnabled.current) com.itos.coui.theme.CouiTheme.isDark
+    else MaterialTheme.colorScheme.background.luminance() < 0.5f
+    CouiForwardIndicator(
+        modifier = modifier,
+        tint = ComposeColor(if (dark) 0x4DFFFFFF else 0x42000000),
     )
 }
 
@@ -248,8 +251,8 @@ fun SettingsToggleRow(title: String, subtitle: String, checked: Boolean, backdro
             }) { SettingsPreferenceText(title, subtitle, badgeText, enabled) }
         return
     }
-    if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
-        GlassMiuixInteractivePreference(
+    if ((LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
+        SettingsInteractivePreference(
             title = title,
             summary = subtitle.takeIf { it.isNotBlank() },
             badgeText = badgeText,
@@ -296,7 +299,7 @@ fun SettingsActionRow(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
+    if ((LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
         SettingsBasicComponent(
             modifier = Modifier.fillMaxWidth(),
             insideMargin = settingsPreferencePadding(),
@@ -346,7 +349,7 @@ fun SettingsActionRow(
 
 @Composable
 fun SettingsValueRow(title: String, value: String, compact: Boolean = false, valueOnRight: Boolean = false) {
-    if (compact && !valueOnRight && (LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
+    if (compact && !valueOnRight && (LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
         SettingsBasicComponent(title = title, summary = value, modifier = Modifier.fillMaxWidth(),
             insideMargin = PaddingValues(horizontal = 4.dp, vertical = 8.dp))
         return
@@ -360,7 +363,7 @@ fun SettingsValueRow(title: String, value: String, compact: Boolean = false, val
         }
         return
     }
-    if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
+    if ((LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
         SettingsBasicComponent(
             title = title,
             modifier = Modifier.fillMaxWidth(),
@@ -410,7 +413,7 @@ fun SettingsPickerValueRow(
     valueBelowTitle: Boolean = false
 ) {
     val strings = LocalContext.current.resources
-    if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
+    if ((LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
         SettingsArrowPreference(
             title = title,
             summary = value.ifBlank { strings.getString(R.string.settings_value_unset) }.takeIf { valueBelowTitle },
@@ -467,7 +470,7 @@ fun SettingsPickerValueRow(
 
 @Composable
 fun SettingsInfoRow(title: String, body: String, badgeText: String? = null) {
-    if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
+    if ((LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
         SettingsBasicComponent(
             modifier = Modifier.fillMaxWidth(),
             insideMargin = settingsPreferencePadding()
@@ -501,7 +504,7 @@ fun SettingsConicQuotaRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                if (couiEnabled || LocalGlassMiuixEnabled.current) settingsPreferencePadding()
+                if (couiEnabled || LocalSleepDownSettingsTheme.current) settingsPreferencePadding()
                 else PaddingValues(horizontal = 20.dp, vertical = 14.dp)
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -552,7 +555,7 @@ fun SettingsConicQuotaRow(
 }
 
 @Composable
-private fun GlassMiuixInteractivePreference(
+private fun SettingsInteractivePreference(
     title: String,
     summary: String? = null,
     controlWidth: Dp,
@@ -735,16 +738,24 @@ private fun SettingsPreferenceText(title: String, summary: String?, badge: Strin
             color = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = .3f))
         return
     }
-    val theme = top.yukonga.miuix.kmp.theme.MiuixTheme
-    val titleColor = if (enabled) theme.colorScheme.onBackground else theme.colorScheme.disabledOnSecondaryVariant
+    val titleColor = if (enabled) MaterialTheme.colorScheme.onBackground
+    else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f)
     if (badge == null) {
-        top.yukonga.miuix.kmp.basic.Text(title, fontSize = theme.textStyles.headline1.fontSize,
-            fontWeight = FontWeight.Medium, color = titleColor)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium,
+            color = titleColor,
+        )
     } else {
-        PreferenceLabel(title, badge, style = theme.textStyles.headline1, color = titleColor)
+        PreferenceLabel(title, badge, style = MaterialTheme.typography.titleMedium, color = titleColor)
     }
     if (summary != null) {
-        top.yukonga.miuix.kmp.basic.Text(summary, fontSize = theme.textStyles.body2.fontSize,
-            color = if (enabled) theme.colorScheme.onSurfaceVariantSummary else theme.colorScheme.disabledOnSecondaryVariant)
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+        )
     }
 }

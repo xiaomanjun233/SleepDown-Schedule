@@ -9,7 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.math.roundToInt

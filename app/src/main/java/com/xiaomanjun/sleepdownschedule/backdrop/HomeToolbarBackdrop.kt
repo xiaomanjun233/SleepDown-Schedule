@@ -10,8 +10,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.drawBackdrop
 
 internal val LocalHomeToolbarBackdrop = staticCompositionLocalOf<CouiBackdrop?> { null }
 

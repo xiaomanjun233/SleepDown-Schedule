@@ -36,7 +36,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DayDockScrollPadding
@@ -84,6 +84,7 @@ internal fun DayScheduleScreen(
     cardColor: ComposeColor,
     textColor: ComposeColor,
     backdrop: Backdrop?,
+    headerBackdrop: Backdrop? = backdrop,
     dayAgentBackdrop: Backdrop? = backdrop,
     onSwipeDay: (Int) -> Unit,
     onContentUnderTopBarChange: (Boolean) -> Unit,
@@ -235,7 +236,7 @@ internal fun DayScheduleScreen(
                     ) {
                         DayStatusGlassPill(
                             text = strings.getString(R.string.course_period, periodIndex),
-                            backdrop = backdrop,
+                            backdrop = headerBackdrop,
                             config = state.config,
                             special = todayTimeline.exceptionalActivePeriod
                         )
@@ -273,6 +274,7 @@ internal fun DayScheduleScreen(
                         cardColor = cardColor,
                         textColor = textColor,
                         backdrop = backdrop,
+                        pillBackdrop = headerBackdrop,
                         tabletFontScale = if (adaptiveMetrics.isTabletLandscape) 1.10f else 1f,
                         scrolling = { listState.isScrollInProgress || pagerState.isScrollInProgress },
                         onCourseClick = onCourseClick

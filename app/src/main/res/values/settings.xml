@@ -12,7 +12,7 @@
     <string name="settings_period_schemes">作息管理</string>
     <string name="settings_special_courses">特殊课程</string>
     <string name="settings_schedule_adjustments">调休课表</string>
-    <string name="settings_auto_refresh_schedule">自动刷新课表</string>
+    <string name="settings_auto_refresh_schedule">校园生活</string>
     <string name="settings_notifications">通知设置</string>
     <string name="settings_backup_restore">备份与恢复</string>
     <string name="settings_web_dav">WebDAV 备份</string>
@@ -29,7 +29,7 @@
     <string name="settings_current">当前课表设置</string>
     <string name="settings_experimental">实验功能</string>
     <string name="settings_no_results">没有找到相关设置</string>
-    <string name="settings_general_keywords">语言 英语 中文 English 外观 深色 浅色 主题 图标 导航 视觉风格 视效档位 液态玻璃 质感视效 视觉模糊 流光轮廓 个性化取色 壁纸颜色</string>
+    <string name="settings_general_keywords">语言 英语 中文 English 外观 深色 浅色 主题 图标 导航 视觉风格 视效档位 液态玻璃 质感视效 视觉模糊 流光轮廓 个性化取色 壁纸颜色 节日 节日装扮 节日主题 飘落 雪花 圣诞 春节</string>
     <string name="settings_widgets_keywords">桌面 小部件 颜色 背景 透明度</string>
     <string name="settings_schedule_keywords">详细 学期 总周数 开学日期 节次 时间 作息 特殊课程</string>
     <string name="settings_auto_refresh_schedule_keywords">教务 适配器 自动更新</string>

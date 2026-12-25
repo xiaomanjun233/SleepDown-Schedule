@@ -2,7 +2,13 @@ package com.xiaomanjun.sleepdownschedule.glow
 
 import android.view.MotionEvent
 import android.view.VelocityTracker
-import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Box
+import com.itos.coui.menu.CouiMenuSurface
+import com.itos.coui.effect.CouiSpotlightTouch
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,15 +21,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.itos.coui.motion.rememberCouiTouchMotion
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRole
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeSurfaceTouch
 
 /** The anchored menu host still owns hit testing, slide selection and the opening/return morph. */
-@RequiresApi(34)
 @Composable
 internal fun CouiHomeMenuSurface(request: NativeMenuSurfaceRequest, content: @Composable () -> Unit): Boolean {
-    if (request.surface.backdrop == null) return false
+    val surface = request.surface
+    if (!surface.renderSurface) {
+        Box(surface.modifier) { content() }
+        return true
+    }
+    val backdrop = surface.backdrop ?: return false
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var touch by remember { mutableStateOf(NativeSurfaceTouch(Offset.Unspecified, false)) }
     val source = request.touchSource
@@ -75,9 +84,17 @@ internal fun CouiHomeMenuSurface(request: NativeMenuSurfaceRequest, content: @Co
             }
         }
     }
-    return CouiMaterialSurface(request.surface.copy(
-        modifier = request.surface.modifier.onGloballyPositioned { coordinates = it },
-        role = NativeMaterialSurfaceRole.Menu,
-        externalTouch = if (source != null) ({ touch }) else null,
-    ), content = content)
+    val performance = AppMaterialPreferences.effectiveSuperPerformance
+    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    val blurEnabled = !performance && (!usesGlow || GlowMaterialPreferences.visualBlurEnabled)
+    CouiMenuSurface(
+        backdrop = if (performance) null else rememberCouiGlassBackdrop(backdrop),
+        dark = surface.dark,
+        interactive = surface.followTouch && !performance,
+        externalTouch = if (source != null) ({ CouiSpotlightTouch(touch.position, touch.pressed) }) else null,
+        blurOverride = blurEnabled,
+        modifier = surface.modifier.onGloballyPositioned { coordinates = it },
+        content = content,
+    )
+    return true
 }

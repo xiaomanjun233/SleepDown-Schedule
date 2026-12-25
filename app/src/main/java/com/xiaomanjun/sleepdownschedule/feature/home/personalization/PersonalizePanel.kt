@@ -36,8 +36,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidPanel
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.R
@@ -46,8 +46,8 @@ import com.xiaomanjun.sleepdownschedule.WeekCardContentLayout
 import com.xiaomanjun.sleepdownschedule.WeekCardTextAlignment
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidMenuButton
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidMenuButton
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCourseCardMode
@@ -90,7 +90,6 @@ import com.xiaomanjun.sleepdownschedule.model.effectiveWeekCardTextAlignment
 import com.xiaomanjun.sleepdownschedule.model.encodeCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Owns the course color picker modal's transient editing state. */
 @Stable
@@ -699,52 +698,44 @@ private fun PersonalizeContentGroup(
             WeekCardContentLayout.MIDDLE to WeekCardTextAlignment.START,
             WeekCardContentLayout.MIDDLE to WeekCardTextAlignment.CENTER
         )
-        val rowTextColor = LocalContentColor.current
         val rowTextStyle = MaterialTheme.typography.bodyMedium
         val rowMaxHeight = maxOf(48.dp, with(rowDensity) { rowTextStyle.lineHeight.toDp() } + 12.dp)
-        MiuixTheme(
-            colors = MiuixTheme.colorScheme.copy(
-                onBackground = rowTextColor,
-                onSurfaceVariantActions = rowTextColor.copy(alpha = 0.72f)
-            )
-        ) {
-            SleepDownLiquidDropdownPreference(
-                items = listOf(
-                    stringResource(R.string.personalize_align_default),
-                    stringResource(R.string.personalize_align_top_start),
-                    stringResource(R.string.personalize_align_top_center),
-                    stringResource(R.string.personalize_align_middle_start),
-                    stringResource(R.string.personalize_align_middle_center)
-                ),
-                selectedIndex = if (config.weekCardContentLayout == WeekCardContentLayout.CURRENT) 0
-                else 1 + (if (config.weekCardContentLayout in listOf(
-                        WeekCardContentLayout.MIDDLE, WeekCardContentLayout.CENTERED
-                    )
-                ) 2 else 0) + (if (config.effectiveWeekCardTextAlignment() == WeekCardTextAlignment.CENTER) 1 else 0),
-                title = stringResource(R.string.personalize_content_alignment),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = rowMaxHeight)
-                    .personalizePreviewVisibility(preview.sliderKey, preview.progress),
-                insideMargin = PaddingValues(horizontal = 0.dp, vertical = 6.dp),
-                maxHeight = 260.dp,
-                compactTextStyle = rowTextStyle,
-                showAnchorPressFeedback = false,
-                backdrop = popupBackdrop,
-                config = config,
-                onSelectedIndexChange = { index ->
-                    textLayouts.getOrNull(index)?.let { (layout, alignment) ->
-                        onUpdateConfig(
-                            PersonalizeWeekLayoutChange,
-                            config.copy(
-                                weekCardContentLayout = layout,
-                                weekCardTextAlignment = alignment
-                            )
+        SleepDownLiquidDropdownPreference(
+            items = listOf(
+                stringResource(R.string.personalize_align_default),
+                stringResource(R.string.personalize_align_top_start),
+                stringResource(R.string.personalize_align_top_center),
+                stringResource(R.string.personalize_align_middle_start),
+                stringResource(R.string.personalize_align_middle_center)
+            ),
+            selectedIndex = if (config.weekCardContentLayout == WeekCardContentLayout.CURRENT) 0
+            else 1 + (if (config.weekCardContentLayout in listOf(
+                    WeekCardContentLayout.MIDDLE, WeekCardContentLayout.CENTERED
+                )
+            ) 2 else 0) + (if (config.effectiveWeekCardTextAlignment() == WeekCardTextAlignment.CENTER) 1 else 0),
+            title = stringResource(R.string.personalize_content_alignment),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = rowMaxHeight)
+                .personalizePreviewVisibility(preview.sliderKey, preview.progress),
+            insideMargin = PaddingValues(horizontal = 0.dp, vertical = 6.dp),
+            maxHeight = 260.dp,
+            compactTextStyle = rowTextStyle,
+            showAnchorPressFeedback = false,
+            backdrop = popupBackdrop,
+            config = config,
+            onSelectedIndexChange = { index ->
+                textLayouts.getOrNull(index)?.let { (layout, alignment) ->
+                    onUpdateConfig(
+                        PersonalizeWeekLayoutChange,
+                        config.copy(
+                            weekCardContentLayout = layout,
+                            weekCardTextAlignment = alignment
                         )
-                    }
+                    )
                 }
-            )
-        }
+            }
+        )
     }
 }
 

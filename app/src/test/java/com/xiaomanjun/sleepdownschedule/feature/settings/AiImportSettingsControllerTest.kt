@@ -21,7 +21,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -279,7 +279,7 @@ class AiImportSettingsControllerTest {
         val config = defaultConfig().copy(darkMode = false, followSystemDarkMode = false)
         compose.setContent {
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
-                GlassMiuixSettingsTheme(config) {
+                SleepDownSettingsTheme(config) {
                     AiImportSettingsSection(
                         state = AppState(config = config),
                         backdrop = null,

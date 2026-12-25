@@ -16,10 +16,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.highlight.drawHighlight
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.highlight.Highlight
+import com.sleepdown.backdrop.highlight.drawHighlight
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain

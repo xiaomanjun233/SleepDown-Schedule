@@ -13,7 +13,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -78,6 +78,7 @@ internal data class SettingsPageDispatchActions(
     val showUpdateNotes: Boolean = false,
     val onOpenUpdateNotes: () -> Unit = {},
     val autoRefreshWarehouseRequest: Int = 0,
+    val campusNavigation: com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusSettingsNavigation? = null,
     val renderFeedbackInHost: Boolean = true,
     val onFeedbackBack: (() -> Unit)? = null
 )
@@ -175,9 +176,10 @@ internal fun SharedSettingsPageContent(
                 )
             }
         }
-        SettingsPage.AutoRefreshSchedule -> AutoRefreshScheduleSettingsScreen(
+        SettingsPage.AutoRefreshSchedule -> com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusLifeSettingsContent(
             state = state,
             backdrop = backdrop,
+            navigation = actions.campusNavigation,
             warehouseRefreshRequest = actions.autoRefreshWarehouseRequest
         )
         SettingsPage.Notifications -> ScheduleConfigScreen(

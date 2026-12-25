@@ -106,7 +106,7 @@ internal fun createExpandedWidgetSurface(
         if (custom != null) {
             canvas.drawBitmap(custom.bitmap, null, destination, bitmapPaint)
         } else {
-            drawDefaultMiuixWidgetBackground(canvas, width, height, dark)
+            drawDefaultWidgetBackground(canvas, width, height, dark)
         }
     }
 
@@ -131,7 +131,7 @@ internal fun createExpandedWidgetSurface(
     )
 }
 
-private fun drawDefaultMiuixWidgetBackground(
+private fun drawDefaultWidgetBackground(
     canvas: Canvas,
     width: Int,
     height: Int,

@@ -17,7 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import com.xiaomanjun.sleepdownschedule.backdrop.MaterialSamplingDiagnostics
 import com.xiaomanjun.sleepdownschedule.model.*
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.core.performance.*
 import org.junit.*
 import org.junit.Assert.*

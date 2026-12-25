@@ -75,7 +75,7 @@ import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.button.rememberCouiCapsuleMaterial
 import com.itos.coui.shape.CouiShape
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.glow.couiIlluminatedCapsuleMaterial
 import com.xiaomanjun.sleepdownschedule.backdrop.retainBackdropSources

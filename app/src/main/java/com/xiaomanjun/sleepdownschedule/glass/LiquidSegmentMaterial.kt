@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import com.itos.coui.shape.CouiCapsuleShape
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 
 /** The shared segment rail supplies bounds and press deformation; this is drawing only. */

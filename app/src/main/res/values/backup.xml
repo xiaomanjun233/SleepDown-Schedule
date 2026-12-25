@@ -49,8 +49,8 @@
     <string name="backup_source_summary">来自 SleepDown %1$s，保存于 %2$s。</string>
     <string name="backup_schedule_routines">课表与作息</string>
     <string name="backup_schedule_routines_summary">%1$d 份课表、%2$d 门课程、%3$d 套作息，共 %4$d 个节次。</string>
-    <string name="backup_assistant_widgets">助手与小组件</string>
-    <string name="backup_assistant_widgets_summary">包含 %1$d 天助手会话、%2$d 条消息和 %3$d 份小组件样式。</string>
+    <string name="backup_assistant_widgets">助理与小组件</string>
+    <string name="backup_assistant_widgets_summary">包含 %1$d 天助理会话、%2$d 条消息和 %3$d 份小组件样式。</string>
     <string name="backup_wallpapers">壁纸与图片</string>
     <string name="backup_assets_available">%1$d 张壁纸或图片都可以恢复。</string>
     <string name="backup_assets_partial">%1$d 张可以恢复，%2$d 张在备份中找不到。</string>
@@ -60,7 +60,6 @@
     <string name="backup_check_ok_summary">备份文件完整，可以继续恢复。</string>
     <string name="backup_check_attention_summary">课表和设置可以恢复；其余提示请左右滑动查看。</string>
     <string name="backup_missing_assets_title">部分图片会跳过</string>
-    <string name="backup_missing_assets_summary">%1$s在备份中找不到，其余内容仍可恢复。</string>
     <string name="backup_restore_hint_title">恢复提示</string>
     <string name="backup_reconfigure_title">恢复后需要重新设置</string>
     <string name="backup_prepare_section">准备恢复</string>
@@ -72,7 +71,7 @@
     <string name="backup_content_section">备份里有什么</string>
     <string name="backup_asset_schedule_wallpaper">课表壁纸</string>
     <string name="backup_asset_widget_wallpaper">小组件壁纸</string>
-    <string name="backup_asset_agent_attachment">助手图片</string>
+    <string name="backup_asset_agent_attachment">助理图片</string>
     <string name="backup_asset_import_context">AI 导入记录中的文件</string>
     <string name="backup_asset_import_screenshot">AI 导入截图</string>
     <string name="backup_asset_other">相关图片或文件</string>

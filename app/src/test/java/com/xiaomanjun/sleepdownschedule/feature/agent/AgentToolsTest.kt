@@ -898,6 +898,108 @@ class AgentToolsTest {
         )
     }
 
+    @Test
+    fun campusLifeToolsExposeCachedExamsGradesAndCreditsAndInvalidateHash() {
+        val definitions = agentToolDefinitions()
+        val names = definitions.mapNotNull { it.jsonObject["function"]?.jsonObject?.get("name")?.jsonPrimitive?.content }.toSet()
+        assertTrue(AgentToolName.GET_CAMPUS_EXAMS.name in names)
+        assertTrue(AgentToolName.GET_CAMPUS_GRADES.name in names)
+        assertTrue(AgentToolName.GET_CAMPUS_CREDITS.name in names)
+        val responsesRecovery = agentReadRecoveryTools(agentResponsesToolDefinitions())
+            .mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.content }
+            .toSet()
+        assertTrue(AgentToolName.GET_CAMPUS_EXAMS.name in responsesRecovery)
+        assertTrue(AgentToolName.GET_CAMPUS_GRADES.name in responsesRecovery)
+        assertTrue(AgentToolName.GET_CAMPUS_CREDITS.name in responsesRecovery)
+        assertTrue(agentNeedsScheduleRead(listOf(buildJsonObject { put("role", "user"); put("content", "我最近有什么考试？") })))
+        assertTrue(agentNeedsScheduleRead(listOf(buildJsonObject { put("role", "user"); put("content", "帮我看下加权绩点和学分") })))
+
+        val emptyFacts = buildDayAgentFacts(
+            emptyList(), defaultPeriods(), defaultConfig(),
+            LocalDate.of(2026, 6, 15), null, now = LocalDateTime.of(2026, 6, 15, 10, 0)
+        )
+        val emptyResults = executeAgentReadTools(
+            listOf(
+                AgentToolCall("e0", AgentToolName.GET_CAMPUS_EXAMS),
+                AgentToolCall("g0", AgentToolName.GET_CAMPUS_GRADES),
+                AgentToolCall("c0", AgentToolName.GET_CAMPUS_CREDITS)
+            ),
+            emptyFacts
+        )
+        emptyResults.forEach {
+            assertTrue(it.success)
+            assertTrue(it.content.contains("未绑定校园生活教务账号"))
+        }
+
+        val campus = AgentCampusSnapshot(
+            packId = "demo_univ",
+            examsUpdatedAt = 1_781_500_000_000L,
+            gradesUpdatedAt = 1_781_500_000_000L,
+            creditsUpdatedAt = 1_781_500_000_000L,
+            timetableUpdatedAt = 1_781_500_000_000L,
+            timetableIntervalHours = 24,
+            timetableTargetScheduleId = 1,
+            timetableLastAdded = 1,
+            timetableLastRemoved = 0,
+            timetableLastChanged = 2,
+            timetableLastTotal = 14,
+            exams = listOf(
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry(
+                    id = "ex1", title = "高等数学", date = "2026-06-18",
+                    startTime = "09:00", endTime = "11:00", location = "一教 204", seat = "12", note = "期末"
+                ),
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry(
+                    id = "ex0", title = "大学英语", date = "2026-01-12",
+                    startTime = "14:00", endTime = "16:00", location = "外语楼 301", seat = "05", note = "", term = "2025-2026-1"
+                )
+            ),
+            grades = listOf(
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord(
+                    title = "数据结构",
+                    fields = mapOf("score" to "94", "gpa" to "4.0", "credits" to "4.0", "type" to "专业必修", "term" to "2025-2026-1")
+                ),
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord(
+                    title = "概率论",
+                    fields = mapOf("score" to "55", "gpa" to "0.0", "credits" to "2.0", "type" to "专业必修", "term" to "2025-2026-2")
+                )
+            ),
+            credits = listOf(
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord(
+                    title = "专业必修",
+                    fields = mapOf("required" to "20", "group" to "毕业学分要求")
+                )
+            )
+        )
+        val populatedFacts = buildDayAgentFacts(
+            emptyList(), defaultPeriods(), defaultConfig(),
+            LocalDate.of(2026, 6, 15), null, now = LocalDateTime.of(2026, 6, 15, 10, 0),
+            campus = campus
+        )
+        assertTrue(populatedFacts.sourceHash != emptyFacts.sourceHash)
+
+        val results = executeAgentReadTools(
+            listOf(
+                AgentToolCall("e1", AgentToolName.GET_CAMPUS_EXAMS),
+                AgentToolCall("g1", AgentToolName.GET_CAMPUS_GRADES),
+                AgentToolCall("c1", AgentToolName.GET_CAMPUS_CREDITS)
+            ),
+            populatedFacts
+        )
+        assertTrue(results[0].content.contains("高等数学"))
+        assertTrue(results[0].content.contains("还有 3 天"))
+        assertTrue(results[0].content.contains("一教 204"))
+        assertTrue(results[0].content.contains("[2025-2026-1]"))
+        assertTrue(results[0].content.contains("大学英语"))
+
+        assertTrue(results[1].content.contains("未通过 1 门"))
+        assertTrue(results[1].content.contains("加权绩点=2.67"))
+        assertTrue(results[1].content.contains("数据结构|94|4|4.00|专业必修"))
+
+        assertTrue(results[2].content.contains("专业必修：已修 4 / 要求 20 学分（还差 16）"))
+        assertTrue(results[2].content.contains("频率=每 24 小时"))
+        assertTrue(results[2].content.contains("总计 14 门"))
+    }
+
     private fun course(id: Long, name: String, scheduleId: Int) = CourseEntity(
         id = id,
         name = name,

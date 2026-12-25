@@ -1,7 +1,5 @@
 <resources>
     <string name="ai_jump_latest">Jump to latest</string>
-    <string name="ai_assistant_gestures">Swipe down for full screen or up to close the AI assistant</string>
-    <string name="ai_assistant_close">Close AI assistant</string>
     <string name="ai_chatgpt_account">ChatGPT account</string>
     <string name="ai_provider">Provider</string>
     <string name="ai_model">Model</string>
@@ -40,6 +38,9 @@
     <string name="ai_settings">Reading app settings</string>
     <string name="ai_adjustments">Checking schedule changes</string>
     <string name="ai_schedules">Listing schedules</string>
+    <string name="ai_campus_exams">Checking exam schedule</string>
+    <string name="ai_campus_grades">Reading grade records</string>
+    <string name="ai_campus_credits">Checking credit progress</string>
     <string name="ai_memory">Updating memory</string>
     <string name="ai_fallback">Switching to backup settings</string>
     <string name="ai_verify">Checking your request</string>

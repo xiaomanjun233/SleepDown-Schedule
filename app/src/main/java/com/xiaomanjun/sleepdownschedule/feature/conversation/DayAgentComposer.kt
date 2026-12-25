@@ -26,8 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,16 +59,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.itos.coui.messageinput.CouiMessageInputBarDefaults
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
+import com.xiaomanjun.sleepdownschedule.glass.components.InteractiveHighlight
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidInputSurface
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.liquidInputForeground
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidInputSurface
+import com.xiaomanjun.sleepdownschedule.ui.controls.liquidInputForeground
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest
@@ -78,7 +76,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfa
 import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
-import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 
 @Composable
 internal fun AgentOperationLiquidButton(
@@ -188,47 +185,7 @@ private fun AgentSimplePressSurface(
     }
 }
 
-/** Compact, icon-only window controls with a full touch target and spoken labels. */
-@Composable
-internal fun AgentWindowIconButton(
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    collapse: Boolean = false,
-    onClick: () -> Unit
-) {
-    val strings = LocalContext.current.resources
-    val label = if (collapse) strings.getString(R.string.home_exit_full) else strings.getString(R.string.home_enter_full)
-    val glyph: @Composable () -> Unit = {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = if (collapse) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
-                contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)
-            )
-        }
-    }
-    Box(
-        Modifier.size(48.dp).semantics { contentDescription = label }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
-                role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-    val buttonSize = SleepDownDesignTokens.SecondaryPage.BackButtonSize
-    val buttonModifier = Modifier.size(buttonSize)
-        GlassSurface(
-            nativeMaterial = true,
-            nativeDark = true,
-            backdrop = backdrop,
-            config = config,
-            modifier = buttonModifier.clip(CircleShape),
-            shape = Capsule(),
-            tokens = GlassTokens.dialog().copy(blur = 6.dp, lensHeight = 12.dp, lensAmount = 18.dp,
-                chromaticAberration = false, surfaceAlpha = 0.10f, shadowAlpha = 0f),
-            baseSurfaceColorOverride = Color.White
-        ) { glyph() }
-    }
-}
-
-/** Keep one editable node when the top assistant expands into a full conversation. */
+/** Shared conversation composer used by Today View and Campus Life AI Assistant. */
 @Composable
 internal fun ConversationComposer(
     value: String,
@@ -243,10 +200,6 @@ internal fun ConversationComposer(
     onSend: () -> Unit,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    submittedContent: (@Composable () -> Unit)? = null,
-    sharedHighlight: InteractiveHighlight? = null,
-    surfaceVisibility: () -> Float = { 1f },
     trailingTools: (@Composable () -> Unit)? = null,
     tools: @Composable () -> Unit,
 ) {
@@ -257,8 +210,7 @@ internal fun ConversationComposer(
     }
     ComposerSurface(
         modifier = modifier, backdrop = backdrop, foreground = foreground, config = config,
-        focused = focused && submittedContent == null, compact = compact,
-        surfaceVisibility = surfaceVisibility, sharedHighlight = sharedHighlight,
+        focused = focused,
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -266,18 +218,14 @@ internal fun ConversationComposer(
                 .padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = if (compact) 0.dp else 4.dp),
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
-                    if (submittedContent != null) {
-                        submittedContent()
-                    } else {
-                        ComposerField(value, onValueChange, placeholder, composerFocus, foreground, accent,
-                            onFocusChange = { focused = it }, onSend = onSend)
-                    }
+                    ComposerField(value, onValueChange, placeholder, composerFocus, foreground, accent,
+                        onFocusChange = { focused = it }, onSend = onSend)
                 }
-                AnimatedVisibility(visible = submittedContent == null && value.isNotEmpty()) {
+                AnimatedVisibility(visible = value.isNotEmpty()) {
                     Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) {
                         onValueChange("")
                         composerFocus.request()
@@ -286,22 +234,19 @@ internal fun ConversationComposer(
                             tint = foreground.copy(alpha = 0.48f), modifier = Modifier.size(19.dp))
                     }
                 }
-                if (compact) sendButton()
             }
-            if (!compact) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).padding(start = 4.dp, end = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        tools()
-                    }
-                    if (trailingTools != null) {
-                        Box(Modifier.padding(end = 2.dp), contentAlignment = Alignment.Center) {
-                            trailingTools()
-                        }
-                    }
-                    sendButton()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).padding(start = 4.dp, end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    tools()
                 }
+                if (trailingTools != null) {
+                    Box(Modifier.padding(end = 2.dp), contentAlignment = Alignment.Center) {
+                        trailingTools()
+                    }
+                }
+                sendButton()
             }
         }
     }
@@ -359,30 +304,26 @@ private fun ComposerSurface(
     foreground: Color,
     config: ScheduleConfigEntity,
     focused: Boolean,
-    compact: Boolean,
-    surfaceVisibility: () -> Float,
-    sharedHighlight: InteractiveHighlight?,
     content: @Composable () -> Unit,
 ) {
     val dark = foreground.luminance() > 0.5f
-    val shape = RoundedRectangle(if (compact) 28.dp else 24.dp, style = RoundedCornerStyle.Continuous)
+    val shape = RoundedRectangle(24.dp, style = RoundedCornerStyle.Continuous)
     val native = LocalNativeMaterialSurfaceRenderer.current
     if (native?.invoke(NativeMaterialSurfaceRequest(
             modifier = modifier, shape = shape, dark = dark,
-            role = NativeMaterialSurfaceRole.MessageInput, surfaceAlpha = surfaceVisibility,
+            role = NativeMaterialSurfaceRole.MessageInput, surfaceAlpha = { 1f },
             backdrop = backdrop,
         ), content) == true) return
 
     val scope = rememberCoroutineScope()
-    val highlight = sharedHighlight ?: remember(scope) { InteractiveHighlight(scope) }
+    val highlight = remember(scope) { InteractiveHighlight(scope) }
     Box(modifier) {
-        val surface = Modifier.graphicsLayer { alpha = surfaceVisibility() }
         if (backdrop != null) {
-            LiquidInputSurface(backdrop, highlight, dark, modifier = surface, shape = shape, focused = focused)
+            LiquidInputSurface(backdrop, highlight, dark, shape = shape, focused = focused)
         } else {
             GlassSurface(
                 backdrop = null, config = config, shape = shape,
-                modifier = Modifier.matchParentSize().then(surface),
+                modifier = Modifier.matchParentSize(),
                 tokens = GlassTokens.dialog().copy(surfaceAlpha = 0.88f, shadowAlpha = 0.06f),
                 baseSurfaceColorOverride = if (dark) Color(0xFF28282A) else Color.White
             ) {}

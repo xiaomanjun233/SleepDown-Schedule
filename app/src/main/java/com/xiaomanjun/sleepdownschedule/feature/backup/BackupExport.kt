@@ -368,7 +368,11 @@ object BackupExportMapper {
                     independentPeriodSchemeId = course.independentPeriodSchemeId?.let(schemeIds::getValue),
                     credit = course.credit, timingReviewReason = course.timingReviewReason,
                     legacyTimingSourceJson = course.legacyTimingSourceJson,
-                    sourcePaletteIndex = course.sourcePaletteIndex
+                    sourcePaletteIndex = course.sourcePaletteIndex,
+                    itemType = course.itemType.name,
+                    externalKey = course.externalKey,
+                    reminderEnabled = course.reminderEnabled,
+                    reminderLeadMinutes = course.reminderLeadMinutes
                 )
             }
             val backupSessions = snapshot.agentDailySessions

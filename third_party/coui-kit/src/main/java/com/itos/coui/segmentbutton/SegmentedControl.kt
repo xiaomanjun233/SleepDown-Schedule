@@ -164,7 +164,7 @@ fun SegmentedControl(
     val press = rememberCouiPressMotion()
     val indicatorPress = rememberCouiPressMotion()
     val labelPresses = labels.indices.map { key(it) { rememberCouiPressMotion() } }
-    val contourEnabled = floating && LocalCouiContourGlowEnabled.current
+    val contourEnabled = (floating || surfaceModifier != null) && LocalCouiContourGlowEnabled.current
     val contour = remember(contourEnabled) { if (contourEnabled) CouiContour(style = CouiContourStyle.Button) else null }
     val edgePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val indicatorShape = remember { CouiShape(999.dp, 2f) }
@@ -261,7 +261,8 @@ fun SegmentedControl(
                             if (containerSurfaceEnabled && surfaceModifier == null) drawRect(containerColor)
                             if (indicatorModifier == null) drawSegmentIndicator(
                                 motion.rect(geometry, indicatorPressScale(indicatorPress.scale.value)), geometry.height,
-                                indicatorShape, indicatorDrawing, null, edgePaint, dark, indicatorColor)
+                                indicatorShape, indicatorDrawing, if (surfaceModifier != null) contour else null,
+                                edgePaint, dark, indicatorColor)
                             light?.invoke(this)
                         }
                         drawContent()

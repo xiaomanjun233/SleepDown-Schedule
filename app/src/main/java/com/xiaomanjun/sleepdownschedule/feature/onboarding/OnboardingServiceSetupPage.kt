@@ -430,7 +430,7 @@ internal fun OnboardingServiceSetupPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             WheelPicker(
-                modifier = Modifier.width(120.dp),
+                modifier = Modifier.fillMaxWidth(),
                 value = pickerLeadMinutes,
                 onValueChange = { pickerLeadMinutes = it },
                 valueRange = 0..180,

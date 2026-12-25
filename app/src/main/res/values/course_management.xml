@@ -28,11 +28,8 @@
     <string name="course_management_color">课程颜色</string>
     <string name="course_management_auto">自动</string>
     <string name="course_management_custom_color">自定义颜色</string>
-    <string name="course_management_weekday">上课星期</string>
     <string name="course_management_choose_weekday">选择上课星期</string>
-    <string name="course_management_periods">上课节次</string>
     <string name="course_management_choose_periods">选择节次</string>
-    <string name="course_management_weeks">上课周次</string>
     <string name="course_management_unfilled">未填写</string>
     <string name="course_management_choose_weeks">选择上课周次</string>
 </resources>

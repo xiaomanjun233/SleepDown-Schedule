@@ -26,9 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
-import com.kyant.backdrop.BackdropEffectScope
-import com.kyant.backdrop.effects.runtimeShaderEffect
-import com.kyant.backdrop.isRuntimeShaderSupported
+import com.sleepdown.backdrop.BackdropEffectScope
+import com.sleepdown.backdrop.effects.runtimeShaderEffect
+import com.sleepdown.backdrop.isRuntimeShaderSupported
 
 /* Adapted from AndroidLiquidGlass 2.0.0 RoundedRectRefractionShaderString. */
 private const val InsetRoundedRectSdf = """

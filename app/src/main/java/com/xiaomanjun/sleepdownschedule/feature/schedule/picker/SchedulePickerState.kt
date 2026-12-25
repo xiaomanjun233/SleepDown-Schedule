@@ -32,6 +32,7 @@ class SchedulePickerState {
     val currentSnapshot: Bitmap? get() = selectedScheduleId?.let(snapshots::get)
     var transitionFromSnapshot by mutableStateOf<Bitmap?>(null)
     val snapshots = mutableStateMapOf<Int, Bitmap>()
+    val staleSnapshots = mutableStateListOf<Int>()
     val unavailablePreviews = mutableStateListOf<Int>()
     val orderIds = mutableStateListOf<Int>()
     val enterProgress = Animatable(0f)
@@ -67,22 +68,29 @@ class SchedulePickerState {
     }
 
     /** Replace a preview without invalidating a bitmap that Compose may still be drawing. */
-    fun putSnapshot(scheduleId: Int, bitmap: Bitmap) {
+    fun putSnapshot(scheduleId: Int, bitmap: Bitmap, stale: Boolean = false) {
         // `Bitmap.asImageBitmap()` wraps the same native allocation. The old card can remain
         // in the render tree for one or more frames after this map entry changes, so recycling
         // here causes an immediate native crash on the next draw. The bounded map drops the
         // reference and lets the platform reclaim the old allocation after Compose releases it.
         snapshots[scheduleId] = bitmap
+        if (stale) {
+            if (scheduleId !in staleSnapshots) staleSnapshots.add(scheduleId)
+        } else {
+            staleSnapshots.remove(scheduleId)
+        }
     }
 
     /** Remove a preview while allowing the current Compose frame to finish using it. */
     fun removeSnapshot(scheduleId: Int) {
         snapshots.remove(scheduleId)
+        staleSnapshots.remove(scheduleId)
     }
 
     /** Clear picker references. Compose owns the draw lifecycle of the wrapped bitmaps. */
     private fun releaseSnapshots() {
         snapshots.clear()
+        staleSnapshots.clear()
         transitionFromSnapshot = null
     }
 

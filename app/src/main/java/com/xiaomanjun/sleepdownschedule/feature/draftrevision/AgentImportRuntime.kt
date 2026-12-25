@@ -44,7 +44,7 @@ internal object AgentImportRuntime {
         val facts = buildDayAgentFacts(draft.courses, draft.periods, draft.config, LocalDate.now(), null)
         val parsed = parseAgentActions(answer, facts)
         require(parsed.validationErrors.isEmpty()) { parsed.validationErrors.joinToString("；") { it.message } }
-        require(parsed.actions.all { it.type in courseActions }) { "导入草稿只能修改课程；应用设置请在今日助手中修改" }
+        require(parsed.actions.all { it.type in courseActions }) { "导入草稿只能修改课程；应用设置请在 AI 助理中修改" }
         if (parsed.actions.isEmpty()) return draft
         if (onlyCurrentWeek) require(parsed.actions.all { action ->
             (action.original == null || action.sourceWeekSet().all { it == facts.currentWeek }) &&

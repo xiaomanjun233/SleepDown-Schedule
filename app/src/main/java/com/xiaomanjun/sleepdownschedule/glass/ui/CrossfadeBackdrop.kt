@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import kotlin.math.roundToInt
 
 /** Blend source pixels before the consumer applies its one blur/lens chain. */

@@ -75,8 +75,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
@@ -277,8 +277,8 @@ fun SchedulePickerOverlay(
     val latestPreparePreviews by rememberUpdatedState(preparePreviews)
     val latestPreloadDiskPreviews by rememberUpdatedState(preloadDiskPreviews)
     val preloadEnabled = pickerState.entering || pickerState.phase is CustomizeUiState.Picker
-    LaunchedEffect(pagerState, preloadEnabled, profileIds) {
-        if (profileIds.isEmpty() || !preloadEnabled) return@LaunchedEffect
+    LaunchedEffect(pagerState, preloadEnabled, profileIds, allState.loaded) {
+        if (profileIds.isEmpty() || !preloadEnabled || !allState.loaded) return@LaunchedEffect
         snapshotFlow {
             val center = pagerState.currentPage.coerceIn(0, (profileIds.lastIndex).coerceAtLeast(0))
             prioritizedPreviewIds(
@@ -563,11 +563,10 @@ fun SchedulePickerOverlay(
                                         .background(Color.Black.copy(alpha = 0.38f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        modifier = Modifier.size(26.dp),
                                         color = Color.White,
-                                        size = 28.dp,
                                         strokeWidth = 2.5.dp,
-                                        orbitingDotSize = 2.5.dp
                                     )
                                 }
                             }

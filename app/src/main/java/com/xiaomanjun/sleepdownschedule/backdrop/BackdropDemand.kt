@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.backdrop
 
 import androidx.compose.runtime.*
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import java.util.WeakHashMap
 
 /** The same page record key invalidates moving samples in both visual modes. */

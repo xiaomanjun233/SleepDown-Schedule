@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
@@ -105,18 +106,18 @@ internal val CouiMenuItemHeight = 40.dp
 internal val CouiMenuMinWidth = 160.dp
 internal val CouiMenuMinWidthWithSubMenu = 196.dp
 internal val CouiMenuMaxWidth = 256.dp
-private val CouiMenuItemStateHorizontalInset = 8.dp
-private val CouiMenuItemStateVerticalInset = 1.5.dp
-private val CouiMenuItemContentHorizontalPadding = 12.dp
-private val CouiMenuItemContentVerticalPadding = 8.dp
-private val CouiMenuItemIconSize = 20.dp
-private val CouiMenuItemIconSpacing = 12.dp
+internal val CouiMenuItemStateHorizontalInset = 8.dp
+internal val CouiMenuItemStateVerticalInset = 1.5.dp
+internal val CouiMenuItemContentHorizontalPadding = 12.dp
+internal val CouiMenuItemContentVerticalPadding = 8.dp
+internal val CouiMenuItemIconSize = 20.dp
+internal val CouiMenuItemIconSpacing = 12.dp
 internal val CouiMenuContentVerticalPadding = 8.dp
 private val CouiMenuHeaderTopPadding = 4.dp
 private val CouiMenuDividerThickness = 1.dp
 private val CouiMenuDividerGap = 5.dp
 private val CouiMenuDividerHeight = (CouiMenuDividerGap - CouiMenuItemStateVerticalInset) * 2f + CouiMenuDividerThickness
-private const val CouiMenuSelectedContainerAlpha = 0.12f
+internal const val CouiMenuSelectedContainerAlpha = 0.12f
 private val LocalShowSelectionCheckmark = staticCompositionLocalOf { false }
 
 /**
@@ -642,12 +643,13 @@ internal fun CouiMenuPopup(
  * @param onFadeOutFinished 淡出完成后清理保留的绘制位置。
  */
 @Composable
-private fun CouiMenuPressedIndicator(
+internal fun CouiMenuPressedIndicator(
     itemTop: Dp?,
     visible: Boolean,
     progress: CouiStateProgress,
     pressHandoff: Boolean,
-    onFadeOutFinished: () -> Unit
+    onFadeOutFinished: () -> Unit,
+    itemHeight: Dp = CouiMenuItemHeight,
 ) {
     if (itemTop == null) {
         return
@@ -668,13 +670,18 @@ private fun CouiMenuPressedIndicator(
         animationSpec = spring(dampingRatio = 1f, stiffness = 1754.5962f),
         label = "couiMenuPressedIndicatorOffsetY",
     )
+    val animatedHeight by animateDpAsState(
+        targetValue = itemHeight,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 1754.5962f),
+        label = "couiMenuPressedIndicatorHeight",
+    )
 
     Box(
         modifier = Modifier
             .offset { IntOffset(0, offsetY.roundToPx()) }
-            .padding(horizontal = CouiMenuItemStateHorizontalInset)
+            .padding(horizontal = CouiMenuItemStateHorizontalInset, vertical = CouiMenuItemStateVerticalInset)
             .fillMaxWidth()
-            .height(CouiMenuItemHeight)
+            .height((animatedHeight - CouiMenuItemStateVerticalInset * 2).coerceAtLeast(1.dp))
             .clip(LocalCouiMenuStyle.current.itemShape)
             .drawBehind {
                 drawRect(Color(evaluator.evaluate(progress.value.coerceIn(0f, 1f), 0, maskColor) as Int))
@@ -802,37 +809,54 @@ private fun <T> CouiMenuRow(
             )
             Spacer(modifier = Modifier.width(CouiMenuItemIconSpacing))
         }
-        Text(
-            text = item.text,
-            modifier = Modifier.weight(1f),
-            style = LocalCouiMenuStyle.current.itemTextStyle,
-            color = textColor
+        CouiMenuLabel(
+            style = LocalCouiMenuStyle.current, text = item.text, textColor = textColor,
+            onSurface = onSurfaceColor, enabled = item.enabled, submenu = item.children.isNotEmpty(),
+            expanded = subMenuExpanded, checkmark = showSelectionCheckmark && item.selected,
         )
-        if (item.children.isNotEmpty()) {
-            Spacer(Modifier.width(CouiMenuItemIconSpacing))
+    }
+}
+
+@Composable
+internal fun RowScope.CouiMenuLabel(
+    style: CouiMenuStyle, text: String, textColor: Color, onSurface: Color,
+    enabled: Boolean, submenu: Boolean, expanded: Boolean, checkmark: Boolean,
+    summary: String? = null, indicatorRotation: (() -> Float)? = null,
+    checkmarkTint: Color = onSurface,
+) {
+    if (summary.isNullOrBlank()) {
+        Text(text = text, modifier = Modifier.weight(1f), style = style.itemTextStyle, color = textColor)
+    } else {
+        Column(Modifier.weight(1f)) {
+            Text(text = text, style = style.itemTextStyle, color = textColor)
+            Text(text = summary, style = style.headerTextStyle,
+                color = if (enabled) style.colors.onSurfaceVariant else textColor)
+        }
+    }
+    if (submenu) {
+        Spacer(Modifier.width(CouiMenuItemIconSpacing))
+        Icon(
+            painter = painterResource(com.itos.coui.R.drawable.coui_pop_up_next),
+            contentDescription = null,
+            modifier = Modifier.size(width = 14.dp, height = 24.dp)
+                .then(if (indicatorRotation == null) Modifier else Modifier.graphicsLayer { rotationZ = indicatorRotation() }),
+            tint = onSurface.copy(alpha = when {
+                !enabled -> CouiMenuDefaults.disabledContentAlpha
+                expanded -> 1f
+                else -> 0.30f
+            }),
+        )
+    } else if (checkmark) {
+        Spacer(Modifier.width(8.dp))
+        if (enabled) {
             Icon(
-                painter = painterResource(com.itos.coui.R.drawable.coui_pop_up_next),
+                painter = painterResource(com.itos.coui.R.drawable.coui_menu_selection_checkmark),
                 contentDescription = null,
-                modifier = Modifier.size(width = 14.dp, height = 24.dp),
-                tint = onSurfaceColor.copy(alpha = when {
-                    !item.enabled -> 0.38f
-                    subMenuExpanded -> 1f
-                    else -> 0.30f
-                }),
+                modifier = Modifier.size(22.dp),
+                tint = checkmarkTint,
             )
-        } else if (showSelectionCheckmark && item.selected) {
-            Spacer(Modifier.width(8.dp))
-            // 原厂选择器只在启用时绘制勾，禁用的选中项仍保留行尾空间。
-            if (item.enabled) {
-                Icon(
-                    painter = painterResource(com.itos.coui.R.drawable.coui_menu_selection_checkmark),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = onSurfaceColor,
-                )
-            } else {
-                Spacer(Modifier.size(24.dp))
-            }
+        } else {
+            Spacer(Modifier.size(22.dp))
         }
     }
 }
@@ -875,12 +899,13 @@ fun <T> Menu(
     onSpotlightDiagnostic: ((SpotlightDiagnostic) -> Unit)? = null,
     onDismissFinished: () -> Unit = {},
     onMenuPositioned: (Rect) -> Unit = {},
+    blurOverride: Boolean? = null,
 ) = Menu(
     modifier = modifier, expanded = expanded, onDismissRequest = onDismissRequest,
     items = items, onItemClick = onItemClick, showSelectionCheckmark = false, style = style,
     offset = offset, properties = properties, anchor = anchor, headerText = headerText,
     headerTextAlign = headerTextAlign, themeTint = themeTint, onSpotlightDiagnostic = onSpotlightDiagnostic,
-    onDismissFinished = onDismissFinished, onMenuPositioned = onMenuPositioned,
+    onDismissFinished = onDismissFinished, onMenuPositioned = onMenuPositioned, blurOverride = blurOverride,
 )
 
 /** showSelectionCheckmark 开启时，选中项使用行尾勾；带子菜单的父项优先显示展开图标。 */
@@ -902,12 +927,14 @@ fun <T> Menu(
     onSpotlightDiagnostic: ((SpotlightDiagnostic) -> Unit)? = null,
     onDismissFinished: () -> Unit = {},
     onMenuPositioned: (Rect) -> Unit = {},
+    blurOverride: Boolean? = null,
 ) {
     val resolvedStyle = if (themeTint == style.themeTint) style else style.copy(themeTint = themeTint)
     CompositionLocalProvider(
         LocalCouiMenuStyle provides resolvedStyle,
         LocalShowSelectionCheckmark provides showSelectionCheckmark,
         LocalCouiMenuDiagnostic provides onSpotlightDiagnostic,
+        LocalCouiMenuBlurOverride provides blurOverride,
     ) {
         CouiMenuContent(
             expanded, onDismissRequest, items, onItemClick, modifier,

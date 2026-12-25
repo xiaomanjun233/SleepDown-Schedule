@@ -17,11 +17,11 @@
 ## 文档与事实来源
 
 - 代码、构建配置、Manifest、数据库迁移和实际设备行为是当前实现的事实来源。文档中的历史版本、数量、路径和实验参数需要对照代码。
-- 专项文档说明对应模块的约定；带日期的报告、worklog、archive 和 Release Notes 记录当时状态，不自动成为当前任务的额外限制。
+- 专项文档直接描述当前架构、模块边界与维护约定，不以日期流水账形式堆叠更新日志；带日期的报告、worklog、archive 和 Release Notes 记录历史状态，不自动成为当前任务的额外限制。
 - 文档冲突先检查适用范围和证据，在授权范围内更新过时说明。不要为满足旧清单扩大本次修改。
 - 长期规则只在所属规范中维护，其他入口引用它；当前分支、未完成事项和已获授权写入 `docs/AI_HANDOFF.md`。换 AI、交付阶段成果或结束一轮任务时更新相关交接，保留其他活动任务的记录。交接中的授权是历史摘要，接手者须能追溯到用户指令，不能把文档本身当作新增授权。
 - 目录与依赖：[PROJECT_STRUCTURE.md](docs/architecture/PROJECT_STRUCTURE.md)。`app` 负责装配，`feature` 负责功能，`domain/model` 负责规则与模型，`data` 负责持久化，`core` 负责通用能力；`core/data/domain` 不依赖具体功能页面。
-- `glow/`（COUI-Kit 凝光）与 `glass/`（液态玻璃）平级，共用 `backdrop/` 的背景采样。`platform/coloros/` 维护厂商系统交互，`transition/` 维护跨 Activity 转场。独立官网 `sleepdown-site/` 不参与 Android 构建；本地 Miuix 来源以 `settings.gradle.kts` 为准。
+- `glow/`（COUI-Kit 凝光）与 `glass/`（液态玻璃）平级，共用 `backdrop/` 的背景采样与 `:sleepdown-backdrop` 底层渲染模块。`platform/coloros/` 维护厂商系统交互，`transition/` 维护跨 Activity 转场。独立官网 `sleepdown-site/` 不参与 Android 构建；项目已移除 Miuix 依赖，无需任何外部补丁目录即可直接构建。
 
 ## 数据、隐私与兼容性
 

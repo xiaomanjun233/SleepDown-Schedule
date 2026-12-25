@@ -8,16 +8,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.kyant.backdrop.Backdrop
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository
+import com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences
 import com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences
+import kotlinx.coroutines.launch
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewPreferences
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
 import com.xiaomanjun.sleepdownschedule.model.GeneralSettingsSlice
@@ -49,6 +55,13 @@ fun GeneralSettingsScreen(
     val topPadding = detailContentTopPadding()
     val effects = LocalVisualEffects.current
     val visualPreferences = remember(context) { VisualEffectsPreferences.get(context) }
+    val fallbackFestiveScope = rememberCoroutineScope()
+    val festiveScope = remember(context, fallbackFestiveScope) {
+        (context.applicationContext as? ApplicationScopeOwner)?.applicationScope ?: fallbackFestiveScope
+    }
+    val festiveSettings by remember(context) { FestiveThemePreferences.get(context).settings }
+        .collectAsStateWithLifecycle()
+    val festiveStatus by FestiveThemeRepository.shared.status.collectAsStateWithLifecycle()
     var draft by remember(slice.scheduleId) { mutableStateOf(slice) }
     var hasLocalEdits by remember(slice.scheduleId) { mutableStateOf(false) }
     var dayViewMode by remember(context, slice.scheduleId) {
@@ -182,6 +195,46 @@ fun GeneralSettingsScreen(
                             title = strings.getString(R.string.settings_glow_materials),
                             subtitle = strings.getString(R.string.settings_glow_detail),
                             onClick = onOpenGlowMaterials
+                        )
+                    }
+                    SettingsDivider()
+                    val isChineseLocale = strings.configuration.locales[0]?.language == "zh"
+                    val festiveSubtitle = when {
+                        !festiveSettings.enabled -> strings.getString(R.string.settings_festive_theme_hint)
+                        festiveStatus.syncing -> strings.getString(R.string.settings_festive_theme_syncing)
+                        festiveStatus.activeHolidayNameZh != null -> strings.getString(
+                            R.string.settings_festive_theme_active,
+                            if (isChineseLocale) festiveStatus.activeHolidayNameZh
+                            else festiveStatus.activeHolidayNameEn ?: festiveStatus.activeHolidayNameZh
+                        )
+                        festiveStatus.nextHolidayNameZh != null -> strings.getString(
+                            R.string.settings_festive_theme_next,
+                            if (isChineseLocale) festiveStatus.nextHolidayNameZh
+                            else festiveStatus.nextHolidayNameEn ?: festiveStatus.nextHolidayNameZh
+                        )
+                        else -> strings.getString(R.string.settings_festive_theme_hint)
+                    }
+                    SettingsToggleRow(
+                        title = strings.getString(R.string.settings_festive_theme),
+                        subtitle = festiveSubtitle,
+                        checked = festiveSettings.enabled,
+                        backdrop = backdrop,
+                        onCheckedChange = { enabled ->
+                            festiveScope.launch {
+                                FestiveThemeRepository.shared.setEnabled(context, enabled)
+                            }
+                        }
+                    )
+                    if (festiveSettings.enabled) {
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = strings.getString(R.string.settings_festive_particles),
+                            subtitle = strings.getString(R.string.settings_festive_particles_hint),
+                            checked = festiveSettings.particlesEnabled,
+                            backdrop = backdrop,
+                            onCheckedChange = { enabled ->
+                                FestiveThemeRepository.shared.setParticlesEnabled(context, enabled)
+                            }
                         )
                     }
                     SettingsDivider()

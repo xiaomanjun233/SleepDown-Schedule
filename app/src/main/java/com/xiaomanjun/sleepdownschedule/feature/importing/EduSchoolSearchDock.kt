@@ -23,10 +23,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidSearchBar
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidSearchBar
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -74,13 +74,13 @@ internal fun EduSchoolSearchDock(
     }
 
     Box(Modifier.fillMaxSize().then(controlsModifier)) {
-        // Blur the rows beneath the floating field, as the ColorOS notification shade does.
+        // Match Settings top-bar search blur tightness: search bar + bottom gap + 12dp extension.
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .offset(y = navigationInset - bottomInset)
                 .fillMaxWidth()
-                .height(104.dp + navigationInset)
+                .height(EduSearchDockHeight + EduSearchDockBottomPadding + com.itos.coui.topappbar.CouiTopAppBarDefaults.bottomExtension + navigationInset)
                 .graphicsLayer {
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                     alpha = entranceProgress.value.coerceIn(0f, 1f)
@@ -88,7 +88,7 @@ internal fun EduSchoolSearchDock(
                 .progressiveBackdropBlur(
                     backdrop = backdrop,
                     tintColor = dockTint,
-                    blurRadius = 12.dp,
+                    blurRadius = com.itos.coui.topappbar.CouiTopAppBarDefaults.referenceBlurRadius,
                     tintIntensity = 0.12f,
                     domain = GlassBackdropDomain.ChromeCombined,
                     direction = ProgressiveBlurDirection.BottomToTop,

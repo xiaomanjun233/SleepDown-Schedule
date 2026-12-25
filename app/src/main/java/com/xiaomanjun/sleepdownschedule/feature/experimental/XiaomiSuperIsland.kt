@@ -222,12 +222,20 @@ internal object XiaomiSuperIsland {
             )
         }
         val timerTarget = when (status.phase) {
-            LiveUpdatePhase.BEFORE_CLASS, LiveUpdatePhase.BREAK ->
+            LiveUpdatePhase.BEFORE_CLASS -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_island_target_exam) ?: "开考"
+                LiveUpdateKind.TODO -> resources?.getString(R.string.notification_island_target_todo) ?: "开始"
+                else -> resources?.getString(R.string.notification_island_target_class) ?: "上课"
+            }
+            LiveUpdatePhase.BREAK ->
                 resources?.getString(R.string.notification_island_target_class) ?: "上课"
-            LiveUpdatePhase.IN_CLASS -> if (timerAt != payload.endAtMillis()) {
-                resources?.getString(R.string.notification_island_target_break) ?: "课间"
-            } else {
-                resources?.getString(R.string.notification_island_target_dismiss) ?: "下课"
+            LiveUpdatePhase.IN_CLASS -> when {
+                payload.kind == LiveUpdateKind.EXAM || payload.kind == LiveUpdateKind.TODO ->
+                    resources?.getString(R.string.notification_island_target_end) ?: "结束"
+                timerAt != payload.endAtMillis() ->
+                    resources?.getString(R.string.notification_island_target_break) ?: "课间"
+                else ->
+                    resources?.getString(R.string.notification_island_target_dismiss) ?: "下课"
             }
             else -> ""
         }
@@ -248,9 +256,17 @@ internal object XiaomiSuperIsland {
         val rightTimer = timerAt != null && (inClass || options.right == 2)
         val islandStatus = when (status.phase) {
             LiveUpdatePhase.BEFORE_CLASS -> location
-            LiveUpdatePhase.IN_CLASS -> resources?.getString(R.string.notification_live_in_class) ?: "已上课"
+            LiveUpdatePhase.IN_CLASS -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_live_in_exam) ?: "考试中"
+                LiveUpdateKind.TODO -> resources?.getString(R.string.notification_live_in_todo) ?: "进行中"
+                else -> resources?.getString(R.string.notification_live_in_class) ?: "已上课"
+            }
             LiveUpdatePhase.BREAK -> resources?.getString(R.string.notification_live_break) ?: "课间"
-            LiveUpdatePhase.FINISHED -> resources?.getString(R.string.notification_live_finished) ?: "已下课"
+            LiveUpdatePhase.FINISHED -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_live_exam_finished) ?: "考试已结束"
+                LiveUpdateKind.TODO -> resources?.getString(R.string.notification_live_todo_finished) ?: "待办已结束"
+                else -> resources?.getString(R.string.notification_live_finished) ?: "已下课"
+            }
             LiveUpdatePhase.TOMORROW -> resources?.getString(R.string.notification_live_tomorrow_chip) ?: "明日课程"
         }
         // The left text component cannot run a system timer. Show the next milestone there;
@@ -315,10 +331,22 @@ internal object XiaomiSuperIsland {
         val hintStatusText = when {
             resources == null -> status.statusText
             status.phase == LiveUpdatePhase.TOMORROW -> resources.getString(R.string.notification_live_tomorrow_status)
-            beforeClass -> if (status.minutesToTransition <= 0) {
-                resources.getString(R.string.notification_live_ready_for_class)
-            } else {
-                resources.getString(R.string.notification_live_minutes_until_class, status.minutesToTransition)
+            beforeClass -> when (payload.kind) {
+                LiveUpdateKind.EXAM -> if (status.minutesToTransition <= 0) {
+                    resources.getString(R.string.notification_live_ready_for_exam)
+                } else {
+                    resources.getString(R.string.notification_live_minutes_until_exam, status.minutesToTransition)
+                }
+                LiveUpdateKind.TODO -> if (status.minutesToTransition <= 0) {
+                    resources.getString(R.string.notification_live_ready_for_todo)
+                } else {
+                    resources.getString(R.string.notification_live_minutes_until_todo, status.minutesToTransition)
+                }
+                else -> if (status.minutesToTransition <= 0) {
+                    resources.getString(R.string.notification_live_ready_for_class)
+                } else {
+                    resources.getString(R.string.notification_live_minutes_until_class, status.minutesToTransition)
+                }
             }
             else -> status.statusText
         }
@@ -326,7 +354,11 @@ internal object XiaomiSuperIsland {
             .put("type", 2)
             .put("content", when {
                 timerAt != null -> if (beforeClass) {
-                    resources?.getString(R.string.notification_island_hint_soon) ?: "即将上课"
+                    when (payload.kind) {
+                        LiveUpdateKind.EXAM -> resources?.getString(R.string.notification_island_hint_exam_soon) ?: "即将开考"
+                        LiveUpdateKind.TODO -> resources?.getString(R.string.notification_island_hint_todo_soon) ?: "即将开始"
+                        else -> resources?.getString(R.string.notification_island_hint_soon) ?: "即将上课"
+                    }
                 } else {
                     resources?.getString(R.string.notification_island_hint_until, timerTarget) ?: "距离$timerTarget"
                 }

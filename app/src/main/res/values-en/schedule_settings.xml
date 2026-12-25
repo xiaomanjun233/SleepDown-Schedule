@@ -56,6 +56,12 @@
     <string name="notif_section_pre_class">Pre-class reminders</string>
     <string name="notif_course_reminder">Class reminders</string>
     <string name="notif_lead_time">Remind before class</string>
+    <string name="notif_section_exam_todo">Exam &amp; todo reminders</string>
+    <string name="notif_exam_reminder">Exam reminders</string>
+    <string name="notif_exam_reminder_summary">Send exam alerts and venue info before each scheduled exam</string>
+    <string name="notif_exam_lead_time">Remind before exam</string>
+    <string name="notif_todo_reminder_title">Todo reminders</string>
+    <string name="notif_todo_reminder_hint">Toggle reminders and choose an independent lead time inside each todo’s edit dialog.</string>
     <string name="notif_section_course_island">Super Island</string>
     <string name="notif_section_course_live">Live Updates</string>
     <string name="notif_island_actions">Reminder actions</string>

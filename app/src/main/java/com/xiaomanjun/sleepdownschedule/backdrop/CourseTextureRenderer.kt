@@ -27,7 +27,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.itos.coui.backdrop.CouiSamplingCoordinates
-import com.kyant.backdrop.effects.textureLensShaderSource
+import com.sleepdown.backdrop.effects.textureLensShaderSource
 import com.kyant.shapes.RoundedRectangularShape
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperTexturePyramid
 import kotlin.math.sqrt

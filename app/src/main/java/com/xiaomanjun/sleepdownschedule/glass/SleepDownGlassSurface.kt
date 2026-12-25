@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.isSpecified
-import com.kyant.backdrop.isRuntimeShaderSupported
+import com.sleepdown.backdrop.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
@@ -44,21 +44,21 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.itos.coui.backdrop.CouiSamplingCoordinates
 import androidx.compose.ui.unit.IntSize
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.BackdropEffectScope
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.withTransformCompensation
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.drawPlainBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.BackdropEffectScope
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.backdrops.layerBackdrop
+import com.sleepdown.backdrop.backdrops.rememberCombinedBackdrop
+import com.sleepdown.backdrop.backdrops.rememberLayerBackdrop
+import com.sleepdown.backdrop.backdrops.withTransformCompensation
+import com.sleepdown.backdrop.drawBackdrop
+import com.sleepdown.backdrop.drawPlainBackdrop
+import com.sleepdown.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.lens
+import com.sleepdown.backdrop.effects.vibrancy
+import com.sleepdown.backdrop.highlight.Highlight
+import com.sleepdown.backdrop.shadow.InnerShadow
+import com.sleepdown.backdrop.shadow.Shadow
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.ceil
 
@@ -180,7 +180,7 @@ fun rememberGlassSurfaceDescriptor(
     debugLabel: String,
     domain: GlassBackdropDomain,
     materialRole: GlassMaterialRole,
-    requestedRenderer: GlassRendererKind = GlassRendererKind.KyantReference,
+    requestedRenderer: GlassRendererKind = GlassRendererKind.Standard,
     sceneKey: String = debugLabel
 ): GlassSurfaceDescriptor = remember(
     debugLabel,
@@ -272,7 +272,7 @@ fun Modifier.glassBackdropProducer(backdrop: LayerBackdrop, recordKey: (() -> An
 }
 
 /**
- * The single KyantReference consumption path. It preserves the official effect order while
+ * The single Standard consumption path. It preserves the optical effect order while
  * keeping callback identities stable; dynamic values are observed inside the existing node.
  */
 @Composable
@@ -305,7 +305,7 @@ fun Modifier.sleepDownGlassSurface(
     clipGenericOutlineInDraw: Boolean = true,
     placementLayer: Boolean = true,
     backdropSampleScale: Float = 1f,
-    backdropViewport: com.kyant.backdrop.BackdropViewport? = null,
+    backdropViewport: com.sleepdown.backdrop.BackdropViewport? = null,
     usage: MaterialUsage = MaterialUsage.CONTROL,
     fallbackColor: Color? = null,
     fallbackOpacity: Float? = null,
@@ -375,7 +375,7 @@ fun Modifier.sleepDownGlassSurface(
         samplesLayer, allocationPaddingPx, cacheDecorations,
         clipGenericOutlineInDraw, placementLayer, backdropSampleScale, backdropViewport
     ) {
-        com.kyant.backdrop.BackdropRenderOptions(
+        com.sleepdown.backdrop.BackdropRenderOptions(
             enabled = { currentRenderEnabled.value.invoke() },
             sampleBackdrop = samplesLayer,
             bounds = { currentRenderBounds.value.invoke() },
@@ -655,7 +655,7 @@ fun Modifier.sleepDownPlainGlassSurface(
     val currentCoordinatesFrozen = rememberUpdatedState(LocalGlassCoordinatesFrozen.current)
     val currentSampleRecordKey = rememberUpdatedState(LocalBackdropRecordKey.current)
     val renderOptions = remember {
-        com.kyant.backdrop.BackdropRenderOptions(
+        com.sleepdown.backdrop.BackdropRenderOptions(
             coordinatesFrozen = { currentCoordinatesFrozen.value.invoke() },
             sampleRecordKey = { currentSampleRecordKey.value.invoke() }
         )

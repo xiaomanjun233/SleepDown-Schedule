@@ -11,11 +11,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.IntSize
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.BackdropRenderOptions
-import com.kyant.backdrop.BackdropViewport
-import com.kyant.backdrop.backdrops.MaterialBackdrop
-import com.kyant.backdrop.drawBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.BackdropRenderOptions
+import com.sleepdown.backdrop.BackdropViewport
+import com.sleepdown.backdrop.backdrops.MaterialBackdrop
+import com.sleepdown.backdrop.drawBackdrop
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperTexturePyramid

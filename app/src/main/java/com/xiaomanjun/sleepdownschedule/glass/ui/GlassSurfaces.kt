@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -149,7 +149,7 @@ fun GlassSurface(
     }
     val liveOptics = useGlass &&
         !com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy().solidSurfacesOnly &&
-        com.kyant.backdrop.isRuntimeShaderSupported()
+        com.sleepdown.backdrop.isRuntimeShaderSupported()
     val resolvedMaterial = remember(tokens, usesControlDefaults, lightGlass, surfaceColor, bottomLitTint, liveOptics) {
         val baseMaterial = if (usesControlDefaults) {
             tokens.copy(
@@ -443,6 +443,7 @@ fun BlueStatusGlassPill(
         modifier = modifier, shape = shape, dark = !glassUsesLightStyle(config),
         onDrawTint = nativeTint, blurRadiusScale = 0.6f, backdrop = backdrop
     ), content) == true) return
+    val lightGlass = glassUsesLightStyle(config)
     Box(modifier = modifier) {
         GlassSurface(
             backdrop = backdrop,
@@ -450,8 +451,9 @@ fun BlueStatusGlassPill(
             shape = shape,
             tokens = GlassTokens.pill().copy(
                 blur = 4.dp,
-                // Match the old upper-body tint; contour light below owns the lower edge.
-                surfaceAlpha = 0.30f,
+                // Light mode lifts sampled pixels near white; match the chrome accent tint so
+                // white status text stays crisp on solid light and bright wallpapers alike.
+                surfaceAlpha = if (lightGlass) com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassChromeTintAlpha else 0.30f,
                 highlightAlpha = 0.10f,
                 innerShadowAlpha = 0.10f
             ),
@@ -462,7 +464,7 @@ fun BlueStatusGlassPill(
             Modifier.matchParentSize().statusPillContourLight(
                 accentColor = accentColor,
                 shape = shape,
-                lightGlass = glassUsesLightStyle(config)
+                lightGlass = lightGlass
             )
         )
         content()

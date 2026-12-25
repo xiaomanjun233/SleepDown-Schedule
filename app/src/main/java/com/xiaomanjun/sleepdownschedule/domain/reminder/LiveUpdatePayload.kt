@@ -8,7 +8,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 
-internal enum class LiveUpdateKind { COURSE, TOMORROW }
+internal enum class LiveUpdateKind { COURSE, EXAM, TODO, TOMORROW }
 
 internal data class LiveUpdateSegment(
     val startAtMillis: Long,
@@ -40,7 +40,9 @@ internal data class LiveUpdatePayload(
     val breakStatusEnabled: Boolean = true,
     val expiresAtMillis: Long = 0L,
     val tomorrowCourseCount: Int = 0,
-    val tomorrowFirstCourseName: String? = null
+    val tomorrowFirstCourseName: String? = null,
+    /** Explicit lead time in minutes; negative values fall back to schedule default. */
+    val leadMinutes: Int = -1
 ) {
     companion object {
         const val PREFS = "live_update_service_state"
@@ -131,10 +133,34 @@ internal data class LiveUpdatePayload(
         val timeline = mergedTimeline()
         val first = timeline.firstOrNull()
         val last = timeline.lastOrNull()
+        val readyLabel = when (kind) {
+            LiveUpdateKind.EXAM -> "准备考试"
+            LiveUpdateKind.TODO -> "即将开始"
+            else -> "准备上课"
+        }
+        val activeLabel = when (kind) {
+            LiveUpdateKind.EXAM -> "考试中"
+            LiveUpdateKind.TODO -> "进行中"
+            else -> "上课中"
+        }
+        val endVerb = when (kind) {
+            LiveUpdateKind.EXAM, LiveUpdateKind.TODO -> "结束"
+            else -> "下课"
+        }
+        val finishedLabel = when (kind) {
+            LiveUpdateKind.EXAM -> "考试已结束"
+            LiveUpdateKind.TODO -> "待办已结束"
+            else -> "已下课"
+        }
+        val finishedDetail = when (kind) {
+            LiveUpdateKind.EXAM -> "本次考试已经结束"
+            LiveUpdateKind.TODO -> "本次待办已经结束"
+            else -> "本次课程已经结束"
+        }
         if (first == null || last == null) {
             return LiveUpdateStatus(
                 phase = LiveUpdatePhase.BEFORE_CLASS,
-                statusText = "准备上课",
+                statusText = readyLabel,
                 detailText = timeText,
                 minutesToTransition = 0,
                 nextTransitionAtMillis = null
@@ -142,9 +168,14 @@ internal data class LiveUpdatePayload(
         }
         if (nowMillis < first.startAtMillis) {
             val minutes = minutesUntil(nowMillis, first.startAtMillis)
+            val countdownLabel = when (kind) {
+                LiveUpdateKind.EXAM -> "还有${minutes}分钟开考"
+                LiveUpdateKind.TODO -> "还有${minutes}分钟开始"
+                else -> "还有${minutes}分钟上课"
+            }
             return LiveUpdateStatus(
                 phase = LiveUpdatePhase.BEFORE_CLASS,
-                statusText = if (minutes <= 0) "准备上课" else "还有${minutes}分钟上课",
+                statusText = if (minutes <= 0) readyLabel else countdownLabel,
                 detailText = timeText,
                 minutesToTransition = minutes,
                 nextTransitionAtMillis = first.startAtMillis
@@ -162,11 +193,11 @@ internal data class LiveUpdatePayload(
                 val target = if (breakStatusEnabled && nextSegment != null) {
                     "${formatTime(segment.endAtMillis)}课间"
                 } else {
-                    "${formatTime(last.endAtMillis)}下课"
+                    "${formatTime(last.endAtMillis)}$endVerb"
                 }
                 return LiveUpdateStatus(
                     phase = LiveUpdatePhase.IN_CLASS,
-                    statusText = "上课中",
+                    statusText = activeLabel,
                     detailText = "$target · 还有${minutes}分钟",
                     minutesToTransition = minutes,
                     nextTransitionAtMillis = transition,
@@ -183,8 +214,8 @@ internal data class LiveUpdatePayload(
                     val minutes = minutesUntil(nowMillis, last.endAtMillis)
                     return LiveUpdateStatus(
                         phase = LiveUpdatePhase.IN_CLASS,
-                        statusText = "上课中",
-                        detailText = "${formatTime(last.endAtMillis)}下课 · 还有${minutes}分钟",
+                        statusText = activeLabel,
+                        detailText = "${formatTime(last.endAtMillis)}$endVerb · 还有${minutes}分钟",
                         minutesToTransition = minutes,
                         nextTransitionAtMillis = last.endAtMillis,
                         progressPercent = elapsedPercent(nowMillis, first.startAtMillis, last.endAtMillis)
@@ -203,8 +234,8 @@ internal data class LiveUpdatePayload(
         }
         return LiveUpdateStatus(
             phase = LiveUpdatePhase.FINISHED,
-            statusText = "已下课",
-            detailText = "本次课程已经结束",
+            statusText = finishedLabel,
+            detailText = finishedDetail,
             minutesToTransition = 0,
             nextTransitionAtMillis = null
         )

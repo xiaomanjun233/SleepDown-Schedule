@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.ceil
+import kotlin.math.floor
 
 /** 配置当前背景的离屏效果, size 不包含 padding, 单位为设备像素。 */
 class CouiBackdropEffectScope internal constructor(internal val recordingDensity: Density) : Density by recordingDensity {
@@ -36,6 +38,25 @@ class CouiBackdropEffectScope internal constructor(internal val recordingDensity
     var renderEffect: RenderEffect? = null
     /** Resolution of the sampled texture; effect radii use the same texture's pixels. */
     var sampleScale: Float = 1f
+    internal var target: LayoutCoordinates? = null
+    internal var sampleTop = 0
+    internal var sampleHeight = 0
+
+    /**
+     * For pointwise effects on an already filtered source. Keep the shape's full [size] and
+     * return the Y origin to the shader. Align to strips to reuse the layer between scroll steps.
+     */
+    fun limitToVisibleHeight(): Int {
+        val node = target ?: return 0
+        val viewport = node.localBoundingBoxOf(node.findRootCoordinates(), clipBounds = false)
+        if (!viewport.top.isFinite() || !viewport.bottom.isFinite()) return 0
+        val strip = 128
+        val top = (floor(viewport.top / strip).toInt() * strip).coerceIn(0, sampleHeight)
+        val bottom = (ceil(viewport.bottom / strip).toInt() * strip).coerceIn(top, sampleHeight)
+        sampleTop = top
+        sampleHeight = bottom - top
+        return top
+    }
 
     fun blur(radius: Float, edgeTreatment: TileMode = TileMode.Clamp) {
         if (radius <= 0f) return
@@ -119,24 +140,35 @@ internal open class DrawCouiBackdropNode(
             scope.padding = 0f
             scope.renderEffect = null
             scope.sampleScale = 1f
+            scope.target = target
+            scope.sampleTop = 0
+            scope.sampleHeight = ceil(size.height).toInt()
             configureEffects(scope)
+            scope.target = null
+            val top = scope.sampleTop
+            if (scope.sampleHeight == 0) {
+                surface(this)
+                drawContent()
+                return
+            }
             val padding = ceil(scope.padding).toInt()
             val scale = scope.sampleScale.coerceIn(0.125f, 1f)
             val targetLayer = checkNotNull(layer)
             targetLayer.renderEffect = scope.renderEffect
-            targetLayer.topLeft = if (scale == 1f) IntOffset(-padding, -padding) else IntOffset.Zero
+            targetLayer.topLeft = if (scale == 1f) IntOffset(-padding, top - padding) else IntOffset.Zero
             targetLayer.record(scope.recordingDensity, layoutDirection,
                 IntSize(ceil(size.width * scale).toInt() + 2 * padding,
-                    ceil(size.height * scale).toInt() + 2 * padding)) {
+                    ceil(scope.sampleHeight * scale).toInt() + 2 * padding)) {
                 translate(padding.toFloat(), padding.toFloat()) {
                     scale(scale, scale, pivot = Offset.Zero) {
-                        drawSource(this) { backdrop.draw(this, target) }
+                        if (top == 0) drawSource(this) { backdrop.draw(this, target) }
+                        else translate(0f, -top.toFloat()) { drawSource(this) { backdrop.draw(this, target) } }
                     }
                 }
             }
             if (scale == 1f) drawLayer(targetLayer)
             else scale(1f / scale, 1f / scale, pivot = Offset.Zero) {
-                translate(-padding.toFloat(), -padding.toFloat()) { drawLayer(targetLayer) }
+                translate(-padding.toFloat(), top * scale - padding) { drawLayer(targetLayer) }
             }
         }
         surface(this)

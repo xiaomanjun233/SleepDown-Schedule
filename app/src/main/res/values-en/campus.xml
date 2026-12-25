@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="campus_title">Campus Life</string>
+    <string name="campus_pull_hint">Pull down for Campus Control Center</string>
+    <string name="campus_pull_hint_label">Pull down for Campus Life</string>
+    <string name="campus_back">Back</string>
+
+    <string name="campus_service_school">School Account</string>
+    <string name="campus_service_school_empty">Choose a school pack online</string>
+    <string name="campus_service_school_unconfigured">Installed, tap to configure</string>
+    <string name="campus_service_school_configured">Configured and ready to sync</string>
+
+    <string name="campus_service_exams">Exams</string>
+    <string name="campus_service_exams_empty">No cached exams</string>
+
+    <string name="campus_service_grades">Grades</string>
+    <string name="campus_service_grades_empty">No cached grades</string>
+    <string name="campus_service_grades_summary">%1$d cached grades</string>
+
+    <string name="campus_service_update">Timetable Sync</string>
+    <string name="campus_service_update_never">Never synced</string>
+    <string name="campus_service_update_last">Last: %1$s</string>
+
+    <string name="campus_service_credits">Credits</string>
+    <string name="campus_service_credits_empty">No credit data</string>
+
+    <string name="campus_shell_refresh_catalogue">Refresh Online Catalogue</string>
+    <string name="campus_shell_refreshing">Fetching…</string>
+    <string name="campus_shell_refresh_ok">Loaded %1$d campus packs</string>
+    <string name="campus_shell_refresh_fail">Fetch failed: %1$s</string>
+    <string name="campus_shell_no_pack">No campus pack installed</string>
+
+    <string name="campus_tab_all">All</string>
+    <string name="campus_search_pack_hint">Search school, ID, or maintainer</string>
+    <string name="campus_search_grade_hint">Search course title</string>
+    <string name="campus_action_cancel">Cancel</string>
+    <string name="campus_action_save">Save Account</string>
+    <string name="campus_action_test_login">Test Login</string>
+    <string name="campus_action_testing">Verifying…</string>
+    <string name="campus_action_sync">Sync</string>
+    <string name="campus_action_syncing">Syncing…</string>
+    <string name="campus_action_go_school">Configure School Account</string>
+    <string name="campus_action_open_import_preview">Review &amp; Import</string>
+
+    <string name="campus_school_secret_saved_hint">Saved, leave blank to keep</string>
+    <string name="campus_school_captcha_hint">This pack uses automatic captcha models (on-device inference arrives next phase). Paste a Cookie directly if supported.</string>
+    <string name="campus_school_save_ok">Credentials saved securely</string>
+    <string name="campus_school_login_ok">Login verified successfully</string>
+    <string name="campus_school_sign_out_ok">Signed out</string>
+
+    <string name="campus_exams_upcoming">Upcoming</string>
+    <string name="campus_exams_past">Past</string>
+    <string name="campus_exams_term">%1$s–%2$s · Term %3$s</string>
+    <string name="campus_exams_term_first">1</string>
+    <string name="campus_exams_term_second">2</string>
+    <string name="campus_exams_month">M%1$d</string>
+    <string name="campus_exams_today">Today</string>
+    <string name="campus_exams_days_left">In %1$d days</string>
+    <string name="campus_exams_seat">Seat %1$s</string>
+    <string name="campus_exams_empty_hint">No exams cached yet. Configure your account and tap Sync.</string>
+    <string name="campus_exams_sync_ok">Synced %1$d exams</string>
+
+    <string name="campus_grades_avg_score">Average</string>
+    <string name="campus_grades_gpa">GPA</string>
+    <string name="campus_grades_term_other">Other Term</string>
+    <string name="campus_grades_sort_default">Default</string>
+    <string name="campus_grades_sort_score">Score</string>
+    <string name="campus_grades_sort_credit">Credits</string>
+    <string name="campus_grades_empty_hint">No grades cached yet. Configure your account and tap Sync.</string>
+    <string name="campus_grades_sync_ok">Synced %1$d grade records</string>
+
+    <string name="campus_credits_remaining">%1$s remaining</string>
+    <string name="campus_credits_done">Completed</string>
+    <string name="campus_credits_fallback_hint">This pack has no separate credit-requirement table; showing totals computed from grades.</string>
+    <string name="campus_credits_empty_hint">No credit or grade records cached yet. Sync first.</string>
+    <string name="campus_credits_sync_ok">Synced %1$d credit entries</string>
+
+    <string name="campus_update_fetch">Fetch &amp; Compare</string>
+    <string name="campus_update_fetching">Fetching…</string>
+    <string name="campus_update_term">Term: %1$s · %2$d weeks</string>
+    <string name="campus_update_diff_summary">+%1$d · -%2$d · ~%3$d · %4$d remote courses</string>
+    <string name="campus_update_added">Added</string>
+    <string name="campus_update_removed">Removed</string>
+    <string name="campus_update_changed">Changed</string>
+    <string name="campus_update_no_diff">Matches your current schedule.</string>
+    <string name="campus_update_hint">Fetched schedules open inside the existing import preview and never overwrite your data silently.</string>
+
+    <string name="campus_cap_unsupported">Not declared by the active pack</string>
+    <string name="campus_need_config">Install and configure a school pack first</string>
+    <string name="campus_error_prefix">Failed: %1$s</string>
+    <string name="campus_update_slot_format">Day %1$d · Periods %2$d–%3$d</string>
+    <string name="campus_catalogue_empty_hint">Catalogue not loaded yet. Tap Refresh to browse online packs.</string>
+    <string name="campus_tab_adapted_schools">Adapted Schools</string>
+    <string name="campus_tab_general_tools">General Tools</string>
+    <string name="campus_tab_adapted_short">Adapted</string>
+    <string name="campus_tab_other_schools">Other Schools</string>
+    <string name="campus_other_schools_notice">These schools do not have campus-service packs yet and only support auto-refreshing your timetable.</string>
+    <string name="campus_other_schools_loading">Loading schools…</string>
+    <string name="campus_other_schools_empty">No other schools to display</string>
+    <string name="campus_setup_open_browser">Open Browser to Sign In</string>
+    <string name="campus_setup_browser_hint">Follow the pack instructions to sign in, import cookies, then save.</string>
+    <string name="campus_cookie_filled">Cookies filled in. Save or test your login.</string>
+    <string name="campus_setup_credentials_title">Account &amp; Parameters</string>
+    <string name="campus_fast_scroll_desc">Alphabet index</string>
+    <string name="campus_search_empty_hint">No matching packs found</string>
+    <string name="campus_account_signed_in">Signed in</string>
+    <string name="campus_account_pending_config">Setup required</string>
+    <string name="campus_account_edit_credentials">Account &amp; Sign-In</string>
+    <string name="campus_account_switch_school">Switch School</string>
+    <string name="campus_account_shared_login">Sign in with a campus pack</string>
+    <string name="campus_account_fallback_hint">Schedule auto-refresh is active. Choose campus services in School account.</string>
+    <string name="campus_account_sign_out">Sign Out</string>
+    <string name="campus_account_sign_out_confirm">Confirm Sign Out</string>
+    <string name="campus_beta_badge">Beta</string>
+    <string name="campus_webview_login_title">Web Sign-In</string>
+    <string name="campus_webview_login_capture">Import cookies</string>
+    <string name="campus_webview_login_hint">Sign in, open the page specified by the pack, then import cookies.</string>
+    <string name="campus_webview_login_no_url">Enter a portal URL first (https://…)</string>
+    <string name="campus_webview_login_empty_cookie">No cookies found yet. Finish signing in first.</string>
+    <string name="campus_download_dialog_title">Downloading Pack</string>
+    <string name="campus_download_dialog_failed">Download Failed</string>
+    <string name="campus_action_retry">Retry</string>
+    <string name="campus_exams_synced_schedule_ok">Synced %1$d exams (%2$d added to Home schedule)</string>
+    <string name="campus_home_refresh_all">Refresh Campus Data</string>
+    <string name="campus_home_last_sync">Last synced %1$s</string>
+    <string name="campus_home_exam_today">Today</string>
+    <string name="campus_home_exam_tomorrow">Tomorrow</string>
+    <string name="campus_home_exam_in_days">In %1$dd</string>
+    <string name="campus_home_exam_all_done">All exams completed</string>
+    <string name="campus_home_gpa_unit">GPA</string>
+    <string name="campus_home_avg_unit">Avg</string>
+    <string name="campus_home_grade_count">%1$d courses</string>
+    <string name="campus_home_update_pending">%1$d changes</string>
+    <string name="campus_home_update_pending_hint">Tap to review changes</string>
+    <string name="campus_update_review_pending">Review Pending Changes (%1$d)</string>
+    <string name="campus_home_update_up_to_date">Up to date</string>
+    <string name="campus_home_update_courses">%1$d classes</string>
+    <string name="campus_profile_nickname_title">Custom Nickname</string>
+    <string name="campus_profile_nickname_hint">Nickname shown on Campus Life home</string>
+    <string name="campus_profile_nickname_dialog_message">Leave blank to show your school name instead.</string>
+    <string name="campus_profile_avatar_title">Custom Avatar</string>
+    <string name="campus_profile_avatar_set">Set</string>
+    <string name="campus_profile_not_set">Not set</string>
+    <string name="campus_profile_avatar_choose">Choose from Photos</string>
+    <string name="campus_profile_avatar_reset">Reset to Default</string>
+    <string name="campus_profile_avatar_dialog_message">Pick a new circular avatar or restore the default icon.</string>
+    <string name="campus_profile_crop_avatar">Crop Avatar</string>
+    <string name="campus_profile_crop_avatar_hint">Pinch to zoom or drag to adjust your avatar</string>
+    <string name="campus_profile_avatar_read_failed">Unable to read the selected image</string>
+    <string name="campus_profile_avatar_save_failed">Failed to save avatar. Please try again.</string>
+    <string name="campus_profile_saving">Saving…</string>
+    <string name="campus_profile_avatar_desc">User avatar</string>
+    <string name="campus_home_credits_earned_only">%1$s credits earned</string>
+    <string name="campus_service_ai_assistant">AI Assistant</string>
+    <string name="campus_service_ai_assistant_hint">Ask about classes, schedule, or tasks</string>
+    <string name="campus_home_exam_more">%1$d upcoming exams</string>
+    <string name="campus_credits_unit">credits</string>
+    <string name="campus_credits_earned_of_total">%2$s attempted</string>
+    <string name="campus_credits_earned_summary">Earned %1$s / attempted %2$s</string>
+    <string name="campus_credits_failed_count">%1$d failed</string>
+    <string name="campus_credits_courses_and_failed">%1$d courses · %2$d failed</string>
+    <string name="campus_credits_group_graduation">Degree</string>
+    <string name="campus_credits_group_public">Public electives</string>
+    <string name="campus_credits_public_pair">Public %1$s / %2$s</string>
+    <string name="campus_credits_req_summary">Earned %1$s / required %2$s</string>
+    <string name="campus_credits_req_count">%1$d requirements</string>
+    <string name="campus_credits_by_type_title">By Course Category</string>
+    <string name="campus_credits_by_term_title">Course Credits</string>
+    <string name="campus_credits_value">%1$s cr</string>
+</resources>

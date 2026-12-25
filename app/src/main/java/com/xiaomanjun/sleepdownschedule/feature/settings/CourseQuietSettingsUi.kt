@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider

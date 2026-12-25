@@ -39,14 +39,14 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.glass.*
+import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayBackdropCapture
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import top.yukonga.miuix.kmp.utils.MiuixPopupBackdropCapture
 
 internal val LocalCenteredDialogSceneBackdrop = compositionLocalOf<Backdrop?> { null }
 internal val LocalCenteredDialogRenderInRootScaffold = compositionLocalOf { true }
@@ -61,7 +61,7 @@ internal fun rememberCenteredDialogSceneBackdrop(providerId: String): LayerBackd
 
 @Composable
 internal fun Modifier.centeredDialogSceneProducer(backdrop: LayerBackdrop): Modifier = then(
-    if (MiuixPopupBackdropCapture.backdropCaptureNeeded) {
+    if (AppOverlayBackdropCapture.backdropCaptureNeeded) {
         Modifier.glassBackdropProducer(backdrop)
     } else {
         Modifier

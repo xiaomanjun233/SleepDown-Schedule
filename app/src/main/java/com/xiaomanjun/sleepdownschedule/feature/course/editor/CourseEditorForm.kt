@@ -21,22 +21,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlSegments
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SegmentControlRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
@@ -50,6 +56,11 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardAllowsCustomOverrides
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+private val TodoReminderLeadOptions: List<Int?> = listOf(null, 0, 5, 10, 15, 20, 30, 45, 60, 90, 120)
 
 @Composable
 internal fun CourseEditorFormPage(
@@ -71,6 +82,7 @@ internal fun CourseEditorFormPage(
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
     onOpenColorPicker: () -> Unit,
     pageCount: Int,
+    allowTypeSwitch: Boolean = false,
     rowEntrance: (Int) -> Float = { _ -> 1f },
 ) {
     val strings = LocalContext.current.resources
@@ -92,8 +104,20 @@ internal fun CourseEditorFormPage(
     val courseAccentColor = courseCardBaseColor(config, course?.copy(customColorArgb = draft.customColorArgb))
     val latestDraft by rememberUpdatedState(draft)
     @Composable
-    fun textCard(field: CourseField, value: String, update: CourseEditorDraft.(String) -> CourseEditorDraft) {
-        CourseTextCard(field, value, onOpenPicker) { onDraftChange(latestDraft.update(it)) }
+    fun textCard(
+        field: CourseField,
+        value: String,
+        labelOverride: Int? = null,
+        emptyErrorOverride: Int? = null,
+        update: CourseEditorDraft.(String) -> CourseEditorDraft,
+    ) {
+        CourseTextCard(
+            field = field,
+            value = value,
+            onOpenPicker = onOpenPicker,
+            labelOverride = labelOverride,
+            emptyErrorOverride = emptyErrorOverride,
+        ) { onDraftChange(latestDraft.update(it)) }
     }
     val formBodyBackdrop = rememberGlassLayerBackdrop(
         domain = GlassBackdropDomain.Content,
@@ -165,37 +189,141 @@ internal fun CourseEditorFormPage(
                     )
             }
         }
+        if (allowTypeSwitch) {
+            item(key = "item-type", contentType = "segment") {
+                val editorDark = editorContentColor.luminance() > 0.5f
+                ControlSegments(
+                    SegmentControlRequest(
+                        labels = listOf(
+                            stringResource(R.string.course_add_tab_course),
+                            stringResource(R.string.course_add_tab_todo),
+                        ),
+                        selected = if (draft.itemType == CourseItemType.TODO) 1 else 0,
+                        onSelected = { idx ->
+                            val targetType = if (idx == 1) CourseItemType.TODO else CourseItemType.COURSE
+                            if (draft.itemType != targetType) {
+                                onDraftChange(latestDraft.copy(itemType = targetType))
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .courseEditorFormRowEntrance(1),
+                        dark = editorDark,
+                        height = 38.dp,
+                        backdrop = backdrop,
+                    )
+                )
+            }
+        }
         item(key = "information", contentType = "section") {
+            val isTodo = draft.itemType == CourseItemType.TODO
+            val isExam = draft.itemType == CourseItemType.EXAM
+            val nameLabelOverride = when {
+                isTodo -> R.string.course_todo_title
+                isExam -> R.string.course_exam_title
+                else -> null
+            }
+            val nameEmptyErrorOverride = when {
+                isTodo -> R.string.course_todo_empty
+                isExam -> R.string.course_exam_empty
+                else -> null
+            }
+            val colorLabelOverride = when {
+                isTodo -> R.string.course_todo_color
+                isExam -> R.string.course_exam_color
+                else -> null
+            }
+            val colorCard: (@Composable () -> Unit)? = if (courseCardAllowsCustomOverrides(config)) {
+                {
+                    val preview = draft.customColorArgb?.let { ComposeColor(it.toInt()) }
+                        ?: courseCardBaseColor(config, course?.copy(customColorArgb = null))
+                    CourseEditorCard(
+                        field = CourseField.ColorPicker,
+                        value = strings.getString(if (draft.customColorArgb == null)
+                            R.string.course_automatic else R.string.course_custom),
+                        swatch = preview,
+                        labelOverride = colorLabelOverride,
+                        onClick = onOpenColorPicker,
+                    )
+                }
+            } else null
+            val infoTitleRes = when {
+                isExam -> R.string.course_exam_info
+                isTodo -> R.string.course_todo_info
+                else -> R.string.course_management_info
+            }
+            val locationLabelOverride = if (isExam) R.string.course_exam_location else null
             CourseEditorSection(
-                R.string.course_management_info, config, backdrop,
+                infoTitleRes, config, backdrop,
                 modifier = Modifier.courseEditorFormRowEntrance(2),
             ) {
-                CourseCardRow(
-                    first = { textCard(CourseField.Name, draft.name) { copy(name = it) } },
-                    second = { textCard(CourseField.Teacher, draft.teacher) { copy(teacher = it) } })
-                CourseCardRow(dividerAbove = true,
-                    first = { textCard(CourseField.Location, draft.location) { copy(location = it) } },
-                    second = { textCard(CourseField.Credit, draft.credit) { copy(credit = it) } })
-                CourseCardRow(dividerAbove = true,
-                    first = { textCard(CourseField.Note, draft.note) { copy(note = it) } },
-                    second = if (courseCardAllowsCustomOverrides(config)) {
-                        {
-                            val preview = draft.customColorArgb?.let { ComposeColor(it.toInt()) }
-                                ?: courseCardBaseColor(config, course?.copy(customColorArgb = null))
-                            CourseEditorCard(
-                                field = CourseField.ColorPicker,
-                                value = strings.getString(if (draft.customColorArgb == null)
-                                    R.string.course_automatic else R.string.course_custom),
-                                swatch = preview,
-                                onClick = onOpenColorPicker,
-                            )
-                        }
-                    } else null)
+                if (isTodo || isExam) {
+                    CourseCardRow(
+                        first = {
+                            textCard(
+                                CourseField.Name,
+                                draft.name,
+                                labelOverride = nameLabelOverride,
+                                emptyErrorOverride = nameEmptyErrorOverride,
+                            ) { copy(name = it) }
+                        },
+                        second = { textCard(CourseField.Location, draft.location, labelOverride = locationLabelOverride) { copy(location = it) } },
+                    )
+                    CourseCardRow(
+                        dividerAbove = true,
+                        first = { textCard(CourseField.Note, draft.note) { copy(note = it) } },
+                        second = colorCard,
+                    )
+                } else {
+                    CourseCardRow(
+                        first = { textCard(CourseField.Name, draft.name) { copy(name = it) } },
+                        second = { textCard(CourseField.Teacher, draft.teacher) { copy(teacher = it) } },
+                    )
+                    CourseCardRow(
+                        dividerAbove = true,
+                        first = { textCard(CourseField.Location, draft.location) { copy(location = it) } },
+                        second = { textCard(CourseField.Credit, draft.credit) { copy(credit = it) } },
+                    )
+                    CourseCardRow(
+                        dividerAbove = true,
+                        first = { textCard(CourseField.Note, draft.note) { copy(note = it) } },
+                        second = colorCard,
+                    )
+                }
             }
         }
         item(key = "schedule", contentType = "section") {
+            val isExam = draft.itemType == CourseItemType.EXAM
+            val isTodo = draft.itemType == CourseItemType.TODO
+            val scheduleTitleRes = when {
+                isExam -> R.string.course_exam_time
+                isTodo -> R.string.course_todo_time
+                else -> R.string.ui_class_time
+            }
+            val examDate = if (isExam && draft.weeks.size == 1 && draft.weekdays.size == 1) {
+                val week = draft.weeks.first()
+                val day = draft.weekdays.first()
+                runCatching { scheduleWeekStartDate(config, week).plusDays((day - 1).toLong()) }.getOrNull()
+            } else null
+            val examStatusValue = examDate?.let { targetDate ->
+                val days = ChronoUnit.DAYS.between(LocalDate.now(), targetDate).toInt()
+                when {
+                    days < 0 -> strings.getString(R.string.course_exam_status_past)
+                    days == 0 -> strings.getString(R.string.course_exam_status_today)
+                    days == 1 -> strings.getString(R.string.course_exam_status_tomorrow)
+                    else -> strings.getString(R.string.course_exam_status_in_days, days)
+                }
+            }
+            val weekdayDisplay = if (examDate != null) {
+                "$examDate · ${strings.weekdayName(draft.weekdays.first())}"
+            } else {
+                draft.weekdays.sorted()
+                    .joinToString(strings.getString(R.string.list_separator)) { strings.weekdayName(it) }
+                    .ifEmpty { strings.getString(R.string.course_choose_weekday) }
+            }
             CourseEditorSection(
-                R.string.ui_class_time, config, backdrop,
+                scheduleTitleRes, config, backdrop,
                 modifier = Modifier.courseEditorFormRowEntrance(3),
                 message = course?.timingReviewReason ?: course?.arrangementProjection?.reviewReason,
             ) {
@@ -204,12 +332,11 @@ internal fun CourseEditorFormPage(
                         field = CourseField.Weekday,
                         values = (1..7).toList(),
                         selected = draft.weekdays,
-                        displayValue = draft.weekdays.sorted()
-                            .joinToString(strings.getString(R.string.list_separator)) { strings.weekdayName(it) }
-                            .ifEmpty { strings.getString(R.string.course_choose_weekday) },
+                        displayValue = weekdayDisplay,
                         preferredColumns = 7,
                         onSelected = { onDraftChange(draft.copy(weekdays = it)) },
                         onOpenPicker = onOpenPicker,
+                        labelOverride = if (isExam) R.string.course_exam_date else null,
                     ) { strings.weekdayName(it) }
                 }, second = {
                     DialogPeriodSelector(
@@ -266,6 +393,11 @@ internal fun CourseEditorFormPage(
                             ))
                         },
                         onOpenPicker = onOpenPicker,
+                        labelOverride = when {
+                            isExam -> R.string.course_exam_clock
+                            isTodo -> R.string.course_todo_clock
+                            else -> null
+                        },
                     ) { strings.getString(R.string.course_period, it) }
                 })
                 CourseCardRow(dividerAbove = true, first = {
@@ -280,19 +412,87 @@ internal fun CourseEditorFormPage(
                             onDraftChange(draft.copy(weeks = it, parity = mode.toWeekParity()))
                         },
                         onOpenPicker = onOpenPicker,
+                        labelOverride = if (isExam) R.string.course_exam_weeks else null,
                     ) { it.toString() }
-                }, second = {
-                    DialogSingleWheelSelector(
-                        field = CourseField.Parity,
-                        values = CourseWeekSelectionMode.entries,
-                        selected = inferCourseWeekSelectionMode(draft.weeks),
-                        onSelected = { mode ->
-                            val weeks = weeksForCourseWeekSelectionMode(mode, draft.weeks, totalWeeks)
-                            onDraftChange(draft.copy(weeks = weeks, parity = mode.toWeekParity()))
-                        },
-                        onOpenPicker = onOpenPicker,
-                    ) { strings.getString(courseWeekSelectionModeLabel(it)) }
+                }, second = if (isExam) {
+                    examStatusValue?.let { status ->
+                        {
+                            CourseEditorCard(
+                                field = CourseField.Parity,
+                                value = status,
+                                enabled = false,
+                                labelOverride = R.string.course_exam_status,
+                                onClick = {},
+                            )
+                        }
+                    }
+                } else {
+                    {
+                        DialogSingleWheelSelector(
+                            field = CourseField.Parity,
+                            values = CourseWeekSelectionMode.entries,
+                            selected = inferCourseWeekSelectionMode(draft.weeks),
+                            onSelected = { mode ->
+                                val weeks = weeksForCourseWeekSelectionMode(mode, draft.weeks, totalWeeks)
+                                onDraftChange(draft.copy(weeks = weeks, parity = mode.toWeekParity()))
+                            },
+                            onOpenPicker = onOpenPicker,
+                        ) { strings.getString(courseWeekSelectionModeLabel(it)) }
+                    }
                 })
+                if (isTodo) {
+                    val leadOptions = remember(draft.reminderLeadMinutes) {
+                        (TodoReminderLeadOptions + draft.reminderLeadMinutes).distinct()
+                    }
+                    CourseCardRow(
+                        dividerAbove = true,
+                        first = {
+                            CourseEditorSwitchCard(
+                                field = CourseField.Reminder,
+                                checked = draft.reminderEnabled,
+                                subtitle = strings.getString(
+                                    if (draft.reminderEnabled) R.string.course_todo_reminder_on_summary
+                                    else R.string.course_todo_reminder_off_summary
+                                ),
+                                backdrop = backdrop,
+                                onCheckedChange = { enabled ->
+                                    onDraftChange(latestDraft.copy(reminderEnabled = enabled))
+                                },
+                            )
+                        },
+                    )
+                    CourseCardRow(
+                        dividerAbove = true,
+                        first = {
+                            DialogSingleWheelSelector(
+                                field = CourseField.ReminderLead,
+                                values = leadOptions,
+                                selected = draft.reminderLeadMinutes,
+                                enabled = draft.reminderEnabled,
+                                onSelected = { minutes ->
+                                    onDraftChange(latestDraft.copy(reminderLeadMinutes = minutes))
+                                },
+                                onOpenPicker = onOpenPicker,
+                            ) { minutes ->
+                                when {
+                                    minutes == null -> strings.getString(
+                                        R.string.course_todo_reminder_follow_default,
+                                        config.notificationLeadMinutes,
+                                    )
+                                    minutes == 0 -> strings.getString(R.string.course_todo_reminder_on_time)
+                                    minutes % 60 == 0 -> strings.getString(
+                                        R.string.course_todo_reminder_before_hours,
+                                        minutes / 60,
+                                    )
+                                    else -> strings.getString(
+                                        R.string.course_todo_reminder_before_minutes,
+                                        minutes,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
             }
         }
         if (draft.weeks.any { it > totalWeeks }) {
@@ -307,11 +507,16 @@ internal fun CourseEditorFormPage(
             }
         }
         if (onDelete != null) {
+            val deleteLabelRes = when (draft.itemType) {
+                CourseItemType.TODO -> R.string.course_delete_todo
+                CourseItemType.EXAM -> R.string.course_delete_exam
+                CourseItemType.COURSE -> R.string.course_delete
+            }
             item(key = "delete", contentType = "action") {
                 Box(Modifier.padding(horizontal = 16.dp).courseEditorFormRowEntrance(4)) {
                     DialogLiquidButton(
                         backdrop = backdrop,
-                        label = strings.getString(R.string.course_delete),
+                        label = strings.getString(deleteLabelRes),
                         onClick = onDelete,
                         modifier = Modifier.fillMaxWidth(),
                         role = DialogButtonRole.Cancel,

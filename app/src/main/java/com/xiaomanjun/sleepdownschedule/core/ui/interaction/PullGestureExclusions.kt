@@ -12,8 +12,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 
 internal class PullGestureExclusions {
     internal val controls = mutableMapOf<Any, LayoutCoordinates>()
+    var blocked: Boolean = false
 
-    fun canStartAt(position: Offset): Boolean = controls.values.none {
+    fun canStartAt(position: Offset): Boolean = !blocked && controls.values.none {
         it.isAttached && it.boundsInRoot().contains(position)
     }
 }

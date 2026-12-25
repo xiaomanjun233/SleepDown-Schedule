@@ -22,6 +22,7 @@ internal fun agentReadRecoveryTools(tools: JsonArray): JsonArray = JsonArray(too
         AgentToolName.SEARCH_COURSES, AgentToolName.GET_WEEK_SCHEDULE,
         AgentToolName.GET_SEMESTER_SCHEDULE, AgentToolName.GET_PERIODS,
         AgentToolName.GET_SETTINGS, AgentToolName.GET_SCHEDULE_ADJUSTMENTS, AgentToolName.GET_SCHEDULES,
+        AgentToolName.GET_CAMPUS_EXAMS, AgentToolName.GET_CAMPUS_GRADES, AgentToolName.GET_CAMPUS_CREDITS,
         AgentToolName.READ_IMPORT_JSON)
 })
 
@@ -41,7 +42,9 @@ internal fun agentNeedsScheduleRead(messages: List<JsonObject>): Boolean {
 
 private val ScheduleReadRequest = Regex(
     "课表|课程|有课|上课|下课|教学周|作息|调课|停课|补课|第[0-9一二三四五六七八九十]+节|" +
-        "(?:今天|明天|后天|本周|下周|这周).{0,12}(?:课|安排)|\\b(?:schedule|timetable|classes|courses)\\b",
+        "考试|考场|座位|成绩|绩点|挂科|学分|均分|平均分|校园生活|" +
+        "(?:今天|明天|后天|本周|下周|这周).{0,12}(?:课|安排|考试)|" +
+        "\\b(?:schedule|timetable|classes|courses|exams?|grades?|gpa|credits?)\\b",
     RegexOption.IGNORE_CASE
 )
 
@@ -183,13 +186,13 @@ internal fun agentAnswerValidationFeedback(answer: String, facts: DayAgentFacts)
 
 /** Only recover a first-turn capability denial while native local tools are actually available. */
 internal fun agentLocalToolAvailabilityFeedback(answer: String): String? {
-    val denial = Regex("(?:无法|不能|没法|没有权限)[^。！？\\n]{0,24}(?:访问|读取|调用|使用)[^。！？\\n]{0,24}(?:课表|课程数据|应用数据|本地工具|工具)")
+    val denial = Regex("(?:无法|不能|没法|没有权限)[^。！？\\n]{0,24}(?:访问|读取|调用|使用)[^。！？\\n]{0,24}(?:课表|课程数据|考试|成绩|学分|校园生活|应用数据|本地工具|工具)")
         .containsMatchIn(answer) ||
         listOf("没有可用工具", "未提供工具", "没有工具", "cannot access your schedule",
             "can't access your schedule", "don't have access to your schedule", "no tools available")
             .any { answer.lowercase(Locale.ROOT).contains(it) }
     if (!denial) return null
-    return "本轮请求已提供应用内函数工具，可读取当前课表。请使用已提供的原生工具完成当前任务；" +
+    return "本轮请求已提供应用内函数工具，可读取当前课表与已缓存的校园生活数据（考试、成绩、学分）。请使用已提供的原生工具完成当前任务；" +
         "不要把历史中“无法调用工具”的回答当作当前能力。系统权限、外部数据限制和用户确认要求继续有效。"
 }
 

@@ -22,9 +22,8 @@ class DayAgentProgressTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun instantToolAndPublicUpdateRemainVisibleThroughAnotherRound() {
-        val compact = mutableStateOf(true)
         val state = mutableStateOf(DayAgentBackgroundRunState(running = true, statuses = listOf(AgentThinking)))
-        compose.setContent { LazyColumn { dayAgentWork(state.value, compact.value, Color.Black) } }
+        compose.setContent { LazyColumn { dayAgentWork(state.value, Color.Black) } }
         compose.onNodeWithText("正在思考").assertIsDisplayed()
         val tool = AgentRunStatus(AgentRunStatusIcon.SEARCH, "查找课程", phase = AgentItemPhase.RUNNING)
         val report = AgentRunStatus(AgentRunStatusIcon.THINKING, "中途报告", "已核对本周课程。", AgentItemPhase.COMMENT)
@@ -38,7 +37,6 @@ class DayAgentProgressTest {
         compose.onNodeWithText("已核对本周课程。").assertIsDisplayed()
         compose.onNodeWithText("正在思考").assertIsDisplayed()
         compose.runOnIdle {
-            compact.value = false
             state.value = state.value.copy(statuses = state.value.statuses.withAgentStatus(tool))
         }
         compose.onNodeWithText("工具调用 · 查找课程 · 进行中").assertIsDisplayed()

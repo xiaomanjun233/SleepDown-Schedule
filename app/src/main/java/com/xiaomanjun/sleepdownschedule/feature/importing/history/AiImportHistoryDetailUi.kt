@@ -58,7 +58,6 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 open class AiImportHistoryDetailActivityHost : LocalizedActivity() {
     companion object {
@@ -219,7 +218,7 @@ private fun ImportHistoryChip(label: String, textColor: Color, icon: ImageVector
         Text(
             label,
             color = foreground,
-            style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp, lineHeight = 17.sp,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp,
                 platformStyle = PlatformTextStyle(includeFontPadding = false))
         )
     }

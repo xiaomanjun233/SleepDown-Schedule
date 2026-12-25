@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -37,13 +39,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle
 
 /** One 24-unit stroke grid for the entire form. Labels provide the spoken names. */
 internal enum class CourseField(@get:StringRes val label: Int, path: String) {
@@ -66,7 +69,11 @@ internal enum class CourseField(@get:StringRes val label: Int, path: String) {
     ColorPicker(R.string.course_color,
         "M12 2.5 A9.5 9.5 0 0 0 12 21.5 Q15 21.5 14 18.5 Q12.5 15 16.5 15 H18 Q21.5 15 21.5 11 Q21 3 12 2.5 Z M7 12 h.5 M9 8 h.5 M14 7 h.5 M17 10 h.5"),
     Note(R.string.course_note,
-        "M14 21 H6 Q3.5 21 3.5 18 V6 Q3.5 3 6 3 H18 Q20.5 3 20.5 6 V14.5 L14 21 V17 Q14 14.5 16.5 14.5 H20.5 M8 8 H16 M8 12 H13");
+        "M14 21 H6 Q3.5 21 3.5 18 V6 Q3.5 3 6 3 H18 Q20.5 3 20.5 6 V14.5 L14 21 V17 Q14 14.5 16.5 14.5 H20.5 M8 8 H16 M8 12 H13"),
+    Reminder(R.string.course_todo_reminder,
+        "M18 16 V11 A6 6 0 1 0 6 11 V16 L4 18.5 H20 L18 16 Z M10 20.5 Q12 22 14 20.5"),
+    ReminderLead(R.string.course_todo_reminder_lead,
+        "M20.5 13 A8.5 8.5 0 1 1 3.5 13 A8.5 8.5 0 1 1 20.5 13 M12 8.5 V13 L15 15 M5 4.5 L2.5 7 M19 4.5 L21.5 7");
 
     val icon by lazy {
         ImageVector.Builder(name, 20.dp, 20.dp, 24f, 24f)
@@ -164,11 +171,23 @@ internal fun CourseTextCard(
     value: String,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
     enabled: Boolean = true,
+    @StringRes labelOverride: Int? = null,
+    @StringRes emptyErrorOverride: Int? = null,
     onConfirm: (String) -> Unit,
 ) {
-    val title = stringResource(R.string.ui_edit_block, stringResource(field.label))
-    CourseEditorCard(field, value, enabled = enabled) {
-        onOpenPicker(CourseEditorPickerRequest.Input(title, field, value, onConfirm))
+    val labelRes = labelOverride ?: field.label
+    val title = stringResource(R.string.ui_edit_block, stringResource(labelRes))
+    CourseEditorCard(field, value, enabled = enabled, labelOverride = labelOverride) {
+        onOpenPicker(
+            CourseEditorPickerRequest.Input(
+                title = title,
+                field = field,
+                initialValue = value,
+                placeholderRes = labelRes,
+                emptyErrorRes = emptyErrorOverride ?: R.string.course_name_empty,
+                onConfirm = onConfirm,
+            )
+        )
     }
 }
 
@@ -178,6 +197,8 @@ internal fun CourseEditorCard(
     value: String,
     swatch: Color? = null,
     enabled: Boolean = true,
+    dimmed: Boolean = false,
+    @StringRes labelOverride: Int? = null,
     onClick: () -> Unit,
 ) {
     val ink = LocalContentColor.current
@@ -185,9 +206,10 @@ internal fun CourseEditorCard(
     val courseAccent = LocalCourseEditorAccent.current
     val iconTint = if (courseAccent.isSpecified) courseIconTint(courseAccent, dark)
         else lerp(MaterialTheme.colorScheme.primary, ink, if (dark) 0.52f else 0.12f)
-    val label = stringResource(if (field == CourseField.Credit) R.string.auto_refresh_credit else field.label)
+    val label = stringResource(labelOverride ?: if (field == CourseField.Credit) R.string.auto_refresh_credit else field.label)
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+            .graphicsLayer { alpha = if (dimmed) 0.45f else 1f }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -208,5 +230,56 @@ internal fun CourseEditorCard(
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+@Composable
+internal fun CourseEditorSwitchCard(
+    field: CourseField,
+    checked: Boolean,
+    subtitle: String,
+    backdrop: Backdrop?,
+    enabled: Boolean = true,
+    @StringRes labelOverride: Int? = null,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val ink = LocalContentColor.current
+    val dark = ink.luminance() > 0.5f
+    val courseAccent = LocalCourseEditorAccent.current
+    val iconTint = if (courseAccent.isSpecified) courseIconTint(courseAccent, dark)
+        else lerp(MaterialTheme.colorScheme.primary, ink, if (dark) 0.52f else 0.12f)
+    val label = stringResource(labelOverride ?: field.label)
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(field.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                color = ink.copy(alpha = 0.91f),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.copy(alpha = 0.64f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        LiquidControlToggle(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            backdrop = backdrop,
+            enabled = enabled,
+            compact = true,
+        )
     }
 }

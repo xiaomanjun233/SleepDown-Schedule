@@ -75,7 +75,7 @@ fun SettingsTextFieldRow(
         )
         return
     }
-    if ((LocalCouiSettingsEnabled.current || LocalGlassMiuixEnabled.current)) {
+    if ((LocalCouiSettingsEnabled.current || LocalSleepDownSettingsTheme.current)) {
         SettingsBasicComponent(
             title = title,
             enabled = enabled,

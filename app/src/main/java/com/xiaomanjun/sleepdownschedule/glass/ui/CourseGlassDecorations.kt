@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.shadow.InnerShadow as BackdropInnerShadow
-import com.kyant.backdrop.shadow.Shadow as BackdropShadow
+import com.sleepdown.backdrop.shadow.InnerShadow as BackdropInnerShadow
+import com.sleepdown.backdrop.shadow.Shadow as BackdropShadow
 
 /** White Screen is equivalent to white SrcOver; flatten the neutral fills into the tint. */
 internal fun courseGlassSurfaceColor(tint: Color, lightGlass: Boolean): Color =

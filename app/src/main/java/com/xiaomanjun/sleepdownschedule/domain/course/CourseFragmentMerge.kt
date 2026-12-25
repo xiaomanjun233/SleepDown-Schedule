@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.domain.course
 
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 private data class CourseMergeKey(
@@ -22,7 +23,11 @@ private data class CourseMergeKey(
     val credit: Float?,
     val reviewReason: String?,
     val legacySource: String?,
-    val sourcePaletteIndex: Int?
+    val sourcePaletteIndex: Int?,
+    val itemType: CourseItemType,
+    val externalKey: String?,
+    val reminderEnabled: Boolean,
+    val reminderLeadMinutes: Int?
 )
 
 private fun CourseEntity.mergeKey(): CourseMergeKey {
@@ -41,7 +46,9 @@ private fun CourseEntity.mergeKey(): CourseMergeKey {
         customColorArgb = customColorArgb,
         weekParity = weekParity,
         independentPeriodSchemeId = independentPeriodSchemeId, credit = credit,
-        reviewReason = timingReviewReason, legacySource = legacyTimingSourceJson, sourcePaletteIndex = sourcePaletteIndex
+        reviewReason = timingReviewReason, legacySource = legacyTimingSourceJson, sourcePaletteIndex = sourcePaletteIndex,
+        itemType = itemType, externalKey = externalKey,
+        reminderEnabled = reminderEnabled, reminderLeadMinutes = reminderLeadMinutes
     )
 }
 

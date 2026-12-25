@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performClick
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.QuickScheduleSettingsSheets
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
@@ -49,7 +49,7 @@ class QuickScheduleSheetLifecycleTest {
             val mode = if (glow) VisualEffectMode.Glow else VisualEffectMode.LiquidGlass
             CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(mode, mode, true)) {
                 MaterialTheme {
-                    GlassMiuixSettingsTheme(defaultConfig()) {
+                    SleepDownSettingsTheme(defaultConfig()) {
                         ProvideVisualMaterials(glow) {
                             ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { source ->
                                 Box(Modifier.fillMaxSize().then(source))

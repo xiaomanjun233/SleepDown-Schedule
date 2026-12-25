@@ -10,7 +10,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.text.CourseTextBackground
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
-import com.xiaomanjun.sleepdownschedule.core.ui.text.readableAccentColor
+import com.xiaomanjun.sleepdownschedule.core.ui.text.vividAccentInkColor
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.LocalHomeReadability
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.sampleVisibleWallpaperColors
 
@@ -47,9 +47,10 @@ internal fun rememberCourseTextBackground(
         val flatLuminance = flatSurface?.luminance()
         val flatAccentInk = if (flatSurface != null && flatAccentTintAlpha != null) {
             val strongestTint = flatSurfaceAt(flatBackground, flatAccentTintAlpha)
-            // Resolve once against the darker end of the light card's tint gradient.
+            // Resolve once against the darker end of the light card's tint gradient using M3 HCT
+            // AA (4.5:1) so bright course hues stay vivid instead of crushing to near-black at 7:1.
             val contrastSurface = if (strongestTint.luminance() < flatSurface.luminance()) strongestTint else flatSurface
-            readableAccentColor(base, contrastSurface, minimumContrast = 7f)
+            vividAccentInkColor(base, contrastSurface, minimumContrast = 4.5f)
         } else null
         CourseTextBackground(
             { backgroundFrozen.value || cardMotionFrozen.value || textContrastFrozen.value },

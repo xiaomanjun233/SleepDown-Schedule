@@ -5,11 +5,9 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentImageAttachment
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
@@ -24,8 +22,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Owns conversation input, image attachments, queued follow-up edits, message recall, and
- * compact home-response bookkeeping independently of DayAgentConversationDialog's morph rendering.
+ * Owns conversation input, image attachments, queued follow-up edits, and message recall
+ * independently of DayAgentConversationDialog's morph rendering.
  */
 @Stable
 internal class DayAgentConversationController(
@@ -34,7 +32,6 @@ internal class DayAgentConversationController(
     private val date: LocalDate,
     private val repository: DayAgentRepository,
     private val scope: CoroutineScope,
-    initialSending: Boolean,
 ) {
     val inputState = mutableStateOf("")
     var imageAttachments by mutableStateOf(emptyList<AgentImageAttachment>())
@@ -43,9 +40,6 @@ internal class DayAgentConversationController(
     var attachmentError by mutableStateOf<String?>(null)
     var editingInputId by mutableStateOf<String?>(null)
     var agentAiSettings by mutableStateOf(AiImportSettingsStore.load(context))
-    var homeResponseVisible by mutableStateOf(initialSending)
-    var homeResponseStartId by mutableLongStateOf(0L)
-    var homeSubmittedText by mutableStateOf("")
 
     val actions = AgentConversationActions(context, scheduleId)
 
@@ -108,10 +102,9 @@ internal class DayAgentConversationController(
 
     fun send(
         sending: Boolean,
-        messages: List<AgentMessageEntity>,
         facts: DayAgentFacts,
-        homePresentation: Boolean,
-        hideKeyboard: () -> Unit,
+        hideKeyboardOnSend: Boolean = false,
+        hideKeyboard: () -> Unit = {},
         questionOverride: String? = null,
     ) {
         if (attachmentProcessing) return
@@ -132,19 +125,8 @@ internal class DayAgentConversationController(
             question = question,
             imageAttachments = imageAttachments
         )
-        if (started && homePresentation) {
-            homeResponseStartId = messages.lastOrNull()?.id ?: 0L
-            homeSubmittedText = question.ifBlank {
-                if (imageAttachments.size <= 1) {
-                    context.getString(R.string.assistant_single_image_tag)
-                } else {
-                    context.getString(R.string.assistant_multi_image_tag, imageAttachments.size)
-                }
-            }
-            homeResponseVisible = true
-            hideKeyboard()
-        }
         if (started) {
+            if (hideKeyboardOnSend) hideKeyboard()
             inputState.value = ""
             imageAttachments = emptyList()
             attachmentMenuExpanded = false
@@ -154,10 +136,9 @@ internal class DayAgentConversationController(
 
     fun toggleSend(
         sending: Boolean,
-        messages: List<AgentMessageEntity>,
         facts: DayAgentFacts,
-        homePresentation: Boolean,
-        hideKeyboard: () -> Unit,
+        hideKeyboardOnSend: Boolean = false,
+        hideKeyboard: () -> Unit = {},
     ) {
         if (sending && inputState.value.isBlank() && imageAttachments.isEmpty()) {
             DayAgentRunCoordinator.cancel(
@@ -168,9 +149,8 @@ internal class DayAgentConversationController(
         } else {
             send(
                 sending = sending,
-                messages = messages,
                 facts = facts,
-                homePresentation = homePresentation,
+                hideKeyboardOnSend = hideKeyboardOnSend,
                 hideKeyboard = hideKeyboard
             )
         }
@@ -179,8 +159,6 @@ internal class DayAgentConversationController(
     fun recallUserMessage(
         messageId: Long,
         facts: DayAgentFacts,
-        homePresentation: Boolean,
-        compactHomeInput: Boolean,
         onFocusInput: () -> Unit,
     ) {
         DayAgentRunCoordinator.cancel(context, scheduleId, facts.date, recalling = true)
@@ -194,10 +172,6 @@ internal class DayAgentConversationController(
             attachmentMenuExpanded = false
             inputState.value = recalled.text
             imageAttachments = recalled.images
-            if (homePresentation && compactHomeInput && homeResponseVisible) {
-                homeSubmittedText = ""
-                homeResponseVisible = false
-            }
             onFocusInput()
         }
     }
@@ -225,7 +199,6 @@ internal fun rememberDayAgentConversationController(
     date: LocalDate,
     repository: DayAgentRepository,
     scope: CoroutineScope,
-    initialSending: Boolean,
 ): DayAgentConversationController = remember(context, scheduleId, date, repository) {
     DayAgentConversationController(
         context = context,
@@ -233,6 +206,5 @@ internal fun rememberDayAgentConversationController(
         date = date,
         repository = repository,
         scope = scope,
-        initialSending = initialSending,
     )
 }

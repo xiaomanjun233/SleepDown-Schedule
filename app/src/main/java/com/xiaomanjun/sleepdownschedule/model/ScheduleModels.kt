@@ -18,6 +18,7 @@ enum class CourseCardColorMode { SOLID, GRADIENT, COLORFUL }
 enum class WeekCardTextAlignment { START, CENTER, END }
 // CENTERED/TOP_DOWN retain the old horizontal alignment when reading existing data.
 enum class WeekCardContentLayout { CURRENT, CENTERED, TOP_DOWN, TOP, MIDDLE }
+enum class CourseItemType { COURSE, EXAM, TODO }
 
 fun ScheduleConfigEntity.effectiveWeekCardTextAlignment(): WeekCardTextAlignment = when (weekCardContentLayout) {
     WeekCardContentLayout.CENTERED -> WeekCardTextAlignment.CENTER
@@ -64,7 +65,11 @@ data class CourseEntity @Ignore constructor(
     val credit: Float? = null,
     val timingReviewReason: String? = null,
     val legacyTimingSourceJson: String? = null,
-    val sourcePaletteIndex: Int? = null
+    val sourcePaletteIndex: Int? = null,
+    val itemType: CourseItemType = CourseItemType.COURSE,
+    val externalKey: String? = null,
+    val reminderEnabled: Boolean = true,
+    val reminderLeadMinutes: Int? = null
 ) {
     // Room constructs stored arrangements without the transient display projection.
     constructor(id: Long, name: String, teacher: String?, location: String?, weekday: Int,

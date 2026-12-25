@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.data.repository
 
 import androidx.room.withTransaction
 import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshTerm
@@ -111,7 +112,7 @@ internal class ScheduleImportTransactions(
         require(profileDao.getProfiles().any { it.id == scheduleId }) { "自动刷新绑定的课表已不存在" }
         val config = requireNotNull(configDao.getConfig(scheduleId)) { "课表配置已不存在" }
         val periods = configDao.getPeriods(scheduleId)
-        val current = courseDao.getCourses(scheduleId)
+        val current = courseDao.getCourses(scheduleId).filter { it.itemType == CourseItemType.COURSE }
         val catalog = queries.readTimetableCatalog()
         if (current.map(RefreshCourse::from).sortedBy { it.id } !=
             before.sortedBy { it.id } ||

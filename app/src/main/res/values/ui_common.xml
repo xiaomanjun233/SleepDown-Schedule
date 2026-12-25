@@ -30,9 +30,6 @@
     <string name="ui_refresh_failed_keep_current">更新失败，继续使用当前适配列表：%1$s</string>
     <string name="ui_edu_warning">可能部分节次信息会有误，请自行检查修改。</string>
     <string name="ui_schedule_compare_failed">课表比较失败，请重试</string>
-    <string name="ui_ics_invalid">分享的文件不是有效的 ICS 日历</string>
-    <string name="ui_ics_parse_failed">ICS 解析失败</string>
-    <string name="ui_ics_read_failed">ICS 文件读取失败</string>
     <string name="ui_close_period_editor">关闭编辑作息</string>
     <string name="ui_period_name">作息名称</string>
     <string name="ui_before_class_gap">课前间隔</string>
@@ -48,7 +45,6 @@
     <string name="ui_restore_action">恢复</string>
     <string name="ui_add_action">添加</string>
     <string name="ui_period_save_failed">作息保存失败</string>
-    <string name="ui_period_editor_error">作息编辑失败</string>
     <string name="ui_period_create">新建作息</string>
     <string name="ui_period_structure">节次与分段</string>
     <string name="ui_class_time">上课时间</string>

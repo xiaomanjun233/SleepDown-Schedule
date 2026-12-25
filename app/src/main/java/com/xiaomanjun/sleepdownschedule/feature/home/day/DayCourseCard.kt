@@ -27,8 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.graphics.get
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.effects.blur
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.effects.blur
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground

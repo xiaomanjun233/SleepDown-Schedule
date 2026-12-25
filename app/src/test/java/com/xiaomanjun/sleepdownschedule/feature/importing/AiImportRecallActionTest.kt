@@ -7,7 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.AiEduImportProgressPage
@@ -108,7 +108,7 @@ class AiImportRecallActionTest {
 
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
+                SleepDownSettingsTheme(config) {
                     AiEduImportProgressPage(config = config, onClose = {}, showHistoryAction = false)
                 }
             }

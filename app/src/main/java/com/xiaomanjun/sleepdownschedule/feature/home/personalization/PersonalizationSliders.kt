@@ -22,8 +22,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.wallpaperBlurPercent
 import kotlin.math.roundToInt
 

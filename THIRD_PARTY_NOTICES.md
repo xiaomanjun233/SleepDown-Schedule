@@ -42,30 +42,31 @@ License: MIT License. The store distribution does not include this dependency.
 
 ## Kyant0/AndroidLiquidGlass
 
-Portions of the liquid glass catalog component code are based on
-[Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass).
+The `:sleepdown-backdrop` rendering engine (`sleepdown-backdrop/`, package
+`com.sleepdown.backdrop`) and portions of the liquid glass controls under
+`app/src/main/java/com/xiaomanjun/sleepdownschedule/glass/components/` are
+derived from [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)
+(tag `2.0.0`, commit `bebb11a91bd97bf1dabde479f3b332ad9898731f`). The external
+`io.github.kyant0:shapes:1.2.0` library is also consumed as a Maven dependency.
 
-License: Apache License, Version 2.0.
+License: Apache License, Version 2.0 (retained in `sleepdown-backdrop/LICENSE`).
 
-The code has been modified for SleepDown-Schedule to preserve the app's
-glass quality controls, fallback behavior, restrained tint values, and local
-interaction styling.
+The engine and controls have been extensively modified for SleepDown-Schedule
+(`MaterialBackdrop`, shared filtered raster reuse, viewport culling, transform
+compensation, quality tiers, fallback behavior, restrained tint values, and
+local interaction styling).
 
 ## compose-miuix-ui/miuix
 
-The settings and education-import page structure uses components from
-[compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix), version 0.9.3.
+The Miuix UI, preference, and icon library dependencies and local source build
+patches have been removed from SleepDown-Schedule (replaced by COUI-Kit and
+internal overlay/picker primitives). Three vector drawable icons converted from
+[compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) remain in
+`app/src/main/res/drawable/` (`ic_coloros_dock_week.xml`,
+`ic_coloros_home_edit.xml`, and `ic_coloros_home_more.xml`) with their Apache-2.0
+attribution headers retained.
 
 License: Apache License, Version 2.0.
-
-SleepDown-Schedule combines Miuix layout and interaction components with its
-existing Kyant liquid-glass surfaces and controls. The Miuix blur module is not
-included. The tracked Miuix patches expose surface modifiers, centered dialogs,
-content clipping and popup lifecycle hooks used by those combined surfaces.
-`patches/miuix-scaffold-underlay.patch` separates the Scaffold page underlay from
-its popup host so backdrop consumers do not sample a producer that contains
-themselves. The patch base, application order and scope are documented in
-`patches/README.md`; the original package names and license headers are retained.
 
 ## ShiGuangSchedule/shiguang_warehouse
 

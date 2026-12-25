@@ -979,6 +979,26 @@ internal val APP_DATABASE_MIGRATIONS: List<Migration> = listOf(
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("CREATE TABLE local_commit_receipts (operation TEXT NOT NULL PRIMARY KEY, token TEXT NOT NULL)")
         }
+    },
+    object : Migration(51, 52) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            if (!db.hasColumn("courses", "itemType")) {
+                db.execSQL("ALTER TABLE courses ADD COLUMN itemType TEXT NOT NULL DEFAULT 'COURSE'")
+            }
+            if (!db.hasColumn("courses", "externalKey")) {
+                db.execSQL("ALTER TABLE courses ADD COLUMN externalKey TEXT")
+            }
+        }
+    },
+    object : Migration(52, 53) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            if (!db.hasColumn("courses", "reminderEnabled")) {
+                db.execSQL("ALTER TABLE courses ADD COLUMN reminderEnabled INTEGER NOT NULL DEFAULT 1")
+            }
+            if (!db.hasColumn("courses", "reminderLeadMinutes")) {
+                db.execSQL("ALTER TABLE courses ADD COLUMN reminderLeadMinutes INTEGER")
+            }
+        }
     }
 )
 

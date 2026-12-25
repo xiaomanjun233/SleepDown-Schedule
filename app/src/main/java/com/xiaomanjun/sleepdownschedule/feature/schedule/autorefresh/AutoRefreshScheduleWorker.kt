@@ -253,6 +253,51 @@ internal object AutoRefreshScheduleCoordinator {
         message
     }
 
+    /** Campus Life adapted pack timetable refresh stages into the exact same review flow. */
+    suspend fun stageCampusPackReview(
+        context: Context,
+        packId: String,
+        schoolName: String,
+        scheduleId: Int,
+        draft: com.xiaomanjun.sleepdownschedule.ImportDraft,
+        manuallyOpened: Boolean = true,
+    ): Pair<Boolean, String> = refreshMutex.withLock {
+        require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
+        val app = context.applicationContext
+        val target = snapshot(app, scheduleId)
+        val prepared = preserveTimingForAutoRefresh(target.config, target.periods, draft)
+        val pending = PendingScheduleRefresh.createForCampusPack(
+            packId = packId,
+            schoolName = schoolName,
+            state = target,
+            courses = prepared.courses,
+            config = prepared.config,
+            manuallyOpened = manuallyOpened,
+        )
+        val old = AutoRefreshReviewStore.load(app)?.takeIf { it.isCampusPackReview && it.adapterId == packId && it.scheduleId == scheduleId }
+        when (decideRefreshReview(old, pending, manuallyOpened, AutoRefreshReviewStore.wasReviewed(app, pending))) {
+            RefreshReviewDecision.Keep -> {
+                val retained = checkNotNull(old)
+                if (manuallyOpened && !retained.manuallyOpened) {
+                    AutoRefreshReviewStore.save(app, retained.copy(manuallyOpened = true))
+                }
+                if (manuallyOpened) AutoRefreshReviewStore.reopenReview()
+                true to context.getString(R.string.auto_refresh_pending_changes, retained.count)
+            }
+            RefreshReviewDecision.Replace -> {
+                AutoRefreshReviewStore.save(app, pending)
+                if (manuallyOpened) AutoRefreshReviewStore.reopenReview()
+                true to context.getString(R.string.auto_refresh_pending_changes, pending.count)
+            }
+            RefreshReviewDecision.Clear -> {
+                if (AutoRefreshReviewStore.load(app)?.isCampusPackReview == true) {
+                    AutoRefreshReviewStore.clear(app)
+                }
+                false to context.getString(R.string.auto_refresh_no_changes)
+            }
+        }
+    }
+
     private fun stageReview(
         context: Context, profile: AutoRefreshScheduleProfile, target: com.xiaomanjun.sleepdownschedule.AppState,
         draft: com.xiaomanjun.sleepdownschedule.ImportDraft, manual: Boolean

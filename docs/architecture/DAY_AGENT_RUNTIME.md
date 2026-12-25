@@ -1,6 +1,6 @@
-# Day Agent 工具与提示词运行规范
+# AI 助理（Day Agent）工具与提示词运行规范
 
-本文记录今日助手的请求阶段、工具生命周期和提示词边界，目标是减少无意义的模型轮次和重复上下文，同时保持模型自主选择工具、组合操作与迁移自检的能力。
+本文记录 AI 助理的请求阶段、工具生命周期和提示词边界，目标是减少无意义的模型轮次和重复上下文，同时保持模型自主选择工具、组合操作与迁移自检的能力。
 
 ## 会话与数据边界
 
@@ -20,14 +20,14 @@
 
 | 类型 | 工具 | 本轮策略 |
 | --- | --- | --- |
-| 一次性事实快照 | `GET_CURRENT_OVERVIEW`、`GET_WEEK_SCHEDULE`、`GET_SEMESTER_SCHEDULE`、`GET_PERIODS`、`GET_SETTINGS`、`GET_SCHEDULE_ADJUSTMENTS`、`GET_SCHEDULES` | 成功调用后从下一轮工具 schema 移除，结果继续保留在上下文 |
+| 一次性事实快照 | `GET_CURRENT_OVERVIEW`、`GET_WEEK_SCHEDULE`、`GET_SEMESTER_SCHEDULE`、`GET_PERIODS`、`GET_SETTINGS`、`GET_SCHEDULE_ADJUSTMENTS`、`GET_SCHEDULES`、`GET_CAMPUS_EXAMS`、`GET_CAMPUS_GRADES`、`GET_CAMPUS_CREDITS` | 成功调用后从下一轮工具 schema 移除，结果继续保留在上下文 |
 | 可重复检索 | `SEARCH_COURSES` | 一次组合关键词、记录 ID、精确名称/教师/地点、星期、节次与教学周；同参数结果走本轮缓存 |
 | 功能说明 | `GET_ACTION_GUIDE` | 按课程、作息、设置、调休、多课表、导航六个分区加载格式；可与必要事实同轮查询 |
 | 计划自检 | `PROPOSE_ACTIONS` | 单独提交完整数组；失败返回字段与原因供模型修正，成功直接结束本轮并展示确认卡 |
 | 低频写入 | `UPDATE_MEMORY` | 最多提供一次；仍受每日授权和频率 gate 控制 |
 | 外部公开事实 | MiMo `web_search` | 仅官方支持端点提供，不替代本地课表事实 |
 
-`GET_PERIODS` 是逐节精确时间的唯一来源；`GET_SETTINGS` 只输出设置键与结构化事实，并指向 `GET_PERIODS`，避免同一条计划依赖两份可能不同步的节次事实。`GET_SCHEDULE_ADJUSTMENTS` 提供调休整表，`GET_SCHEDULES` 提供多课表 ID/名称/当前使用状态。询问调休日期时直接使用调休结果或已核对版本的缓存回答；没有保存安排时说明未配置。只有明确要求进入页面时才提出导航，不能用 `OPEN_SETTINGS` 代替查询答案。
+`GET_PERIODS` 是逐节精确时间的唯一来源；`GET_SETTINGS` 只输出设置键与结构化事实，并指向 `GET_PERIODS`，避免同一条计划依赖两份可能不同步的节次事实。`GET_SCHEDULE_ADJUSTMENTS` 提供调休整表，`GET_SCHEDULES` 提供多课表 ID/名称/当前使用状态。询问调休日期时直接使用调休结果或已核对版本的缓存回答；没有保存安排时说明未配置。`GET_CAMPUS_EXAMS`、`GET_CAMPUS_GRADES` 与 `GET_CAMPUS_CREDITS` 读取本地已缓存的校园生活考试（待考倒计时与往期分学期）、成绩（加权绩点、加权均分与学期明细）及学分进度/课表自动更新摘要；`DayAgentRepository` 仅从 `CampusCacheStore` 装配只读 `AgentCampusSnapshot` 并将缓存时间戳纳入 `sourceHash`（从不读取凭据存储）。只有明确要求进入页面时才提出导航，不能用 `OPEN_SETTINGS` 代替查询答案。
 
 ## 写入原语
 
@@ -92,6 +92,9 @@ MiMo 联网搜索属于供应商服务端插件，不属于 SleepDown 本地函�
 - 总览、批量或跨周修改：`GET_SEMESTER_SCHEDULE`。
 - 节次和作息：`GET_PERIODS`。
 - 设置：`GET_SETTINGS`。
+- 校园考试：`GET_CAMPUS_EXAMS`。
+- 校园成绩与绩点：`GET_CAMPUS_GRADES`。
+- 学分进度与课表自动更新状态：`GET_CAMPUS_CREDITS`。
 - 节次结构可能改变课程实际时间时，在同一轮读取 `GET_PERIODS`、`GET_SETTINGS` 和所需课程范围。
 
 不使用 Kotlin 关键词路由裁掉模型尚未读取的能力；动态收窄只发生在不可变事实已经返回之后，因此不会因为中文表达差异漏掉必要工具。

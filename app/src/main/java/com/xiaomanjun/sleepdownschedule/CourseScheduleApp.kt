@@ -115,6 +115,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         AppMaterialPreferences.load(this)
         com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences.load(this)
         com.xiaomanjun.sleepdownschedule.data.preferences.VisualEffectsPreferences.get(this)
+        com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.restoreCachedIfAllowed(this)
         ChatGptAuthManager.initialize(this, ChatGptLoginService::class.java)
         AppIconManager.onIconApplied = { changed ->
             NotificationScheduler.refreshLiveUpdateIcon(this)
@@ -126,6 +127,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             runCatching { AutoRefreshWebSession.pruneRetiredProfiles(name) }
         }
         AutoRefreshScheduleWorker.ensureSchedule(this, refreshProfile)
+        com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker.ensureSchedule(this)
         com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.schedule(this)
         SleepDownRemoteConfig.initialize(this, applicationScope,
             onBootstrapLoaded = { appContext ->
@@ -163,6 +165,11 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.checkOnForeground(this@CourseScheduleApp)
+                if (com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences.get(this@CourseScheduleApp).current.isNetworkAllowed) {
+                    applicationScope.launch {
+                        com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.syncIfAllowed(this@CourseScheduleApp)
+                    }
+                }
                 setTaskExcludedFromRecents(false)
                 if (globalSettingsSaverLazy.isInitialized()) globalSettingsSaver.flushPending()
                 if (personalizationSaverLazy.isInitialized()) personalizationSaver.flushPending()

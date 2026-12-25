@@ -143,6 +143,7 @@ fun ChipTabRow(
     selectedColor: Color? = null,
     selectedContentColor: Color = contentColor,
     themeTint: Color = CouiTheme.materialTintFor(dark),
+    blurRadiusOverride: Float? = null,
 ) {
     require(items.map { it.key }.distinct().size == items.size) { "分类项的 key 必须唯一" }
     val selectedIndex = items.indexOfFirst { it.key == selectedKey }
@@ -251,6 +252,7 @@ fun ChipTabRow(
                             selectedColor = selectedColor,
                             selectedContentColor = if (enabled && item.enabled) selectedContentColor else disabledContentColor,
                             themeTint = themeTint,
+                            blurRadiusOverride = blurRadiusOverride,
                         )
                     }
                 }

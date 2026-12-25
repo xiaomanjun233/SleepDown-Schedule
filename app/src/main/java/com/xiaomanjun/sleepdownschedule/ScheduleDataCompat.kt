@@ -28,6 +28,7 @@ typealias ScheduleTermState = com.xiaomanjun.sleepdownschedule.model.ScheduleTer
 typealias CourseCardColorMode = com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
 typealias WeekCardTextAlignment = com.xiaomanjun.sleepdownschedule.model.WeekCardTextAlignment
 typealias WeekCardContentLayout = com.xiaomanjun.sleepdownschedule.model.WeekCardContentLayout
+typealias CourseItemType = com.xiaomanjun.sleepdownschedule.model.CourseItemType
 
 typealias CourseEntity = com.xiaomanjun.sleepdownschedule.model.CourseEntity
 typealias ScheduleProfileEntity = com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity

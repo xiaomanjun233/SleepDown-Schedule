@@ -58,6 +58,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionSourceView
 import com.xiaomanjun.sleepdownschedule.transition.captureTransitionPress
 import com.xiaomanjun.sleepdownschedule.core.ui.material.rememberGlowDockAccent
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockCapsuleTrim
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockPlusTrim
 
 private class DockSourceCrop {
     var width = 0
@@ -211,7 +213,7 @@ internal fun CouiHomeDock(
                 )
             }
             CouiDockBar(
-                modifier = Modifier
+                barModifier = Modifier
                     .onSizeChanged { barSize ->
                         crop.width = barSize.width
                         if (plusVisible && plusView != null) {
@@ -259,6 +261,7 @@ internal fun CouiHomeDock(
                 plusEnabled = plusEnabled,
                 menuWidth = dockWidth,
                 showPlusSurface = { plusView?.showsOverflow != false },
+                showPlusOverlay = { plusView?.showsOverflow != false && plusView?.presentsHardwareFrame != true },
                 onSelection = { trace("SleepDown Dock.select") { onSelect(it) } },
                 onAttachmentSettled = { visible ->
                     attachmentSettled = true
@@ -271,6 +274,12 @@ internal fun CouiHomeDock(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenMenu(DockImportSource(bounds, view = plusView))
                     }
+                },
+                menuTopOverlay = {
+                    FestiveDockCapsuleTrim(dockWidth = dockWidth, dark = effectiveDark)
+                },
+                plusTopOverlay = {
+                    FestiveDockPlusTrim(buttonSize = CouiDockDefaults.plusSize, dark = effectiveDark)
                 },
             )
         }

@@ -55,6 +55,14 @@ internal fun CouiMessageInput(
             modifier = Modifier.matchParentSize().graphicsLayer { alpha = request.surfaceAlpha() },
             backdrop = backdrop, dark = request.dark,
             shape = CouiAiInputShape,
+            sampleInvalidation = {
+                // Keep sampled pixels stationary in window space during press/drag flex.
+                press.scale.value
+                touch.scaleX.value
+                touch.scaleY.value
+                touch.translationX.value
+                touch.translationY.value
+            },
         ) {
             // Floating conversations omit the kit's page-wide gradient. Keep its tonal
             // separation inside the capsule, including on a uniform wallpaper.

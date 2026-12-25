@@ -61,7 +61,7 @@ internal fun MenuDismissCompletion(expanded: Boolean, motion: CouiMenuMotion, on
     }
 }
 
-internal class CouiMenuMotion(private val inspecting: Boolean) {
+internal class CouiMenuMotion(private val stationary: Boolean) {
     var visible by mutableStateOf(false)
     var path by mutableStateOf<CouiMenuMotionPath?>(null)
 
@@ -71,7 +71,7 @@ internal class CouiMenuMotion(private val inspecting: Boolean) {
     private var closing = false
 
     val frame: CouiMenuMotionFrame
-        get() = if (inspecting) {
+        get() = if (stationary) {
             CouiMenuMotionFrame(Offset.Zero, 1f, 1f)
         } else {
             CouiMenuMotionFrame(
@@ -82,7 +82,7 @@ internal class CouiMenuMotion(private val inspecting: Boolean) {
         }
 
     suspend fun animateTo(expanded: Boolean) {
-        if (inspecting) return
+        if (stationary) return
         val fromScratch = expanded && closing &&
             scaleProgress.value >= 0.6f && opacityProgress.value <= 0.15f
         closing = !expanded

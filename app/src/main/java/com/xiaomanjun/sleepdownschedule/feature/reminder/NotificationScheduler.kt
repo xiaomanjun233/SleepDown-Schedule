@@ -120,10 +120,11 @@ object NotificationScheduler {
             scheduleToday(context, effectiveState, liveUpdatePreferences)
             prefs.edit {putString(KEY_SCHEDULE_SIGNATURE, signature)}
         }
+        val anyReminderEnabled = hasAnyReminderEnabled(effectiveConfig, liveUpdatePreferences, effectiveState.courses)
         LiveUpdateRecoveryWorker.updateSchedule(
-            context, effectiveConfig.notificationsEnabled && effectiveConfig.notificationMode == NotificationMode.LIVE_UPDATE
+            context, anyReminderEnabled && effectiveConfig.notificationMode == NotificationMode.LIVE_UPDATE
         )
-        if (effectiveConfig.notificationsEnabled &&
+        if (anyReminderEnabled &&
             effectiveConfig.notificationMode == NotificationMode.LIVE_UPDATE &&
             liveUpdatePreferences.duringClassEnabled && XiaomiSuperIsland.isEnabled(context)
         ) {
@@ -142,6 +143,14 @@ object NotificationScheduler {
         }
     }
 
+    internal fun hasAnyReminderEnabled(
+        config: ScheduleConfigEntity,
+        preferences: LiveUpdatePreferencesSnapshot,
+        courses: List<CourseEntity>,
+    ): Boolean = config.notificationsEnabled ||
+        preferences.examReminderEnabled ||
+        courses.any { it.itemType == CourseItemType.TODO && it.reminderEnabled }
+
     internal suspend fun scheduleToday(
         context: Context,
         state: AppState,
@@ -151,7 +160,7 @@ object NotificationScheduler {
         createChannel(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         cancelPreviouslyScheduled(context, alarmManager)
-        if (!config.notificationsEnabled) {
+        if (!hasAnyReminderEnabled(config, liveUpdatePreferences, state.courses)) {
             return
         }
         val now = System.currentTimeMillis()
@@ -203,7 +212,10 @@ object NotificationScheduler {
             stopLiveUpdateService(context)
             return
         }
-        if (!config.notificationsEnabled || config.notificationMode != NotificationMode.LIVE_UPDATE) {
+        val preferences = LiveUpdatePreferences.read(context)
+        if (!hasAnyReminderEnabled(config, preferences, state.courses) ||
+            config.notificationMode != NotificationMode.LIVE_UPDATE
+        ) {
             Log.d(TAG, "skip immediate live update: disabled or mode=${config.notificationMode}")
             cancelLiveUpdateNotifications(context, includePreview = !XiaomiSuperIsland.hasActivePreview(context))
             stopLiveUpdateService(context)
@@ -218,11 +230,11 @@ object NotificationScheduler {
         val nowMillis = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
-        val preferences = LiveUpdatePreferences.read(context)
         val cloudHandlesPreClass = ColorOSCourseExperiment.suppressesPreClassLiveUpdate(context)
         val activePayload = ReminderPlan.coursePayloadsForDate(state, today, preferences, zone)
             .filter { payload ->
                 !cloudHandlesPreClass ||
+                    payload.kind != LiveUpdateKind.COURSE ||
                     (payload.startAtMillis() ?: Long.MAX_VALUE) <= nowMillis
             }
             .let { ReminderPlan.selectImmediateCoursePayload(it, nowMillis, config.notificationLeadMinutes) }

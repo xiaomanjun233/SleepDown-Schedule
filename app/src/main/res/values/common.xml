@@ -20,5 +20,4 @@
     <string name="calendar_sat_full">星期六</string>
     <string name="calendar_sun_full">星期日</string>
     <string name="duration_minutes">%1$s 分钟</string>
-    <string name="network_request_failed">网络请求失败</string>
 </resources>

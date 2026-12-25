@@ -31,7 +31,7 @@ ROOT_WILDCARD = re.compile(r"^import\s+" + re.escape(PACKAGE) + r"\.\*\s*;?\s*$"
 RAW_BACKDROP = r"(?:LayerBackdrop|rememberLayerBackdrop|drawBackdrop)"
 BACKDROP_CALL = re.compile(r"\b" + RAW_BACKDROP + r"\s*[({]")
 BACKDROP_ALIAS = re.compile(
-    r"^\s*import\s+com\.kyant\.backdrop\.(?:backdrops\.)?" + RAW_BACKDROP + r"\s+as\s+(\w+)",
+    r"^\s*import\s+com\.sleepdown\.backdrop\.(?:backdrops\.)?" + RAW_BACKDROP + r"\s+as\s+(\w+)",
     re.MULTILINE,
 )
 
@@ -153,7 +153,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
                         break
             if raw:
                 dependencies.append(Dependency(path, source.count("\n", 0, raw.start()) + 1,
-                                               owner, "kyant.backdrop"))
+                                               owner, "sleepdown.backdrop"))
         references = [(match[1], match.start()) for match in REFERENCE.finditer(source)]
         if ROOT_WILDCARD.search(source):
             references.extend((match[0], match.start()) for match in re.finditer(r"\b\w+\b", source)
@@ -172,7 +172,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
 
 
 def forbidden(edge: Dependency) -> bool:
-    if edge.target == "kyant.backdrop":
+    if edge.target == "sleepdown.backdrop":
         return True
     if edge.source == "feature.ai" and edge.target.startswith("feature."):
         return True

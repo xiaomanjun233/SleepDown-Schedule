@@ -36,7 +36,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.theme.CouiTheme
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.R
@@ -49,7 +49,6 @@ import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackScreen
-import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.feature.settings.NativeSpecialCourseEditorActivity
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPageDispatchActions
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPageExitBridge
@@ -260,9 +259,9 @@ private fun SettingsDetailHostContent(
         var timeSlotSaveRequest by remember { mutableIntStateOf(0) }
         var timeSlotCanSave by remember { mutableStateOf(false) }
         var autoRefreshWarehouseRequest by remember { mutableIntStateOf(0) }
-        val autoRefreshProfile = if (section == SettingsPage.AutoRefreshSchedule) {
-            AutoRefreshScheduleStore.observe(activity).collectAsStateWithLifecycle().value
-        } else null
+        val campusNavigation = remember(section) {
+            if (section == SettingsPage.AutoRefreshSchedule) com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusSettingsNavigation() else null
+        }
         var widgetEditorVisible by remember { mutableStateOf(false) }
         var interceptSystemBack by remember(section) { mutableStateOf(false) }
         var transitionRequestClose by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -290,14 +289,14 @@ private fun SettingsDetailHostContent(
                     return@content
                 }
                 DetailActivityScaffold(
-                    title = if (spec.isTimeSlotEditor) {
+                    title = campusNavigation?.title ?: if (spec.isTimeSlotEditor) {
                          if (spec.creatingTimeSlotCourse) activity.getString(R.string.settings_detail_add_special_course) else activity.getString(R.string.settings_detail_edit_special_course)
                      } else if (showingUpdateNotes) activity.getString(R.string.settings_detail_update_notes) else section.title(),
                     config = pageConfig,
                     centerTopBarTitle = spec.creatingTimeSlotCourse,
                     topBarVisible = !widgetEditorVisible,
                     avoidIme = !spec.isTimeSlotEditor,
-                    onBack = requestExit,
+                    onBack = campusNavigation?.onBack ?: requestExit,
                     topBarNavigation = settingsDetailTopBarNavigation(
                         creatingTimeSlotCourse = spec.creatingTimeSlotCourse,
                         immersiveUpdate = immersiveUpdate,
@@ -306,7 +305,7 @@ private fun SettingsDetailHostContent(
                         onBack = requestExit
                     ),
                     topBarActions = { topBackdrop ->
-                        SettingsDetailTopBarActions(
+                        if (campusNavigation?.title == null) SettingsDetailTopBarActions(
                             topBackdrop = topBackdrop,
                             section = section,
                             config = state.config,
@@ -314,7 +313,6 @@ private fun SettingsDetailHostContent(
                             creatingTimeSlotCourse = spec.creatingTimeSlotCourse,
                             scheduleEditReady = scheduleEditReady,
                             timeSlotCanSave = timeSlotCanSave,
-                            autoRefreshProfileMissing = autoRefreshProfile == null,
                             onSaveTimeSlot = { timeSlotSaveRequest++ },
                             onDeleteTimeSlot = { timeSlotDeleteRequest++ },
                             onRefreshAutoRefreshWarehouse = { autoRefreshWarehouseRequest++ },
@@ -374,6 +372,7 @@ private fun SettingsDetailHostContent(
                             showUpdateNotes = showingUpdateNotes,
                             onOpenUpdateNotes = { showingUpdateNotes = true },
                             autoRefreshWarehouseRequest = autoRefreshWarehouseRequest,
+                            campusNavigation = campusNavigation,
                             renderFeedbackInHost = false
                         )
                     )
@@ -423,7 +422,6 @@ private fun SettingsDetailTopBarActions(
     creatingTimeSlotCourse: Boolean,
     scheduleEditReady: Boolean,
     timeSlotCanSave: Boolean,
-    autoRefreshProfileMissing: Boolean,
     onSaveTimeSlot: () -> Unit,
     onDeleteTimeSlot: () -> Unit,
     onRefreshAutoRefreshWarehouse: () -> Unit,
@@ -436,7 +434,7 @@ private fun SettingsDetailTopBarActions(
         CouiSettingsToolbarButton(topBackdrop, onClick = onDeleteTimeSlot) {
             Icon(CouiIcons.Delete, strings.getString(R.string.settings_detail_delete_special_course), Modifier.size(20.dp), tint = CouiTheme.colorScheme.onSurface)
         }
-    } else if (section == SettingsPage.AutoRefreshSchedule && autoRefreshProfileMissing) {
+    } else if (section == SettingsPage.AutoRefreshSchedule) {
         TopGlassIconButton(
             backdrop = topBackdrop,
             config = settingsVisualConfig(config),

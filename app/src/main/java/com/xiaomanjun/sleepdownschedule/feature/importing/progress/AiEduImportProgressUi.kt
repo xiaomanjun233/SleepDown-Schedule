@@ -70,8 +70,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidPanel
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
@@ -121,6 +121,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogScene
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
+import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
@@ -129,7 +130,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
@@ -410,7 +410,9 @@ internal fun AiEduImportConversationPane(
                 LocalCenteredDialogSceneBackdrop provides conversationPopupScene,
                 LocalSettingsPopupBackdrop provides conversationPopupScene
             ) {
-            Box(Modifier.fillMaxSize().centeredDialogSceneProducer(conversationPopupScene)) {
+            AppOverlayHost(
+                underlayModifier = Modifier.centeredDialogSceneProducer(conversationPopupScene)
+            ) {
         DetailActivityScaffold(
             title = pageTitle,
             config = config,
@@ -509,10 +511,6 @@ internal fun AiEduImportConversationPane(
                 )
             }
             }
-                // The composer is a full-page sibling of the scaffold, so its cascading menus fall
-                // back to the process-wide popup registry. Without a root host in this Activity the
-                // model picker toggles `expanded` but nothing ever renders the popup.
-                MiuixPopupHost()
             }
         }
         AiEduImportHostOverlays(
@@ -546,7 +544,7 @@ private fun AiEduImportMessageList(
     current: AiEduImportProgress,
     config: ScheduleConfigEntity,
     backdrop: Backdrop?,
-    contentBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
+    contentBackdrop: com.sleepdown.backdrop.backdrops.LayerBackdrop,
     textColor: Color,
     composerHeightPx: Int,
     archivedPreviews: List<String?>,

@@ -34,12 +34,11 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidPanel
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
 
 internal enum class SettingsGroupPosition { Whole, First, Middle, Last }
 
@@ -67,11 +66,11 @@ internal fun SettingsGroup(
         }
         return
     }
-    val miuixLayout = LocalGlassMiuixEnabled.current
-    val shape = RoundedRectangle(if (miuixLayout) 24.dp else 30.dp).forGroupPosition(position)
+    val settingsThemeActive = LocalSleepDownSettingsTheme.current
+    val shape = RoundedRectangle(if (settingsThemeActive) 24.dp else 30.dp).forGroupPosition(position)
     val darkTheme = appUsesDarkTheme(config)
     val contentColor = if (darkTheme) ComposeColor.White else ComposeColor(0xFF111111)
-    if (miuixLayout) {
+    if (settingsThemeActive) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Column(
                 modifier = modifier
@@ -142,7 +141,7 @@ fun SettingsDivider(startIndent: androidx.compose.ui.unit.Dp = 16.dp) {
             color = com.itos.coui.theme.CouiTheme.colorScheme.outlineVariant)
         return
     }
-    if (LocalGlassMiuixEnabled.current) return
+    if (LocalSleepDownSettingsTheme.current) return
     Box(
         Modifier
             .fillMaxWidth()
@@ -164,11 +163,12 @@ fun GlassPreferenceCategory(text: String, modifier: Modifier = Modifier) {
         }
         return
     }
-    if (LocalGlassMiuixEnabled.current) {
-        MiuixSmallTitle(
+    if (LocalSleepDownSettingsTheme.current) {
+        Text(
             text = text,
-            modifier = modifier.fillMaxWidth(),
-            insideMargin = PaddingValues(start = 6.dp, top = 8.dp, bottom = 8.dp)
+            modifier = modifier.fillMaxWidth().padding(start = 6.dp, top = 8.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
         Text(

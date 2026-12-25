@@ -20,5 +20,4 @@
     <string name="calendar_sat_full">Saturday</string>
     <string name="calendar_sun_full">Sunday</string>
     <string name="duration_minutes">%1$s min</string>
-    <string name="network_request_failed">Network request failed</string>
 </resources>

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="campus_title">校园生活</string>
+    <string name="campus_pull_hint">下拉打开校园控制中心</string>
+    <string name="campus_pull_hint_label">下拉进入校园生活</string>
+    <string name="campus_back">返回</string>
+
+    <string name="campus_service_school">学校账号</string>
+    <string name="campus_service_school_empty">在线选择学校功能包</string>
+    <string name="campus_service_school_unconfigured">已安装，点击配置账号</string>
+    <string name="campus_service_school_configured">已配置，可同步校园数据</string>
+
+    <string name="campus_service_exams">考试安排</string>
+    <string name="campus_service_exams_empty">暂无考试缓存</string>
+
+    <string name="campus_service_grades">成绩查询</string>
+    <string name="campus_service_grades_empty">暂无成绩缓存</string>
+    <string name="campus_service_grades_summary">已缓存 %1$d 门成绩</string>
+
+    <string name="campus_service_update">课表更新</string>
+    <string name="campus_service_update_never">尚未同步</string>
+    <string name="campus_service_update_last">上次：%1$s</string>
+
+    <string name="campus_service_credits">学分进度</string>
+    <string name="campus_service_credits_empty">暂无学分数据</string>
+
+    <string name="campus_shell_refresh_catalogue">在线刷新目录</string>
+    <string name="campus_shell_refreshing">正在拉取…</string>
+    <string name="campus_shell_refresh_ok">已获取 %1$d 个校园功能包</string>
+    <string name="campus_shell_refresh_fail">拉取失败：%1$s</string>
+    <string name="campus_shell_no_pack">尚未安装校园功能包</string>
+
+    <string name="campus_tab_all">全部</string>
+    <string name="campus_search_pack_hint">搜索学校、ID 或维护者</string>
+    <string name="campus_search_grade_hint">搜索课程名</string>
+    <string name="campus_action_cancel">取消</string>
+    <string name="campus_action_save">保存账号</string>
+    <string name="campus_action_test_login">测试登录</string>
+    <string name="campus_action_testing">验证中…</string>
+    <string name="campus_action_sync">立即同步</string>
+    <string name="campus_action_syncing">同步中…</string>
+    <string name="campus_action_go_school">去配置学校账号</string>
+    <string name="campus_action_open_import_preview">打开导入预览确认</string>
+
+    <string name="campus_school_secret_saved_hint">已保存，留空保持不变</string>
+    <string name="campus_school_captcha_hint">该包包含自动验证码模型，当前阶段暂未启用本地推理；若支持 Cookie 字段可直接粘贴使用。</string>
+    <string name="campus_school_save_ok">凭据已加密保存</string>
+    <string name="campus_school_login_ok">登录验证成功</string>
+    <string name="campus_school_sign_out_ok">已退出登录</string>
+
+    <string name="campus_exams_upcoming">待考安排</string>
+    <string name="campus_exams_past">已结束</string>
+    <string name="campus_exams_term">%1$s–%2$s 学年 · 第%3$s学期</string>
+    <string name="campus_exams_term_first">一</string>
+    <string name="campus_exams_term_second">二</string>
+    <string name="campus_exams_month">%1$d月</string>
+    <string name="campus_exams_today">今天</string>
+    <string name="campus_exams_days_left">还有 %1$d 天</string>
+    <string name="campus_exams_seat">座位 %1$s</string>
+    <string name="campus_exams_empty_hint">暂未缓存考试安排，配置账号后点击右上角同步。</string>
+    <string name="campus_exams_sync_ok">已同步 %1$d 场考试</string>
+
+    <string name="campus_grades_avg_score">平均分</string>
+    <string name="campus_grades_gpa">GPA</string>
+    <string name="campus_grades_term_other">其他学期</string>
+    <string name="campus_grades_sort_default">默认</string>
+    <string name="campus_grades_sort_score">按成绩</string>
+    <string name="campus_grades_sort_credit">按学分</string>
+    <string name="campus_grades_empty_hint">暂未缓存成绩，配置账号后点击右上角同步。</string>
+    <string name="campus_grades_sync_ok">已同步 %1$d 条成绩</string>
+
+    <string name="campus_credits_remaining">还差 %1$s 学分</string>
+    <string name="campus_credits_done">已达标</string>
+    <string name="campus_credits_fallback_hint">当前功能包未声明独立学分要求，已基于成绩记录汇总。</string>
+    <string name="campus_credits_empty_hint">暂未缓存学分或成绩数据，请先同步。</string>
+    <string name="campus_credits_sync_ok">已同步学分数据（%1$d 条）</string>
+
+    <string name="campus_update_fetch">抓取并对比课表</string>
+    <string name="campus_update_fetching">抓取中…</string>
+    <string name="campus_update_term">学期：%1$s · 共 %2$d 周</string>
+    <string name="campus_update_diff_summary">新增 %1$d · 移除 %2$d · 变更 %3$d · 远端共 %4$d 门</string>
+    <string name="campus_update_added">新增课程</string>
+    <string name="campus_update_removed">已移除课程</string>
+    <string name="campus_update_changed">内容变更</string>
+    <string name="campus_update_no_diff">与当前课表一致，无需更新。</string>
+    <string name="campus_update_hint">抓回的课表会先进入现有导入预览确认页，不会直接覆盖当前数据。</string>
+
+    <string name="campus_cap_unsupported">当前功能包未声明此能力</string>
+    <string name="campus_need_config">请先安装并配置学校账号</string>
+    <string name="campus_error_prefix">操作失败：%1$s</string>
+    <string name="campus_update_slot_format">周%1$d 第%2$d–%3$d节</string>
+    <string name="campus_catalogue_empty_hint">尚未拉取功能包目录，点击右上角刷新或下方按钮获取。</string>
+    <string name="campus_tab_adapted_schools">适配学校</string>
+    <string name="campus_tab_general_tools">通用工具</string>
+    <string name="campus_tab_adapted_short">适配</string>
+    <string name="campus_tab_other_schools">其他学校</string>
+    <string name="campus_other_schools_notice">以下学校暂未适配校园服务功能包，只能使用自动刷新课表。</string>
+    <string name="campus_other_schools_loading">正在加载学校列表…</string>
+    <string name="campus_other_schools_empty">暂无可显示的其他学校</string>
+    <string name="campus_setup_open_browser">进入浏览器登录</string>
+    <string name="campus_setup_browser_hint">按功能包说明完成登录，再回填 Cookie 并保存。</string>
+    <string name="campus_cookie_filled">已回填 Cookie，请保存或测试登录。</string>
+    <string name="campus_setup_credentials_title">账号与参数</string>
+    <string name="campus_fast_scroll_desc">字母索引</string>
+    <string name="campus_search_empty_hint">没有匹配的功能包</string>
+    <string name="campus_account_signed_in">已登录</string>
+    <string name="campus_account_pending_config">待配置账号</string>
+    <string name="campus_account_edit_credentials">账号与登录</string>
+    <string name="campus_account_switch_school">切换学校</string>
+    <string name="campus_account_shared_login">使用校园服务功能包登录</string>
+    <string name="campus_account_fallback_hint">当前使用课表自动刷新，可在学校账号中选择校园服务。</string>
+    <string name="campus_account_sign_out">退出登录</string>
+    <string name="campus_account_sign_out_confirm">确认退出登录</string>
+    <string name="campus_beta_badge">Beta</string>
+    <string name="campus_webview_login_title">网页登录</string>
+    <string name="campus_webview_login_capture">导入 Cookie</string>
+    <string name="campus_webview_login_hint">登录后按功能包说明进入指定页面，点击导入。</string>
+    <string name="campus_webview_login_no_url">请先填写教务地址（https://…）</string>
+    <string name="campus_webview_login_empty_cookie">暂未读取到 Cookie，请确认已完成登录。</string>
+    <string name="campus_download_dialog_title">正在下载功能包</string>
+    <string name="campus_download_dialog_failed">下载失败</string>
+    <string name="campus_action_retry">重试</string>
+    <string name="campus_exams_synced_schedule_ok">已同步 %1$d 场考试，其中 %2$d 场已写入首页课表</string>
+    <string name="campus_home_refresh_all">刷新校园数据</string>
+    <string name="campus_home_last_sync">上次同步 %1$s</string>
+    <string name="campus_home_exam_today">今天</string>
+    <string name="campus_home_exam_tomorrow">明天</string>
+    <string name="campus_home_exam_in_days">%1$d 天后</string>
+    <string name="campus_home_exam_all_done">近期考试已结束</string>
+    <string name="campus_home_gpa_unit">GPA</string>
+    <string name="campus_home_avg_unit">均分</string>
+    <string name="campus_home_grade_count">%1$d 门</string>
+    <string name="campus_home_update_pending">%1$d 项变更</string>
+    <string name="campus_home_update_pending_hint">点击查看待确认变更</string>
+    <string name="campus_update_review_pending">查看待确认变更（%1$d 项）</string>
+    <string name="campus_home_update_up_to_date">已是最新</string>
+    <string name="campus_home_update_courses">%1$d 门课</string>
+    <string name="campus_profile_nickname_title">自定义昵称</string>
+    <string name="campus_profile_nickname_hint">输入在校园生活首页显示的昵称</string>
+    <string name="campus_profile_nickname_dialog_message">留空保存将恢复显示学校名称。</string>
+    <string name="campus_profile_avatar_title">自定义头像</string>
+    <string name="campus_profile_avatar_set">已设置</string>
+    <string name="campus_profile_not_set">未设置</string>
+    <string name="campus_profile_avatar_choose">从相册选择</string>
+    <string name="campus_profile_avatar_reset">恢复默认头像</string>
+    <string name="campus_profile_avatar_dialog_message">可更换新的圆形头像或恢复默认图标。</string>
+    <string name="campus_profile_crop_avatar">裁切头像</string>
+    <string name="campus_profile_crop_avatar_hint">双指缩放或拖动以调整头像区域</string>
+    <string name="campus_profile_avatar_read_failed">无法读取所选图片</string>
+    <string name="campus_profile_avatar_save_failed">头像保存失败，请重试</string>
+    <string name="campus_profile_saving">正在保存…</string>
+    <string name="campus_profile_avatar_desc">用户头像</string>
+    <string name="campus_home_credits_earned_only">已修 %1$s 学分</string>
+    <string name="campus_service_ai_assistant">AI 助理</string>
+    <string name="campus_service_ai_assistant_hint">问课表、日程或直接安排待办</string>
+    <string name="campus_home_exam_more">共 %1$d 场待考</string>
+    <string name="campus_credits_unit">学分</string>
+    <string name="campus_credits_earned_of_total">共修 %2$s 学分</string>
+    <string name="campus_credits_earned_summary">已获学分 %1$s / 修读 %2$s</string>
+    <string name="campus_credits_failed_count">未通过 %1$d 门</string>
+    <string name="campus_credits_courses_and_failed">共 %1$d 门 · 未通过 %2$d 门</string>
+    <string name="campus_credits_group_graduation">毕业学分</string>
+    <string name="campus_credits_group_public">公选课</string>
+    <string name="campus_credits_public_pair">公选课 %1$s / %2$s</string>
+    <string name="campus_credits_req_summary">已修 %1$s / 要求 %2$s 学分</string>
+    <string name="campus_credits_req_count">共 %1$d 项要求</string>
+    <string name="campus_credits_by_type_title">按课程类别汇总</string>
+    <string name="campus_credits_by_term_title">已修课程学分</string>
+    <string name="campus_credits_value">%1$s 学分</string>
+</resources>

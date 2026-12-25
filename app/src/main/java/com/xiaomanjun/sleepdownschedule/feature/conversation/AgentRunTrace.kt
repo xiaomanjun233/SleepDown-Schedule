@@ -290,7 +290,10 @@ internal fun AgentRunStatus.displayText(strings: Resources): String {
         "读取应用设置" -> R.string.ai_settings
         "读取调休安排" -> R.string.ai_adjustments
         "读取课表列表" -> R.string.ai_schedules
-        "更新助手记忆" -> R.string.ai_memory
+        "读取考试安排" -> R.string.ai_campus_exams
+        "读取成绩记录" -> R.string.ai_campus_grades
+        "读取学分进度" -> R.string.ai_campus_credits
+        "更新助手记忆", "更新助理记忆" -> R.string.ai_memory
         "正在切换备用配置" -> R.string.ai_fallback
         "核对操作意图" -> R.string.ai_verify
         "联网搜索" -> R.string.ai_web

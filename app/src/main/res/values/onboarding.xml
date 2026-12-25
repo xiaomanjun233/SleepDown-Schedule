@@ -1,9 +1,4 @@
 <resources>
-    <string name="onboarding_preview_settings">设置</string>
-    <string name="onboarding_preview_general">通用</string>
-    <string name="onboarding_preview_schedule">课程表</string>
-    <string name="onboarding_preview_course">课程</string>
-    <string name="onboarding_preview_classroom">教室</string>
     <string name="guide_update_error">更新失败：%1$s</string>
     <string name="guide_network_error">请检查网络连接</string>
     <string name="guide_agree_notice">继续使用即表示你已阅读并了解上述数据与权限说明</string>
@@ -18,15 +13,13 @@
     <string name="guide_close">关闭</string>
     <string name="guide_ai_service">AI 服务</string>
     <string name="guide_ai_service_info">默认启用每日免费 AI，随时可在「设置 → AI 设置」切换模型或填写自有 Key</string>
-    <string name="guide_ai_enable">开启 AI 助手</string>
+    <string name="guide_ai_enable">开启 AI 助理</string>
     <string name="guide_ai_enabled">已启用，支持自然语言查课、调课与智能导课</string>
     <string name="guide_ai_disabled">已关闭，仅保留本地离线课表计算</string>
     <string name="guide_ai_preferences">AI 使用习惯</string>
-    <string name="guide_ai_preferences_info">可根据个人习惯随时在「设置 → 今日 AI 助理」重新调整；日视图默认展示助理卡片，不再弹窗询问</string>
+    <string name="guide_ai_preferences_info">可根据个人习惯随时在「设置 → AI 助理」重新调整；日视图默认展示助理卡片，不再弹窗询问</string>
     <string name="guide_ai_day_card">日视图 AI 助理卡片</string>
     <string name="guide_ai_day_hint">在今日页面显示下节课倒计时与对话入口</string>
-    <string name="guide_ai_week">周视图下拉呼出助理</string>
-    <string name="guide_ai_week_hint">在周视图顶栏下拉快速打开全屏 AI 对话</string>
     <string name="guide_ai_memory">记住我的偏好与习惯</string>
     <string name="guide_ai_memory_info">允许助理跨对话记住你的作息与常用调整习惯</string>
     <string name="guide_period_eight">第8节</string>
@@ -42,7 +35,7 @@
     <string name="guide_back">返回上一步</string>
     <string name="guide_views">日周视图，一屏掌控</string>
     <string name="guide_views_body">今日倒计时与本周整表跟手切换，自动折叠重叠课程、标注调休与单双周。</string>
-    <string name="guide_assistant">今日 AI 与多渠道导入</string>
+    <string name="guide_assistant">AI 助理与多渠道导入</string>
     <string name="guide_assistant_body">支持教务导入、截图 / PDF / Excel 与口令导入，随时问助理查课调课。</string>
     <string name="guide_reminders">课前实况，抬眼即见</string>
     <string name="guide_reminders_body">支持流体云、超级岛与实况通知提醒，上课自动开启勿扰，桌面小组件同步今日课表。</string>
@@ -125,7 +118,7 @@
     <string name="guide_choose_style">选择视觉风格</string>
     <string name="guide_appearance">外观与视图</string>
     <string name="guide_live">通知与实时活动</string>
-    <string name="guide_assistant_prefs">AI 助手与习惯</string>
+    <string name="guide_assistant_prefs">AI 助理与习惯</string>
     <string name="guide_permissions">权限授权</string>
     <string name="guide_first_schedule">导入你的第一张课表</string>
     <string name="guide_continue">继续</string>

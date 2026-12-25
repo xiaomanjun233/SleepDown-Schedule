@@ -33,8 +33,8 @@ import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.backdrop.CourseMaterialSampling
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.kyant.backdrop.backdrops.MaterialBackdrop
-import com.kyant.backdrop.backdrops.MaterialBackdropFilter
+import com.sleepdown.backdrop.backdrops.MaterialBackdrop
+import com.sleepdown.backdrop.backdrops.MaterialBackdropFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

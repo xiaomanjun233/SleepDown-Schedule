@@ -7,15 +7,17 @@
 ## 仓库区域
 
 - `app/`：Android 应用主模块。
-- [agent-runtime/](../../agent-runtime/) 是独立 JVM 模块。它使用 Java 17 字节码，负责模型回合、工具回执和输入队列。执行 `:agent-runtime:test` 可单独检查这些规则。
+- [sleepdown-backdrop/](../../sleepdown-backdrop/) 为 SleepDown 背景采样与液态玻璃渲染引擎模块（`:sleepdown-backdrop`，包名 `com.sleepdown.backdrop`，基于 `Kyant0/AndroidLiquidGlass` 演进而来并保留 Apache-2.0 许可声明）。
+- [agent-runtime/](../../agent-runtime/) 是独立 JVM 模块，负责 AI 模型回合、工具回执和输入队列；执行 `:agent-runtime:test` 可单独检查。
+- `schedule-domain/`：纯 JVM 课表日期、周次与时间规则模块；执行 `:schedule-domain:test` 可单独检查。
 - `benchmark/`：Macrobenchmark 与 Baseline Profile，不承载业务实现。
 - `coloros-wakeup-proxy/`：厂商课程读取兼容组件，独立包名和版本。
-- `third_party/coui-kit/` 为 COUI-Kit 源码，凝光适配在 `glow/`。共用的弹窗和选择器也使用 Kit 公开组件。
-- `third_party/kyant-backdrop/` 为本地 Backdrop 源码模块，独立许可证文本放在 `third_party/notices/`。
+- `third_party/coui-kit/` 为内置 COUI-Kit 源码（`:sleepdown-coui`），凝光适配在 `glow/`，弹窗与选择器直接复用 Kit 公开组件。
+- `third_party/notices/`：第三方许可文本。
 - `app/src/main/icon-artwork/` 保存图标原稿。`scripts/crop_launcher_icons.py` 裁切四款固定明暗图标，打包直接使用 `res/` 中已有的资源。
 - `sleepdown-site/`：独立静态官网，不参与 Android Gradle 构建。
-- `docs/`：架构、迁移、性能与交接记录。
-- `patches/`：第三方依赖补丁。
+- `docs/`：标准架构、设计系统、性能基线、发布模型与交接记录。
+- `patches/`：上游差异记录与历史补丁档案（已无外部 Miuix 源码补丁依赖）。
 - `release-notes/`：面向用户的版本说明。
 - `SleepDown-Server/`：本地私有后端，始终保持 Git 忽略，不属于公开 Android 工程。
 
@@ -42,10 +44,9 @@ app ──装配──> feature ──> domain/model
 - `platform/coloros/` 负责 ColorOS 状态栏点击回顶。厂商课表读取走 `feature/coloros/`，与视效选择无关。
 - `feature/`：按用户功能纵向组织的页面、状态和工作流。
 - `feature/experimental/` 提供厂商实验能力和稳定 Android 入口，相关设置界面归 `feature/settings/experimental/`。专属 Shizuku/root 桥接分别在 `app/src/github/` 和 `app/src/store/`。
-- `glow/` 和 `glass/` 分别实现凝光和液态玻璃。两者不相互引用，也不依赖厂商功能。
-- `backdrop/` 管理两者共用的背景源、课程卡片纹理和采样生命周期，不引用具体视效包。
+- `glow/` 和 `glass/` 分别实现凝光和液态玻璃（含 `glass/components/` 下的液态基础控件）。两者不相互引用，也不依赖厂商功能。
+- `backdrop/` 管理两者共用的背景源、课程卡片纹理和采样生命周期，不引用具体视效包；底层渲染原语由 `:sleepdown-backdrop`（`com.sleepdown.backdrop`）提供。
 - `transition/`：跨 Activity 转场统一框架，金标 SharedViewKit 按能力与路线启用。
-- `com.kyant.backdrop.catalog/`：SleepDown 修改过的第三方组件，保持原包名和许可说明。
 
 ## 文件规则
 
@@ -67,7 +68,7 @@ app ──装配──> feature ──> domain/model
 - Home、周视图、Morph 与玻璃代码拆分时保持函数体、Modifier 顺序、几何和时间参数不变。
 - 每批变更使用独立回退点，并执行与风险相称的最小充分验证。
 
-## 当前落地结构（2026-12-16 核对）
+## 当前目录结构
 
 ```text
 com/xiaomanjun/sleepdownschedule/
@@ -95,11 +96,13 @@ com/xiaomanjun/sleepdownschedule/
 │   └── agent/AgentActions.kt        # 助手操作模型
 ├── data/                             # 数据入口
 │   ├── ai/                          # 免费 AI 配额读写与校验
+│   ├── campus/                      # 校园生活本地凭据与成绩/考试/学分缓存
 │   ├── local/                       # Room、DAO、连续迁移
 │   ├── repository/                  # 事务与统一读写
 │   └── preferences/                 # 视效和助理偏好
 ├── domain/                           # 业务规则
 │   ├── agent/                       # 计划预览、验证、课程片段
+│   ├── campus/                      # 校园功能包解析、表达式引擎、加密与记录归组
 │   ├── course/                      # 课程、冲突计算与片段合并计划
 │   ├── reminder/                    # 实时提醒载荷
 │   └── schedule/                    # 学期、周次、节次、时间规则
@@ -107,14 +110,18 @@ com/xiaomanjun/sleepdownschedule/
 │       └── CourseLessonPlan.kt      # 逐节时长、课间与开始时间覆盖的校验和生成
 ├── core/
 │   ├── {ai,analytics,identity,legal,lifecycle,performance,remoteconfig,wallpaper,web}/
-│   └── ui/                         # 基础交互、布局、主题、材质协议和基础控件
+│   └── ui/                         # 基础交互、布局、AppOverlayHost 浮层宿主、主题与材质协议
 ├── ui/
-│   ├── designsystem/                # Dialog、Picker、QuickSheet 和设计参数
-│   ├── {chrome,controls}/           # 顶栏、按钮与值控件
-│   └── {scaffold,settings}/         # 页面壳和设置表单
+│   ├── designsystem/                # Dialog、Picker、QuickSheet、浮动按钮与设计参数
+│   ├── {chrome,controls}/           # 顶栏、液态/凝光值控件与搜索栏
+│   └── {scaffold,settings}/         # 页面壳、设置表单与 COUI 锚点 Popup 引擎
 ├── platform/coloros/                 # ColorOS 系统交互
 │   └── ColorOsStatusBarScrollToTop.kt # 状态栏点击回顶
 ├── feature/
+│   ├── campus/                      # 校园生活（控制中心、Pack 运行时、成绩/学分/考试、账号与自动刷新）
+│   │   ├── pack/                    # 校园功能包索引与缓存仓库
+│   │   ├── runtime/                 # HTTP/会话、考试同步、WorkManager 课表自动刷新
+│   │   └── ui/                      # 下拉状态机、控制中心、二级页与卡片材质
 │   ├── home/
 │   │   ├── day/                     # 日视图、壁纸、可读性、课程卡片
 │   │   ├── week/                    # 周视图、课程布局、编辑手势会话
@@ -165,7 +172,8 @@ com/xiaomanjun/sleepdownschedule/
 │   ├── GlowRenderers.kt             # 装配 COUI-Kit 材质
 │   ├── CouiMaterialSurface.kt       # 课程、面板的凝光外观
 │   └── CourseMaterialPreferences.kt # 兼容既有材质偏好
-├── glass/                            # 液态玻璃、折射和渐进模糊
+├── glass/                            # 液态玻璃、折射、渐进模糊与液态基础控件
+│   ├── components/                  # LiquidButton、LiquidPanel、LiquidSlider、LiquidToggle、LiquidBottomTabs 及交互助手
 │   └── ui/                          # 配色算法、表面、光照、课程卡片
 └── transition/                       # 跨 Activity 转场
     └── legacy/                      # 当前成熟转场路线
@@ -224,7 +232,7 @@ com/xiaomanjun/sleepdownschedule/
 | [导航与导入](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/navigation/) | `HomeTabNavigation`、`HomeSidebarHost`、`HomePaneNavigation`、`HomeSecondaryPane`、`HomeImportRoute`、`HomeImportSubmission` | 底栏和侧栏共用日周切换规则。侧栏先取消课表预览，再由前台分栏处理退出请求。小屏打开导入 Activity，大屏复用分栏表单。 |
 | [外观与个性化](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/appearance/) | `HomeAppearance`、`HomeWallpaperLayers`、`HomeCourseSampling`、`HomeCourseColors`、`HomeTopBarLayers`、`HomeDock`、`HomePersonalization` | 文字取色使用可见裁切区域。壁纸显示亮度独立于玻璃采样。无界星期行绘于渐变和顶栏之上。滑杆预览期间实时绘制页面。 |
 | [菜单与跨窗口交接](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/menu/) | `HomeMenuState`、`HomeMenuActions`、`HomeMenuRequests`、`HomeMenuLayers`、`HomeMenuDestination` | 区分菜单自身回弹与目标 Activity 接管的返回。首页锚点菜单收起后再打开跳周、课表设置和多课表管理。凝光系统菜单在点选时提交操作，收起完成后清理窗口状态。 |
-| [课程弹层](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/course/) | `HomeCourseEditing`、`HomeCoursePopups`、`HomeCourseEditors`、`HomeCourseEditConfirmation` | 停补课编辑定位到原课程。Miuix 弹层与页面是同级节点。编辑表单在选择保存范围和退出动画期间保留。 |
+| [课程弹层](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/course/) | `HomeCourseEditing`、`HomeCoursePopups`、`HomeCourseEditors`、`HomeCourseEditConfirmation` | 停补课编辑定位到原课程。`AppOverlayHost` 弹层与页面是同级节点。编辑表单在选择保存范围和退出动画期间保留。 |
 | [多课表](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/schedule/) | `HomeSchedulePicker`、`HomeScheduleOverlays` | 首页与助手共用选择器。管理页与入口位于缩放层内、录制层外，入口不会出现在预览中。快速设置在事务内合并改动，保存成功后再打开详情。 |
 | [绘制与缓存](../../app/src/main/java/com/xiaomanjun/sleepdownschedule/app/ui/home/scene/) | `HomeSceneRecorder`、`HomePickerFrames`、`HomeSceneSources`、`HomeOverlayBackdrops`、`HomeOverlayDepth`、`HomeDetailCapture` | 录制成功后才发布预览帧。区分整页、课程壁纸和标题栏下方的正文。助理、编辑器、弹窗在绘制时读取实时坐标和缩放。跨窗口坐标在捕获时读取。 |
 

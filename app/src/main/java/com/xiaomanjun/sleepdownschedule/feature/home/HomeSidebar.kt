@@ -85,7 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.itos.coui.motion.couiTouchMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -98,6 +98,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockCapsuleTrim
 
 internal enum class HomeSidebarDestination { Day, Week, Settings, Courses, Schedules, EduImport }
 
@@ -368,6 +369,22 @@ internal fun HomeSidebar(
                     onNavigate = ::navigate,
                     onExpand = { state.expanded = true }
                 )
+            }
+            if (!state.expanded || moving) {
+                val tabBarAlpha = state.tabBarAlpha()
+                if (tabBarAlpha > 0.01f) {
+                    FestiveDockCapsuleTrim(
+                        dockWidth = tabWidth,
+                        dark = !lightGlass,
+                        showAccents = false,
+                        modifier = Modifier
+                            .size(tabWidth, HomeSidebarTabHeight)
+                            .graphicsLayer {
+                                clip = false
+                                alpha = tabBarAlpha
+                            },
+                    )
+                }
             }
             if (state.expanded || moving) {
                 Column(

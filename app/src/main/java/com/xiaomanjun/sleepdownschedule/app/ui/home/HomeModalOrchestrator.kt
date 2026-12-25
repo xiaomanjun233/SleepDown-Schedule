@@ -51,12 +51,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettings
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettingsHost
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
-import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantHost
-import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantStage
-import com.xiaomanjun.sleepdownschedule.feature.agent.HomeAssistantState
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOverlay
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
@@ -85,7 +80,7 @@ import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsDetailPageExtra
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -98,8 +93,6 @@ internal data class HomePopupScope(
     val homeMode: HomeMode,
     val showReturnDateButton: Boolean,
     val canSelectWeekAddSlot: Boolean,
-    val weekAssistantAvailable: Boolean,
-    val weekAssistantRemindersAllowed: Boolean,
     val countdownCinematicAvailable: Boolean,
     val countdownFromDayCard: Boolean,
     val scene: HomeSceneSources,
@@ -113,8 +106,6 @@ internal data class HomePopupScope(
     val courseCopy: CourseCopyController,
     val pickerState: SchedulePickerState,
     val quickSettings: HomeQuickSettings,
-    val homeAssistant: HomeAssistantState,
-    val dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
     val dayAgentCountdownCinematic: DayAgentCountdownCinematicState,
 )
 
@@ -156,8 +147,8 @@ internal data class HomeModalScope(
     val scheduleProfiles: List<ScheduleProfileEntity>,
     val canUseHomeNavigation: Boolean,
     val versionWelcomeVisible: Boolean,
-    val chromeBackdrop: com.kyant.backdrop.Backdrop,
-    val dialogBackdrop: com.kyant.backdrop.Backdrop,
+    val chromeBackdrop: com.sleepdown.backdrop.Backdrop,
+    val dialogBackdrop: com.sleepdown.backdrop.Backdrop,
     val adaptiveMetrics: HomeAdaptiveMetrics,
     val hasActiveCourseEditor: Boolean,
     val hasActiveMenuRequest: Boolean,
@@ -188,18 +179,15 @@ internal data class HomeModalScope(
 internal fun HomePopupOrchestrator(
     scope: HomePopupScope,
     dockPlusAnchor: () -> HomeDockPlusAnchor,
-    handleHomeAgentAction: AgentActionHandler,
     readQuickSettingsDraft: (Int) -> QuickScheduleDraft?,
     onReturnToScheduleManager: () -> Unit,
     onSaveQuickSettings: (QuickScheduleDraft, QuickScheduleDraft, (String?) -> Unit) -> Unit,
-    onImportFiles: (List<Uri>) -> Unit,
     onRequestCourseEditScope: (List<CourseEntity>, List<CourseEntity>, Int?) -> Unit,
     onRequestCourseDeleteScope: (List<CourseEntity>, Int?) -> Unit,
 ) {
     val context = LocalContext.current
     val strings = context.resources
     val state = scope.currentSchedule.value
-    val weekAssistantConversation = scope.homeAssistant.stage == HomeAssistantStage.Conversation
     val courseEditorRequest = scope.editing.registry.active.request
     Box(Modifier.fillMaxSize()) {
         HomeReturnDateButton(
@@ -247,16 +235,6 @@ internal fun HomePopupOrchestrator(
                     )
                 }
             }
-        )
-        HomeAssistantHost(
-            controller = scope.homeAssistant,
-            state = state,
-            available = scope.weekAssistantAvailable,
-            remindersAllowed = scope.weekAssistantRemindersAllowed,
-            backdrop = if (weekAssistantConversation) scope.overlays.weekAssistant else scope.scene.centeredDialog,
-            backgroundMotion = scope.dayAgentBackgroundMotionState,
-            onAgentAction = handleHomeAgentAction,
-            onImportFile = onImportFiles
         )
         HomeCoursePopups(
             scope.currentSchedule,
@@ -447,7 +425,8 @@ internal fun HomeModalOrchestrator(
 
     WebDavRestorePrompt(
         scope.state.config,
-        canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && dialogs.request == null &&
+        canShow = prompts.allowLocalPrompts && !prompts.showAiOffer && !prompts.showFestiveOffer &&
+            dialogs.request == null &&
             scope.imports.scriptPrompt == null && !scope.hasActiveCourseEditor && !scope.hasActiveMenuRequest
     ) {
         context.startActivity(
@@ -457,7 +436,8 @@ internal fun HomeModalOrchestrator(
     }
 
     prompts.Dialogs(scope.state.config) {
-        if (!scope.versionWelcomeVisible && !prompts.showAiOffer && dialogs.request == null &&
+        if (!scope.versionWelcomeVisible && !prompts.showAiOffer && !prompts.showFestiveOffer &&
+            dialogs.request == null &&
             scope.imports.pendingSetupId == null && !scope.hasQuickSettingsDraft && !prompts.remotePending
         ) {
             scope.imports.ScriptPrompt(scope.state.config)
@@ -481,11 +461,12 @@ internal fun HomeModalOrchestrator(
         )
     }
 
-    GlassMiuixSettingsTheme(settingsVisualConfig(scope.state.config)) {
+    SleepDownSettingsTheme(settingsVisualConfig(scope.state.config)) {
         AutoRefreshReviewHost(
             config = scope.state.config,
             schedules = scope.scheduleProfiles,
             enabled = scope.canUseHomeNavigation && !scope.versionWelcomeVisible && !prompts.showAiOffer &&
+                !prompts.showFestiveOffer &&
                 !prompts.remotePending &&
                 prompts.holiday == null && scope.automaticUpdates.dialog == null
         )

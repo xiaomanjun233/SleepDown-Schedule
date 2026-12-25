@@ -360,7 +360,10 @@ private fun DialogCard(
     onCardPositioned: (LayoutCoordinates) -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val blur = if (material != null) rememberCouiKawaseBlur(checkNotNull(backdrop), colors.surface, material.blurRadius) else null
+    val blur = if (material != null) rememberCouiKawaseBlur(
+        checkNotNull(backdrop), colors.surface, material.blurRadius,
+        ignoreSettings = material.blurRadius > 0,
+    ) else null
     val materialEffect = if (Build.VERSION.SDK_INT >= 33 && material != null) {
         rememberCouiMaterialEffect(
             material.mix, material.blend, material.blendMode,

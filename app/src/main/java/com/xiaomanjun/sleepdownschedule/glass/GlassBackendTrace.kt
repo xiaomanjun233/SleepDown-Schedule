@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.glass
 
 import android.os.Build
 import android.os.Trace
-import com.kyant.backdrop.BackdropDiagnostics
+import com.sleepdown.backdrop.BackdropDiagnostics
 
 /** One process-wide diagnostic sink, leased by live scenes; never retains scene or UI objects. */
 internal object GlassBackendTrace {
@@ -32,6 +32,6 @@ internal object GlassBackendTrace {
     @Synchronized private fun record(event: String, delta: Long) {
         val total = (counters[event] ?: 0L) + delta
         counters[event] = total
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Trace.setCounter("Kyant.$event", total)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Trace.setCounter("SleepDown.Backdrop.$event", total)
     }
 }

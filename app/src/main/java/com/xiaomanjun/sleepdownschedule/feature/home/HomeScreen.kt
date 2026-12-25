@@ -29,13 +29,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticMiuixOverscrollFactory
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
-import com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalPullGestureExclusions
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
@@ -90,16 +90,16 @@ internal fun HomeScreen(
     modeMotion: HomeSwitchMotion = rememberHomeSwitchMotion(mode == HomeMode.Week, "home-mode"),
 ) {
     val modeStateHolder = rememberSaveableStateHolder()
-    val homeOverscrollFactory = rememberHapticMiuixOverscrollFactory()
+    val homeOverscrollFactory = rememberHapticOverscrollFactory(firstArrivalTopOnly = true)
     val cardColor = remember(state.config.cardColorArgb, state.config.cardAlpha) {
         ComposeColor(state.config.cardColorArgb.toInt()).copy(alpha = state.config.cardAlpha)
     }
     val textColor = homeForegroundColor(state.config)
     var weekEditMode by remember(state.config.id) { mutableStateOf(false) }
     LaunchedEffect(mode) { if (mode != HomeMode.Week) weekEditMode = false }
-    val homeAssistant = com.xiaomanjun.sleepdownschedule.feature.agent.LocalHomeAssistant.current
-    SideEffect { homeAssistant?.editing = weekEditMode }
-    DisposableEffect(homeAssistant) { onDispose { homeAssistant?.editing = false } }
+    val pullExclusions = LocalPullGestureExclusions.current
+    SideEffect { pullExclusions?.blocked = weekEditMode }
+    DisposableEffect(pullExclusions) { onDispose { pullExclusions?.blocked = false } }
     val copyPlacementActive = LocalCourseCopy.current?.active == true
     LaunchedEffect(copyPlacementActive) {
         if (copyPlacementActive) weekEditMode = false
@@ -187,6 +187,7 @@ internal fun HomeScreen(
                         cardColor = cardColor,
                         textColor = textColor,
                         backdrop = backdrop,
+                        headerBackdrop = weekHeaderBackdrop,
                         dayAgentBackdrop = dayAgentBackdrop,
                         onSwipeDay = onSwipeDay,
                         onContentUnderTopBarChange = reportContentUnderTopBar,

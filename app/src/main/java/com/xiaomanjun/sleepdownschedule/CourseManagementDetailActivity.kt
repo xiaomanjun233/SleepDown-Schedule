@@ -27,7 +27,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.management.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.CrossActivityTransitionHost
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 
 open class CourseManagementDetailActivity : LocalizedActivity() {
     private var stateHandoffToken: Long? = null
@@ -55,7 +55,7 @@ open class CourseManagementDetailActivity : LocalizedActivity() {
             }
             CourseScheduleTheme(config = state.config) {
                 CourseManagementColorProvider(state) {
-                    GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
+                    SleepDownSettingsTheme(settingsVisualConfig(state.config)) {
                         Box(Modifier.fillMaxSize()) {
                             CrossActivityTransitionHost(
                                 activity = this@CourseManagementDetailActivity,

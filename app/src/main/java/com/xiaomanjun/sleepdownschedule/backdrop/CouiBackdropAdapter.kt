@@ -4,9 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdropAdapter
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.withTransformCompensation
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.backdrops.withTransformCompensation
 
 /** 重用已经排除消费者的源；不改用所属页面的完整窗口祖先。 */
 @Composable

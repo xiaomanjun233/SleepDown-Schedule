@@ -98,7 +98,6 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun CourseManagementColorProvider(
@@ -404,7 +403,7 @@ internal fun ManagedCourseListCardContent(
             Text(
                 representative.name,
                 color = textColor,
-                style = MiuixTheme.textStyles.title3.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -455,7 +454,7 @@ private fun ManagedCourseCardMetadata(icon: ImageVector, label: String, value: S
         Text(
             value,
             color = textColor,
-            style = MiuixTheme.textStyles.body2.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            style = MaterialTheme.typography.bodySmall.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             lineHeight = 20.sp,
             maxLines = 1,
             softWrap = false,
@@ -466,7 +465,7 @@ private fun ManagedCourseCardMetadata(icon: ImageVector, label: String, value: S
 
 @Composable
 private fun ManagedCourseArrangementChip(day: String?, times: List<String>, courseColor: Color, textColor: Color) {
-    val style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp, lineHeight = 17.sp,
+    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp,
         platformStyle = PlatformTextStyle(includeFontPadding = false))
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(courseColor.copy(alpha = 0.10f))
@@ -523,7 +522,7 @@ internal fun HomeMenuActivitySourceFallback(
                         color = foreground.copy(
                             alpha = if (index == highlightedRowIndex) 1f else 0.74f
                         ),
-                        style = MiuixTheme.textStyles.body2,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 10.dp)
                     )
                 }

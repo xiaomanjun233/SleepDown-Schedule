@@ -56,12 +56,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidSlider
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidSlider
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidControlSlider
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidMenuButton
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidMenuButton
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCardLightRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCardLightRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.rememberCardLightAnimation
@@ -243,12 +243,11 @@ fun WidgetCustomizationScreen(
             contentTopPadding = topPadding,
             contentBottomPadding = detailContentBottomPadding(),
             horizontalPadding = 0.dp,
-            sectionSpacing = if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) null else 14.dp,
+            sectionSpacing = null,
         ) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top =
-                        if (com.xiaomanjun.sleepdownschedule.BuildConfig.SLEEPDOWN_COUI_SETTINGS) 16.dp else 0.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -573,10 +572,10 @@ private fun WidgetSliderRow(
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, style = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.headline1,
+            Text(title, style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium)
-            Text(valueText, style = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.body2,
-                color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Text(valueText, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (backdrop != null) {
             Box(Modifier.fillMaxWidth()) {

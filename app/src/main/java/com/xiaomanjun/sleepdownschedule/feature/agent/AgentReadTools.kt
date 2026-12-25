@@ -1,6 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCreditsCalculator
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamAgenda
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 internal fun executeAgentReadTools(
     calls: List<AgentToolCall>,
@@ -56,7 +62,10 @@ internal fun executeAgentReadTools(
                 AgentToolName.GET_SETTINGS -> AgentSettingRegistry.promptCatalog(currentValues = scopedFacts.settingSnapshot)
                 AgentToolName.GET_SCHEDULE_ADJUSTMENTS -> agentAdjustmentsResult(scopedFacts)
                 AgentToolName.GET_SCHEDULES -> agentSchedulesResult(scopedFacts)
-                AgentToolName.UPDATE_MEMORY -> "记忆更新只能由助手会话层处理"
+                AgentToolName.GET_CAMPUS_EXAMS -> agentCampusExamsResult(scopedFacts)
+                AgentToolName.GET_CAMPUS_GRADES -> agentCampusGradesResult(scopedFacts)
+                AgentToolName.GET_CAMPUS_CREDITS -> agentCampusCreditsResult(scopedFacts)
+                AgentToolName.UPDATE_MEMORY -> "记忆更新只能由助理会话层处理"
             }
         } catch (error: IllegalArgumentException) {
             return@map AgentToolResult(call.id, call.name, false, "读取失败：${error.message}；请修正查询条件后重试。")
@@ -231,6 +240,181 @@ private fun agentSchedulesResult(facts: DayAgentFacts): String = buildString {
         }
         trimEnd()
     }
+}
+
+private val CampusUpdatedAtFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+private fun formatCampusUpdatedAt(updatedAt: Long, zoneId: String): String {
+    if (updatedAt <= 0L) return "未同步"
+    return runCatching {
+        val zone = runCatching { ZoneId.of(zoneId) }.getOrElse { ZoneId.systemDefault() }
+        Instant.ofEpochMilli(updatedAt).atZone(zone).format(CampusUpdatedAtFormatter)
+    }.getOrDefault("已同步")
+}
+
+private fun agentCampusEmptyNotice(packId: String?, label: String): String =
+    if (packId.isNullOrBlank()) {
+        "当前未绑定校园生活教务账号，暂无已缓存的$label。如需同步，可前往「校园生活 → 学校账号」绑定并刷新。"
+    } else {
+        "当前已绑定校园服务（$packId），但本地暂无已缓存的$label（可能该校未开放此项或尚未刷新）。"
+    }
+
+private fun agentCampusExamsResult(facts: DayAgentFacts): String {
+    val campus = facts.campus
+    if (campus.exams.isEmpty()) return agentCampusEmptyNotice(campus.packId, "考试安排")
+    val agenda = CampusExamAgenda(campus.exams, facts.date)
+    val pastCount = agenda.pastByTerm.values.sumOf { it.size }
+    return buildString {
+        appendLine(
+            "校园考试缓存（更新时间=${formatCampusUpdatedAt(campus.examsUpdatedAt, facts.timeZoneId)}；" +
+                "共 ${campus.exams.size} 场，待考 ${agenda.upcoming.size} 场，已结束 $pastCount 场）"
+        )
+        if (agenda.upcoming.isEmpty()) {
+            appendLine("待考安排：暂无")
+        } else {
+            appendLine("待考安排：")
+            agenda.upcoming.forEach { dated ->
+                val e = dated.entry
+                val countdown = when (val d = dated.daysLeft) {
+                    null -> ""
+                    0 -> "（今天）"
+                    1 -> "（明天）"
+                    else -> "（还有 ${d} 天）"
+                }
+                val time = listOf(e.startTime, e.endTime).filter { it.isNotBlank() }.joinToString("-")
+                append("- ${e.title.toAgentCompactField()} | 日期=${e.date}$countdown")
+                if (time.isNotBlank()) append(" | 时间=$time")
+                if (e.location.isNotBlank()) append(" | 地点=${e.location.toAgentCompactField()}")
+                if (e.seat.isNotBlank()) append(" | 座位=${e.seat.toAgentCompactField()}")
+                if (e.note.isNotBlank()) append(" | 备注=${e.note.toAgentCompactField()}")
+                appendLine()
+            }
+        }
+        if (agenda.pastByTerm.isNotEmpty()) {
+            appendLine("往期考试（按学期）：")
+            var shown = 0
+            val limit = 40
+            for ((term, exams) in agenda.pastByTerm) {
+                if (shown >= limit) break
+                appendLine("[$term]")
+                for (dated in exams) {
+                    if (shown >= limit) break
+                    val e = dated.entry
+                    val time = listOf(e.startTime, e.endTime).filter { it.isNotBlank() }.joinToString("-")
+                    append("- ${e.title.toAgentCompactField()} | ${e.date}")
+                    if (time.isNotBlank()) append(" $time")
+                    if (e.location.isNotBlank()) append(" | ${e.location.toAgentCompactField()}")
+                    appendLine()
+                    shown++
+                }
+            }
+            if (pastCount > shown) {
+                appendLine("……其余 ${pastCount - shown} 场往期考试已省略")
+            }
+        }
+    }.trim()
+}
+
+private fun agentCampusGradesResult(facts: DayAgentFacts): String {
+    val campus = facts.campus
+    if (campus.grades.isEmpty()) return agentCampusEmptyNotice(campus.packId, "成绩记录")
+    val summary = CampusCreditsCalculator.summarize(campus.grades)
+    val gpa = CampusCreditsCalculator.weightedGpa(campus.grades)
+    val avg = CampusCreditsCalculator.averageScore(campus.grades)
+    val terms = CampusCreditsCalculator.groupByTerm(campus.grades)
+    return buildString {
+        appendLine(
+            "校园成绩缓存（更新时间=${formatCampusUpdatedAt(campus.gradesUpdatedAt, facts.timeZoneId)}；" +
+                "共 ${summary.courseCount} 门，通过 ${summary.passedCount} 门，未通过 ${summary.failedCount} 门；" +
+                "已获学分 ${CampusCreditsCalculator.formatCredit(summary.earned)} / 修读 ${CampusCreditsCalculator.formatCredit(summary.total)}；" +
+                "加权绩点=${gpa?.let { String.format(Locale.US, "%.2f", it) } ?: "无"}；" +
+                "加权均分=${avg?.let { String.format(Locale.US, "%.1f", it) } ?: "无"}）"
+        )
+        appendLine("明细格式=课程|成绩|学分|绩点|类别")
+        var shown = 0
+        val limit = 160
+        for ((term, records) in terms) {
+            if (shown >= limit) break
+            appendLine("[${term.ifBlank { "未分学期" }}]")
+            for (record in records) {
+                if (shown >= limit) break
+                val score = CampusCreditsCalculator.scoreOf(record).ifBlank { "-" }.toAgentCompactField()
+                val credits = CampusCreditsCalculator.creditsOf(record)?.let(CampusCreditsCalculator::formatCredit) ?: "-"
+                val itemGpa = CampusCreditsCalculator.gpaOf(record)?.let { String.format(Locale.US, "%.2f", it) } ?: "-"
+                val type = record.value("type", listOf("课程类别", "课程性质", "Type"))
+                    .ifBlank { record.value("category", listOf("课程归属", "类别", "Category")) }
+                    .toAgentCompactField()
+                appendLine(
+                    listOfNotNull(
+                        record.title.toAgentCompactField(),
+                        score,
+                        credits,
+                        itemGpa,
+                        type.takeIf { it.isNotBlank() }
+                    ).joinToString("|")
+                )
+                shown++
+            }
+        }
+        if (campus.grades.size > shown) {
+            appendLine("……其余 ${campus.grades.size - shown} 门成绩已省略，上方汇总已涵盖全部 ${campus.grades.size} 门课程。")
+        }
+    }.trim()
+}
+
+private fun agentCampusCreditsResult(facts: DayAgentFacts): String {
+    val campus = facts.campus
+    val hasSync = campus.timetableUpdatedAt > 0L || campus.timetableIntervalHours > 0
+    if (campus.credits.isEmpty() && campus.grades.isEmpty() && !hasSync) {
+        return agentCampusEmptyNotice(campus.packId, "学分进度与课表同步信息")
+    }
+    val summary = CampusCreditsCalculator.summarize(campus.grades)
+    val allRequirements = CampusCreditsCalculator.requirements(campus.credits, campus.grades)
+    val breakdown = CampusCreditsCalculator.breakdownByType(campus.grades)
+    return buildString {
+        appendLine(
+            "校园学分缓存（学分要求更新时间=${formatCampusUpdatedAt(campus.creditsUpdatedAt, facts.timeZoneId)}；" +
+                "成绩更新时间=${formatCampusUpdatedAt(campus.gradesUpdatedAt, facts.timeZoneId)}）"
+        )
+        if (campus.grades.isNotEmpty()) {
+            appendLine(
+                "已获总学分=${CampusCreditsCalculator.formatCredit(summary.earned)} / 修读=${CampusCreditsCalculator.formatCredit(summary.total)}" +
+                    "（共 ${summary.courseCount} 门，通过 ${summary.passedCount} 门，未通过 ${summary.failedCount} 门）"
+            )
+        }
+        if (allRequirements.isNotEmpty()) {
+            appendLine("学分要求进度：")
+            allRequirements.groupBy { it.group }.forEach { (group, items) ->
+                appendLine("[$group]")
+                items.forEach { req ->
+                    appendLine(
+                        "- ${req.title.toAgentCompactField()}：已修 ${CampusCreditsCalculator.formatCredit(req.earned)} / " +
+                            "要求 ${CampusCreditsCalculator.formatCredit(req.required)} 学分" +
+                            if (req.remaining > 0.0) "（还差 ${CampusCreditsCalculator.formatCredit(req.remaining)}）" else "（已达标）"
+                    )
+                }
+            }
+        } else if (campus.credits.isEmpty()) {
+            appendLine("学分要求：当前学校未提供结构化毕业学分要求，仅可参考下方按课程类别汇总。")
+        }
+        if (breakdown.isNotEmpty()) {
+            appendLine("按课程类别汇总：")
+            breakdown.forEach { cat ->
+                appendLine(
+                    "- ${cat.label.toAgentCompactField()}：已获 ${CampusCreditsCalculator.formatCredit(cat.earned)} / " +
+                        "修读 ${CampusCreditsCalculator.formatCredit(cat.total)} 学分（${cat.courseCount} 门）"
+                )
+            }
+        }
+        appendLine(
+            "课表自动更新状态：频率=${if (campus.timetableIntervalHours > 0) "每 ${campus.timetableIntervalHours} 小时" else "关闭"}" +
+                (campus.timetableTargetScheduleId?.let { "；目标课表ID=$it" }.orEmpty()) +
+                "；最近成功同步=${formatCampusUpdatedAt(campus.timetableUpdatedAt, facts.timeZoneId)}" +
+                if (campus.timetableUpdatedAt > 0L) {
+                    "（总计 ${campus.timetableLastTotal} 门，新增 ${campus.timetableLastAdded}，变化 ${campus.timetableLastChanged}，移除 ${campus.timetableLastRemoved}）"
+                } else ""
+        )
+    }.trim()
 }
 
 private fun agentCourseLine(course: CourseEntity): String =

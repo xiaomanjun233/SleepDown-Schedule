@@ -303,7 +303,7 @@ class GlassFrameworkTest {
             diagnosticsEnabled = true,
             backendPolicy = GlassBackendPolicy.ReferenceOnly
         )
-        assertEquals(GlassRendererKind.KyantReference, state.rendererFor(descriptor))
+        assertEquals(GlassRendererKind.Standard, state.rendererFor(descriptor))
     }
 
     @Test
@@ -351,7 +351,7 @@ class GlassFrameworkTest {
             )
         }
         assertEquals(
-            GlassRendererKind.KyantReference,
+            GlassRendererKind.Standard,
             state.rendererFor(descriptor("home-personalization"))
         )
         assertEquals(

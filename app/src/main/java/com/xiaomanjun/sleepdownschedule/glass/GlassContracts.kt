@@ -118,7 +118,7 @@ enum class GlassRenderPhase {
 }
 
 enum class GlassRendererKind {
-    KyantReference,
+    Standard,
     GroupedExperimental,
     StableEnvelopeExperimental
 }
@@ -151,16 +151,16 @@ data class GlassBackendPolicy(
         GlassRendererKind.GroupedExperimental -> if (sceneKey in groupedSceneAllowlist) {
             GlassRendererKind.GroupedExperimental
         } else {
-            GlassRendererKind.KyantReference
+            GlassRendererKind.Standard
         }
 
         GlassRendererKind.StableEnvelopeExperimental -> if (sceneKey in stableEnvelopeRouteAllowlist) {
             GlassRendererKind.StableEnvelopeExperimental
         } else {
-            GlassRendererKind.KyantReference
+            GlassRendererKind.Standard
         }
 
-        GlassRendererKind.KyantReference -> GlassRendererKind.KyantReference
+        GlassRendererKind.Standard -> GlassRendererKind.Standard
     }
 
     companion object {
@@ -194,7 +194,9 @@ data class GlassMaterialSpec(
     /** Directional contour rim. Null keeps the legacy highlight policy. */
     val rim: GlassRimSpec? = null,
     /** Base tint is applied after the optical blend and before the edge highlights. */
-    val tint: Color = Color.Unspecified
+    val tint: Color = Color.Unspecified,
+    /** Virtual grouped-row edge mode: 0 = Whole, 1 = First, 2 = Middle, 3 = Last. */
+    val groupEdge: Int = 0
 ) {
     companion object {
         fun pill(intensity: Float = 1f, reduceTransparency: Boolean = false) = GlassMaterialSpec(
@@ -315,7 +317,7 @@ data class GlassSurfaceDescriptor(
     val id: String,
     val domain: GlassBackdropDomain,
     val materialRole: GlassMaterialRole,
-    val requestedRenderer: GlassRendererKind = GlassRendererKind.KyantReference,
+    val requestedRenderer: GlassRendererKind = GlassRendererKind.Standard,
     val sceneKey: String = id
 )
 

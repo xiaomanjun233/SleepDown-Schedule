@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Immutable
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
@@ -65,7 +66,11 @@ internal data class CourseEditorDraft(
     val periodRangeEdited: Boolean = false,
     val independentPeriodSchemeId: Long? = null,
     val credit: String = "",
-    val timingSelectionEdited: Boolean = false
+    val timingSelectionEdited: Boolean = false,
+    val itemType: CourseItemType = CourseItemType.COURSE,
+    val externalKey: String? = null,
+    val reminderEnabled: Boolean = true,
+    val reminderLeadMinutes: Int? = null
 )
 
 internal enum class CourseWeekSelectionMode {
@@ -140,7 +145,10 @@ internal data class CourseEditorGroupingKey(
     val parity: WeekParity,
     val note: String,
     val independentPeriodSchemeId: Long?,
-    val credit: Float?
+    val credit: Float?,
+    val itemType: CourseItemType,
+    val reminderEnabled: Boolean,
+    val reminderLeadMinutes: Int?
 )
 
 private fun CourseEntity.editorGroupingKey() = CourseEditorGroupingKey(
@@ -158,7 +166,10 @@ private fun CourseEntity.editorGroupingKey() = CourseEditorGroupingKey(
     parity = weekParity,
     note = note.orEmpty().trim(),
     independentPeriodSchemeId = independentPeriodSchemeId,
-    credit = credit
+    credit = credit,
+    itemType = itemType,
+    reminderEnabled = reminderEnabled,
+    reminderLeadMinutes = reminderLeadMinutes
 )
 
 internal fun buildCourseEditorGroups(
@@ -289,6 +300,7 @@ internal fun courseApplyAllScope(
         original.customPeriodTimes != edited.customPeriodTimes
     val candidates = (courses + original).filter { candidate ->
         candidate.scheduleId == original.scheduleId &&
+            candidate.itemType == original.itemType &&
             candidate.name.trim() == original.name.trim() &&
             candidate.teacher.orEmpty().trim() == original.teacher.orEmpty().trim() &&
             candidate.location.orEmpty().trim() == original.location.orEmpty().trim() &&
@@ -297,6 +309,8 @@ internal fun courseApplyAllScope(
             candidate.weekParity == original.weekParity &&
             candidate.note.orEmpty().trim() == original.note.orEmpty().trim() &&
             candidate.customColorArgb == original.customColorArgb &&
+            candidate.reminderEnabled == original.reminderEnabled &&
+            candidate.reminderLeadMinutes == original.reminderLeadMinutes &&
             (changingClock || (
                 candidate.customStartTime == original.customStartTime &&
                     candidate.customEndTime == original.customEndTime &&
@@ -368,7 +382,11 @@ internal fun courseEditorDraft(
         parity = selectionMode.toWeekParity(),
         note = course?.note.orEmpty(),
         independentPeriodSchemeId = course?.independentPeriodSchemeId,
-        credit = course?.credit?.toString().orEmpty()
+        credit = course?.credit?.toString().orEmpty(),
+        itemType = course?.itemType ?: CourseItemType.COURSE,
+        externalKey = course?.externalKey,
+        reminderEnabled = course?.reminderEnabled ?: true,
+        reminderLeadMinutes = course?.reminderLeadMinutes
     )
 }
 
@@ -418,10 +436,11 @@ internal fun CourseEditorDraft.toCourses(
             weeks.distinct().sorted()
         }
         if (targetWeeks.isEmpty()) return@mapNotNull null
+        val isSpecial = itemType != CourseItemType.COURSE
         CourseEntity(
             id = original?.id ?: 0,
             name = name.trim(),
-            teacher = teacher.trim().ifBlank { null },
+            teacher = if (isSpecial) null else teacher.trim().ifBlank { null },
             location = location.trim().ifBlank { null },
             weekday = weekday,
             periods = periods,
@@ -443,10 +462,14 @@ internal fun CourseEditorDraft.toCourses(
             },
             scheduleId = original?.scheduleId ?: originals.firstOrNull()?.scheduleId ?: 0,
             independentPeriodSchemeId = independentPeriodSchemeId,
-            credit = credit.toFloatOrNull(),
+            credit = if (isSpecial) null else credit.toFloatOrNull(),
             timingReviewReason = original?.timingReviewReason?.takeIf { timingUnchanged && !timingSelectionEdited },
             legacyTimingSourceJson = original?.legacyTimingSourceJson,
-            sourcePaletteIndex = original?.sourcePaletteIndex
+            sourcePaletteIndex = original?.sourcePaletteIndex,
+            itemType = itemType,
+            externalKey = externalKey ?: original?.externalKey,
+            reminderEnabled = if (itemType == CourseItemType.TODO) reminderEnabled else original?.reminderEnabled ?: true,
+            reminderLeadMinutes = if (itemType == CourseItemType.TODO) reminderLeadMinutes else original?.reminderLeadMinutes
         )
     }
 }

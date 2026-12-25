@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
@@ -64,17 +64,10 @@ import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadg
 import com.xiaomanjun.sleepdownschedule.feature.course.card.DayCourseCardCornerRadius
 import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnchor
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
-import com.xiaomanjun.sleepdownschedule.glass.GlassMorphAllocation
-import com.xiaomanjun.sleepdownschedule.glass.GlassMotionExperiments
-import com.xiaomanjun.sleepdownschedule.glass.GlassTransitionGeometry
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphDirection
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphInput
 import com.xiaomanjun.sleepdownschedule.glass.curveValues
-import com.xiaomanjun.sleepdownschedule.glass.glassMorphContent
-import com.xiaomanjun.sleepdownschedule.glass.glassMorphHost
-import com.xiaomanjun.sleepdownschedule.glass.isAllocationEfficientFor
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.xiaomanjun.sleepdownschedule.glass.sampleGlassTransitionEnvelope
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseCreationGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
@@ -408,21 +401,6 @@ internal fun CourseEditorContainerOverlayHost(
         }
         onDispose { motionState.curveContinuity.unbind(sampler) }
     }
-    val materialEnvelope = remember(morphSpec, sourceRect, targetRect) {
-        // A tapered shell cannot be represented by the fixed envelope's rounded-rectangle SDF.
-        if (!GlassMotionExperiments.fixedMorph || hasSourceTransform) null else {
-            sampleGlassTransitionEnvelope(
-                tracks = LiquidMorphDirection.entries.map { direction ->
-                    { p: Float ->
-                        val frame = morphSpec.frame(LiquidMorphInput(sourceRect, targetRect, p, direction))
-                        GlassTransitionGeometry(frame.rect, frame.cornerRadiusPx)
-                    }
-                },
-                steps = 256,
-                effectPaddingPx = 2f
-            ).takeIf { it.isAllocationEfficientFor(GlassTransitionGeometry(targetRect, 0f), 1.65f) }
-        }
-    }
     val closingMorph = overlayPhase == CourseEditorOverlayPhase.Closing ||
         overlayPhase == CourseEditorOverlayPhase.Disposing
     val sourceCourse = dayAppearance?.course ?: weekAppearance?.course ?: shownRequest.course
@@ -450,26 +428,6 @@ internal fun CourseEditorContainerOverlayHost(
         }
     }
     val morphFrame by frameState
-    val materialGeometry = remember(frameState, density) {
-        derivedStateOf {
-            GlassTransitionGeometry(
-                morphFrame.rect,
-                with(density) { morphFrame.cornerRadiusPx.coerceIn(6.dp.toPx(), 36.dp.toPx()) }
-            )
-        }
-    }
-    val fixedMaterialEligible = !shownRequest.creating &&
-        com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion() &&
-        com.xiaomanjun.sleepdownschedule.core.performance.effectiveAppMaterialPolicy().denseMaterials &&
-        config.courseCardGlassEnabled && config.hasAnyWallpaper() &&
-        backdrop != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-    val materialAllocation = remember(materialEnvelope, materialGeometry, overlayPhase, config.courseCardBlur, density.density, fixedMaterialEligible) {
-        if (materialEnvelope == null || overlayPhase == CourseEditorOverlayPhase.Open ||
-            !fixedMaterialEligible) null else {
-            GlassMorphAllocation(materialEnvelope, { materialGeometry.value },
-                with(density) { maxOf(config.courseCardBlur, 10f).dp.toPx() })
-        }
-    }
     val animatedModifier = Modifier
         .absoluteOffset {
             val animatedRect = morphFrame.rect
@@ -628,7 +586,6 @@ internal fun CourseEditorContainerOverlayHost(
             } else { { 1f } },
             surfaceBackdrop = editorFormBackdrop,
             modifier = when {
-                materialAllocation != null -> Modifier.glassMorphHost(materialAllocation)
                 shownRequest.creating && closingMorph && !restoreCreationSource -> animatedModifier.graphicsLayer {
                     val presence = courseEditorSmoothStep(0f, 0.34f, progress.value)
                     alpha = presence
@@ -637,12 +594,10 @@ internal fun CourseEditorContainerOverlayHost(
                 }
                 else -> animatedModifier
             },
-            morphAllocation = materialAllocation
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (materialAllocation != null) Modifier.glassMorphContent(materialAllocation) else Modifier)
                     .clip(shellShape)
             ) {
                 if (editorContentMounted && (preloadContent ||

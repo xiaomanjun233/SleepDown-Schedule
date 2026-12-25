@@ -7,7 +7,7 @@ import subprocess
 
 
 def android_change(path: str) -> bool:
-    return path.startswith(("app/", "agent-runtime/", "schedule-domain/", "benchmark/", "coloros-wakeup-proxy/", "third_party/", "patches/", "gradle/")) or path in {
+    return path.startswith(("app/", "agent-runtime/", "schedule-domain/", "benchmark/", "coloros-wakeup-proxy/", "sleepdown-backdrop/", "third_party/", "patches/", "gradle/")) or path in {
         "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradlew", "gradlew.bat",
         ".github/workflows/pr-checks.yml", ".github/scripts/pr_scope.py",
         "scripts/check_architecture.py",

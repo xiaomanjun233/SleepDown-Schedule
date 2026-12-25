@@ -5,8 +5,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.itos.coui.backdrop.CouiBackdrop
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackendPolicy
 import com.xiaomanjun.sleepdownschedule.glass.GlassSamplingLink
@@ -30,7 +30,8 @@ internal class HomeSceneSources(
     val picker: LayerBackdrop,
     val centeredDialog: LayerBackdrop,
     val chrome: Backdrop,
-    val toolbar: CouiBackdrop
+    val toolbar: CouiBackdrop,
+    val campusPanel: LayerBackdrop,
 )
 
 @Composable
@@ -77,6 +78,11 @@ internal fun rememberHomeSceneSources(): HomeSceneSources {
     )
     val chromeBackdrop = rememberGlassCombinedBackdrop(backgroundBackdrop, contentBackdrop)
     val homeToolbarBackdrop = rememberHomeToolbarBackdrop()
+    val campusPanelBackdrop = rememberGlassLayerBackdrop(
+        domain = GlassBackdropDomain.Background,
+        providerId = "home-campus-panel",
+        sceneState = glassSceneState
+    )
     remember(glassSceneState) {
         glassSceneState.requireValidTopology(
             nodes = listOf(
@@ -86,6 +92,7 @@ internal fun rememberHomeSceneSources(): HomeSceneSources {
                 GlassTopologyNode("home-picker", GlassBackdropDomain.PickerScene, GlassTopologyNodeRole.Producer),
                 GlassTopologyNode("home-dialog", GlassBackdropDomain.DialogBridge, GlassTopologyNodeRole.Consumer),
                 GlassTopologyNode("home-cached-week", GlassBackdropDomain.Content, GlassTopologyNodeRole.Producer),
+                GlassTopologyNode("home-campus-panel", GlassBackdropDomain.Background, GlassTopologyNodeRole.Producer),
                 GlassTopologyNode(
                     "home-personalization",
                     GlassBackdropDomain.ChromeCombined,
@@ -104,12 +111,12 @@ internal fun rememberHomeSceneSources(): HomeSceneSources {
     return remember(
         glassSceneState, screenGraphicsLayer, cachedWeekHomeBackdrop, backgroundBackdrop,
         courseWallpaperBackdrop, contentBackdrop, pickerSceneBackdrop, centeredDialogSceneBackdrop,
-        chromeBackdrop, homeToolbarBackdrop
+        chromeBackdrop, homeToolbarBackdrop, campusPanelBackdrop
     ) {
         HomeSceneSources(
             glassSceneState, screenGraphicsLayer, cachedWeekHomeBackdrop, backgroundBackdrop,
             courseWallpaperBackdrop, contentBackdrop, pickerSceneBackdrop, centeredDialogSceneBackdrop,
-            chromeBackdrop, homeToolbarBackdrop
+            chromeBackdrop, homeToolbarBackdrop, campusPanelBackdrop
         )
     }
 }

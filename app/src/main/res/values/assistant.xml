@@ -68,15 +68,9 @@
     <string name="assistant_queued_already_started">这条消息已开始处理，可将修改作为新补充发送</string>
     <string name="assistant_queued_limit_reached">当前无法加入候选，最多保留 16 条；输入内容已保留</string>
     <string name="assistant_message_too_long">消息最多 6000 字符，请缩短后发送；原文已保留</string>
-    <string name="assistant_single_image_tag">[图片]</string>
-    <string name="assistant_multi_image_tag">[%1$d 张图片]</string>
 
     <string name="assistant_countdown_finished">倒计时结束</string>
     <string name="assistant_countdown_seconds">倒计时 %1$d 秒</string>
-    <string name="assistant_release_to_open">松开使用助手</string>
-    <string name="assistant_pull_to_open">继续下拉使用助手</string>
-    <string name="assistant_dismiss_reminder">关闭提醒</string>
-    <string name="assistant_open_fullscreen">进入助手全屏</string>
 
     <string name="assistant_fgs_title">AI 助理</string>
     <string name="assistant_fgs_thinking_text">模型思考中</string>

@@ -30,9 +30,6 @@
     <string name="ui_refresh_failed_keep_current">Update failed. Continuing with the current adapter list: %1$s</string>
     <string name="ui_edu_warning">Some period information may be inaccurate. Check and edit it yourself.</string>
     <string name="ui_schedule_compare_failed">Couldn’t compare schedules. Try again.</string>
-    <string name="ui_ics_invalid">The shared file is not a valid ICS calendar.</string>
-    <string name="ui_ics_parse_failed">Couldn’t parse the ICS file.</string>
-    <string name="ui_ics_read_failed">Couldn’t read the ICS file.</string>
     <string name="ui_close_period_editor">Close schedule editor</string>
     <string name="ui_period_name">Schedule name</string>
     <string name="ui_before_class_gap">Before-class gap</string>
@@ -48,7 +45,6 @@ Tap a card to choose its time</string>
     <string name="ui_restore_action">restore</string>
     <string name="ui_add_action">add</string>
     <string name="ui_period_save_failed">Couldn’t save the schedule</string>
-    <string name="ui_period_editor_error">Schedule editor error</string>
     <string name="ui_period_create">New schedule</string>
     <string name="ui_period_structure">Periods and parts</string>
     <string name="ui_class_time">Class times</string>

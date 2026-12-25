@@ -68,15 +68,9 @@
     <string name="assistant_queued_already_started">This message is already being processed; send edits as a new follow-up</string>
     <string name="assistant_queued_limit_reached">Queue is full (up to 16 messages); your draft was kept</string>
     <string name="assistant_message_too_long">Message exceeds 6,000 characters; shorten it before sending</string>
-    <string name="assistant_single_image_tag">[Image]</string>
-    <string name="assistant_multi_image_tag">[%1$d images]</string>
 
     <string name="assistant_countdown_finished">Countdown finished</string>
     <string name="assistant_countdown_seconds">Countdown: %1$d s</string>
-    <string name="assistant_release_to_open">Release to open assistant</string>
-    <string name="assistant_pull_to_open">Pull down for assistant</string>
-    <string name="assistant_dismiss_reminder">Dismiss reminder</string>
-    <string name="assistant_open_fullscreen">Open assistant full screen</string>
 
     <string name="assistant_fgs_title">AI Assistant</string>
     <string name="assistant_fgs_thinking_text">Model is thinking</string>

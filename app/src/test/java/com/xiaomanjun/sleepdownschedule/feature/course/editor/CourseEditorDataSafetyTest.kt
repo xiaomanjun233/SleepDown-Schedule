@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
@@ -149,5 +150,29 @@ class CourseEditorDataSafetyTest {
         assertTrue(summary.contains("2026-09-14"))
         assertFalse(summary.contains("2026-09-07"))
         assertEquals("第3周 · 周一 · 2026-09-14", courseEditorOccurrenceLabel(original, 3, config))
+    }
+
+    @Test fun todoDraftPreservesReminderToggleAndIndependentLeadTime() {
+        val todo = course.copy(
+            name = "交实验报告",
+            teacher = null,
+            credit = null,
+            itemType = CourseItemType.TODO,
+            reminderEnabled = false,
+            reminderLeadMinutes = 30,
+        )
+        val draft = courseEditorDraft(listOf(todo), periods, totalWeeks = 16)
+        assertFalse(draft.reminderEnabled)
+        assertEquals(30, draft.reminderLeadMinutes)
+
+        val updated = draft.copy(reminderEnabled = true, reminderLeadMinutes = 0)
+            .toCourses(listOf(todo), periods, true).single()
+        assertTrue(updated.reminderEnabled)
+        assertEquals(0, updated.reminderLeadMinutes)
+
+        val followDefault = draft.copy(reminderEnabled = true, reminderLeadMinutes = null)
+            .toCourses(listOf(todo), periods, true).single()
+        assertTrue(followDefault.reminderEnabled)
+        assertNull(followDefault.reminderLeadMinutes)
     }
 }

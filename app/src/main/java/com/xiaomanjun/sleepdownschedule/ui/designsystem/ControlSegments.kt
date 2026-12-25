@@ -30,7 +30,7 @@ internal data class SegmentControlRequest(
     val containerSurfaceEnabled: Boolean = true,
     // Navigation must not disable the native rail by switching pages halfway through a drag.
     val commitOnRelease: Boolean = false,
-    val backdrop: com.kyant.backdrop.Backdrop? = null
+    val backdrop: com.sleepdown.backdrop.Backdrop? = null
 )
 
 

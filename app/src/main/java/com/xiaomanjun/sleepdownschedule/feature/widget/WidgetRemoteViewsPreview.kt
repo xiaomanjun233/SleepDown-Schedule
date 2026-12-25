@@ -36,11 +36,12 @@ import com.xiaomanjun.sleepdownschedule.feature.widget.providers.renderWidget
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.widgetWeather
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
+import androidx.compose.ui.draw.clip
+import com.itos.coui.shape.CouiShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.squircle.squircleClip
 
 private class WidgetLightCaptureState { var active = false }
 
@@ -124,7 +125,7 @@ internal fun WidgetRemoteViewsPreview(
         modifier = modifier
             .then(previewFrame)
             .onGloballyPositioned { onBoundsChanged(it.boundsInWindow(clipBounds = false)) }
-            .squircleClip(logicalCornerRadius),
+            .clip(CouiShape(logicalCornerRadius)),
         contentAlignment = Alignment.Center
     ) {
         val scale = with(density) {

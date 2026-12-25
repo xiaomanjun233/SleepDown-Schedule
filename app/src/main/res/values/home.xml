@@ -72,8 +72,6 @@
     <string name="home_shortcuts">课程快捷操作</string>
     <string name="home_add">添加%1$s第%2$s节课程</string>
     <string name="home_overlap">" · 同时%1$s门"</string>
-    <string name="home_exit_full">退出全屏</string>
-    <string name="home_enter_full">进入全屏</string>
     <string name="home_prompt">问问今天的安排…</string>
     <string name="home_stop">停止回复</string>
     <string name="home_send">发送</string>

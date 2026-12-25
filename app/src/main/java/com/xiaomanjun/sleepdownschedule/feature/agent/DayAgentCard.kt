@@ -60,7 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.AppState
@@ -81,6 +81,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 import com.xiaomanjun.sleepdownschedule.glass.ui.verticalGlassAccent
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveAssistantCornerOrnament
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.delay
@@ -330,6 +331,11 @@ fun TodayAgentCard(
                 }
             }
         }
+        FestiveAssistantCornerOrnament(
+            visible = !sourceCardHidden && !dialogOpening && !dialogOpen,
+            dark = cardIsDark,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
     }
 
     val frozenDialogSourceBounds = dialogSourceBounds

@@ -70,7 +70,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
@@ -99,7 +99,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.courseGlassTintAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -841,7 +841,7 @@ private fun OverlapHostedCourseEditor(
                     .fillMaxSize()
                     .clip(editorShape)
             ) {
-                GlassMiuixSettingsTheme(settingsVisualConfig(config)) {
+                SleepDownSettingsTheme(settingsVisualConfig(config)) {
                     CompositionLocalProvider(
                         LocalContentColor provides foregroundColor,
                         LocalNativeMaterialForeground provides foregroundColor

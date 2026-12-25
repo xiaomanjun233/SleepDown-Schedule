@@ -30,9 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
@@ -230,11 +231,18 @@ fun NormalizedCourseEditorScreen(
             customCourseStartError(currentDraft.customStartTime, currentDraft.customPeriodTimes, courseClockOrigin(formData.periods)) else null
         when {
             clockError != null -> error = clockError
-            currentDraft.name.isBlank() -> error = strings.getString(R.string.course_name_empty)
+            currentDraft.name.isBlank() -> error = strings.getString(
+                when (currentDraft.itemType) {
+                    CourseItemType.TODO -> R.string.course_todo_empty
+                    CourseItemType.EXAM -> R.string.course_exam_empty
+                    CourseItemType.COURSE -> R.string.course_name_empty
+                }
+            )
             currentDraft.weekdays.isEmpty() -> error = strings.getString(R.string.course_choose_weekday)
             currentDraft.weeks.isEmpty() -> error = strings.getString(R.string.course_choose_week)
             currentDraft.independentPeriodSchemeId != null -> error = strings.getString(R.string.course_old_scheme)
-            !isValidCourseCredit(currentDraft.credit) -> error = strings.getString(R.string.course_credit_invalid)
+            currentDraft.itemType == CourseItemType.COURSE && !isValidCourseCredit(currentDraft.credit) ->
+                error = strings.getString(R.string.course_credit_invalid)
             edited.firstOrNull()?.periods.isNullOrEmpty() && currentDraft.customStartTime == null -> error = strings.getString(R.string.course_time_missing)
             group.courses.isNotEmpty() && onSaveGroup != null -> onSaveGroup(group.courses, edited)
             course != null && edited.size == 1 && onSaveWithOriginal != null -> onSaveWithOriginal(course, edited.single())
@@ -301,7 +309,10 @@ fun NormalizedCourseEditorScreen(
                 course = course,
                 title = when {
                     copyDraft != null -> strings.getString(R.string.course_copy)
+                    course == null && draft.itemType == CourseItemType.TODO -> strings.getString(R.string.course_add_todo)
                     course == null -> strings.getString(R.string.course_add)
+                    draft.itemType == CourseItemType.TODO -> strings.getString(R.string.course_edit_todo)
+                    draft.itemType == CourseItemType.EXAM -> strings.getString(R.string.course_exam_info)
                     pageContext != null -> strings.getString(R.string.course_original)
                     else -> strings.getString(R.string.course_edit)
                 },
@@ -331,6 +342,7 @@ fun NormalizedCourseEditorScreen(
                     colorPickerVisible = true
                 },
                 pageCount = editorGroups.size,
+                allowTypeSwitch = course == null && copyDraft == null,
                 rowEntrance = rowEntrance
             )
         }
@@ -358,15 +370,28 @@ fun NormalizedCourseEditorScreen(
             )
         }
         colorPickerPage?.let { page ->
+            val pageDraft = draftForPage(page)
+            val colorTitleRes = when (pageDraft.itemType) {
+                CourseItemType.TODO -> R.string.course_todo_color
+                CourseItemType.EXAM -> R.string.course_exam_color
+                CourseItemType.COURSE -> R.string.course_color
+            }
+            val paletteLabelRes = if (pageDraft.itemType == CourseItemType.COURSE) {
+                R.string.course_palette
+            } else {
+                R.string.course_palette_generic
+            }
             CourseColorPicker(
                 show = colorPickerVisible,
-                selectedColorArgb = draftForPage(page).customColorArgb,
+                selectedColorArgb = pageDraft.customColorArgb,
                 automaticColorArgb = courseCardBaseColor(
                     config,
                     editorGroups[page].representative?.copy(customColorArgb = null)
                 ).toArgb().toLong() and 0xFFFFFFFFL,
                 backdrop = backdrop,
                 config = config,
+                titleRes = colorTitleRes,
+                paletteLabelRes = paletteLabelRes,
                 onDismissRequest = { colorPickerVisible = false },
                 onDismissFinished = {
                     if (!colorPickerVisible) colorPickerPage = null
@@ -380,6 +405,17 @@ fun NormalizedCourseEditorScreen(
     }
     if (showExitConfirm) {
         val currentKey = pageKey(currentPage)
+        val currentItemType = draftForPage(currentPage).itemType
+        val saveQuestionRes = when (currentItemType) {
+            CourseItemType.TODO -> R.string.course_save_todo_question
+            CourseItemType.EXAM -> R.string.course_save_exam_question
+            CourseItemType.COURSE -> R.string.course_save_question
+        }
+        val unsavedMessageRes = when (currentItemType) {
+            CourseItemType.TODO -> R.string.course_todo_unsaved
+            CourseItemType.EXAM -> R.string.course_exam_unsaved
+            CourseItemType.COURSE -> R.string.course_unsaved
+        }
         val otherDirtyLabels = editorGroups.mapIndexedNotNull { index, group ->
             val key = group.representative?.id ?: Long.MIN_VALUE
             if (key == currentKey || key !in dirtyGroupCourseIds) return@mapIndexedNotNull null
@@ -389,13 +425,13 @@ fun NormalizedCourseEditorScreen(
                 .ifBlank { strings.getString(R.string.course_page_index, index + 1) }
         }
         LiquidAlertDialog(
-            title = strings.getString(R.string.course_save_question),
+            title = strings.getString(saveQuestionRes),
             message = if (otherDirtyLabels.isNotEmpty()) {
                 strings.getString(
                     R.string.course_other_changes,
                     otherDirtyLabels.joinToString(strings.getString(R.string.list_separator))
                 )
-            } else strings.getString(R.string.course_unsaved),
+            } else strings.getString(unsavedMessageRes),
             actions = listOf(
                 LiquidAlertAction(strings.getString(R.string.course_save_current), LiquidAlertActionStyle.Primary) {
                     showExitConfirm = false

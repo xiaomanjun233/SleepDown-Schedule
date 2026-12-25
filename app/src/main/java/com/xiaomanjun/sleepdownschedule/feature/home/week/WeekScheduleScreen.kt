@@ -249,7 +249,8 @@ internal fun SinglePillWeekScheduleScreen(
                     .homeSidebarOverflowViewport()
                     .pageVerticalScroll(
                         state = scrollState,
-                        enabled = !(weekEditOverlay.gestureActive && weekEditOverlay.request?.mode == WeekEditOverlayMode.Resize)
+                        enabled = !(weekEditOverlay.gestureActive && weekEditOverlay.request?.mode == WeekEditOverlayMode.Resize),
+                        firstArrivalTopOnly = true
                     )
             ) {
                 Column(

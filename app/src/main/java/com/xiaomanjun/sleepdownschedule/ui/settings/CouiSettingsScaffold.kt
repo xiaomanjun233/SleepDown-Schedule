@@ -46,10 +46,10 @@ import com.itos.coui.search.SearchBar
 import com.itos.coui.search.CouiSearchBarDefaults
 import com.itos.coui.search.CouiSearchBarState
 import com.itos.coui.search.rememberCouiSearchBarState
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.LiquidSearchBar
+import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidSearchBar
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
@@ -196,14 +196,14 @@ internal fun CouiSettingsPageScaffold(
         val material = LocalCouiMaterialEnabled.current && showTopGradientBlur && !isolateContentFromBackdrop
         val webToolbarMaterial = LocalCouiMaterialEnabled.current && topBarBackdropOverride != null
         CompositionLocalProvider(
-            LocalCenteredDialogSceneBackdrop provides scene,
+            LocalCenteredDialogSceneBackdrop provides if (sampling) scene else null,
             LocalCenteredDialogRenderInRootScaffold provides false,
             LocalSettingsPopupBackdrop provides if (sampling) scene else null,
             LocalSettingsEditorProgress provides editor,
             LocalDetailActivityFloatingOverlayHost provides overlays,
             LocalCouiMaterialEnabled provides material,
         ) {
-            SettingsMiuixPopupHost {
+            SleepDownPopupHost {
             ProvideCouiMenuBackdrop(isolateContent = false, recordWhenIdle = false) { windowSource ->
             Box(modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()

@@ -5,7 +5,7 @@
 格式版本：`1`
 与 Room `databaseVersion` 完全独立。
 
-2026-10-08 扩展：`showNonCurrentWeekCourses` 默认关闭；调休 JSON 的 `allDayPlaceholder` 默认关闭；卡片布局增加独立的 `TOP` / `MIDDLE`，旧 `CENTERED` / `TOP_DOWN` 保持原有对齐；可选 `preferences.materialLevel` 保存三档材质偏好，旧包缺失时保留当前值。当前设备处于超级性能档时，恢复其他档位的备份不会解除该保护，须从通用设置主动切换。
+- **扩展字段**：`showNonCurrentWeekCourses` 默认关闭；调休 JSON 的 `allDayPlaceholder` 默认关闭；卡片布局支持独立的 `TOP` / `MIDDLE`，旧 `CENTERED` / `TOP_DOWN` 保持原有对齐；可选 `preferences.materialLevel` 保存三档材质偏好，旧包缺失时保留当前值。当前设备处于超级性能档时，恢复其他档位的备份不会解除该保护，须从通用设置主动切换。
 
 WebDAV 复用此格式与既有校验、预览、Replace 恢复流程，仅增加传输和可选调度。自动备份与恢复检查均需在本机开启，频率通过设置 Popup 选择；恢复检查只产生提示，绝不自动写入课表。WebDAV 凭据使用 Android Keystore 加密，存入 `noBackupFilesDir`，不进入 `.sleepdown`、系统备份、日志或错误报告。自动任务选项不进入普通备份，避免恢复到新设备后自动联网。详见 [#67 验收记录](../reports/ISSUE_67_2026-10-08.md)。
 
@@ -271,7 +271,7 @@ AI provider DTO 可以包含 provider ID、展示名、provider type、非敏感
 
 AI import history 保留用户主动保存的导入记录；`aiImportHistoryRetentionDays` 显式保存现有 `retention_days`（允许 7、30、90、0），最多 10 条上限作为导出边界。历史 context JSON 中的截图应转为 asset ID，不应携带旧临时 URI。
 
-2026-11-01 已接入历史原图：`ai_import_screenshot` 使用所属 history stable ID 作为 owner，context 的 `screenshotPreviews` 保留页号、MIME 与 asset ID；恢复到该记录专属的私有图片文件，读取时解析引用。偏好应用不改写已落地的 context asset，保证资源准备与偏好提交均可幂等重放。旧内联 base64 上下文仍兼容读取，导出时转为独立图片资产。
+历史原图资产：`ai_import_screenshot` 使用所属 history stable ID 作为 owner，context 的 `screenshotPreviews` 保留页号、MIME 与 asset ID；恢复到该记录专属的私有图片文件，读取时解析引用。偏好应用不改写已落地的 context asset，保证资源准备与偏好提交均可幂等重放。旧内联 base64 上下文仍兼容读取，导出时转为独立图片资产。
 
 ## 7. checksums.json
 

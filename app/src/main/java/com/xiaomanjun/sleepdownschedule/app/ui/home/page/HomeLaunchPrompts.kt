@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -23,9 +24,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.RemoteExperienceState
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.RemoteNotice
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
+import com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository
+import com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences
 import com.xiaomanjun.sleepdownschedule.domain.schedule.formatScheduleDate
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayRequest
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
@@ -36,6 +40,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.UpcomingHoliday
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.festive.FestiveConsentState
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.openRegisteredActivity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
@@ -43,6 +48,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertOverlay
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The holiday prompt and the assistant both edit the same schedule adjustments. */
 @Composable
@@ -73,8 +79,10 @@ internal class HomeLaunchPrompts(
     val ready: Boolean,
     val experience: RemoteExperienceState,
     val showAiOffer: Boolean,
+    val showFestiveOffer: Boolean,
     val holiday: UpcomingHoliday?,
     val dismissAiOffer: () -> Unit,
+    val dismissFestiveOffer: () -> Unit,
     val dismissHoliday: () -> Unit,
     val editHoliday: () -> Unit
 ) {
@@ -108,9 +116,18 @@ internal fun rememberHomeLaunchPrompts(
     val canShowLaunchPrompts = !versionWelcomeVisible && launchPromptsReady
     val remotePromptPending = remoteExperience.agreement != null || remoteExperience.notice != null
     var showManagedFreeAiOffer by remember(context) { mutableStateOf(false) }
+    val festiveSettings by remember(context) { FestiveThemePreferences.get(context).settings }
+        .collectAsStateWithLifecycle()
+    var showFestiveConsentOffer by remember(context) { mutableStateOf(false) }
     LaunchedEffect(remoteExperience) {
         if (remotePromptPending) {
             showManagedFreeAiOffer = false
+            showFestiveConsentOffer = false
+        }
+    }
+    LaunchedEffect(festiveSettings.consentState) {
+        if (festiveSettings.consentState != FestiveConsentState.UNDECIDED) {
+            showFestiveConsentOffer = false
         }
     }
     // Daily "a holiday is coming" prompt. It asks at most once a day, stays quiet for holidays the
@@ -149,6 +166,36 @@ internal fun rememberHomeLaunchPrompts(
             showManagedFreeAiOffer = true
         }
     }
+    LaunchedEffect(
+        canShowLaunchPrompts,
+        remotePromptPending,
+        state.loaded,
+        screen,
+        homeDialogVisible,
+        updateDialog,
+        courseEditorRequest,
+        showManagedFreeAiOffer,
+        upcomingHoliday,
+        festiveSettings.consentState,
+    ) {
+        if (
+            canShowLaunchPrompts &&
+            state.loaded &&
+            screen is Screen.Home &&
+            !homeDialogVisible &&
+            updateDialog == null &&
+            courseEditorRequest == null &&
+            !remotePromptPending &&
+            !showManagedFreeAiOffer &&
+            upcomingHoliday == null &&
+            festiveSettings.consentState == FestiveConsentState.UNDECIDED
+        ) {
+            delay(320)
+            if (FestiveThemePreferences.get(context).current.consentState == FestiveConsentState.UNDECIDED) {
+                showFestiveConsentOffer = true
+            }
+        }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     var notificationPermissionRequested by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(canShowLaunchPrompts, remotePromptPending) {
@@ -165,8 +212,10 @@ internal fun rememberHomeLaunchPrompts(
         ready = canShowLaunchPrompts,
         experience = remoteExperience,
         showAiOffer = showManagedFreeAiOffer,
+        showFestiveOffer = showFestiveConsentOffer,
         holiday = upcomingHoliday,
         dismissAiOffer = { showManagedFreeAiOffer = false },
+        dismissFestiveOffer = { showFestiveConsentOffer = false },
         dismissHoliday = { upcomingHoliday = null },
         editHoliday = {
             upcomingHoliday = null
@@ -181,6 +230,10 @@ internal fun HomeLaunchPrompts.Dialogs(
     scriptDialog: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    val fallbackScope = rememberCoroutineScope()
+    val festiveScope = remember(context, fallbackScope) {
+        (context.applicationContext as? ApplicationScopeOwner)?.applicationScope ?: fallbackScope
+    }
     if (allowLocalPrompts && showAiOffer) {
         LiquidAlertDialog(
             title = stringResource(com.xiaomanjun.sleepdownschedule.R.string.ui_enable_daily_ai_title),
@@ -200,6 +253,39 @@ internal fun HomeLaunchPrompts.Dialogs(
                 AiImportSettingsStore.declineManagedFreeAi(context)
                 dismissAiOffer()
             }
+        )
+    }
+
+    if (allowLocalPrompts && !showAiOffer && holiday == null && showFestiveOffer) {
+        LiquidAlertDialog(
+            title = stringResource(com.xiaomanjun.sleepdownschedule.R.string.festive_consent_title),
+            message = stringResource(com.xiaomanjun.sleepdownschedule.R.string.festive_consent_message),
+            actions = listOf(
+                LiquidAlertAction(
+                    stringResource(com.xiaomanjun.sleepdownschedule.R.string.festive_consent_decline),
+                    LiquidAlertActionStyle.Cancel,
+                ) {
+                    FestiveThemePreferences.get(context).decline()
+                    FestiveThemeRepository.shared.clearActiveState()
+                    dismissFestiveOffer()
+                },
+                LiquidAlertAction(
+                    stringResource(com.xiaomanjun.sleepdownschedule.R.string.festive_consent_accept),
+                    LiquidAlertActionStyle.Primary,
+                ) {
+                    FestiveThemePreferences.get(context).acceptAndEnable()
+                    dismissFestiveOffer()
+                    festiveScope.launch {
+                        FestiveThemeRepository.shared.syncIfAllowed(context, force = true)
+                    }
+                },
+            ),
+            config = config,
+            onDismissRequest = {
+                FestiveThemePreferences.get(context).decline()
+                FestiveThemeRepository.shared.clearActiveState()
+                dismissFestiveOffer()
+            },
         )
     }
 

@@ -26,17 +26,21 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleScreenViewModel
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduBrowserActionFailure
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.commitSystemCredentialAutofill
+import com.xiaomanjun.sleepdownschedule.domain.campus.campusPortalCookies
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBrowserPrimaryAction
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen
+import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchool
 import com.xiaomanjun.sleepdownschedule.feature.importing.eduAdapterFromIntentKey
 import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalLegacyProgressiveBlur
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
-/** Retains the existing Activity identity; all auto-refresh schools now use the education browser. */
+/** Retains the existing Activity identity; all auto-refresh schools and campus browser logins reuse the education browser. */
 class SwuUnifiedAuthActivity : LocalizedActivity() {
     private lateinit var bindingId: String
     private var profileName: String? = null
@@ -52,13 +56,39 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
             val app = application
             val viewModel: ScheduleScreenViewModel = viewModel(factory = ScheduleScreenViewModel.Factory(app, app.scheduleData.repository))
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val campusCookieMode = remember { intent.getBooleanExtra(CampusCookieModeExtra, false) }
+            val campusTitle = remember { intent.getStringExtra(CampusTitleExtra).orEmpty() }
+            val campusInitialUrl = remember { intent.getStringExtra(CampusInitialUrlExtra).orEmpty() }
+            val campusPackId = remember { intent.getStringExtra(CampusPackIdExtra).orEmpty() }
+            val campusGuide = remember { intent.getStringExtra(CampusGuideExtra).orEmpty() }
             val requested = remember { eduAdapterFromIntentKey(intent.getStringExtra(AdapterExtra)) }
-            var adapter by remember { mutableStateOf<EduAdapter?>(null) }
+            var adapter by remember {
+                mutableStateOf(
+                    if (campusCookieMode) {
+                        EduAdapter(
+                            school = EduSchool(
+                                id = campusPackId.ifBlank { "campus" },
+                                name = campusTitle.ifBlank { getString(R.string.campus_webview_login_title) },
+                                folder = "",
+                                initial = "#",
+                            ),
+                            adapterId = campusPackId.ifBlank { "campus" },
+                            adapterName = campusTitle.ifBlank { getString(R.string.campus_webview_login_title) },
+                            category = "BACHELOR_AND_ASSOCIATE",
+                            assetJsPath = "",
+                            importUrl = campusInitialUrl,
+                            maintainer = "",
+                            description = "",
+                        )
+                    } else null
+                )
+            }
             var error by remember { mutableStateOf<String?>(null) }
-            var loginPageReady by remember { mutableStateOf(false) }
+            var loginPageReady by remember { mutableStateOf(campusCookieMode) }
             var interaction by remember { mutableStateOf<AutoRefreshLoginInteraction?>(null) }
-            val previous = remember { AutoRefreshScheduleStore.load(app) }
-            LaunchedEffect(requested) {
+            val previous = remember { if (campusCookieMode) null else AutoRefreshScheduleStore.load(app) }
+            LaunchedEffect(requested, campusCookieMode) {
+                if (campusCookieMode) return@LaunchedEffect
                 try {
                     val choice = requested
                     adapter = choice?.let {
@@ -82,14 +112,18 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
             CourseScheduleTheme(config = state.config) {
                 CompositionLocalProvider(LocalLegacyProgressiveBlur provides true) {
                     DetailActivityScaffold(
-                        title = adapter?.school?.name ?: stringResource(R.string.auto_refresh_auth_title),
+                        title = if (campusCookieMode) {
+                            campusTitle.ifBlank { adapter?.school?.name ?: stringResource(R.string.campus_webview_login_title) }
+                        } else {
+                            adapter?.school?.name ?: stringResource(R.string.auto_refresh_auth_title)
+                        },
                         config = state.config,
                         onBack = ::finish,
                         isolateContentFromBackdrop = true,
                         preserveStatusBarSpace = true,
                         topBarBackdropOverride = webBackdrop,
                         topBarBackgroundColor = webToolbarColor
-                    ) { backdrop ->
+                    ) { _ ->
                         interaction?.let { pending ->
                             EduBridgeInteractionDialog(
                                 request = pending.request,
@@ -105,15 +139,34 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
                                 if (error == null) CircularProgressIndicator() else Text(error!!)
                             }
                         } else {
-                            EduImportActivityScreen(
-                                state = state,
-                                adapter = selected,
-                                browserProfileName = profileName,
-                                initialDesktopMode = previous?.takeIf { it.matches(selected.school.id, selected.adapterId,
-                                    intent.getIntExtra(ScheduleExtra, state.config.id)) }?.desktopMode ?: false,
-                                webContentBackdrop = webBackdrop,
-                                webToolbarColor = webToolbarColor,
-                                primaryAction = EduBrowserPrimaryAction(
+                            val primaryAction = if (campusCookieMode) {
+                                EduBrowserPrimaryAction(
+                                    label = stringResource(R.string.campus_webview_login_capture),
+                                    progressMessage = stringResource(R.string.auto_refresh_auth_verifying),
+                                    guide = campusGuide.ifBlank { stringResource(R.string.campus_webview_login_hint) },
+                                    enabled = true,
+                                    onInvoke = { webView, _, _ ->
+                                        val currentUrl = webView.url.orEmpty()
+                                        val cookies = AutoRefreshWebSession.cookieManager(webView, profileName)
+                                        cookies.flush()
+                                        val captured = campusPortalCookies(campusInitialUrl, currentUrl) {
+                                            cookies.getCookie(it)
+                                        }
+                                        if (captured.isNullOrBlank()) {
+                                            throw EduBrowserActionFailure(getString(R.string.campus_webview_login_empty_cookie))
+                                        }
+                                        webView.commitSystemCredentialAutofill()
+                                        val token = storeCapturedCookie(captured)
+                                        setResult(
+                                            Activity.RESULT_OK,
+                                            Intent().putExtra(CampusCookieResultTokenExtra, token),
+                                        )
+                                        finish()
+                                        getString(R.string.campus_school_save_ok)
+                                    }
+                                )
+                            } else {
+                                EduBrowserPrimaryAction(
                                     label = stringResource(R.string.auto_refresh_auth_verify),
                                     progressMessage = stringResource(R.string.auto_refresh_auth_verifying),
                                     guide = stringResource(R.string.auto_refresh_auth_guide),
@@ -143,7 +196,23 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
                                         }
                                         result.message
                                     }
-                                ),
+                                )
+                            }
+                            EduImportActivityScreen(
+                                state = state,
+                                adapter = selected,
+                                browserProfileName = profileName,
+                                initialUrl = if (campusCookieMode) campusInitialUrl.takeIf { it.isNotBlank() } else null,
+                                initialDesktopMode = if (campusCookieMode) false else (previous?.takeIf {
+                                    it.matches(
+                                        selected.school.id,
+                                        selected.adapterId,
+                                        intent.getIntExtra(ScheduleExtra, state.config.id),
+                                    )
+                                }?.desktopMode ?: false),
+                                webContentBackdrop = webBackdrop,
+                                webToolbarColor = webToolbarColor,
+                                primaryAction = primaryAction,
                                 onParsed = {}
                             )
                         }
@@ -169,10 +238,43 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
         private const val BindingState = "auto_refresh_binding_attempt"
         private const val AdapterExtra = "auto_refresh_auth_adapter"
         private const val ScheduleExtra = "auto_refresh_auth_schedule"
+        private const val CampusCookieModeExtra = "campus_cookie_mode"
+        private const val CampusTitleExtra = "campus_title"
+        private const val CampusInitialUrlExtra = "campus_initial_url"
+        private const val CampusPackIdExtra = "campus_pack_id"
+        private const val CampusGuideExtra = "campus_guide"
+        internal const val CampusCookieResultTokenExtra = "campus_cookie_result_token"
+
+        private val capturedCookies = ConcurrentHashMap<String, String>()
+
+        private fun storeCapturedCookie(cookie: String): String {
+            capturedCookies.clear()
+            val token = UUID.randomUUID().toString()
+            capturedCookies[token] = cookie
+            return token
+        }
+
+        internal fun consumeCapturedCookie(data: Intent?): String? {
+            val token = data?.getStringExtra(CampusCookieResultTokenExtra) ?: return null
+            return capturedCookies.remove(token)
+        }
 
         internal fun intent(context: Context, adapter: EduAdapter, scheduleId: Int): Intent =
             Intent(context, SwuUnifiedAuthActivity::class.java)
                 .putExtra(AdapterExtra, adapter.toIntentKey())
                 .putExtra(ScheduleExtra, scheduleId)
+
+        internal fun campusCookieIntent(
+            context: Context,
+            title: String,
+            initialUrl: String,
+            packId: String,
+            guide: String = "",
+        ): Intent = Intent(context, SwuUnifiedAuthActivity::class.java)
+            .putExtra(CampusCookieModeExtra, true)
+            .putExtra(CampusTitleExtra, title)
+            .putExtra(CampusInitialUrlExtra, initialUrl)
+            .putExtra(CampusPackIdExtra, packId)
+            .putExtra(CampusGuideExtra, guide)
     }
 }

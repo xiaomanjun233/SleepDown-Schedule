@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
+import androidx.annotation.StringRes
 import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
@@ -52,7 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenteredDialogContentTransition
@@ -64,9 +65,9 @@ import java.time.LocalTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.matchingPeriodIndicesForCourseClock
+import com.itos.coui.shape.CouiShape
 import kotlin.math.max
 import kotlinx.coroutines.flow.map
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 
 internal sealed interface CourseEditorPickerRequest {
     val title: String
@@ -75,6 +76,8 @@ internal sealed interface CourseEditorPickerRequest {
         override val title: String,
         val field: CourseField,
         val initialValue: String,
+        @StringRes val placeholderRes: Int = field.label,
+        @StringRes val emptyErrorRes: Int = R.string.course_name_empty,
         val onConfirm: (String) -> Unit,
     ) : CourseEditorPickerRequest
 
@@ -153,18 +156,21 @@ internal fun <T> DialogMultiGridSelector(
     preferredColumns: Int,
     onSelected: (Set<T>) -> Unit,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
+    @StringRes labelOverride: Int? = null,
     label: (T) -> String
 ) {
     val strings = LocalContext.current.resources
     if (values.isEmpty()) return
     val selectedIndices = values.indices.filterTo(linkedSetOf()) { values[it] in selected }
+    val titleLabel = strings.getString(labelOverride ?: field.label)
     CourseEditorCard(
         field = field,
         value = displayValue,
+        labelOverride = labelOverride,
         onClick = {
             onOpenPicker(
                 CourseEditorPickerRequest.Grid(
-                    title = strings.getString(R.string.course_choose, strings.getString(field.label)),
+                    title = strings.getString(R.string.course_choose, titleLabel),
                     labels = values.map(label),
                     selectedIndices = selectedIndices,
                     preferredColumns = preferredColumns,
@@ -191,6 +197,7 @@ internal fun DialogPeriodSelector(
     onCustomTimeSelected: (String, String) -> Unit,
     onLessonTimesSelected: (List<CoursePeriodTime>) -> Unit,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
+    @StringRes labelOverride: Int? = null,
     label: (Int) -> String
 ) {
     val strings = LocalContext.current.resources
@@ -220,10 +227,15 @@ internal fun DialogPeriodSelector(
             ?: if (matchingIndices.isEmpty() && (start !in safeValues || end !in safeValues)) strings.getString(R.string.course_choose_time)
             else if (displayStartIndex == displayEndIndex) label(safeValues[displayStartIndex])
             else strings.getString(R.string.course_range, safeValues[displayStartIndex], safeValues[displayEndIndex]),
+        labelOverride = labelOverride,
         onClick = {
             onOpenPicker(
                 CourseEditorPickerRequest.Period(
-                    title = strings.getString(R.string.course_choose_period),
+                    title = if (labelOverride != null) {
+                        strings.getString(R.string.course_choose, strings.getString(labelOverride))
+                    } else {
+                        strings.getString(R.string.course_choose_period)
+                    },
                     labels = safeValues.map(label),
                     startIndex = displayStartIndex,
                     endIndex = displayEndIndex,
@@ -255,6 +267,7 @@ internal fun <T> DialogSingleWheelSelector(
     selected: T,
     onSelected: (T) -> Unit,
     onOpenPicker: (CourseEditorPickerRequest) -> Unit,
+    enabled: Boolean = true,
     label: (T) -> String
 ) {
     val strings = LocalContext.current.resources
@@ -263,6 +276,8 @@ internal fun <T> DialogSingleWheelSelector(
     CourseEditorCard(
         field = field,
         value = label(safeValues[selectedIndex]),
+        enabled = enabled,
+        dimmed = !enabled,
         onClick = {
             onOpenPicker(
                 CourseEditorPickerRequest.Wheel(
@@ -294,7 +309,7 @@ internal fun CourseEditorPickerOverlay(
             title = request.title,
             initialValue = initialText,
             dark = appUsesDarkTheme(config),
-            placeholder = strings.getString(input.field.label),
+            placeholder = strings.getString(input.placeholderRes),
             confirmEnabled = { text -> when (input.field) {
                 CourseField.Name -> text.isNotBlank()
                 CourseField.Credit -> isValidCourseCredit(text)
@@ -302,7 +317,7 @@ internal fun CourseEditorPickerOverlay(
             } },
             feedback = { text -> when {
                 input.field == CourseField.Name && text.isBlank() && initialText.isNotEmpty() ->
-                    strings.getString(R.string.course_name_empty)
+                    strings.getString(input.emptyErrorRes)
                 input.field == CourseField.Credit && text.isNotBlank() && !isValidCourseCredit(text) ->
                     strings.getString(R.string.course_credit_invalid)
                 else -> null
@@ -468,16 +483,6 @@ internal fun CourseEditorPickerOverlay(
             if (wheelRequest != null) {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val compact = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.15f
-                    val pickerTextStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title1.copy(
-                        color = pickerContentColor,
-                        fontSize = if (compact) 23.sp else 28.sp
-                    )
-                    val pickerColors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-                        selectedTextColor = pickerContentColor,
-                        unselectedTextColor = pickerContentColor.copy(alpha = 0.34f),
-                        disabledSelectedTextColor = pickerContentColor.copy(alpha = 0.55f),
-                        disabledUnselectedTextColor = pickerContentColor.copy(alpha = 0.22f)
-                    )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
                         com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
                             value = startIndex,
@@ -486,10 +491,7 @@ internal fun CourseEditorPickerOverlay(
                                 if (wheelRequest.endIndex != null && endIndex < it) endIndex = it
                             },
                             range = if (wheelRequest.endIndex != null) 0..endIndex else wheelRequest.labels.indices,
-                            visibleItemCount = 3,
                             label = { wheelRequest.labels[it] },
-                            colors = pickerColors,
-                            textStyle = pickerTextStyle,
                             modifier = Modifier.weight(1f)
                         )
                         if (wheelRequest.endIndex != null) {
@@ -497,10 +499,7 @@ internal fun CourseEditorPickerOverlay(
                                 value = endIndex,
                                 onValueChange = { endIndex = it },
                                 range = startIndex..wheelRequest.labels.lastIndex,
-                                visibleItemCount = 3,
                                 label = { wheelRequest.labels[it] },
-                                colors = pickerColors,
-                                textStyle = pickerTextStyle,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -509,16 +508,6 @@ internal fun CourseEditorPickerOverlay(
             } else if (periodRequest != null) {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val compact = maxWidth < 330.dp || LocalDensity.current.fontScale > 1.10f
-                    val pickerTextStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title1.copy(
-                        color = pickerContentColor,
-                        fontSize = if (compact) 19.sp else 24.sp
-                    )
-                    val pickerColors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-                        selectedTextColor = pickerContentColor,
-                        unselectedTextColor = pickerContentColor.copy(alpha = 0.34f),
-                        disabledSelectedTextColor = pickerContentColor.copy(alpha = 0.55f),
-                        disabledUnselectedTextColor = pickerContentColor.copy(alpha = 0.22f)
-                    )
                     if (displayedTimeMode == CourseEditorTimeMode.Lessons) {
                         CourseLessonClockPicker(lessonClock, periodRequest.periodIndices, periodRequest.availablePeriodIndices, periodRequest.minimumStartTime, backdrop,
                             config) {
@@ -526,51 +515,17 @@ internal fun CourseEditorPickerOverlay(
                             timeError = null
                         }
                     } else if (displayedTimeMode == CourseEditorTimeMode.Range) {
-                        if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-                            Column {
-                                Text(strings.getString(R.string.course_start), color = pickerContentColor)
-                                val minimum = periodRequest.minimumStartTime?.let { it.hour * 60 + it.minute } ?: 0
-                                com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
-                                    startHour * 60 + startMinute, minimum..1439) {
-                                    startHour = it / 60; startMinute = it % 60; timeError = null
-                                }
-                                Text(strings.getString(R.string.course_end), color = pickerContentColor)
-                                com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
-                                    endHour * 60 + endMinute, 0..1439) {
-                                    endHour = it / 60; endMinute = it % 60; timeError = null
-                                }
+                        Column {
+                            Text(strings.getString(R.string.course_start), color = pickerContentColor)
+                            val minimum = periodRequest.minimumStartTime?.let { it.hour * 60 + it.minute } ?: 0
+                            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
+                                startHour * 60 + startMinute, minimum..1439) {
+                                startHour = it / 60; startMinute = it % 60; timeError = null
                             }
-                        } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(strings.getString(R.string.course_start), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = pickerContentColor.copy(alpha = 0.62f))
-                                Text(strings.getString(R.string.course_end), modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = pickerContentColor.copy(alpha = 0.62f))
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)
-                            ) {
-                            listOf(
-                                Triple(startHour, (periodRequest.minimumStartTime?.hour ?: 0)..23, { value: Int ->
-                                    startHour = value
-                                    if (value == periodRequest.minimumStartTime?.hour) startMinute = maxOf(startMinute, periodRequest.minimumStartTime?.minute ?: 0)
-                                    timeError = null }),
-                                Triple(startMinute, (if (startHour == periodRequest.minimumStartTime?.hour) periodRequest.minimumStartTime?.minute ?: 0 else 0)..59,
-                                    { value: Int -> startMinute = value; timeError = null }),
-                                Triple(endHour, 0..23, { value: Int -> endHour = value; timeError = null }),
-                                Triple(endMinute, 0..59, { value: Int -> endMinute = value; timeError = null })
-                            ).forEachIndexed { index, (value, range, onValueChange) ->
-                                com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
-                                    value = value,
-                                    onValueChange = onValueChange,
-                                    range = range,
-                                    visibleItemCount = 3,
-                                    label = { it.toString().padStart(2, '0') + if (index % 2 == 0) strings.getString(R.string.course_hour) else strings.getString(R.string.course_minute) },
-                                    wrapAround = index % 2 == 1,
-                                    colors = pickerColors,
-                                    textStyle = pickerTextStyle,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                            Text(strings.getString(R.string.course_end), color = pickerContentColor)
+                            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent(
+                                endHour * 60 + endMinute, 0..1439) {
+                                endHour = it / 60; endMinute = it % 60; timeError = null
                             }
                         }
                     } else {
@@ -585,10 +540,7 @@ internal fun CourseEditorPickerOverlay(
                                     if (endIndex < it) endIndex = it
                                 },
                                 range = 0..endIndex,
-                                visibleItemCount = 3,
                                 label = { periodRequest.labels[it] },
-                                colors = pickerColors,
-                                textStyle = pickerTextStyle,
                                 modifier = Modifier.weight(1f)
                             )
                             com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
@@ -596,10 +548,7 @@ internal fun CourseEditorPickerOverlay(
                                 onValueChange = { endIndex = it },
                                 range = startIndex..(periodBounds?.endIndexUpperBound
                                     ?: periodRequest.labels.lastIndex),
-                                visibleItemCount = 3,
                                 label = { periodRequest.labels[it] },
-                                colors = pickerColors,
-                                textStyle = pickerTextStyle,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -790,7 +739,8 @@ private fun CourseEditorSelectionCell(
     )
     Box(
         modifier = modifier
-            .squircleSurface(color = surfaceColor, cornerRadius = 12.dp)
+            .clip(CouiShape(12.dp))
+            .background(surfaceColor)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

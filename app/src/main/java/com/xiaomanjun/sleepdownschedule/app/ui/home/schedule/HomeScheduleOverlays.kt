@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeDetailCapture
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
@@ -31,10 +31,10 @@ import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
+import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHostContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 
 internal class HomeQuickSettings {
     var draft by mutableStateOf<QuickScheduleDraft?>(null)
@@ -67,8 +67,8 @@ internal fun HomeQuickSettingsHost(
     // visible. The host remains a sibling of the backdrop producer, so this does not
     // reintroduce the former producer/consumer recursion.
     Box(Modifier.fillMaxSize().then(capture.popupRecorder())) {
-        GlassMiuixSettingsTheme(settingsVisualConfig(config)) {
-            MiuixPopupHost()
+        SleepDownSettingsTheme(settingsVisualConfig(config)) {
+            AppOverlayHostContent()
             // A fresh, local sheet host is a sibling of every page producer.
             QuickScheduleSettingsSheets(
                 draft = settings.draft,

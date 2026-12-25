@@ -22,8 +22,8 @@ import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.segmentbutton.CouiSegmentedControl
 import com.itos.coui.diagnostic.CouiRenderDiagnostics
 import com.itos.coui.theme.LocalCouiMaterialEnabled
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R

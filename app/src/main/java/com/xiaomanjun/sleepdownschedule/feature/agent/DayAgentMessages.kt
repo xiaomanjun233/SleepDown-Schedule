@@ -35,7 +35,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.UnevenRoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
@@ -143,8 +143,7 @@ internal fun AgentAssistantMessage(
     backdrop: Backdrop?,
     foreground: Color,
     answerTextStyle: TextStyle,
-    compactConversation: Boolean,
-    homePresentation: Boolean,
+    fullPageStyle: Boolean,
     onConfirm: (String, AgentPlan) -> Unit
 ) {
     val strings = LocalContext.current.resources
@@ -161,7 +160,7 @@ internal fun AgentAssistantMessage(
     val confirmationFacts = confirmation.first
     val parsed = confirmation.second
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (!compactConversation && messageParts.statuses.isNotEmpty()) {
+        if (messageParts.statuses.isNotEmpty()) {
             var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
             AgentRunTrace(
                 statuses = messageParts.statuses, expanded = expanded,
@@ -169,7 +168,7 @@ internal fun AgentAssistantMessage(
             )
         }
         if (parsed.displayText.isNotBlank()) {
-            AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = homePresentation)
+            AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = fullPageStyle)
             AgentMessageActionBar(
                 copyText = parsed.displayText,
                 tint = foreground,

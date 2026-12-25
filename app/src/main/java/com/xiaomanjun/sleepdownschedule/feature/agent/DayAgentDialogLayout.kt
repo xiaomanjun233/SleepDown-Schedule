@@ -26,14 +26,13 @@ internal class DayAgentDialogLayout(
 internal fun rememberDayAgentDialogLayout(
     metrics: HomeAdaptiveMetrics,
     source: Rect,
-    sourceCornerRadius: Dp,
-    homePresentation: Boolean
+    sourceCornerRadius: Dp
 ): DayAgentDialogLayout {
     val density = LocalDensity.current
     val statusTop = if (metrics.isLargeScreen) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    return remember(metrics, source, sourceCornerRadius, homePresentation, density, statusTop) {
+    return remember(metrics, source, sourceCornerRadius, density, statusTop) {
         with(density) {
-            if (!homePresentation && metrics.isTabletLandscape) {
+            if (metrics.isTabletLandscape) {
                 val target = tabletDayAgentConversationTargetRect(
                     source, metrics.screenHeight.toPx(), this.density, metrics.safeBottom
                 )

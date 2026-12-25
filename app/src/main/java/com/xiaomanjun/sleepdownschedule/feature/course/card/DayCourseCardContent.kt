@@ -6,17 +6,23 @@ import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.text.CourseCardText
@@ -85,7 +91,31 @@ internal fun DayCourseCardTextContent(
         if (!course.location.isNullOrBlank()) {
             CourseCardText(strings.getString(R.string.course_room_label, course.location), style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
         }
-        if (!course.teacher.isNullOrBlank()) {
+        if (course.itemType != CourseItemType.COURSE) {
+            val icon = if (course.itemType == CourseItemType.TODO) ScheduleItemIcons.Todo else ScheduleItemIcons.Exam
+            val label = stringResource(
+                if (course.itemType == CourseItemType.TODO) R.string.schedule_item_todo else R.string.schedule_item_exam
+            )
+            val tagColor = renderedTextColor.copy(alpha = 0.86f)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tagColor,
+                    modifier = Modifier.size((15f * safeTabletScale).dp),
+                )
+                CourseCardText(
+                    label,
+                    style = bodyStyle,
+                    color = tagColor,
+                    coloredText = coloredText,
+                    fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Medium,
+                )
+            }
+        } else if (!course.teacher.isNullOrBlank()) {
             CourseCardText(strings.getString(R.string.course_teacher_label, course.teacher), style = bodyStyle, color = renderedTextColor.copy(alpha = 0.86f), coloredText = coloredText, fontWeight = if (coloredText) FontWeight.SemiBold else FontWeight.Normal)
         }
         if (showWeeks) {

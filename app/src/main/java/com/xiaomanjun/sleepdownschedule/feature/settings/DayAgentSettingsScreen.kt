@@ -20,7 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogCapsuleField
@@ -46,7 +46,6 @@ import kotlin.math.min
 fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(DayAgentPreferences.isEnabled(context)) }
-    var weekAssistantEnabled by remember { mutableStateOf(DayAgentPreferences.isWeekAssistantEnabled(context)) }
     var weatherEnabled by remember { mutableStateOf(DayAgentPreferences.isWeatherEnabled(context)) }
     var memoryEnabled by remember { mutableStateOf(DayAgentPreferences.isMemoryEnabled(context)) }
     var memoryText by remember { mutableStateOf(DayAgentPreferences.memory(context)) }
@@ -77,18 +76,6 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                         onCheckedChange = {
                             enabled = it
                             DayAgentPreferences.setEnabled(context, it)
-                        }
-                    )
-                    SettingsDivider()
-                    SettingsToggleRow(
-                        title = context.getString(R.string.settings_detail_week_assistant),
-                        subtitle = context.getString(R.string.settings_detail_week_assistant_summary),
-                        checked = weekAssistantEnabled,
-                        backdrop = backdrop,
-                        enabled = enabled,
-                        onCheckedChange = {
-                            weekAssistantEnabled = it
-                            DayAgentPreferences.setWeekAssistantEnabled(context, it)
                         }
                     )
                     SettingsDivider()

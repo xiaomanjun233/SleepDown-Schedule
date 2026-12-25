@@ -7,7 +7,9 @@ internal data class LiveUpdatePreferencesSnapshot(
     val duringClassEnabled: Boolean,
     val breakStatusEnabled: Boolean,
     val tomorrowReminderEnabled: Boolean,
-    val tomorrowReminderTime: LocalTime
+    val tomorrowReminderTime: LocalTime,
+    val examReminderEnabled: Boolean = true,
+    val examLeadMinutes: Int = 30
 )
 
 /** Global realtime-activity preferences that do not belong to one schedule profile. */
@@ -17,7 +19,10 @@ internal object LiveUpdatePreferences {
     private const val BreakStatusKey = "break_status_enabled"
     private const val TomorrowReminderKey = "tomorrow_reminder_enabled"
     private const val TomorrowReminderTimeKey = "tomorrow_reminder_time"
+    private const val ExamReminderKey = "exam_reminder_enabled"
+    private const val ExamLeadMinutesKey = "exam_lead_minutes"
     private val DefaultTomorrowReminderTime = LocalTime.of(22, 0)
+    private const val DefaultExamLeadMinutes = 30
 
     fun read(context: Context): LiveUpdatePreferencesSnapshot {
         val preferences = preferences(context)
@@ -29,7 +34,9 @@ internal object LiveUpdatePreferences {
                 TomorrowReminderTimeKey,
                 DefaultTomorrowReminderTime.toString()
             )?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-                ?: DefaultTomorrowReminderTime
+                ?: DefaultTomorrowReminderTime,
+            examReminderEnabled = preferences.getBoolean(ExamReminderKey, true),
+            examLeadMinutes = preferences.getInt(ExamLeadMinutesKey, DefaultExamLeadMinutes).coerceIn(0, 180)
         )
     }
 
@@ -47,6 +54,14 @@ internal object LiveUpdatePreferences {
 
     fun setTomorrowReminderTime(context: Context, time: LocalTime) {
         preferences(context).edit().putString(TomorrowReminderTimeKey, time.toString()).apply()
+    }
+
+    fun setExamReminderEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(ExamReminderKey, enabled).apply()
+    }
+
+    fun setExamLeadMinutes(context: Context, minutes: Int) {
+        preferences(context).edit().putInt(ExamLeadMinutesKey, minutes.coerceIn(0, 180)).apply()
     }
 
     private fun preferences(context: Context) = context.applicationContext.getSharedPreferences(

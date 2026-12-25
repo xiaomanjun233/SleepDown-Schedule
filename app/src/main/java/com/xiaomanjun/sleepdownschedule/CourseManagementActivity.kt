@@ -46,7 +46,7 @@ import com.xiaomanjun.sleepdownschedule.transition.TransitionLaunchResult
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayload
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import java.util.concurrent.atomic.AtomicBoolean
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 
 open class CourseManagementActivity : LocalizedActivity() {
     private var stateHandoffToken: Long? = null
@@ -70,7 +70,7 @@ open class CourseManagementActivity : LocalizedActivity() {
             val state = stableCourseManagementState(liveState, initialState)
             CourseScheduleTheme(config = state.config) {
                 CourseManagementColorProvider(state) {
-                    GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
+                    SleepDownSettingsTheme(settingsVisualConfig(state.config)) {
                         Box(Modifier.fillMaxSize()) {
                             CrossActivityTransitionHost(
                                 activity = this@CourseManagementActivity,

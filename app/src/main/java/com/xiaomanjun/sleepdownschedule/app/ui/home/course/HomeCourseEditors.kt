@@ -20,7 +20,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekPresentationWeekdays
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -46,7 +46,7 @@ internal fun HomeCourseEditors(
     val density = LocalDensity.current
     val state by currentSchedule
     val courseEditorSessions = editing.registry.sessions
-    GlassMiuixSettingsTheme(settingsVisualConfig(state.config)) {
+    SleepDownSettingsTheme(settingsVisualConfig(state.config)) {
         courseEditorSessions.toList().forEach { editorSession ->
             key(editorSession) {
                 // The Kit shell draws in Compose, so it can use the same live layer and movement hit

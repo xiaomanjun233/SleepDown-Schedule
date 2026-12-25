@@ -15,8 +15,6 @@
     <string name="widget_week_schedule_description">查看本周课程安排，支持调整尺寸</string>
     <string name="widget_today_assistant_name">AI 助理</string>
     <string name="widget_today_assistant_description">实时查看下节课、天气与预警，点击可对话</string>
-    <string name="widget_refresh_symbol">&#x21BB;</string>
-    <string name="widget_refresh_description">刷新课程</string>
     <string name="widget_preview_next_course">下节课</string>
     <string name="widget_preview_materials_chemistry">材料化学</string>
     <string name="widget_preview_countdown">68 分钟后</string>
@@ -24,7 +22,6 @@
     <string name="widget_preview_today_count">今天有 1 节课</string>
     <string name="widget_preview_weather">☀️ 25°C 晴</string>
     <string name="widget_preview_assistant_hint">点击卡片与 AI 助理对话</string>
-    <string name="widget_preview_tomorrow_friday">明日课程 · 周五</string>
     <string name="widget_preview_today_thursday">今日课程 · 周四</string>
     <string name="widget_preview_week_three">第3周</string>
     <string name="widget_preview_morning_time">10:05\n11:40</string>
@@ -48,6 +45,4 @@
     <string name="widget_preview_data_visualization_name">数据可视化</string>
     <string name="widget_preview_college_english">大学英语</string>
     <string name="widget_preview_laboratory_course">实验课程</string>
-    <string name="widget_today_empty">今天没有课</string>
-    <string name="widget_tomorrow_empty">明天没有课</string>
 </resources>

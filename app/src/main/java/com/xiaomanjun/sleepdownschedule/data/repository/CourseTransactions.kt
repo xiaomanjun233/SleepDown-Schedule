@@ -239,4 +239,40 @@ internal class CourseTransactions(
             merge.redundantIds.forEach { courseDao.deleteCourse(it) }
         }
     }
+
+    /**
+     * Atomically replaces synced Campus Life exams for [scheduleId] without touching regular
+     * courses, user todos, or manually created entries.
+     */
+    suspend fun syncCampusExams(scheduleId: Int, exams: List<CourseEntity>): Int = database.withTransaction {
+        val targetId = if (scheduleId > 0) scheduleId else activeScheduleId()
+        val existing = courseDao.getCourses(targetId)
+        val existingSynced = existing.filter {
+            it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith("campus_exam:") == true
+        }
+        val existingByKey = existingSynced.associateBy { it.externalKey }
+        val normalized = if (exams.isEmpty()) emptyList() else {
+            normalizeCoursesForSchedule(
+                exams.map { exam ->
+                    val preserved = exam.externalKey?.let(existingByKey::get)
+                    exam.copy(
+                        id = preserved?.id ?: 0L,
+                        scheduleId = targetId,
+                        itemType = CourseItemType.EXAM,
+                        customColorArgb = preserved?.customColorArgb ?: exam.customColorArgb,
+                        reminderEnabled = preserved?.reminderEnabled ?: exam.reminderEnabled,
+                        reminderLeadMinutes = preserved?.reminderLeadMinutes ?: exam.reminderLeadMinutes,
+                    )
+                },
+                targetId,
+                existing = existing,
+            )
+        }
+        val keepIds = normalized.mapNotNull { it.id.takeIf { id -> id > 0L } }.toSet()
+        existingSynced.filterNot { it.id in keepIds }.forEach { courseDao.deleteCourse(it.id) }
+        if (normalized.isNotEmpty()) {
+            courseDao.insertCourses(normalized)
+        }
+        normalized.size
+    }
 }

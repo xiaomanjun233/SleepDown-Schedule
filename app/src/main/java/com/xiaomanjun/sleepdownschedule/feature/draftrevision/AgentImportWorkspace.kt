@@ -49,7 +49,7 @@ internal class AgentImportWorkspace(
                             "该阶段可供用户预览选择，尚未保存到课表。后续修改请使用新 revision；可继续读取 JSON。")
                 }
                 else -> AgentToolResult(call.id, call.name, false,
-                    "导入工作区只允许 READ_IMPORT_JSON 和 PATCH_IMPORT_JSON；不能操作应用设置、日历、数据库或助手记忆。")
+                    "导入工作区只允许 READ_IMPORT_JSON 和 PATCH_IMPORT_JSON；不能操作应用设置、日历、数据库或助理记忆。")
             }
         } catch (error: IllegalArgumentException) {
             AgentToolResult(call.id, call.name, false,

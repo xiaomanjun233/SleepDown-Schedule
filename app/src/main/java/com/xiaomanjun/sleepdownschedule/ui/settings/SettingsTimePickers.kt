@@ -42,7 +42,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.LastMinuteOfDay
 import com.xiaomanjun.sleepdownschedule.PeriodTimePickerBounds
 import com.xiaomanjun.sleepdownschedule.PeriodTimeSelection
@@ -131,31 +131,14 @@ fun SettingsWeekCountPickerRow(
             )
         )
     ) {
-        val pickerContentColor = LocalContentColor.current
         SettingsNumberPicker(
             value = pickerWeeks.coerceIn(range),
             onValueChange = { pickerWeeks = it },
             range = range,
-            visibleItemCount = 3,
             label = { strings.getString(R.string.schedule_weeks_value, it) },
-            colors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-                selectedTextColor = pickerContentColor,
-                unselectedTextColor = pickerContentColor.copy(alpha = 0.34f),
-                disabledSelectedTextColor = pickerContentColor.copy(alpha = 0.55f),
-                disabledUnselectedTextColor = pickerContentColor.copy(alpha = 0.22f)
-            ),
-            textStyle = MaterialTheme.typography.headlineSmall.copy(
-                color = pickerContentColor,
-                fontSize = 27.sp
-            ),
-            itemHeight = 46.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(
-                    if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls)
-                        CouiPickerDefaults.height + CouiPickerDefaults.padding * 2
-                    else 138.dp
-                )
+                .height(CouiPickerDefaults.height + CouiPickerDefaults.padding * 2)
         )
     }
 }
@@ -263,48 +246,29 @@ internal fun SettingsDatePickerContent(
         if (day > maxDay) onDayChange(maxDay)
     }
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val fontScale = LocalDensity.current.fontScale
-        // NumberPicker defaults to MIUIX title1. Three equal columns make a four digit year
-        // ellipsize on narrow dialogs or when display/font scaling is raised. Keep the picker
-        // readable without changing the dialog width: reserve more width for the year and cap
-        // only this dense numeric control's effective size at the extreme DPI combinations.
-        val compactPicker = maxWidth < 300.dp || fontScale > 1.12f
-        val pickerTextStyle = MaterialTheme.typography.headlineSmall.copy(
-            fontSize = when {
-                maxWidth < 270.dp || fontScale > 1.32f -> 21.sp
-                compactPicker -> 24.sp
-                else -> 28.sp
-            }
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (compactPicker) 4.dp else 8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SettingsNumberPicker(
                 value = year,
                 onValueChange = onYearChange,
                 range = yearRange,
-                visibleItemCount = 3,
                 label = { if (strings.configuration.locales[0]?.language == "en") "$it" else "${it}年" },
-                textStyle = pickerTextStyle,
-                modifier = Modifier.weight(if (compactPicker) 1.65f else 1.5f)
+                modifier = Modifier.weight(1.5f)
             )
             SettingsNumberPicker(
                 value = month,
                 onValueChange = onMonthChange,
                 range = 1..12,
-                visibleItemCount = 3,
                 label = { if (strings.configuration.locales[0]?.language == "en") "$it" else "${it}月" },
-                textStyle = pickerTextStyle,
                 modifier = Modifier.weight(1f)
             )
             SettingsNumberPicker(
                 value = day.coerceAtMost(maxDay),
                 onValueChange = onDayChange,
                 range = 1..maxDay,
-                visibleItemCount = 3,
                 label = { if (strings.configuration.locales[0]?.language == "en") "$it" else "${it}日" },
-                textStyle = pickerTextStyle,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -421,92 +385,53 @@ internal fun SettingsTimePickerContent(
     val selectedMinute = value.coerceIn(safeMinimum, safeMaximum)
     val selectedHour = selectedMinute / 60
     val allowedMinuteRange = minuteRangeForHour(selectedHour, safeMinimum, safeMaximum)
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-                if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls) {
-                    val dark = MaterialTheme.colorScheme.background.luminance() < .5f
-                    // DemoTimePicker 的 62dp 数字列、共享选中线与 12dp 上下留白；范围仍由业务约束。
-                    Row(Modifier.fillMaxWidth().couiPickerSelectionLines(MaterialTheme.colorScheme.outlineVariant, 16.dp)
-                        .padding(vertical = CouiPickerDefaults.padding),
-                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        WheelPicker(Modifier.width(CouiPickerDefaults.columnWidth), value = selectedHour,
-                            onValueChange = { hour -> onValueChange(hour * 60 +
-                                (selectedMinute % 60).coerceIn(minuteRangeForHour(hour, safeMinimum, safeMaximum))) },
-                            valueRange = (safeMinimum / 60)..(safeMaximum / 60), label = strings.getString(R.string.settings_detail_hour), dark = dark)
-                        WheelPicker(Modifier.width(CouiPickerDefaults.columnWidth), value = selectedMinute % 60,
-                            onValueChange = { onValueChange(selectedHour * 60 + it) }, valueRange = allowedMinuteRange,
-                            label = strings.getString(R.string.settings_detail_minute), dark = dark, wrap = allowedMinuteRange == 0..59,
-                            repeatIntervalMillis = 100, formatter = { "%02d".format(it) })
-                    }
-                    return@BoxWithConstraints
-                }
-                val pickerContentColor = LocalContentColor.current
-                val compact = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.15f
-                val pickerTextStyle = MaterialTheme.typography.headlineSmall.copy(
-                    color = pickerContentColor,
-                    fontSize = if (compact) 23.sp else 28.sp
+    val dark = MaterialTheme.colorScheme.background.luminance() < .5f
+    Row(
+        modifier
+            .fillMaxWidth()
+            .couiPickerSelectionLines(MaterialTheme.colorScheme.outlineVariant, 16.dp)
+            .padding(vertical = CouiPickerDefaults.padding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WheelPicker(
+            Modifier.width(CouiPickerDefaults.columnWidth),
+            value = selectedHour,
+            onValueChange = { hour ->
+                onValueChange(
+                    hour * 60 + (selectedMinute % 60).coerceIn(minuteRangeForHour(hour, safeMinimum, safeMaximum))
                 )
-                val pickerColors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-                    selectedTextColor = pickerContentColor,
-                    unselectedTextColor = pickerContentColor.copy(alpha = 0.34f),
-                    disabledSelectedTextColor = pickerContentColor.copy(alpha = 0.55f),
-                    disabledUnselectedTextColor = pickerContentColor.copy(alpha = 0.22f)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)
-                ) {
-                    SettingsNumberPicker(
-                        value = selectedHour,
-                        onValueChange = { hour ->
-                            val minute = (selectedMinute % 60).coerceIn(minuteRangeForHour(hour, safeMinimum, safeMaximum))
-                            onValueChange(hour * 60 + minute)
-                        },
-                        range = (safeMinimum / 60)..(safeMaximum / 60),
-                        visibleItemCount = 3,
-                        label = { strings.getString(R.string.settings_detail_hour_short, it) },
-                        colors = pickerColors,
-                        textStyle = pickerTextStyle,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SettingsNumberPicker(
-                        value = selectedMinute % 60,
-                        onValueChange = { onValueChange(selectedHour * 60 + it) },
-                        range = allowedMinuteRange,
-                        wrapAround = allowedMinuteRange == 0..59,
-                        visibleItemCount = 3,
-                        label = { strings.getString(R.string.settings_detail_minute_short, it) },
-                        colors = pickerColors,
-                        textStyle = pickerTextStyle,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
+            },
+            valueRange = (safeMinimum / 60)..(safeMaximum / 60),
+            label = strings.getString(R.string.settings_detail_hour),
+            dark = dark,
+        )
+        WheelPicker(
+            Modifier.width(CouiPickerDefaults.columnWidth),
+            value = selectedMinute % 60,
+            onValueChange = { onValueChange(selectedHour * 60 + it) },
+            valueRange = allowedMinuteRange,
+            label = strings.getString(R.string.settings_detail_minute),
+            dark = dark,
+            wrap = allowedMinuteRange == 0..59,
+            repeatIntervalMillis = 100,
+            formatter = { "%02d".format(it) },
+        )
+    }
 }
 
 @Composable
 internal fun SettingsMinutePickerContent(
     value: Int, onValueChange: (Int) -> Unit, range: IntRange, modifier: Modifier = Modifier
 ) {
-        val strings = LocalContext.current.resources
-        val pickerContentColor = LocalContentColor.current
-        SettingsNumberPicker(
-            value = value.coerceIn(range),
-            onValueChange = onValueChange,
-            range = range,
-            visibleItemCount = 3,
-            label = { strings.getString(R.string.duration_minutes, it) },
-            colors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-                selectedTextColor = pickerContentColor,
-                unselectedTextColor = pickerContentColor.copy(alpha = 0.34f),
-                disabledSelectedTextColor = pickerContentColor.copy(alpha = 0.55f),
-                disabledUnselectedTextColor = pickerContentColor.copy(alpha = 0.22f)
-            ),
-            textStyle = MaterialTheme.typography.headlineSmall.copy(
-                color = pickerContentColor,
-                fontSize = 28.sp
-            ),
-            modifier = modifier.fillMaxWidth()
-        )
+    val strings = LocalContext.current.resources
+    SettingsNumberPicker(
+        value = value.coerceIn(range),
+        onValueChange = onValueChange,
+        range = range,
+        label = { strings.getString(R.string.duration_minutes, it) },
+        modifier = modifier.fillMaxWidth()
+    )
 }
 
 private fun minuteRangeForHour(hour: Int, minimumMinute: Int, maximumMinute: Int): IntRange {
@@ -521,19 +446,12 @@ internal fun ConstrainedPeriodTimePickers(
     endMinute: Int,
     bounds: PeriodTimePickerBounds,
     onSelectionChange: (PeriodTimeSelection) -> Unit,
-    textStyle: TextStyle,
+    @Suppress("UNUSED_PARAMETER") textStyle: TextStyle,
     showSectionLabels: Boolean,
     modifier: Modifier = Modifier,
     minimumDurationMinutes: Int = 1
 ) {
-    val foreground = LocalContentColor.current
     val strings = LocalContext.current.resources
-    val pickerColors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-        selectedTextColor = foreground,
-        unselectedTextColor = foreground.copy(alpha = 0.34f),
-        disabledSelectedTextColor = foreground.copy(alpha = 0.55f),
-        disabledUnselectedTextColor = foreground.copy(alpha = 0.22f)
-    )
     val duration = minimumDurationMinutes.coerceIn(1, (bounds.maximumEndMinute - bounds.minimumStartMinute).coerceAtLeast(1))
     val selection = constrainPeriodTimeSelection(startMinute, endMinute, bounds, minimumDurationMinutes = duration)
     LaunchedEffect(selection, startMinute, endMinute) {
@@ -586,10 +504,7 @@ internal fun ConstrainedPeriodTimePickers(
                         updateStart(hour * 60 + minute)
                     },
                     range = (bounds.minimumStartMinute / 60)..(latestStart / 60),
-                    visibleItemCount = 3,
                     label = { strings.getString(R.string.settings_detail_hour_short, it) },
-                    textStyle = textStyle.copy(color = foreground),
-                    colors = pickerColors,
                     modifier = Modifier.weight(1f)
                 )
                 SettingsNumberPicker(
@@ -597,10 +512,7 @@ internal fun ConstrainedPeriodTimePickers(
                     onValueChange = { updateStart(startHour * 60 + it) },
                     range = startMinuteRange,
                     wrapAround = startMinuteRange == 0..59,
-                    visibleItemCount = 3,
                     label = { strings.getString(R.string.settings_detail_minute_short, it) },
-                    textStyle = textStyle.copy(color = foreground),
-                    colors = pickerColors,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -618,10 +530,7 @@ internal fun ConstrainedPeriodTimePickers(
                         updateEnd(hour * 60 + minute)
                     },
                     range = (earliestEnd / 60)..(bounds.maximumEndMinute / 60),
-                    visibleItemCount = 3,
                     label = { strings.getString(R.string.settings_detail_hour_short, it) },
-                    textStyle = textStyle.copy(color = foreground),
-                    colors = pickerColors,
                     modifier = Modifier.weight(1f)
                 )
                 SettingsNumberPicker(
@@ -629,10 +538,7 @@ internal fun ConstrainedPeriodTimePickers(
                     onValueChange = { updateEnd(endHour * 60 + it) },
                     range = endMinuteRange,
                     wrapAround = endMinuteRange == 0..59,
-                    visibleItemCount = 3,
                     label = { strings.getString(R.string.settings_detail_minute_short, it) },
-                    textStyle = textStyle.copy(color = foreground),
-                    colors = pickerColors,
                     modifier = Modifier.weight(1f)
                 )
             }

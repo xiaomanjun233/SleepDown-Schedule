@@ -8,9 +8,10 @@ import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isFinite
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ClipOp
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -48,43 +50,25 @@ internal fun rememberCouiMenuShadow(
     outlineAlpha: () -> Float = { 1f },
     clipTop: Float = 0f,
     clipHeight: Float = Float.POSITIVE_INFINITY,
+    clipTopProvider: (() -> Float)? = null,
+    clipHeightProvider: (() -> Float)? = null,
+    dynamicPanelBounds: (() -> androidx.compose.ui.geometry.Rect)? = null,
 ): CouiMenuShadow {
     val dark = LocalCouiMenuStyle.current.isDark
     val child = parentTouchMotion != null
     val renderer = if (Build.VERSION.SDK_INT >= 34) remember { CouiShadowRenderer.createOrNull() } else null
-    val softShadow = if (!dark || renderer == null) {
-        val ambient = Shadow(
-            radius = if (dark) 12.dp else 26.dp,
-            color = (if (dark) Color.Black else Color(0xFF0E1726)).copy(alpha = if (dark) .24f else .18f),
-            offset = DpOffset(0.dp, if (dark) 3.dp else 7.dp),
-        )
-        val contact = if (dark) null else Shadow(
-            radius = 8.dp,
-            color = Color(0xFF0E1726).copy(alpha = .08f),
-            offset = DpOffset(0.dp, 2.dp),
-        )
-        remember(shape, ambient, contact, dark, outlineAlpha) {
-            Modifier.drawWithCache {
-                val context = ShadowContext()
-                val ambientPainter = context.createDropShadowPainter(shape, ambient)
-                val contactPainter = contact?.let { context.createDropShadowPainter(shape, it) }
-                val outline = if (dark) null else Path().apply {
-                    addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
-                }
-                onDrawBehind {
-                    val a = outlineAlpha().coerceIn(0f, 1f)
-                    if (a > 0.005f) {
-                        if (outline == null) {
-                            with(ambientPainter) { draw(size, alpha = a) }
-                        } else clipPath(outline, ClipOp.Difference) {
-                            with(ambientPainter) { draw(size, alpha = a) }
-                            contactPainter?.let { with(it) { draw(size, alpha = a) } }
-                        }
-                    }
-                }
-            }
-        }
-    } else Modifier
+    val softShape = if (shape is CouiDynamicSubRectShape) LocalCouiMenuStyle.current.shape else shape
+    val softShadow = rememberMenuSoftShadow(
+        shape = softShape,
+        dark = dark,
+        needsFallback = renderer == null,
+        outlineAlpha = outlineAlpha,
+        transitionProgress = transitionProgress,
+        clipTop = clipTop,
+        clipHeight = clipHeight,
+        clipTopProvider = clipTopProvider,
+        clipHeightProvider = clipHeightProvider,
+    )
     if (renderer == null) return CouiMenuShadow(Modifier, softShadow)
     val density = LocalDensity.current
     val radius = with(density) { LocalCouiMenuStyle.current.resolvedRadius.toPx() }
@@ -112,26 +96,103 @@ internal fun rememberCouiMenuShadow(
         val alpha = nodeAlpha().coerceIn(0f, 1f) * outlineAlpha().coerceIn(0f, 1f)
         val from = outer
         val target = surface
-        val height = min(size.height, clipHeight).coerceAtLeast(0f)
+        val resolvedTop = clipTopProvider?.invoke() ?: clipTop
+        val resolvedClipHeight = clipHeightProvider?.invoke() ?: clipHeight
+        val panelRect = dynamicPanelBounds?.invoke()
+        val targetWidth = panelRect?.width ?: target?.size?.width?.toFloat() ?: size.width
+        val baseHeight = panelRect?.height ?: target?.size?.height?.toFloat() ?: size.height
+        val height = min(baseHeight, resolvedClipHeight).coerceAtLeast(0f)
         if (Build.VERSION.SDK_INT >= 34 && from != null && from.isAttached && target != null && target.isAttached &&
-            scaleX > 0f && scaleY > 0f && translation.isFinite && size.width > 0f && height > 0f
+            scaleX > 0f && scaleY > 0f && translation.isFinite && targetWidth > 0f && height > 0f
         ) {
-            val point = Offset(0f, clipTop)
+            val point = Offset(panelRect?.left ?: 0f, (panelRect?.top ?: 0f) + resolvedTop)
             val origin = from.localPositionOf(target, point)
-            val sx = (from.localPositionOf(target, point + Offset(size.width, 0f)).x - origin.x) / size.width
+            val sx = (from.localPositionOf(target, point + Offset(targetWidth, 0f)).x - origin.x) / targetWidth
             val sy = (from.localPositionOf(target, point + Offset(0f, height)).y - origin.y) / height
             val window = target.localToWindow(point)
+            val effectiveRadius = min(radius, min(targetWidth, height) * 0.5f)
             drawIntoCanvas { canvas ->
                 val native = canvas.nativeCanvas
-                native.save()
-                native.translate(origin.x, origin.y)
-                renderer.draw(native, 0, size.width, height, sx, sy, window.x, window.y,
-                    alpha, color, elevation, lightY - clipTop, lightZ, lightRadius,
-                    CouiShadowOutline.RoundRect, radius, clipping = false)
-                native.restore()
+                if (native.isHardwareAccelerated) {
+                    native.save()
+                    native.translate(origin.x, origin.y)
+                    renderer.draw(native, 0, targetWidth, height, sx, sy, window.x, window.y,
+                        alpha, color, elevation, lightY - resolvedTop, lightZ, lightRadius,
+                        CouiShadowOutline.RoundRect, effectiveRadius, clipping = false)
+                    native.restore()
+                }
             }
         }
         drawContent()
     }
     return CouiMenuShadow(drawing, softShadow.onGloballyPositioned { surface = it })
+}
+
+@Composable
+private fun rememberMenuSoftShadow(
+    shape: Shape,
+    dark: Boolean,
+    needsFallback: Boolean,
+    outlineAlpha: () -> Float,
+    transitionProgress: (() -> Float)? = null,
+    clipTop: Float = 0f,
+    clipHeight: Float = Float.POSITIVE_INFINITY,
+    clipTopProvider: (() -> Float)? = null,
+    clipHeightProvider: (() -> Float)? = null,
+): Modifier {
+    return if (!dark || needsFallback) {
+        val ambient = Shadow(
+            radius = if (dark) 12.dp else 26.dp,
+            color = (if (dark) Color.Black else Color(0xFF0E1726)).copy(alpha = if (dark) .24f else .18f),
+            offset = DpOffset(0.dp, if (dark) 3.dp else 7.dp),
+        )
+        val contact = if (dark) null else Shadow(
+            radius = 8.dp,
+            color = Color(0xFF0E1726).copy(alpha = .08f),
+            offset = DpOffset(0.dp, 2.dp),
+        )
+        val shadowContext = remember { ShadowContext() }
+        val ambientPainter = remember(shadowContext, shape, ambient) {
+            shadowContext.createDropShadowPainter(shape, ambient)
+        }
+        val contactPainter = remember(shadowContext, shape, contact) {
+            contact?.let { shadowContext.createDropShadowPainter(shape, it) }
+        }
+        val outlinePath = remember { Path() }
+        remember(
+            shape,
+            ambientPainter,
+            contactPainter,
+            dark,
+            outlineAlpha,
+            transitionProgress,
+            clipTop,
+            clipHeight,
+            clipTopProvider,
+            clipHeightProvider,
+        ) {
+            Modifier.drawBehind {
+                transitionProgress?.invoke()
+                val a = outlineAlpha().coerceIn(0f, 1f)
+                val resolvedTop = clipTopProvider?.invoke() ?: clipTop
+                val resolvedHeight = min(size.height - resolvedTop, clipHeightProvider?.invoke() ?: clipHeight)
+                    .coerceAtLeast(0f)
+                if (a > 0.005f && size.width > 0f && resolvedHeight > 0f) {
+                    val drawSize = Size(size.width, resolvedHeight)
+                    translate(top = resolvedTop) {
+                        if (dark) {
+                            with(ambientPainter) { draw(drawSize, alpha = a) }
+                        } else {
+                            outlinePath.rewind()
+                            outlinePath.addOutline(shape.createOutline(drawSize, layoutDirection, this))
+                            clipPath(outlinePath, ClipOp.Difference) {
+                                with(ambientPainter) { draw(drawSize, alpha = a) }
+                                contactPainter?.let { with(it) { draw(drawSize, alpha = a) } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else Modifier
 }

@@ -246,19 +246,40 @@ fun WheelPicker(
                 val text = formatter(number)
                 val y = (baseline + motion.offset + relative * (motion.step + spread)).toInt().toFloat()
                 val alpha = if (enabled) 1f else .5f
-                // 原厂超宽文本以普通字号判断，放不下时保留开头而非两侧裁切。
-                paint.textSize = normal.toFloat()
-                val wide = paint.measureText(text) >= size.width
-                paint.textAlign = if (wide) Paint.Align.LEFT else Paint.Align.CENTER
                 // 宽触摸列中的数字仍可收在固定视觉区；不缩小整列命中范围。
                 val visual = if (visualWidth.isSpecified) visualWidth.toPx().coerceAtMost(size.width) else size.width
                 val left = visualAlignment.align(visual.roundToInt(), size.width.roundToInt(), layoutDirection).toFloat()
-                val x = if (wide) 0f else left + visual / 2f
+                val horizontalMargin = if (visual > 64.dp.toPx()) 8.dp.toPx() else 2.dp.toPx()
+                val maxTextWidth = (visual - horizontalMargin * 2f).coerceAtLeast(1f)
+
+                paint.textSize = normal.toFloat()
+                val rawNormalWidth = paint.measureText(text)
+                val fittedNormalSize = if (rawNormalWidth > maxTextWidth) {
+                    normal.toFloat() * (maxTextWidth / rawNormalWidth).coerceAtLeast(0.62f)
+                } else {
+                    normal.toFloat()
+                }
+                paint.textSize = focus.toFloat()
+                val rawFocusWidth = paint.measureText(text)
+                val fittedFocusSize = if (rawFocusWidth > maxTextWidth) {
+                    focus.toFloat() * (maxTextWidth / rawFocusWidth).coerceAtLeast(0.62f)
+                } else {
+                    focus.toFloat()
+                }
+
+                // 若缩到下限仍超出整列宽度，则左对齐保留开头，避免两侧裁切。
+                paint.textSize = fittedFocusSize
+                val wide = paint.measureText(text) >= visual
+                paint.textAlign = if (wide) Paint.Align.LEFT else Paint.Align.CENTER
+                val x = if (wide) left else left + visual / 2f
+
                 canvas.save(); canvas.clipOutRect(0f, center - band, size.width, center + band)
+                paint.textSize = fittedNormalSize
                 paint.color = normalColor.copy(alpha = normalColor.alpha * alpha).toArgb()
                 canvas.drawText(text, x, y, paint); canvas.restore()
                 canvas.save(); canvas.clipRect(0f, center - band, size.width, center + band)
-                paint.textSize = focus.toFloat(); paint.color = focusColor.copy(alpha = focusColor.alpha * alpha).toArgb()
+                paint.textSize = fittedFocusSize
+                paint.color = focusColor.copy(alpha = focusColor.alpha * alpha).toArgb()
                 canvas.drawText(text, x, y, paint); canvas.restore()
             }
         }

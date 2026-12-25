@@ -12,7 +12,7 @@
     <string name="settings_period_schemes">Class times</string>
     <string name="settings_special_courses">Special classes</string>
     <string name="settings_schedule_adjustments">Schedule changes</string>
-    <string name="settings_auto_refresh_schedule">Auto-refresh</string>
+    <string name="settings_auto_refresh_schedule">Campus Life</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_backup_restore">Backup &amp; restore</string>
     <string name="settings_web_dav">WebDAV backup</string>
@@ -29,7 +29,7 @@
     <string name="settings_current">Current schedule</string>
     <string name="settings_experimental">Experimental</string>
     <string name="settings_no_results">No matching settings</string>
-    <string name="settings_general_keywords">language english chinese appearance dark light theme icon layout style glass glow blur wallpaper color</string>
+    <string name="settings_general_keywords">language english chinese appearance dark light theme icon layout style glass glow blur wallpaper color festive holiday seasonal snow</string>
     <string name="settings_widgets_keywords">home screen widget color background opacity</string>
     <string name="settings_schedule_keywords">semester weeks start date periods times special classes</string>
     <string name="settings_auto_refresh_schedule_keywords">university system connectors automatic updates</string>

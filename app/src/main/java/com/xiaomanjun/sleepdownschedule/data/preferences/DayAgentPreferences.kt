@@ -26,12 +26,6 @@ object DayAgentPreferences {
 
     fun hasDecision(context: Context): Boolean = prefs(context).getBoolean("has_decision", false)
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean("enabled", true)
-    fun isWeekAssistantEnabled(context: Context): Boolean = prefs(context).getBoolean("week_assistant_enabled", true)
-
-    fun setWeekAssistantEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit { putBoolean("week_assistant_enabled", enabled) }
-        mutableChanges.value += 1
-    }
     fun isWeatherEnabled(context: Context): Boolean = prefs(context).getBoolean("weather_enabled", true)
     fun isMemoryEnabled(context: Context): Boolean = prefs(context).getBoolean("memory_enabled", false)
     fun memory(context: Context): String = prefs(context).getString("memory", null).orEmpty()
@@ -49,7 +43,7 @@ object DayAgentPreferences {
         return BackupDayAgentPreferences(
             hasDecision = hasDecision(context),
             enabled = isEnabled(context),
-            weekAssistantEnabled = isWeekAssistantEnabled(context),
+            weekAssistantEnabled = storage.getBoolean("week_assistant_enabled", true),
             weatherEnabled = isWeatherEnabled(context),
             memoryEnabled = isMemoryEnabled(context),
             memory = memory(context),

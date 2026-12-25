@@ -232,12 +232,6 @@ internal fun EduBridgeInteractionDialog(
                 visible = false
             }
             val pickerForeground = appPanelForegroundColor(config)
-            val pickerColors = top.yukonga.miuix.kmp.basic.NumberPickerDefaults.colors(
-                selectedTextColor = pickerForeground,
-                unselectedTextColor = pickerForeground.copy(alpha = 0.34f),
-                disabledSelectedTextColor = pickerForeground.copy(alpha = 0.55f),
-                disabledUnselectedTextColor = pickerForeground.copy(alpha = 0.22f)
-            )
             SleepDownPickerDialog(
                 show = visible,
                 title = request.title,
@@ -269,18 +263,10 @@ internal fun EduBridgeInteractionDialog(
                     value = selectedIndex,
                     onValueChange = { selectedIndex = it },
                     range = request.options.indices,
-                    visibleItemCount = 3,
                     label = { request.options[it] },
-                    colors = pickerColors,
-                    textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title3.copy(
-                        color = pickerForeground,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    itemHeight = 46.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls)
-                            com.itos.coui.picker.CouiPickerDefaults.height + com.itos.coui.picker.CouiPickerDefaults.padding * 2 else 138.dp)
+                        .height(com.itos.coui.picker.CouiPickerDefaults.height + com.itos.coui.picker.CouiPickerDefaults.padding * 2)
                 )
 
             }

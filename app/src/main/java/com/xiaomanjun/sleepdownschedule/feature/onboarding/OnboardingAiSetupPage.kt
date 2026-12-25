@@ -22,7 +22,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStor
 
 /**
  * Step 6: Dedicated AI Assistant switch and usage-habit preferences
- * (Today AI card, Week pull-down assistant, and long-term memory).
+ * (Today AI card and long-term memory).
  */
 @Composable
 internal fun OnboardingAiSetupPage(
@@ -42,7 +42,6 @@ internal fun OnboardingAiSetupPage(
         mutableStateOf(configured || freeAiEnabled)
     }
     var todayCardEnabled by remember(context) { mutableStateOf(DayAgentPreferences.isEnabled(context)) }
-    var weekPullEnabled by remember(context) { mutableStateOf(DayAgentPreferences.isWeekAssistantEnabled(context)) }
     var memoryEnabled by remember(context) { mutableStateOf(DayAgentPreferences.isMemoryEnabled(context)) }
 
     OnboardingScrollableStepPage(
@@ -106,19 +105,6 @@ internal fun OnboardingAiSetupPage(
                 onCheckedChange = { enabled ->
                     todayCardEnabled = enabled
                     DayAgentPreferences.setEnabled(context, enabled, markDecided = true)
-                },
-            )
-
-            CouiDivider(color = pageColors.divider)
-
-            OnboardingCouiSwitchItem(
-                title = strings.getString(R.string.guide_ai_week),
-                summary = strings.getString(R.string.guide_ai_week_hint),
-                checked = weekPullEnabled,
-                enabled = aiEnabled && todayCardEnabled,
-                onCheckedChange = { enabled ->
-                    weekPullEnabled = enabled
-                    DayAgentPreferences.setWeekAssistantEnabled(context, enabled)
                 },
             )
 

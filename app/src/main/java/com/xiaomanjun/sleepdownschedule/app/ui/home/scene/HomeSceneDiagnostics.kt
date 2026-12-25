@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.app.ui.home.scene
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.core.performance.PerformanceAnimationState
 import com.xiaomanjun.sleepdownschedule.core.performance.RefreshCadenceDiagnostics
@@ -77,7 +76,7 @@ internal fun trackHomeScene(
     PerformanceAnimationState(startupAnimation, startupAnimation != "Idle")
     GlassPerformanceDiagnostics(glassSceneState, startupAnimation)
     RefreshCadenceDiagnostics(
-        enabled = BuildConfig.SLEEPDOWN_LARGE_GLASS_EXPERIMENT && startupAnimation != "Idle"
+        enabled = startupAnimation != "Idle"
     )
     StartupJankStats(
         phase = startupPhase,

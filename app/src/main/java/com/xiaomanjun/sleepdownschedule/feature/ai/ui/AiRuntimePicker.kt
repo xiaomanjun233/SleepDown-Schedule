@@ -37,11 +37,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
@@ -145,13 +144,6 @@ internal fun AiRuntimePicker(
         glassForegroundColor(config)
     } else {
         sleepDownPanelForegroundColor(config)
-    }
-    // The cascading surface owns the final popup tint. Resolve its rows against that actual
-    // light/dark glass surface instead of inheriting a possibly different composer foreground.
-    val popupForeground = if (appUsesDarkTheme(config)) {
-        Color.White
-    } else {
-        Color(0xFF111111)
     }
     val lightGlass = glassUsesLightStyle(config)
     val auth by ChatGptAuthManager.state.collectAsStateWithLifecycle()
@@ -367,8 +359,6 @@ internal fun AiRuntimePicker(
             onDismissRequest = state::dismiss,
             backdrop = popupBackdrop,
             config = config,
-            contentColor = popupForeground,
-            itemTextStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Normal),
             morphFromAnchor = true,
             collapseContent = {
                 // The source remains visible while the root popup obtains its first geometry.

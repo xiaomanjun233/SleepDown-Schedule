@@ -3,8 +3,8 @@
 package com.xiaomanjun.sleepdownschedule.glass.ui
 
 import androidx.compose.ui.graphics.Color
-import com.kyant.backdrop.BackdropEffectScope
-import com.kyant.backdrop.effects.runtimeShaderEffect
+import com.sleepdown.backdrop.BackdropEffectScope
+import com.sleepdown.backdrop.effects.runtimeShaderEffect
 
 internal fun BackdropEffectScope.nexioProgressiveBlur(radius: Float, tint: Color, intensity: Float, fadeStart: Float) {
     padding = radius

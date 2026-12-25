@@ -54,11 +54,11 @@ import com.itos.coui.effect.drawCouiCaustic
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.floatingactionbutton.CouiFabDefaults
 import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorFilter
-import com.kyant.backdrop.effects.lens
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.colorFilter
+import com.sleepdown.backdrop.effects.lens
 import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.RoundedRectangularShape
 import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
@@ -609,7 +609,7 @@ fun CourseGlassCard(
             Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = glassCourseShaderTransform(constant) }
         } else null
     }
-    val glassFallbackEffects: com.kyant.backdrop.BackdropEffectScope.() -> Unit = remember(
+    val glassFallbackEffects: com.sleepdown.backdrop.BackdropEffectScope.() -> Unit = remember(
         useSharedWallpaper, glassCourseBlurPx, unifiedLiquidEffectFrame, cardEffects, unifiedLiquidSurface
     ) {
         {

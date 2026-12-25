@@ -15,10 +15,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.isRuntimeShaderSupported
-import com.kyant.backdrop.shadow.Shadow
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.effects.blur
+import com.sleepdown.backdrop.isRuntimeShaderSupported
+import com.sleepdown.backdrop.shadow.Shadow
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialLevel
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome

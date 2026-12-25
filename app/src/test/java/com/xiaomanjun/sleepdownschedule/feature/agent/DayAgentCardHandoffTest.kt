@@ -23,7 +23,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
-import com.xiaomanjun.sleepdownschedule.glass.ui.TopAssistantMotion
 import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Rule
@@ -56,9 +55,7 @@ class DayAgentCardHandoffTest {
         compose.setContent {
             val scope = rememberCoroutineScope()
             val motion = remember {
-                DayAgentDialogPresentationState(
-                    scope, false, false, TopAssistantMotion(), TopAssistantMotion(), DayAgentBackgroundMotionState()
-                )
+                DayAgentDialogPresentationState(scope, DayAgentBackgroundMotionState())
             }
             animate = { closing ->
                 motion.closing = closing

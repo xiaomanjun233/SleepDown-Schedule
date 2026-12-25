@@ -46,8 +46,8 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.components.LiquidButton
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
@@ -461,27 +461,21 @@ private fun QuickScheduleSettingsSheetSession(
                 value = dateYear,
                 onValueChange = { dateYear = it },
                 range = 2000..2100,
-                visibleItemCount = 3,
                 label = { strings.getString(R.string.home_year, it) },
-                textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
                 modifier = Modifier.weight(1.25f)
             )
             com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
                 value = dateMonth,
                 onValueChange = { dateMonth = it },
                 range = 1..12,
-                visibleItemCount = 3,
                 label = { strings.getString(R.string.home_month, it) },
-                textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
                 modifier = Modifier.weight(1f)
             )
             com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
                 value = dateDay.coerceAtMost(maxDay),
                 onValueChange = { dateDay = it },
                 range = 1..maxDay,
-                visibleItemCount = 3,
                 label = { strings.getString(R.string.home_day, it) },
-                textStyle = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title2,
                 modifier = Modifier.weight(1f)
             )
         }

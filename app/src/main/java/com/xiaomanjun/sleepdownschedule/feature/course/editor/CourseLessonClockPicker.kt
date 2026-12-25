@@ -26,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
@@ -37,7 +37,6 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import java.time.LocalTime
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker as NumberPicker
-import top.yukonga.miuix.kmp.basic.NumberPickerDefaults
 
 private enum class LessonClockField(@androidx.annotation.StringRes val title: Int) {
     START(R.string.course_start_time), COUNT(R.string.course_period_count), CLASS(R.string.course_duration), BREAK(R.string.course_break_length)
@@ -190,13 +189,7 @@ internal fun CourseLessonClockPicker(
                         value = pendingValue.coerceIn(1, maximumCount),
                         onValueChange = { pendingValue = it },
                         range = 1..maximumCount,
-                        visibleItemCount = 3,
                         label = { strings.getString(R.string.course_count, it) },
-                        colors = NumberPickerDefaults.colors(
-                            selectedTextColor = foreground,
-                            unselectedTextColor = foreground.copy(alpha = 0.34f)
-                        ),
-                        textStyle = MaterialTheme.typography.titleLarge.copy(color = foreground),
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else Text(strings.getString(R.string.course_no_period), color = foreground)

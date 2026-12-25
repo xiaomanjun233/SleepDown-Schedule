@@ -30,7 +30,8 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
+import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +39,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import top.yukonga.miuix.kmp.basic.Scaffold
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "zh-rCN-w360dp-h800dp-420dpi", application = Application::class)
@@ -62,11 +62,11 @@ class ConversationComposerTest {
         val glow = mode == VisualEffectMode.Glow
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
+                SleepDownSettingsTheme(config) {
                     CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(
                         effectiveMode = mode, couiKitAvailable = true)) {
                         ProvideVisualMaterials(glowEnabled = glow) {
-                            Scaffold(Modifier.fillMaxSize()) {
+                            AppOverlayHost(Modifier.fillMaxSize()) {
                                 val backdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "composer-test")
                                 Box(Modifier.fillMaxWidth().height(232.dp).testTag("sample"), contentAlignment = Alignment.Center) {
                                     Box(Modifier.matchParentSize().glassBackdropProducer(backdrop)
@@ -112,23 +112,5 @@ class ConversationComposerTest {
         compose.runOnIdle { assertEquals("撤回的消息", sent) }
         compose.onNodeWithContentDescription("停止回复").performClick()
         compose.runOnIdle { assertFalse(sending) }
-    }
-
-    @Test fun expandingTheAssistantKeepsTheEditingSession() {
-        var compact by mutableStateOf(true)
-        var value by mutableStateOf("")
-        compose.setContent {
-            MaterialTheme {
-                ConversationComposer(value, { value = it }, "问问今天的安排", remember { ComposerFocus() },
-                    Color.White, null, defaultConfig(), showStop = false, actionEnabled = true,
-                    onSend = {}, onAction = {}, compact = compact) {}
-            }
-        }
-        val field = compose.onNode(hasSetTextAction())
-        field.performClick().performTextInput("周三的课程")
-        compose.runOnIdle { compact = false }
-        field.assertIsFocused().performTextInput("有哪些")
-        compose.runOnIdle { compact = true }
-        field.assertIsFocused().assertTextContains("周三的课程有哪些")
     }
 }

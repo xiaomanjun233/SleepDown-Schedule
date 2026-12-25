@@ -200,13 +200,16 @@ class DayAgentRepository(
              * before the model turn, so GET_PERIODS always reflects the active schedule's persisted
              * database state instead of a stale Compose snapshot.
              */
+            val campusSnapshot = runCatching { loadAgentCampusSnapshot(context) }
+                .getOrDefault(AgentCampusSnapshot())
             val freshFacts = buildDayAgentFacts(
                 courses = stored.courses, periods = stored.periods, config = stored.config,
                 date = requestDate, weather = facts.weather,
                 scheduleName = stored.schedules.firstOrNull { it.id == scheduleId }?.name,
                 now = requestClock.toLocalDateTime(), settingContext = context,
                 timetableCatalog = stored.timetableCatalog,
-                schedules = stored.schedules.map { AgentScheduleSummary(it.id, it.name, it.isActive) }
+                schedules = stored.schedules.map { AgentScheduleSummary(it.id, it.name, it.isActive) },
+                campus = campusSnapshot
             ).copy(
                 timeZoneId = requestClock.zone.id,
                 utcOffset = requestClock.offset.id

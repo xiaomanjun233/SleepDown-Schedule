@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -139,6 +140,7 @@ data class CouiDockPlusStyle(
 @Composable
 fun CouiDockBar(
     modifier: Modifier = Modifier,
+    barModifier: Modifier = Modifier,
     backdrop: CouiBackdrop,
     renderer: CouiFloatingRenderer,
     items: List<CouiDockItem>,
@@ -149,11 +151,14 @@ fun CouiDockBar(
     plusEnabled: Boolean,
     menuWidth: Dp = CouiDockDefaults.menuWidth,
     showPlusSurface: () -> Boolean = { true },
+    showPlusOverlay: () -> Boolean = showPlusSurface,
     onSelection: (Int) -> Unit,
     plusInputModifier: Modifier = Modifier,
     onPlusPositioned: ((Rect, (Rect) -> CouiFloatingSurface) -> Unit)? = null,
     onAttachmentSettled: ((Boolean) -> Unit)? = null,
     onPlusClick: (Rect) -> Unit,
+    menuTopOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    plusTopOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     require(items.isNotEmpty() && selectedIndex in items.indices)
     require(renderer.surfaceCount == 2) { "融合底栏必须使用 CouiFloatingRenderer.pair()" }
@@ -268,56 +273,91 @@ fun CouiDockBar(
             val width = constraints.constrainWidth((menuWidth + plusSlot()).roundToPx())
             val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
             layout(child.width, child.height) { child.place(0, 0) }
-        }.height(CouiDockDefaults.barHeight)
-            .couiFloatingPair(
-                backdrop = backdrop,
-                renderer = renderer,
-                materials = materials,
-                shadows = shadows,
-                shapes = shapes,
-                contentLayers = contentLayers,
-                contourGlowEnabled = contour,
-                beforeContentWithSurface = { index, surface, clip ->
-                    drawCouiFloatingSpotlight(
-                        surface, clip, if (index == 0) menuDrawLight else plusDrawLight,
-                    )
-                },
-            ) {
-                listOf(menuSurface(), currentPlusSurface())
-            },
+        }.height(CouiDockDefaults.barHeight),
     ) {
-        Box(Modifier.size(menuWidth, CouiDockDefaults.barHeight)) {
-            CouiDockMenuContent(
-                modifier = Modifier.fillMaxSize(),
-                contentLayer = menuContentLayer,
-                style = style,
-                items = items,
-                selectedIndex = selectedIndex,
-                onSelection = onSelection,
-                motion = menuMotion,
-                press = menuPress,
-                lightInput = menuLightInput,
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .then(barModifier)
+                .couiFloatingPair(
+                    backdrop = backdrop,
+                    renderer = renderer,
+                    materials = materials,
+                    shadows = shadows,
+                    shapes = shapes,
+                    contentLayers = contentLayers,
+                    contourGlowEnabled = contour,
+                    beforeContentWithSurface = { index, surface, clip ->
+                        drawCouiFloatingSpotlight(
+                            surface, clip, if (index == 0) menuDrawLight else plusDrawLight,
+                        )
+                    },
+                ) {
+                    listOf(menuSurface(), currentPlusSurface())
+                },
+        ) {
+            Box(Modifier.size(menuWidth, CouiDockDefaults.barHeight)) {
+                CouiDockMenuContent(
+                    modifier = Modifier.fillMaxSize(),
+                    contentLayer = menuContentLayer,
+                    style = style,
+                    items = items,
+                    selectedIndex = selectedIndex,
+                    onSelection = onSelection,
+                    motion = menuMotion,
+                    press = menuPress,
+                    lightInput = menuLightInput,
+                )
+            }
+            Box(
+                Modifier.offset { IntOffset(plusX().roundToInt(), 0) }.size(CouiDockDefaults.plusSize)
+                    .graphicsLayer { this.alpha = alpha() }
+                    .onGloballyPositioned {
+                        plusBounds = it.boundsInRoot()
+                        if (plusVisible) onPlusPositioned?.invoke(plusBounds, plusSurface)
+                    }
+                    .then(plusInputModifier),
+            ) {
+                CouiDockPlusContent(
+                    modifier = Modifier.fillMaxSize(),
+                    contentLayer = plusContentLayer,
+                    style = plusStyle,
+                    enabled = plusEnabled && plusVisible,
+                    scale = { plusScale.value },
+                    motion = plusMotion,
+                    press = plusPress,
+                    lightInput = plusLightInput,
+                    onOpenMenu = { onPlusClick(plusBounds) },
+                )
+            }
+        }
+        if (menuTopOverlay != null) {
+            Box(
+                Modifier.size(menuWidth, CouiDockDefaults.barHeight)
+                    .graphicsLayer {
+                        clip = false
+                        translationX = menuMotion.translationX.value
+                        translationY = menuMotion.translationY.value
+                        scaleX = menuMotion.scaleX.value + menuPress.scale.value - 1f
+                        scaleY = menuMotion.scaleY.value + menuPress.scale.value - 1f
+                    },
+                content = menuTopOverlay,
             )
         }
-        Box(
-            Modifier.offset { IntOffset(plusX().roundToInt(), 0) }.size(CouiDockDefaults.plusSize)
-                .graphicsLayer { this.alpha = alpha() }
-                .onGloballyPositioned {
-                    plusBounds = it.boundsInRoot()
-                    if (plusVisible) onPlusPositioned?.invoke(plusBounds, plusSurface)
-                }
-                .then(plusInputModifier),
-        ) {
-            CouiDockPlusContent(
-                modifier = Modifier.fillMaxSize(),
-                contentLayer = plusContentLayer,
-                style = plusStyle,
-                enabled = plusEnabled && plusVisible,
-                scale = { plusScale.value },
-                motion = plusMotion,
-                press = plusPress,
-                lightInput = plusLightInput,
-                onOpenMenu = { onPlusClick(plusBounds) },
+        if (plusTopOverlay != null) {
+            Box(
+                Modifier.offset { IntOffset(plusX().roundToInt(), 0) }.size(CouiDockDefaults.plusSize)
+                    .graphicsLayer {
+                        clip = false
+                        val reveal = plusScale.value.coerceAtLeast(0f)
+                        val mergeFade = ((reveal - 0.72f) / 0.28f).coerceIn(0f, 1f)
+                        val overlayOpacity = if (showPlusOverlay()) plusAlpha.value.coerceIn(0f, 1f) else 0f
+                        this.alpha = overlayOpacity * mergeFade
+                        translationX = plusMotion.translationX.value
+                        translationY = plusMotion.translationY.value
+                        scaleX = (plusMotion.scaleX.value + plusPress.scale.value - 1f) * reveal
+                        scaleY = (plusMotion.scaleY.value + plusPress.scale.value - 1f) * reveal
+                    },
+                content = plusTopOverlay,
             )
         }
     }

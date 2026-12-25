@@ -24,9 +24,10 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.dialog.*
 import com.itos.coui.menu.rememberCouiWindowBackdrop
-import com.itos.coui.theme.LocalCouiMaterialEnabled
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -39,7 +40,9 @@ private fun dialogMaterial(dark: Boolean, backdrop: CouiBackdrop?): CouiDialogMa
         return null
     }
     val base = CouiDialogDefaults.material(dark)
-    return if (LocalCouiMaterialEnabled.current) base else base.copy(blurRadius = 0)
+    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    val blurEnabled = if (usesGlow) GlowMaterialPreferences.visualBlurEnabled else true
+    return if (blurEnabled) base else base.copy(blurRadius = 0)
 }
 
 /** 业务只在实际退场后交接；移除一个仍显示的窗口（如模式切换）不触发确认。 */

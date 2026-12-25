@@ -1,0 +1,13 @@
+<resources>
+    <string name="festive_consent_title">Enable Festive Themes?</string>
+    <string name="festive_consent_message">When enabled, SleepDown fetches lightweight seasonal accents during holidays, including subtle dock and home ornaments and gentle falling effects. No requests are made before you agree, and you can turn this off anytime in Settings → General → Appearance.</string>
+    <string name="festive_consent_accept">Enable</string>
+    <string name="festive_consent_decline">Not now</string>
+    <string name="settings_festive_theme">Festive themes</string>
+    <string name="settings_festive_theme_hint">Fetch lightweight seasonal accents during holidays</string>
+    <string name="settings_festive_theme_active">Active now: %1$s</string>
+    <string name="settings_festive_theme_next">Enabled · Next holiday: %1$s</string>
+    <string name="settings_festive_theme_syncing">Syncing festive theme…</string>
+    <string name="settings_festive_particles">Festive falling effects</string>
+    <string name="settings_festive_particles_hint">Show gentle snowflakes, petals, and seasonal motion on Home</string>
+</resources>

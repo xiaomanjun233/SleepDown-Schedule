@@ -11,9 +11,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.model.*
-import com.xiaomanjun.sleepdownschedule.ui.settings.GlassMiuixSettingsTheme
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
+import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHostContent
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.*
 import org.junit.Assert.*
@@ -48,9 +48,9 @@ class AutoRefreshReviewUiTest {
         AutoRefreshReviewStore.save(compose.activity, pending)
         compose.setContent {
             MaterialTheme {
-                GlassMiuixSettingsTheme(config) {
-                    Scaffold(Modifier.fillMaxSize(), popupHost = {
-                        MiuixPopupUtils.MiuixPopupHost()
+                SleepDownSettingsTheme(config) {
+                    AppOverlayHost(Modifier.fillMaxSize(), overlayHost = {
+                        AppOverlayHostContent()
                         AutoRefreshReviewHost(config, listOf(ScheduleProfileEntity(1, "测试课表")), confirmReview = { _, id, selected, term ->
                             assertEquals(pending.id, id)
                             accepted = selected to term

@@ -5,10 +5,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.withTransformCompensation
-import com.kyant.backdrop.drawBackdrop
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.backdrops.LayerBackdrop
+import com.sleepdown.backdrop.backdrops.withTransformCompensation
+import com.sleepdown.backdrop.drawBackdrop
 
 /** Sample the supplied underlay in its original coordinates, including during motion. */
 @Composable

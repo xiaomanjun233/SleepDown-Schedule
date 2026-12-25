@@ -24,11 +24,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.BackdropEffectScope
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.effect
-import com.kyant.backdrop.effects.runtimeShaderEffect
+import com.sleepdown.backdrop.Backdrop
+import com.sleepdown.backdrop.BackdropEffectScope
+import com.sleepdown.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.effect
+import com.sleepdown.backdrop.effects.runtimeShaderEffect
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialRole
 import com.xiaomanjun.sleepdownschedule.glass.GlassMaterialSpec

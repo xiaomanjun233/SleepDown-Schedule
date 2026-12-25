@@ -40,17 +40,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import androidx.compose.ui.util.lerp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.catalog.utils.InteractiveHighlight
+import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.glass.components.InteractiveHighlight
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownFloatingAddButton
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownFloatingAddButton
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.dockImeCompensationPx
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockCapsuleTrim
+import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockPlusTrim
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -184,12 +186,30 @@ internal fun ParallelHomeDock(
                     surfaceColor = plusSurface, sharedInteractiveHighlight = plusInteraction,
                     blurRadius = homeChromeBlur(LiquidChrome.blur, config),
                     spotlightIntensity = if (light) 1.2f else 0.5f)
+                Box(
+                    Modifier
+                        .offset(buttonOffset)
+                        .size(LiquidHomeDockHeight)
+                        .graphicsLayer {
+                            clip = false
+                            val mergeFade = ((split.value - 0.72f) / 0.28f).coerceIn(0f, 1f)
+                            val hidden = buttonHidden ||
+                                plusView?.hiddenForLegacyMorph == true ||
+                                plusView?.showsOverflow == false
+                            alpha = if (hidden) 0f else mergeFade
+                        }
+                ) {
+                    FestiveDockPlusTrim(buttonSize = LiquidHomeDockHeight, dark = !light)
+                }
             }
             CompositionLocalProvider(LocalContentColor provides ink) {
                 HomeDockTabs(selectedIndex, config, backdrop, light,
                     modifier = Modifier.offset {
                         IntOffset((((groupWidth - dockWidth) / 2).toPx() * (1f - split.value)).roundToInt(), dockTop.roundToPx())
                     }.width(dockWidth).excludeParentPullGesture().semantics { testTag = "parallel_home_dock" },
+                    topOverlay = {
+                        FestiveDockCapsuleTrim(dockWidth = dockWidth, dark = !light)
+                    },
                     onSelect = onSelect)
             }
         }

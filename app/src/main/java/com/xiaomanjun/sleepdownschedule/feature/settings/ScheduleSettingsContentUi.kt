@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
@@ -139,6 +139,42 @@ internal fun ScheduleNotificationSettingsContent(
                     }
                 }
             }
+            item(key = "notification-exam-todo") {
+                GlassPreferenceSection(stringResource(R.string.notif_section_exam_todo)) {
+                    SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
+                        SettingsToggleRow(
+                            title = stringResource(R.string.notif_exam_reminder),
+                            subtitle = stringResource(R.string.notif_exam_reminder_summary),
+                            checked = livePreferences.examReminderEnabled,
+                            backdrop = backdrop,
+                            onCheckedChange = { enabled ->
+                                updateLivePreferences {
+                                    LiveUpdatePreferences.setExamReminderEnabled(appContext, enabled)
+                                }
+                            }
+                        )
+                        SettingsDivider()
+                        SettingsMinutePickerRow(
+                            title = stringResource(R.string.notif_exam_lead_time),
+                            value = livePreferences.examLeadMinutes,
+                            onValueChange = { minutes ->
+                                updateLivePreferences {
+                                    LiveUpdatePreferences.setExamLeadMinutes(appContext, minutes)
+                                }
+                            },
+                            backdrop = backdrop,
+                            config = state.config,
+                            enabled = livePreferences.examReminderEnabled,
+                            range = 0..180
+                        )
+                        SettingsDivider()
+                        SettingsInfoRow(
+                            title = stringResource(R.string.notif_todo_reminder_title),
+                            body = stringResource(R.string.notif_todo_reminder_hint),
+                        )
+                    }
+                }
+            }
             if (experimentalNotifications.hasDetails) {
                 item(key = "notification-experimental") {
                     ExperimentalNotificationDetails(
@@ -149,6 +185,7 @@ internal fun ScheduleNotificationSettingsContent(
                 }
             }
             if (experimentalNotifications.allowsLiveUpdateOptions(notificationMode)) {
+                val anyLiveToggleEnabled = notificationsEnabled || livePreferences.examReminderEnabled
                 item(key = "notification-live-course") {
                     GlassPreferenceSection(
                         stringResource(
@@ -165,7 +202,7 @@ internal fun ScheduleNotificationSettingsContent(
                                 subtitle = stringResource(R.string.notif_live_actions_summary),
                                 checked = liveUpdateActionsEnabled,
                                 backdrop = backdrop,
-                                enabled = notificationsEnabled,
+                                enabled = anyLiveToggleEnabled,
                                 onCheckedChange = onLiveUpdateActionsEnabledChange
                             )
                             SettingsDivider()
@@ -177,7 +214,7 @@ internal fun ScheduleNotificationSettingsContent(
                                 subtitle = stringResource(R.string.notif_in_class_summary),
                                 checked = livePreferences.duringClassEnabled,
                                 backdrop = backdrop,
-                                enabled = notificationsEnabled,
+                                enabled = anyLiveToggleEnabled,
                                 onCheckedChange = { enabled ->
                                     updateLivePreferences {
                                         LiveUpdatePreferences.setDuringClassEnabled(appContext, enabled)

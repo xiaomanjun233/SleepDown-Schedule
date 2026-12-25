@@ -79,7 +79,7 @@ import com.itos.coui.theme.CouiTheme
  * textStyle 与 placeholderStyle 分别合并覆盖编辑和提示排版预设，文字颜色由 colors 控制。
  * placeholderMaxLines 必须大于 0，placeholderOverflow 控制提示的溢出方式。
  * lineLimits 控制编辑区的可见行数，默认最多三行，超出后滚动而不省略内容。
- * 模糊与描边跟随系统材质设置，省电模式关闭材质；未提供厂商设置的系统默认开启。
+ * 模糊与描边使用宿主提供的材质开关。
  * contourGlowEnabled 可额外关闭描边和光晕；阴影按有效光晕状态选择预设。
  * interactionSource 仅观察文本编辑区的交互，宿主可据此区分编辑焦点与操作按钮焦点。
  * leadingAction、trailingAction 和 primaryAction 分别配置前置、尾部和主操作。
@@ -237,6 +237,7 @@ fun MessageInputBarCapsule(
     contourGlowEnabled: Boolean = LocalCouiContourGlowEnabled.current,
     shape: CouiShape = CouiMessageInputBarDefaults.shape,
     themeTint: Color = material.themeTint,
+    sampleInvalidation: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -260,7 +261,7 @@ fun MessageInputBarCapsule(
         .onSizeChanged { boundsSize = it }
         .couiFloatingSurface(backdrop, renderer, resolvedMaterial, shadow, shape, contentLayer, contour,
             foregroundComposition = true, beforeContent = null, useMenuLightEdge = false,
-            sampleDrawnSurfaces = true) {
+            sampleDrawnSurfaces = true, sampleInvalidation = sampleInvalidation) {
             CouiFloatingSurface(Rect(Offset.Zero, boundsSize.toSize()), cornerWeight = shape.cornerWeight,
                 cornerRadius = with(density) { shape.radius.toPx() })
         }) {

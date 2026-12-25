@@ -2,9 +2,9 @@ package com.xiaomanjun.sleepdownschedule.glass
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
-import com.kyant.backdrop.BackdropEffectScope
-import com.kyant.backdrop.effects.cornerRadii
-import com.kyant.backdrop.effects.runtimeShaderEffect
+import com.sleepdown.backdrop.BackdropEffectScope
+import com.sleepdown.backdrop.effects.cornerRadii
+import com.sleepdown.backdrop.effects.runtimeShaderEffect
 import kotlin.math.abs
 
 /**
@@ -42,9 +42,21 @@ internal fun BackdropEffectScope.glassOptics(
         if (safeZoomY < 1f) size.height * 0.5f * (1f / safeZoomY - 1f) else 0f,
     )
     padding = maxOf((padding - band).coerceAtLeast(0f), zoomMargin)
+    val (virtualHeight, virtualTopOffset) = when (material.groupEdge) {
+        1 -> maxOf(size.height * 2f, 480f) to 0f
+        2 -> {
+            val vh = maxOf(size.height * 3f, 720f)
+            vh to (vh - size.height) * 0.5f
+        }
+        3 -> {
+            val vh = maxOf(size.height * 2f, 480f)
+            vh to (vh - size.height)
+        }
+        else -> size.height to 0f
+    }
     runtimeShaderEffect("SleepDownGlassOptics", GlassShader, "content") {
-        setFloatUniform("halfSize", size.width * .5f, size.height * .5f)
-        setFloatUniform("origin", padding + effectOffset.x, padding + effectOffset.y)
+        setFloatUniform("halfSize", size.width * .5f, virtualHeight * .5f)
+        setFloatUniform("origin", padding + effectOffset.x, padding + effectOffset.y - virtualTopOffset)
         setFloatUniform("corners", corners ?: FloatArray(4))
         setFloatUniform("lens", band, lensAmount)
         setFloatUniform("zoom", safeZoomX, safeZoomY)

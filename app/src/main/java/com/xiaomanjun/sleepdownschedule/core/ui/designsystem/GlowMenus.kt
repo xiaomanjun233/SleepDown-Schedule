@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.designsystem
 
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
@@ -15,24 +14,33 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.menu.Menu
 import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.CouiMenuDefaults
 import com.itos.coui.menu.CouiMenuPlacement
-import com.itos.coui.menu.CouiMenuContourStyle
-import com.itos.coui.shape.CouiCapsuleShape
+import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
+import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import kotlin.math.roundToInt
+
+@Composable
+private fun rememberCouiMenuBlurOverride(): Boolean {
+    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    return !AppMaterialPreferences.effectiveSuperPerformance &&
+        (!usesGlow || GlowMaterialPreferences.visualBlurEnabled)
+}
 
 @Composable
 private fun List<AddMenuAction>.couiItems() = mapIndexed { index, action ->
@@ -42,21 +50,15 @@ private fun List<AddMenuAction>.couiItems() = mapIndexed { index, action ->
 }
 
 @Composable
-private fun actionMenuStyle(dark: Boolean, placement: CouiMenuPlacement) = CouiMenuDefaults.style(dark).copy(
-    // 动作菜单只显示当前按压的共享遮罩，不保留设置菜单的持久选中项。
-    itemShape = CouiCapsuleShape,
-    pressMaskOnForeground = true,
-    // DefaultAdapter 普通动作取 couiTextBodyL；不继承 Kit 设置项的 14sp medium。
-    itemTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp,
-        fontWeight = FontWeight.Normal, letterSpacing = 0.sp,
-        platformStyle = PlatformTextStyle(includeFontPadding = true)),
-    themeTint = Color.Transparent,
-    contourStyle = CouiMenuContourStyle.White,
-    // OVERLAY on a dark material has almost no headroom at the stock .1 setting.
-    spotlightIntensity = if (dark) 0.22f else 0.85f,
-    spotlightBlendMode = if (dark) BlendMode.Plus else BlendMode.Overlay,
-    placement = placement,
-)
+private fun actionMenuStyle(dark: Boolean, placement: CouiMenuPlacement) =
+    CouiMenuDefaults.style(dark).copy(
+        placement = placement,
+        itemShape = CouiCapsuleShape,
+        pressMaskOnForeground = true,
+        itemTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp,
+            fontWeight = FontWeight.Normal, letterSpacing = 0.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = true)),
+    )
 
 /** 动作即时提交。分类等复选项可以在同一次展开中连续调整。 */
 @Composable
@@ -82,6 +84,7 @@ internal fun GlowOverflowMenuButton(dark: Boolean, interactive: Boolean, actions
         }
         if (mounted) {
             val style = actionMenuStyle(dark, CouiMenuPlacement.AnchorCenter)
+            val blurOverride = rememberCouiMenuBlurOverride()
             Menu(modifier = Modifier.width(menuWidth),
                 expanded = expanded, items = items,
                 style = if (containerColor.isSpecified) style.copy(colors = style.colors.copy(container = containerColor)) else style,
@@ -103,7 +106,8 @@ internal fun GlowOverflowMenuButton(dark: Boolean, interactive: Boolean, actions
                 onDismissFinished = {
                     submitted = false
                     mounted = false
-                }, onMenuPositioned = { onBounds?.invoke(it) })
+                }, onMenuPositioned = { onBounds?.invoke(it) },
+                blurOverride = blurOverride)
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -133,6 +137,7 @@ internal fun GlowCourseShortcutMenu(session: Any, bounds: Rect, dark: Boolean,
     val latestBind by rememberUpdatedState(bindDismiss)
     val latestActions by rememberUpdatedState(actions)
     val items = actions.couiItems()
+    val blurOverride = rememberCouiMenuBlurOverride()
     // 真实布局把课程的 root 坐标换成窗口坐标，适用于横屏、分屏和系统安全区。
     Box(Modifier.absoluteOffset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
         .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })) {
@@ -151,7 +156,8 @@ internal fun GlowCourseShortcutMenu(session: Any, bounds: Rect, dark: Boolean,
                 val done = waiter
                 waiter = null
                 done?.invoke()
-            })
+            },
+            blurOverride = blurOverride)
     }
     DisposableEffect(session) {
         latestBind { after ->

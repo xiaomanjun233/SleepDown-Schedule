@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.ui.chrome
 
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
-import com.kyant.backdrop.effects.blur
+import com.sleepdown.backdrop.effects.blur
 import com.xiaomanjun.sleepdownschedule.DefaultHomeChromeBlurScale
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import com.xiaomanjun.sleepdownschedule.normalizedHomeChromeBlurScale

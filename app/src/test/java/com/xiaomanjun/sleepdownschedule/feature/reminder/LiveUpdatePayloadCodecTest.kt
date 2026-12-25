@@ -138,4 +138,15 @@ class LiveUpdatePayloadCodecTest {
         prefs.edit().putString("name", "课程").putString("time", " ").commit()
         assertNull(LiveUpdatePayloadCodec.restorePayload(prefs))
     }
+
+    @Test fun explicitLeadMinutesRoundTripThroughIntentAndServicePreferences() {
+        for (lead in listOf(0, 45)) {
+            val examPayload = payload.copy(kind = LiveUpdateKind.EXAM, leadMinutes = lead)
+            val intent = NotificationScheduler.putPayload(Intent(), examPayload)
+            assertEquals(examPayload, NotificationScheduler.payloadFromIntent(intent))
+            val prefs = prefs()
+            LiveUpdatePayloadCodec.storePayload(prefs, examPayload)
+            assertEquals(examPayload, LiveUpdatePayloadCodec.restorePayload(prefs))
+        }
+    }
 }

@@ -174,6 +174,15 @@ internal class HomeSchedulePicker(
         return ScheduleSnapshotStore.load(context, id, source, window.mode, cache = window.cache)
     }
 
+    private suspend fun cachedPreviewWithStatus(
+        id: Int,
+        source: AppState,
+        window: HomePickerViewport,
+    ): ScheduleSnapshotStore.LoadedSnapshot? {
+        if (!cacheable(id, window)) return null
+        return ScheduleSnapshotStore.loadWithFallback(context, id, source, window.mode, cache = window.cache)
+    }
+
     /** Published previews are read-only. The writer keeps its reference until compression ends. */
     private fun persistSnapshotAsync(scheduleId: Int, bitmap: Bitmap, state: AppState, window: HomePickerViewport) {
         if (!cacheable(scheduleId, window)) return
@@ -221,34 +230,36 @@ internal class HomeSchedulePicker(
     }
 
     /** Pure disk-only preload that never touches the hidden Home scene; safe during enter and scroll. */
-    suspend fun preloadDiskSnapshots(ids: List<Int>) = diskLoadMutex.withLock {
+    suspend fun preloadDiskSnapshots(ids: List<Int>, sourceOverride: AppState? = null) = diskLoadMutex.withLock {
         val generation = snapshotGeneration
         fun active(): Boolean {
             return generation == snapshotGeneration &&
                 (pickerState.entering || pickerState.phase is CustomizeUiState.Picker)
         }
         if (!active()) return
+        val source = sourceOverride?.takeIf { it.loaded } ?: allSchedulesState
+        if (!source.loaded) return
         val window = ids.take(maxRetainedSnapshots())
         // The entry operation owns the centre, including the initial cache lookup.
         val capturingId = pickerState.selectedScheduleId.takeIf { pickerState.phase is CustomizeUiState.CapturingSnapshots }
         val missing = window.filter {
             it != capturingId && it in pickerState.orderIds &&
-                pickerState.snapshots[it] == null && allSchedulesState.forSchedule(it) != null
+                pickerState.snapshots[it] == null && source.forSchedule(it) != null
         }
         for (id in missing) {
             if (!active()) return
             if (pickerState.snapshots[id] != null) continue
-            val cached = cachedPreview(id, allSchedulesState, viewport.value)
+            val cached = cachedPreviewWithStatus(id, source, viewport.value)
             if (!active()) return
             if (cached != null) {
-                pickerState.putSnapshot(id, cached)
+                pickerState.putSnapshot(id, cached.bitmap, stale = !cached.isExact)
                 pickerState.unavailablePreviews.remove(id)
                 trimSnapshotsIfNeeded(window.firstOrNull())
             }
         }
     }
 
-    /** The picker covers Home while the scene recorder renders uncached neighbors.
+    /** The picker covers Home while the scene recorder renders uncached or stale neighbors.
      * Only the visual projection changes. Room activation remains an explicit exit action. */
     suspend fun preparePreviews(ids: List<Int>) {
         val generation = snapshotGeneration
@@ -258,29 +269,32 @@ internal class HomeSchedulePicker(
         val window = ids.take(maxRetainedSnapshots())
         val centerId = window.firstOrNull() ?: return
         trimSnapshotsIfNeeded(centerId)
-        // Disk hydration has already run for this visible window.
+        // Disk hydration has already run for this visible window. Refresh the centered card if it
+        // has no preview yet or is currently displaying a persisted stale fallback from disk.
         val pending = window.filter {
-            it in pickerState.orderIds && pickerState.snapshots[it] == null && allSchedulesState.forSchedule(it) != null
+            it in pickerState.orderIds &&
+                (pickerState.snapshots[it] == null || it in pickerState.staleSnapshots) &&
+                allSchedulesState.forSchedule(it) != null
         }
         if (pending.isEmpty()) return
         pickerState.unavailablePreviews.removeAll(pending.toSet())
         // Only capture a newly selected centre. Capturing hidden neighbours would switch the
         // Home visual state repeatedly and make the fixed picker controls flicker.
         val firstId = pickerState.orderIds.firstOrNull()
-        val liveTargets = if (centerId != firstId) listOf(centerId) else emptyList()
+        val liveTargets = if (centerId != firstId && centerId in pending) listOf(centerId) else emptyList()
         try {
             for (id in liveTargets) {
                 if (!current()) return
-                if (pickerState.snapshots[id] != null) continue
+                if (pickerState.snapshots[id] != null && id !in pickerState.staleSnapshots) continue
                 val frame = captureRenderedSchedule(id)
                 if (frame != null && canStore() && id in pickerState.orderIds) {
                     // Retain already-rendered off-center snapshots even if the user started swiping
                     // during the final frame so scrolling back never re-triggers a spinner.
-                    pickerState.putSnapshot(id, frame)
+                    pickerState.putSnapshot(id, frame, stale = false)
                     trimSnapshotsIfNeeded(pickerState.selectedScheduleId ?: centerId)
                 }
                 if (!current()) return
-                if (frame == null) pickerState.unavailablePreviews.add(id)
+                if (frame == null && pickerState.snapshots[id] == null) pickerState.unavailablePreviews.add(id)
             }
         } finally {
             // Keep the selected capture as the stable hidden-home source until exit.
@@ -406,6 +420,11 @@ internal class HomeSchedulePicker(
             val frame = cached ?: recordedNow ?: captureRenderedSchedule(currentId)
             if (frame != null) pickerState.putSnapshot(currentId, frame)
             if (recordedNow != null) persistSnapshotAsync(currentId, recordedNow, active, window)
+            // Hydrate neighbor disk snapshots immediately with the already-loaded full schedule
+            // state during the entry settle window so adjacent cards appear without spinners.
+            if (pickerState.orderIds.size > 1) {
+                preloadDiskSnapshots(pickerState.orderIds.toList(), sourceOverride = loadedSchedules)
+            }
             var frameTime: Long
             do {
                 frameTime = withFrameNanos { it }
@@ -492,7 +511,8 @@ internal class HomeSchedulePicker(
             pickerState.phase = if (commitTarget) CustomizeUiState.Applying else CustomizeUiState.ExitingPicker
             pickerState.preparingExit = true
             val cancelTargetSnapshot = if (crossfadeToTarget) {
-                pickerState.snapshots[targetId] ?: cachedPreview(targetId, allSchedulesState, viewport.value)
+                pickerState.snapshots[targetId]
+                    ?: cachedPreviewWithStatus(targetId, allSchedulesState, viewport.value)?.bitmap
             } else {
                 null
             }

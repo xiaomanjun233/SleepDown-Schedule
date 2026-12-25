@@ -11,3 +11,6 @@ internal interface ScheduleDataOwner {
 
 internal val Context.scheduleData: ScheduleDataOwner
     get() = applicationContext as ScheduleDataOwner
+
+internal val Context.scheduleDataOrNull: ScheduleDataOwner?
+    get() = applicationContext as? ScheduleDataOwner
