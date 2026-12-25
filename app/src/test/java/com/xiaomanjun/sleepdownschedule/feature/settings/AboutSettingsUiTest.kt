@@ -97,7 +97,7 @@ class AboutSettingsUiTest {
                 }
             }
         }
-        compose.onNodeWithText("SleepDown Schedule").assertIsDisplayed()
+        compose.onNodeWithText("SleepDown课程表").assertIsDisplayed()
         val update = compose.onNode(hasText("检查更新") or hasText("正在检查更新…") or
             hasText("发现新版本") or hasText("已是最新版本")).assertIsDisplayed()
         val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
@@ -153,6 +153,9 @@ class AboutSettingsUiTest {
         compose.onNodeWithContentDescription("返回").performClick()
         more.performClick()
         compose.onNodeWithText("历史日志").performClick()
+        compose.onNodeWithText("节日装扮", substring = true).assertExists()
+        compose.onNodeWithText("2.1.0").performClick()
+        compose.onNodeWithText("2.0.5.2").performClick()
         compose.onNodeWithText("自动计算当前周次", substring = true).assertExists()
         compose.onNodeWithText("2.0.5.2").performClick()
         compose.onNodeWithText("2.0.5.1").performClick()
