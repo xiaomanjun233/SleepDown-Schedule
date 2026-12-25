@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -139,7 +140,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Alignment of a COUI popup relative to its anchor. */
@@ -200,7 +200,6 @@ internal object CouiPopupDefaults {
 
     val MorphRoom = 14.dp
     val MinPopupHeight = 50.dp
-    const val MaxItemsForWidth = 8
 
     val DropdownPositionProvider: CouiPopupPositionProvider = object : CouiPopupPositionProvider {
         private val margins = PaddingValues(0.dp)
@@ -504,9 +503,8 @@ private fun CouiPopupColumn(
             override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
                 val minPx = minWidth.roundToPx()
                 val maxPx = maxWidth.roundToPx()
-                val widthCount = min(CouiPopupDefaults.MaxItemsForWidth, measurables.size)
                 var maxIntrinsic = 0
-                for (i in 0 until widthCount) {
+                for (i in measurables.indices) {
                     val w = measurables[i].maxIntrinsicWidth(constraints.maxHeight)
                     if (w > maxIntrinsic) maxIntrinsic = w
                 }
@@ -534,9 +532,8 @@ private fun CouiPopupColumn(
             override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int {
                 val minPx = minWidth.roundToPx()
                 val maxPx = maxWidth.roundToPx()
-                val widthCount = min(CouiPopupDefaults.MaxItemsForWidth, measurables.size)
                 var maxIntrinsic = 0
-                for (i in 0 until widthCount) {
+                for (i in measurables.indices) {
                     val w = measurables[i].maxIntrinsicWidth(Int.MAX_VALUE)
                     if (w > maxIntrinsic) maxIntrinsic = w
                 }
@@ -1321,10 +1318,15 @@ internal fun CouiCascadingMenuPopup(
                         .coerceAtLeast(CouiPopupDefaults.MinPopupHeight.roundToPx())
                     val resolvedMaxHeightPx = (maxHeight?.roundToPx() ?: availableHeightPx)
                         .coerceIn(CouiPopupDefaults.MinPopupHeight.roundToPx(), availableHeightPx)
-                    val resolvedMinWidth = if (items.any { it.children.isNotEmpty() }) {
-                        maxOf(minWidth, CouiMenuPanelMetrics.MinWidthWithSubMenu)
+                    val standardMinWidth = if (items.any { it.children.isNotEmpty() }) {
+                        CouiMenuPanelMetrics.MinWidthWithSubMenu
                     } else {
-                        maxOf(minWidth, CouiMenuPanelMetrics.MinWidth)
+                        CouiMenuPanelMetrics.MinWidth
+                    }
+                    val resolvedMinWidth = if (minWidth.isSpecified) {
+                        maxOf(minWidth, standardMinWidth)
+                    } else {
+                        standardMinWidth
                     }
                     val resolvedMaxWidth = maxOf(CouiMenuPanelMetrics.MaxWidth, resolvedMinWidth)
                     val minWidthPx = resolvedMinWidth.roundToPx().coerceAtMost(constraints.maxWidth)

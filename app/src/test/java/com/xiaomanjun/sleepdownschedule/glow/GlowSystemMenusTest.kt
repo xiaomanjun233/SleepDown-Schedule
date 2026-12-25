@@ -115,7 +115,8 @@ class GlowSystemMenusTest {
         }
         compose.onNodeWithContentDescription("打开").performClick()
         val row = compose.onNodeWithText("课程管理").fetchSemanticsNode().boundsInRoot
-        assertEquals(196 * pixelsPerDp, row.width + 16 * pixelsPerDp, 2f)
+        // Single-level COUI Menu follows standard adaptive width [160.dp, 256.dp]; short 4-char rows resolve to 160.dp.
+        assertEquals(160 * pixelsPerDp, row.width + 16 * pixelsPerDp, 2f)
         assertTrue(row.height >= 37 * pixelsPerDp - 1f)
         com.xiaomanjun.sleepdownschedule.feature.settings.writeSettingsVisualArtifact(
             "system-glow-overflow.png", compose.onNode(isPopup()).captureToImage().asAndroidBitmap())

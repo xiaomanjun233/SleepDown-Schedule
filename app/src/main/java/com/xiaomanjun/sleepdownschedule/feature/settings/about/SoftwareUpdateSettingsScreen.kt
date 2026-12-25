@@ -140,8 +140,7 @@ internal fun SoftwareUpdateMenu(
     val panelColor = if (compact) SoftwareUpdateToolbarColors.surface.compositeOver(SoftwareUpdateBackground)
         else Color.Unspecified
     val moreLabel = stringResource(R.string.update_menu_more_options)
-    GlowOverflowMenuButton(dark, interactive = true, actions, Modifier, containerColor = panelColor,
-        menuWidth = 164.dp) { open ->
+    GlowOverflowMenuButton(dark, interactive = true, actions, Modifier, containerColor = panelColor) { open ->
         if (compact) {
             SoftwareUpdateToolbarButton(CouiIcons.More, moreLabel, open)
         } else WideSoftwareUpdateToolbarButton(CouiIcons.More, moreLabel, backdrop, onClick = open)

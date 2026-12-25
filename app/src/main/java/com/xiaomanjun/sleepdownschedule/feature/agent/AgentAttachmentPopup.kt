@@ -57,7 +57,6 @@ internal fun AgentAttachmentPopup(
             items = actions.mapIndexed { index, action -> SleepDownLiquidMenuItem(
                 key = "attachment_$index", text = action.label, iconRes = action.iconRes, onClick = action.onClick) },
             onDismissRequest = onDismiss, backdrop = backdrop, config = config,
-            panelMinWidth = 184.dp,
             morphFromAnchor = true, collapseContent = iconContent,
             alignment = CouiPopupAlign.Start, morphHorizontalInset = 0.dp,
             onDismissFinished = {

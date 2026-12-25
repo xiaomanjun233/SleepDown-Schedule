@@ -71,9 +71,12 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.rememberHomeWeekR
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.HomeCourseEditing
 import com.xiaomanjun.sleepdownschedule.app.ui.home.course.rememberHomeCourseDeletionState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.HomeMenuRequests
+import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuActions
+import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuDestination
 import com.xiaomanjun.sleepdownschedule.app.ui.home.menu.rememberHomeMenuState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeImportSubmission
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSecondaryPane
+import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeSidebarHost
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomeTabNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.homeAgentActions
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberDockImportAction
@@ -683,13 +686,33 @@ fun CourseScheduleAppUi(
             rootPageMotion.moving || homeModeMotion.moving
     }
     val sidebarNavigationEnabled = !pageMotion.root.moving && !pageMotion.mode.moving && !panes.busy &&
-        !homeBackgroundOverlayActive &&
+        !homeBackgroundOverlayActive && !campusPull.visible &&
         editing.shortcuts.request == null && !editing.overlap.visible &&
         !courseCopy.active && !dialogs.visible &&
         quickSettings.draft == null &&
         courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
         (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
         dayAgentBackgroundMotionState.progress.value < 0.001f
+    val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
+        menu,
+        homeWindow,
+        detailCapture,
+        homeMoreButtonReturnLayer,
+        homeAdaptiveMetrics,
+        parallelPhoneNavigation,
+        appScope
+    )
+    val menuActions = rememberHomeMenuActions(
+        currentSchedule,
+        homeAdaptiveMetrics,
+        tabs.panes,
+        menuRequests,
+        latestOpenHomeActivityDestination,
+        parallelPhoneNavigation,
+        glowSystemMenus,
+        overflowActions,
+        openUnifiedImportPage = { importRoute.open() }
+    )
     val popupScope = HomePopupScope(
         currentSchedule = currentSchedule,
         visualState = visualState,
@@ -723,17 +746,10 @@ fun CourseScheduleAppUi(
         pendingPersonalizationConfig = pendingPersonalizationConfig,
         screen = screen,
         homeMode = homeMode,
-        sidebarNavigationEnabled = sidebarNavigationEnabled,
-        scene = scene,
         overlays = overlays,
-        homeWindow = homeWindow,
-        detailCapture = detailCapture,
-        homeMoreButtonReturnLayer = homeMoreButtonReturnLayer,
         pageMotion = pageMotion,
         adaptiveMetrics = homeAdaptiveMetrics,
         parallelPhoneNavigation = parallelPhoneNavigation,
-        glowSystemMenus = glowSystemMenus,
-        overflowActions = overflowActions,
         rowHeight = rowHeight,
         appScope = appScope,
         tabs = tabs,
@@ -741,7 +757,6 @@ fun CourseScheduleAppUi(
         menu = menu,
         menuRequests = menuRequests,
         editing = editing,
-        pickerState = pickerState,
         personalizationSession = personalizationSession,
     )
     val modalScope = HomeModalScope(
@@ -862,6 +877,27 @@ fun CourseScheduleAppUi(
             homeBackgroundFreezeActive, homeCaptureFrameKey, visualState.config.id, prompts,
             campusPull = campusPull,
             campusPanelBackdrop = scene.campusPanel,
+            hasLiveChrome = homeAdaptiveMetrics.isLargeScreen,
+            campusSceneKey = "$homeCaptureFrameKey|sidebar=${homeSidebarState.expanded}",
+            sidebar = {
+                HomeSidebarHost(
+                    tabs,
+                    pageMotion,
+                    homeAdaptiveMetrics,
+                    scene,
+                    config = if (screen is Screen.Config) {
+                        com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig(state.config)
+                    } else visualState.config,
+                    pickerState = pickerState,
+                    scope = appScope,
+                    navigationEnabled = sidebarNavigationEnabled,
+                    onTabBarBoundsChanged = { homeTabBarBounds.value = it },
+                    onJumpWeek = menuRequests::jumpWeek,
+                    onOpenCourses = menuActions.openCourses,
+                    onEnterScheduleManager = picker::enterCustomizePage,
+                    onExitScheduleManager = { done -> picker.exitPicker(apply = false, onFinished = done) }
+                )
+            },
             manager = {
                 HomeScheduleManager(
                     showEntry = screen is Screen.Home && !homeAdaptiveMetrics.isLargeScreen,
@@ -1089,14 +1125,11 @@ fun CourseScheduleAppUi(
 
     HomeMenuAndEditorsOrchestrator(
         scope = menuEditorsScope,
+        menuActions = menuActions,
         personalizationPreviewProgress = personalizationPreviewProgress,
         onHomeModeChange = { homeMode = it },
-        onTabBarBoundsChanged = { homeTabBarBounds.value = it },
-        onOpenImport = { importRoute.open() },
         onOpenQuickSettings = { quickSettings.show(picker.quickDraftFor(state.config.id)) },
         onOpenScheduleManager = picker::enterCustomizePage,
-        onEnterScheduleManager = picker::enterCustomizePage,
-        onExitScheduleManager = { done -> picker.exitPicker(apply = false, onFinished = done) },
         onPickWallpaper = {
             wallpaperLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },

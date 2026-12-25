@@ -5,7 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import java.io.FileNotFoundException
 
-internal const val CurrentReleaseVersion = "2.1.0"
+internal const val CurrentReleaseVersion = "2.1.1"
 internal const val ConsolidatedReleaseVersion = "2.0"
 
 internal data class ReleaseNotesSection(val title: String, val entries: List<String>)

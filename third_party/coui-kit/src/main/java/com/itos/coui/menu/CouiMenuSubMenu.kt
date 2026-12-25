@@ -665,7 +665,7 @@ internal fun <T> CouiMenuWithSubMenu(
                                 .background(color, childShape).clip(childShape).then(childMaterial.drawing)
                                 .then(provider?.menuSize?.let { mainSize ->
                                     Modifier.width(with(density) { mainSize.width.toDp() })
-                                } ?: Modifier.widthIn(min = CouiMenuMinWidth, max = CouiMenuMaxWidth))
+                                } ?: Modifier.widthIn(min = CouiMenuMinWidthWithSubMenu, max = CouiMenuMaxWidth))
                                 .heightIn(max = with(density) { (windowSize.height - 48.dp.roundToPx()).coerceAtLeast(0).toDp() })
                                 .width(IntrinsicSize.Max)
                                 .then(couiMenuScrollBar(child.scrollBar, expanded, state.open,

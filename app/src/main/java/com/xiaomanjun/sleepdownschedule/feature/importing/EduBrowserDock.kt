@@ -644,7 +644,6 @@ internal fun EduBrowserDock(
             onDismissRequest = { moreMenuVisible = false },
             backdrop = backdrop,
             config = config,
-            panelMinWidth = 194.dp,
             horizontalSafeInset = BrowserDockExpandedHorizontalInset
         )
     }

@@ -142,6 +142,14 @@ class CampusControlCenterTest {
         assertTrue(CampusGridMetrics.contentWidth(800.dp) <= CampusGridMetrics.MaxGridWidth)
     }
 
+    @Test fun secondaryHorizontalInsetTrimsQuarterPerSideOnLargeScreens() {
+        assertEquals(0.dp, campusSecondaryHorizontalInset(411.dp, isLargeScreen = false, embeddedInSettings = false))
+        assertEquals(0.dp, campusSecondaryHorizontalInset(1280.dp, isLargeScreen = true, embeddedInSettings = true))
+        assertEquals(320.dp, campusSecondaryHorizontalInset(1280.dp, isLargeScreen = true, embeddedInSettings = false))
+        assertEquals(200.dp, campusSecondaryHorizontalInset(800.dp, isLargeScreen = true, embeddedInSettings = false))
+        assertEquals(120.dp, campusSecondaryHorizontalInset(600.dp, isLargeScreen = true, embeddedInSettings = false))
+    }
+
     @Test fun controlCenterRendersGlowLightPreview() {
         renderPreview(glow = true, darkSystem = false, fileName = "campus-cc-glow-light.png")
     }

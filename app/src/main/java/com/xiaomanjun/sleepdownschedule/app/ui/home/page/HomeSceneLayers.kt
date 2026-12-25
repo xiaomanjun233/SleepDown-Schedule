@@ -70,6 +70,9 @@ internal fun HomeSceneLayers(
     prompts: HomeLaunchPrompts,
     campusPull: CampusPullState? = null,
     campusPanelBackdrop: LayerBackdrop? = null,
+    hasLiveChrome: Boolean = false,
+    campusSceneKey: String = key,
+    sidebar: @Composable BoxScope.() -> Unit = {},
     manager: @Composable BoxScope.() -> Unit,
     page: @Composable BoxScope.() -> Unit
 ) {
@@ -104,6 +107,9 @@ internal fun HomeSceneLayers(
                     pull = campusPull,
                     retainedScene = recorder.layer,
                     retainedSceneReady = { pickerState.phase is CustomizeUiState.Home && recorder.matches(key) },
+                    includeLiveChrome = hasLiveChrome,
+                    liveChromeSceneReady = { pickerState.phase is CustomizeUiState.Home },
+                    sceneKey = campusSceneKey,
                     backgroundZoom = { dayAgentBackgroundMotionState.backgroundZoom.value },
                 ) else Modifier
             )
@@ -159,11 +165,16 @@ internal fun HomeSceneLayers(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val campusProgress = campusPull?.clampedExpand ?: 0f
-                    val zoom = dayAgentBackgroundMotionState.backgroundZoom.value
-                    val campusScale = lerp(1f, CampusControlMotion.BackgroundRestScale, campusProgress)
-                    scaleX = zoom * campusScale
-                    scaleY = zoom * campusScale
+                    if (usingFastCampusPanel) {
+                        scaleX = 1f
+                        scaleY = 1f
+                    } else {
+                        val campusProgress = campusPull?.clampedExpand ?: 0f
+                        val zoom = dayAgentBackgroundMotionState.backgroundZoom.value
+                        val campusScale = lerp(1f, CampusControlMotion.BackgroundRestScale, campusProgress)
+                        scaleX = zoom * campusScale
+                        scaleY = zoom * campusScale
+                    }
                 }
         ) {
             HomeBackgroundZoomLayer(
@@ -190,6 +201,7 @@ internal fun HomeSceneLayers(
                 }
                 manager()
             }
+            sidebar()
         }
     }
     }
@@ -205,9 +217,13 @@ private fun campusPanelFilter(
     pull: CampusPullState,
     retainedScene: GraphicsLayer,
     retainedSceneReady: () -> Boolean,
+    includeLiveChrome: Boolean,
+    liveChromeSceneReady: () -> Boolean,
+    sceneKey: String,
     backgroundZoom: () -> Float,
 ): Modifier {
     val radius = with(LocalDensity.current) { CampusControlMotion.BackgroundMaxBlurDp.toPx() }
+    val sourceSnapshot = rememberGraphicsLayer()
     val clear = rememberGraphicsLayer()
     val rawPadded = rememberGraphicsLayer()
     val midStage = rememberGraphicsLayer()
@@ -216,6 +232,7 @@ private fun campusPanelFilter(
     val fullBaked = rememberGraphicsLayer()
     val recordedSize = remember { AtomicReference(IntSize.Zero) }
     val recordedSource = remember { AtomicReference<GraphicsLayer?>(null) }
+    val recordedKey = remember { AtomicReference<String?>(null) }
     val recordedMirrored = remember { AtomicBoolean(false) }
     val recordedPaddedSize = remember { AtomicReference(IntSize.Zero) }
     var recordTrigger by remember { mutableIntStateOf(0) }
@@ -241,9 +258,15 @@ private fun campusPanelFilter(
         val reduced = full.campusBlurSize()
         val sx = reduced.width.toFloat() / full.width
         val sy = reduced.height.toFloat() / full.height
-        val wantRetained = retainedSceneReady() &&
-            retainedScene.size.width > 0 && retainedScene.size.height > 0
-        if (wantRetained && (!recordedMirrored.get() || recordedSize.get() != full || recordedSource.get() !== retainedScene)) {
+        val needsBake = if (includeLiveChrome) {
+            liveChromeSceneReady() &&
+                (!recordedMirrored.get() || recordedSize.get() != full || recordedKey.get() != sceneKey)
+        } else {
+            val wantRetained = retainedSceneReady() &&
+                retainedScene.size.width > 0 && retainedScene.size.height > 0
+            wantRetained && (!recordedMirrored.get() || recordedSize.get() != full || recordedSource.get() !== retainedScene)
+        }
+        if (needsBake) {
             androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { recordTrigger++ }
         }
         // Always derive transforms from the ACTUAL geometry currently baked inside midBaked/fullBaked
@@ -294,21 +317,30 @@ private fun campusPanelFilter(
             fullBaked.translationY = 0f
         }
     }.drawWithContent {
-        // Subscribe to one-shot upgrade trigger when retainedScene becomes ready after frame 1.
+        // Subscribe to one-shot upgrade trigger when retainedScene or live chrome needs baking.
         @Suppress("UNUSED_VARIABLE")
         val trigger = recordTrigger
         val full = size.roundToIntSize()
         if (full.width <= 0 || full.height <= 0) return@drawWithContent
-        var useRetained = retainedSceneReady() &&
-            retainedScene.size.width > 0 && retainedScene.size.height > 0
-        if (!useRetained) {
-            // Drawing live content once also lets HomeBackgroundBlurLayer populate retainedScene.
-            clear.record(size = full) { this@drawWithContent.drawContent() }
-            useRetained = retainedSceneReady() &&
+        val canMirror = if (includeLiveChrome) {
+            liveChromeSceneReady()
+        } else {
+            var useRetained = retainedSceneReady() &&
                 retainedScene.size.width > 0 && retainedScene.size.height > 0
+            if (!useRetained) {
+                // Drawing live content once also lets HomeBackgroundBlurLayer populate retainedScene.
+                clear.record(size = full) { this@drawWithContent.drawContent() }
+                useRetained = retainedSceneReady() &&
+                    retainedScene.size.width > 0 && retainedScene.size.height > 0
+            }
+            useRetained
         }
-        if (!useRetained) {
+        if (!canMirror) {
+            if (includeLiveChrome) {
+                clear.record(size = full) { this@drawWithContent.drawContent() }
+            }
             recordedSize.set(IntSize.Zero)
+            recordedKey.set(null)
             recordedMirrored.set(false)
             recordedPaddedSize.set(IntSize.Zero)
             val target = full.campusBlurSize()
@@ -334,7 +366,20 @@ private fun campusPanelFilter(
             drawLayer(clear)
             return@drawWithContent
         }
-        if (!recordedMirrored.get() || recordedSize.get() != full || recordedSource.get() !== retainedScene) {
+        val needsRebuild = if (includeLiveChrome) {
+            !recordedMirrored.get() || recordedSize.get() != full || recordedKey.get() != sceneKey
+        } else {
+            !recordedMirrored.get() || recordedSize.get() != full || recordedSource.get() !== retainedScene
+        }
+        if (needsRebuild) {
+            // On large screens, capture the live Home + Sidebar/TopTabBar composite once at 1.0x
+            // into a dedicated unmutated GraphicsLayer so Campus Life blurs and covers all chrome.
+            val sourceLayer = if (includeLiveChrome) {
+                sourceSnapshot.record(size = full) { this@drawWithContent.drawContent() }
+                sourceSnapshot
+            } else {
+                retainedScene
+            }
             val reduced = full.campusBlurSize()
             val sx = reduced.width.toFloat() / full.width
             val sy = reduced.height.toFloat() / full.height
@@ -345,13 +390,13 @@ private fun campusPanelFilter(
             val paddedSize = IntSize(reduced.width + padX * 2, reduced.height + padY * 2)
             val w = full.width.toFloat()
             val h = full.height.toFloat()
-            clear.record(size = full) { drawLayer(retainedScene) }
+            clear.record(size = full) { drawLayer(sourceLayer) }
             rawPadded.record(size = paddedSize) {
                 withTransform({
                     translate(padX.toFloat(), padY.toFloat())
                     scale(sx, sy, Offset.Zero)
                 }) {
-                    drawLayer(retainedScene)
+                    drawLayer(sourceLayer)
                     for (iy in -1..1) {
                         for (ix in -1..1) {
                             if (ix == 0 && iy == 0) continue
@@ -363,7 +408,7 @@ private fun campusPanelFilter(
                                     pivot = Offset(w * 0.5f, h * 0.5f),
                                 )
                             }) {
-                                drawLayer(retainedScene)
+                                drawLayer(sourceLayer)
                             }
                         }
                     }
@@ -386,7 +431,8 @@ private fun campusPanelFilter(
             recordedPaddedSize.set(paddedSize)
             recordedMirrored.set(true)
             recordedSize.set(full)
-            recordedSource.set(retainedScene)
+            recordedSource.set(sourceLayer)
+            recordedKey.set(sceneKey)
             // Apply initial mirrored transform immediately in case graphicsLayer ran before baking.
             val campusScale = lerp(1f, CampusControlMotion.BackgroundRestScale, pull.clampedExpand.coerceIn(0f, 1f))
             val totalScale = backgroundZoom() * campusScale

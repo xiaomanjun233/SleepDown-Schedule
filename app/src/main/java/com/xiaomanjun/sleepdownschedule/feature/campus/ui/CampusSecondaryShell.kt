@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -78,6 +79,7 @@ import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberGlassWindowBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewHost
@@ -109,6 +111,23 @@ internal val LocalCampusImeLift = staticCompositionLocalOf { 0.dp }
 // True while CampusCardMorphContainer is animating expand/collapse; suppresses redundant
 // live scrolling-body backdrop captures while the static page is composited as one Offscreen layer.
 internal val LocalCampusMorphing = staticCompositionLocalOf { false }
+
+// Horizontal inset trimming ~1/4 on each edge on large-screen pull-down secondary pages.
+internal val LocalCampusSecondaryHorizontalInset = staticCompositionLocalOf { 0.dp }
+
+/**
+ * On large-screen Campus Life pull-down secondary pages, trim ~1/4 from each horizontal side so
+ * content sits centered in the middle ~50% band (with a 360dp usable floor for narrower tablets).
+ */
+internal fun campusSecondaryHorizontalInset(
+    windowWidth: Dp,
+    isLargeScreen: Boolean,
+    embeddedInSettings: Boolean,
+): Dp {
+    if (embeddedInSettings || !isLargeScreen) return 0.dp
+    val centerWidth = maxOf(windowWidth * 0.5f, minOf(windowWidth, 360.dp))
+    return ((windowWidth - centerWidth) / 2f).coerceAtLeast(0.dp)
+}
 
 // Light/dark-invariant neutral Control Center color scheme for pull-down Campus Life inner pages.
 private val CampusNeutralScheme = CouiPresets.Dark.copy(
@@ -152,16 +171,22 @@ internal fun CampusPageScaffold(
         topBarExtra = topBarExtra,
         floatingBottom = floatingBottom,
     ) { padding, dockClearance ->
+        val sideInset = LocalCampusSecondaryHorizontalInset.current
+        val columnModifier = if (!embeddedInSettings && sideInset > 0.dp) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier.widthIn(max = CampusControlTokens.MaxContentWidth).fillMaxWidth()
+        }
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = CampusControlTokens.MaxContentWidth)
+                modifier = columnModifier
                     .pageVerticalScroll(rememberScrollState())
                     .padding(
+                        start = sideInset,
+                        end = sideInset,
                         top = padding.calculateTopPadding() + 4.dp,
                         bottom = padding.calculateBottomPadding() + 24.dp + dockClearance,
                     ),
@@ -191,12 +216,22 @@ internal fun CampusRecordsScaffold(
         actions = actions,
         floatingBottom = floatingBottom,
     ) { padding, dockClearance ->
-        SleepDownLazyColumn(
-            modifier = Modifier
+        val sideInset = LocalCampusSecondaryHorizontalInset.current
+        val listModifier = if (sideInset > 0.dp) {
+            Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxSize()
-                .widthIn(max = CampusControlTokens.MaxContentWidth),
+        } else {
+            Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = CampusControlTokens.MaxContentWidth)
+                .fillMaxSize()
+        }
+        SleepDownLazyColumn(
+            modifier = listModifier,
             contentPadding = PaddingValues(
+                start = sideInset,
+                end = sideInset,
                 top = padding.calculateTopPadding() + 4.dp,
                 bottom = padding.calculateBottomPadding() + 24.dp + dockClearance,
             ),
@@ -251,6 +286,7 @@ internal fun CampusRawPageScaffold(
     val dockClearance = if (hasFloatingBottom) imeLift + 12.dp + CouiSearchBarDefaults.height else 0.dp
 
     val overscrollFactory = rememberHapticOverscrollFactory()
+    val adaptiveMetrics = rememberHomeAdaptiveMetrics()
 
     if (embeddedInSettings) {
         val colors = CouiTheme.colorScheme
@@ -445,7 +481,17 @@ internal fun CampusRawPageScaffold(
             LocalSettingsPopupBackdrop provides overlayBackdrop,
         ) {
             SleepDownPopupHost(parent = panelCouiBackdrop) {
-                Box(Modifier.fillMaxSize().then(if (hasFloatingBottom) floatingInsets.viewportModifier else Modifier)) {
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (hasFloatingBottom) floatingInsets.viewportModifier else Modifier),
+                ) {
+                val sideInset = campusSecondaryHorizontalInset(
+                    windowWidth = maxWidth,
+                    isLargeScreen = adaptiveMetrics.isLargeScreen,
+                    embeddedInSettings = false,
+                )
+                CompositionLocalProvider(LocalCampusSecondaryHorizontalInset provides sideInset) {
                 // Producer: full-bleed scrolling page content recorded into native CouiBackdrop.
                 Box(
                     Modifier
@@ -461,6 +507,7 @@ internal fun CampusRawPageScaffold(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .onSizeChanged { measuredTopBarHeightPx = it.height },
+                        contentModifier = Modifier.padding(horizontal = sideInset),
                         dark = true,
                         useCouiBlur = materialEnabled && !isMorphing,
                         backdrop = activeChromeBackdrop,
@@ -547,7 +594,9 @@ internal fun CampusRawPageScaffold(
                         contentBelowTitle = topBarExtra?.let { extra ->
                             { barBackdrop ->
                                 val barGlass = rememberGlassWindowBackdrop(barBackdrop)
-                                extra(barGlass, barBackdrop)
+                                Box(Modifier.fillMaxWidth().padding(horizontal = sideInset)) {
+                                    extra(barGlass, barBackdrop)
+                                }
                             }
                         },
                     )
@@ -603,6 +652,7 @@ internal fun CampusRawPageScaffold(
                 }
 
                 overlay?.invoke(this, overlayBackdrop)
+                }
             }
             }
         }
