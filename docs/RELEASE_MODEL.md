@@ -4,8 +4,8 @@
 
 | 对象 | 版本与身份 | 核对入口 |
 | --- | --- | --- |
-| 正式版 | `v2.0.5.2`，源码 `78438e5d` | [更新日志](../release-notes/v2.0.5.2.md) · [GitHub Release](https://github.com/xiaomanjun233/SleepDown-Schedule/releases/tag/v2.0.5.2) |
-| Android 应用 | `com.xiaomanjun.sleepdownschedule`，`2.0.5.2` / `43` | [应用配置](../app/build.gradle.kts) |
+| 正式版 | `v2.1.0`，源码 `aacd92a0` | [更新日志](../release-notes/v2.1.0.md) · [GitHub Release](https://github.com/xiaomanjun233/SleepDown-Schedule/releases/tag/v2.1.0) · [Gitee 发行版](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases/tag/v2.1.0) |
+| Android 应用 | `com.xiaomanjun.sleepdownschedule`，`2.1.0` / `44` | [应用配置](../app/build.gradle.kts) |
 | 独立课程组件 | `com.suda.yzune.wakeupschedule`，`6.0.19` / `259` | [组件配置](../coloros-wakeup-proxy/build.gradle.kts) |
 
 持续开发以 `main` 为准。工作分支可能沿用正式版的版本号，判断是否已经发布要核对标签指向的提交和实际附件。分支进度见[当前交接](AI_HANDOFF.md)。

@@ -1,8 +1,23 @@
 # 当前工作交接
 
+## 2026-12-25 正式发布 SleepDown 课程表 v2.1.0（versionCode 44）至 GitHub / Gitee + 合并 `codex/campus-life` 至 `main` + 清理云端 Issues / PRs
+
+- **分支与标签**：
+  - `codex/campus-life` 已整理为 `6020a385`（Campus Life、节日装扮、`:sleepdown-backdrop` 迁移与 v2.1.0 修复）与 `e6b46228`（`release: prepare SleepDown 2.1.0 (44)`）并经 `--no-ff` 合入 `main`（合并提交 `aacd92a0`，完整保留 `origin/main` 原有的官网更新 `52854b35` 与 PR #113 自定义时间修复 `e1eb0f79`）。
+  - 注释标签 `v2.1.0`（对象 `fd356cae`，指向 `aacd92a0`）与 `main` 已同步推送至 `origin`（GitHub）与 `gitee`（Gitee）；未触碰 `sc-private`。
+- **双平台 Release 与附件公开回读核验**：
+  - **GitHub**：[SleepDown 课程表 2.1.0](https://github.com/xiaomanjun233/SleepDown-Schedule/releases/tag/v2.1.0)（`id=497230413`，`draft=false`，`prerelease=false`）
+  - **Gitee**：[SleepDown 课程表 2.1.0](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases/tag/v2.1.0)（`id=1513850`，`prerelease=false`）
+  - **主应用产物**：`SleepDown-Schedule_v2.1.0.apk`（基于 `aacd92a0` 重新执行完整 `:app:assembleGithubRelease`，含 R8、资源压缩、`lintVitalGithubRelease`、V2 签名校验），`com.xiaomanjun.sleepdownschedule` `2.1.0` / `44`，`10,200,279` 字节，SHA-256 `5D8F08D7ED9F86E554FD634CE8A1853C05676391D1CB2228C4D0A0C7B591EDC8`（双平台公开下载回读校验一致）。
+  - **独立课程组件**：`SleepDown-ColorOS-Course-Component.apk`（`com.suda.yzune.wakeupschedule` `6.0.19` / `259`，同签名证书，`coloros-wakeup-proxy/` 自 `39cbfa21` 无变更），`3,577,334` 字节，SHA-256 `5F5B4C4716C2218CE5277FE336B221CD6F85B85D04DC8EE9F72ECBB8D78AC593`（双平台公开下载回读校验一致）。
+- **GitHub 云端清理**：
+  - 全部 9 个打开的 Issue（#121、#122、#123、#124、#125、#126、#127、#128、#132）均已结合代码现状回复并关闭（`completed`）。
+  - 全部 4 个打开的 PR（#120、#129、#130、#131）均已说明与 `v2.1.0` 新 `main` 基线的差异与后续建议后关闭。
+- **保留记录**：本机 `codex/campus-life` 与 `codex/sleepdown-stability` 指针及 `CourseSchedule-shortcode-pr` 独立 worktree 保留未删；`docs/RELEASE_MODEL.md` 已更新为 `v2.1.0` 基线。
+
 ## 2026-12-25 轻量化在线节日装扮接入 + 玻璃日视图胶囊/校园浅色内页/提醒滚轮修复 + 打包 2.1.0（versionCode 44）
 
-- **分支**：`codex/campus-life`（未提交、未推送；完整保留上轮工作树改动）。
+- **分支**：`codex/campus-life`（已提交并合入 `main`，见上方 v2.1.0 发布记录）。
 - **独立主题仓库（已上线公开）**：
   - GitHub：`https://github.com/xiaomanjun233/SleepDown-Themes`（最新提交 `dc91ec7`）
   - Gitee：`https://gitee.com/xiaomanjun233/SleepDown-Themes`（最新提交 `dc91ec7`，已公开，客户端默认 Gitee 主源 → 失败自动回退 GitHub，设置页无镜像源选择、无预览按钮）
