@@ -68,9 +68,21 @@ jobs:
           cache-provider: basic
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Compile, run JVM suites and build debug APK
-        run: bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false -Dorg.gradle.jvmargs='-Xmx4096m -Dfile.encoding=UTF-8' --continue --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
+        shell: bash
+        run: |
+          check_android() {
+            bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false \
+              -Dorg.gradle.jvmargs='-Xmx4096m -Dfile.encoding=UTF-8' \
+              --console=plain --no-daemon --no-parallel --max-workers=2
+          }
+          log="$RUNNER_TEMP/ci-gradle.log"
+          if ! check_android 2>&1 | tee "$log"; then
+            grep -Eq "Could not (GET|HEAD) 'https://repo\.maven\.apache\.org/maven2/[^']+'\. Received status code 429 " "$log" || exit 1
+            echo "::warning::Maven Central rate limited a dependency download. Retrying once in 30 seconds."
+            sleep 30
+            check_android
+          fi
       - name: Summarize JVM suites
-        if: ${{ !cancelled() }}
         run: python3 .github/scripts/test_summary.py >> "$GITHUB_STEP_SUMMARY"
 
   result:
