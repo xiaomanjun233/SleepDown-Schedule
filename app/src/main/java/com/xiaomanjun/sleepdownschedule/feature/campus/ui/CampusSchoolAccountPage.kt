@@ -71,6 +71,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.DisposableEffect
@@ -470,7 +471,8 @@ internal fun CampusSchoolAccountPage(
             is CampusAccountRoute.PackSetup -> {
                 val summary = currentRoute.summary
                 val installedPack = installedMap[currentRoute.packId]?.takeIf {
-                    summary == null || it.version == summary.version || repository.isDebugPack(it.id)
+                    summary == null || !CampusPackRepository.isNewerVersion(summary.version, it.version) ||
+                        repository.isDebugPack(it.id)
                 }
                 LaunchedEffect(currentRoute.packId, installedPack == null) {
                     if (installedPack == null && summary != null && downloadingPackId != summary.id && downloadError == null) {
@@ -1364,7 +1366,7 @@ private fun CampusPackSetupPage(
     onRetryDownload: () -> Unit,
     onSaved: (CampusPack, String) -> Unit,
     onBack: () -> Unit,
-) {
+) = key(packId, pack?.version, credentialVersion) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val title = pack?.name?.resolve()
@@ -1475,6 +1477,7 @@ private fun CampusPackSetupPage(
                         }
                     }
                 }
+                val reuseSecrets = CampusCredentialStore.canReuseSecrets(pack, storedKeys, draftValues)
                 val revealedSecrets = remember(pack.id) { mutableStateMapOf<String, Boolean>() }
                 var testingLogin by remember(pack.id) { mutableStateOf(false) }
                 var feedback by remember(pack.id) { mutableStateOf<String?>(null) }
@@ -1586,7 +1589,7 @@ private fun CampusPackSetupPage(
                             }
                             for (field in pack.fields) {
                                 val isSecret = field.kind == CampusFieldKind.SECRET
-                                val hasSaved = isSecret && storedKeys[field.key].orEmpty().isNotEmpty()
+                                val hasSaved = isSecret && reuseSecrets && storedKeys[field.key].orEmpty().isNotEmpty()
                                 val placeholder = when {
                                     hasSaved -> stringResource(R.string.campus_school_secret_saved_hint)
                                     field.defaultValue.isNotEmpty() -> field.defaultValue

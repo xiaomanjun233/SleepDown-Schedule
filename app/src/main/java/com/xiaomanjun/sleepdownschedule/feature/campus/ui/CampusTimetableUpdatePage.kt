@@ -561,6 +561,13 @@ internal fun CampusTimetableUpdatePage(
                 }
             }
 
+            if (currentResult.skippedCount > 0) {
+                CampusCouiNoticeGroup(
+                    text = stringResource(R.string.campus_update_skipped_notice, currentResult.skippedCount),
+                    backdrop = backdrop,
+                    isError = false,
+                )
+            }
             if (currentDiff.added.isNotEmpty()) {
                 DiffGroup(
                     title = stringResource(R.string.campus_update_added),

@@ -78,6 +78,7 @@
     <string name="campus_update_fetching">抓取中…</string>
     <string name="campus_update_term">学期：%1$s · 共 %2$d 周</string>
     <string name="campus_update_diff_summary">新增 %1$d · 移除 %2$d · 变更 %3$d · 远端共 %4$d 门</string>
+    <string name="campus_update_skipped_notice">已跳过 %1$d 条节次、星期或周次异常的记录</string>
     <string name="campus_update_added">新增课程</string>
     <string name="campus_update_removed">已移除课程</string>
     <string name="campus_update_changed">内容变更</string>

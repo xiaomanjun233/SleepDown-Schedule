@@ -52,9 +52,13 @@ class CampusPackParserTest {
         catalogue.packs.forEach { summary ->
             val packFile = File(fixtureRoot, summary.path)
             assertTrue("Missing pack fixture: ${summary.path}", packFile.isFile)
-            val pack = CampusPackParser.parsePack(packFile.readText(Charsets.UTF_8))
+            val pack = CampusPackParser.parsePack(packFile.readText(Charsets.UTF_8), downloaded = true)
             assertEquals(summary.id, pack.id)
             assertEquals(summary.version, pack.version)
+            assertEquals(summary.category, pack.category)
+            if (summary.capabilities.isNotEmpty()) {
+                assertEquals(summary.id, summary.capabilities.map { it.id }.toSet(), pack.capabilities.map { it.id }.toSet())
+            }
             val fields = pack.fields.associate { it.key to it.defaultValue }
             val entry = pack.browserEntry(fields)
             val declared = pack.portalField()?.defaultValue.orEmpty()
