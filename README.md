@@ -103,7 +103,7 @@
 ### 全渠道导入与双教务适配仓库
 
 * **统一导入入口**：首页 `+` 号进入统一导入页，可左右切换「常规导入」与「教务系统导入」。
-* **双源教务适配库**：复用 [拾光仓库](https://github.com/ShiGuangSchedule/shiguang_warehouse) 适配资源，并新增与 [NexioSchedule](https://github.com/HaoZai000/NexioSchedule) 共用的 **AI 教务脚本仓库**（带「AI 生成」标识），支持 GitHub / Gitee 仓库源快速切换与悬浮搜索。
+* **双源在线教务适配库**：在线拉取并缓存 [拾光仓库](https://github.com/ShiGuangSchedule/shiguang_warehouse) 与 [NexioSchedule](https://github.com/HaoZai000/NexioSchedule) 共用的 **AI 教务脚本仓库**（带「AI 生成」标识，不内置上游索引包体），支持 GitHub / Gitee 仓库源快速切换与悬浮搜索。
 * **教务自动刷新**：支持为指定课表绑定学校与已登录会话，手动或周期检查课表变更，通过差异确认弹窗逐项勾选应用。
 * **多格式口令与文件导入**：直接解析 SleepDown 云端短口令、WakeUp / 星链口令、本地 `.ics` 与课表 JSON；其余图片、表格、PDF 材料交由 AI 识别并统一进入预览确认后再写入。
 
@@ -115,16 +115,16 @@
 
 ### 提醒、桌面组件与数据安全
 
-* **智能课前提醒与勿扰**：按课程实际时刻与日期作息精准触发，支持实时活动倒计时与上课自动静音/震动（含媒体音量联动并在下课自动恢复）；GitHub 渠道按设备提供 OPPO/一加/realme 流体云、荣耀 YOYO 建议与小米超级岛实验入口。
+* **智能课前提醒与勿扰**：按课程实际时刻与日期作息精准触发，支持实时活动倒计时与上课自动静音/震动（含媒体音量联动并在下课自动恢复）；支持按设备能力自动启用 OPPO/一加/realme 流体云、荣耀 YOYO 建议与小米超级岛实验入口。
 * **高度可定制桌面组件**：提供多尺寸今日课程与今日助手组件，独立调节背景、取景、缩放、模糊与亮度。
 * **本地优先与多方式备份**：全部核心数据保存于本地 Room 数据库；支持 `.sleepdown` 备份文件（BackupFormatV1）与 WebDAV 同步，API Key 与教务凭据不写入普通备份。
 
 ## 版本与下载
 
 * **包名（applicationId）**：`com.xiaomanjun.sleepdownschedule`（最低支持 Android 8.0 / API 26，目标 SDK 36）
-* **当前主线版本**：**`2.0.5.2`**（`versionCode 43`），唯一持续开发分支为 `main`
+* **当前主线版本**：**`2.1.1`**（`versionCode 45`），唯一持续开发分支为 `main`
 * **官方下载渠道**：[GitHub Releases](https://github.com/xiaomanjun233/SleepDown-Schedule/releases) · [Gitee 发行版](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases) · [官方网站](https://sleepdownschedule.cn)
-* **发行渠道说明**：`github` 渠道包含按设备出现的厂商实验通知入口与金标联盟 `SharedViewKit` 动画；`store` 渠道关闭相应实验入口。详细版本规则见 [版本基线](docs/RELEASE_MODEL.md)。
+- **统一发行基线**：应用不再区分 `github` / `store` 渠道，所有能力（含厂商通知联动、金标 `SharedViewKit` 转场与自更新）默认全开，并在运行时按设备能力自动启用或优雅降级。详细说明见 [兼容要求](docs/guide/compatibility.md) 与 [更新记录](CHANGELOG.md)。
 
 <details>
 <summary><b>从旧包名 v1.1.5（com.example.courseschedule）迁移</b></summary>
@@ -154,14 +154,14 @@ git clone https://gitee.com/xiaomanjun233/SleepDown-Schedule.git
 
 ```powershell
 # Debug 打包（无需 Release 签名）
-.\gradlew.bat assembleGithubDebug --console=plain --no-parallel --max-workers=2
+.\gradlew.bat assembleDebug --console=plain --no-parallel --max-workers=2
 
 # 架构边界与中英文资源检查
 python scripts/check_architecture.py
 python scripts/check_localization.py
 ```
 
-> Release 签名配置位于仓库外，不会随源码分发。第三方模块差异与来源见 [patches/README.md](patches/README.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+> Release 签名配置位于仓库外，不会随源码分发。详细构建步骤见 [快速开始](docs/guide/getting-started.md)，第三方模块来源与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 项目结构
 
@@ -185,14 +185,14 @@ python scripts/check_localization.py
 | 导入、教务刷新和助手 | [导入课表](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/) · [教务刷新](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/schedule/autorefresh/) · [今日助手](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/) · [助手操作顺序](app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/agent/AgentPlanSequence.kt) |
 | AI 配置、识别与补充消息 | [共用模型与传输](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/ai/) · [导入与排队修改](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/importing/AiImportWorkflow.kt) · [修改未确认的草稿](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/draftrevision/) · [助手操作校验](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/AgentActionValidation.kt) |
 | 设置、提醒和桌面组件 | [设置](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/settings/) · [提醒](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/reminder/) · [小组件](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/widget/) · [厂商实验功能](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/experimental/) |
-| 公共控件和图标 | [弹窗、选择器等控件](app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/designsystem/) · [应用资源](app/src/main/res/) · [图标原稿](app/src/main/icon-artwork/) |
+| 公共控件和图标 | [弹窗、选择器等控件](app/src/main/java/com/xiaomanjun/sleepdownschedule/ui/designsystem/) · [应用资源](app/src/main/res/) |
 | 排课规则、保存和备份 | [日期与节次](app/src/main/java/com/xiaomanjun/sleepdownschedule/domain/schedule/) · [读写课表](app/src/main/java/com/xiaomanjun/sleepdownschedule/data/repository/) · [数据库与迁移](app/src/main/java/com/xiaomanjun/sleepdownschedule/data/local/) · [备份恢复](app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/backup/) |
 
 ### 怎样看文件路径
 
 [应用源码](app/src/main/java/com/xiaomanjun/sleepdownschedule/)、[本地测试](app/src/test/java/com/xiaomanjun/sleepdownschedule/) 和 [设备测试](app/src/androidTest/java/com/xiaomanjun/sleepdownschedule/) 分别在 `app/src/main`、`app/src/test`、`app/src/androidTest` 下。路径中重复的 `java/com/xiaomanjun/sleepdownschedule` 对应应用的包名，从它后面开始看就能找到功能。例如 `feature/schedule/autorefresh` 是教务刷新，同一路径出现在 `androidTest` 中就是它的设备测试。
 
-[数据库结构记录](app/schemas/) 中的 [51.json](app/schemas/com.xiaomanjun.sleepdownschedule.AppDatabase/51.json) 描述第 51 版数据库结构。[自动检查和构建](.github/workflows/) 由 GitHub 执行。想了解更多功能和依赖关系，可查[功能地图](docs/FEATURE_MAP.md)和[项目结构说明](docs/architecture/PROJECT_STRUCTURE.md)。
+[数据库结构记录](app/schemas/) 中的 [53.json](app/schemas/com.xiaomanjun.sleepdownschedule.AppDatabase/53.json) 描述第 53 版数据库结构。[自动检查和构建](.github/workflows/) 由 GitHub 执行。想了解更多模块边界与文档索引，可查 [文档中心](docs/README.md) 和 [项目结构与模块边界](docs/architecture/project-structure.md)。
 
 ### 仓库目录
 
@@ -215,21 +215,19 @@ CourseSchedule/
 │   │   ├── transition/                # 统一转场、金标 SharedViewKit 与无缝动画回退
 │   │   └── *.kt                       # 稳定 Android 组件入口与兼容门面
 │   ├── schemas/                       # 各版本 Room 数据库结构
-│   ├── src/main/assets/               # 教务适配资源与内置更新日志
-│   ├── src/main/icon-artwork/         # 图标原稿，生成脚本在 scripts/
+│   ├── src/main/assets/               # 内置更新日志，教务适配器在线获取
 │   ├── src/main/baseline-prof.txt     # 应用热路径 Baseline Profile
 │   └── src/test/ / src/androidTest/   # 单元测试、Room 迁移与 UI 测试
 ├── sleepdown-backdrop/                # SleepDown 背景采样与液态玻璃引擎（:sleepdown-backdrop）
 ├── schedule-domain/                   # 纯 JVM 课表时间与日期规则模块（:schedule-domain）
 ├── agent-runtime/                     # 纯 JVM AI 工具循环与状态机模块（:agent-runtime）
-├── third_party/
-│   ├── coui-kit/                      # 接入的 COUI-Kit 凝光组件库（:sleepdown-coui）
-│   └── notices/                       # 第三方许可文本
-├── scripts/                           # 本地构建、设备、架构与本地化检查、图标工具
+├── coloros-wakeup-proxy/              # 可选 ColorOS 独立课程组件
+├── third_party/coui-kit/              # 接入的 COUI-Kit 凝光组件库（:sleepdown-coui）
+├── scripts/                           # 本地构建、ADB、架构与本地化检查脚本
 ├── benchmark/                         # Macrobenchmark 与 Baseline Profile 采集
-├── patches/                           # 上游差异记录与补丁档案
-├── release-notes/                     # 各正式版与 Beta 面向用户的更新日志
-├── docs/                              # 标准架构、设计系统、性能基线、发布模型与交接文档
+├── sleepdown-site/                    # 独立官方网站与隐私政策源码（不参与 Android 构建）
+├── docs/                              # 按 COUI-Kit 标准组织的开发文档（guide/architecture/visual/features）
+├── CHANGELOG.md                       # 主线版本更新记录
 └── THIRD_PARTY_NOTICES.md             # 第三方项目与许可证声明
 ```
 
@@ -249,23 +247,27 @@ CourseSchedule/
 * [ItosEO/COUI-Kit](https://github.com/ItosEO/COUI-Kit)：凝光视效、弹出菜单与公共设置组件基础，MPL-2.0（详见 [SLEEPDOWN_INTEGRATION.md](third_party/coui-kit/SLEEPDOWN_INTEGRATION.md)）。
 * [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)：`:sleepdown-backdrop` 采样引擎与液态玻璃控件的上游起源，Apache-2.0（详见 [sleepdown-backdrop/README.md](sleepdown-backdrop/README.md)）。
 * [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)：原设置与交互演进参考，仓库保留 3 枚转换后的矢量图标，Apache-2.0。
-* [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule)：渐进顶栏模糊着色器适配参考与共享 AI 教务脚本生态，AGPL-3.0。
 * [ShiGuangSchedule/shiguang_warehouse](https://github.com/ShiGuangSchedule/shiguang_warehouse)：教务系统适配资源，MIT。
 * [RikkaApps/Shizuku-API](https://github.com/RikkaApps/Shizuku-API)（MIT）与 [Square OkHttp / Okio](https://github.com/square/okhttp)（Apache-2.0）。
 
 完整引用范围与原始许可声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-## 开发协作
+## 文档与开发协作
 
 欢迎提交 Issue、文档改进与 Pull Request。参与前请阅读 [LICENSE.md](LICENSE.md) 并保留第三方来源与真实署名。
 
-| 需要做什么 | 从哪里开始 |
+| 文档 | 说明 |
 | --- | --- |
-| 外部贡献、Fork、构建与提 PR | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| 分支、提交、评审、合并与发布 | [DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) |
-| 架构与目录依赖约束 | [PROJECT_STRUCTURE.md](docs/architecture/PROJECT_STRUCTURE.md) |
-| AI 协作规则与当前进度 | 先读 [AGENTS.md](AGENTS.md)，再读 [AI_HANDOFF.md](docs/AI_HANDOFF.md) |
-| 全部模块规范与文档索引 | [docs/README.md](docs/README.md) |
+| [快速开始](docs/guide/getting-started.md) | 本地构建环境、Gradle 命令、签名与 ADB 安装 |
+| [兼容要求](docs/guide/compatibility.md) | Android 版本能力门槛、设备降级机制与旧包迁移 |
+| [架构目录](docs/architecture/README.md) | 模块边界、课程时间模型、Room 迁移、备份与隐私安全 |
+| [视觉与动效目录](docs/visual/README.md) | 公共设计系统、凝光 / COUI-Kit、液态玻璃与跨页转场 |
+| [业务专题目录](docs/features/README.md) | 校园生活、教务导入、AI 助理与提醒/小组件/厂商联动 |
+| [开发、CI 与发布规范](docs/guide/development-workflow.md) | 分支策略、CI 全量门禁、合并与双平台发布核对 |
+| [文档维护规范](docs/guide/documentation-spec.md) | COUI-Kit 风格文档组织、命名规则与防死链约定 |
+| [外部贡献指南](CONTRIBUTING.md) | Fork、本地验证与提 PR 流程 |
+| [AI 协作约定与交接](AGENTS.md) | 协作原则与 [当前交接](docs/AI_HANDOFF.md) |
+| [更新记录](CHANGELOG.md) | 主线正式版本摘要与历代变更 |
 
 ## Star History
 

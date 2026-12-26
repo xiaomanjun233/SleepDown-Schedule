@@ -6,7 +6,7 @@ import java.security.MessageDigest
 /**
  * Provider-independent turn/step/tool lifecycle. Inspired by Codex run_turn and DSH agent-loop;
  * implemented for Android without their shell, plugin host or model-specific transports.
- * See docs/ai/AGENT_HARNESS.md for pinned upstream sources and adaptation boundaries.
+ * See docs/features/ai-and-agent.md for runtime adaptation boundaries.
  */
 class AgentHarness(
     private val maxSteps: Int,
