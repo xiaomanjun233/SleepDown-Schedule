@@ -1,4 +1,5 @@
 <resources>
+    <string name="update_invalid_identity">The update package name or signature could not be verified. Installation cancelled.</string>
     <string name="update_auto_check_title">Check for updates automatically</string>
     <string name="update_auto_check_summary">Check for new versions on the first launch each day</string>
     <string name="update_beta_title">Receive beta updates</string>
@@ -45,7 +46,7 @@
     <string name="update_notif_channel_name">App updates</string>
     <string name="update_notif_channel_desc">Shows download progress for app updates</string>
     <string name="about_ack_liquid_glass_summary">Kyant0 · Liquid Glass</string>
-    <string name="about_ack_miuix_summary">compose-miuix-ui · UI components</string>
+    <string name="about_ack_miuix_summary">compose-miuix-ui · Vector icons</string>
     <string name="about_ack_shiguang_summary">XingHeYuZhuan · Academic adapters</string>
     <string name="about_ack_ai_edu_title">AI Academic Adapter Repository</string>
     <string name="about_ack_ai_edu_summary">edu-ai-dock · Shared with Nexio Schedule</string>

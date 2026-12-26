@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.shiguang
 
 import android.content.Context
+import android.util.Log
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSource
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchool
@@ -199,14 +200,20 @@ internal object AiDockWarehouseUpdater {
         val adapterName = obj["adapter_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             .ifBlank { adapterId }
         val category = parseCategory(obj["category"])
-        // Legacy indexes may omit the digest. Never turn a malformed digest into an unchecked download.
+        // Legacy indexes may omit the digest field entirely. Present null, empty, malformed or conflicting digests reject the entry.
         var scriptSha256 = ""
         for (field in listOf("sha256", "script_sha256")) {
             val value = obj[field] ?: continue
-            val digest = (value as? JsonPrimitive ?: return null).contentOrNull?.trim()?.lowercase(Locale.ROOT)
-            if (digest.isNullOrEmpty()) continue
-            if (!value.isString || !sha256Pattern.matches(digest)) return null
-            if (scriptSha256.isNotEmpty() && scriptSha256 != digest) return null
+            val primitive = value as? JsonPrimitive
+            val digest = primitive?.takeIf { it.isString }?.contentOrNull?.trim()?.lowercase(Locale.ROOT)
+            if (digest == null || !sha256Pattern.matches(digest)) {
+                Log.w("AiDockWarehouse", "Rejected adapter $adapterId: invalid $field digest")
+                return null
+            }
+            if (scriptSha256.isNotEmpty() && scriptSha256 != digest) {
+                Log.w("AiDockWarehouse", "Rejected adapter $adapterId: conflicting sha256/script_sha256 digests")
+                return null
+            }
             scriptSha256 = digest
         }
         return EduAdapter(

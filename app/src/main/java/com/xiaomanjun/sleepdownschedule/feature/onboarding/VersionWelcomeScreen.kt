@@ -155,7 +155,13 @@ internal fun VersionWelcomeScreen(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateAsState()
-    var step by rememberSaveable { mutableStateOf(OnboardingStep.Welcome) }
+    val reviewOnly = rememberSaveable {
+        OnboardingConsentStore.hasPreviouslyCompleted(context) && !OnboardingConsentStore.hasPrivacyConsent(context)
+    }
+    var reportInstallation by rememberSaveable { mutableStateOf(OnboardingConsentStore.reportsInstallation(context)) }
+    var step by rememberSaveable {
+        mutableStateOf(if (reviewOnly) OnboardingStep.Agreement else OnboardingStep.Welcome)
+    }
     var wantImport by rememberSaveable { mutableStateOf(true) }
     var openImportAfterOnboarding by rememberSaveable { mutableStateOf(false) }
     var importContentFooter by remember { mutableStateOf(OnboardingImportFooterState(context.getString(R.string.guide_choose_file))) }
@@ -265,7 +271,7 @@ internal fun VersionWelcomeScreen(
             when (step) {
                 OnboardingStep.Welcome -> onDecline()
                 OnboardingStep.Language -> step = OnboardingStep.Welcome
-                OnboardingStep.Agreement -> step = OnboardingStep.Language
+                OnboardingStep.Agreement -> if (reviewOnly) onDecline() else step = OnboardingStep.Language
                 OnboardingStep.Features -> {
                     if (featurePagerState.currentPage > 0) {
                         scope.launch { featurePagerState.animateScrollToPage(featurePagerState.currentPage - 1) }
@@ -280,7 +286,9 @@ internal fun VersionWelcomeScreen(
                 OnboardingStep.PermissionSetup -> step = OnboardingStep.AiSetup
                 OnboardingStep.ImportSetup -> step = OnboardingStep.PermissionSetup
                 OnboardingStep.ImportContent -> step = OnboardingStep.ImportSetup
-                OnboardingStep.Ready -> step = if (hasExistingCourses) {
+                OnboardingStep.Ready -> step = if (reviewOnly) {
+                    OnboardingStep.Agreement
+                } else if (hasExistingCourses) {
                     OnboardingStep.PermissionSetup
                 } else {
                     OnboardingStep.ImportSetup
@@ -299,9 +307,10 @@ internal fun VersionWelcomeScreen(
     val shellTransition = updateTransition(shell, label = "onboarding-shell")
     val latestPrepareHome by rememberUpdatedState(onPrepareHome)
     val latestPrepareHomeReveal by rememberUpdatedState(onPrepareHomeReveal)
-    LaunchedEffect(shell, shellTransition) {
+    val canPrepareHome = step !in listOf(OnboardingStep.Welcome, OnboardingStep.Language, OnboardingStep.Agreement)
+    LaunchedEffect(shell, shellTransition, canPrepareHome) {
         latestPrepareHomeReveal(shell == OnboardingShell.Ready)
-        if (shell != OnboardingShell.Opening) {
+        if (canPrepareHome) {
             // Inline onboarding mounts the timetable here. Let the new shell settle first.
             snapshotFlow { shellTransition.currentState == shell && !shellTransition.isRunning }.first { it }
             repeat(2) { withFrameNanos { } }
@@ -375,8 +384,8 @@ internal fun VersionWelcomeScreen(
             OnboardingStep.Agreement -> OnboardingButtonSpec(
                 label = strings.getString(R.string.guide_agree),
                 onClick = {
-                    OnboardingConsentStore.grantPrivacyConsent(context)
-                    step = OnboardingStep.Features
+                    OnboardingConsentStore.grantPrivacyConsent(context, reportInstallation)
+                    step = if (reviewOnly) OnboardingStep.Ready else OnboardingStep.Features
                 },
             )
             OnboardingStep.Features -> {
@@ -452,7 +461,10 @@ internal fun VersionWelcomeScreen(
             OnboardingStep.Language -> null
             OnboardingStep.Agreement -> OnboardingButtonSpec(
                 label = strings.getString(R.string.guide_decline),
-                onClick = onDecline,
+                onClick = {
+                    OnboardingConsentStore.revokePrivacyConsent(context)
+                    onDecline()
+                },
             )
             else -> OnboardingButtonSpec(
                 label = strings.getString(R.string.guide_skip),
@@ -479,6 +491,8 @@ internal fun VersionWelcomeScreen(
                 )
                 OnboardingStep.Agreement -> OnboardingAgreementPage(
                     title = strings.getString(R.string.guide_agreement),
+                    reportInstallation = reportInstallation,
+                    onReportingChanged = { reportInstallation = it },
                     reducedMotion = reducedMotion,
                     onHeaderCollapseChanged = onHeaderCollapseChanged,
                 )

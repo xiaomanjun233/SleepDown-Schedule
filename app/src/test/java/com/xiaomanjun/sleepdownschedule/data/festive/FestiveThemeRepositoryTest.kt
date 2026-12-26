@@ -111,13 +111,36 @@ class FestiveThemeRepositoryTest {
     }
 
     @Test
+    fun withdrawalDuringIndexFetchStopsMirrorRetriesAndAssetDownloads() = runBlocking {
+        for (failFirstMirror in listOf(false, true)) {
+            var consented = true
+            val calls = mutableListOf<String>()
+            val repo = FestiveThemeRepository(
+                preferencesProvider = { prefs },
+                lunarResolver = LunarCalendarResolver { null },
+                remotesOverride = listOf("https://gitee.test", "https://github.test"),
+                consentProvider = { { consented } },
+                downloader = { url, _ ->
+                    calls += url
+                    consented = false
+                    if (failFirstMirror) throw IOException("Offline")
+                    indexJsonBytes
+                }
+            )
+            assertNull(repo.acceptAndSync(context, today = LocalDate.of(2026, 12, 25)))
+            assertEquals(listOf("https://gitee.test/index.json"), calls)
+            assertNull(repo.activeTheme.value)
+        }
+    }
+
+    @Test
     fun fallsBackFromGiteeToGithubAndRestoresOfflineCache() = runBlocking {
         val requestedUrls = mutableListOf<String>()
         val repo = FestiveThemeRepository(
             preferencesProvider = { prefs },
             lunarResolver = LunarCalendarResolver { null },
             remotesOverride = listOf("https://gitee.test", "https://github.test"),
-            consentProvider = { true },
+            consentProvider = { { true } },
             downloader = { url, _ ->
                 requestedUrls += url
                 when {
@@ -145,15 +168,69 @@ class FestiveThemeRepositoryTest {
             preferencesProvider = { prefs },
             lunarResolver = LunarCalendarResolver { null },
             remotesOverride = listOf("https://gitee.test", "https://github.test"),
-            consentProvider = { true },
+            consentProvider = { { true } },
             downloader = { _, _ -> throw IOException("Offline") },
         )
         offlineRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 25))
         assertEquals("christmas", offlineRepo.activeTheme.value?.pack?.id)
 
+        // Once the holiday window ends, the cached decoration automatically turns off even offline.
+        offlineRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 27))
+        assertNull(offlineRepo.activeTheme.value)
+        assertNull(offlineRepo.status.value.activeHolidayNameZh)
+        assertEquals("圣诞节", offlineRepo.status.value.nextHolidayNameZh)
+
+        // Re-activating on a valid holiday date and then syncing past the end date also clears it.
+        offlineRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 26))
+        assertEquals("christmas", offlineRepo.activeTheme.value?.pack?.id)
+        assertNull(offlineRepo.syncIfAllowed(context, today = LocalDate.of(2026, 12, 27)))
+        assertNull(offlineRepo.activeTheme.value)
+
         // Turning off immediately clears active theme.
+        offlineRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 25))
         assertNull(offlineRepo.setEnabled(context, enabled = false, today = LocalDate.of(2026, 12, 25)))
         assertNull(offlineRepo.activeTheme.value)
+    }
+
+    @Test
+    fun clearsExpiredThemeWhenConsentRevokedOrCacheMissing() = runBlocking {
+        val repo = FestiveThemeRepository(
+            preferencesProvider = { prefs },
+            lunarResolver = LunarCalendarResolver { null },
+            remotesOverride = listOf("https://github.test"),
+            consentProvider = { { true } },
+            downloader = { url, _ ->
+                when (url) {
+                    "https://github.test/index.json" -> indexJsonBytes
+                    "https://github.test/themes/christmas.json" -> themeJsonBytes
+                    "https://github.test/assets/christmas_corner.webp" -> fakeWebpBytes
+                    else -> throw IOException("Unexpected url: $url")
+                }
+            },
+        )
+        assertNotNull(repo.acceptAndSync(context, today = LocalDate.of(2026, 12, 25)))
+
+        var consented = true
+        val gatedRepo = FestiveThemeRepository(
+            preferencesProvider = { prefs },
+            lunarResolver = LunarCalendarResolver { null },
+            remotesOverride = listOf("https://github.test"),
+            consentProvider = { { consented } },
+            downloader = { _, _ -> throw IOException("Offline") },
+        )
+        gatedRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 25))
+        assertEquals("christmas", gatedRepo.activeTheme.value?.pack?.id)
+
+        consented = false
+        gatedRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 25))
+        assertNull(gatedRepo.activeTheme.value)
+
+        consented = true
+        gatedRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 25))
+        assertEquals("christmas", gatedRepo.activeTheme.value?.pack?.id)
+        FestiveThemeRepository.indexFile(context).delete()
+        gatedRepo.restoreCachedIfAllowed(context, today = LocalDate.of(2026, 12, 25))
+        assertNull(gatedRepo.activeTheme.value)
     }
 
     @Test

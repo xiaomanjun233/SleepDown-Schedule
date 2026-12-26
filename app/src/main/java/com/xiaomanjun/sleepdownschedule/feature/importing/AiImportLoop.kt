@@ -5,6 +5,9 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentHarness
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 import kotlinx.serialization.json.*
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialReply
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.acceptsImportImages
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.asPdfInput
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.canSendNativePdf
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.ReadImportMaterialTool
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.ViewImportDetailTool
@@ -91,7 +94,7 @@ internal fun requestScheduleImport(
     }.toMutableList()
     if (materials != null) {
         if (eduEvidence == null) tools += materialToolDefinition(ReadImportMaterialTool, responses)
-        if (materials.canView && config.supportsVision) tools += materialToolDefinition(ViewImportDetailTool, responses)
+        if (materials.canView && config.acceptsImportImages) tools += materialToolDefinition(ViewImportDetailTool, responses)
         tools += materials.taskWorkspace?.definitions(responses).orEmpty()
         history += buildJsonObject { put("role", "user"); put("content", materials.overview()) }
     }
@@ -101,14 +104,24 @@ internal fun requestScheduleImport(
     val preserved = history.toMutableSet()
     val fileContext = networkContext.supplementalFileContext
     var readMaterialEnabled = eduEvidence == null && materials != null
-    var viewMaterialEnabled = materials?.canView == true && config.supportsVision
+    var viewMaterialEnabled = materials?.canView == true && config.acceptsImportImages
     fun addUserContext(message: JsonObject) {
         history += message
         preserved += message
     }
     fun addFiles(files: List<AiImportFile>) {
-        val catalog = checkNotNull(materials).appendSupplementalFiles(checkNotNull(fileContext), files, config.supportsVision)
-        addUserContext(buildJsonObject { put("role", "user"); put("content", catalog) })
+        val directPdf = canSendNativePdf(config)
+        val catalog = checkNotNull(materials).appendSupplementalFiles(
+            checkNotNull(fileContext), files, config.acceptsImportImages, directPdf
+        )
+        val pdfs = files.filter { directPdf && it.isPdf }
+        addUserContext(buildJsonObject {
+            put("role", "user")
+            if (pdfs.isEmpty()) put("content", catalog) else put("content", buildJsonArray {
+                add(buildJsonObject { put("type", if (responses) "input_text" else "text"); put("text", catalog) })
+                pdfs.forEach { add(it.asPdfInput().filePart(responses)) }
+            })
+        })
         if (!readMaterialEnabled) {
             tools += materialToolDefinition(ReadImportMaterialTool, responses)
             readMaterialEnabled = true
@@ -130,7 +143,7 @@ internal fun requestScheduleImport(
                 false
             }
         }.orEmpty().forEach { input ->
-            require(input.allImages.isEmpty() || config.supportsVision) { "当前模型不支持新增图片，请切换视觉模型后继续" }
+            require(input.allImages.isEmpty() || config.acceptsImportImages) { "当前模型或输入模式不支持新增图片，请切换视觉模型后继续" }
             if (eduEvidence != null && input.text.isNotBlank()) {
                 eduEvidence.markUserTurn()
                 if (input.text.contains("作息") || input.text.contains("第1节") || input.text.contains("第 1 节") || input.text.contains("上课时间")) {
@@ -150,7 +163,7 @@ internal fun requestScheduleImport(
                 })
             })
         }
-        if (!viewMaterialEnabled && materials?.canView == true && config.supportsVision) {
+        if (!viewMaterialEnabled && materials?.canView == true && config.acceptsImportImages) {
             tools += materialToolDefinition(ViewImportDetailTool, responses)
             viewMaterialEnabled = true
         }
@@ -254,7 +267,7 @@ internal fun requestScheduleImport(
                 val reply = harness.tool(call.id, call.name, call.name + "\u0000" + call.arguments,
                     conflict = { AiMaterialReply("工具调用 ID 已用于其他参数，请使用新 ID。") },
                     expired = { AiMaterialReply("此调用已结算，结果已压缩。若需要完整资料，可用新 ID 重新读取；请勿重复写入。") }) {
-                    executeImportMaterialCall(call, materials, config.supportsVision, interaction)
+                    executeImportMaterialCall(call, materials, config.acceptsImportImages, interaction)
                 }
                 val settled = responses && com.xiaomanjun.sleepdownschedule.core.ai.responseToolReceipt(history, call.id)
                 history += if (settled) buildJsonObject { put("role", "user"); put("content", "工具调用已结算：${reply.text}") }

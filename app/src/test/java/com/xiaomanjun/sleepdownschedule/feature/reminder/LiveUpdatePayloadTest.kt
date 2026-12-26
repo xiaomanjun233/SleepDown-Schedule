@@ -58,6 +58,25 @@ class LiveUpdatePayloadTest {
     }
 
     @Test
+    fun zeroLeadTodoRemainsVisibleForOnTimeWindowWhenDuringClassIsDisabled() {
+        val todo = coursePayload().copy(
+            kind = LiveUpdateKind.TODO,
+            name = "提交论文",
+            location = "",
+            duringClassEnabled = false,
+            breakStatusEnabled = false,
+            leadMinutes = 0,
+            segments = listOf(LiveUpdateSegment(firstStart, firstEnd)),
+            expiresAtMillis = firstEnd
+        )
+        val onTimeEnd = firstStart + LiveUpdatePayload.ON_TIME_WINDOW_MILLIS
+        assertEquals(listOf(firstStart, onTimeEnd, firstEnd), todo.refreshBoundaries())
+        assertFalse(todo.shouldStop(firstStart))
+        assertFalse(todo.shouldStop(onTimeEnd - 1))
+        assertTrue(todo.shouldStop(onTimeEnd))
+    }
+
+    @Test
     fun preparationRefreshesWhenTheDisplayedMinuteChanges() {
         assertEquals(epoch(7, 51), coursePayload().nextRefreshAtMillis(epoch(7, 50)))
         val payload = coursePayload().copy(segments = listOf(

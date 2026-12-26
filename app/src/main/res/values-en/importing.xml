@@ -266,7 +266,7 @@
     <string name="import_confirm_send_action">Confirm &amp; parse</string>
     <string name="import_script_hint_own_api">With your own API, you’ll be asked whether to save locally or share the script after importing.</string>
     <string name="import_script_hint_auto_upload">Free AI automatically shares the script, school, cleaned page URL, adapter notes and ID, course count, random installation ID, app version and platform with SleepDown after you save. This helps improve school connectors. To skip sharing, use regular portal import or your own API.</string>
-    <string name="import_script_hint_free_blocked">Auto-uploading adapters is off, so free quota can’t be used.</string>
+    <string name="import_script_hint_free_blocked">“Auto-share connectors” is off, so free quota can’t be used.</string>
 
     <string name="import_capsule_state_desc">Input %1$s, output %2$s tokens; context budget %3$d tokens</string>
     <string name="import_capsule_unknown">unknown</string>
@@ -285,10 +285,12 @@
     <string name="import_json_parse_failed">Couldn’t parse SleepDown JSON</string>
     <string name="import_text_extract_failed">Couldn’t extract text from file</string>
     <string name="import_pdf_render_failed">Couldn’t read PDF pages</string>
-    <string name="import_deepseek_no_image">Current DeepSeek model accepts text only. Switch to V4.1 Flash in AI settings or upload text PDF/XLSX/CSV.</string>
-    <string name="import_model_no_image">Current model doesn’t support image input. Choose a vision model or upload text PDF/XLSX/CSV.</string>
+    <string name="import_deepseek_no_image">This DeepSeek model accepts text only. Choose a vision model or select an XLSX or CSV file.</string>
+    <string name="import_model_no_image">This model cannot receive images. Choose a vision model or select an XLSX or CSV file.</string>
     <string name="import_route_text_only">Text extracted locally; only text will be sent after confirmation.</string>
-    <string name="import_route_pdf_local">PDF is processed locally per page; AI only reads what’s needed after confirmation.</string>
+    <string name="import_pdf_unsupported">This model or input mode cannot accept PDFs or images. Select a model that accepts files or images.</string>
+    <string name="import_route_pdf_direct">Confirm to send each selected PDF in full to the model provider, including the file name, every page and embedded metadata. Remove unrelated information first.</string>
+    <string name="import_route_pdf_local">After confirmation the provider receives locally rendered PDF page images. The model can request other pages and details. The original PDF stays on your device.</string>
     <string name="import_route_image_local">Image compressed locally; sent to the vision model only after confirmation.</string>
     <string name="import_route_file_local">File staged locally; sent to AI only after confirmation.</string>
     <string name="import_step_file_ready">File read, awaiting confirmation</string>

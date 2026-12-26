@@ -47,7 +47,7 @@
 - 教务导入复用拾光官方 adapter → bridge → SleepDown UI，不重复维护学校协议。保留协议未知字段兼容、上游来源与许可证；当前使用的协议与索引读取代码和上游基线。
 - WakeUp、星链和 SleepDown 口令共用既有入口及预览确认流程。教务缓存按实际失效需要更新。
 - AI 导入保持 AI → ImportDraft → 本地校验 → Preview → 用户确认 → 数据库。后台 transport / Service 与解析规则分层；权限提醒不能阻止用户开始导入。
-- 文件处理见 [ai-and-agent.md](docs/features/ai-and-agent.md)。PDF 先提取文字，无文字才按模型能力转图片。Repair 复用 provider/endpoint，只修格式及 schema，不重传文件、不重新 OCR，最多 3 次并逐次校验。
+- 文件处理见 [ai-and-agent.md](docs/features/ai-and-agent.md)。支持 PDF 原件的接口直接接收文件，其他视觉模型接收页面图片，不在本机提取 PDF 文字。Repair 复用 provider/endpoint，只修格式及 schema，不重传文件、不重新 OCR，最多 3 次并逐次校验。
 - 后台问题区分 Android 生命周期与 OEM 冻结策略；先确认 Service、socket、UID 和网络状态再改 transport。长期任务使用符合语义的 FGS 与通知，避免假保活、无限 wakelock 和无意义轮询。
 - 课程勿扰优先沿用应用自有 AutomaticZenRule，无权限时引导系统授权。Launcher 切换以 Manifest 与 `AppIconManager` 的已有 alias 映射为准，最终仅启用一个目标，图标数量不在文档写死。
 - Widget 按 host 尺寸生成完整 RemoteViews，背景与文字使用同一坐标系。节次分段只调整现有边界，不隐式改变课程编号、总节数或用户时间。

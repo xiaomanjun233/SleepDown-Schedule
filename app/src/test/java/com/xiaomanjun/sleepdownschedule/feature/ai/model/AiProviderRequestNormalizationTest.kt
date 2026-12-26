@@ -57,6 +57,9 @@ class AiProviderRequestNormalizationTest {
         assertEquals(AiEndpointStyle.RESPONSES, normalized.endpointStyle)
         assertTrue(normalized.supportsFileUpload)
         assertTrue(normalized.supportsPdfDirect)
+
+        val disabled = normalized.copy(supportsPdfDirect = false).normalizedForRequest()
+        assertFalse(disabled.supportsPdfDirect)
     }
 
     @Test

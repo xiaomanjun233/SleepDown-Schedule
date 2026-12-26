@@ -266,7 +266,7 @@
     <string name="import_confirm_send_action">确认发送并解析</string>
     <string name="import_script_hint_own_api">使用自有接口导入时，保存课表后会询问是否保存本地或上传脚本。</string>
     <string name="import_script_hint_auto_upload">使用免费 AI 时，保存课表后会自动向 SleepDown 共享解析脚本、学校、处理后的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台，用于完善同校导课库。若不想共享，可改用常规教务导入或自有 API。</string>
-    <string name="import_script_hint_free_blocked">已关闭自动上传适配器，当前无法使用免费额度。</string>
+    <string name="import_script_hint_free_blocked">已关闭「自动共享学校导课适配」，当前无法使用免费额度。</string>
 
     <string name="import_capsule_state_desc">输入 %1$s，输出 %2$s tokens；上下文预算 %3$d tokens</string>
     <string name="import_capsule_unknown">未知</string>
@@ -285,10 +285,12 @@
     <string name="import_json_parse_failed">SleepDown JSON 解析失败</string>
     <string name="import_text_extract_failed">文件文字提取失败</string>
     <string name="import_pdf_render_failed">PDF 页面读取失败</string>
-    <string name="import_deepseek_no_image">当前 DeepSeek 模型只接收文字。请在 AI 设置中选择 V4.1 Flash，或改用带文字的 PDF/XLSX/CSV。</string>
-    <string name="import_model_no_image">当前模型不支持图片输入，请换视觉模型，或上传可提取文字的 PDF/XLSX/CSV。</string>
+    <string name="import_deepseek_no_image">当前 DeepSeek 模型只接收文字。请换用视觉模型或选择 XLSX、CSV 等文字材料。</string>
+    <string name="import_model_no_image">当前模型不支持图片输入，请换用视觉模型或选择 XLSX、CSV 等文字材料。</string>
     <string name="import_route_text_only">已在本机提取文字；确认后只发送文字，不上传原文件。</string>
-    <string name="import_route_pdf_local">PDF 会在本机按页处理，AI 可读取页面并裁切放大细节；确认后才会发送所需内容。</string>
+    <string name="import_pdf_unsupported">当前模型或输入模式无法接收 PDF 和图片，请换用支持文件或图片的模型。</string>
+    <string name="import_route_pdf_direct">确认后会把所选材料中的 PDF 整份发送给模型服务商，包括文件名、全部页面及文件内的元数据。请先移除无关信息。</string>
+    <string name="import_route_pdf_local">确认后，PDF 将在本机按页转成图片发送给模型服务商，模型可按需查看其他页和局部细节。不会发送 PDF 原件。</string>
     <string name="import_route_image_local">图片已在本机压缩暂存；确认后才会发送给视觉模型。</string>
     <string name="import_route_file_local">文件已在本机暂存；确认后才会发送给 AI。</string>
     <string name="import_step_file_ready">已读取文件，等待确认</string>

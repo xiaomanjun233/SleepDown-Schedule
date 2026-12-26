@@ -32,7 +32,7 @@ class PersonalizationLiveStateTest {
 
     @Test fun rapidSessionCommitsMergeOnlyTheChangedProperty() {
         val session = PersonalizationSession()
-        val initial = defaultConfig(7)
+        val initial = defaultConfig(7).copy(courseCardColoredTextEnabled = false)
         session.commit(initial, initial.copy(cardColorArgb = 0xFF123456), PersonalizeCardColorChange)
         val committed = session.commit(initial, initial.copy(courseCardColoredTextEnabled = true), PersonalizeCardColoredTextChange)
         assertEquals(0xFF123456, committed.cardColorArgb)
@@ -83,7 +83,7 @@ class PersonalizationLiveStateTest {
     }
 
     @Test fun rapidColorAndToggleChangesUseLatestDraftWithoutWaitingForPersistence() {
-        val initial = defaultConfig()
+        val initial = defaultConfig().copy(courseCardColoredTextEnabled = false)
         val latest = initial.copy(cardColorArgb = 0xFF446688)
         val merged = mergePersonalizationCandidate(
             latest, initial.copy(courseCardColoredTextEnabled = true), PersonalizeCardColoredTextChange
@@ -100,7 +100,7 @@ class PersonalizationLiveStateTest {
     }
 
     @Test fun personalizationAndConcurrentGeneralEditsPreserveTheToggle() {
-        val original = defaultConfig()
+        val original = defaultConfig().copy(courseCardColoredTextEnabled = false, darkMode = false)
         val enabled = original.copy(courseCardColoredTextEnabled = true)
         assertTrue(original.withPersonalizationFrom(enabled).courseCardColoredTextEnabled)
         val merged = enabled.withChangesFrom(original, original.copy(darkMode = true))

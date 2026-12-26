@@ -21,19 +21,20 @@ internal object VersionWelcomeEntry {
 
     fun shouldShow(context: Context, intent: Intent): Boolean {
         if (intent.getBooleanExtra(ReplayExtra, false)) return true
-        return intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
-            !BuildConfig.APPLICATION_ID.endsWith(".benchmark") &&
-            !hasSeen(context)
+        if (BuildConfig.APPLICATION_ID.endsWith(".benchmark")) return false
+        if (!OnboardingConsentStore.hasPrivacyConsent(context)) return true
+        return intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) && !hasSeen(context)
     }
 
-    fun modeForIntent(intent: Intent?): VersionWelcomeMode {
+    fun modeForIntent(context: Context, intent: Intent?): VersionWelcomeMode {
+        if (!OnboardingConsentStore.hasPrivacyConsent(context)) return VersionWelcomeMode.ColorOsOnboarding
         val raw = intent?.getStringExtra(ModeExtra)
         return VersionWelcomeMode.entries.firstOrNull { it.name == raw } ?: VersionWelcomeMode.ColorOsOnboarding
     }
 
     fun shouldPrepareFirstLaunch(context: Context, intent: Intent): Boolean =
         !intent.getBooleanExtra(ReplayExtra, false) &&
-            modeForIntent(intent) == VersionWelcomeMode.ColorOsOnboarding &&
+            modeForIntent(context, intent) == VersionWelcomeMode.ColorOsOnboarding &&
             shouldShow(context, intent) &&
             !OnboardingConsentStore.hasPreviouslyCompleted(context)
 

@@ -64,6 +64,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.itos.coui.menu.CouiMenuPanelMetrics
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
@@ -644,6 +645,8 @@ internal fun EduBrowserDock(
             onDismissRequest = { moreMenuVisible = false },
             backdrop = backdrop,
             config = config,
+            // Icon rows get the wider COUI panel so the glyph and label have comfortable spacing.
+            panelMinWidth = CouiMenuPanelMetrics.MinWidthWithSubMenu,
             horizontalSafeInset = BrowserDockExpandedHorizontalInset
         )
     }

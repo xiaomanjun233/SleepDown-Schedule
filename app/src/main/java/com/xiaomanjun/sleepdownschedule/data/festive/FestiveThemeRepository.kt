@@ -46,9 +46,9 @@ class FestiveThemeRepository(
     private val preferencesProvider: (Context) -> FestiveThemePreferences = FestiveThemePreferences::get,
     private val lunarResolver: LunarCalendarResolver = AndroidLunarCalendarResolver,
     private val remotesOverride: List<String>? = null,
-    private val downloader: (url: String, maxBytes: Long) -> ByteArray = ::downloadWithAntiHotlink,
+    private val downloader: (url: String, maxBytes: Long) -> ByteArray = ::httpGet,
     private val nowMillisProvider: () -> Long = System::currentTimeMillis,
-    private val consentProvider: (Context) -> Boolean = { OnboardingConsentStore.hasPrivacyConsent(it) },
+    private val consentProvider: (Context) -> () -> Boolean = OnboardingConsentStore::currentConsent,
 ) {
     companion object {
         private const val Tag = "SleepDownFestive"
@@ -88,21 +88,6 @@ class FestiveThemeRepository(
                 "节日资源路径越界：$relativePath"
             }
             return target
-        }
-
-        internal fun downloadWithAntiHotlink(url: String, maxBytes: Long): ByteArray {
-            var currentUrl = url
-            repeat(2) { attempt ->
-                val bytes = httpGet(currentUrl, maxBytes)
-                if (bytes.isEmpty()) throw IOException("节日主题仓库响应为空")
-                if (attempt == 0 && isGiteeAntiHotlinkPage(bytes)) {
-                    currentUrl = extractGiteeSignedUrl(bytes)
-                        ?: throw IOException("无法解析 Gitee 防盗链签名链接")
-                    return@repeat
-                }
-                return bytes
-            }
-            throw IOException("Gitee 防盗链跳转次数过多")
         }
 
         internal fun isGiteeAntiHotlinkPage(bytes: ByteArray): Boolean {
@@ -171,16 +156,21 @@ class FestiveThemeRepository(
         return listOf(good) + baseList.filter { it != good }
     }
 
-    /** Synchronously restores cached theme state on startup (zero network). */
+    /** Synchronously restores cached theme state on startup or date rollover (zero network). */
     fun restoreCachedIfAllowed(context: Context, today: LocalDate = LocalDate.now()) {
         val app = context.applicationContext
         val prefs = preferencesProvider(app)
         val settings = prefs.current
-        if (!settings.isNetworkAllowed) {
+        val consent = consentProvider(app)
+        if (!settings.isNetworkAllowed || !consent()) {
             clearActiveState()
             return
         }
-        val cachedIndex = readCachedIndex(app) ?: return
+        val cachedIndex = readCachedIndex(app)
+        if (cachedIndex == null) {
+            clearActiveState()
+            return
+        }
         publishFromCache(app, cachedIndex, today, settings.particlesEnabled)
     }
 
@@ -224,12 +214,14 @@ class FestiveThemeRepository(
         today: LocalDate = LocalDate.now(),
         force: Boolean = false,
     ): ActiveFestiveTheme? = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        val consent = consentProvider(app)
+        val prefs = preferencesProvider(app)
+        fun allowed() = consent() && prefs.current.isNetworkAllowed
         mutex.withLock {
-            val app = context.applicationContext
-            val prefs = preferencesProvider(app)
             val settings = prefs.current
             // Festive opt-in alone is not enough: overall privacy consent must still be in effect.
-            if (!settings.isNetworkAllowed || !consentProvider(app)) {
+            if (!allowed()) {
                 clearActiveState()
                 return@withLock null
             }
@@ -250,15 +242,15 @@ class FestiveThemeRepository(
             _status.value = _status.value.copy(syncing = true)
             try {
                 val activeIndex = if (needsIndexRefresh) {
-                    runCatching { fetchAndCacheIndex(app, prefs, now) }
+                    runCatching { fetchAndCacheIndex(app, prefs, now, ::allowed) }
                         .onFailure { Log.w(Tag, "Festive index refresh failed; falling back to cache", it) }
                         .getOrNull() ?: cachedIndex
                 } else {
                     cachedIndex
                 }
 
-                if (activeIndex == null) {
-                    _status.value = FestiveThemeStatus(syncing = false)
+                if (!allowed() || activeIndex == null) {
+                    clearActiveState()
                     return@withLock null
                 }
 
@@ -279,20 +271,31 @@ class FestiveThemeRepository(
                     return@withLock null
                 }
 
-                val pack = ensureThemePack(app, targetSummary, force = force)
+                val pack = ensureThemePack(app, targetSummary, force, ::allowed)
+                if (!allowed()) {
+                    clearActiveState()
+                    return@withLock null
+                }
                 if (pack == null) {
-                    _status.value = FestiveThemeStatus(syncing = false)
+                    if (_activeTheme.value?.pack?.id != targetSummary.id) {
+                        _activeTheme.value = null
+                    }
+                    _status.value = FestiveThemeStatus(
+                        activeHolidayNameZh = _activeTheme.value?.pack?.nameZh,
+                        activeHolidayNameEn = _activeTheme.value?.pack?.nameEn,
+                        syncing = false,
+                    )
                     return@withLock _activeTheme.value
                 }
 
-                val assets = ensureThemeAssets(app, pack)
+                val assets = ensureThemeAssets(app, pack, ::allowed)
                 val active = ActiveFestiveTheme(
                     pack = pack,
                     assetFiles = assets,
                     particlesEnabled = preferencesProvider(app).current.particlesEnabled,
                 )
                 // Re-check gate in case user toggled off while network IO was in flight.
-                if (!preferencesProvider(app).current.isNetworkAllowed) {
+                if (!allowed()) {
                     clearActiveState()
                     return@withLock null
                 }
@@ -342,7 +345,14 @@ class FestiveThemeRepository(
             )
             return
         }
-        val cachedPack = readCachedTheme(app, target.id) ?: return
+        val cachedPack = readCachedTheme(app, target.id)
+        if (cachedPack == null) {
+            if (_activeTheme.value?.pack?.id != target.id) {
+                _activeTheme.value = null
+                _status.value = FestiveThemeStatus(syncing = _status.value.syncing)
+            }
+            return
+        }
         val localAssets = buildMap {
             for ((rel, _) in cachedPack.referencedAssets()) {
                 val f = assetFile(app, rel)
@@ -356,18 +366,37 @@ class FestiveThemeRepository(
                 activeHolidayNameEn = cachedPack.nameEn,
                 syncing = _status.value.syncing,
             )
+        } else if (_activeTheme.value?.pack?.id != target.id) {
+            _activeTheme.value = null
+            _status.value = FestiveThemeStatus(syncing = _status.value.syncing)
         }
+    }
+
+    /** Every mirror, signed URL and asset belongs to the consent session that started this sync. */
+    private fun downloadWithAntiHotlink(url: String, maxBytes: Long, allowed: () -> Boolean): ByteArray? {
+        var currentUrl = url
+        repeat(2) { attempt ->
+            if (!allowed()) return null
+            val bytes = downloader(currentUrl, maxBytes)
+            if (!allowed()) return null
+            if (bytes.isEmpty()) throw IOException("节日主题仓库响应为空")
+            if (attempt == 0 && isGiteeAntiHotlinkPage(bytes)) {
+                currentUrl = extractGiteeSignedUrl(bytes) ?: throw IOException("无法解析 Gitee 防盗链签名链接")
+            } else return bytes
+        }
+        throw IOException("Gitee 防盗链跳转次数过多")
     }
 
     private fun fetchAndCacheIndex(
         app: Context,
         prefs: FestiveThemePreferences,
         nowMillis: Long,
-    ): FestiveHolidayIndex {
+        allowed: () -> Boolean,
+    ): FestiveHolidayIndex? {
         var lastError: Throwable? = null
         for (base in orderedRemotes()) {
             val attempt = runCatching {
-                val bytes = downloader("$base/$IndexFileName", MaxIndexBytes)
+                val bytes = downloadWithAntiHotlink("$base/$IndexFileName", MaxIndexBytes, allowed) ?: return null
                 val parsed = FestiveThemeParser.parseIndex(bytes.toString(Charsets.UTF_8))
                 atomicWrite(indexFile(app), bytes)
                 prefs.recordIndexFetchAt(nowMillis)
@@ -384,6 +413,7 @@ class FestiveThemeRepository(
         app: Context,
         summary: FestiveHolidaySummary,
         force: Boolean,
+        allowed: () -> Boolean,
     ): FestiveThemePack? {
         val cached = readCachedTheme(app, summary.id)
         val cachedFile = themeFile(app, summary.id)
@@ -395,7 +425,7 @@ class FestiveThemeRepository(
         var lastError: Throwable? = null
         for (base in orderedRemotes()) {
             val attempt = runCatching {
-                val bytes = downloader("$base/${summary.path}", MaxThemeBytes)
+                val bytes = downloadWithAntiHotlink("$base/${summary.path}", MaxThemeBytes, allowed) ?: return null
                 summary.sha256?.let { expected ->
                     if (sha256Hex(bytes) != expected) throw IOException("节日主题校验和不一致：${summary.id}")
                 }
@@ -412,7 +442,7 @@ class FestiveThemeRepository(
         return cached
     }
 
-    private fun ensureThemeAssets(app: Context, pack: FestiveThemePack): Map<String, String> {
+    private fun ensureThemeAssets(app: Context, pack: FestiveThemePack, allowed: () -> Boolean): Map<String, String> {
         val result = LinkedHashMap<String, String>()
         for ((rel, expectedSha) in pack.referencedAssets()) {
             val target = assetFile(app, rel)
@@ -427,7 +457,7 @@ class FestiveThemeRepository(
             var downloaded = false
             for (base in orderedRemotes()) {
                 val attempt = runCatching {
-                    val bytes = downloader("$base/$rel", MaxAssetBytes)
+                    val bytes = downloadWithAntiHotlink("$base/$rel", MaxAssetBytes, allowed) ?: return emptyMap()
                     expectedSha?.let { sha ->
                         if (sha256Hex(bytes) != sha) throw IOException("节日资源校验和不一致：$rel")
                     }

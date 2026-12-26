@@ -71,11 +71,10 @@ internal fun AiProviderConfig.normalizedForRequest(): AiProviderConfig {
         },
         endpointStyle = if (useResponses) AiEndpointStyle.RESPONSES else AiEndpointStyle.CHAT_COMPLETIONS,
         structuredOutputMode = outputMode,
-        supportsPdfDirect = (useResponses || isOfficialOpenAIBaseUrl(normalizedBaseUrl)) && supportsPdfDirect,
-        // Compatible chat endpoints cannot consume a raw PDF, but the import
-        // pipeline still uses this capability flag to render the PDF into page
-        // images before creating the multi-modal request.
-        supportsFileUpload = supportsFileUpload,
+        // Image input alone does not imply support for inline PDF parts on compatible servers.
+        // Honor an explicit opt-out even on the official OpenAI endpoint.
+        supportsPdfDirect = supportsPdfDirect &&
+            (useResponses || isOfficialOpenAIBaseUrl(normalizedBaseUrl) || AiProviderPresets.isCustomId(providerId)),
         authType = when {
             providerId == AiProviderPresets.dailyFree.id -> managedAiAuthType(normalizedBaseUrl)
             isMimo -> AiAuthType.CustomHeader

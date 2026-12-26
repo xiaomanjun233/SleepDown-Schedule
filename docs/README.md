@@ -1,6 +1,6 @@
 # SleepDown-Schedule 开发文档
 
-本目录维护 SleepDown 课程表的**现行技术规范与模块文档**（参考 COUI-Kit 文档组织标准）。所有文档均以当前仓库代码、构建配置、Manifest 与自动化检查为事实来源，不堆叠带日期的单次排查报告。
+本目录维护 SleepDown 课程表的**现行技术规范与模块文档**，以仓库代码、构建配置、Manifest 与自动化检查为事实来源。
 
 - 首次参与开发请先阅读 [项目介绍](../README.md) 与 [快速开始](guide/getting-started.md)。
 - 参与代码贡献与 AI 协作请先阅读 [协作约定](../AGENTS.md)、[贡献指南](../CONTRIBUTING.md) 与 [当前交接](AI_HANDOFF.md)。

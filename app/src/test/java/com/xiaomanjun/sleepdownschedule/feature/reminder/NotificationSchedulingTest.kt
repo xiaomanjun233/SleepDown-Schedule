@@ -9,9 +9,14 @@ import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
+import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
+import org.json.JSONObject
 
 class NotificationSchedulingTest {
     @Test fun alignmentModeAndEffectiveSegmentsInvalidateOldAlarmsEvenWithTheSameAnchors() {
@@ -219,5 +224,102 @@ class NotificationSchedulingTest {
             trigger + 5 * 60_000L,
             ReminderPlan.tomorrowReminderExpiryEpochMillis(trigger)
         )
+    }
+
+    @Test
+    fun examAndTodoRemindersStayOnIslandEvenWhenCloudHandlesPreClassCourses() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val termStart = LocalDate.of(2026, 9, 7)
+        val monday = termStart
+        val config = defaultConfig().copy(
+            termStartDate = termStart.toString(),
+            totalWeeks = 16,
+            autoCurrentWeek = true,
+            notificationsEnabled = true,
+            notificationLeadMinutes = 10,
+            notificationMode = NotificationMode.LIVE_UPDATE
+        )
+        val periods = listOf(
+            PeriodEntity(1, "08:00", "08:45"),
+            PeriodEntity(2, "09:00", "10:30"),
+            PeriodEntity(3, "14:00", "14:30")
+        )
+        val course = CourseEntity(1, "高数", null, "A101", 1, listOf(1), listOf(1), WeekParity.ALL, null)
+        val exam = CourseEntity(
+            2, "线性代数期末", null, "B201", 1, listOf(2), listOf(1), WeekParity.ALL, null,
+            itemType = CourseItemType.EXAM
+        )
+        val onTimeTodo = CourseEntity(
+            3, "提交作业", null, null, 1, listOf(3), listOf(1), WeekParity.ALL, null,
+            itemType = CourseItemType.TODO,
+            reminderEnabled = true,
+            reminderLeadMinutes = 0
+        )
+        val state = AppState(courses = listOf(course, exam, onTimeTodo), config = config, periods = periods)
+        val prefs = LiveUpdatePreferencesSnapshot(
+            duringClassEnabled = false,
+            breakStatusEnabled = false,
+            tomorrowReminderEnabled = false,
+            tomorrowReminderTime = LocalTime.of(22, 0),
+            examReminderEnabled = true,
+            examLeadMinutes = 30
+        )
+        val now = monday.atTime(7, 0).atZone(zone).toInstant().toEpochMilli()
+        val alarms = mutableListOf<ReminderPlan.Alarm>()
+        ReminderPlan.forEachAlarm(state, prefs, monday, now, zone, cloudHandlesPreClass = true) { alarms += it }
+
+        // Pre-class course alarm is skipped when FluidCloud handles pre-class courses,
+        // while EXAM (30m lead) and TODO (0m lead) pre-start triggers stay scheduled.
+        assertFalse(alarms.any { it.payload.kind == LiveUpdateKind.COURSE && it.trigger == monday.atTime(7, 50).atZone(zone).toInstant().toEpochMilli() })
+        assertTrue(alarms.any { it.payload.kind == LiveUpdateKind.EXAM && it.trigger == monday.atTime(8, 30).atZone(zone).toInstant().toEpochMilli() })
+        assertTrue(alarms.any { it.payload.kind == LiveUpdateKind.TODO && it.trigger == monday.atTime(14, 0).atZone(zone).toInstant().toEpochMilli() })
+
+        // Zero-lead TODO is immediately selectable at its start time even when duringClassEnabled = false.
+        val payloads = ReminderPlan.coursePayloadsForDate(state, monday, prefs, zone)
+        val atTodoStart = monday.atTime(14, 0).atZone(zone).toInstant().toEpochMilli()
+        val selected = ReminderPlan.selectImmediateCoursePayload(payloads, atTodoStart, config.notificationLeadMinutes)
+        assertNotNull(selected)
+        assertEquals(LiveUpdateKind.TODO, selected?.kind)
+
+        // Blank-location TODO on Xiaomi Super Island falls back to its title and hides empty location label.
+        val beforeTodo = atTodoStart - 60_000L
+        val islandJson = JSONObject(
+            XiaomiSuperIsland.parameters(selected!!, selected.statusAt(beforeTodo), selected.name, beforeTodo)
+        ).getJSONObject("param_v2")
+        assertEquals("提交作业", islandJson.getJSONObject("param_island")
+            .getJSONObject("bigIslandArea").getJSONObject("textInfo").getString("title"))
+        assertEquals("", islandJson.getJSONObject("hintInfo").getString("subContent"))
+    }
+
+    @Test
+    fun postTermExamSchedulesLiveUpdateWhilePostTermCourseDoesNot() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val termStart = LocalDate.of(2026, 9, 7)
+        val week17Monday = termStart.plusWeeks(16)
+        val config = defaultConfig().copy(
+            termStartDate = termStart.toString(),
+            totalWeeks = 16,
+            autoCurrentWeek = true,
+            notificationsEnabled = true,
+            notificationMode = NotificationMode.LIVE_UPDATE
+        )
+        val periods = listOf(PeriodEntity(1, "09:00", "11:00"))
+        val postTermCourse = CourseEntity(1, "普通课", null, "A101", 1, listOf(1), listOf(17), WeekParity.ALL, null)
+        val postTermExam = CourseEntity(
+            2, "概率论期末", null, "考场302", 1, listOf(1), listOf(17), WeekParity.ALL, null,
+            itemType = CourseItemType.EXAM
+        )
+        val state = AppState(courses = listOf(postTermCourse, postTermExam), config = config, periods = periods)
+        val prefs = LiveUpdatePreferencesSnapshot(
+            duringClassEnabled = true,
+            breakStatusEnabled = false,
+            tomorrowReminderEnabled = false,
+            tomorrowReminderTime = LocalTime.of(22, 0),
+            examReminderEnabled = true,
+            examLeadMinutes = 30
+        )
+        val payloads = ReminderPlan.coursePayloadsForDate(state, week17Monday, prefs, zone)
+        assertEquals(listOf(LiveUpdateKind.EXAM), payloads.map { it.kind })
+        assertEquals("概率论期末", payloads.single().name)
     }
 }

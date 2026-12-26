@@ -71,7 +71,7 @@ object SleepDownRemoteConfig {
         consentNetworkJob?.cancel()
         consentNetworkJob = scope.launch(Dispatchers.IO) {
             refreshIfNeeded(context, force = false, allowed = allowed)
-            if (allowed()) InstallationAnalytics(context).sync(allowed)
+            if (allowed()) InstallationAnalytics(context).sync()
         }
     }
 
@@ -86,6 +86,14 @@ object SleepDownRemoteConfig {
         consentNetworkJob?.cancel()
         consentNetworkJob = null
         val requests = RemoteConfigClient.activeRequests()
+        if (requests.isNotEmpty()) appScope?.launch(Dispatchers.IO) {
+            requests.forEach { runCatching { it.disconnect() } }
+        }
+    }
+
+    /** Called when optional installation/active reporting is turned off; disconnects in-flight reports only. */
+    fun onReportingRevoked() {
+        val requests = RemoteConfigClient.activeReportingRequests()
         if (requests.isNotEmpty()) appScope?.launch(Dispatchers.IO) {
             requests.forEach { runCatching { it.disconnect() } }
         }

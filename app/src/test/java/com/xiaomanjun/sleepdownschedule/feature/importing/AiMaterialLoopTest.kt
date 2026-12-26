@@ -66,6 +66,24 @@ class AiMaterialLoopTest {
         }) })
     }.toString()
 
+    @Test fun textOnlyModeBlocksImageToolsEvenWhenTheModelSupportsVision() {
+        for (responses in listOf(false, true)) {
+            val source = AiMaterialWorkspace("sheet.xlsx", "周一数学", 1,
+                view = { _, _ -> throw AssertionError("Text-only import rendered an image") })
+            val key = if (responses) "input" else "messages"
+            var requests = 0
+            requestScheduleImport(config(responses).copy(inputMode = AiInputMode.TEXT_ONLY),
+                buildJsonObject { put(key, JsonArray(emptyList())) },
+                AiImportNetworkContext("FILE", materials = source)) { request, _ ->
+                assertFalse(request["tools"].toString().contains(ViewImportDetailTool))
+                assertFalse(request[key].toString().contains("data:image/"))
+                if (++requests == 1) response(responses, "zoom", ViewImportDetailTool, """{"page":1}""")
+                else response(responses, "submit", ScheduleImportToolName, """{"courses":[]}""")
+            }
+            assertEquals(2, requests)
+        }
+    }
+
     @Test fun bothProtocolsCanReadThenZoomAndSubmitWithPairedToolResults() {
         for (responses in listOf(false, true)) {
             var views = 0

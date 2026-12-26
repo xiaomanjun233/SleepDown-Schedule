@@ -140,6 +140,28 @@ fun computeScheduleWeekForDateOrNull(
         .takeIf { it in 1..totalWeeks.coerceAtLeast(1) }
 }
 
+/** Resolves a calendar week index after the teaching term for explicit exam/todo dates. */
+fun computePostTermWeekForDateOrNull(
+    autoCurrentWeek: Boolean,
+    termStartDate: String?,
+    totalWeeks: Int,
+    weekStartsOnSunday: Boolean,
+    date: LocalDate,
+): Int? {
+    if (!autoCurrentWeek || termStartDate.isNullOrBlank()) return null
+    val startDate = parseScheduleDate(termStartDate) ?: return null
+    val endDate = computeScheduleTermEndDate(
+        autoCurrentWeek = true,
+        termStartDate = termStartDate,
+        totalWeeks = totalWeeks,
+        weekStartsOnSunday = weekStartsOnSunday,
+    ) ?: return null
+    if (!date.isAfter(endDate)) return null
+    val firstWeekStart = scheduleCalendarWeekStart(weekStartsOnSunday, startDate)
+    return (ChronoUnit.DAYS.between(firstWeekStart, date) / 7L + 1L).toInt()
+        .takeIf { it > totalWeeks.coerceAtLeast(1) }
+}
+
 fun computeScheduleWeekStartDate(
     autoCurrentWeek: Boolean,
     termStartDate: String?,

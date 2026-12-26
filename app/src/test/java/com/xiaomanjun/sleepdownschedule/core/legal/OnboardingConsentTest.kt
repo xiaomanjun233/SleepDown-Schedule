@@ -46,6 +46,19 @@ class OnboardingConsentTest {
     }
 
     @Test
+    fun decliningAfterGoingBackInvalidatesWorkFromTheFirstAgreement() {
+        OnboardingConsentStore.grantPrivacyConsent(context, reportInstallation = true)
+        val previouslyAllowed = OnboardingConsentStore.currentReportingConsent(context)
+        assertTrue(previouslyAllowed())
+        OnboardingConsentStore.revokePrivacyConsent(context)
+        assertFalse(OnboardingConsentStore.hasPrivacyConsent(context))
+        assertFalse(OnboardingConsentStore.reportsInstallation(context))
+        assertFalse(OnboardingConsentStore.hasPreviouslyCompleted(context))
+        OnboardingConsentStore.grantPrivacyConsent(context, reportInstallation = true)
+        assertFalse(previouslyAllowed())
+    }
+
+    @Test
     fun withdrawingRevokesConsentAndStopsInstallationReport() {
         OnboardingConsentStore.grantPrivacyConsent(context)
         OnboardingConsentStore.markSeen(context)
@@ -59,13 +72,32 @@ class OnboardingConsentTest {
     }
 
     @Test
-    fun withdrawalDuringRegistrationDiscardsTheResponseAndStopsTheQueuedPing() {
+    fun reportsAreOptionalAndDoNotCreateAnIdentifierWhenOff() {
         OnboardingConsentStore.grantPrivacyConsent(context)
+        InstallationAnalytics(context).sync { _, _ -> error("No statistics expected") }
+        assertTrue(context.getSharedPreferences(InstallationAnalytics.PrefName, Context.MODE_PRIVATE).all.isEmpty())
+        OnboardingConsentStore.setInstallationReporting(context, true)
+        val calls = mutableListOf<String>()
+        InstallationAnalytics(context).sync { path, _ ->
+            calls += path
+            OnboardingConsentStore.setInstallationReporting(context, false)
+            OnboardingConsentStore.setInstallationReporting(context, true)
+            true
+        }
+        assertEquals(listOf("/api/v1/installations/register"), calls)
+        assertTrue(OnboardingConsentStore.hasPrivacyConsent(context))
+        OnboardingConsentStore.withdrawConsentAndRestartOnboarding(context)
+        assertFalse(OnboardingConsentStore.reportsInstallation(context))
+    }
+
+    @Test
+    fun withdrawalDuringRegistrationDiscardsTheResponseAndStopsTheQueuedPing() {
+        OnboardingConsentStore.grantPrivacyConsent(context, reportInstallation = true)
         val calls = mutableListOf<String>()
         InstallationAnalytics(context).sync { path, _ ->
             calls += path
             OnboardingConsentStore.withdrawConsentAndRestartOnboarding(context)
-            OnboardingConsentStore.grantPrivacyConsent(context)
+            OnboardingConsentStore.grantPrivacyConsent(context, reportInstallation = true)
             true
         }
         assertEquals(listOf("/api/v1/installations/register"), calls)
@@ -75,10 +107,18 @@ class OnboardingConsentTest {
     }
 
     @Test
-    fun onboardingCompletedBeforeConsentFlagStillCountsAsConsent() {
+    fun olderPolicyAndTutorialCompletionCannotGrantConsentForCurrentPolicy() {
         context.getSharedPreferences("version_welcome", Context.MODE_PRIVATE).edit(commit = true) {
             putBoolean("version_2_0_4_onboarding_seen", true)
+            putBoolean("privacy_consent_granted_v1", true)
+            putString("accepted_privacy_policy", "2.1")
         }
-        assertTrue(OnboardingConsentStore.hasPrivacyConsent(context))
+        OnboardingConsentStore.markSeen(context)
+        assertFalse(OnboardingConsentStore.hasPrivacyConsent(context))
+        assertFalse(OnboardingConsentStore.hasSeen(context))
+        assertTrue(OnboardingConsentStore.hasPreviouslyCompleted(context))
+        OnboardingConsentStore.grantPrivacyConsent(context)
+        assertTrue(OnboardingConsentStore.hasSeen(context))
+        assertFalse(OnboardingConsentStore.reportsInstallation(context))
     }
 }

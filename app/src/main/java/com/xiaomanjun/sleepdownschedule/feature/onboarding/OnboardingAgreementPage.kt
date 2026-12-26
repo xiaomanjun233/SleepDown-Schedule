@@ -60,6 +60,8 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar
 @Composable
 internal fun OnboardingAgreementPage(
     title: String,
+    reportInstallation: Boolean,
+    onReportingChanged: (Boolean) -> Unit,
     reducedMotion: Boolean,
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -174,6 +176,13 @@ internal fun OnboardingAgreementPage(
                 },
                 dark = false,
                 contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+            )
+            CouiDivider(color = pageColors.divider)
+            OnboardingCouiSwitchItem(
+                title = strings.getString(R.string.privacy_usage_stats),
+                summary = strings.getString(R.string.privacy_usage_stats_summary),
+                checked = reportInstallation,
+                onCheckedChange = onReportingChanged,
             )
         }
     }

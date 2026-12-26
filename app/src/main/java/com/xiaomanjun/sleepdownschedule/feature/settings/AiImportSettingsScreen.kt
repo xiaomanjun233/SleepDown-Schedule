@@ -492,8 +492,20 @@ private fun LazyListScope.aiConfigurableProviderItems(
                         onCheckedChange = {
                             draft.supportsFileUpload = it
                             draft.supportsVision = it
+                            if (!it) draft.supportsPdfDirect = false
                         }
                     )
+                    if (draft.supportsFileUpload &&
+                        !com.xiaomanjun.sleepdownschedule.feature.ai.model.isOfficialOpenAIBaseUrl(controller.normalizedBaseUrl)) {
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = strings.getString(R.string.settings_detail_pdf_direct),
+                            subtitle = strings.getString(R.string.settings_detail_pdf_direct_summary),
+                            checked = draft.supportsPdfDirect,
+                            backdrop = backdrop,
+                            onCheckedChange = { draft.supportsPdfDirect = it },
+                        )
+                    }
                 }
                 SettingsDivider()
                 val outputModes = listOf(

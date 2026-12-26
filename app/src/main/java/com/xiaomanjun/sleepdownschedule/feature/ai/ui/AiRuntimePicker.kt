@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.menu.CouiMenuPanelMetrics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -359,6 +360,7 @@ internal fun AiRuntimePicker(
             onDismissRequest = state::dismiss,
             backdrop = popupBackdrop,
             config = config,
+            panelMinWidth = CouiMenuPanelMetrics.MinWidthWithSubMenu,
             morphFromAnchor = true,
             collapseContent = {
                 // The source remains visible while the root popup obtains its first geometry.

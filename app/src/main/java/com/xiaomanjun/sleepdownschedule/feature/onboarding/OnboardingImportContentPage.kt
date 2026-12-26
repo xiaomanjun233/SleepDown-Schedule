@@ -105,8 +105,8 @@ internal fun OnboardingImportContentPage(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var parsedDraft by remember { mutableStateOf<ImportDraft?>(null) }
-    var createNewSchedule by rememberSaveable(state.schedules.size) {
-        mutableStateOf(state.schedules.isNotEmpty() && !hasExistingCourses)
+    var createNewSchedule by rememberSaveable(state.schedules.size, hasExistingCourses) {
+        mutableStateOf(state.schedules.isNotEmpty() && hasExistingCourses)
     }
     var submitting by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }

@@ -12,6 +12,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
@@ -62,6 +64,9 @@ fun GeneralSettingsScreen(
     val festiveSettings by remember(context) { FestiveThemePreferences.get(context).settings }
         .collectAsStateWithLifecycle()
     val festiveStatus by FestiveThemeRepository.shared.status.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        FestiveThemeRepository.shared.restoreCachedIfAllowed(context)
+    }
     var draft by remember(slice.scheduleId) { mutableStateOf(slice) }
     var hasLocalEdits by remember(slice.scheduleId) { mutableStateOf(false) }
     var dayViewMode by remember(context, slice.scheduleId) {

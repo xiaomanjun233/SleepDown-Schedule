@@ -37,11 +37,22 @@ internal fun projectedCoursesForDate(state: AppState, date: LocalDate): List<Cou
     val weekday = teachingDate.dayOfWeek.toChineseWeekday()
     // Do not fold dates before/after the term into week 1/the final week. Explicit makeup days
     // resolve their teaching week from sourceDate while keeping date's bell schedule and reminders.
-    val currentWeek = (if (teachingDate != date) adjustedTeachingWeekForDate(state.config, teachingDate)
-        else scheduleWeekForDateOrNull(state.config, teachingDate)) ?: return emptyList()
+    val currentWeek = if (teachingDate != date) adjustedTeachingWeekForDate(state.config, teachingDate)
+        else scheduleWeekForDateOrNull(state.config, teachingDate)
+    val postTermWeek = if (currentWeek == null && teachingDate == date) {
+        postTermWeekForDateOrNull(state.config, date)
+    } else {
+        null
+    }
+    val activeWeek = currentWeek ?: postTermWeek ?: return emptyList()
     val dayPeriods = resolveTimetable(state.config, state.periods, state.timetableCatalog, date)
         .periods.ifEmpty { state.periods }
-    return state.courses.filter { it.weekday == weekday && it.weeks.contains(currentWeek) && parityMatches(it.weekParity, currentWeek) }
+    return state.courses.filter { course ->
+        (currentWeek != null || course.itemType != CourseItemType.COURSE) &&
+            course.weekday == weekday &&
+            course.weeks.contains(activeWeek) &&
+            parityMatches(course.weekParity, activeWeek)
+    }
         .map { projectCourseArrangement(it, state.config, dayPeriods, state.timetableCatalog, date) }
         .sortedBy { courseStartTime(it, dayPeriods) ?: LocalTime.MAX }
 }
@@ -158,6 +169,15 @@ fun scheduleWeekForDateOrNull(config: ScheduleConfigEntity, date: LocalDate): In
         autoCurrentWeek = config.autoCurrentWeek,
         termStartDate = config.termStartDate,
         currentWeek = config.currentWeek,
+        totalWeeks = config.totalWeeks,
+        weekStartsOnSunday = config.weekStartsOnSunday,
+        date = date,
+    )
+
+internal fun postTermWeekForDateOrNull(config: ScheduleConfigEntity, date: LocalDate): Int? =
+    computePostTermWeekForDateOrNull(
+        autoCurrentWeek = config.autoCurrentWeek,
+        termStartDate = config.termStartDate,
         totalWeeks = config.totalWeeks,
         weekStartsOnSunday = config.weekStartsOnSunday,
         date = date,

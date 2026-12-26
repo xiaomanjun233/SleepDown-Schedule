@@ -3,6 +3,11 @@ package com.xiaomanjun.sleepdownschedule.feature.ai.files
 import android.content.Context
 import android.net.Uri
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiReasoningEffort
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.StructuredOutputMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -21,32 +26,46 @@ internal suspend fun loadAiImportFiles(context: Context, uris: List<Uri>): List<
     }
 }
 
-internal data class AiImportBatchPreview(val text: String, val images: List<RenderedPageImage>) {
-    fun input() = if (images.isEmpty()) AiScheduleInput.ExtractedText(text, "多文件课表")
-        else AiScheduleInput.Images(images, "多文件课表", text)
+internal data class AiImportBatchPreview(
+    val text: String,
+    val images: List<RenderedPageImage>,
+    val pdfs: List<AiScheduleInput.RawFile>,
+    val requiresVision: Boolean = images.isNotEmpty() || pdfs.isNotEmpty(),
+    val confirmationMessage: String = "",
+    val routeMessage: String = ""
+) {
+    fun input() = if (images.isEmpty() && pdfs.isEmpty()) AiScheduleInput.ExtractedText(text, "多文件课表")
+    else AiScheduleInput.Attachments(images, "多文件课表", text, pdfs)
 }
 
-internal suspend fun prepareAiImportBatch(context: Context, files: List<AiImportFile>): AiImportBatchPreview =
-    withContext(Dispatchers.IO) {
-        require(files.size in 1..MaxAiImportFiles) { "每次请选择 1–$MaxAiImportFiles 个文件" }
-        require(files.sumOf { it.bytes.size.toLong() } <= MaxAiImportBatchBytes) { "这组文件总大小不能超过 40MB" }
-        val images = mutableListOf<RenderedPageImage>()
-        val text = buildString {
-            appendLine("材料共 ${files.size} 个，按选择顺序编号。READ_IMPORT_MATERIAL 的 file=1..${files.size} 读取对应原文件，page 为该文件页码；file=0 读取目录。VIEW_IMPORT_DETAIL 用同一 file 编号按原页裁切。下面只提供初始概览，必须通过材料工具补查未展示的页面与文字。")
-            files.forEachIndexed { index, file ->
-                require(file.bytes.size <= MaxAiImportFileBytes) { "${file.displayName} 超过 20MB" }
-                val localText = extractAiImportTextPreview(file, context)?.text
-                val previews = renderAiImportPreviewImages(context, file, maxPages = 1)
-                require(localText != null || previews.isNotEmpty()) { "无法在本机读取 ${file.displayName}，请另存为可提取文字的文档或图片" }
-                appendLine("\n[文件 ${index + 1}] ${file.displayName}")
-                if (previews.isNotEmpty()) appendLine("下附第 ${images.size + 1} 张图片是本文件第 1 页概览，其余页使用材料工具核对。")
-                images += previews.map { it.copy(pageIndex = images.size) }
-                localText?.let {
-                    val budget = 48_000 / files.size
-                    appendLine(it.take(budget))
-                    if (it.length > budget) appendLine("（文字未展示完，请按 file=${index + 1} 和 offset 继续读取。）")
-                }
-            }
-        }
-        AiImportBatchPreview(text, images)
-    }
+internal suspend fun prepareAiImportBatch(
+    context: Context,
+    files: List<AiImportFile>,
+    directPdf: Boolean = false,
+    config: AiProviderConfig? = null
+): AiImportBatchPreview = withContext(Dispatchers.IO) {
+    val effectiveConfig = config ?: AiProviderConfig(
+        providerId = "batch-preview",
+        displayName = "batch-preview",
+        apiKey = "",
+        baseUrl = "",
+        model = "",
+        endpointStyle = AiEndpointStyle.RESPONSES,
+        structuredOutputMode = StructuredOutputMode.JSON_SCHEMA,
+        supportsVision = true,
+        supportsFileUpload = directPdf,
+        supportsPdfDirect = directPdf,
+        supportsResponses = true,
+        inputMode = AiInputMode.AUTO,
+        reasoningEffort = AiReasoningEffort.MEDIUM
+    )
+    val planned = AiMaterialPlanner.plan(context, files, effectiveConfig)
+    AiImportBatchPreview(
+        text = planned.previewText,
+        images = planned.previewImages,
+        pdfs = planned.pdfs,
+        requiresVision = planned.requiresVision,
+        confirmationMessage = planned.confirmationMessage,
+        routeMessage = planned.routeMessage
+    )
+}

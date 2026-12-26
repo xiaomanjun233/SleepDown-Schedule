@@ -199,7 +199,7 @@ fun NormalizedAiManualImportScreen(
         controller.prepareImportFiles(uris, state.config, inlineMode, onParsed)
     }
     val icsFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { controller.prepareImportFile(it, state.config, inlineMode, onParsed) }
+        uri?.let { controller.prepareImportFile(it, state.config, inlineMode, onParsed, localCalendarOnly = true) }
     }
     LaunchedEffect(initialFileUri, initialFileUris) {
         (listOfNotNull(initialFileUri) + initialFileUris).distinct().takeIf { it.isNotEmpty() }?.let { uris ->

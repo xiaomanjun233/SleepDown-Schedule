@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.util.Base64
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
@@ -30,6 +29,22 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.continueTruncatedIm
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.parseChatCompletionTextResult
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.postJson
 
+internal fun AiScheduleInput.RawFile.filePart(responses: Boolean) = buildJsonObject {
+    val data = "data:$mimeType;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    if (responses) {
+        put("type", "input_file")
+        put("filename", fileName)
+        put("file_data", data)
+    } else {
+        require(mimeType == "application/pdf")
+        put("type", "file")
+        put("file", buildJsonObject {
+            put("filename", fileName)
+            put("file_data", data)
+        })
+    }
+}
+
 internal interface AiScheduleImportProvider {
     fun parseSchedule(
         config: AiProviderConfig,
@@ -53,9 +68,10 @@ internal class OpenAiCompatibleChatProvider : AiScheduleImportProvider {
                 addTextPart(aiSchedulePrompt() + "\n\n请识别图片课表并输出 JSON。")
                 addImagePart("data:${input.mimeType};base64,${input.base64}")
             }
-            is AiScheduleInput.Images -> buildJsonArray {
+            is AiScheduleInput.Attachments -> buildJsonArray {
                 addTextPart(aiSchedulePrompt() + "\n\n按材料目录与图片顺序综合核对全部课表，不要重复生成重叠的课程。\n" + input.text)
                 input.images.forEach { image -> addImagePart(image.dataUrl) }
+                input.pdfs.forEach { add(it.filePart(responses = false)) }
             }
             is AiScheduleInput.CapturedPage -> buildJsonArray {
                 addTextPart(
@@ -74,10 +90,7 @@ internal class OpenAiCompatibleChatProvider : AiScheduleImportProvider {
                 require(input.mimeType == "application/pdf" && canSendNativePdf(config)) { "当前接口未启用原始 PDF 输入" }
                 buildJsonArray {
                     addTextPart(aiSchedulePrompt())
-                    add(buildJsonObject { put("type", "file"); put("file", buildJsonObject {
-                        put("filename", input.fileName)
-                        put("file_data", "data:application/pdf;base64," + Base64.encodeToString(input.bytes, Base64.NO_WRAP))
-                    }) })
+                    add(input.filePart(responses = false))
                 }
             }
         }
@@ -212,27 +225,22 @@ internal class OpenAiResponsesProvider : AiScheduleImportProvider {
                 put("text", JsonPrimitive(aiSchedulePrompt()))
             })
             when (input) {
-                is AiScheduleInput.RawFile -> {
-                    add(buildJsonObject {
-                        put("type", JsonPrimitive("input_file"))
-                        put("filename", JsonPrimitive(input.fileName))
-                        put("file_data", JsonPrimitive("data:${input.mimeType};base64," + Base64.encodeToString(input.bytes, Base64.NO_WRAP)))
-                    })
-                }
+                is AiScheduleInput.RawFile -> add(input.filePart(responses = true))
                 is AiScheduleInput.ExtractedText -> add(buildJsonObject {
                     put("type", JsonPrimitive("input_text"))
                     put("text", JsonPrimitive(input.text))
                 })
-                is AiScheduleInput.Images -> {
+                is AiScheduleInput.Attachments -> {
                     if (input.text.isNotBlank()) add(buildJsonObject {
                         put("type", "input_text"); put("text", input.text)
                     })
                     input.images.forEach { image ->
-                    add(buildJsonObject {
-                        put("type", JsonPrimitive("input_image"))
-                        put("image_url", JsonPrimitive(image.dataUrl))
-                    })
+                        add(buildJsonObject {
+                            put("type", JsonPrimitive("input_image"))
+                            put("image_url", JsonPrimitive(image.dataUrl))
+                        })
                     }
+                    input.pdfs.forEach { add(it.filePart(responses = true)) }
                 }
                 is AiScheduleInput.CapturedPage -> {
                     add(buildJsonObject {
@@ -295,8 +303,4 @@ private fun JsonObjectBuilder.putResponsesOutputBudget(config: AiProviderConfig)
         AiProviderPresets.mimoTokenPlan.id,
         AiProviderPresets.dailyFree.id -> put("max_output_tokens", JsonPrimitive(131072))
     }
-}
-
-private fun AiImportFile.toDataUrl(): String {
-    return "data:$mimeType;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
 }

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.data.preferences.ReminderPreferenceKeys
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapper
 import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 import kotlinx.coroutines.Dispatchers
@@ -65,8 +66,17 @@ class ColorOSCourseExportProvider : ContentProvider() {
             val date = ColorOSCourseProviderContract.requestedDate(uri.pathSegments, zoneId)
                 .let { if (tomorrow) it.plusDays(1) else it }
             val snapshot = app().repository.activeSnapshot()
-            val result = ColorOSCourseMapper.export(date, snapshot, zoneId,
-                ColorOSCourseBridge.courseColorResolver(requireNotNull(context), snapshot), System.currentTimeMillis())
+            val hostContext = requireNotNull(context)
+            val parallelLiveUpdate = ColorOSCourseExperiment.allowsParallelLiveUpdate(hostContext)
+            val result = ColorOSCourseMapper.export(
+                date = date,
+                state = snapshot,
+                zoneId = zoneId,
+                colorForCourse = ColorOSCourseBridge.courseColorResolver(hostContext, snapshot),
+                nowMillis = System.currentTimeMillis(),
+                includeExams = !parallelLiveUpdate && ReminderPreferenceKeys.isExamReminderEnabled(hostContext),
+                includeTodos = !parallelLiveUpdate
+            )
             val exportedJson = requireNotNull(context).let {
                 ColorOSCourseExperiment.appendTestPreview(it, result.json, date, zoneId)
             }

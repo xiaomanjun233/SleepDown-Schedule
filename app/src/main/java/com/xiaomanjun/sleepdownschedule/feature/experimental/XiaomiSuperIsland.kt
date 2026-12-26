@@ -367,7 +367,7 @@ internal object XiaomiSuperIsland {
                 else -> resources?.getString(R.string.notification_island_hint_now) ?: "现在"
             })
             .put("title", if (timerAt != null) "" else islandStatus)
-            .put("subContent", if (tomorrow && location.isBlank()) "" else {
+            .put("subContent", if (location.isBlank()) "" else {
                 resources?.getString(R.string.notification_island_location_label) ?: "地点"
             })
             .put("subTitle", location)

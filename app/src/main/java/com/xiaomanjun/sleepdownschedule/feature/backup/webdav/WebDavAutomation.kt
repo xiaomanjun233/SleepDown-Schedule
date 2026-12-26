@@ -48,6 +48,13 @@ internal fun newestRestoreCandidate(entries: List<WebDavEntry>, state: WebDavAut
 
 /** Local opt-ins are intentionally outside the ordinary backup preference whitelist. */
 internal object WebDavAutomation {
+    @Volatile private var connectionSession = Any()
+
+    fun currentConnection(): () -> Boolean {
+        val session = connectionSession
+        return { session === connectionSession }
+    }
+
     val frequencies = listOf(6 to "每 6 小时", 12 to "每 12 小时", 24 to "每天", 168 to "每周")
     private val mutable = MutableStateFlow(WebDavAutomationState())
     val state = mutable.asStateFlow()
@@ -66,7 +73,12 @@ internal object WebDavAutomation {
             p.getLong("checkAt", 0), p.getString("uploadedEtag", null)).also { mutable.value = it }
     }
 
-    @Synchronized fun update(context: Context, transform: (WebDavAutomationState) -> WebDavAutomationState) {
+    @Synchronized fun update(
+        context: Context,
+        isCurrent: () -> Boolean = { true },
+        transform: (WebDavAutomationState) -> WebDavAutomationState
+    ) {
+        if (!isCurrent()) return
         val next = transform(load(context))
         prefs(context).edit {
             putBoolean("backup", next.backup); putBoolean("restore", next.restoreCheck); putInt("hours", next.intervalHours)
@@ -84,7 +96,8 @@ internal object WebDavAutomation {
         it.copy(acknowledged = entry.changeKey(), lastReviewedAt = maxOf(it.lastReviewedAt, entry.modifiedMillis() ?: 0))
     }
 
-    fun connectionSaved(context: Context, connection: WebDavConnection) {
+    @Synchronized fun connectionSaved(context: Context, connection: WebDavConnection) {
+        connectionSession = Any()
         val profile = java.security.MessageDigest.getInstance("SHA-256").digest(
             (WebDavClient.folderUrl(connection.address).toString() + "\n" + connection.username).toByteArray())
             .joinToString("") { "%02x".format(it) }
@@ -130,22 +143,37 @@ internal object WebDavAutomation {
 
 /** WorkManager schedules opportunistically; no exact alarms, wake locks or new sync protocol. */
 class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result = mutex.withLock {
+    // Capture both before waiting. A queued check must not inherit a new account or consent.
+    override suspend fun doWork(): Result = runBackup(
+        OnboardingConsentStore.currentConsent(applicationContext),
+        WebDavAutomation.currentConnection()
+    )
+
+    private suspend fun runBackup(consent: () -> Boolean, sameConnection: () -> Boolean): Result = mutex.withLock {
         val app = applicationContext
-        // Privacy consent is required before automatic backup or restore checks may contact the server.
-        if (!OnboardingConsentStore.hasPrivacyConsent(app)) return@withLock Result.success()
+        fun allowed() = consent() && sameConnection()
+        if (!allowed()) return@withLock Result.success()
         val initial = WebDavAutomation.load(app)
         if (!initial.backup && !initial.restoreCheck) return@withLock Result.success()
         try {
             val connection = withContext(Dispatchers.IO) { WebDavCredentials.read(app) }
-                ?: return@withLock fail("请在 WebDAV 页面重新保存连接")
+            if (!allowed()) return@withLock Result.success()
+            if (connection == null) {
+                WebDavAutomation.update(app, sameConnection) { it.copy(status = "请在 WebDAV 页面重新保存连接") }
+                return@withLock Result.failure()
+            }
             val client = WebDavClient(connection)
-            if (initial.restoreCheck) {
-                val candidate = newestRestoreCandidate(client.list(), WebDavAutomation.load(app))
-                WebDavAutomation.update(app) { current -> current.copy(lastCheckAt = System.currentTimeMillis(),
-                    pending = if (current.restoreCheck) candidate else null) }
+            if (initial.restoreCheck && WebDavAutomation.load(app).restoreCheck) {
+                if (!allowed()) return@withLock Result.success()
+                val entries = client.list()
+                if (!allowed()) return@withLock Result.success()
+                WebDavAutomation.update(app, sameConnection) { current ->
+                    if (!current.restoreCheck) current else current.copy(lastCheckAt = System.currentTimeMillis(),
+                        pending = newestRestoreCandidate(entries, current))
+                }
             }
             val settings = WebDavAutomation.load(app)
+            if (!allowed()) return@withLock Result.success()
             if (settings.backup && !inputData.getBoolean("checkOnly", false) &&
                 System.currentTimeMillis() - settings.lastUploadAt >= TimeUnit.HOURS.toMillis(settings.intervalHours.toLong())) {
                 val file = withContext(Dispatchers.IO) { File.createTempFile("webdav-auto-", ".sleepdown", app.cacheDir) }
@@ -153,25 +181,23 @@ class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : Corou
                     val archive = BackupExportService(app, app.scheduleData.database).export()
                     withContext(Dispatchers.IO) { file.writeVerifiedBackup(archive) }
                     currentCoroutineContext().ensureActive()
+                    if (!allowed() || !WebDavAutomation.load(app).backup) return@withLock Result.success()
                     val name = "SleepDown-auto-${System.currentTimeMillis()}-${UUID.randomUUID()}.sleepdown"
                     val uploadedEtag = client.upload(file, name)
-                    WebDavAutomation.update(app) { it.copy(lastUploadAt = System.currentTimeMillis(), lastUploadedName = name,
+                    WebDavAutomation.update(app, sameConnection) { it.copy(lastUploadAt = System.currentTimeMillis(), lastUploadedName = name,
                         lastUploadedEtag = uploadedEtag, status = "自动备份已完成") }
                 } finally { withContext(NonCancellable + Dispatchers.IO) { file.delete() } }
-            } else WebDavAutomation.update(app) { it.copy(status = "远端检查已完成") }
+            } else WebDavAutomation.update(app, sameConnection) { it.copy(status = "远端检查已完成") }
             Result.success()
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) {
+            if (!allowed()) return@withLock Result.success()
             val reason = (error as? WebDavFailure)?.reason
-            WebDavAutomation.update(app) { it.copy(status = reason?.message ?: "自动备份检查未完成，请检查连接和存储") }
+            WebDavAutomation.update(app, sameConnection) { it.copy(status = reason?.message ?: "自动备份检查未完成，请检查连接和存储") }
             if (reason in setOf(WebDavFailure.Reason.NETWORK, WebDavFailure.Reason.TIMEOUT) && runAttemptCount < 2)
                 Result.retry() else Result.failure()
         }
     }
 
-    private fun fail(message: String): Result {
-        WebDavAutomation.update(applicationContext) { it.copy(status = message) }
-        return Result.failure()
-    }
     companion object { private val mutex = Mutex() }
 }

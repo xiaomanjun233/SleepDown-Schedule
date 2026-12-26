@@ -46,6 +46,7 @@ internal data class LiveUpdatePayload(
 ) {
     companion object {
         const val PREFS = "live_update_service_state"
+        const val ON_TIME_WINDOW_MILLIS = 5 * 60_000L
     }
 
     fun startAtMillis(): Long? = segments.firstOrNull()?.startAtMillis
@@ -63,12 +64,19 @@ internal data class LiveUpdatePayload(
 
     fun isPreview(): Boolean = muteKey.startsWith("preview:")
 
+    private fun preparationOnlyStopAtMillis(): Long? {
+        val start = startAtMillis() ?: return null
+        if (leadMinutes != 0) return start
+        val end = endAtMillis() ?: return start + ON_TIME_WINDOW_MILLIS
+        return minOf(end, start + ON_TIME_WINDOW_MILLIS)
+    }
+
     fun shouldStop(nowMillis: Long = System.currentTimeMillis()): Boolean = when {
         expiresAtMillis > 0L && nowMillis >= expiresAtMillis -> true
         kind == LiveUpdateKind.TOMORROW -> false
         isPreview() -> startAtMillis()?.let { nowMillis >= it } ?: false
         duringClassEnabled -> endAtMillis()?.let { nowMillis >= it } ?: false
-        else -> startAtMillis()?.let { nowMillis >= it } ?: false
+        else -> preparationOnlyStopAtMillis()?.let { nowMillis >= it } ?: false
     }
 
     private fun mergedTimeline(): List<LiveUpdateSegment> {
@@ -95,6 +103,7 @@ internal data class LiveUpdatePayload(
             }
         } else {
             startAtMillis()?.let { add(it) }
+            preparationOnlyStopAtMillis()?.let { add(it) }
         }
         if (expiresAtMillis > 0L) add(expiresAtMillis)
     }.distinct().sorted()

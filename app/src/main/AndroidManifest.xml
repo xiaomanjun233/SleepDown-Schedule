@@ -47,7 +47,6 @@
         android:roundIcon="@mipmap/ic_launcher_adaptive_kanban"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
         android:theme="@style/AppTheme"
         tools:targetApi="tiramisu">
         <activity
@@ -179,10 +178,16 @@
         </activity-alias>
         <activity
             android:name=".SettingsDetailActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/backup_open_with_label"
             android:theme="@style/AppTheme"
-            android:parentActivityName=".MainActivity">
+            android:parentActivityName=".MainActivity" />
+        <!-- External backup files go through the same consent and document checks as calendars. -->
+        <activity-alias
+            android:name=".OpenBackup"
+            android:exported="true"
+            android:label="@string/backup_open_with_label"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -201,7 +206,7 @@
                 <data android:pathPattern=".*\.sleepdown" />
                 <data android:pathPattern=".*\.SLEEPDOWN" />
             </intent-filter>
-        </activity>
+        </activity-alias>
         <activity
             android:name=".QuickSheetSettingsDetailActivity"
             android:exported="false"

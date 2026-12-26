@@ -9,14 +9,15 @@ import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialPlanner
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialWorkspace
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiScheduleInput
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiTaskWorkspace
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.DefaultScheduleFilePreprocessor
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.MaxAiImportFileBytes
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.extractAiImportTextPreview
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.prepareAiImportBatch
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.canSendNativePdf
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.acceptsImportImages
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.toScheduleInput
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiEndpointStyle
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
@@ -40,11 +41,12 @@ class AiScheduleImportService(
         quotaActionId: String? = null
     ): Result<AiScheduleImportResult> = withContext(Dispatchers.IO) {
         runCatching {
-            val prepared = prepareAiImportBatch(context, files)
+            val initialConfig = settings.toProviderConfig().normalizedForRequest()
+            val planned = AiMaterialPlanner.plan(context, files, initialConfig)
             withManagedAiFailover(
                 context,
                 settings,
-                requiresVision = prepared.images.isNotEmpty(),
+                requiresVision = planned.requiresVision,
                 quotaKind = FreeAiQuotaKind.IMPORT,
                 quotaActionId = quotaActionId,
                 consumeQuota = false
@@ -52,18 +54,19 @@ class AiScheduleImportService(
                 interaction?.checkActive()
                 require(candidate.hasCredentialConfiguration()) { "请先配置 AI 账号" }
                 val config = candidate.toProviderConfig().normalizedForRequest()
-                require(config.supportsVision || prepared.images.isEmpty()) { "这组文件含图片，请选择支持图片输入的模型" }
-                require(config.inputMode != AiInputMode.TEXT_ONLY || prepared.images.isEmpty()) { "当前仅本地文本模式无法解析图片" }
-                val input = prepared.input()
+                require(!planned.requiresNativePdf || canSendNativePdf(config)) { "该模型无法接收 PDF 原文件，请重新选择导入方式" }
+                require(config.supportsVision || planned.previewImages.isEmpty()) { "这组文件含图片，请选择支持图片输入的模型" }
+                require(config.inputMode != AiInputMode.TEXT_ONLY || planned.previewImages.isEmpty()) { "当前仅本地文本模式无法解析图片" }
+                val input = planned.initialInput
                 val network = input.networkContext(context, "FILES", { attempt.observe(it); onHttpPhase(it) },
                     onReasoningUpdate = { if (it.isNotBlank()) attempt.commit(); onReasoningUpdate(it) })
-                AiMaterialWorkspace.fromFiles(context, files).use { materials ->
+                AiMaterialWorkspace.fromFiles(context, files, planned.requiresNativePdf).use { materials ->
                     materials.taskWorkspace = AiTaskWorkspace(context, checkActive = { interaction?.checkActive() })
                     val request = network.copy(interaction = interaction, materials = materials)
                     val result = if (config.endpointStyle == AiEndpointStyle.RESPONSES)
                         OpenAiResponsesProvider().parseSchedule(config, input, request)
                     else OpenAiCompatibleChatProvider().parseSchedule(config, input, request)
-                    AiScheduleImportResult(result.content, "已在本机整理 ${files.size} 个文件，可逐文件读取及放大核对。",
+                    AiScheduleImportResult(result.content, planned.routeMessage,
                         rawOutput = result.content, reasoningOutput = result.reasoning, managedRouteId = candidate.managedRouteId)
                 }
             }
@@ -79,15 +82,23 @@ class AiScheduleImportService(
     ): Result<AiScheduleImportResult> {
         return withContext(Dispatchers.IO) {
             runCatching {
+                val initialConfig = settings.toProviderConfig().normalizedForRequest()
+                val confirmedDirectPdf = file.isPdf && canSendNativePdf(initialConfig)
+                val probeVisionRequired = AiMaterialPlanner.probeRequiresVision(file, initialConfig)
                 withManagedAiFailover(
                     context,
                     settings,
-                    requiresVision = file.isImage || (file.isPdf && extractAiImportTextPreview(file, context) == null),
+                    requiresVision = probeVisionRequired,
                     quotaKind = FreeAiQuotaKind.IMPORT,
                     quotaActionId = quotaActionId,
                     consumeQuota = false
                 ) { candidate, attempt ->
                     interaction?.checkActive()
+                    if (file.isPdf) {
+                        require(confirmedDirectPdf == canSendNativePdf(candidate.toProviderConfig().normalizedForRequest())) {
+                            "当前接口的 PDF 发送方式已变更，请重新确认导入。"
+                        }
+                    }
                     val phases: (AiImportHttpPhase) -> Unit = { attempt.observe(it); onHttpPhase(it) }
                     val reasoning: (String) -> Unit = { if (it.isNotBlank()) attempt.commit(); onReasoningUpdate(it) }
                     parseScheduleFileOnce(file, candidate, phases, reasoning).getOrThrow()
@@ -118,7 +129,7 @@ class AiScheduleImportService(
                     onHttpPhase,
                     onReasoningUpdate = onReasoningUpdate
                 )
-                val result = AiMaterialWorkspace.fromFile(context, file).use { materials ->
+                val result = AiMaterialWorkspace.fromFile(context, file, directPdf = input is AiScheduleInput.RawFile).use { materials ->
                     materials.taskWorkspace = AiTaskWorkspace(context, checkActive = { interaction?.checkActive() })
                     val requestContext = networkContext.copy(interaction = interaction, materials = materials)
                     when {
@@ -254,7 +265,7 @@ class AiScheduleImportService(
                 val cleaned = text.trim().take(60_000)
                 val config = settings.toProviderConfig().normalizedForRequest()
                 if (screenshots.isNotEmpty()) {
-                    require(config.supportsVision) {
+                    require(config.acceptsImportImages) {
                         "当前模型无法识别截图，请换视觉模型，或手动进入可复制文本课表页后重试。"
                     }
                 } else {
@@ -276,7 +287,7 @@ class AiScheduleImportService(
                     supplementalFileContext = context.takeIf { eduWorkspace != null }
                 )
                 val result = checkNotNull(networkContext.materials).use { materials ->
-                    materials.taskWorkspace = AiTaskWorkspace(context, eduWorkspace, allowPageImages = config.supportsVision) { interaction?.checkActive() }
+                    materials.taskWorkspace = AiTaskWorkspace(context, eduWorkspace, allowPageImages = config.acceptsImportImages) { interaction?.checkActive() }
                     when {
                     config.endpointStyle == AiEndpointStyle.RESPONSES -> OpenAiResponsesProvider().parseSchedule(config, input, networkContext.copy(interaction = interaction))
                     else -> OpenAiCompatibleChatProvider().parseSchedule(config, input, networkContext.copy(interaction = interaction))
@@ -362,7 +373,7 @@ private fun AiScheduleInput.networkContext(
     inputType = inputType,
     imageCount = when (this) {
         is AiScheduleInput.ImageBase64 -> 1
-        is AiScheduleInput.Images -> images.size
+        is AiScheduleInput.Attachments -> images.size
         is AiScheduleInput.CapturedPage -> images.size
         else -> 0
     },

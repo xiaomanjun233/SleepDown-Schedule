@@ -121,6 +121,7 @@ internal object CloudShortCode {
     private fun request(method: String, path: String, body: String?, baseUrl: String): String {
         val connection = (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            instanceFollowRedirects = false
             connectTimeout = 8_000
             readTimeout = 12_000
             useCaches = false

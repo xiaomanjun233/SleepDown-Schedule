@@ -23,14 +23,14 @@ SleepDown 遵循本地优先（Local-First）原则，不同敏感级别的数�
 - Android 12+：`android:dataExtractionRules="@xml/data_extraction_rules"`
 - Android 8–11：`android:fullBackupContent="@xml/backup_rules"`
 
-两份规则均排除全部 `AndroidKeyStore` 加密偏好（`campus_pack_credentials.xml`、`ai_import_settings.xml`、`auto_refresh_schedule.xml`、`edu_login_history.xml`）、反馈令牌与安装编号（`feedback_identity.xml`、`sleepdown_installation_analytics.xml`）、AI 导入记录与附件（`ai_import_history.xml`、`filesDir/ai_import_history/`、`filesDir/agent_attachments/`）、校园生活本地缓存（`filesDir/campus/`）、本地主库（`course_schedule.db*`）及可在线重拉取缓存（`filesDir/{shiguang_warehouse,aidock_warehouse,festive}/`）。
+系统云备份和设备迁移均采用允许列表，只包含语言、图标、材质、凝光及视效偏好。新增存储默认不参与自动备份。数据库、课程快照、WebView 数据、同意状态、身份令牌、附件、教务脚本、壁纸等仅通过各自支持的显式导出方式迁移。
 
 当本机密钥失效导致历史非空密文无法解密时，`CampusCredentialStore` 与 `AiApiKeyCipher` 会记录明确告警并提供不可读检测状态，`AutoRefreshScheduleStore` 与 `EduLoginHistoryStore` 也会输出告警日志，不再无声吞错。
 
 ## 3. `.sleepdown` 备份格式（`BackupFormatV1`）
 
 - 编码与恢复入口位于 `app/src/main/java/com/xiaomanjun/sleepdownschedule/data/backup/` 与 `feature/backup/`。
-- 涵盖全部多课表、课程（含自定义时刻、提醒、类型与待确认时间源）、共享作息库、调休规则、个性化与 AI 非敏感偏好。
+- 涵盖全部多课表、课程（含自定义时刻、提醒、类型与待确认时间源）、共享作息库、调休规则、个性化与 AI 偏好。还可能包含对话、记忆、导入历史、壁纸和图片附件。备份文件本身未加密，用户选择 HTTP WebDAV 时连接与上传前均需能看到明文传输风险。
 - **严禁写入**任何自有 API Key、WebDAV 密码、ChatGPT OAuth 令牌与校园账号密码。
 - 同时承载旧包名 `v1.1.5`（`com.example.courseschedule`）向现役包名迁移的完整恢复链路，任何字段变更必须保持向前/向后兼容。
 

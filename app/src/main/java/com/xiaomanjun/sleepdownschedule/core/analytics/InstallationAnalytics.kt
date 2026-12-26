@@ -16,7 +16,7 @@ internal class InstallationAnalytics(context: Context) {
     private val prefs = appContext.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
 
     fun sync(
-        allowed: () -> Boolean = OnboardingConsentStore.currentConsent(appContext),
+        allowed: () -> Boolean = OnboardingConsentStore.currentReportingConsent(appContext),
         post: (String, InstallationPayload) -> Boolean = RemoteConfigClient(allowed = allowed)::postInstallation
     ) {
         if (!allowed()) return

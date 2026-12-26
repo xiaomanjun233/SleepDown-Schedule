@@ -1,4 +1,5 @@
 <resources>
+    <string name="update_invalid_identity">无法验证更新包的包名或签名，已取消安装。</string>
     <string name="update_auto_check_title">自动检查更新</string>
     <string name="update_auto_check_summary">每天首次打开应用时自动检查新版本</string>
     <string name="update_beta_title">接收 Beta 版更新</string>
@@ -45,7 +46,7 @@
     <string name="update_notif_channel_name">应用更新</string>
     <string name="update_notif_channel_desc">显示应用更新包的下载进度</string>
     <string name="about_ack_liquid_glass_summary">Kyant0 · 液态玻璃</string>
-    <string name="about_ack_miuix_summary">compose-miuix-ui · 界面组件</string>
+    <string name="about_ack_miuix_summary">compose-miuix-ui · 矢量图标</string>
     <string name="about_ack_shiguang_summary">XingHeYuZhuan · 教务适配</string>
     <string name="about_ack_ai_edu_title">AI 教务适配仓库</string>
     <string name="about_ack_ai_edu_summary">edu-ai-dock · 与 Nexio 课程表共用</string>

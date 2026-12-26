@@ -19,12 +19,19 @@ internal class RemoteConfigClient(
     private val json: Json = Json { ignoreUnknownKeys = true; encodeDefaults = true },
     private val allowed: () -> Boolean = { true }
 ) {
-    private inline fun <T> request(connection: HttpURLConnection, send: () -> T): T {
+    private inline fun <T> request(
+        connection: HttpURLConnection,
+        reporting: Boolean = false,
+        send: () -> T
+    ): T {
+        connection.instanceFollowRedirects = false
         pending.add(connection)
+        if (reporting) pendingReporting.add(connection)
         try {
             if (!allowed()) throw CancellationException("Consent withdrawn")
             return send()
         } finally {
+            pendingReporting.remove(connection)
             pending.remove(connection)
             connection.disconnect()
         }
@@ -64,7 +71,7 @@ internal class RemoteConfigClient(
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
         }
-        return request(connection) {
+        return request(connection, reporting = true) {
             connection.outputStream.use { it.write(json.encodeToString(payload).toByteArray(Charsets.UTF_8)) }
             connection.responseCode in 200..299
         }
@@ -104,7 +111,9 @@ internal class RemoteConfigClient(
     companion object {
         private const val MaxBootstrapBytes = 512 * 1024
         private val pending = ConcurrentHashMap.newKeySet<HttpURLConnection>()
+        private val pendingReporting = ConcurrentHashMap.newKeySet<HttpURLConnection>()
 
         fun activeRequests(): List<HttpURLConnection> = pending.toList()
+        fun activeReportingRequests(): List<HttpURLConnection> = pendingReporting.toList()
     }
 }

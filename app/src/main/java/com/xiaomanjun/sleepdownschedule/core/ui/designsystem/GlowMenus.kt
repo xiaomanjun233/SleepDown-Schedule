@@ -64,7 +64,7 @@ private fun actionMenuStyle(dark: Boolean, placement: CouiMenuPlacement) =
 /** 动作即时提交。分类等复选项可以在同一次展开中连续调整。 */
 @Composable
 internal fun GlowOverflowMenuButton(dark: Boolean, interactive: Boolean, actions: List<AddMenuAction>,
-    modifier: Modifier, containerColor: Color = Color.Unspecified, menuWidth: Dp = Dp.Unspecified,
+    modifier: Modifier, containerColor: Color = Color.Unspecified, menuWidth: Dp = 196.dp,
     keepOpenOnSelection: Boolean = false,
     content: @Composable (onClick: () -> Unit) -> Unit) {
     var mounted by remember { mutableStateOf(false) }
@@ -142,7 +142,7 @@ internal fun GlowCourseShortcutMenu(session: Any, bounds: Rect, dark: Boolean,
     // 真实布局把课程的 root 坐标换成窗口坐标，适用于横屏、分屏和系统安全区。
     Box(Modifier.absoluteOffset { IntOffset(bounds.left.roundToInt(), bounds.top.roundToInt()) }
         .size(with(density) { bounds.width.toDp() }, with(density) { bounds.height.toDp() })) {
-        Menu(expanded = expanded && !closing, items = items,
+        Menu(modifier = Modifier.width(196.dp), expanded = expanded && !closing, items = items,
             style = actionMenuStyle(dark, placement), offset = DpOffset(0.dp, 8.dp),
             onDismissRequest = onDismiss,
             onItemClick = { item ->

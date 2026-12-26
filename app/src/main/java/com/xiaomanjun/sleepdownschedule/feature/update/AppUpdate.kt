@@ -13,6 +13,8 @@ import android.app.Service
 import android.graphics.drawable.Icon
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -41,14 +43,19 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.ResponseBody
 
 private const val GiteeOwner = "xiaomanjun233"
 private const val GiteeRepository = "SleepDown-Schedule"
 private const val GiteeApiBase = "https://gitee.com/api/v5"
 private const val GiteeRepositoryUrl = "https://gitee.com/$GiteeOwner/$GiteeRepository"
+private const val MaxReleaseListBytes = 8L * 1024 * 1024
+private const val MaxUpdateApkBytes = 256L * 1024 * 1024
 private const val ApkMimeType = "application/vnd.android.package-archive"
 private const val UpdatePreferences = "app_update_state"
 private const val LastCheckDateKey = "last_check_date"
@@ -95,6 +102,10 @@ sealed interface UpdateDownloadState {
 
 object GiteeAppUpdater {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val http by lazy {
+        OkHttpClient.Builder().followSslRedirects(false)
+            .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+    }
     private val _updateAvailable = MutableStateFlow(false)
     val updateAvailable: StateFlow<Boolean> = _updateAvailable.asStateFlow()
     private val _downloadState = MutableStateFlow<UpdateDownloadState>(UpdateDownloadState.Idle)
@@ -184,7 +195,7 @@ object GiteeAppUpdater {
                 } ?: return@mapNotNull null
                 val sourceTag = release.string("tag_name").ifBlank { release.string("name") }
                 require(sourceTag.isNotBlank()) { "Gitee 版本缺少版本标签" }
-                val releasePage = release.string("html_url").ifBlank {
+                val releasePage = release.string("html_url").takeIf(::isSecureUpdateUrl) ?: run {
                     "$GiteeRepositoryUrl/releases/tag/${Uri.encode(sourceTag)}"
                 }
                 GiteeReleaseInfo(
@@ -265,6 +276,7 @@ object GiteeAppUpdater {
         url: String,
         tag: String,
         apkName: String?,
+        packageKind: DownloadPackageKind,
         onProgress: (Long, Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
@@ -278,6 +290,9 @@ object GiteeAppUpdater {
             try {
                 downloadToFile(url, target, onProgress)
                 require(target.length() > 0L) { "下载到的安装包为空" }
+                // Course components have their own package, metadata and signature checks in settings.
+                // Main APKs must be verified before either the UI or the notification can offer installation.
+                if (packageKind == DownloadPackageKind.AppUpdate) verifyAppUpdate(context, target)
                 target
             } catch (error: Throwable) {
                 target.delete()
@@ -285,6 +300,25 @@ object GiteeAppUpdater {
             }
         }
     }
+
+    @Suppress("DEPRECATION")
+    private fun verifyAppUpdate(context: Context, target: File) {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES
+        fun PackageInfo.signers() = if (Build.VERSION.SDK_INT >= 28) {
+            signingInfo?.apkContentsSigners.orEmpty().toSet()
+        } else signatures.orEmpty().toSet()
+        val archive = pm.getPackageArchiveInfo(target.absolutePath, flags)
+        val installed = pm.getPackageInfo(context.packageName, flags)
+        require(archive != null && matchesUpdateIdentity(
+            context.packageName, installed.signers(), archive.packageName, archive.signers()
+        )) { context.getString(R.string.update_invalid_identity) }
+    }
+
+    internal fun <T> matchesUpdateIdentity(
+        expectedPackage: String, expectedSigners: Set<T>, archivePackage: String, archiveSigners: Set<T>
+    ): Boolean = expectedPackage == archivePackage && expectedSigners.isNotEmpty() && expectedSigners == archiveSigners
 
     // Completed notifications reference a specific file across process restarts.
     internal fun cleanupDownloads(context: Context) {
@@ -354,7 +388,7 @@ object GiteeAppUpdater {
         val tag = string("tag_name").ifBlank { string("name") }
         require(tag.isNotBlank()) { "Gitee Release 缺少版本标签" }
         val asset = releaseAssets().firstOrNull(ReleaseAsset::isAppUpdateApk)
-        val releasePage = string("html_url").ifBlank {
+        val releasePage = string("html_url").takeIf(::isSecureUpdateUrl) ?: run {
             "$GiteeRepositoryUrl/releases/tag/${Uri.encode(tag)}"
         }
         return GiteeReleaseInfo(
@@ -393,7 +427,7 @@ object GiteeAppUpdater {
             val url = listOf("browser_download_url", "download_url", "url")
                 .asSequence()
                 .map(::string)
-                .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
+                .firstOrNull(::isSecureUpdateUrl)
             val current = if (url != null) listOf(ReleaseAsset(name, url)) else emptyList()
             current + values.flatMap { child ->
                 if (child is JsonArray || child is JsonObject) child.collectReleaseAssets() else emptyList()
@@ -402,15 +436,23 @@ object GiteeAppUpdater {
         else -> emptyList()
     }
 
-    private fun readText(url: String): String {
-        val connection = openConnection(url)
-        return connection.useResponse { input -> input.bufferedReader(Charsets.UTF_8).use { it.readText() } }
+    internal fun isSecureUpdateUrl(value: String): Boolean = value.toHttpUrlOrNull()?.run {
+        isHttps && username.isEmpty() && password.isEmpty()
+    } == true
+
+    private fun readText(url: String): String = get(url, http) { body ->
+        val source = body.source()
+        require(!source.request(MaxReleaseListBytes + 1)) { "版本列表过大" }
+        source.readUtf8()
     }
 
     private fun downloadToFile(url: String, target: File, onProgress: (Long, Long) -> Unit) {
-        val connection = openConnection(url, connectTimeoutMillis = 20_000, readTimeoutMillis = 120_000)
-        val totalBytes = connection.contentLengthLong
-        connection.useResponse { input ->
+        val downloadClient = http.newBuilder().connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS).build()
+        get(url, downloadClient) { body ->
+            val totalBytes = body.contentLength()
+            require(totalBytes <= MaxUpdateApkBytes) { "安装包过大" }
+            val input = body.byteStream()
             target.outputStream().buffered().use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var downloaded = 0L
@@ -418,6 +460,7 @@ object GiteeAppUpdater {
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
+                    require(downloaded + count <= MaxUpdateApkBytes) { "安装包过大" }
                     output.write(buffer, 0, count)
                     downloaded += count
                     val now = android.os.SystemClock.elapsedRealtime()
@@ -432,29 +475,14 @@ object GiteeAppUpdater {
         }
     }
 
-    private fun openConnection(
-        url: String,
-        connectTimeoutMillis: Int = 12_000,
-        readTimeoutMillis: Int = 20_000
-    ): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        instanceFollowRedirects = true
-        connectTimeout = connectTimeoutMillis
-        readTimeout = readTimeoutMillis
-        requestMethod = "GET"
-        setRequestProperty("Accept", "application/json, application/octet-stream")
-        setRequestProperty("User-Agent", "SleepDown-Schedule/${BuildConfig.VERSION_NAME}")
-    }
-
-    private inline fun <T> HttpURLConnection.useResponse(block: (java.io.InputStream) -> T): T {
-        try {
-            val status = responseCode
-            if (status !in 200..299) {
-                val detail = errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                throw IllegalStateException("Gitee 请求失败（$status）${detail.take(160)}")
-            }
-            return inputStream.use(block)
-        } finally {
-            disconnect()
+    private inline fun <T> get(url: String, client: OkHttpClient, block: (ResponseBody) -> T): T {
+        require(isSecureUpdateUrl(url)) { "更新地址必须使用 HTTPS" }
+        val request = Request.Builder().url(url)
+            .header("Accept", "application/json, application/octet-stream")
+            .header("User-Agent", "SleepDown-Schedule/${BuildConfig.VERSION_NAME}").build()
+        client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "Gitee 请求失败（${response.code}）" }
+            return block(checkNotNull(response.body))
         }
     }
 }
@@ -496,7 +524,7 @@ class UpdateDownloadForegroundService : Service() {
         downloadJob = serviceScope.launch {
             try {
                 var lastPercent: Int? = null
-                GiteeAppUpdater.performDownload(this@UpdateDownloadForegroundService, url, tag, apkName) { downloaded, total ->
+                GiteeAppUpdater.performDownload(this@UpdateDownloadForegroundService, url, tag, apkName, packageKind) { downloaded, total ->
                     val state = UpdateDownloadState.Downloading(tag, name, downloaded, total)
                     GiteeAppUpdater.publishDownloadState(state)
                     val percent = state.progressPercent

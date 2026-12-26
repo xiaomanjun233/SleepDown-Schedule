@@ -214,6 +214,9 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                                                 contentDescription = if (passwordVisible) context.getString(R.string.webdav_hide_password) else context.getString(R.string.webdav_show_password))
                                         }
                                     })
+                                if (address.trimStart().startsWith("http://", ignoreCase = true)) {
+                                    Text(context.getString(R.string.webdav_http_warning), color = MaterialTheme.colorScheme.error)
+                                }
                                 Button(onClick = { focusManager.clearFocus(); connect() },
                                     enabled = editable && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                                     Text(busy ?: context.getString(R.string.webdav_connect_save))

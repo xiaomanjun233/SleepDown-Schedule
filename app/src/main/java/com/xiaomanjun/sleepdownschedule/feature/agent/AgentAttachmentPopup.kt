@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.itos.coui.menu.CouiMenuPanelMetrics
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
@@ -57,6 +58,8 @@ internal fun AgentAttachmentPopup(
             items = actions.mapIndexed { index, action -> SleepDownLiquidMenuItem(
                 key = "attachment_$index", text = action.label, iconRes = action.iconRes, onClick = action.onClick) },
             onDismissRequest = onDismiss, backdrop = backdrop, config = config,
+            // Icon rows get the wider COUI panel so the glyph and label have comfortable spacing.
+            panelMinWidth = CouiMenuPanelMetrics.MinWidthWithSubMenu,
             morphFromAnchor = true, collapseContent = iconContent,
             alignment = CouiPopupAlign.Start, morphHorizontalInset = 0.dp,
             onDismissFinished = {

@@ -68,6 +68,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsBasicComponent
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsForwardIndicator
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 
 /** 关于页保留版本入口，更新和历史日志交给独立的全屏页面。 */
@@ -89,6 +90,7 @@ internal fun AboutSettingsScreen(
     }
     val available by GiteeAppUpdater.updateAvailable.collectAsStateWithLifecycle()
     var showWithdrawConsentDialog by remember { mutableStateOf(false) }
+    var reportInstallation by remember(context) { mutableStateOf(OnboardingConsentStore.reportsInstallation(context)) }
     val updates = rememberAppUpdateSession(version)
     val updateAvailable = updates.dialog is AppUpdateDialog.Available ||
         (updates.dialog !is AppUpdateDialog.UpToDate && available)
@@ -124,6 +126,17 @@ internal fun AboutSettingsScreen(
                 SettingsNavigationRow(stringResource(R.string.about_website), onClick = { open(SleepDownWebsiteUrl) })
                 SettingsDivider()
                 SettingsNavigationRow(stringResource(R.string.about_privacy), onClick = onPrivacyPolicy)
+                SettingsDivider()
+                SettingsToggleRow(
+                    title = stringResource(R.string.privacy_usage_stats),
+                    subtitle = stringResource(R.string.privacy_usage_stats_summary),
+                    checked = reportInstallation,
+                    backdrop = backdrop,
+                    onCheckedChange = {
+                        OnboardingConsentStore.setInstallationReporting(context, it)
+                        reportInstallation = OnboardingConsentStore.reportsInstallation(context)
+                    },
+                )
                 SettingsDivider()
                 SettingsNavigationRow(stringResource(R.string.about_license), onClick = { open("$SleepDownSourceUrl/blob/main/LICENSE.md") })
                 SettingsDivider()

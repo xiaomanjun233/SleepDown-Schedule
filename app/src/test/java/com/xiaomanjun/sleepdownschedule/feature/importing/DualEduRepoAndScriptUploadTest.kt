@@ -131,6 +131,9 @@ class DualEduRepoAndScriptUploadTest {
         val raw = """{"schools":[{"id":"demo","name":"示例大学","adapters":[
             {"adapter_id":"legacy","asset_js_path":"resources/legacy.js"},
             {"adapter_id":"bad","asset_js_path":"resources/bad.js","sha256":"malformed"},
+            {"adapter_id":"nullDigest","asset_js_path":"resources/null.js","sha256":null},
+            {"adapter_id":"emptyDigest","asset_js_path":"resources/empty.js","sha256":""},
+            {"adapter_id":"blankDigest","asset_js_path":"resources/blank.js","script_sha256":"   "},
             {"adapter_id":"object","asset_js_path":"resources/object.js","sha256":{}},
             {"adapter_id":"conflict","asset_js_path":"resources/conflict.js","sha256":"$sha","script_sha256":"${"0".repeat(64)}"},
             {"adapter_id":"verified","asset_js_path":"resources/ok.js","script_sha256":"${sha.uppercase()}"}

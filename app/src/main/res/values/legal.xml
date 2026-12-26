@@ -1,32 +1,27 @@
 <resources>
     <string name="privacy_title">SleepDown 课程表隐私政策</string>
     <string name="privacy_short_title">隐私政策</string>
-    <string name="privacy_meta">版本 2.1 · 生效与更新于 2026 年 12 月 26 日</string>
-    <string name="privacy_section_1_title">一、引言与适用范围</string>
-    <string name="privacy_section_1_body">感谢您使用 SleepDown 课程表。本政策说明我们如何处理信息，并适用于 Android 应用、sleepdownschedule.cn 官网及配套接口。SleepDown 是本地优先的课表工具，多课表、课程、作息、主题、液态玻璃设置与校园生活本地缓存默认保存在设备本地，不设强制账号，不追踪广告标识。</string>
-    <string name="privacy_section_2_title">二、开发者信息与联系方式</string>
-    <string name="privacy_section_2_body">应用名称：SleepDown 课程表
-包名：com.xiaomanjun.sleepdownschedule
-开发者：小漫君（xiaomanjun233）
-官网：https://sleepdownschedule.cn
-项目与反馈：https://github.com/xiaomanjun233/SleepDown-Schedule
-您可以通过应用内问题反馈或 GitHub Issues 联系我们。</string>
-    <string name="privacy_section_3_title">三、我们如何收集和使用信息</string>
-    <string name="privacy_section_3_body">仅在您点击同意本政策后（撤回后停止发起新的自动请求），服务端才可能接收本机随机生成的假名化安装编号（UUID，不含硬件标识）、设备与系统基础信息，用于安装活跃统计、兼容性维护和下发公告。您创建、导入或编辑的课表、课程、作息、壁纸、主题、小组件快照、AI 记忆、导入历史以及校园生活成绩/考试缓存与加密学校账号均保存在本机。只有当您主动使用 AI、教务导入、天气、在线节日装扮、短口令、反馈或 WebDAV 时，必要内容才会发送给您选定的服务。使用免费 AI 导课并保持自动共享开启（免费额度使用条件）时，课表保存成功后应用会在后台向 SleepDown 自动提交适配脚本，用于完善同校导课库。使用自有 API 时，由您选择是否共享。共享时会发送解析脚本、学校、去掉查询参数和片段的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台。请勿在脚本或说明中填写个人信息。您可在 AI 设置关闭该开关（同时停用免费 AI），或改用常规教务导入与自有 API。API Key、校园账号凭据、ChatGPT OAuth 凭据和 WebDAV 密码均在本机加密保存，不写入普通课表备份。</string>
-    <string name="privacy_section_4_title">四、应用权限清单及使用目的</string>
-    <string name="privacy_section_4_body">网络用于在线配置、更新、导入、天气、节日装扮、同步、分享和 AI。通知、振动、精确闹钟和开机自启动用于课程、考试与待办提醒。勿扰访问用于上课自动勿扰。大致位置仅用于天气。前台服务和唤醒锁用于实时活动、OAuth 回调和 AI 长任务。文件、安装和电池优化权限仅在对应功能且经您主动确认后使用。</string>
-    <string name="privacy_section_5_title">五、第三方服务清单</string>
-    <string name="privacy_section_5_body">SleepDown 服务端处理假名化安装活跃统计、免费 AI 额度摘要、短口令、主动提交的反馈，以及自动或手动共享的教务脚本及第 3 节列出的适配信息，并下发配置。您选用的 AI 服务商处理您主动发送的对话和识别材料。天气、节假日、学校教务网站、GitHub/Gitee 适配与节日主题仓库及您选择的 WebDAV 网盘只在对应功能启用且同意政策时通信。应用未接入广告、商业统计或第三方崩溃采集 SDK。</string>
-    <string name="privacy_section_6_title">六、信息的存储与保护</string>
-    <string name="privacy_section_6_body">课表、校园缓存和个性化数据存储在设备本地。短口令仅在有效期内临时保留，统计和反馈在实现目的所需期间保留。自建接口使用 HTTPS，远程共享 AI 配置加密传输，本机 API Key、校园账号凭据、WebDAV 凭据和 OAuth 令牌加密保存，并通过系统备份排除规则与 noBackupFilesDir 将敏感凭据、随机安装编号与本地主库排除出 Android 系统云备份。互联网并非绝对安全，请勿在公开反馈或 AI 对话中填写敏感身份信息。</string>
-    <string name="privacy_section_7_title">七、信息的共享、转让与公开披露</string>
-    <string name="privacy_section_7_body">我们不会出售或出租您的信息，也不会将其转让给无关的公司、组织或个人。只有您主动开启天气、节日装扮、AI、短口令、WebDAV 或教务导入时，必要参数才会发送给对应服务。使用免费 AI 自动共享或手动选择共享时，第 3 节列出的教务脚本和附带信息会发送给 SleepDown，用于维护共享学校适配库。除您明确同意公开的捐赠致谢信息和上述导课解析规则外，我们不会公开披露您的信息，法律强制要求除外。</string>
-    <string name="privacy_section_8_title">八、您的权利</string>
-    <string name="privacy_section_8_body">您可以浏览、更正、导出和删除本机课表与设置，也可以删除课程、课表、AI 历史和反馈记录。您可以在系统设置关闭权限，或在设置中撤回隐私政策同意（撤回后保留全部本地数据并立即停止统计与后台联网同步）。若要查询或删除与随机安装编号关联的服务端记录，请通过问题反馈或 GitHub Issues 联系我们。</string>
+    <string name="privacy_meta">版本 2.2 · 2026 年 12 月 26 日修订</string>
+    <string name="privacy_section_1_title">一、适用范围</string>
+    <string name="privacy_section_1_body">本政策适用于 SleepDown 课程表 Android 应用、可选的 ColorOS 课程组件、官网 sleepdownschedule.cn 和配套接口 api.sleepdownschedule.cn。查看和编辑课表可离线完成，无需注册 SleepDown 账号。联网功能会按下文说明发送数据。\n\n请在使用前阅读本政策。应用首次启动或需要确认新版政策时会展示协议。选择不同意会退出引导。安装与活跃统计可单独选择，默认关闭。</string>
+    <string name="privacy_section_2_title">二、开发者与联系方式</string>
+    <string name="privacy_section_2_body">开发者为小漫君（xiaomanjun233），主应用包名为 com.xiaomanjun.sleepdownschedule。官网为 https://sleepdownschedule.cn。您可以通过「设置 → 问题反馈」或第十一节列出的项目渠道联系开发者。</string>
+    <string name="privacy_section_3_title">三、信息如何使用</string>
+    <string name="privacy_section_3_body">本机数据。课表、节次、调休、考试、待办、主题、壁纸、助理记忆、对话、附件、导入记录、校园成绩与学分缓存等默认存放在本机。启用通知、桌面小组件或系统课程卡片后，课程名称、地点、时间等可能出现在桌面、锁屏或系统界面。请按需要调整可见性。\n\n配置与更新。同意后，应用会在启动或打开相关页面时向 SleepDown 请求配置、公告、协议摘要、捐赠致谢及共享 AI 配置，携带应用版本和缓存标记。开启自动检查后，应用会按日向 Gitee 查询版本。打开关于或软件更新页也可能触发检查。您确认下载后才会获取安装包。\n\n可选统计。开启「安装与活跃统计」后，应用向 SleepDown 注册并按日上报随机安装编号 installationId、设备型号、制造商、Android API 等级、应用版本名与版本号，用于统计安装与活跃情况、排查兼容性问题。服务可按编号和请求时间关联多次访问。关闭后停止新统计请求。该编号与硬件无关，脚本共享或免费 AI 额度回退也可能单独生成或使用它。\n\nAI 对话与导入。您发送消息、确认导入或补充材料时，设备直接联系所用模型服务商。按任务需要，输入可能包括提示词、对话历史、已启用的记忆、课程和作息、天气、工具查询结果，以及相关考试、成绩或学分信息。免费 AI 由 SleepDown 下发配置并核验额度，模型请求由客户端直发。多轮处理可能再次发送上下文。格式修复不重新附上原始文件。\n\n文件内容。支持 PDF 原件输入时，模型会收到完整 PDF、文件名、所有页面及文件内元数据。其他视觉模型会收到本机渲染的页面图片或页码缩略图总览，可按需查看指定页或局部细节。应用不在本机提取 PDF 文字。图片会在本机压缩，超长截图可能拆分为重叠分块。XLSX、ODS 表格以及 DOCX、PPTX、HTML 和文本材料会在本机提取带表格结构的文字；若办公文档包含真实内嵌图片，视觉模型还会收到压缩后的内嵌图片。外部无节次日历在交由 AI 推算作息时会发送结构化事件与时段统计。多选时还会发送文件目录，所选日历和 JSON 也会作为材料交给模型。旧版配置中明确启用原文件输入的接口还可能接收其他格式的完整文件。请先移除无关页面、个人信息和隐藏内容。\n\n免费 AI 与登录。查询或使用免费额度时，应用将 ANDROID_ID 与应用标识在本机计算为 SHA-256 摘要形式的额度标识，无法使用时改用随机安装编号。SleepDown 会收到额度标识、版本及相应的操作类型和请求编号，用于额度核验和防止重复扣次。自有 API Key 用于向所配接口认证。选择 ChatGPT 登录时会打开授权页，临时在 127.0.0.1 接收回调，与 OpenAI 交换授权信息，并在本机保存账号标识、可用的显示名、邮箱和令牌。\n\n教务与校园生活。应用从在线仓库获取学校索引、适配脚本和功能包。登录和刷新通过网页或本机请求与学校及其认证服务通信，可能使用学号、密码、验证码和 Cookie。启用账号保存或自动刷新后，本机会保存相应凭据或会话，后台可定期检查课表。教务网页可使用第三方 Cookie 和混合内容，独立会话取决于系统 WebView 支持。请避免在 HTTP 或证书异常页面输入凭据。\n\nAI 教务导课。确认分析后，模型可能读取教务页面文字、网址、截图、网络请求及响应中的相关内容，这些材料可能带有姓名、学号等信息。免费 AI 要求开启自动共享，成功保存课表后会向 SleepDown 发送解析脚本、学校、去掉查询参数和片段的页面地址、适配说明及编号、验证结果、课程数、随机安装编号、应用版本和平台。共享规则可能进入公开适配库。路径、脚本和说明仍可能包含个人信息。使用自有接口可选择仅本机保存。关闭「自动共享学校导课适配」会同时停用免费 AI。\n\n备份、日历与分享。您选择文件或从其他应用打开文件时，应用会读取对应内容。使用粘贴或复制功能会读写剪贴板。单独打开可识别的课程日历或标准课表 JSON 时优先在本机解析。其他材料交给 AI 前请核对发送内容。导出 ICS、JSON 或分享文件会将课表交给您选择的存储位置或接收应用。\n\n短口令。生成时，应用将课表和应用版本提交给 SleepDown，内容可含节次、课程名、教师、地点、周次和备注。解析时发送口令和版本。持有口令的人在 15 分钟有效期内可获取课表。过期后口令失效，已保存的副本不会随之删除。\n\nWebDAV 和本地备份。导出的 .sleepdown 文件未加密，可能包含多个课表、个人设置、壁纸、AI 对话、记忆、导入历史及相关附件。普通备份不写入自有 API Key、学校账号密码、WebDAV 密码或 ChatGPT 登录令牌。连接 WebDAV 时设备直接向指定网盘发送认证信息，并按操作列出、下载或上传文件。开启自动备份或恢复检查后，可在后台上传备份或检查远端文件。\n\n天气与节日。天气开关默认开启，需授予大致位置权限才会查询。首页、今日助理或相应小组件刷新时，会将系统最近的大致经纬度同时发送给小米天气和 Open-Meteo。天气结果在本机 30 分钟内可复用。关闭天气或撤销权限可停止新查询。调休查询发送年份，开启在线节日装扮后可自动下载并缓存素材。\n\n问题反馈。浏览、搜索、提交或删除反馈时，应用会向 SleepDown 发送本机随机生成的反馈令牌，用于识别本人记录。查询会发送搜索词、筛选和分页参数。提交会发送反馈编号、类别、标题、描述、应用版本及选填的联系方式。通过审核的反馈内容可能公开，联系方式不在公开列表展示。请勿在标题或描述中填写隐私信息。</string>
+    <string name="privacy_section_4_title">四、权限及用途</string>
+    <string name="privacy_section_4_body">下列权限包括系统自动授予、需要用户同意以及由系统限制使用的权限。定位、通知和特殊访问可在系统设置中管理。拒绝可选权限不影响手动查看和编辑课表。\n\nINTERNET 和 ACCESS_NETWORK_STATE 用于联网并判断后台任务的网络条件。POST_NOTIFICATIONS、POST_PROMOTED_NOTIFICATIONS 和 VIBRATE 用于提醒、实时通知、任务状态及振动反馈。\n\nSCHEDULE_EXACT_ALARM 用于准时提醒，RECEIVE_BOOT_COMPLETED 用于重启后恢复调度。ACCESS_NOTIFICATION_POLICY 和 MODIFY_AUDIO_SETTINGS 用于上课勿扰及媒体音量联动。\n\nACCESS_COARSE_LOCATION 用于天气。应用不申请精确定位权限。WRITE_EXTERNAL_STORAGE 仅限 Android 9 及以下系统保存网页下载文件。导入和导出也可使用系统文件选择器和临时文件访问授权。\n\nFOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC、FOREGROUND_SERVICE_SPECIAL_USE 和 WAKE_LOCK 用于实时提醒、AI 长任务、登录回调、下载及任务期间保持唤醒。REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 用于引导调整后台限制。REQUEST_INSTALL_PACKAGES 用于调起系统安装应用更新或可选组件。\n\ncom.xiaomanjun.sleepdownschedule.permission.COLOROS_COURSE_BRIDGE 是同签名组件读取课程的权限。com.xiaomanjun.sleepdownschedule.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION 用于限制应用内广播。moe.shizuku.manager.permission.API_V23 用于可选的 Shizuku 授权。小米实验功能可通过 Shizuku 或 Root 临时调整小米系统服务的联网规则并尝试恢复，期间可能影响该服务联网。</string>
+    <string name="privacy_section_5_title">五、服务提供方与接收方</string>
+    <string name="privacy_section_5_body">SleepDown 通过 api.sleepdownschedule.cn 提供配置、可选统计、额度核验、反馈、教务脚本共享和短口令服务。访问官网、接口或第三方服务时，接收方可获得来源 IP、请求时间、路径和客户端请求头等网络信息，用于响应请求、运行维护或限制异常访问。\n\nAI 接收方取决于所选接口或免费服务配置，包括 OpenAI（auth.openai.com、api.openai.com）、DeepSeek、小米 MiMo 或自定义服务。学校和认证服务、网盘以及外部链接由您选择。部分服务可能在境外处理信息，使用前请查阅相应服务的隐私与保留规则。\n\n小米天气（weatherapi.market.xiaomi.com）与 Open-Meteo（api.open-meteo.com）提供天气，timor.tech 提供节假日数据。GitHub、Gitee 及其内容分发服务提供教务与校园资源、节日装扮、版本信息或安装包。官网的第三方下载链接会打开对应平台。\n\nAndroid 桌面、通知系统和厂商服务可显示选定的提醒和课程。可选的同签名 ColorOS 课程组件使用兼容包名 com.suda.yzune.wakeupschedule，在本机保存课程快照并允许系统应用查询。主应用会检查相关组件、浏览器、Shizuku 和小米系统服务的可用性。应用未集成第三方广告、商业统计或崩溃采集 SDK。</string>
+    <string name="privacy_section_6_title">六、保存期限与保护措施</string>
+    <string name="privacy_section_6_body">本机数据通常保留至您删除、按设置清理、清除应用数据或卸载。部分缓存和升级恢复副本可能继续保留至清理。Android 系统云备份与换机迁移规则仅允许语言和部分外观偏好，未包含课表数据库、同意记录、账号凭据、安装编号、会话及附件。手动导出、WebDAV 和其他应用保存的副本需分别管理。\n\n自建接口使用 HTTPS。应用使用 Android Keystore 等机制保护本机保存的密钥、账号密码和授权令牌。普通课表数据、分享和导出文件不保证加密。自定义 AI、WebDAV 和部分教务地址可使用明文 HTTP，可能暴露凭据和内容，请优先使用 HTTPS。\n\n短口令过期后无法再用于获取课表。统计、额度记录、反馈、共享脚本和必要的服务日志按统计维护、配额核验、反馈处理、适配维护和安全排查所需期限保存。删除应用不会自动删除这些服务端记录。可按第八节请求查询或删除。</string>
+    <string name="privacy_section_7_title">七、共享与公开</string>
+    <string name="privacy_section_7_body">我们不出售或出租您的个人信息。请留意主动分享的文件、短口令、经审核公开的反馈、共享的学校适配规则及捐赠致谢中展示的昵称和金额。除上述功能、您授权的情形或依法需要外，不向无关方转让或公开您的信息。</string>
+    <string name="privacy_section_8_title">八、您的选择与权利</string>
+    <string name="privacy_section_8_body">您可查阅、更正、导出或删除课表，在应用内管理 AI 历史和记忆，或在「我的反馈」删除本人提交的记录。清除应用数据或重装可能导致反馈令牌丢失，之后可能无法自行管理原记录。\n\n在「设置 → 关于应用」可单独关闭安装与活跃统计，也可撤回隐私政策同意。撤回会保留本地课表和设置并返回引导，停止新的自动统计、配置刷新、天气、节日装扮、课表刷新和 WebDAV 同步请求。已经发送的内容无法追回，正在执行的任务可能继续完成。重新同意后，仍开启的功能可恢复运行。\n\n如需查阅、更正、删除服务端记录或撤下公开内容，请通过第十一节的渠道说明功能、时间和记录编号。我们会核实后处理。请勿公开发送安装编号、口令、密钥、联系方式或原始课表。</string>
     <string name="privacy_section_9_title">九、未成年人保护</string>
-    <string name="privacy_section_9_body">本应用面向各学段学生。未满 14 周岁的用户应在监护人陪同和同意下使用，尤其是 AI、反馈和捐赠等联网功能。请勿在 AI 对话或公开致谢名单中填写真实姓名、班级、联系方式或其他敏感身份信息。</string>
-    <string name="privacy_section_10_title">十、本政策的更新</string>
-    <string name="privacy_section_10_body">我们会随着功能或法律变化更新本政策，并在应用内和官网同步日期。若信息范围、权限或第三方服务发生实质变化，我们会提升版本号并再次展示政策，经您同意后生效。本次更新日期为 2026 年 12 月 26 日，版本 v2.1。</string>
+    <string name="privacy_section_9_body">未满 14 周岁的用户应由监护人陪同阅读并在监护人同意和指导下使用。请勿在 AI 材料、公开反馈、共享脚本或捐赠致谢中填写可识别未成年人的信息。监护人可联系我们处理相关数据。</string>
+    <string name="privacy_section_10_title">十、政策更新</string>
+    <string name="privacy_section_10_body">本次修订说明可选统计、文件发送方式、天气接收方、教务脚本、反馈公开、备份和系统联动。重要变化将通过新版政策告知并重新征求同意。应用更新和官网部署可能有时间差，请核对版本。</string>
     <string name="privacy_section_11_title">十一、联系我们</string>
-    <string name="privacy_section_11_body">如您对本政策或数据权利有疑问、意见、建议或投诉，请通过应用内设置 - 问题反馈、GitHub Issues（https://github.com/xiaomanjun233/SleepDown-Schedule/issues）或官网 https://sleepdownschedule.cn 联系开发者。</string>
+    <string name="privacy_section_11_body">在应用内打开「设置 → 问题反馈」，或访问 https://github.com/xiaomanjun233/SleepDown-Schedule/issues。GitHub Issues 对公众可见，涉及个人信息时请先说明请求类型并索取私下沟通方式。</string>
 </resources>

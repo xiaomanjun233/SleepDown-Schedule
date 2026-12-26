@@ -1,6 +1,6 @@
 # 凝光与 COUI-Kit 接入
 
-凝光视效位于 `app/src/main/java/com/xiaomanjun/sleepdownschedule/glow/`，底层以 Gradle 源码子模块 `:sleepdown-coui`（`third_party/coui-kit/`，MPL-2.0，参考 `ItosEO/COUI-Kit`）直接参与主工程编译。模块级详细扩展见 [third_party/coui-kit/SLEEPDOWN_INTEGRATION.md](../../third_party/coui-kit/SLEEPDOWN_INTEGRATION.md)。
+凝光视效位于 `app/src/main/java/com/xiaomanjun/sleepdownschedule/glow/`。底层的 Gradle 源码模块 `:sleepdown-coui` 直接参与主工程编译。详见[模块集成说明](../../third_party/coui-kit/SLEEPDOWN_INTEGRATION.md)和[第三方声明](../../THIRD_PARTY_NOTICES.md)。
 
 ## 1. 模块边界与材质开关
 

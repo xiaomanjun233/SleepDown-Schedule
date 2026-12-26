@@ -190,8 +190,12 @@ internal object ReminderPlan {
             .filter { payload ->
                 val start = payload.startAtMillis() ?: return@filter false
                 val end = payload.endAtMillis() ?: start
-                val visibleEnd = if (payload.duringClassEnabled) end else start
                 val effectiveLead = if (payload.leadMinutes >= 0) payload.leadMinutes else leadMinutes
+                val visibleEnd = when {
+                    payload.duringClassEnabled -> end
+                    effectiveLead == 0 -> minOf(end, start + LiveUpdatePayload.ON_TIME_WINDOW_MILLIS)
+                    else -> start
+                }
                 nowMillis >= start - effectiveLead.coerceAtLeast(0) * 60_000L &&
                     nowMillis < visibleEnd
             }

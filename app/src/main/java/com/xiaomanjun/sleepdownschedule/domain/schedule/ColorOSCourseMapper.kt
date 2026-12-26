@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -27,11 +28,18 @@ internal object ColorOSCourseMapper {
         colorForCourse: (CourseEntity) -> Int = { course ->
             (course.customColorArgb ?: state.config.cardColorArgb).toInt()
         },
-        nowMillis: Long = Long.MIN_VALUE
+        nowMillis: Long = Long.MIN_VALUE,
+        includeExams: Boolean = true,
+        includeTodos: Boolean = true
     ): ColorOSCourseExport {
         val exported = mutableListOf<ExportedCourse>()
         var skippedCount = 0
         projectedCoursesForDate(state, date).forEach { course ->
+            when (course.itemType) {
+                CourseItemType.EXAM -> if (!includeExams) return@forEach
+                CourseItemType.TODO -> if (!includeTodos || !course.reminderEnabled) return@forEach
+                CourseItemType.COURSE -> Unit
+            }
             if (course.isHiddenByPeriodAlignment()) {
                 skippedCount++
                 return@forEach

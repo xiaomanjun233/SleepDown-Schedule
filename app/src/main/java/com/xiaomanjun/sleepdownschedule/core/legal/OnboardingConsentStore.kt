@@ -9,9 +9,12 @@ internal object OnboardingConsentStore {
     private const val PreferencesName = "version_welcome"
     private const val Version20Seen = "version_2_0_4_onboarding_seen"
     private const val PreviouslyCompleted = "previously_completed_onboarding"
-    private const val PrivacyConsentGranted = "privacy_consent_granted_v1"
+    private const val AcceptedPolicy = "accepted_privacy_policy"
+    private const val PolicyVersion = "2.2"
+    private const val InstallationReporting = "installation_reporting"
     private const val MainActivityClassName = "com.xiaomanjun.sleepdownschedule.MainActivity"
     @Volatile private var consentSession = Any()
+    @Volatile private var reportingSession = Any()
 
     /** Work queued before withdrawal must stay cancelled even after a new agreement. */
     fun currentConsent(context: Context): () -> Boolean {
@@ -22,51 +25,75 @@ internal object OnboardingConsentStore {
     }
 
     fun hasSeen(context: Context): Boolean =
-        preferences(context).getBoolean(Version20Seen, false)
+        hasPrivacyConsent(context) && preferences(context).getBoolean(Version20Seen, false)
 
-    /**
-     * Whether the user currently consents to the privacy policy. Automatic network work (remote
-     * config, installation statistics, background refresh/backup, weather, festive themes) must
-     * check this before sending anything. Finishing onboarding implies consent; withdrawing clears
-     * both flags so collection stops until the user explicitly agrees again.
-     */
-    fun hasPrivacyConsent(context: Context): Boolean {
-        val prefs = preferences(context)
-        return prefs.getBoolean(PrivacyConsentGranted, false) || prefs.getBoolean(Version20Seen, false)
+    /** A completed tutorial is not evidence of agreement to the current policy. */
+    fun hasPrivacyConsent(context: Context): Boolean =
+        preferences(context).getString(AcceptedPolicy, null) == PolicyVersion
+
+    fun reportsInstallation(context: Context): Boolean =
+        hasPrivacyConsent(context) && preferences(context).getBoolean(InstallationReporting, false)
+
+    fun currentReportingConsent(context: Context): () -> Boolean {
+        val app = context.applicationContext
+        val consent = currentConsent(app)
+        val session = reportingSession
+        val enabled = reportsInstallation(app)
+        return { enabled && session === reportingSession && consent() && reportsInstallation(app) }
+    }
+
+    fun setInstallationReporting(context: Context, enabled: Boolean) {
+        if (!hasPrivacyConsent(context) || reportsInstallation(context) == enabled) return
+        preferences(context).edit(commit = true) { putBoolean(InstallationReporting, enabled) }
+        reportingSession = Any()
+        if (!enabled) SleepDownRemoteConfig.onReportingRevoked()
     }
 
     /** Records the explicit tap on the agreement page's agree button; effective immediately. */
-    fun grantPrivacyConsent(context: Context) {
+    fun grantPrivacyConsent(context: Context, reportInstallation: Boolean = false) {
         val appContext = context.applicationContext
-        if (hasPrivacyConsent(appContext)) return
-        preferences(appContext).edit(commit = true) { putBoolean(PrivacyConsentGranted, true) }
+        if (hasPrivacyConsent(appContext)) {
+            setInstallationReporting(appContext, reportInstallation)
+            return
+        }
+        preferences(appContext).edit(commit = true) {
+            putString(AcceptedPolicy, PolicyVersion)
+            putBoolean(InstallationReporting, reportInstallation)
+            remove("privacy_consent_granted_v1")
+        }
         SleepDownRemoteConfig.onConsentGranted(appContext)
     }
 
     fun markSeen(context: Context) {
         val appContext = context.applicationContext
-        val alreadyConsented = hasPrivacyConsent(appContext)
+        if (!hasPrivacyConsent(appContext)) return
         preferences(appContext).edit(commit = true) {
             putBoolean(Version20Seen, true)
             putBoolean(PreviouslyCompleted, true)
         }
-        if (!alreadyConsented) SleepDownRemoteConfig.onConsentGranted(appContext)
     }
 
     fun hasPreviouslyCompleted(context: Context): Boolean =
-        hasSeen(context) || preferences(context).getBoolean(PreviouslyCompleted, false)
+        preferences(context).run { getBoolean(Version20Seen, false) || getBoolean(PreviouslyCompleted, false) }
 
-    /** Preserves all user schedules and settings, revokes onboarding consent, and restarts at onboarding. */
-    fun withdrawConsentAndRestartOnboarding(context: Context) {
+    /** Explicit refusal also cancels work queued after an earlier tap on Agree. */
+    fun revokePrivacyConsent(context: Context) {
         val appContext = context.applicationContext
+        if (!hasPrivacyConsent(appContext)) return
         val completed = hasPreviouslyCompleted(appContext)
         preferences(appContext).edit(commit = true) {
             putBoolean(PreviouslyCompleted, completed)
             putBoolean(Version20Seen, false)
-            putBoolean(PrivacyConsentGranted, false)
+            remove(AcceptedPolicy)
+            remove(InstallationReporting)
+            remove("privacy_consent_granted_v1")
         }
         consentSession = Any()
         SleepDownRemoteConfig.onConsentRevoked()
+    }
+
+    fun withdrawConsentAndRestartOnboarding(context: Context) {
+        revokePrivacyConsent(context)
         val restartIntent = Intent()
             .setClassName(context.packageName, MainActivityClassName)
             .setAction(Intent.ACTION_MAIN)

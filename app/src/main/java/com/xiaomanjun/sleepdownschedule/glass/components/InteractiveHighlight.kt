@@ -15,7 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Tracks Kyant press/drag elastic motion for liquid glass controls.
+ * Tracks elastic press and drag motion for liquid glass controls.
  * Pointer-following light rendering is owned uniformly by COUI [com.itos.coui.effect.rememberCouiSpotlight].
  */
 class InteractiveHighlight(

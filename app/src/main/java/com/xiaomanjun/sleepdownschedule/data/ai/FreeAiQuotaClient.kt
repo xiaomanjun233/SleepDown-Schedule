@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.Settings
 import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -227,6 +228,8 @@ class FreeAiQuotaClient(
         actionId: String
     ): FreeAiQuotaConsumeResult {
         val appContext = context.applicationContext
+        val allowed = OnboardingConsentStore.currentConsent(appContext)
+        check(allowed()) { "请先同意隐私政策" }
         val subjectId = FreeAiQuotaIdentity.resolveSubjectId(appContext)
         val payload = FreeAiQuotaCodec.encodeConsumeBody(subjectId, kind, actionId)
         val connection = openConnection(
@@ -235,6 +238,7 @@ class FreeAiQuotaClient(
             installationId = subjectId
         )
         try {
+            check(allowed()) { "已撤回隐私政策同意" }
             connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val headers = extractQuotaHeaders(connection)
@@ -290,6 +294,8 @@ class FreeAiQuotaClient(
 
     fun fetchSnapshot(context: Context): FreeAiQuotaSnapshot {
         val appContext = context.applicationContext
+        val allowed = OnboardingConsentStore.currentConsent(appContext)
+        check(allowed()) { "请先同意隐私政策" }
         val subjectId = FreeAiQuotaIdentity.resolveSubjectId(appContext)
         val connection = openConnection(
             path = "/api/v1/ai/quota",
@@ -297,6 +303,7 @@ class FreeAiQuotaClient(
             installationId = subjectId
         )
         try {
+            check(allowed()) { "已撤回隐私政策同意" }
             val status = connection.responseCode
             val headers = extractQuotaHeaders(connection)
             if (status in 200..299) {
@@ -329,6 +336,7 @@ class FreeAiQuotaClient(
         require(base.isNotBlank()) { "未配置每日免费 AI 服务端地址" }
         return (URL("$base$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            instanceFollowRedirects = false
             useCaches = false
             connectTimeout = QuotaTimeoutMs
             readTimeout = QuotaTimeoutMs

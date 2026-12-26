@@ -4,7 +4,7 @@
     <string name="settings_detail_ai_disabled_summary">Only the local schedule is used while AI stays offline. Saved API keys are kept.</string>
     <string name="settings_detail_shared_school_adapter">Shared school connector</string>
     <string name="settings_detail_auto_share_adapter">Auto-share connectors</string>
-    <string name="settings_detail_auto_share_adapter_summary">Share only import rules with classmates at the same school after a successful AI import. No personal schedule or account data is included. Required for free AI.</string>
+    <string name="settings_detail_auto_share_adapter_summary">Saving a school portal import with free AI shares the script, school, page URL, connector details, course count, installation ID and version info with SleepDown. Your own provider lets you keep scripts local.</string>
     <string name="settings_detail_signing_out">Signing out…</string>
     <string name="settings_detail_sign_out">Sign out</string>
     <string name="settings_detail_sign_out_failed">Sign-out did not finish. Try again.</string>
@@ -33,6 +33,8 @@
     <string name="settings_detail_responses_unsupported">This model does not support the Responses API. The standard chat API will be used.</string>
     <string name="settings_detail_file_upload">File uploads</string>
     <string name="settings_detail_file_upload_summary">Allow this interface to receive images in chat and imports</string>
+    <string name="settings_detail_pdf_direct">Original PDF input</string>
+    <string name="settings_detail_pdf_direct_summary">Enable only if the endpoint and model accept PDF files. Otherwise the app sends page images.</string>
     <string name="settings_detail_structured_output">Structured output</string>
     <string name="settings_detail_testing_management">Test &amp; manage</string>
     <string name="settings_detail_connection_test">Test connection</string>
@@ -52,7 +54,7 @@ Turning it off disables daily free AI. Your own API key and ChatGPT account are 
     <string name="settings_detail_enable_adapter_title">Enable school sharing first</string>
     <string name="settings_detail_enable_adapter_message">School connector sharing is off, so daily free AI is unavailable.
 
-Free AI is paid for by the developer and needs shared school support. Turn sharing on to continue, or use your own API key or ChatGPT account.</string>
+When enabled, saving a school portal import with free AI automatically sends SleepDown the script, school, page URL without query or fragment, connector notes and ID, verification result, course count, random installation ID, app version and platform. Scripts may be published. Paths, scripts and notes can contain personal information. You can also use your own API key or ChatGPT account.</string>
     <string name="settings_detail_later">Not now</string>
     <string name="settings_detail_enable_free_ai">Enable sharing and free AI</string>
     <string name="settings_detail_testing_connection">Testing connection…</string>

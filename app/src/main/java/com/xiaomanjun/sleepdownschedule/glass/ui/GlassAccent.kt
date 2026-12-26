@@ -104,7 +104,7 @@ internal fun Modifier.verticalGlassAccent(
                 val edgeMesh = if (surroundingEdgeGlow) courseEdgeGlowMesh(
                     bounds ?: Rect(Offset.Zero, size), 20.dp.toPx(), edgeColor, edgeStrength
                 ) else null
-                // Kyant's HighlightStyle uses Plus to add light. Feed it the course RGB from
+                // HighlightStyle uses Plus to add light. Feed it the course RGB from
                 // the cached mesh in both views/styles; white here is only a neutral multiplier.
                 val edgePaint = Paint().apply {
                     color = Color.White

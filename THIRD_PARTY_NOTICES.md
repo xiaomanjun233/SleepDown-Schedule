@@ -29,15 +29,24 @@ local interaction styling).
 
 ## compose-miuix-ui/miuix
 
-The Miuix UI, preference, and icon library dependencies and local source build
-patches have been removed from SleepDown-Schedule (replaced by COUI-Kit and
-internal overlay/picker primitives). Three vector drawable icons converted from
+Three vector drawable icons converted from
 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) remain in
 `app/src/main/res/drawable/` (`ic_dock_week.xml`,
 `ic_home_edit.xml`, and `ic_home_more.xml`) with their Apache-2.0
 attribution headers retained.
 
 License: Apache License, Version 2.0.
+
+## SharedViewKit
+
+The Android application uses the 金标联盟 SharedViewKit SDK
+(`gsai.sdk:sharedview-kit:1.0.0.4`) for shared element transitions on supported
+devices. The vendor distributes this binary SDK under its own terms.
+
+## Lucide and Feather
+
+The website uses Lucide SVG icons. The [bundled license notices](sleepdown-site/assets/icons/LUCIDE-LICENSE.txt)
+cover Lucide (ISC) and the Feather-derived icons (MIT).
 
 ## ShiGuangSchedule/shiguang_warehouse
 
@@ -58,7 +67,7 @@ License: MIT License.
 
 ## Square OkHttp / Okio
 
-The WebDAV transport uses [OkHttp](https://github.com/square/okhttp) 4.12.0
+WebDAV, feedback and update requests use [OkHttp](https://github.com/square/okhttp) 4.12.0
 and its [Okio](https://github.com/square/okio) dependency.
 
 License: Apache License, Version 2.0. Upstream license texts are available in
@@ -70,5 +79,3 @@ and [Okio LICENSE.txt](https://github.com/square/okio/blob/master/LICENSE.txt).
 The optional Xiaomi notification workaround, HSV course text color tuning, and shared
 community `edu-ai-dock` connector ecosystem were independently implemented without
 copying source code from [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule).
-The earlier adapted `NexioProgressiveBlur.kt` shader has been removed and replaced with
-COUI-Kit's MPL-2.0 `drawCouiGradientBackdrop`; no AGPL-3.0 code is compiled into the APK.

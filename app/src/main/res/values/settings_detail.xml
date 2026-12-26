@@ -5,7 +5,7 @@
     <string name="settings_detail_ai_disabled_summary">停用后只使用本地课表，AI 不会联网；已填写的 API Key 仍会保留</string>
     <string name="settings_detail_shared_school_adapter">共享学校适配</string>
     <string name="settings_detail_auto_share_adapter">自动共享学校导课适配</string>
-    <string name="settings_detail_auto_share_adapter_summary">AI 导课成功后自动分享给同校同学，只含导课规则，不含个人课表和账号；使用免费 AI 时需保持开启</string>
+    <string name="settings_detail_auto_share_adapter_summary">使用免费 AI 教务导课并保存课表后，会向 SleepDown 共享脚本、学校、页面地址、适配信息、课程数、安装编号和版本等。自有接口可仅本机保存。</string>
     <string name="settings_detail_signing_out">正在退出…</string>
     <string name="settings_detail_sign_out">退出登录</string>
     <string name="settings_detail_sign_out_failed">退出未完成，请重试。</string>
@@ -34,6 +34,8 @@
     <string name="settings_detail_responses_unsupported">当前模型不支持 Responses 接口，将使用常规对话接口</string>
     <string name="settings_detail_file_upload">文件上传</string>
     <string name="settings_detail_file_upload_summary">允许在对话与导入时向该接口发送图片</string>
+    <string name="settings_detail_pdf_direct">支持 PDF 原文件</string>
+    <string name="settings_detail_pdf_direct_summary">仅在接口和模型支持 PDF 文件输入时开启。关闭后改发页面图片。</string>
     <string name="settings_detail_structured_output">结构化输出</string>
     <string name="settings_detail_testing_management">测试与管理</string>
     <string name="settings_detail_connection_test">连接测试</string>
@@ -53,7 +55,7 @@
     <string name="settings_detail_enable_adapter_title">需要先开启共享学校适配</string>
     <string name="settings_detail_enable_adapter_message">你已关闭「自动共享学校导课适配」，暂时无法使用每日免费 AI。
 
-免费 AI 由开发者承担费用，需要大家一起完善各校导课支持。开启后即可继续使用，也可以改用自己的 API Key 或 ChatGPT 账号。</string>
+开启后，使用免费 AI 教务导课并保存课表时，会自动向 SleepDown 发送脚本、学校、去掉查询参数和片段的页面地址、适配说明与编号、验证结果、课程数、随机安装编号、应用版本和平台。脚本可能公开，路径、脚本和说明仍可能含个人信息。也可改用自己的 API Key 或 ChatGPT 账号。</string>
     <string name="settings_detail_later">暂不开启</string>
     <string name="settings_detail_enable_free_ai">开启并启用免费 AI</string>
     <string name="settings_detail_testing_connection">正在测试连接…</string>

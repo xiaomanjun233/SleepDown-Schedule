@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.room.InvalidationTracker
 import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.data.preferences.ReminderPreferenceKeys
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapper
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.widgetUsesDarkTheme
@@ -119,10 +120,21 @@ object ColorOSCourseBridge {
                 putString("show_table_id", ColorOSCourseProviderContract.showTableIdJson(snapshot.config.id))
                 putString("table_list", ColorOSCourseProviderContract.tableListJson(snapshot.schedules))
             }
+            val parallelLiveUpdate = ColorOSCourseExperiment.allowsParallelLiveUpdate(context)
+            val includeExams = !parallelLiveUpdate && ReminderPreferenceKeys.isExamReminderEnabled(context)
+            val includeTodos = !parallelLiveUpdate
             val baseRows = Bundle()
             repeat(8) { offset ->
                 val date = today.plusDays(offset.toLong())
-                val base = ColorOSCourseMapper.export(date, snapshot, zone, courseColor, System.currentTimeMillis()).json
+                val base = ColorOSCourseMapper.export(
+                    date = date,
+                    state = snapshot,
+                    zoneId = zone,
+                    colorForCourse = courseColor,
+                    nowMillis = System.currentTimeMillis(),
+                    includeExams = includeExams,
+                    includeTodos = includeTodos
+                ).json
                 val key = "course|$date"
                 baseRows.putString(key, base)
                 rows.putString(key, ColorOSCourseExperiment.appendTestPreview(context, base, date, zone))
