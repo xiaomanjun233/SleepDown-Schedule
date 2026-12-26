@@ -1,6 +1,6 @@
 # SleepDown Schedule 开发指南
 
-本文件供人和各类 AI 编程助手共同使用，保留长期有效的协作原则、数据边界和交付方式。开始任务时完整阅读本文件，接续工作再读 [当前交接](docs/AI_HANDOFF.md) 并核对实际 Git 状态；其余文档按任务查阅，入口见 [docs/README.md](docs/README.md)。兼容与渠道关系见 [兼容要求](docs/guide/compatibility.md)，分支、CI 门禁、PR 与发布步骤统一见 [开发规范](docs/guide/development-workflow.md)，文档编写遵循 [文档维护规范](docs/guide/documentation-spec.md)，外部贡献见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+本文件供人和各类 AI 编程助手共同使用，保留长期有效的协作原则、数据边界和交付方式。开始任务时完整阅读本文件，接续工作时核对实际 Git 和 PR 状态，若有本地交接则一并阅读；其余文档按任务查阅，入口见 [docs/README.md](docs/README.md)。兼容与渠道关系见 [兼容要求](docs/guide/compatibility.md)，分支、CI 门禁、PR 与发布步骤统一见 [开发规范](docs/guide/development-workflow.md)，文档编写遵循 [文档维护规范](docs/guide/documentation-spec.md)，外部贡献见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 判断与执行
 
@@ -17,9 +17,9 @@
 ## 文档与事实来源
 
 - 代码、构建配置、Manifest、数据库迁移和实际设备行为是当前实现的事实来源。文档中的历史版本、数量、路径和实验参数需要对照代码。
-- 专项文档直接描述当前架构、模块边界与维护约定，遵循 [文档维护规范](docs/guide/documentation-spec.md)，禁止在 `docs/` 中堆叠带日期的单次排查报告或流水账；`docs/AI_HANDOFF.md` 保持 ≤120 行活页。
+- 专项文档直接描述当前架构、模块边界与维护约定，遵循 [文档维护规范](docs/guide/documentation-spec.md)，禁止在 `docs/` 中堆叠带日期的单次排查报告或流水账。本地交接仅供当前工作区使用，不得提交。
 - 文档冲突先检查适用范围和证据，在授权范围内更新过时说明。不要为满足旧清单扩大本次修改。
-- 长期规则只在所属规范中维护，其他入口引用它；当前分支、未完成事项和已获授权写入 `docs/AI_HANDOFF.md`（覆盖旧已完成记录）。交接中的授权是历史摘要，接手者须能追溯到用户指令，不能把文档本身当作新增授权。
+- 长期规则只在所属规范中维护，其他入口引用它；面向协作者的进度、验证结果与待办写入 PR，涉及本机环境的交接仅在本地保留。交接中的授权是历史摘要，接手者须能追溯到用户指令，不能把文档本身当作新增授权。
 - 目录与依赖：[project-structure.md](docs/architecture/project-structure.md)。`app` 负责装配，`feature` 负责功能，`domain/model` 负责规则与模型，`data` 负责持久化，`core` 负责通用能力；`core/data/domain` 不依赖具体功能页面。
 - `glow/`（COUI-Kit 凝光）与 `glass/`（液态玻璃）平级，共用 `backdrop/` 的背景采样与 `:sleepdown-backdrop` 底层渲染模块。`platform/coloros/` 维护厂商系统交互，`transition/` 维护跨 Activity 转场。独立官网 `sleepdown-site/` 不参与 Android 构建；项目已移除 Miuix 依赖，无需任何外部补丁目录即可直接构建。
 

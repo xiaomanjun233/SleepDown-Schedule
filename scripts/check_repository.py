@@ -55,8 +55,6 @@ def check(root: Path, files: set[str]) -> tuple[set[str], list[str]]:
         if not path.endswith(".md"):
             continue
         body = (root / path).read_text(encoding="utf-8-sig")
-        if path == "docs/AI_HANDOFF.md" and len(body.splitlines()) > 120:
-            errors.append(f"{path} exceeds 120 lines")
         for target in targets(body, path, False):
             linked.add(target)
             if target not in known:

@@ -3,7 +3,7 @@
 本目录维护 SleepDown 课程表的**现行技术规范与模块文档**，以仓库代码、构建配置、Manifest 与自动化检查为事实来源。
 
 - 首次参与开发请先阅读 [项目介绍](../README.md) 与 [快速开始](guide/getting-started.md)。
-- 参与代码贡献与 AI 协作请先阅读 [协作约定](../AGENTS.md)、[贡献指南](../CONTRIBUTING.md) 与 [当前交接](AI_HANDOFF.md)。
+- 参与代码贡献与 AI 协作请先阅读 [协作约定](../AGENTS.md) 与 [贡献指南](../CONTRIBUTING.md)。
 
 ## 文档总览
 
@@ -26,6 +26,5 @@
 
 ### 其他常用入口
 
-- [当前工作交接](AI_HANDOFF.md) — 活跃分支、最新基线与进行中待办（活页维护）
 - [更新记录](../CHANGELOG.md) — 主线正式版本摘要（完整发版说明见 GitHub / Gitee Releases）
 - [第三方开源许可与声明](../THIRD_PARTY_NOTICES.md) — 内建模块与外部依赖许可归属

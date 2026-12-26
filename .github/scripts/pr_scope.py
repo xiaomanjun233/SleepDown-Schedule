@@ -24,7 +24,7 @@ def forbidden_path(path: str) -> bool:
         parts[0] in {"sleepdown-server", "sleepdown-promo", "tmp", "debug-artifacts", ".gradle-user-home", ".sleepdown-secrets", ".codex-attachments"}
         or any(part in {"build", ".gradle", ".kotlin"} for part in parts)
         or PurePosixPath(path.lower()).suffix in {".jks", ".keystore", ".apk", ".aab", ".db", ".sqlite", ".sqlite3"}
-        or parts[-1] in {"local.properties", ".env", "ui.xml", "keystore.properties"}
+        or parts[-1] in {"local.properties", ".env", "ui.xml", "keystore.properties", "ai_handoff.md"}
         or parts[-1].endswith((".db-wal", ".db-shm", ".db-journal", ".apk.idsig", ".sleepdown"))
     )
 

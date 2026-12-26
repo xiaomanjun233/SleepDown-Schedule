@@ -2,7 +2,7 @@
 
 欢迎提交问题反馈、文档和代码修复。贡献前阅读 [许可证](LICENSE.md)与 [AGENTS.md](AGENTS.md)中的项目约定。涉及数据格式、系统权限或大幅交互变化时，建议先在 Issue 说明场景；没有 Issue 编号也可以提交 PR。
 
-`main` 是唯一持续开发入口，普通 PR 面向上游 `main`。开始前请查看 [兼容要求](docs/guide/compatibility.md) 与 [当前交接](docs/AI_HANDOFF.md)。
+`main` 是唯一持续开发入口，普通 PR 面向上游 `main`。开始前请查看 [兼容要求](docs/guide/compatibility.md) 与[开发规范](docs/guide/development-workflow.md)。
 
 ## 外部贡献：从 Fork 到合并
 
@@ -20,7 +20,7 @@ git fetch --no-tags upstream main
 git switch -c fix/my-change upstream/main
 ```
 
-使用 AI 辅助贡献时，由提交者核对代码、来源和验证结果。只写实际执行的检查，界面截图或录屏按需提供并去除个人信息。需要换助手接续时，保留任务分支与 PR，按 [文档维护规范](docs/guide/documentation-spec.md) 精简更新 `docs/AI_HANDOFF.md`，不要求下一位从头实现或重跑无关测试。
+使用 AI 辅助贡献时，由提交者核对代码、来源和验证结果。只写实际执行的检查，界面截图或录屏按需提供并去除个人信息。接续工作时保留任务分支，在原 PR 中更新验证依据和待办。个人交接文件留在本地。
 
 ## 本地构建与验证
 
@@ -52,7 +52,7 @@ PowerShell 可按改动范围分别执行编译与定向测试。需要复现完
 - 是否运行 Android 由整个 PR diff 决定。纯文档 PR 跳过 Android；Android PR 的最后一笔提交即使只改文档，仍按整个 PR 检查。
 - Android 检查包含 Kotlin 编译、全量 JVM 单测（含真实 SQLite Room 迁移测试）及 Debug 打包。具体入口见 [pr-checks.yml](.github/workflows/pr-checks.yml)，它不替代设备体验验收；skipped 也不代表测试通过。
 - 首次 Fork 工作流可能需要维护者批准。工作流使用 `pull_request` 与只读权限，不向贡献者代码提供仓库密钥。
-- 外部贡献由维护者审阅。批准数量、必需检查、代码所有者审查和管理员豁免以 GitHub 当前配置为准；文档不自动修改分支保护或增加维护者自审流程。
+- 提交评审后由 CODEOWNERS 指定的维护者审核。请在原分支推送修订并回复讨论。新增代码后需要重新审核，合并前须同步最新 `main`、解决讨论并通过 `PR checks`。
 
 维护者沿用现有仓库权限，无需 Fork；普通工作使用短期分支和 PR。提交粒度、CI 门禁、合并与发布规则统一见 [开发、CI 与发布规范](docs/guide/development-workflow.md)，避免在多个入口维护不同规则。
 

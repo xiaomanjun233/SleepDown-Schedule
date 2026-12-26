@@ -37,7 +37,7 @@ class RepositoryChecks(unittest.TestCase):
 
     def test_private_artifacts_are_rejected_but_room_schemas_are_allowed(self):
         for path in ("SleepDown-Server/file", "app/build/file", "app/backup.sleepdown", "backup.db-wal",
-                     "tmp/test.xml", "signing.KEYSTORE", ".env", "ui.xml"):
+                     "tmp/test.xml", "signing.KEYSTORE", ".env", "ui.xml", "docs/AI_HANDOFF.md", "ai_handoff.md"):
             self.assertTrue(pr_scope.forbidden_path(path), path)
         self.assertFalse(pr_scope.forbidden_path("app/schemas/db/53.json"))
 
