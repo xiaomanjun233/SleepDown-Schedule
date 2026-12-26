@@ -141,7 +141,7 @@ internal object TodayCoursesWidgetRenderer {
         )
         val courses = allCourses.take(metrics.maxCourses)
         val layout = when (variant) {
-            TodayWidgetVariant.LARGE -> R.layout.widget_today_courses_miuix_adaptive_v4
+            TodayWidgetVariant.LARGE -> R.layout.widget_today_courses_card_adaptive_v4
             TodayWidgetVariant.SQUARE -> R.layout.widget_today_courses_square_adaptive_v2
         }
         val dark = widgetUsesDarkTheme(context)

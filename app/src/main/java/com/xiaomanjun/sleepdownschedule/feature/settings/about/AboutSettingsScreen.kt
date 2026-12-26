@@ -72,7 +72,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 
 /** 关于页保留版本入口，更新和历史日志交给独立的全屏页面。 */
 @Composable
-internal fun ColorOsAboutSettingsScreen(
+internal fun AboutSettingsScreen(
     state: AppState, backdrop: Backdrop?, onDonate: () -> Unit, onPrivacyPolicy: () -> Unit,
     onSoftwareUpdate: () -> Unit,
 ) {

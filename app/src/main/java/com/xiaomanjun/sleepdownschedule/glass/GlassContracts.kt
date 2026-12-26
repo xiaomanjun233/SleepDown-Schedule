@@ -42,7 +42,7 @@ enum class GlassMaterialRole {
     SimpleBlur
 }
 
-/** Optical colour tier used by the current MeowDesign liquid-glass model. */
+/** Optical colour tier used by the SleepDown liquid-glass model. */
 enum class GlassMaterialTier(internal val shaderValue: Float) {
     None(0f),
     Control(1f),

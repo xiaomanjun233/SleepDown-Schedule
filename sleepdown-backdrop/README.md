@@ -26,4 +26,4 @@ SleepDown 内部的背景采样与液态光学渲染引擎模块，包名与 And
 ## 验证与归档
 
 - 单元测试：运行 `:sleepdown-backdrop:testAndroidHostTest`，覆盖录制复用身份、采样几何、动态轮廓失效与效果边界。
-- 历史参考：重构前的上游基线差异补丁归档于 [patches/kyant-backdrop-2.0.0-sleepdown.patch](../patches/kyant-backdrop-2.0.0-sleepdown.patch)（仅作历史溯源，切勿应用至本目录）；应用层玻璃架构详见 [LIQUID_GLASS_FRAMEWORK.md](../docs/performance/LIQUID_GLASS_FRAMEWORK.md)。
+- 应用层玻璃架构与性能基线详见 [liquid-glass.md](../docs/visual/liquid-glass.md)。

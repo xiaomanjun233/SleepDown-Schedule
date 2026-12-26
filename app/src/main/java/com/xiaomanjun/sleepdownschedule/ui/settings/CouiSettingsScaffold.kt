@@ -309,7 +309,7 @@ internal fun CouiSettingsPageScaffold(
                         LocalCouiSettingsContentPadding provides padding,
                     ) {
                         Box(Modifier.fillMaxSize()
-                            // COUI 顶栏已从 Scaffold 的正文源采样；液态才需要第二份 Kyant 正文源。
+                            // COUI 顶栏已从 Scaffold 的正文源采样；液态玻璃模式才需要第二份 Backdrop 正文源。
                             .then(if (sampling && LocalCouiLiquidMaterial.current) Modifier.glassBackdropProducer(source) else Modifier)
                             .background(colors.background)
                             .then(if (rootSearch != null) imeAvoidance else Modifier)) { content(padding, backgroundSource) }

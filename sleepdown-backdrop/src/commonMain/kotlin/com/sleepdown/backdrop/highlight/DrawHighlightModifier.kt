@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import com.sleepdown.backdrop.internal.ShapeProvider
 
-/** Draws only the normal Kyant edge; it never records or samples scene content. */
+/** Draws only the standard glass highlight edge; it never records or samples scene content. */
 fun Modifier.drawHighlight(
     shape: () -> Shape,
     highlight: () -> Highlight? = { Highlight.Default }

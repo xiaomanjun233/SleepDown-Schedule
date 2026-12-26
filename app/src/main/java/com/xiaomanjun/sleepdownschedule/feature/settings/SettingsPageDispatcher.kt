@@ -23,7 +23,7 @@ import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavSettingsScre
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.AutoUpdateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.ChangelogSettingsScreen
-import com.xiaomanjun.sleepdownschedule.feature.settings.about.ColorOsAboutSettingsScreen
+import com.xiaomanjun.sleepdownschedule.feature.settings.about.AboutSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCustomizationScreen
 import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
@@ -213,7 +213,7 @@ internal fun SharedSettingsPageContent(
                 )
             }
         }
-        SettingsPage.About -> ColorOsAboutSettingsScreen(
+        SettingsPage.About -> AboutSettingsScreen(
             state = pageState,
             backdrop = backdrop,
             onDonate = { actions.onOpenPage(SettingsPage.Donate) },

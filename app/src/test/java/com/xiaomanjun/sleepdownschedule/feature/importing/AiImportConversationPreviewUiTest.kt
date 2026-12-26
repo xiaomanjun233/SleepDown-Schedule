@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.app.Application
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
@@ -356,6 +357,7 @@ class AiImportConversationPreviewUiTest {
 
     @Test fun verifiedScriptCanBeSavedAndUploadedIndependentlyOfCourseImport() {
         val context = compose.activity
+        OnboardingConsentStore.grantPrivacyConsent(context)
         val taskId = "save-script-task"
         val name = "保存入口验证学校"
         val script = "// original source\n(async()=>{window.shiguangBridge.notifyTaskCompletion()})()"

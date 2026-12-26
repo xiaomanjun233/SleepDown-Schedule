@@ -58,7 +58,7 @@ internal class BackdropCoordinateMapping {
             sourceToConsumer[3, 0] = origin.x
             sourceToConsumer[3, 1] = origin.y
         }
-        // LayoutCoordinates already includes the popup's graphics layers. Applying Kyant's
+        // LayoutCoordinates already includes the popup's graphics layers. Applying the default
         // explicit layerBlock inverse as well would compensate the same transform twice.
         withTransform({ transform(sourceToConsumer) }) { drawLayer(image) }
     }

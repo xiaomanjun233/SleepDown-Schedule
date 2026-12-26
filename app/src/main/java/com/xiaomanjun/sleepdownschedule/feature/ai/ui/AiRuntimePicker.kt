@@ -136,7 +136,7 @@ internal fun AiRuntimePicker(
     val context = LocalContext.current
     // Settings pages expose their complete root underlay through LocalSettingsPopupBackdrop. The
     // home Agent has no settings scaffold, so use the same complete dialog-scene producer that its
-    // root Miuix host keeps outside the popup tree before falling back to the trigger's local glass.
+    // root overlay host keeps outside the popup tree before falling back to the trigger's local glass.
     val popupBackdrop = LocalSettingsPopupBackdrop.current
         ?: LocalCenteredDialogSceneBackdrop.current
         ?: backdrop
@@ -349,7 +349,7 @@ internal fun AiRuntimePicker(
                 labelContent()
             }
         }
-        // Miuix retains measured parent/host bounds while closed. A complete new opening
+        // Overlay host retains measured parent/host bounds while closed. A complete new opening
         // must measure the current anchor (especially after IME movement); a reversal keeps
         // the same session so its in-flight spring and source geometry remain continuous.
         key(state.popupSession) {

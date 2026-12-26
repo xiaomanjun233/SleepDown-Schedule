@@ -42,7 +42,7 @@ internal fun rememberHomeDetailCapture(window: HomeWindowGeometry): HomeDetailCa
     return remember(window, underlay, popup) { HomeDetailCapture(window, underlay, popup) }
 }
 
-/** The page and the Miuix popup host are siblings. Never record a popup into its own source. */
+/** The page and the overlay popup host are siblings. Never record a popup into its own source. */
 internal class HomeDetailCapture(
     private val window: HomeWindowGeometry,
     val underlay: GraphicsLayer,
@@ -155,7 +155,7 @@ internal class HomeDetailCapture(
                 }
                 val fullSnapshot = windowSnapshot?.bitmap ?: layeredSnapshot
                 // This source is not a normal page: the home underlay and QuickSheet are two
-                // sibling draw layers in the root Miuix Scaffold. Preserve their already
+                // sibling draw layers in the root overlay host. Preserve their already
                 // composed frame for the destination-side depth/blur renderer; cross-window
                 // blur cannot reconstruct that Compose backdrop topology on ColorOS.
                 val snapshotOriginInWindow = windowSnapshot?.originInWindow

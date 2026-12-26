@@ -120,7 +120,7 @@ internal object XiaomiSuperIsland {
         ).apply {
             description = context.getString(R.string.notification_channel_super_island_desc)
             setShowBadge(true)
-            // Match Nexio: an app-managed course DND rule must not suppress its own island.
+            // An app-managed course DND rule must not suppress its own island.
             if (manager.isNotificationPolicyAccessGranted) setBypassDnd(true)
         })
     }

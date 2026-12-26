@@ -761,7 +761,7 @@ internal fun CampusFloatingSearchBar(
 }
 
 /**
- * Dropdown preference row reusing SleepDown's public [SettingsDropdownPopup] (anchored Miuix
+ * Dropdown preference row reusing SleepDown's public [SettingsDropdownPopup] (anchored
  * morph, COUI-Kit blur/edge/spotlight, slide selection, and [CouiIcons.Popup] trigger chevron).
  */
 @Composable

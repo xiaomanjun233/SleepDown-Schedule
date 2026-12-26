@@ -100,16 +100,16 @@ import com.xiaomanjun.sleepdownschedule.glass.sleepDownGlassSurface
 
 /**
  * Light/dark-agnostic Control Center geometry & material tokens grounded in ColorOS 17 SystemUI
- * (`OplusQsSmoothRoundUtil`: weight `3.0f`, `28dp -> 39dp`, `24dp -> 34dp`, COUI `CouiPageDefaults.shape = 24dp/3f`)
+ * (continuous corner weight `3.0f`, `28dp` card radius, `24dp` page radius, COUI `CouiPageDefaults.shape = 24dp/3f`)
  * and rendered directly through COUI-Kit (`couiControlMaterialEffectOrNull`, `CouiEdge`, `rememberCouiSpotlight`)
  * or SleepDown's `sleepDownGlassSurface` + `GlassRimSpec` with zero custom shaders or duplicate borders.
  */
 internal object CampusControlTokens {
-    const val CardCornerWeight: Float = 3.0f          // OplusQsSmoothRoundUtil.weight & COUI-Kit default
-    val CardCornerRadius: Dp = 28.dp                  // Unified 20dp -> 28dp smooth corner (ColorOS & MeowDesign Bento)
+    const val CardCornerWeight: Float = 3.0f          // Smooth continuous corner weight (COUI-Kit default)
+    val CardCornerRadius: Dp = 28.dp                  // Unified 28dp smooth corner for campus Bento cards
     val GroupCornerRadius: Dp = 24.dp                 // Matches CouiPageDefaults.shape (24dp, 3f)
     const val GroupCornerWeight: Float = 3.0f
-    const val CardAmbientGlowScale: Float = 0.68f     // MeowDesign lightweight Bento ambient glow scale (subtleContour)
+    const val CardAmbientGlowScale: Float = 0.68f     // Lightweight Bento ambient glow scale
     val BlurRadiusDp: Dp = 18.dp                      // Balanced frosted blur (keeps schedule colors legible)
     val CardShape: Shape = RoundedRectangle(CardCornerRadius, style = RoundedCornerStyle.Continuous)
     val GlowCardShape: Shape = CouiShape(CardCornerRadius, CardCornerWeight)
@@ -177,7 +177,7 @@ internal object CampusControlTokens {
 private val MeowAmbientGlowStops = floatArrayOf(0f, 0.16f, 0.32f, 0.48f, 0.64f, 0.80f, 0.92f, 1f)
 
 /**
- * Lightweight MeowDesign Bento bottom ambient glow (`CmGlowCard(subtleContour = true)`):
+ * Lightweight Bento bottom ambient glow:
  * low-profile bottom elliptical radiance + soft white lower-lip specular lift, with no
  * dark top wash and no extra blurred perimeter stroke or offscreen render pass.
  */
@@ -940,7 +940,7 @@ internal fun CampusControlCardSurface(
         return
     }
 
-    // LiquidGlass mode wired directly to MeowDesign LiquidChrome tokens + Container optics.
+    // LiquidGlass mode wired directly to SleepDown LiquidChrome tokens + container optics.
     val darkStyle = dark && !highlighted
     val glassBlur = if (dialogCard) LiquidChrome.overlayBlur else LiquidChrome.frostedBlur
     val glassLensHeight = if (dialogCard) LiquidChrome.overlayLensHeight else LiquidChrome.frostedLensHeight

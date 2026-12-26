@@ -30,7 +30,7 @@ class SampledEffectGeometryTest {
     }
 
     @Test
-    fun sharedCourseSamplingKeepsFractionalLensGeometryAtNexioResolution() {
+    fun sharedCourseSamplingKeepsFractionalLensGeometryAtFullResolution() {
         val drawScope = object : DrawScope by CanvasDrawScope() {
             override val density = 3f
             override val size = Size(201f, 405f)

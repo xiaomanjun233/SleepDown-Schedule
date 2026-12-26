@@ -193,7 +193,7 @@ internal fun GlowStyleStageIllustration(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_coloros_dock_today),
+                                painter = painterResource(R.drawable.ic_dock_today),
                                 contentDescription = null,
                                 tint = OnboardingTokens.AccentBlue,
                                 modifier = Modifier.size(12.dp),
@@ -205,7 +205,7 @@ internal fun GlowStyleStageIllustration(
                         }
                         Box(Modifier.padding(horizontal = 7.dp, vertical = 4.dp)) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_coloros_dock_week),
+                                painter = painterResource(R.drawable.ic_dock_week),
                                 contentDescription = null,
                                 tint = OnboardingTokens.PrimaryText.copy(alpha = 0.58f),
                                 modifier = Modifier.size(12.dp),

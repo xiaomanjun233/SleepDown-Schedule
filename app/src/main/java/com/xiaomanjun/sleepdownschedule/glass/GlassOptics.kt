@@ -8,7 +8,7 @@ import com.sleepdown.backdrop.effects.runtimeShaderEffect
 import kotlin.math.abs
 
 /**
- * MeowDesign cm_rim_chunk.glsl calibration, expressed in physical pixels for Kyant.
+ * Liquid glass directional rim calibration, expressed in physical pixels for SleepDown Backdrop.
  * The ordinary control lens, optical blend and rim share one sample and one shader.
  * A custom lens (e.g. dispersion) supplies an already refracted sample.
  */
@@ -163,7 +163,7 @@ half4 main(float2 coord) {
             : (q.x > q.y ? float2(1., 0.) : float2(0., 1.));
         float2 outward = sign(p) * normal;
         if (tier > 2.5) {
-            // MeowDesign cm_liquid_backdrop.frag longitudinal crown on capsule straight faces.
+            // Longitudinal crown profile on capsule straight faces.
             float straightHalf = max(0., halfSize.x - r);
             if (straightHalf > 0.) {
                 float longitudinal = clamp(p.x / max(r, straightHalf), -1., 1.);

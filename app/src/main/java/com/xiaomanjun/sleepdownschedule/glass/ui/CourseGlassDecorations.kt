@@ -32,7 +32,7 @@ internal fun Modifier.courseGlassOuterShadow(
 ): Modifier = drawWithCache {
     val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
     onDrawWithContent {
-        // Kyant's outer shadow excludes the card interior, including translucent surfaces.
+        // Outer drop shadow excludes the card interior, including translucent surfaces.
         if (enabled()) clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() }
     }
 }.dropShadow(shape, Shadow(

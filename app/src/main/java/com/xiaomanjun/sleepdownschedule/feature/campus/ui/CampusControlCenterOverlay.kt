@@ -311,7 +311,7 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
 // Separate QS CellCalculatorManager uses 62dp content on a 76dp pitch (14dp gap) and
 // 138x138 square tiles. Every homepage card shares the exact same proportional continuous
 // rounded corner (`28dp` on the 290dp/360dp reference, weight = 3f — matching ColorOS 17
-// `qs_tile_corner_radius_default` 20dp -> 28dp smooth and MeowDesign Bento 28dp).
+// unified 28dp smooth Bento card corner radius).
 internal class CampusGridMetrics(width: Dp, val hasServices: Boolean = true) {
     val gap = width * (14f / 290f)
     val rowHeight = width * (62f / 290f)

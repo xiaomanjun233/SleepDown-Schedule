@@ -1,5 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <permission
+        android:name="${applicationId}.permission.COLOROS_COURSE_BRIDGE"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="${applicationId}.permission.COLOROS_COURSE_BRIDGE" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission
@@ -22,11 +29,17 @@
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
+        <package android:name="com.suda.yzune.wakeupschedule" />
+        <provider android:authorities="com.suda.yzune.wakeupschedule.provider" />
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.xiaomi.xmsf" />
     </queries>
 
     <application
         android:name=".CourseScheduleApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher_adaptive_kanban"
         android:localeConfig="@xml/locales_config"
@@ -424,5 +437,26 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <receiver
+            android:name=".feature.experimental.XiaomiNetworkRestoreReceiver"
+            android:exported="false" />
+        <provider
+            android:name=".feature.coloros.ColorOSCourseExportProvider"
+            android:authorities="${applicationId}.coloros.course"
+            android:enabled="true"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:readPermission="${applicationId}.permission.COLOROS_COURSE_BRIDGE" />
+        <service
+            android:name=".feature.update.UpdateDownloadForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

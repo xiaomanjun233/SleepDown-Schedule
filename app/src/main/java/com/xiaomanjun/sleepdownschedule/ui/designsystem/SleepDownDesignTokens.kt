@@ -35,10 +35,10 @@ object SleepDownDesignTokens {
     }
 
     /**
-     * Shared geometry and material limits for every modified Miuix centered dialog.
+     * Shared geometry and material limits for every SleepDown centered dialog.
      *
      * Confirmation alerts and compact pickers intentionally share this outer silhouette while
-     * retaining their own content density. The actual outline is supplied by Kyant Shapes' G2
+     * retaining their own content density. The actual outline is supplied by continuous G2 superellipse
      * continuous-curvature rounded rectangle rather than Compose's circular corner shape.
      */
     object CenteredDialog {
@@ -81,7 +81,7 @@ object SleepDownDesignTokens {
         val LensAmount = 8.dp
         val TitleContentSpacing = 13.dp
         // A slightly wider single-pass blur is still inexpensive, while remaining strong enough
-        // to diffuse the large Miuix title glyphs together with the rest of the page underlay.
+        // to diffuse the large page title glyphs together with the rest of the page underlay.
         val BackgroundBlur = 10.dp
         const val DarkSurfaceAlpha = 0.74f
     }

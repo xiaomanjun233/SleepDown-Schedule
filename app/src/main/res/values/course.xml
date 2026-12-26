@@ -15,7 +15,6 @@
     <string name="course_choose">选择%1$s</string>
     <string name="course_choose_time">请选择时间</string>
     <string name="course_choose_period">选择节次</string>
-    <string name="course_open">打开%1$s选择器</string>
     <string name="course_color">课程颜色</string>
     <string name="course_time_order">结束时间必须晚于开始时间</string>
     <string name="course_by_period">按节次</string>

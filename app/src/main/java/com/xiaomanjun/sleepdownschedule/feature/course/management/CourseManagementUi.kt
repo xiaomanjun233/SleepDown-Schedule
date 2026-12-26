@@ -106,7 +106,7 @@ internal fun CourseManagementColorProvider(
 ) {
     // Course management is hosted in its own Activity, so it does not inherit the Home
     // CompositionLocal that normally carries the adaptive glass foreground.  Supplying the
-    // same config-derived fallback here keeps root-hosted Miuix pickers (whose PopupHost is a
+    // same config-derived fallback here keeps root-hosted overlay pickers (whose PopupHost is a
     // separate composition) on the same light/dark side as the page instead of the default
     // luminance=1 state, which renders all picker text black on a dark glass surface.
     val adaptiveGlass = rememberFallbackAdaptiveGlassState(state.config)

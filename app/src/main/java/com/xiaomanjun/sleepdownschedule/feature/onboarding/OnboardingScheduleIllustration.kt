@@ -96,7 +96,7 @@ internal fun ScheduleStageIllustration(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf(R.drawable.ic_coloros_home_edit, R.drawable.ic_coloros_home_more).forEach { iconRes ->
+                    listOf(R.drawable.ic_home_edit, R.drawable.ic_home_more).forEach { iconRes ->
                         Box(
                             modifier = Modifier
                                 .size(19.dp)

@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.picker
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
@@ -327,6 +328,8 @@ class SchedulePickerBackAndRenameTest {
         phase = CustomizeUiState.Picker
         selectedScheduleId = 1
         orderIds += listOf(1, 2)
+        snapshots[1] = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        snapshots[2] = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     }
 
     private class RecordingKeyboardController : SoftwareKeyboardController {

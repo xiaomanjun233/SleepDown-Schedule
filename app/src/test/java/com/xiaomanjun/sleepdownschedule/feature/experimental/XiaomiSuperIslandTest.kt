@@ -33,7 +33,7 @@ class XiaomiSuperIslandTest {
         duringClassEnabled = true
     )
 
-    @Test fun preClassUsesNexioTextTemplateAndNativeCountdown() {
+    @Test fun preClassUsesFocusTextTemplateAndNativeCountdown() {
         val now = start - 10 * 60_000L
         val root = JSONObject(XiaomiSuperIsland.parameters(
             course, course.statusAt(now), "10分钟", now

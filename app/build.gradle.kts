@@ -46,6 +46,11 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "1536m"
+            it.forkEvery = 20
+            it.maxParallelForks = 1
+        }
     }
     lint {
         disable += setOf(
@@ -76,6 +81,12 @@ android {
         versionName = sleepDownVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SLEEPDOWN_API_BASE_URL", "\"https://api.sleepdownschedule.cn\"")
+        // Single unified release channel: all capabilities are enabled by default and gate on device support.
+        buildConfigField("boolean", "SLEEPDOWN_EXPERIMENTAL_FEATURES", "true")
+        buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_TEST",
+            providers.gradleProperty("sleepdown.sharedViewKitTest").map(String::toBoolean).getOrElse(true).toString())
+        buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_DISABLED_FOR_BUILD",
+            providers.gradleProperty("sleepdown.disableSharedViewKit").map(String::toBoolean).getOrElse(false).toString())
     }
 
     sourceSets {
@@ -130,27 +141,6 @@ android {
         }
     }
 
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("github") {
-            dimension = "distribution"
-            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"github\"")
-            buildConfigField("boolean", "SLEEPDOWN_EXPERIMENTAL_FEATURES", "true")
-            // GitHub builds use gold transitions by default; keep an explicit comparison override.
-            buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_TEST",
-                providers.gradleProperty("sleepdown.sharedViewKitTest").map(String::toBoolean).getOrElse(true).toString())
-            buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_DISABLED_FOR_BUILD",
-                providers.gradleProperty("sleepdown.disableSharedViewKit").map(String::toBoolean).getOrElse(false).toString())
-        }
-        create("store") {
-            dimension = "distribution"
-            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"store\"")
-            buildConfigField("boolean", "SLEEPDOWN_EXPERIMENTAL_FEATURES", "false")
-            buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_TEST", "false")
-            buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_DISABLED_FOR_BUILD", "true")
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -159,7 +149,7 @@ android {
 }
 
 androidComponents {
-    onVariants(selector().withName(Pattern.compile("(github|store)BenchmarkRelease"))) { variant ->
+    onVariants(selector().withName(Pattern.compile("benchmarkRelease"))) { variant ->
         variant.applicationId.set("${variant.applicationId.get()}.benchmark")
     }
 }
@@ -215,11 +205,11 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
-    "githubImplementation"("gsai.sdk:sharedview-kit:1.0.0.4")
+    implementation("gsai.sdk:sharedview-kit:1.0.0.4")
     implementation(project(":sleepdown-backdrop"))
     implementation("io.github.kyant0:shapes:1.2.0")
-    add("githubImplementation", "dev.rikka.shizuku:api:13.1.5")
-    add("githubImplementation", "dev.rikka.shizuku:provider:13.1.5")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("androidx.room:room-runtime:2.8.3")
     implementation("androidx.room:room-ktx:2.8.3")
     ksp("androidx.room:room-compiler:2.8.3")

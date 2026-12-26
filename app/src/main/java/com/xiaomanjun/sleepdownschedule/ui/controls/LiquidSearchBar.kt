@@ -101,7 +101,7 @@ internal fun LiquidSearchBar(
         val progress = if (actionWidth >= 24.dp) split.coerceIn(0f, 1f) else 0f
         if (progress > .001f) {
             val action = Modifier.align(Alignment.CenterEnd).width(actionWidth).graphicsLayer {
-                // MeowDesign specifies cancel travel and defocus in physical pixels.
+                // Cancel travel and defocus are calibrated in physical pixels.
                 translationX = direction * 20f * (1f - progress)
                 scaleX = .5f + .5f * progress
                 scaleY = scaleX

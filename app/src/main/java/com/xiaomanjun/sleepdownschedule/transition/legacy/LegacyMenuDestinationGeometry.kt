@@ -40,7 +40,7 @@ internal fun homeMenuDestinationContentScale(rect: Rect, target: Rect): Float = 
 
 /**
  * Keeps the real source outline intact until the source clone has handed off. Increasing the
- * radius during that overlap clips Kyant's highlight at the exact frame where the Activity and
+ * radius during that overlap clips the glass highlight at the exact frame where the Activity and
  * the source window exchange ownership. The middle radius is introduced only after the source is
  * visually gone, then the full-screen endpoint releases the transient shell altogether.
  */

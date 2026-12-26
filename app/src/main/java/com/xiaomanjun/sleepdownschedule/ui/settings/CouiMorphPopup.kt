@@ -671,7 +671,7 @@ private class CouiMorphAnchor {
 
 /**
  * Anchor-morphing renderer backed directly by COUI-Kit's [CouiMenuPanelBox].
- * Preserves the exact Nexio/SleepDown spring morph tracks (independent width/height + origin
+ * Preserves SleepDown spring morph tracks (independent width/height + origin
  * migration + overshoot room + trigger clone handoff + staggered label scale/alpha/motion blur)
  * while drawing 100% authentic COUI-Kit Menu material, CouiShape, CouiEdge, spotlight, and shadow.
  */

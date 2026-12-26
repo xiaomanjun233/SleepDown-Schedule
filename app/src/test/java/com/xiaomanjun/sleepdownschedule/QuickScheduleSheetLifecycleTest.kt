@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-port")
+@Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w411dp-h891dp-port")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class QuickScheduleSheetLifecycleTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
