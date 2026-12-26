@@ -122,7 +122,7 @@
 ## 版本与下载
 
 * **包名（applicationId）**：`com.xiaomanjun.sleepdownschedule`（最低支持 Android 8.0 / API 26，目标 SDK 36）
-* **当前主线版本**：**`2.1.1`**（`versionCode 45`），唯一持续开发分支为 `main`
+* **当前主线版本**：**`2.1.2`**（`versionCode 46`），唯一持续开发分支为 `main`
 * **官方下载渠道**：[GitHub Releases](https://github.com/xiaomanjun233/SleepDown-Schedule/releases) · [Gitee 发行版](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases) · [官方网站](https://sleepdownschedule.cn)
 - **统一发行基线**：应用不再区分 `github` / `store` 渠道，所有能力（含厂商通知联动、金标 `SharedViewKit` 转场与自更新）默认全开，并在运行时按设备能力自动启用或优雅降级。详细说明见 [兼容要求](docs/guide/compatibility.md) 与 [更新记录](CHANGELOG.md)。
 
@@ -266,7 +266,7 @@ CourseSchedule/
 | [开发、CI 与发布规范](docs/guide/development-workflow.md) | 分支策略、CI 全量门禁、合并与双平台发布核对 |
 | [文档维护规范](docs/guide/documentation-spec.md) | COUI-Kit 风格文档组织、命名规则与防死链约定 |
 | [外部贡献指南](CONTRIBUTING.md) | Fork、本地验证与提 PR 流程 |
-| [AI 协作约定与交接](AGENTS.md) | 协作原则与 [当前交接](docs/AI_HANDOFF.md) |
+| [AI 协作约定](AGENTS.md) | 协作原则与[开发流程](docs/guide/development-workflow.md) |
 | [更新记录](CHANGELOG.md) | 主线正式版本摘要与历代变更 |
 
 ## Star History

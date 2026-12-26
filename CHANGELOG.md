@@ -2,6 +2,10 @@
 
 本文件记录 SleepDown 课程表主线正式版本的要点变更。完整历史发布说明与下载产物见 [GitHub Releases](https://github.com/xiaomanjun233/SleepDown-Schedule/releases) 与 [Gitee 发行版](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases)；应用内「更新日志」页的数据源位于 `app/src/main/assets/release-notes/`。
 
+## 2.1.2（versionCode 46 · 2026-12-27）
+
+- 修复了一些问题
+
 ## 2.1.1（versionCode 45 · 2026-12-25）
 
 - 修复大屏（HD）设备上校园生活控制中心模糊层覆盖范围与二级内页居中排版。
