@@ -153,6 +153,8 @@ object ShiguangWarehouse {
         loadAdapters(context).filterNot { it.isManualShareCodeTool() || it.isDevelopmentOnlyGeneralTool() }
 
     private const val Root = "shiguang_warehouse-main"
+    private const val BuiltInRoot = "edu_builtin_adapters"
+    private const val BuiltInGeneration = "builtin-adapters-v1"
     private const val TestRoot = "edu_adapter_test"
     private const val TestGeneration = "local-debug"
     private const val ProtocolV2 = 2
@@ -167,6 +169,14 @@ object ShiguangWarehouse {
                 ?.adapters
                 ?.takeIf { it.isNotEmpty() }
         }.getOrNull() ?: loadBundledAdapters(context)
+        val builtInAdapters = runCatching {
+            context.assets.open("$BuiltInRoot/school_index.pb").use { input ->
+                parseProtocolV2Snapshot(input.readBytes()).adapters.map {
+                    it.copy(warehouseGeneration = BuiltInGeneration)
+                }
+            }
+        }.getOrDefault(emptyList())
+        val officialAdaptersWithBuiltIns = mergeOfficialWithBuiltIns(officialAdapters, builtInAdapters)
         val testAdapters = if (BuildConfig.SLEEPDOWN_LOCAL_EDU_TEST) {
             context.assets.open("$TestRoot/school_index.pb").use { input ->
                 parseProtocolV2Snapshot(input.readBytes()).adapters.map {
@@ -175,7 +185,7 @@ object ShiguangWarehouse {
             }
         } else emptyList()
         val testIds = testAdapters.map { it.school.id to it.adapterId }.toSet()
-        val primaryAdapters = (officialAdapters.filterNot { (it.school.id to it.adapterId) in testIds } + testAdapters)
+        val primaryAdapters = (officialAdaptersWithBuiltIns.filterNot { (it.school.id to it.adapterId) in testIds } + testAdapters)
             .filter { it.category in OfficialCategories }
         val aiDockAdapters = AiDockWarehouseUpdater.loadCachedAdapters(context)
             .filter { it.category in OfficialCategories }
@@ -214,6 +224,15 @@ object ShiguangWarehouse {
             }
         }
         return combined.distinctBy { Triple(it.school.id, it.source, it.adapterId) }
+    }
+
+    /** SleepDown 随包提供的补充适配器；官方仓库已收录同一学校/适配器时始终以官方项为准。 */
+    internal fun mergeOfficialWithBuiltIns(
+        official: List<EduAdapter>,
+        builtIn: List<EduAdapter>
+    ): List<EduAdapter> {
+        val officialKeys = official.mapTo(hashSetOf()) { it.school.id to it.adapterId }
+        return official + builtIn.filterNot { (it.school.id to it.adapterId) in officialKeys }
     }
 
     internal fun loadBundledAdapters(context: Context): List<EduAdapter> {
@@ -260,6 +279,9 @@ object ShiguangWarehouse {
         val relativePath = ShiguangWarehouseUpdater.resourceRelativePath(adapter)
         if (isLocalTestAdapter(adapter)) {
             return@withContext context.assets.open("$TestRoot/resources/$relativePath").bufferedReader().use { it.readText() }
+        }
+        if (adapter.warehouseGeneration == BuiltInGeneration) {
+            return@withContext context.assets.open("$BuiltInRoot/resources/$relativePath").bufferedReader().use { it.readText() }
         }
         var remoteFailure: Exception? = null
         if (ShiguangWarehouseUpdater.hasValidRemoteIndex(context)) {

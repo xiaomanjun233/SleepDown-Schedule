@@ -1,5 +1,15 @@
 # 当前工作交接
 
+## 2026-12-27 湖南中医药大学移动教务课表导入适配（内置补充适配器 HNUCM_01）
+
+- **分支与状态**：PR 分支 `codex/hnucm-import`，基于上游 `main`（`84e216b0`）提交给所有者审阅。
+- **本轮改动**：新增 `app/src/main/assets/edu_builtin_adapters/` 随包补充资产（HNUCM 单校 `school_index.pb`、元数据、`hnucm_01.js`）；`EduImport.kt` 的 `ShiguangWarehouse.loadAdapters()` 始终合并补充目录，官方同 `school.id + adapterId` 优先，`resolveScript()` 对 `builtin-adapters-v1` 直接读取补充资源，不受远端缓存目录或远端脚本下载覆盖；上游 `shiguang_warehouse-main` 快照未改动。
+- **适配能力**：登录移动教务后读取 `sessionStorage.Token`，经 `serverconfig.json` 的 `ApiUrl` 用 POST query 调 `Get_sjkbms`（默认 `mrms=1` 含浦）、`currentTerm`、`teachingWeek`、`student/curriculum?week=all` 与 `week=1`；解析 `[7天][分组][课程]`、`classWeekDetails/classWeek`、`weekNoteDetail/classTime`，提交真实 `startTime/endTIme` 自定义钟点、20 周配置及 `2026-08-31` 开学日期，走既有预览确认。
+- **已验证**：`node scripts/tests/hnucm-adapter.cjs` 合成场景全过；在用户授权的已登录 Edge 页面用内存 Bridge 替身运行实际脚本，真实返回 49 条原始记录、182 次课程-周出现全部保留并合并为 42 条输出，42 条均有真实首尾钟点，保存/通知调用正确。
+- **Android 构建与安装包（2026-12-27 补充）**：已在 `_build_env/` 准备 Temurin JDK 21.0.13.1+2、Gradle 9.6.1、Android SDK 36/37.0/37.2 与 build-tools 36.0.0/37.0.0，`_build_env/build.ps1` 可复用；`:app:testGithubDebugUnitTest` 的 `BuiltinEduAdaptersTest` 3/3、`DualEduRepoAndScriptUploadTest` 9/9、`LocalEduAdapterStoreTest` 4/4 全部通过。`:app:assembleGithubDebug` 成功，调试包位于 `_deliverables/2026-12-27-hnucm-android-build/SleepDown-v2.1.1-HNUCM-debug.apk`（41,819,109 字节，SHA-256 `5F578695F8A6BADF2561008D2E82997BED89BC9D02EFB2D5FD4F460902211CE4`），APK v2 调试签名验证通过且内置 HNUCM 资产与源码哈希一致。
+- **未执行**：正式 Release 签名/R8 打包、真机或模拟器安装及完整原生导入落库验收；本次安装包为应用 ID 带 `.debug` 后缀的测试版，可与正式版并存。
+- **详情**：[2026-12-27 HNUCM 适配报告](reports/2026-12-27-hnucm-edu-adapter.md)。
+
 ## 2026-12-25 正式发布 SleepDown 课程表 v2.1.1（versionCode 45）至 GitHub / Gitee
 
 - **分支与标签**：

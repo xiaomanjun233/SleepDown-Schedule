@@ -1,0 +1,9 @@
+adapters:
+  - adapter_id: "HNUCM_01"
+    adapter_name: "湖南中医药大学移动教务"
+    category: "BACHELOR_AND_ASSOCIATE"
+    asset_js_path: "hnucm_01.js"
+    import_url: "https://jwxt.hnucm.edu.cn/hnzyydx/#/login"
+    maintainer: "SleepDown 社区"
+    description: "适配湖南中医药大学新版移动教务，登录后可选择校区作息，导入当前学期全部周次课程。"
+
