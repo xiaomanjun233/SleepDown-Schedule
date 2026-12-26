@@ -4,10 +4,13 @@ import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.TimeZone
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
@@ -17,6 +20,18 @@ import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
 class LiveUpdatePayloadTest {
     private val zone = ZoneId.of("Asia/Shanghai")
     private val date = LocalDate.of(2026, 9, 2)
+    private lateinit var previousTimeZone: TimeZone
+
+    @Before
+    fun useShanghaiTimeZone() {
+        previousTimeZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+    }
+
+    @After
+    fun restoreTimeZone() {
+        TimeZone.setDefault(previousTimeZone)
+    }
     private val firstStart = epoch(8, 0)
     private val firstEnd = epoch(8, 45)
     private val secondStart = epoch(8, 55)

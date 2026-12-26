@@ -68,7 +68,7 @@ jobs:
           cache-provider: basic
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Compile, run JVM suites and build debug APK
-        run: bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false --continue --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
+        run: bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false -Dorg.gradle.jvmargs='-Xmx4096m -Dfile.encoding=UTF-8' --continue --console=plain --no-daemon --no-parallel --max-workers=2 --stacktrace
       - name: Summarize JVM suites
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/test_summary.py >> "$GITHUB_STEP_SUMMARY"
