@@ -8,7 +8,9 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackCatalogue
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackParser
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,10 +42,21 @@ class CampusPackRepository(
         private const val SharedSourceKey = "repo_url"
         private const val CampusSourceKey = "campus_repo_source"
         private const val MaxDownloadBytes = 1L * 1024L * 1024L
-        private const val MaxCatalogueBytes = 2L * 1024L * 1024L
+        private val versionPattern = Regex("""(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}""")
         private val AutoUpdateIntervalMs = TimeUnit.DAYS.toMillis(7)
 
         val shared: CampusPackRepository by lazy { CampusPackRepository() }
+
+        internal fun isNewerVersion(candidate: String, installed: String): Boolean {
+            if (!versionPattern.matches(candidate)) return false
+            if (!versionPattern.matches(installed)) return true
+            val current = installed.split('.').map(String::toInt)
+            val next = candidate.split('.').map(String::toInt)
+            for (index in next.indices) {
+                if (next[index] != current[index]) return next[index] > current[index]
+            }
+            return false
+        }
 
         fun catalogueFile(context: Context): File =
             File(CampusCacheStore.rootDir(context), CatalogueFileName)
@@ -68,9 +81,18 @@ class CampusPackRepository(
                         ?: throw IOException("无法解析 Gitee 防盗链签名链接")
                     return@repeat
                 }
+                if (isLikelyHtmlErrorPage(bytes)) {
+                    throw IOException("功能包仓库返回了无效 HTML 页面")
+                }
                 return bytes
             }
             throw IOException("Gitee 防盗链跳转次数过多")
+        }
+
+        internal fun isLikelyHtmlErrorPage(bytes: ByteArray): Boolean {
+            if (bytes.isEmpty()) return false
+            val head = bytes.copyOf(minOf(bytes.size, 512)).toString(Charsets.UTF_8).trimStart().lowercase()
+            return head.startsWith("<!doctype html") || head.startsWith("<html")
         }
 
         internal fun isGiteeAntiHotlinkPage(bytes: ByteArray): Boolean {
@@ -182,17 +204,17 @@ class CampusPackRepository(
             var lastError: Throwable? = null
             for (base in orderedRemotes(app)) {
                 val attempt = runCatching {
-                    val bytes = downloader("$base/$CatalogueFileName", MaxCatalogueBytes)
-                    val catalogue = CampusPackParser.parseCatalogue(bytes.toString(Charsets.UTF_8))
-                    if (catalogue.protocolVersion > CampusPackParser.PROTOCOL_VERSION) {
-                        throw IOException("功能包索引协议版本过高：v${catalogue.protocolVersion}")
-                    }
+                    val bytes = downloader("$base/$CatalogueFileName", MaxDownloadBytes)
+                    val catalogue = CampusPackParser.parseCatalogue(bytes.toString(Charsets.UTF_8), downloaded = true)
                     if (catalogue.packs.isEmpty()) throw IOException("功能包目录为空")
+                    if (catalogue.packs.any { !versionPattern.matches(it.version) }) throw IOException("功能包版本号无效")
+                    ensureActive()
                     atomicWrite(catalogueFile(app), bytes)
                     CampusCacheStore.updateMeta(app) { it.copy(catalogueUpdatedAt = System.currentTimeMillis()) }
                     lastGoodBase = base
                     catalogue
                 }
+                attempt.onFailure { if (it is CancellationException) throw it }
                 attempt.getOrNull()?.let { return@withLock it }
                 lastError = attempt.exceptionOrNull()
             }
@@ -205,21 +227,28 @@ class CampusPackRepository(
             val app = context.applicationContext
             require(CampusPackParser.isValidId(summary.id)) { "功能包 id 不合法" }
             require(summary.path == CampusPackParser.expectedPath(summary.id)) { "功能包路径不合法" }
+            val installed = installedPack(app, summary.id)
+            if (installed != null && isNewerVersion(installed.version, summary.version)) return@withLock installed
             var lastError: Throwable? = null
             for (base in orderedRemotes(app)) {
                 val attempt = runCatching {
                     val bytes = downloader("$base/${summary.path}", MaxDownloadBytes)
-                    val pack = CampusPackParser.parsePack(bytes.toString(Charsets.UTF_8))
+                    val pack = CampusPackParser.parsePack(bytes.toString(Charsets.UTF_8), downloaded = true)
                     if (pack.id != summary.id) throw IOException("功能包 id 与目录索引不一致")
                     if (pack.version != summary.version) throw IOException("功能包版本与目录索引不一致")
-                    if (debugPack?.id == summary.id) debugPack = null
+                    if (pack.category != summary.category || (summary.capabilities.isNotEmpty() &&
+                            pack.capabilities.map { it.id }.toSet() != summary.capabilities.map { it.id }.toSet())
+                    ) throw IOException("功能包分类或能力与目录索引不一致")
+                    ensureActive()
                     atomicWrite(packFile(app, summary.id), bytes)
+                    if (debugPack?.id == summary.id) debugPack = null
                     CampusCacheStore.updateMeta(app) { meta ->
                         meta.copy(installedIds = meta.installedIds + summary.id)
                     }
                     lastGoodBase = base
                     pack
                 }
+                attempt.onFailure { if (it is CancellationException) throw it }
                 attempt.getOrNull()?.let { return@withLock it }
                 lastError = attempt.exceptionOrNull()
             }
@@ -231,10 +260,10 @@ class CampusPackRepository(
         if (isDebugPack(pack.id)) return@withContext pack
         val app = context.applicationContext
         val current = installedPack(app, pack.id) ?: pack
-        val catalogue = runCatching { refreshCatalogue(app) }.getOrNull() ?: cachedCatalogue(app)
-        val summary = catalogue?.packs?.firstOrNull { it.id == current.id }
-        val latest = if (summary != null && summary.version != current.version) {
-            runCatching { downloadPack(app, summary) }.getOrNull() ?: current
+        val catalogue = refreshCatalogue(app)
+        val summary = catalogue.packs.firstOrNull { it.id == current.id }
+        val latest = if (summary != null && isNewerVersion(summary.version, current.version)) {
+            downloadPack(app, summary)
         } else {
             current
         }

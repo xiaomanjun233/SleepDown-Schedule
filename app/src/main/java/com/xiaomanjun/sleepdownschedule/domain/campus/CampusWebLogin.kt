@@ -14,18 +14,21 @@ internal fun CampusPack.browserEntry(draft: Map<String, String>): String? {
     val input = draft[field.key]?.trim().orEmpty().ifEmpty { field.defaultValue.trim() }
     if (input.isBlank()) return null
     val url = if ("://" in input) input else "https://$input"
-    return url.takeIf { portalHost(it) != null }
+    return url.takeIf { portalOrigin(it) != null }
 }
 
-private fun portalHost(url: String): String? {
+private fun portalOrigin(url: String): String? {
     val uri = runCatching { URI(url) }.getOrNull() ?: return null
     if (uri.userInfo != null || !(uri.scheme.equals("https", true) || uri.scheme.equals("http", true))) return null
-    return uri.host?.lowercase(Locale.ROOT)?.removePrefix("www.")
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+    val scheme = uri.scheme.lowercase(Locale.ROOT)
+    val port = if (uri.port != -1) uri.port else if (scheme == "https") 443 else 80
+    return "$scheme://$host:$port"
 }
 
 /** Keep portal cookies, adding path-specific values only after the browser returns from SSO. */
 internal fun campusPortalCookies(entry: String, page: String, read: (String) -> String?): String? {
-    val host = portalHost(entry) ?: return null
+    val origin = portalOrigin(entry) ?: return null
     val values = linkedMapOf<String, String>()
     fun collect(url: String) {
         for (item in read(url).orEmpty().split(';')) {
@@ -34,7 +37,7 @@ internal fun campusPortalCookies(entry: String, page: String, read: (String) -> 
         }
     }
     collect(entry)
-    if (page != entry && portalHost(page) == host) collect(page)
+    if (page != entry && portalOrigin(page) == origin) collect(page)
     return values.values.joinToString("; ").ifBlank { null }
 }
 

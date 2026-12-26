@@ -68,22 +68,26 @@ object CampusCredentialStore {
     fun isConfigured(pack: CampusPack, values: Map<String, String>): Boolean =
         pack.fields.filter { it.required }.all { values[it.key].orEmpty().isNotBlank() }
 
-    /**
-     * Merge stored credentials with edited form inputs (blank SECRET retains stored value)
-     * and enforce required + HTTP/HTTPS URL constraints.
-     */
+    fun canReuseSecrets(pack: CampusPack, stored: Map<String, String>, draft: Map<String, String>): Boolean =
+        pack.fields.filter { it.kind == CampusFieldKind.URL }.all { field ->
+            val target = draft[field.key].orEmpty().trim().ifEmpty { field.defaultValue }
+            stored[field.key]?.trim() == target
+        }
+
+    /** Empty secret fields can reuse saved values only at the same school endpoint. */
     fun resolve(
         pack: CampusPack,
         stored: Map<String, String>,
         draft: Map<String, String>,
     ): Map<String, String> {
         val result = LinkedHashMap<String, String>()
+        val reuseSecrets = canReuseSecrets(pack, stored, draft)
         for (field in pack.fields) {
             // Preserve credential characters verbatim (no destructive trimming for SECRET).
             val rawInput = draft[field.key].orEmpty()
             val input = if (field.kind == CampusFieldKind.SECRET) rawInput else rawInput.trim()
             val value = when {
-                field.kind == CampusFieldKind.SECRET && input.isEmpty() -> stored[field.key].orEmpty()
+                field.kind == CampusFieldKind.SECRET && input.isEmpty() && reuseSecrets -> stored[field.key].orEmpty()
                 input.isEmpty() && field.defaultValue.isNotEmpty() -> field.defaultValue
                 else -> input
             }

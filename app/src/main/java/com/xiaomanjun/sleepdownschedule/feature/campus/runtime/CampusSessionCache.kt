@@ -1,17 +1,16 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
 import kotlinx.coroutines.sync.Mutex
-import okhttp3.Cookie
 
 /**
  * Process-local in-memory session cache for authenticated campus packs.
- * Keys use `packId + md5(credentials)` so plaintext passwords are never retained in cache keys.
+ * Session keys include pack id, version and a fingerprint of the current configuration.
  */
 class CampusSessionCache(
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     class CachedSession(
-        val cookies: List<Cookie>,
+        val cookies: List<CampusCookieJar.Entry>,
         val outputs: Map<String, Any?>,
         val expiresAtMillis: Long,
     )
@@ -33,19 +32,15 @@ class CampusSessionCache(
         return entry
     }
 
-    fun put(key: String, cookies: List<Cookie>, outputs: Map<String, Any?>, ttlMinutes: Int) {
+    fun put(key: String, cookies: List<CampusCookieJar.Entry>, outputs: Map<String, Any?>, ttlMinutes: Int): CachedSession {
         val safeMinutes = ttlMinutes.coerceIn(1, 120)
-        synchronized(lock) {
-            sessions[key] = CachedSession(
-                cookies = cookies,
-                outputs = LinkedHashMap(outputs),
-                expiresAtMillis = clockMillis() + safeMinutes * 60_000L,
-            )
-        }
+        val session = CachedSession(cookies, LinkedHashMap(outputs), clockMillis() + safeMinutes * 60_000L)
+        synchronized(lock) { sessions[key] = session }
+        return session
     }
 
-    fun invalidate(key: String) = synchronized(lock) {
-        sessions.remove(key)
+    fun invalidate(key: String, expired: CachedSession?) = synchronized(lock) {
+        if (sessions[key] === expired) sessions.remove(key)
     }
 
     fun invalidatePack(packId: String) = synchronized(lock) {

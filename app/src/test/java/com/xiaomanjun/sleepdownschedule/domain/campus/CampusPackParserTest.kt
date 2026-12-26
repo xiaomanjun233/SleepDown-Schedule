@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.domain.campus
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -39,21 +40,24 @@ class CampusPackParserTest {
     }
 
     @Test fun parsesAllDownloadedUpstreamPacksWhenFixturePresent() {
-        val indexFile = listOfNotNull(
-            System.getenv("CAMPUS_PACK_FIXTURES")?.let { File(it, "index.json") },
-            File("tmp/campus-packs-fixture/index.json"),
-            File("../tmp/campus-packs-fixture/index.json"),
-        ).firstOrNull { it.isFile } ?: return
-        val fixtureRoot = indexFile.parentFile
+        val configured = System.getenv("CAMPUS_PACK_FIXTURES")?.takeIf { it.isNotBlank() }
+        val fixtureRoot = File(configured ?: "../tmp/campus-packs-fixture")
+        val indexFile = File(fixtureRoot, "index.json")
+        assumeTrue("Optional campus catalogue fixtures unavailable", configured != null || indexFile.isFile)
+        assertTrue("Missing index.json in CAMPUS_PACK_FIXTURES", indexFile.isFile)
         val catalogue = CampusPackParser.parseCatalogue(indexFile.readText(Charsets.UTF_8))
         assertEquals(2, catalogue.protocolVersion)
         assertTrue(catalogue.packs.isNotEmpty())
         catalogue.packs.forEach { summary ->
             val packFile = File(fixtureRoot, summary.path)
             assertTrue("Missing pack fixture: ${summary.path}", packFile.isFile)
-            val pack = CampusPackParser.parsePack(packFile.readText(Charsets.UTF_8))
+            val pack = CampusPackParser.parsePack(packFile.readText(Charsets.UTF_8), downloaded = true)
             assertEquals(summary.id, pack.id)
             assertEquals(summary.version, pack.version)
+            assertEquals(summary.category, pack.category)
+            if (summary.capabilities.isNotEmpty()) {
+                assertEquals(summary.id, summary.capabilities.map { it.id }.toSet(), pack.capabilities.map { it.id }.toSet())
+            }
             val fields = pack.fields.associate { it.key to it.defaultValue }
             val entry = pack.browserEntry(fields)
             val declared = pack.portalField()?.defaultValue.orEmpty()

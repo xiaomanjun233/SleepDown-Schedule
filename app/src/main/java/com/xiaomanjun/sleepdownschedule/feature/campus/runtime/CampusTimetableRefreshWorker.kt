@@ -16,6 +16,7 @@ import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
@@ -66,47 +67,83 @@ internal fun computeCampusTimetableDiff(
     existing: List<CourseEntity>,
     remote: List<CampusTimetableCourse>,
 ): CampusTimetableDiffSummary {
-    fun sigOf(name: String, day: Int, start: Int, end: Int, weeks: List<Int>, room: String, teacher: String): String =
-        listOf(name.trim().lowercase(), day, start, end, weeks.sorted().joinToString(","), room.trim(), teacher.trim())
-            .joinToString("|")
+    data class SegmentSig(val weeks: List<Int>, val room: String, val teacher: String, val note: String)
 
-    fun slotKeyOf(name: String, day: Int, start: Int, end: Int): String =
-        "${name.trim().lowercase()}|$day|$start-$end"
+    fun slotKeyOf(
+        name: String, day: Int, start: Int, end: Int, startTime: String?, endTime: String?,
+    ): String =
+        "${name.trim().lowercase()}|$day|$start-$end|${startTime.orEmpty()}-${endTime.orEmpty()}"
 
-    val existingClasses = existing.filter { it.itemType == CourseItemType.COURSE }
-    val existingBySig = existingClasses.associateBy {
-        sigOf(
-            it.name, it.weekday,
-            it.periods.minOrNull() ?: 0, it.periods.maxOrNull() ?: 0,
-            it.weeks, it.location.orEmpty(), it.teacher.orEmpty(),
-        )
+    val existingBySlot = existing
+        .filter { it.itemType == CourseItemType.COURSE }
+        .groupBy {
+            slotKeyOf(
+                it.name, it.weekday,
+                it.periods.minOrNull() ?: 0, it.periods.maxOrNull() ?: 0,
+                it.customStartTime, it.customEndTime,
+            )
+        }
+    val remoteBySlot = remote.groupBy {
+        slotKeyOf(it.name, it.weekday, it.startSection, it.endSection, it.startTime, it.endTime)
     }
-    val remoteBySig = remote.associateBy {
-        sigOf(it.name, it.weekday, it.startSection, it.endSection, it.weeks, it.room, it.teacher)
-    }
-    val existingSlotKeys = existingClasses.map {
-        slotKeyOf(it.name, it.weekday, it.periods.minOrNull() ?: 0, it.periods.maxOrNull() ?: 0)
-    }.toSet()
-    val remoteSlotKeys = remote.map {
-        slotKeyOf(it.name, it.weekday, it.startSection, it.endSection)
-    }.toSet()
 
     val added = mutableListOf<CampusTimetableCourse>()
+    val removed = mutableListOf<CourseEntity>()
     val changed = mutableListOf<CampusTimetableCourse>()
-    for (course in remote) {
-        val sig = sigOf(course.name, course.weekday, course.startSection, course.endSection, course.weeks, course.room, course.teacher)
-        if (sig in existingBySig) continue
-        val slotKey = slotKeyOf(course.name, course.weekday, course.startSection, course.endSection)
-        if (slotKey in existingSlotKeys) changed.add(course) else added.add(course)
+
+    val allSlots = LinkedHashSet<String>().apply {
+        addAll(existingBySlot.keys)
+        addAll(remoteBySlot.keys)
     }
-    val removed = existingClasses.filter { course ->
-        val sig = sigOf(
-            course.name, course.weekday,
-            course.periods.minOrNull() ?: 0, course.periods.maxOrNull() ?: 0,
-            course.weeks, course.location.orEmpty(), course.teacher.orEmpty(),
-        )
-        val slotKey = slotKeyOf(course.name, course.weekday, course.periods.minOrNull() ?: 0, course.periods.maxOrNull() ?: 0)
-        sig !in remoteBySig && slotKey !in remoteSlotKeys
+    for (slotKey in allSlots) {
+        val remExisting = existingBySlot[slotKey].orEmpty().map { course ->
+            val effectiveWeeks = course.weeks.filter { parityMatches(course.weekParity, it) }.distinct().sorted()
+            course to SegmentSig(
+                weeks = effectiveWeeks,
+                room = course.location.orEmpty().trim(),
+                teacher = course.teacher.orEmpty().trim(),
+                note = course.note.orEmpty().trim(),
+            )
+        }.toMutableList()
+        val remRemote = remoteBySlot[slotKey].orEmpty().map { course ->
+            course to SegmentSig(
+                weeks = course.weeks.filter { it >= 1 }.distinct().sorted(),
+                room = course.room.trim(),
+                teacher = course.teacher.trim(),
+                note = course.note.trim(),
+            )
+        }.toMutableList()
+
+        // Cancel exact segment matches 1-to-1 so multi-segment slots never mask add/remove.
+        val remoteIter = remRemote.iterator()
+        while (remoteIter.hasNext()) {
+            val (_, sig) = remoteIter.next()
+            val matchIdx = remExisting.indexOfFirst { it.second == sig }
+            if (matchIdx >= 0) {
+                remExisting.removeAt(matchIdx)
+                remoteIter.remove()
+            }
+        }
+
+        // Pair remaining segments by highest week overlap to distinguish changed vs added/removed.
+        val unmatchedRemote = remRemote.toMutableList()
+        while (unmatchedRemote.isNotEmpty() && remExisting.isNotEmpty()) {
+            val (course, rSig) = unmatchedRemote.removeAt(0)
+            val rWeeks = rSig.weeks.toSet()
+            var bestIdx = 0
+            var bestOverlap = -1
+            for (i in remExisting.indices) {
+                val overlap = remExisting[i].second.weeks.count { it in rWeeks }
+                if (overlap > bestOverlap) {
+                    bestOverlap = overlap
+                    bestIdx = i
+                }
+            }
+            remExisting.removeAt(bestIdx)
+            changed.add(course)
+        }
+        unmatchedRemote.forEach { added.add(it.first) }
+        remExisting.forEach { removed.add(it.first) }
     }
     return CampusTimetableDiffSummary(added, removed, changed)
 }
@@ -121,6 +158,7 @@ internal fun campusTimetableToImportDraft(appState: AppState, result: CampusTime
         appState.periods
     }
     val courses = result.courses.map { c ->
+        val hasClock = !c.startTime.isNullOrBlank() && !c.endTime.isNullOrBlank()
         CourseEntity(
             id = 0L,
             name = c.name,
@@ -131,6 +169,8 @@ internal fun campusTimetableToImportDraft(appState: AppState, result: CampusTime
             weeks = c.weeks.sorted(),
             weekParity = WeekParity.ALL,
             note = c.note.ifBlank { null },
+            customStartTime = if (hasClock) c.startTime else null,
+            customEndTime = if (hasClock) c.endTime else null,
             scheduleId = scheduleId,
         )
     }
@@ -193,7 +233,7 @@ internal object CampusTimetableRefreshCoordinator {
                     )
                 )
             }
-            val (hasPending, message) = if (result.courses.isNotEmpty()) {
+            val baseMessage = if (result.courses.isNotEmpty()) {
                 AutoRefreshScheduleCoordinator.stageCampusPackReview(
                     context = app,
                     packId = pack.id,
@@ -205,6 +245,12 @@ internal object CampusTimetableRefreshCoordinator {
             } else {
                 false to app.getString(R.string.campus_update_term, result.term, result.totalWeeks)
             }
+            val (hasPending, rawMessage) = baseMessage
+            val message = if (result.skippedCount > 0) {
+                listOf(rawMessage, app.getString(R.string.campus_update_skipped_notice, result.skippedCount))
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+            } else rawMessage
             CampusTimetableRefreshOutcome(
                 success = true,
                 hasPendingReview = hasPending,

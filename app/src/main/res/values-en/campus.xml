@@ -79,6 +79,7 @@
     <string name="campus_update_fetching">Fetching…</string>
     <string name="campus_update_term">Term: %1$s · %2$d weeks</string>
     <string name="campus_update_diff_summary">+%1$d · -%2$d · ~%3$d · %4$d remote courses</string>
+    <string name="campus_update_skipped_notice">Skipped %1$d rows with invalid day, sections, or weeks</string>
     <string name="campus_update_added">Added</string>
     <string name="campus_update_removed">Removed</string>
     <string name="campus_update_changed">Changed</string>
