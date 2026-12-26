@@ -16,7 +16,9 @@
 | `Android compile and tests` | Android 或构建相关 PR 以及所有 `main` 推送运行 [`:ciCheck`](../../build.gradle.kts)。它编译 Release Kotlin 和设备测试、执行主应用、三个底层/领域库（`:agent-runtime`、`:schedule-domain`、`:sleepdown-backdrop`）及独立组件（`:coloros-wakeup-proxy`）的全量 JVM 测试、构建 Debug APK。PR 只读 Gradle 缓存。 |
 | `PR checks` | 范围检查必须成功。仅明确无需 Android 的变更可跳过该任务。结果缺失、执行失败或取消均不能作为成功依据。 |
 
-JVM 汇总只展示数量。任一模块没有通过的用例、出现失败或缺少实际通过的 SQLite 迁移测试都会阻断检查。设备测试只编译，真机结果单独记录。GitHub Pages 通过独立工作流发布，[生成脚本](../../scripts/check_repository.py) 只复制公开页面和资源。
+Gradle 遇到失败即停止。仅当 Maven Central 下载依赖返回 HTTP 429 时，等待 30 秒后在同一工作目录重试一次。编译、测试或依赖校验失败直接查看对应步骤的首个错误。
+
+Gradle 成功后才汇总 JVM 用例数量，任一模块没有通过的用例、出现失败或缺少实际通过的 SQLite 迁移测试都会阻断检查。设备测试只编译，真机结果单独记录。GitHub Pages 通过独立工作流发布，[生成脚本](../../scripts/check_repository.py) 只复制公开页面和资源。
 
 ### 评审与合并
 
