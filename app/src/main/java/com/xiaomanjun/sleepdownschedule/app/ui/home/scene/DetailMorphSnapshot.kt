@@ -44,7 +44,7 @@ internal data class DetailMorphWindowSnapshot(
  * Captures the final pixels of the special schedule-picker scene.
  *
  * That scene is assembled from a nested PickerScene producer, bitmap-backed schedule cards and a
- * root Miuix popup-host sibling. Recording an ancestor GraphicsLayer is still useful as a fallback,
+ * root overlay popup-host sibling. Recording an ancestor GraphicsLayer is still useful as a fallback,
  * but it is not guaranteed to flatten every nested RenderNode on ColorOS. PixelCopy reads the
  * already-composited source window once, before the destination Activity exists.
  */

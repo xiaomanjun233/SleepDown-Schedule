@@ -4,6 +4,8 @@ import com.xiaomanjun.sleepdownschedule.*
 
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -14,8 +16,27 @@ internal sealed interface BootstrapFetchResult {
 
 internal class RemoteConfigClient(
     private val apiBaseUrl: String = BuildConfig.SLEEPDOWN_API_BASE_URL,
-    private val json: Json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json: Json = Json { ignoreUnknownKeys = true; encodeDefaults = true },
+    private val allowed: () -> Boolean = { true }
 ) {
+    private inline fun <T> request(
+        connection: HttpURLConnection,
+        reporting: Boolean = false,
+        send: () -> T
+    ): T {
+        connection.instanceFollowRedirects = false
+        pending.add(connection)
+        if (reporting) pendingReporting.add(connection)
+        try {
+            if (!allowed()) throw CancellationException("Consent withdrawn")
+            return send()
+        } finally {
+            pendingReporting.remove(connection)
+            pending.remove(connection)
+            connection.disconnect()
+        }
+    }
+
     fun fetchBootstrap(etag: String?): BootstrapFetchResult {
         val connection = (URL("$apiBaseUrl/api/v1/bootstrap").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -27,7 +48,7 @@ internal class RemoteConfigClient(
             setRequestProperty("X-SleepDown-Version-Name", BuildConfig.VERSION_NAME)
             etag?.let { setRequestProperty("If-None-Match", it) }
         }
-        return try {
+        return request(connection) {
             when (val status = connection.responseCode) {
                 HttpURLConnection.HTTP_NOT_MODIFIED -> BootstrapFetchResult.NotModified
                 HttpURLConnection.HTTP_OK -> {
@@ -38,8 +59,6 @@ internal class RemoteConfigClient(
                 }
                 else -> error("Remote configuration request failed ($status)")
             }
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -52,11 +71,9 @@ internal class RemoteConfigClient(
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
         }
-        return try {
+        return request(connection, reporting = true) {
             connection.outputStream.use { it.write(json.encodeToString(payload).toByteArray(Charsets.UTF_8)) }
             connection.responseCode in 200..299
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -91,5 +108,12 @@ internal class RemoteConfigClient(
         return output.toByteArray()
     }
 
-    private companion object { const val MaxBootstrapBytes = 512 * 1024 }
+    companion object {
+        private const val MaxBootstrapBytes = 512 * 1024
+        private val pending = ConcurrentHashMap.newKeySet<HttpURLConnection>()
+        private val pendingReporting = ConcurrentHashMap.newKeySet<HttpURLConnection>()
+
+        fun activeRequests(): List<HttpURLConnection> = pending.toList()
+        fun activeReportingRequests(): List<HttpURLConnection> = pendingReporting.toList()
+    }
 }

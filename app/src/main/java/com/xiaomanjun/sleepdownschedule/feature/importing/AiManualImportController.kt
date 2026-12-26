@@ -10,14 +10,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.extractAiImportTextPreview
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialPlanner
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFile
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFiles
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.prepareAiImportBatch
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.renderAiImportPreviewImages
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiInputMode
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfiguration
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizedForRequest
+import com.xiaomanjun.sleepdownschedule.feature.ai.model.toProviderConfig
+import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -28,6 +29,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Only the general file picker may offer AI confirmation for an external calendar. */
+internal fun parseCalendarLocally(
+    bytes: ByteArray,
+    config: ScheduleConfigEntity,
+    localCalendarOnly: Boolean,
+    aiConfigured: Boolean,
+): Result<ImportDraft>? {
+    if (!localCalendarOnly && aiConfigured && !IcsScheduleCodec.isSleepDown(bytes)) return null
+    return IcsScheduleCodec.parse(bytes, config)
+}
 
 /**
  * Owns single-file and multi-file preparation, local ICS/JSON/short-code/share-code parsing,
@@ -131,6 +143,7 @@ internal class AiManualImportController(
         config: ScheduleConfigEntity,
         inlineMode: Boolean,
         onParsed: (ImportDraft) -> Unit,
+        localCalendarOnly: Boolean = false,
     ) {
         val settings = AiImportSettingsStore.load(context)
         aiSettings = settings
@@ -142,19 +155,21 @@ internal class AiManualImportController(
             loadAiImportFile(context, uri)
                 .onSuccess fileLoaded@{ file ->
                     selectedFileName = file.displayName
-                    if (file.isIcs) {
-                        val parsed = IcsScheduleCodec.parse(file.bytes, config)
-                        if (parsed.isSuccess) {
-                            showLocallyParsedFile(parsed.getOrThrow(), file.displayName, inlineMode, onParsed)
+                    if (localCalendarOnly || file.isIcs) {
+                        val parsed = withContext(Dispatchers.Default) {
+                            parseCalendarLocally(file.bytes, config, localCalendarOnly, settings.hasCredentialConfiguration())
+                        }
+                        if (parsed != null) {
+                            if (parsed.isSuccess) {
+                                showLocallyParsedFile(parsed.getOrThrow(), file.displayName, inlineMode, onParsed)
+                            } else {
+                                error = parsed.exceptionOrNull()?.message ?: context.getString(R.string.import_ics_incomplete)
+                                aiParsing = false
+                            }
                             return@fileLoaded
                         }
-                        if (IcsScheduleCodec.isSleepDown(file.bytes)) {
-                            error = parsed.exceptionOrNull()?.message ?: context.getString(R.string.import_ics_incomplete)
-                            aiParsing = false
-                            return@fileLoaded
-                        }
-                        // Complex external calendars use the existing file confirmation flow;
-                        // no model request is sent until the user confirms there.
+                        // External calendars without SleepDown period metadata go through AI confirmation
+                        // when AI is configured so the model can infer period + break timeSlots from slot proportions.
                     }
                     if (file.isJson) {
                         val localJson = withContext(Dispatchers.Default) {
@@ -176,59 +191,39 @@ internal class AiManualImportController(
                         }
                         // Other JSON files still use the AI text-extraction path below.
                     }
-                    val localTextPreviewResult = withContext(Dispatchers.Default) {
-                        runCatching { extractAiImportTextPreview(file, context) }
+                    val provider = settings.toProviderConfig().normalizedForRequest()
+                    val plannedResult = withContext(Dispatchers.Default) {
+                        runCatching { AiMaterialPlanner.plan(context, listOf(file), provider) }
                     }
-                    if ((file.isLocalTextDocument || file.isIcs) && localTextPreviewResult.isFailure) {
-                        error = localTextPreviewResult.exceptionOrNull()?.message ?: context.getString(R.string.import_text_extract_failed)
-                        aiParsing = false
-                        return@fileLoaded
-                    }
-                    val localTextPreview = localTextPreviewResult.getOrNull()
-                    val fileSummary = buildString {
-                        appendLine("文件名：${file.displayName}")
-                        appendLine("类型：${file.mimeType}")
-                        appendLine("大小：${formatAiImportFileSize(file.bytes.size)}")
-                        if (file.isIcs) appendLine("本地无法完整整理此日历，需核对重复规则并推导节次；请确认后交给 AI。")
-                        if (localTextPreview != null) {
-                            appendLine("本地读取：${localTextPreview.formatLabel}")
-                            appendLine()
-                            appendLine("本地提取预览：")
-                            append(localTextPreview.text.take(60_000))
-                        }
-                    }
-                    val previewResult = withContext(Dispatchers.Default) {
-                        runCatching { renderAiImportPreviewImages(context, file) }
-                    }
-                    if (file.isPdf && localTextPreview == null && previewResult.isFailure) {
-                        error = previewResult.exceptionOrNull()?.message ?: context.getString(R.string.import_pdf_render_failed)
-                        aiParsing = false
-                        return@fileLoaded
-                    }
-                    val previewImages = previewResult.getOrDefault(emptyList())
-                    if (previewImages.isNotEmpty() && !AiProviderPresets.supportsImageInput(settings.profile)) {
-                        error = if (settings.profile.id == AiProviderPresets.deepSeek.id) {
-                            context.getString(R.string.import_deepseek_no_image)
-                        } else {
-                            context.getString(R.string.import_model_no_image)
+                    if (plannedResult.isFailure) {
+                        val failure = plannedResult.exceptionOrNull()
+                        error = when {
+                            file.isImage && (!provider.supportsVision || provider.inputMode == AiInputMode.TEXT_ONLY) ->
+                                if (settings.profile.id == AiProviderPresets.deepSeek.id) {
+                                    context.getString(R.string.import_deepseek_no_image)
+                                } else {
+                                    context.getString(R.string.import_model_no_image)
+                                }
+                            file.isPdf && (!provider.supportsVision || provider.inputMode == AiInputMode.TEXT_ONLY) ->
+                                context.getString(R.string.import_pdf_unsupported)
+                            else -> failure?.message ?: context.getString(
+                                if (file.isPdf) R.string.import_pdf_render_failed else R.string.import_file_read_failed
+                            )
                         }
                         aiParsing = false
                         return@fileLoaded
                     }
-                    routeMessage = when {
-                        localTextPreview != null -> context.getString(R.string.import_route_text_only)
-                        file.isPdf -> context.getString(R.string.import_route_pdf_local)
-                        file.isImage -> context.getString(R.string.import_route_image_local)
-                        else -> context.getString(R.string.import_route_file_local)
-                    }
+                    val planned = plannedResult.getOrThrow()
+                    routeMessage = planned.routeMessage
                     val confirmationId = AiEduImportProgressSession.beginConfirmation(
                         progress = AiEduImportProgress(
                             routeLabel = context.getString(R.string.import_manual_title),
                             steps = listOf(context.getString(R.string.import_step_file_ready)),
                             userPrompt = context.getString(R.string.import_history_default_prompt),
                             attachmentTitle = file.displayName,
-                            pageText = fileSummary,
-                            screenshotPreviews = previewImages,
+                            pageText = planned.previewText,
+                            screenshotPreviews = planned.previewImages,
+                            confirmationMessage = planned.confirmationMessage,
                             awaitingConfirmation = true,
                             confirmActionLabel = context.getString(R.string.import_confirm_send_action),
                             cancelActionLabel = context.getString(R.string.action_cancel)
@@ -293,9 +288,9 @@ internal class AiManualImportController(
         scope.launch {
             runCatching {
                 val files = loadAiImportFiles(context, selected)
-                val prepared = prepareAiImportBatch(context, files)
-                require(prepared.images.isEmpty() || AiProviderPresets.supportsImageInput(settings.profile)) {
-                    context.getString(R.string.import_batch_no_image)
+                val provider = settings.toProviderConfig().normalizedForRequest()
+                val planned = withContext(Dispatchers.Default) {
+                    AiMaterialPlanner.plan(context, files, provider)
                 }
                 selectedFileName = context.getString(R.string.import_batch_count, files.size)
                 val initial = AiEduImportProgress(
@@ -303,8 +298,9 @@ internal class AiManualImportController(
                     steps = listOf(context.getString(R.string.import_batch_step_ready, files.size)),
                     userPrompt = "综合这些文件，核对并导入完整课表",
                     attachmentTitle = files.joinToString(context.getString(R.string.list_separator)) { it.displayName },
-                    pageText = prepared.text,
-                    screenshotPreviews = prepared.images,
+                    pageText = planned.previewText,
+                    screenshotPreviews = planned.previewImages,
+                    confirmationMessage = planned.confirmationMessage,
                     awaitingConfirmation = true,
                     confirmActionLabel = context.getString(R.string.import_confirm_send_action),
                     cancelActionLabel = context.getString(R.string.action_cancel)

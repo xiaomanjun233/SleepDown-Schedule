@@ -1,44 +1,15 @@
 # Third Party Notices
 
-## HaoZai000/NexioSchedule
+## ItosEO/COUI-Kit
 
-The progressive top-bar blur shaders in `glass/ui/NexioProgressiveBlur.kt` are
-adapted from `ProgressiveBlurTopBar.kt` provided by
-[@HaoZai000](https://github.com/HaoZai000), author of
-[NexioSchedule](https://github.com/HaoZai000/NexioSchedule).
+The `:sleepdown-coui` source module (`third_party/coui-kit/`, package `com.itos.coui`)
+is integrated from [ItosEO/COUI-Kit](https://github.com/ItosEO/COUI-Kit) and provides
+COUI-style controls, progressive gradient blur (`CouiGradientBlur`), floating materials,
+and menu/dialog primitives.
 
-License: GNU Affero General Public License, Version 3 (AGPL-3.0), retained in
-[`third_party/notices/NexioSchedule-AGPL-3.0.txt`](third_party/notices/NexioSchedule-AGPL-3.0.txt).
-The reference repository was reviewed at commit
-`618f29808f1d313ed8b4a437c66967cd38618cb5`. SleepDown's adaptation retains the
-radial sampling and denoise passes, and uses its Backdrop 2 per-node shader cache,
-full-resolution coordinates and shared glass surface entry point.
-
-The optional Xiaomi notification workaround and focus-notification field layout
-were independently implemented after reviewing NexioSchedule's Shizuku and
-island notification approach at commit
-`5e12725df66bb7a3a4a9ab346bdc93e6d1f84927`. No Nexio Shizuku or island
-notification source file was copied into this project.
-
-Course text color tuning and Xiaomi R8 boundaries were reviewed against NexioSchedule
-commit `f2c4ab6def84b5be8a5969ce6e46dcabb2a1cac4`. SleepDown implements its own HSV
-brightness floor and saturation adjustment, combined with local sampled soft shadows;
-the source files and notification implementation were not copied.
-
-The 2026-10-18 course-glass rendering review uses NexioSchedule commit
-`99f14cbcadd6d2e6cbfba4e73c2d001f83673264` as a behavioral reference. Its root
-license is AGPL-3.0; no separate license for the customized backdrop module was
-found at that commit. This round independently modifies the existing Kyant-based
-SleepDown implementation (shared filter/published nodes, lazy sampling and draw
-clipping); it does not copy those Nexio customizations under an Apache label.
-The unchanged rounded-rect shader source is also present in Apache-2.0 Kyant 2.0.0.
-
-## RikkaApps/Shizuku-API
-
-The GitHub distribution uses [Shizuku-API](https://github.com/RikkaApps/Shizuku-API)
-version 13.1.5 for the optional Xiaomi notification workaround.
-
-License: MIT License. The store distribution does not include this dependency.
+License: Mozilla Public License, Version 2.0 (MPL-2.0), retained in
+`third_party/coui-kit/LICENSE` together with upstream notices (`ICON_SOURCES.md` and
+`TRADEMARKS.md`). See [`third_party/coui-kit/SLEEPDOWN_INTEGRATION.md`](third_party/coui-kit/SLEEPDOWN_INTEGRATION.md).
 
 ## Kyant0/AndroidLiquidGlass
 
@@ -58,35 +29,53 @@ local interaction styling).
 
 ## compose-miuix-ui/miuix
 
-The Miuix UI, preference, and icon library dependencies and local source build
-patches have been removed from SleepDown-Schedule (replaced by COUI-Kit and
-internal overlay/picker primitives). Three vector drawable icons converted from
+Three vector drawable icons converted from
 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) remain in
-`app/src/main/res/drawable/` (`ic_coloros_dock_week.xml`,
-`ic_coloros_home_edit.xml`, and `ic_coloros_home_more.xml`) with their Apache-2.0
+`app/src/main/res/drawable/` (`ic_dock_week.xml`,
+`ic_home_edit.xml`, and `ic_home_more.xml`) with their Apache-2.0
 attribution headers retained.
 
 License: Apache License, Version 2.0.
 
+## SharedViewKit
+
+The Android application uses the 金标联盟 SharedViewKit SDK
+(`gsai.sdk:sharedview-kit:1.0.0.4`) for shared element transitions on supported
+devices. The vendor distributes this binary SDK under its own terms.
+
+## Lucide and Feather
+
+The website uses Lucide SVG icons. The [bundled license notices](sleepdown-site/assets/icons/LUCIDE-LICENSE.txt)
+cover Lucide (ISC) and the Feather-derived icons (MIT).
+
 ## ShiGuangSchedule/shiguang_warehouse
 
-Education-system adapter indexes, YAML configuration and JavaScript resources
-under `app/src/main/assets/shiguang_warehouse-main/` are based on
-[ShiGuangSchedule/shiguang_warehouse](https://github.com/ShiGuangSchedule/shiguang_warehouse).
+SleepDown-Schedule consumes education-system adapter indexes and JavaScript
+resources online at runtime from
+[ShiGuangSchedule/shiguang_warehouse](https://github.com/ShiGuangSchedule/shiguang_warehouse)
+(and its Gitee mirror) with local app-private caching; upstream adapter assets
+are not bundled inside this repository or packaged into the APK.
 
 License: MIT License.
 
-The auto-refresh adapter catalog and its selected scripts were reviewed against
-upstream commit `fa7cbc2ea116e5ffd082a9fe8cb7bdf4407a8713`. The selection criteria,
-source paths and verification scope are recorded in
-[`docs/reports/2026-09-22-auto-refresh-beta9.md`](docs/reports/2026-09-22-auto-refresh-beta9.md).
-Original script headers and the upstream license are retained.
+## RikkaApps/Shizuku-API
+
+The application uses [Shizuku-API](https://github.com/RikkaApps/Shizuku-API)
+version 13.1.5 for the optional Xiaomi notification workaround.
+
+License: MIT License.
 
 ## Square OkHttp / Okio
 
-The WebDAV transport uses [OkHttp](https://github.com/square/okhttp) 4.12.0
+WebDAV, feedback and update requests use [OkHttp](https://github.com/square/okhttp) 4.12.0
 and its [Okio](https://github.com/square/okio) dependency.
 
 License: Apache License, Version 2.0. Upstream license texts are available in
 [OkHttp LICENSE.txt](https://github.com/square/okhttp/blob/parent-4.12.0/LICENSE.txt)
 and [Okio LICENSE.txt](https://github.com/square/okio/blob/master/LICENSE.txt).
+
+## Behavioral References (No Copied Source Code)
+
+The optional Xiaomi notification workaround, HSV course text color tuning, and shared
+community `edu-ai-dock` connector ecosystem were independently implemented without
+copying source code from [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule).

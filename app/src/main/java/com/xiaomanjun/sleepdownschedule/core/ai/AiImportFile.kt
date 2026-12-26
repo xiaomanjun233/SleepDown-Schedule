@@ -20,12 +20,11 @@ data class AiImportFile(
         AiImportDocumentKind.PPTX,
         AiImportDocumentKind.ODS
     )
-    val isIcs: Boolean get() = mimeType.equals("text/calendar", ignoreCase = true) ||
-        mimeType.equals("application/ics", ignoreCase = true) ||
-        displayName.endsWith(".ics", ignoreCase = true) ||
-        bytes.copyOfRange(0, minOf(bytes.size, 256)).toString(Charsets.UTF_8).contains("BEGIN:VCALENDAR", ignoreCase = true)
-    val isJson: Boolean get() = mimeType.equals("application/json", ignoreCase = true) ||
-        displayName.endsWith(".json", ignoreCase = true)
+    val isIcs: Boolean get() = documentKind == AiImportDocumentKind.ICS ||
+        ((isText || documentKind == AiImportDocumentKind.UNKNOWN) &&
+            bytes.copyOfRange(0, minOf(bytes.size, 256)).toString(Charsets.UTF_8).contains("BEGIN:VCALENDAR", ignoreCase = true))
+    val isJson: Boolean get() = isText && (mimeType.equals("application/json", ignoreCase = true) ||
+        displayName.endsWith(".json", ignoreCase = true))
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

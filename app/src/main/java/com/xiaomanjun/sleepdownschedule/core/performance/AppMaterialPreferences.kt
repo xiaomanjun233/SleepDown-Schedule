@@ -23,7 +23,7 @@ internal fun effectiveAppMaterialPolicy(): EffectiveMaterialPolicy = AppMaterial
 data class EffectiveMaterialPolicy(val level: AppMaterialLevel) {
     val denseMaterials: Boolean get() = level != AppMaterialLevel.SUPER_PERFORMANCE
     val simplifiedProgressiveBlur: Boolean get() = level != AppMaterialLevel.QUALITY
-    /** MeowDesign 3-tier Glass model: LiquidGlass (refraction), ClearFrosted (Gaussian blur >= 10dp, no refraction), Performance (solid, no rim). */
+    /** SleepDown 3-tier Liquid Glass model: LiquidGlass (refraction), ClearFrosted (Gaussian blur >= 10dp, no refraction), Performance (solid, no rim). */
     val glassRefractionEnabled: Boolean get() = level == AppMaterialLevel.QUALITY
     val usesFrostedBackdrop: Boolean get() = level == AppMaterialLevel.PERFORMANCE
     val solidSurfacesOnly: Boolean get() = level == AppMaterialLevel.SUPER_PERFORMANCE

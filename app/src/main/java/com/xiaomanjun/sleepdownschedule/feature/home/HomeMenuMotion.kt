@@ -50,7 +50,7 @@ internal enum class HomeMenuMotion(val openMillis: Int, val closeMillis: Int) {
     }
 }
 
-// MeowDesign MenuMorph calibration. Time, width, height, x/y travel, x/y radii, exponent.
+// SleepDown MenuMorph calibration. Time, width, height, x/y travel, x/y radii, exponent.
 // The 100×36 source and 250×146 panel are reference dimensions only.
 private val Opening = ContourTrack(
     floatArrayOf(0f, 100f, 36f, 0f, 0f, 18f, 18f, 2f),

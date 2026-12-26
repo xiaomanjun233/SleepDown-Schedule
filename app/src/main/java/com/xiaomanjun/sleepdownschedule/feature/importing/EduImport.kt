@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import java.io.EOFException
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.Locale
 
 data class EduSchool(
     val id: String,
@@ -34,7 +35,8 @@ data class EduAdapter(
     val maintainer: String,
     val description: String,
     val warehouseGeneration: String = "",
-    val source: EduAdapterSource = EduAdapterSource.SHIGUANG
+    val source: EduAdapterSource = EduAdapterSource.SHIGUANG,
+    val scriptSha256: String = ""
 ) {
     val displayName: String = "${school.name} · $adapterName"
 }
@@ -78,7 +80,8 @@ fun EduAdapter.toIntentKey(): String = listOf(
     maintainer,
     description,
     warehouseGeneration,
-    source.name
+    source.name,
+    scriptSha256
 ).joinToString("\u001F")
 
 fun eduAdapterFromIntentKey(value: String?): EduAdapter? {
@@ -97,11 +100,25 @@ fun eduAdapterFromIntentKey(value: String?): EduAdapter? {
         maintainer = parts[9],
         description = parts[10],
         warehouseGeneration = parts.getOrElse(11) { "" },
-        source = source
+        source = source,
+        scriptSha256 = parts.getOrElse(13) { "" }
     )
 }
 
 fun EduAdapter.isAiDockAdapter(): Boolean = source == EduAdapterSource.AI_DOCK
+
+private val AiGeneratedMaintainers = setOf("nexio课程表", "sleepdown课程表ai")
+
+/**
+ * Only entries attributed to the official AI pipelines carry the "AI generated" badge;
+ * entries contributed by real people in edu-ai-dock are not labeled as AI generated.
+ */
+fun EduAdapter.isAiGeneratedAdapter(): Boolean =
+    isAiDockAdapter() &&
+        !isSelfUseAdapter() &&
+        !isAiEduImportTool() &&
+        !isGeneralEduTool() &&
+        maintainer.trim().lowercase(Locale.ROOT) in AiGeneratedMaintainers
 
 fun EduAdapter.isGeneralEduTool(): Boolean {
     return category == "GENERAL_TOOL"
@@ -152,11 +169,9 @@ object ShiguangWarehouse {
     fun loadVisibleAdapters(context: Context): List<EduAdapter> =
         loadAdapters(context).filterNot { it.isManualShareCodeTool() || it.isDevelopmentOnlyGeneralTool() }
 
-    private const val Root = "shiguang_warehouse-main"
     private const val TestRoot = "edu_adapter_test"
     private const val TestGeneration = "local-debug"
     private const val ProtocolV2 = 2
-    private val quotedValue = Regex("""^\s*([A-Za-z_]+):\s*"?(.*?)"?\s*(?:#.*)?$""")
 
     fun loadAdapters(context: Context): List<EduAdapter> {
         val officialAdapters = runCatching {
@@ -165,8 +180,8 @@ object ShiguangWarehouse {
                 ?.readBytes()
                 ?.let(::parseProtocolV2Snapshot)
                 ?.adapters
-                ?.takeIf { it.isNotEmpty() }
-        }.getOrNull() ?: loadBundledAdapters(context)
+                .orEmpty()
+        }.getOrDefault(emptyList())
         val testAdapters = if (BuildConfig.SLEEPDOWN_LOCAL_EDU_TEST) {
             context.assets.open("$TestRoot/school_index.pb").use { input ->
                 parseProtocolV2Snapshot(input.readBytes()).adapters.map {
@@ -216,36 +231,11 @@ object ShiguangWarehouse {
         return combined.distinctBy { Triple(it.school.id, it.source, it.adapterId) }
     }
 
-    internal fun loadBundledAdapters(context: Context): List<EduAdapter> {
-        val protocolAdapters = runCatching {
-            context.assets.open("$Root/school_index.pb").use { input ->
-                parseProtocolV2Snapshot(input.readBytes()).adapters
-            }
-        }.getOrNull()
-        return protocolAdapters?.takeIf { it.isNotEmpty() } ?: loadLegacyYamlAdapters(context)
-    }
-
     private val OfficialCategories = setOf(
         "GENERAL_TOOL",
         "BACHELOR_AND_ASSOCIATE",
         "POSTGRADUATE"
     )
-
-    private fun loadLegacyYamlAdapters(context: Context): List<EduAdapter> {
-        val schools = parseSchools(
-            context.assets.open("$Root/index/root_index.yaml").bufferedReader().use { it.readText() }
-        )
-        return schools.flatMap { school ->
-            runCatching {
-                parseAdapters(
-                    school = school,
-                    text = context.assets.open("$Root/resources/${school.folder}/adapters.yaml")
-                        .bufferedReader()
-                        .use { it.readText() }
-                )
-            }.getOrDefault(emptyList())
-        }
-    }
 
     internal fun isLocalTestAdapter(adapter: EduAdapter): Boolean =
         BuildConfig.SLEEPDOWN_LOCAL_EDU_TEST && adapter.warehouseGeneration == TestGeneration
@@ -261,27 +251,17 @@ object ShiguangWarehouse {
         if (isLocalTestAdapter(adapter)) {
             return@withContext context.assets.open("$TestRoot/resources/$relativePath").bufferedReader().use { it.readText() }
         }
-        var remoteFailure: Exception? = null
-        if (ShiguangWarehouseUpdater.hasValidRemoteIndex(context)) {
-            try {
-                return@withContext ShiguangWarehouseUpdater.resolveRemoteScript(context, adapter)
-            } catch (error: Exception) {
-                remoteFailure = error
-            }
+        if (!ShiguangWarehouseUpdater.hasValidRemoteIndex(context)) {
+            ShiguangWarehouseUpdater.refresh(context)
         }
         try {
-            resolveBundledScript(context, adapter)
-        } catch (bundledFailure: Exception) {
+            return@withContext ShiguangWarehouseUpdater.resolveRemoteScript(context, adapter)
+        } catch (error: Exception) {
             throw IOException(
-                "无法获取拾光脚本 $relativePath：${remoteFailure?.message ?: bundledFailure.message}",
-                remoteFailure ?: bundledFailure
+                "无法在线获取拾光脚本 $relativePath：${error.message}",
+                error
             )
         }
-    }
-
-    suspend fun resolveBundledScript(context: Context, adapter: EduAdapter): String = withContext(Dispatchers.IO) {
-        val relativePath = ShiguangWarehouseUpdater.resourceRelativePath(adapter)
-        context.assets.open("$Root/resources/$relativePath").bufferedReader().use { it.readText() }
     }
 
     private suspend fun resolvePublishedAiScript(context: Context, adapter: EduAdapter): String =
@@ -291,66 +271,6 @@ object ShiguangWarehouse {
             if (failure is CancellationException || !isSleepDownAiEduAdapterId(adapter.adapterId)) throw failure
             runCatching { LocalEduAdapterStore.source(context, adapter.adapterId) }.getOrElse { throw failure }
         }
-
-    private fun parseSchools(text: String): List<EduSchool> {
-        val result = mutableListOf<EduSchool>()
-        var current = linkedMapOf<String, String>()
-        fun flush() {
-            val id = current["id"]
-            val name = current["name"]
-            val folder = current["resource_folder"]
-            val initial = current["initial"].orEmpty().ifBlank { "#" }
-            if (!id.isNullOrBlank() && !name.isNullOrBlank() && !folder.isNullOrBlank()) {
-                result += EduSchool(id, name, folder, initial)
-            }
-            current = linkedMapOf()
-        }
-        text.lineSequence().forEach { line ->
-            if (line.trimStart().startsWith("- ")) {
-                flush()
-            }
-            val normalized = line.replaceFirst("- ", "")
-            val match = quotedValue.find(normalized) ?: return@forEach
-            current[match.groupValues[1]] = match.groupValues[2].trim()
-        }
-        flush()
-        return result
-    }
-
-    private fun parseAdapters(school: EduSchool, text: String): List<EduAdapter> {
-        val result = mutableListOf<EduAdapter>()
-        var current = linkedMapOf<String, String>()
-        fun flush() {
-            val adapterId = current["adapter_id"]
-            val adapterName = current["adapter_name"]
-            val category = current["category"]
-            val assetJsPath = current["asset_js_path"]
-            val importUrl = current["import_url"]
-            if (!adapterId.isNullOrBlank() && !adapterName.isNullOrBlank() && !category.isNullOrBlank() && assetJsPath != null && importUrl != null) {
-                result += EduAdapter(
-                    school = school,
-                    adapterId = adapterId,
-                    adapterName = adapterName,
-                    category = category,
-                    assetJsPath = assetJsPath,
-                    importUrl = importUrl,
-                    maintainer = current["maintainer"].orEmpty(),
-                    description = current["description"].orEmpty()
-                )
-            }
-            current = linkedMapOf()
-        }
-        text.lineSequence().forEach { line ->
-            if (line.trimStart().startsWith("- ")) {
-                flush()
-            }
-            val normalized = line.replaceFirst("- ", "")
-            val match = quotedValue.find(normalized) ?: return@forEach
-            current[match.groupValues[1]] = match.groupValues[2].trim()
-        }
-        flush()
-        return result
-    }
 
     /** Parses one immutable official protocol-v2 warehouse snapshot. */
     internal fun parseProtocolV2Snapshot(bytes: ByteArray): ShiguangWarehouseSnapshot {

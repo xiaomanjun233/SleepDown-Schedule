@@ -10,3 +10,14 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.4" apply false
     id("androidx.baselineprofile") version "1.5.0-alpha07" apply false
 }
+
+tasks.register("ciCheck") {
+    group = "verification"
+    description = "Compile release and device tests, run JVM suites and assemble the debug APK."
+    dependsOn(
+        ":app:compileReleaseKotlin",
+        ":agent-runtime:test", ":schedule-domain:test",
+        ":sleepdown-backdrop:testAndroidHostTest", ":coloros-wakeup-proxy:testDebugUnitTest",
+        ":app:testDebugUnitTest", ":app:compileDebugAndroidTestKotlin", ":app:assembleDebug"
+    )
+}

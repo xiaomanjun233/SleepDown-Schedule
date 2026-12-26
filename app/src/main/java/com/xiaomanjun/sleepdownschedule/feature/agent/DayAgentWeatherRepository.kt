@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import androidx.core.content.ContextCompat
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
+import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -76,11 +78,18 @@ class DayAgentWeatherRepository(private val context: Context) {
     ) == PackageManager.PERMISSION_GRANTED
 
     suspend fun getWeather(forceRefresh: Boolean = false): AgentWeatherSnapshot? = withContext(Dispatchers.IO) {
+        // Without privacy consent only the locally cached snapshot may be shown; no weather request.
+        val consent = OnboardingConsentStore.currentConsent(context)
+        fun allowed() = consent() && DayAgentPreferences.isWeatherEnabled(context) && hasLocationPermission()
+        if (!allowed()) {
+            return@withContext if (forceRefresh) null else DayAgentWeatherStore.load(context)
+        }
         if (!forceRefresh) DayAgentWeatherStore.load(context)?.let { return@withContext it }
         runCatching {
-            val location = if (hasLocationPermission()) lastKnownLocation() else null
+            val location = lastKnownLocation()
             val coordinates = location?.let { it.latitude to it.longitude } ?: return@runCatching null
-            val weather = fetchMultiSourceWeather(coordinates.first, coordinates.second) ?: return@runCatching null
+            val weather = fetchMultiSourceWeather(coordinates.first, coordinates.second, ::allowed) ?: return@runCatching null
+            if (!allowed()) return@runCatching null
             DayAgentWeatherStore.save(context, weather)
             weather
         }.getOrNull()
@@ -94,19 +103,21 @@ class DayAgentWeatherRepository(private val context: Context) {
             .maxByOrNull { it.time }
     }
 
-    private suspend fun fetchMultiSourceWeather(latitude: Double, longitude: Double): AgentWeatherSnapshot? =
+    private suspend fun fetchMultiSourceWeather(latitude: Double, longitude: Double, allowed: () -> Boolean): AgentWeatherSnapshot? =
         coroutineScope {
             val now = System.currentTimeMillis()
-            val xiaomiTask = async { runCatching { fetchXiaomiWeather(latitude, longitude, now) }.getOrNull() }
-            val openMeteoTask = async { runCatching { fetchOpenMeteoWeather(latitude, longitude) }.getOrNull() }
+            val xiaomiTask = async { runCatching { fetchXiaomiWeather(latitude, longitude, now, allowed) }.getOrNull() }
+            val openMeteoTask = async { if (allowed()) runCatching { fetchOpenMeteoWeather(latitude, longitude) }.getOrNull() else null }
             mergeWeatherReadings(xiaomiTask.await(), openMeteoTask.await(), now)
         }
 
-    private fun fetchXiaomiWeather(latitude: Double, longitude: Double, fetchedAt: Long): WeatherReading? {
+    private fun fetchXiaomiWeather(latitude: Double, longitude: Double, fetchedAt: Long, allowed: () -> Boolean): WeatherReading? {
+        if (!allowed()) return null
         val locateUrl = "${XiaomiWeatherBaseUrl}location/city/geo" +
             "?latitude=$latitude&longitude=$longitude&locale=zh_cn" +
             "&appKey=$XiaomiWeatherAppKey&sign=$XiaomiWeatherSign"
         val locationKey = parseXiaomiLocationKey(httpGet(locateUrl)) ?: return null
+        if (!allowed()) return null
         val encodedKey = URLEncoder.encode(locationKey, Charsets.UTF_8.name())
         val forecastUrl = "${XiaomiWeatherBaseUrl}weather/all" +
             "?latitude=$latitude&longitude=$longitude&isLocated=false" +
@@ -319,14 +330,13 @@ internal fun parseApiZeroWeatherPayload(
 
 private fun HttpURLConnection.readResponse(): String {
     val code = responseCode
-    val stream = if (code in 200..299) inputStream else errorStream
-    val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-    if (code !in 200..299) throw IllegalStateException("天气请求失败 ($code)：${text.take(300)}")
-    return text
+    check(code in 200..299) { "天气请求失败 ($code)" }
+    return inputStream.bufferedReader().use { it.readText() }
 }
 
 private fun httpGet(url: String): String {
     val connection = URL(url).openConnection() as HttpURLConnection
+    connection.instanceFollowRedirects = false
     connection.connectTimeout = WeatherTimeoutMillis
     connection.readTimeout = WeatherTimeoutMillis
     connection.setRequestProperty("Accept", "application/json")

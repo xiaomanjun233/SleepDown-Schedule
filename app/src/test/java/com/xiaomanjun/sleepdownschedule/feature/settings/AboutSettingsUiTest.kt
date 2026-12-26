@@ -24,11 +24,13 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.AutoUpdateSettingsScreen
-import com.xiaomanjun.sleepdownschedule.feature.settings.about.ColorOsAboutSettingsScreen
+import com.xiaomanjun.sleepdownschedule.feature.settings.about.AboutSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateMenu
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateToolbarButton
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdatePageContent
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.ChangelogSettingsScreen
+import com.xiaomanjun.sleepdownschedule.feature.settings.about.BundledHistoryVersions
+import com.xiaomanjun.sleepdownschedule.feature.settings.about.parseReleaseNotes
 import com.xiaomanjun.sleepdownschedule.feature.update.AppUpdateDialog
 import com.xiaomanjun.sleepdownschedule.feature.update.GiteeReleaseInfo
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
@@ -81,7 +83,7 @@ class AboutSettingsUiTest {
                         },
                     ) { _, source ->
                         when (page) {
-                            SettingsPage.About -> ColorOsAboutSettingsScreen(AppState(config = config), source, {}, {},
+                            SettingsPage.About -> AboutSettingsScreen(AppState(config = config), source, {}, {},
                                 onSoftwareUpdate = { page = SettingsPage.SoftwareUpdate })
                             SettingsPage.Changelog -> ChangelogSettingsScreen(AppState(config = config), source)
                             SettingsPage.AutoUpdate -> AutoUpdateSettingsScreen(
@@ -153,34 +155,27 @@ class AboutSettingsUiTest {
         compose.onNodeWithContentDescription("返回").performClick()
         more.performClick()
         compose.onNodeWithText("历史日志").performClick()
-        compose.onNodeWithText("修复大屏（HD）设备上校园生活界面的显示问题", substring = true).assertExists()
-        compose.onNodeWithText("2.1.1").performClick()
-        compose.onNodeWithText("2.1.0").performClick()
-        compose.onNodeWithText("节日装扮", substring = true).assertExists()
-        compose.onNodeWithText("2.1.0").performClick()
-        compose.onNodeWithText("2.0.5.2").performClick()
-        compose.onNodeWithText("自动计算当前周次", substring = true).assertExists()
-        compose.onNodeWithText("2.0.5.2").performClick()
-        compose.onNodeWithText("2.0.5.1").performClick()
-        compose.onNodeWithText("新增首次使用的多步引导流程", substring = true).assertExists()
-        compose.onNodeWithText("2.0.5.1").performClick()
-        compose.onNodeWithText("2.0.4").performClick()
-        compose.onNodeWithText("新增周课表重叠课程堆叠展示与展开预览", substring = true).assertExists()
-        compose.onNodeWithText("2.0.4").performClick()
-        compose.onNodeWithText("2.0.3").performClick()
-        compose.onNodeWithText("重构课表刷新功能", substring = true).assertExists()
-        compose.onNodeWithText("2.0.3").performClick()
-        compose.onNodeWithText("2.0.2").performClick()
-        compose.onNodeWithText("新增与 Nexio 课程表共用的 AI 教务适配仓库", substring = true).assertExists()
-        compose.onNodeWithText("2.0.2").performClick()
-        compose.onNodeWithText("2.0.1").performClick()
-        compose.onNodeWithText("修复部分 Android 12 设备", substring = true).assertExists()
-        compose.onNodeWithText("2.0.1").performClick()
-        compose.onNodeWithText("2.0").performClick()
-        compose.onNodeWithText("全面重构二级界面。", substring = true).assertExists()
-        compose.onNodeWithText("1.2.8_beta1").assertDoesNotExist()
-        compose.onNodeWithText("1.2.8_beta2").assertDoesNotExist()
+        val (current, previous) = BundledHistoryVersions
+        val firstEntry = firstReleaseEntry(current)
+        compose.onNodeWithText(firstEntry, substring = true).assertExists()
+        compose.onNodeWithText(current).performClick()
+        compose.onNodeWithText(firstEntry, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(previous).performClick()
+        compose.onNodeWithText(firstReleaseEntry(previous), substring = true).assertExists()
         writeSettingsVisualArtifact("changelog-c17-native.png", compose.onRoot().captureToImage().asAndroidBitmap())
+    }
+
+    private fun firstReleaseEntry(version: String): String {
+        val assets = RuntimeEnvironment.getApplication().assets
+        val lines = assets.open("release-notes/v$version.md").bufferedReader().use { it.readLines() }
+        return parseReleaseNotes(lines, includeIntroduction = false).first().entries.first()
+    }
+
+    @Test fun bundledReleaseHistoryHasUniqueVersionsAndReadableNotes() {
+        assertEquals(BundledHistoryVersions.distinct(), BundledHistoryVersions)
+        for (version in BundledHistoryVersions) {
+            assertTrue("Missing release notes for $version", firstReleaseEntry(version).isNotBlank())
+        }
     }
 
     @Test fun softwareUpdateUsesThePhoneOtaButtonSizeAndDownloadsExactlyOnce() {

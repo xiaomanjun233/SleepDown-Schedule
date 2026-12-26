@@ -32,18 +32,25 @@ data class CampusHttpResult(
     val contentType: String,
 )
 
+private val HttpUrl.origin: String get() = "$scheme://$host:$port"
+
 /** In-memory-only Cookie jar for one campus pack session. Never persisted to disk. */
 class CampusCookieJar : CookieJar {
+    data class Entry(val origin: String, val cookie: Cookie)
+
     private val lock = Any()
-    private val store = mutableListOf<Cookie>()
+    private val store = mutableListOf<Entry>()
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (cookies.isEmpty()) return
         synchronized(lock) {
             for (incoming in cookies) {
-                store.removeAll { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
+                store.removeAll { (origin, cookie) ->
+                    origin == url.origin && cookie.name == incoming.name &&
+                        cookie.domain == incoming.domain && cookie.path == incoming.path
+                }
                 if (incoming.expiresAt > System.currentTimeMillis()) {
-                    store.add(incoming)
+                    store.add(Entry(url.origin, incoming))
                 }
             }
         }
@@ -51,8 +58,9 @@ class CampusCookieJar : CookieJar {
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(lock) {
         val now = System.currentTimeMillis()
-        store.removeAll { it.expiresAt <= now }
-        store.filter { it.matches(url) }
+        store.removeAll { it.cookie.expiresAt <= now }
+        store.filter { it.origin == url.origin && it.cookie.matches(url) }
+            .map { it.cookie }.sortedByDescending { it.path.length }
     }
 
     fun headerFor(url: String): String {
@@ -61,9 +69,9 @@ class CampusCookieJar : CookieJar {
         return matching.joinToString("; ") { "${it.name}=${it.value}" }
     }
 
-    fun snapshot(): List<Cookie> = synchronized(lock) { store.toList() }
+    fun snapshot(): List<Entry> = synchronized(lock) { store.toList() }
 
-    fun restore(cookies: List<Cookie>) = synchronized(lock) {
+    fun restore(cookies: List<Entry>) = synchronized(lock) {
         store.clear()
         store.addAll(cookies)
     }
@@ -84,6 +92,8 @@ class CampusHttpClient(
     private val baseClient = OkHttpClient.Builder()
         .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
         .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     fun execute(
@@ -96,29 +106,8 @@ class CampusHttpClient(
         manualRedirect: Boolean,
         acceptHttpError: Boolean,
     ): CampusHttpResult {
-        val origin = url.toHttpUrlOrNull() ?: throw IOException("请求地址无效")
-        val explicitCookie = headers.firstOrNull { it.first.equals("Cookie", true) }?.second
-        val client = baseClient.newBuilder()
-            .cookieJar(cookieJar)
-            .apply {
-                // OkHttp's bridge replaces an explicit header once a response sets any cookie.
-                // Preserve the pack's expression on its original origin only, also across redirects.
-                if (explicitCookie != null) addNetworkInterceptor { chain ->
-                    val request = chain.request()
-                    val target = request.url
-                    val value = if (target.scheme == origin.scheme && target.host == origin.host && target.port == origin.port) {
-                        explicitCookie
-                    } else cookieJar.headerFor(target.toString())
-                    val builder = request.newBuilder().removeHeader("Cookie")
-                    if (value.isNotBlank()) builder.header("Cookie", value)
-                    chain.proceed(builder.build())
-                }
-            }
-            .followRedirects(!manualRedirect)
-            .followSslRedirects(!manualRedirect)
-            .build()
-
-        var currentUrl = origin
+        var currentUrl = url.toHttpUrlOrNull() ?: throw IOException("请求地址无效")
+        var currentHeaders = headers
         var currentMethod = method.uppercase(Locale.ROOT)
         var currentBody = bodyBytes
         var currentContentType = contentType
@@ -126,14 +115,16 @@ class CampusHttpClient(
 
         while (true) {
             val requestBuilder = Request.Builder().url(currentUrl)
-            var hasUserAgent = false
-            for ((name, value) in headers) {
+            requestBuilder.header("User-Agent", DefaultUserAgent)
+            var explicitCookie = false
+            for ((name, value) in currentHeaders) {
                 if (name.isBlank()) continue
-                if (name.equals("User-Agent", ignoreCase = true)) hasUserAgent = true
+                if (name.equals("Cookie", ignoreCase = true)) explicitCookie = true
                 requestBuilder.header(name, value)
             }
-            if (!hasUserAgent) {
-                requestBuilder.header("User-Agent", DefaultUserAgent)
+            if (!explicitCookie) {
+                val cookies = cookieJar.headerFor(currentUrl.toString())
+                if (cookies.isNotEmpty()) requestBuilder.header("Cookie", cookies)
             }
             val requestBody = when {
                 currentMethod == "GET" || currentMethod == "HEAD" -> null
@@ -141,17 +132,28 @@ class CampusHttpClient(
                 else -> ByteArray(0).toRequestBody(currentContentType?.toMediaTypeOrNull())
             }
             requestBuilder.method(currentMethod, requestBody)
-            client.newCall(requestBuilder.build()).execute().use { response ->
+            // Handle cookies here so a pack's explicit Cookie header wins over the jar.
+            baseClient.newCall(requestBuilder.build()).execute().use { response ->
+                cookieJar.saveFromResponse(currentUrl, Cookie.parseAll(currentUrl, response.headers))
                 val status = response.code
-                if (manualRedirect && status in RedirectStatuses) {
+                if (status in RedirectStatuses) {
                     val location = response.header("Location") ?: throw IOException("重定向缺少 Location")
                     if (++hops > MaxRedirects) throw IOException("重定向次数过多")
-                    currentUrl = currentUrl.resolve(location) ?: throw IOException("重定向地址无效")
-                    if (status == 301 || status == 302 || status == 303 || (currentMethod != "GET" && currentMethod != "HEAD" && status !in 307..308)) {
-                        currentMethod = "GET"
+                    val target = currentUrl.resolve(location) ?: throw IOException("重定向地址无效")
+                    if (currentUrl.isHttps && !target.isHttps) throw IOException("拒绝从 HTTPS 跳转至 HTTP")
+                    if (target.origin != currentUrl.origin) {
+                        // A pack may put credentials in arbitrary header fields.
+                        currentHeaders = emptyList()
                         currentBody = null
                         currentContentType = null
                     }
+                    if (manualRedirect || status in 301..303) {
+                        currentMethod = "GET"
+                        currentBody = null
+                        currentContentType = null
+                        currentHeaders = currentHeaders.filterNot { it.first.lowercase(Locale.ROOT) in BodyHeaders }
+                    }
+                    currentUrl = target
                     return@use
                 }
                 val body = response.body
@@ -188,6 +190,7 @@ class CampusHttpClient(
         private const val DefaultUserAgent =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
         private val RedirectStatuses = setOf(301, 302, 303, 307, 308)
+        private val BodyHeaders = setOf("content-type", "content-length", "transfer-encoding")
         private val CharsetMetaRegex = Regex("(?i)charset\\s*=\\s*[\"']?([A-Za-z0-9_\\-]+)")
         private val json = Json { ignoreUnknownKeys = true }
 

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 
 import android.app.AlarmManager
@@ -21,6 +22,7 @@ class CourseBootReceiver : BroadcastReceiver() {
         ) {
             return
         }
+        FestiveThemeRepository.shared.restoreCachedIfAllowed(context)
         val pending = goAsync()
         // Rebuild absolute timestamps after clock/zone changes and restore cleared alarms at boot.
         NotificationScheduler.requestRefresh(context, forceReschedule = true) {

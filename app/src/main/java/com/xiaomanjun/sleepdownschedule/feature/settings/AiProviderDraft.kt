@@ -30,7 +30,7 @@ internal class AiProviderDraft(settings: AiImportSettings, newCustomProvider: Bo
     val inputMode = provider.inputMode
     var supportsVision by mutableStateOf(provider.supportsVision)
     var supportsFileUpload by mutableStateOf(provider.supportsFileUpload)
-    val supportsPdfDirect = provider.supportsPdfDirect
+    var supportsPdfDirect by mutableStateOf(provider.supportsPdfDirect || provider.capabilities.supportsPdfFileInput)
     var modelUsesCustomInput by mutableStateOf(newCustomProvider || options.none { it.model == provider.defaultModel })
     var customModelInput by mutableStateOf(if (modelUsesCustomInput) provider.defaultModel else "")
     var modelCatalogRevision by mutableIntStateOf(0)

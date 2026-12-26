@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -49,12 +51,16 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
+import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduSslErrorCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebTopEdgeSampler
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.commitSystemCredentialAutofill
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduBrowserActionFailureMessage
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduOrigin
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.normalizeEduUrl
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalDetailActivityFloatingOverlayHost
 import java.util.Locale
@@ -196,6 +202,11 @@ private fun EduImportBrowserScreen(
     var originalScriptLoading by remember(adapter) { mutableStateOf(false) }
     val originalScriptRunning by bridge.running.collectAsState()
     var localAdapterChoices by remember(adapter) { mutableStateOf<EduAdapterChoices?>(null) }
+    val sslCoordinator = remember(adapter) { EduSslErrorCoordinator() }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    DisposableEffect(sslCoordinator) {
+        onDispose { sslCoordinator.cancelAll() }
+    }
     var webTopEdgeColor by remember(adapter) { mutableStateOf<ComposeColor?>(null) }
     val webTopThemeColor = animateColorAsState(
         targetValue = webTopEdgeColor ?: MaterialTheme.colorScheme.background,
@@ -407,6 +418,22 @@ private fun EduImportBrowserScreen(
         onRememberLoginHistory = { url, title ->
             EduLoginHistoryStore.remember(context, adapter, url, title)
             loginHistory = EduLoginHistoryStore.load(context)
+        },
+        onReceivedSslError = { url, fallbackUrl, primaryError, handler ->
+            val dispatch = {
+                sslCoordinator.onReceivedSslError(
+                    url = url,
+                    fallbackUrl = fallbackUrl,
+                    primaryError = primaryError,
+                    proceed = handler::proceed,
+                    cancel = handler::cancel,
+                )
+            }
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                dispatch()
+            } else {
+                mainHandler.post(dispatch)
+            }
         },
         closePopupWebView = ::closePopupWebView,
     )
@@ -651,6 +678,32 @@ private fun EduImportBrowserScreen(
             onDismiss = { localAdapterChoices = null },
             onUseAi = { startAiImport(choices.page) },
             onSelect = { runAdapter(it, choices.page) })
+    }
+    sslCoordinator.activePrompt?.let { prompt ->
+        val hostDisplay = prompt.displayHost.ifBlank { stringResource(R.string.import_ssl_unknown_host) }
+        val reasonText = stringResource(EduSslErrorCoordinator.reasonStringRes(prompt.primaryError))
+        val cancelSsl: () -> Unit = {
+            sslCoordinator.cancelActive()
+            onMessage(context.getString(R.string.import_ssl_cancelled_message))
+        }
+        LiquidAlertDialog(
+            title = stringResource(R.string.import_ssl_warning_title),
+            message = stringResource(R.string.import_ssl_warning_message, hostDisplay, reasonText),
+            actions = listOf(
+                LiquidAlertAction(
+                    label = stringResource(R.string.import_ssl_cancel),
+                    style = LiquidAlertActionStyle.Cancel,
+                    onClick = cancelSsl,
+                ),
+                LiquidAlertAction(
+                    label = stringResource(R.string.import_ssl_proceed_once),
+                    style = LiquidAlertActionStyle.Destructive,
+                    onClick = { sslCoordinator.proceedActive() },
+                ),
+            ),
+            config = state.config,
+            onDismissRequest = cancelSsl,
+        )
     }
 }
 

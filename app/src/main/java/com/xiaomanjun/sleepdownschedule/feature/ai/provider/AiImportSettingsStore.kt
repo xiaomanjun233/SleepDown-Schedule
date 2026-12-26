@@ -26,7 +26,7 @@ object AiImportSettingsStore {
     private const val ManagedFreeOfferEnabled = "enabled"
     private const val ManagedFreeOfferDeclined = "declined"
     internal const val AutoUploadDisabledFreeAiMessage =
-        "已关闭「在 AI 导入课表后自动上传适配器」，不能使用我们的每日免费 AI 额度。请在 AI 设置中重新开启该开关，或改用自己的 API Key。"
+        "已关闭「自动共享学校导课适配」，不能使用我们的每日免费 AI 额度。请在 AI 设置中重新开启该开关，或改用自己的 API Key。"
     private val settingsJson = Json { ignoreUnknownKeys = true }
     private val changeVersion = MutableStateFlow(0L)
     val changes = changeVersion.asStateFlow()
@@ -129,7 +129,7 @@ object AiImportSettingsStore {
                 AiProfilePreferences.write(this, AiProviderPresets.none, useGlobalKeys = true)
             }
         }.commit()
-        check(committed) { "无法保存自动上传适配器设置" }
+        check(committed) { "无法保存自动共享学校导课适配设置" }
         notifyChanged()
     }
 
@@ -371,6 +371,11 @@ object AiImportSettingsStore {
             AiImportSettings(AiProviderPresets.normalizeChatGptProfile(settings.profile), apiKey = "")
         } else settings
 
+    fun hasUnreadableApiKey(context: Context, providerId: String): Boolean {
+        val prefs = context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
+        return AiApiKeyCipher.isUnreadableCiphertext(prefs.getString(apiKeyKey(providerId), null))
+    }
+
     fun save(context: Context, value: AiImportSettings) {
         val settings = sanitizeSettings(value)
         val prefs = context.getSharedPreferences(PrefName, Context.MODE_PRIVATE)
@@ -398,7 +403,8 @@ object AiImportSettingsStore {
             writeCustomProviderEntry(prefs, this, settings.profile)
             AiProfilePreferences.write(this, settings.profile, useGlobalKeys = false)
             if (settings.apiKey.isBlank()) {
-                remove(apiKeyKey(settings.profile.id))
+                // Leaving settings also saves a draft. A failed read is not a request to clear the key.
+                if (!hasUnreadableApiKey(context, settings.profile.id)) remove(apiKeyKey(settings.profile.id))
             } else {
                 putString(apiKeyKey(settings.profile.id), AiApiKeyCipher.encrypt(settings.apiKey))
             }

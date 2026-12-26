@@ -74,7 +74,7 @@ class VersionWelcomeActivity : LocalizedActivity() {
                 withContext(Dispatchers.IO) { dataOwner.repository.ensureDefaults() }
             }
             val schedulesState by dataOwner.repository.allSchedulesState.collectAsStateWithLifecycle(initialValue = AppState())
-            val welcomeMode = VersionWelcomeEntry.modeForIntent(intent)
+            val welcomeMode = VersionWelcomeEntry.modeForIntent(this@VersionWelcomeActivity, intent)
             VersionWelcomeScreen(
                 opening = opening,
                 onLightBackground = { bars.isAppearanceLightNavigationBars = it },

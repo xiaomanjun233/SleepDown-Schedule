@@ -73,7 +73,7 @@ fun HomeTopGradientBlur(
             // blend smoothly into the flat page background just like the COUI top app bar.
             tintIntensity = if (hasWallpaper) 0f else if (dark) 0.86f else 0.90f,
             direction = ProgressiveBlurDirection.TopToBottom,
-            // The Nexio radius curve needs its own plateau; alpha-mask parameters alone do not
+            // The progressive blur radius curve needs its own plateau; alpha-mask parameters alone do not
             // stop the blur radius from shrinking before the boundless weekday/date header.
             radiusFadeStart = (fullBlurHeight.value / height.value).coerceIn(0f, 0.95f),
             topMaskFadeStart = if (hasWallpaper) 0.85f else 0.62f,

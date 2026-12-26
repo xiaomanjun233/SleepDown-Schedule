@@ -5,6 +5,7 @@ import android.content.res.Resources
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import com.xiaomanjun.sleepdownschedule.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -173,6 +174,8 @@ internal object AutoRefreshScheduleStore {
             GCMParameterSpec(128, payload.copyOfRange(0, 12))
         )
         String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
+    }.onFailure { error ->
+        Log.w("AutoRefreshStore", "Failed to decrypt auto-refresh profile: ${error.javaClass.simpleName}")
     }.getOrNull()
 
     private fun getOrCreateKey(): SecretKey {

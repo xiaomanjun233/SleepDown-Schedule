@@ -21,4 +21,4 @@
 - [ ] 变更范围与描述一致，未混入无关改动或个人文件。
 - [ ] 已核对生成/引用的代码；没有提交密钥、用户数据或构建产物。
 
-<!-- 无强制标题格式、分支名前缀或 Issue 编号要求。外部贡献见 CONTRIBUTING.md；提交与合并见 docs/DEVELOPMENT_WORKFLOW.md。 -->
+<!-- 无强制标题格式、分支名前缀或 Issue 编号要求。外部贡献见 CONTRIBUTING.md；提交与合并见 docs/guide/development-workflow.md。 -->

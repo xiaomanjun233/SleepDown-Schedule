@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusFieldKind
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
 import kotlinx.serialization.json.Json
@@ -28,6 +29,7 @@ object CampusCredentialStore {
     private const val PrefsName = "campus_pack_credentials"
     private const val EntryPrefix = "enc:"
     private const val KeyAlias = "sleepdown_campus_pack_key"
+    private const val LogTag = "CampusCredentialStore"
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
 
@@ -36,13 +38,23 @@ object CampusCredentialStore {
 
     fun load(context: Context, packId: String): Map<String, String> = synchronized(lock) {
         val raw = prefs(context).getString(EntryPrefix + packId, null) ?: return emptyMap()
-        val plaintext = decryptor(raw) ?: return emptyMap()
+        val plaintext = decryptor(raw)
+        if (plaintext == null) {
+            Log.w(LogTag, "Stored campus credentials for $packId could not be decrypted (keystore rotated or restored)")
+            return emptyMap()
+        }
         return runCatching {
             json.parseToJsonElement(plaintext).jsonObject.mapNotNull { (k, v) ->
                 val value = (v as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
                 k to value
             }.toMap()
         }.getOrDefault(emptyMap())
+    }
+
+    /** True when ciphertext exists on disk but the local AndroidKeyStore key can no longer decrypt it. */
+    fun hasUnreadableCredentials(context: Context, packId: String): Boolean = synchronized(lock) {
+        val raw = prefs(context).getString(EntryPrefix + packId, null) ?: return false
+        raw.isNotBlank() && decryptor(raw) == null
     }
 
     fun save(context: Context, packId: String, values: Map<String, String>) = synchronized(lock) {
@@ -68,22 +80,26 @@ object CampusCredentialStore {
     fun isConfigured(pack: CampusPack, values: Map<String, String>): Boolean =
         pack.fields.filter { it.required }.all { values[it.key].orEmpty().isNotBlank() }
 
-    /**
-     * Merge stored credentials with edited form inputs (blank SECRET retains stored value)
-     * and enforce required + HTTP/HTTPS URL constraints.
-     */
+    fun canReuseSecrets(pack: CampusPack, stored: Map<String, String>, draft: Map<String, String>): Boolean =
+        pack.fields.filter { it.kind == CampusFieldKind.URL }.all { field ->
+            val target = draft[field.key].orEmpty().trim().ifEmpty { field.defaultValue }
+            stored[field.key]?.trim() == target
+        }
+
+    /** Empty secret fields can reuse saved values only at the same school endpoint. */
     fun resolve(
         pack: CampusPack,
         stored: Map<String, String>,
         draft: Map<String, String>,
     ): Map<String, String> {
         val result = LinkedHashMap<String, String>()
+        val reuseSecrets = canReuseSecrets(pack, stored, draft)
         for (field in pack.fields) {
             // Preserve credential characters verbatim (no destructive trimming for SECRET).
             val rawInput = draft[field.key].orEmpty()
             val input = if (field.kind == CampusFieldKind.SECRET) rawInput else rawInput.trim()
             val value = when {
-                field.kind == CampusFieldKind.SECRET && input.isEmpty() -> stored[field.key].orEmpty()
+                field.kind == CampusFieldKind.SECRET && input.isEmpty() && reuseSecrets -> stored[field.key].orEmpty()
                 input.isEmpty() && field.defaultValue.isNotEmpty() -> field.defaultValue
                 else -> input
             }

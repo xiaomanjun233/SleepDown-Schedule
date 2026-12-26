@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
@@ -110,6 +111,48 @@ class ColorOSCourseMapperTest {
             .map { it.jsonObject.getValue("courseName").jsonPrimitive.content }
 
         assertEquals(listOf("当前课表"), names)
+    }
+
+    @Test
+    fun filtersExamsAndTodosByBridgeModeAndReminderSwitch() {
+        val regular = course(id = 1, name = "高等数学", periods = listOf(1))
+        val exam = course(id = 2, name = "线代期末", periods = listOf(2)).copy(itemType = CourseItemType.EXAM)
+        val enabledTodo = course(id = 3, name = "交实验报告", periods = listOf(3))
+            .copy(itemType = CourseItemType.TODO, reminderEnabled = true)
+        val mutedTodo = course(id = 4, name = "不提醒待办", periods = listOf(4))
+            .copy(itemType = CourseItemType.TODO, reminderEnabled = false)
+        val state = AppState(courses = listOf(regular, exam, enabledTodo, mutedTodo), config = config, periods = periods)
+
+        fun exportedNames(includeExams: Boolean, includeTodos: Boolean): List<String> =
+            Json.parseToJsonElement(
+                ColorOSCourseMapper.export(
+                    date = wednesday,
+                    state = state,
+                    includeExams = includeExams,
+                    includeTodos = includeTodos
+                ).json
+            ).jsonArray.map { it.jsonObject.getValue("courseName").jsonPrimitive.content }
+
+        // Pure FluidCloud: exports courses + enabled exams + enabled todos, never disabled todos.
+        assertEquals(listOf("高等数学", "线代期末", "交实验报告"), exportedNames(includeExams = true, includeTodos = true))
+        // Pure FluidCloud with exam reminders disabled: excludes exams.
+        assertEquals(listOf("高等数学", "交实验报告"), exportedNames(includeExams = false, includeTodos = true))
+        // Parallel Live Update mode (FluidCloud+LiveUpdate / YOYO+LiveUpdate): leaves exams & todos to Live Update.
+        assertEquals(listOf("高等数学"), exportedNames(includeExams = false, includeTodos = false))
+    }
+
+    @Test
+    fun exportsPostTermExamsWhileExcludingPostTermCourses() {
+        val postTermWednesday = termStart.plusWeeks(4).plusDays(2) // Week 5, after totalWeeks = 4
+        val postTermCourse = course(id = 1, name = "超期课程", periods = listOf(1), weeks = listOf(5))
+        val postTermExam = course(id = 2, name = "期末考试", periods = listOf(2), weeks = listOf(5))
+            .copy(itemType = CourseItemType.EXAM)
+        val state = AppState(courses = listOf(postTermCourse, postTermExam), config = config, periods = periods)
+
+        assertEquals(listOf(2L), coursesForDate(state, postTermWednesday).map { it.id })
+        val names = Json.parseToJsonElement(ColorOSCourseMapper.export(postTermWednesday, state).json)
+            .jsonArray.map { it.jsonObject.getValue("courseName").jsonPrimitive.content }
+        assertEquals(listOf("期末考试"), names)
     }
 
     private fun course(

@@ -38,6 +38,8 @@ data class CampusTimetableCourse(
     val endSection: Int,
     val weeks: List<Int>,
     val note: String,
+    val startTime: String? = null,
+    val endTime: String? = null,
 )
 
 data class CampusTimetableResult(
@@ -46,6 +48,7 @@ data class CampusTimetableResult(
     val startDate: String?,
     val timeSlots: List<CampusTimeSlot>,
     val courses: List<CampusTimetableCourse>,
+    val skippedCount: Int = 0,
 )
 
 data class CampusCreditSummary(
@@ -116,7 +119,17 @@ object CampusCreditsCalculator {
             .trim()
             .toDoubleOrNull()
             ?.takeIf { it >= 0.0 }
-        val earned = if (gradeRecords.isNotEmpty() || explicitDone == null) earnedFromGrades else explicitDone
+        val hasMatchedGrade = gradeRecords.any { grade ->
+            when (matchField) {
+                "title" -> grade.title.trim() == title
+                else -> grade.fields[matchField]?.trim() == title
+            }
+        }
+        val earned = if (explicitDone != null && (gradeRecords.isEmpty() || !hasMatchedGrade)) {
+            explicitDone
+        } else {
+            earnedFromGrades
+        }
         CampusCreditRequirementProgress(title, group, required, earned)
     }
 

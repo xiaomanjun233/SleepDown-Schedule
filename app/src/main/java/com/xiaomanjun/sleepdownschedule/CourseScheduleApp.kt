@@ -21,6 +21,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefresh
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshWebSession
 
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.core.performance.*
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
@@ -30,6 +31,7 @@ import com.xiaomanjun.sleepdownschedule.feature.reminder.LegacyDndStateReceiver
 import android.app.ActivityManager
 import android.app.Application
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.os.Build
 import android.content.Context
 import android.content.Intent
@@ -153,6 +155,27 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         ContextCompat.registerReceiver(this, TodayCoursesWidgetProvider(),
             IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_CONFIGURATION_CHANGED) },
             ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val app = context.applicationContext
+                    com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.restoreCachedIfAllowed(app)
+                    if (OnboardingConsentStore.hasPrivacyConsent(app) &&
+                        com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences.get(app).current.isNetworkAllowed
+                    ) {
+                        applicationScope.launch {
+                            com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.syncIfAllowed(app)
+                        }
+                    }
+                }
+            },
+            IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         // Before Android 10, interruption-filter broadcasts reach only registered receivers.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             ContextCompat.registerReceiver(
@@ -164,10 +187,15 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.checkOnForeground(this@CourseScheduleApp)
-                if (com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences.get(this@CourseScheduleApp).current.isNetworkAllowed) {
-                    applicationScope.launch {
-                        com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.syncIfAllowed(this@CourseScheduleApp)
+                // Re-evaluate cached holiday windows immediately so expired festive themes turn off even offline.
+                com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.restoreCachedIfAllowed(this@CourseScheduleApp)
+                // Foreground background-sync triggers stay silent until the privacy policy is accepted.
+                if (OnboardingConsentStore.hasPrivacyConsent(this@CourseScheduleApp)) {
+                    com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.checkOnForeground(this@CourseScheduleApp)
+                    if (com.xiaomanjun.sleepdownschedule.data.preferences.FestiveThemePreferences.get(this@CourseScheduleApp).current.isNetworkAllowed) {
+                        applicationScope.launch {
+                            com.xiaomanjun.sleepdownschedule.data.festive.FestiveThemeRepository.shared.syncIfAllowed(this@CourseScheduleApp)
+                        }
                     }
                 }
                 setTaskExcludedFromRecents(false)

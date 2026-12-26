@@ -70,7 +70,7 @@ internal fun Modifier.centeredDialogSceneProducer(backdrop: LayerBackdrop): Modi
 
 /**
  * Switches alternate dialog content inside the existing window. Native controls resize without
- * a fading offscreen layer; the Miuix fallback retains its content crossfade.
+ * a fading offscreen layer; the fallback retains its content crossfade.
  */
 @Composable
 internal fun <T> CenteredDialogContentTransition(

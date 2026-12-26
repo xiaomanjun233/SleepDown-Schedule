@@ -3,9 +3,12 @@ package com.suda.yzune.wakeupschedule;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Bundle;
 import android.util.Log;
 import java.io.File;
@@ -23,6 +26,7 @@ public final class WakeUpProxyProvider extends ContentProvider {
     private static final String SOURCE_AUTHORITY = SOURCE_PACKAGE + ".coloros.course";
     private static final Uri REFRESH_URI = Uri.parse("content://com.suda.yzune.wakeupschedule.provider/refresh");
     private static final String[] COLUMNS = {"code", "data"};
+    private static final long COLD_FETCH_TIMEOUT_MS = 300L;
     private static final ExecutorService SOURCE_EXECUTOR = Executors.newFixedThreadPool(2);
     // A blocked OEM provider must not create unbounded workers or queued queries.
     private static final Semaphore SOURCE_SLOTS = new Semaphore(2);
@@ -43,6 +47,12 @@ public final class WakeUpProxyProvider extends ContentProvider {
 
     @Override public Cursor query(Uri uri, String[] projection, String selection,
                                   String[] selectionArgs, String sortOrder) {
+        Context context = getContext();
+        String caller = getCallingPackage();
+        if (context == null || !isAuthorizedReadCaller(context, Binder.getCallingUid(), caller)) {
+            Log.w(TAG, "Denied unauthorized read caller=" + caller);
+            return null;
+        }
         List<String> segments = uri.getPathSegments();
         String path = segments.isEmpty() ? "" : segments.get(0);
         if (!isSupported(path)) return null;
@@ -54,13 +64,13 @@ public final class WakeUpProxyProvider extends ContentProvider {
         if (cached != null && now - cached.createdAt <= 500L) return oneRow(0, cached.dataAt(now));
 
         long generation = snapshots.generation();
-        String caller = getCallingPackage();
         Uri.Builder source = uri.buildUpon().authority(SOURCE_AUTHORITY);
         if (caller != null) source.appendQueryParameter("sleepdown_proxy_caller", caller);
         WakeUpSnapshotStore.Entry previous = cached;
+        Future<?> future = null;
         if (SOURCE_SLOTS.tryAcquire()) {
-            Future<?> future = SOURCE_EXECUTOR.submit(() -> {
-                try (Cursor cursor = getContext().getContentResolver().query(source.build(), null, null, null, null)) {
+            future = SOURCE_EXECUTOR.submit(() -> {
+                try (Cursor cursor = context.getContentResolver().query(source.build(), null, null, null, null)) {
                     if (cursor == null || !cursor.moveToFirst()) {
                         Log.w(TAG, "Source unavailable path=" + path);
                         return;
@@ -80,7 +90,7 @@ public final class WakeUpProxyProvider extends ContentProvider {
                     boolean changed = snapshots.put(key, fresh, generation);
                     if (changed) scheduleExpiry();
                     if (changed && (previous == null || !previous.dataAt(createdAt).equals(fresh.dataAt(createdAt)))) {
-                        notifySystem(getContext());
+                        notifySystem(context);
                     }
                 } catch (Exception error) {
                     Log.w(TAG, "Source read failed path=" + path + " type=" + error.getClass().getSimpleName());
@@ -88,7 +98,12 @@ public final class WakeUpProxyProvider extends ContentProvider {
                     SOURCE_SLOTS.release();
                 }
             });
-            try { future.get(800L, TimeUnit.MILLISECONDS); }
+        }
+        // Serve a valid cached snapshot immediately without blocking the Binder thread;
+        // any async update above notifies ColorOS via notifySystem().
+        if (cached != null) return oneRow(0, cached.dataAt(now));
+        if (future != null) {
+            try { future.get(COLD_FETCH_TIMEOUT_MS, TimeUnit.MILLISECONDS); }
             catch (TimeoutException timeout) {
                 // A late cold-start result still persists and notifies; no polling loop.
                 Log.w(TAG, "Source deadline exceeded path=" + path);
@@ -104,17 +119,20 @@ public final class WakeUpProxyProvider extends ContentProvider {
     }
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
+        Context context = getContext();
+        if (context == null) return Bundle.EMPTY;
+        String caller = getCallingPackage();
+        boolean sleepDownSigned = hasMatchingSleepDownSignature(context);
         if ("expire".equals(method)) {
-            notifySystem(getContext());
+            if (!WakeUpSourceResponsePolicy.isAuthorizedExpireCaller(caller, context.getPackageName(), sleepDownSigned)) {
+                throw new SecurityException("Unauthorized expire caller");
+            }
+            notifySystem(context);
             scheduleExpiry();
             return Bundle.EMPTY;
         }
         if (!"refresh".equals(method)) return super.call(method, arg, extras);
-        Context context = getContext();
-        // Read endpoints remain public for the system; replacing snapshots is a signed write.
-        String caller = getCallingPackage();
-        if (!SOURCE_PACKAGE.equals(caller) || context.getPackageManager().checkSignatures(
-                SOURCE_PACKAGE, context.getPackageName()) != android.content.pm.PackageManager.SIGNATURE_MATCH) {
+        if (!SOURCE_PACKAGE.equals(caller) || !sleepDownSigned) {
             throw new SecurityException("Only SleepDown may synchronize course snapshots");
         }
         Bundle result = new Bundle();
@@ -162,6 +180,39 @@ public final class WakeUpProxyProvider extends ContentProvider {
         long next = snapshots.nextExpiry(System.currentTimeMillis(), ZoneId.systemDefault().getId());
         if (next == Long.MAX_VALUE) manager.cancel(pending);
         else manager.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pending);
+    }
+
+    private static boolean hasMatchingSleepDownSignature(Context context) {
+        return context.getPackageManager().checkSignatures(
+                SOURCE_PACKAGE, context.getPackageName()) == PackageManager.SIGNATURE_MATCH;
+    }
+
+    private static boolean isAuthorizedReadCaller(Context context, int callingUid, String callerPackage) {
+        boolean sleepDownSigned = SOURCE_PACKAGE.equals(callerPackage) && hasMatchingSleepDownSignature(context);
+        boolean systemApp = isSystemPackageOrUid(context.getPackageManager(), callingUid, callerPackage);
+        return WakeUpSourceResponsePolicy.isAuthorizedReadCaller(
+                callingUid, callerPackage, context.getPackageName(), sleepDownSigned, systemApp);
+    }
+
+    private static boolean isSystemPackageOrUid(PackageManager pm, int callingUid, String callerPackage) {
+        if (isSystemPackage(pm, callerPackage)) return true;
+        String[] packages = pm.getPackagesForUid(callingUid);
+        if (packages == null) return false;
+        for (String pkg : packages) {
+            if (isSystemPackage(pm, pkg)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isSystemPackage(PackageManager pm, String packageName) {
+        if (packageName == null || packageName.isEmpty()) return false;
+        try {
+            ApplicationInfo info = pm.getApplicationInfo(packageName, 0);
+            int mask = ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP;
+            return (info.flags & mask) != 0;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return false;
+        }
     }
 
     private static boolean isCourse(String path) {

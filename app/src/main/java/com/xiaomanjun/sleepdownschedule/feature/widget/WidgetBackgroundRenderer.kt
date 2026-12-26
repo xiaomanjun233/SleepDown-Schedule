@@ -109,7 +109,7 @@ internal fun todayTomorrowWidgetLayoutMetrics(
         headerHeightDp = headerHeight,
         dayHeaderHeightDp = dayHeaderHeight,
         headerGapDp = headerGap,
-        // Keeps the two MIUIX day panels visually separated at every host width.
+        // Keeps the two day widget panels visually separated at every host width.
         columnGapDp = 9,
         rowGapDp = rowGap,
         rowHeightDp = rowHeight,

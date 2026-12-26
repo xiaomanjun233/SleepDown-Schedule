@@ -14,6 +14,7 @@ import androidx.work.workDataOf
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
 import com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh
@@ -136,8 +137,14 @@ internal object AutoRefreshScheduleCoordinator {
         }
     }
 
-    suspend fun refreshSaved(context: Context, manual: Boolean = false, scheduledBinding: String? = null): AutoRefreshOutcome =
+    suspend fun refreshSaved(
+        context: Context,
+        manual: Boolean = false,
+        scheduledBinding: String? = null,
+        allowed: () -> Boolean = OnboardingConsentStore.currentConsent(context),
+    ): AutoRefreshOutcome =
         refreshMutex.withLock {
+            if (!allowed()) return@withLock AutoRefreshOutcome(true, "")
             val profile = AutoRefreshScheduleStore.load(context)
             if (!manual && (scheduledBinding == null || profile?.bindingId != scheduledBinding ||
                     profile?.automaticRefreshEnabled != true)) return@withLock AutoRefreshOutcome(true, "")
@@ -148,6 +155,7 @@ internal object AutoRefreshScheduleCoordinator {
             val app = context.applicationContext
             try {
                 val target = snapshot(app, profile.scheduleId)
+                if (!allowed()) return@withLock AutoRefreshOutcome(true, "")
                 try {
                     ShiguangWarehouseUpdater.refreshIfStale(context)
                 } catch (cancelled: CancellationException) {
@@ -155,13 +163,17 @@ internal object AutoRefreshScheduleCoordinator {
                 } catch (_: Exception) {
                     // An unavailable repository does not prevent a previously cached adapter from running.
                 }
+                if (!allowed()) return@withLock AutoRefreshOutcome(true, "")
                 val adapters = ShiguangApiAdapterCatalog.loadLoginAdapters(context)
                 val adapter = ShiguangApiAdapterCatalog.find(adapters, profile.schoolId, profile.adapterId, profile.adapterSource)
+                if (!allowed()) return@withLock AutoRefreshOutcome(true, "")
                 val source = adapter?.let { ShiguangApiAdapterCatalog.backgroundScriptOrNull(app, it) }
+                if (!allowed()) return@withLock AutoRefreshOutcome(true, "")
                 if (source == null || ShiguangApiAdapterCatalog.fingerprint(source) != profile.scriptFingerprint) {
                     throw RefreshFailure(context.getString(R.string.auto_refresh_adapter_updated), RefreshConnection.AdapterChanged)
                 }
                 val fetched = AutoRefreshShiguangRunner.fetch(app, profile, target, source)
+                if (!allowed()) return@withLock AutoRefreshOutcome(true, "")
                 val message = stageReview(app, profile, target, fetched.draft, manual)
                 val updated = AutoRefreshScheduleStore.update(app) { current ->
                     current.copy(interactionAnswers = fetched.answers, lastRefreshAt = System.currentTimeMillis(), lastResult = message)
@@ -378,8 +390,11 @@ class AutoRefreshScheduleWorker(
     parameters: WorkerParameters
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        // Privacy consent is required before any automatic network refresh may run.
+        val allowed = OnboardingConsentStore.currentConsent(applicationContext)
+        if (!allowed()) return Result.success()
         return autoRefreshWorkResult(AutoRefreshScheduleCoordinator.refreshSaved(applicationContext,
-            scheduledBinding = inputData.getString(BindingKey)), runAttemptCount)
+            scheduledBinding = inputData.getString(BindingKey), allowed = allowed), runAttemptCount)
     }
 
     companion object {

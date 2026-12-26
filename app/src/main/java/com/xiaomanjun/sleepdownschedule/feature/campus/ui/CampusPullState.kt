@@ -37,7 +37,7 @@ internal enum class CampusServiceId { Login, Exams, Grades, Update, Credits, Ass
 
 internal enum class CampusControlPhase { Hidden, Pulling, Expanding, Expanded, Collapsing, Detail }
 
-// PMX110 17.0.0.115, separate QS. OplusQSRootViewComponent maps raw Y to
+// Pull-down curve mapping raw vertical drag Y to
 // defaultSettingEngine / 300, which QSPanelExpandFraction then divides by that same engine.
 internal object CampusControlMotion {
     const val BackgroundRestScale = 0.94f

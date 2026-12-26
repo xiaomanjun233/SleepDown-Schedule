@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
 import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
@@ -16,12 +18,41 @@ import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
+import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.ZoneId
+
+/** Tracks the system calendar date reactively across midnight rollovers and resume events. */
+@Composable
+internal fun rememberCurrentLocalDate(): LocalDate {
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val now = LocalDate.now()
+        if (now != today) today = now
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val zone = ZoneId.systemDefault()
+            val current = LocalDate.now(zone)
+            if (current != today) today = current
+            val nextMidnightMillis = current.plusDays(1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
+            val waitMillis = (nextMidnightMillis - System.currentTimeMillis() + 500L)
+                .coerceAtLeast(1_000L)
+            delay(waitMillis)
+            val updated = LocalDate.now()
+            if (updated != today) today = updated
+        }
+    }
+    return today
+}
 
 /** Week loading, the selected date and the return animation have different lifetimes. */
 @Composable
 internal fun rememberHomeCalendar(config: ScheduleConfigEntity, loaded: Boolean): HomeCalendar {
-    val today = LocalDate.now()
+    val today = rememberCurrentLocalDate()
     val currentWeek = effectiveCurrentWeek(config, today)
     val before = isBeforeScheduleTerm(config, today)
     val target = if (before) 1 else currentWeek

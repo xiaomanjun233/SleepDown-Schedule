@@ -7,6 +7,19 @@ import org.junit.Test
 
 class GiteeAppUpdaterTest {
     @Test
+    fun updateRequiresHttpsAndMatchingNonemptySignerSets() {
+        assertTrue(GiteeAppUpdater.isSecureUpdateUrl("https://gitee.com/releases/app.apk?download=1"))
+        assertFalse(GiteeAppUpdater.isSecureUpdateUrl("http://gitee.com/releases/app.apk"))
+        assertFalse(GiteeAppUpdater.isSecureUpdateUrl("https://user@example.org/app.apk"))
+        assertFalse(GiteeAppUpdater.isSecureUpdateUrl("file:///app.apk"))
+        val expected = setOf("first", "second")
+        assertTrue(GiteeAppUpdater.matchesUpdateIdentity("app", expected, "app", expected.reversed().toSet()))
+        assertFalse(GiteeAppUpdater.matchesUpdateIdentity("app", expected, "other", expected))
+        assertFalse(GiteeAppUpdater.matchesUpdateIdentity("app", expected, "app", setOf("first")))
+        assertFalse(GiteeAppUpdater.matchesUpdateIdentity("app", emptySet<String>(), "app", emptySet()))
+    }
+
+    @Test
     fun componentSelectsNewestReleaseEvenWhenGiteeReturnsOldestFirst() {
         val latest = release("v1.2.6-exp10", true)
         val candidates = listOf(release("v1.2.6-exp", true), latest, release("v1.2.6-exp2", true))

@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -140,7 +141,8 @@ internal fun SoftwareUpdateMenu(
     val panelColor = if (compact) SoftwareUpdateToolbarColors.surface.compositeOver(SoftwareUpdateBackground)
         else Color.Unspecified
     val moreLabel = stringResource(R.string.update_menu_more_options)
-    GlowOverflowMenuButton(dark, interactive = true, actions, Modifier, containerColor = panelColor) { open ->
+    GlowOverflowMenuButton(dark, interactive = true, actions, Modifier, containerColor = panelColor,
+        menuWidth = Dp.Unspecified) { open ->
         if (compact) {
             SoftwareUpdateToolbarButton(CouiIcons.More, moreLabel, open)
         } else WideSoftwareUpdateToolbarButton(CouiIcons.More, moreLabel, backdrop, onClick = open)

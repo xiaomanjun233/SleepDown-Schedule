@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Only portable appearance and language choices. Keep in sync with data_extraction_rules.xml. -->
+    <include domain="sharedpref" path="app_language.xml" />
+    <include domain="sharedpref" path="app_icon_preferences.xml" />
+    <include domain="sharedpref" path="app_material_preferences.xml" />
+    <include domain="sharedpref" path="glow_material_preferences.xml" />
+    <include domain="sharedpref" path="visual_effects.xml" />
+</full-backup-content>

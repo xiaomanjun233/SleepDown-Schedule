@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -140,7 +141,8 @@ internal class AppUpdateSession(
     suspend fun checkDaily(loaded: Boolean, enabled: Boolean) {
         if (!loaded || !AppDistribution.supportsSelfUpdate) return
         GiteeAppUpdater.restoreCachedStatus(context, versionName)
-        if (!enabled || !GiteeAppUpdater.shouldRunDailyCheck(context)) return
+        if (!enabled || !OnboardingConsentStore.hasPrivacyConsent(context) ||
+            !GiteeAppUpdater.shouldRunDailyCheck(context)) return
         val token = checkToken
         GiteeAppUpdater.markDailyCheckStarted(context)
         GiteeAppUpdater.checkForUpdate(context, versionName).onSuccess { result ->

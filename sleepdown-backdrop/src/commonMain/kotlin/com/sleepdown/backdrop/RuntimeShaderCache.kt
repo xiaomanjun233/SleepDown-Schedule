@@ -1,4 +1,4 @@
-// Modified for SleepDown on 2026-10-09; Nexio shared-effect program strategy (see README.md).
+// Modified for SleepDown: shared-effect program registry strategy (see README.md).
 package com.sleepdown.backdrop
 
 import org.intellij.lang.annotations.Language

@@ -25,7 +25,7 @@ internal fun WebView.injectShiguangRuntime(
 ) {
     postInterceptors[this]?.documentUrl = documentUrl
     evaluateJavascript(ShiguangBridgeInitScript, null)
-    // Match Nexio: keep native browser POST handling enabled by default so capturing-phase
+    // Keep native browser POST handling enabled by default so capturing-phase
     // hooks and X-WebView-Post-Id headers do not interfere with SSO/WAF form scripts.
     if (desktopMode && postForwardEnabled) evaluateJavascript(ShiguangPostInterceptScript, null)
 }

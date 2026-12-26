@@ -56,8 +56,8 @@ internal fun classifyAiImportDocument(
     val extension = displayName.substringAfterLast('.', "").lowercase()
     val mime = mimeType.substringBefore(';').trim().lowercase()
     return when {
-        extension == "ics" || mime == "text/calendar" || mime == "application/ics" -> AiImportDocumentKind.ICS
         extension == "pdf" || mime == "application/pdf" -> AiImportDocumentKind.PDF
+        extension == "ics" || mime == "text/calendar" || mime == "application/ics" -> AiImportDocumentKind.ICS
         mime.startsWith("image/") || extension in setOf("jpg", "jpeg", "png", "webp", "bmp", "gif", "heic", "heif") -> AiImportDocumentKind.IMAGE
         extension == "xlsx" || mime == XlsxMime -> AiImportDocumentKind.XLSX
         extension == "docx" || mime == DocxMime -> AiImportDocumentKind.DOCX

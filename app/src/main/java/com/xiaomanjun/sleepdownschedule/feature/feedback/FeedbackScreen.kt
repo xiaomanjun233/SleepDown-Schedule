@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.core.content.edit
 import com.itos.coui.chip.ChipTabButton
 import com.itos.coui.chip.ChipTabRow
@@ -331,7 +332,8 @@ internal fun FeedbackScreen(
                         toggleCategory(category)
                     }
                 }
-                GlowOverflowMenuButton(dark, interactive = true, actions, Modifier, keepOpenOnSelection = true) { open ->
+                GlowOverflowMenuButton(dark, interactive = true, actions, Modifier,
+                    menuWidth = Dp.Unspecified, keepOpenOnSelection = true) { open ->
                     if (Build.VERSION.SDK_INT >= 34) {
                         ChipTabButton(
                             onClick = open, contentDescription = context.getString(R.string.feedback_categories_description),

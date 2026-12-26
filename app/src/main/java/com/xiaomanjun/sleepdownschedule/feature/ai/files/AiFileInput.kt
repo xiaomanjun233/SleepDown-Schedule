@@ -16,10 +16,11 @@ sealed interface AiScheduleInput {
         val sourceName: String
     ) : AiScheduleInput
 
-    data class Images(
+    data class Attachments(
         val images: List<RenderedPageImage>,
         val sourceName: String,
-        val text: String = ""
+        val text: String = "",
+        val pdfs: List<RawFile> = emptyList(),
     ) : AiScheduleInput
 
     data class CapturedPage(
@@ -34,6 +35,11 @@ sealed interface AiScheduleInput {
         val fileName: String,
         val bytes: ByteArray
     ) : AiScheduleInput
+}
+
+internal fun AiImportFile.asPdfInput(): AiScheduleInput.RawFile {
+    require(isPdf)
+    return AiScheduleInput.RawFile("application/pdf", displayName, bytes)
 }
 
 data class RenderedPageImage(
@@ -54,7 +60,8 @@ sealed interface PreprocessResult {
 
     data class Images(
         val images: List<RenderedPageImage>,
-        override val routeMessage: String
+        override val routeMessage: String,
+        val text: String = ""
     ) : PreprocessResult
 
     data class Raw(

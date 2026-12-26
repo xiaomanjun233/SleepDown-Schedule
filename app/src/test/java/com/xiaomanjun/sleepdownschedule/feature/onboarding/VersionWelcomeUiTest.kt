@@ -200,10 +200,10 @@ class VersionWelcomeUiTest {
         compose.onNodeWithText("跳过引导", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("你好", useUnmergedTree = true).assertIsDisplayed()
 
-        // Start opens the language selector and only then warms up Home
+        // Language selection and policy review must not mount Home or its network effects.
         compose.onNodeWithContentDescription("开始").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(500)
-        compose.runOnIdle { assertTrue(homePrepared) }
+        compose.runOnIdle { assertFalse(homePrepared) }
         compose.onNodeWithText("选择语言").assertIsDisplayed()
         compose.onNodeWithText("English").assertIsDisplayed()
         compose.onNodeWithText("简体中文").assertIsDisplayed()
@@ -237,6 +237,7 @@ class VersionWelcomeUiTest {
         settleSheet()
         compose.onNodeWithText("同意并继续").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(450)
+        compose.runOnIdle { assertTrue(homePrepared) }
 
         // Step 2: Accurate SleepDown Feature Highlights Carousel ("跳过" stays in left bottom bar)
         compose.onNodeWithText("认识 SleepDown").assertIsDisplayed()
@@ -528,10 +529,11 @@ class VersionWelcomeUiTest {
         }
     }
 
-    @Test fun firstLaunchGateUsesLauncherAndRemembersAcceptance() {
+    @Test fun externalFilesAndReplayCannotSkipTheAgreement() {
         val app = RuntimeEnvironment.getApplication()
         val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        assertFalse(VersionWelcomeEntry.shouldShow(app, Intent(Intent.ACTION_VIEW)))
+        assertTrue(VersionWelcomeEntry.shouldShow(app, Intent(Intent.ACTION_VIEW)))
+        assertTrue(VersionWelcomeEntry.shouldShow(app, Intent(Intent.ACTION_SEND)))
         assertTrue(VersionWelcomeEntry.shouldShow(app, launch))
         assertTrue(VersionWelcomeEntry.shouldPrepareFirstLaunch(app, launch))
         var replayIntent: Intent? = null
@@ -541,7 +543,12 @@ class VersionWelcomeUiTest {
         val replay = checkNotNull(replayIntent)
         assertTrue(VersionWelcomeEntry.shouldShow(app, replay))
         assertFalse(VersionWelcomeEntry.shouldPrepareFirstLaunch(app, replay))
+        VersionWelcomeEntry.writeModeExtra(replay, VersionWelcomeMode.ClassicUpdateWelcome)
+        assertTrue(VersionWelcomeEntry.modeForIntent(app, replay) == VersionWelcomeMode.ColorOsOnboarding)
+        com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore.grantPrivacyConsent(app)
         VersionWelcomeEntry.markSeen(app)
+        assertFalse(VersionWelcomeEntry.shouldShow(app, Intent(Intent.ACTION_VIEW)))
+        assertTrue(VersionWelcomeEntry.modeForIntent(app, replay) == VersionWelcomeMode.ClassicUpdateWelcome)
         assertFalse(VersionWelcomeEntry.shouldShow(app, launch))
         VersionWelcomeEntry.withdrawConsentAndRestartOnboarding(app)
         assertTrue(VersionWelcomeEntry.shouldShow(app, launch))

@@ -40,6 +40,7 @@ internal object LiveUpdateNotificationRenderer {
         val superIslandSelected = XiaomiSuperIsland.isEnabled(context)
         val notificationIdentity = payload.notificationIdentityAt(nowMillis)
         val placeText = payload.location.ifBlank { context.getString(R.string.notification_live_no_location) }
+        val chipPlaceText = payload.location.ifBlank { payload.name }
         val shortText = when {
             payload.kind == LiveUpdateKind.TOMORROW ->
                 context.getString(R.string.notification_live_tomorrow_short, payload.tomorrowCourseCount)
@@ -47,7 +48,7 @@ internal object LiveUpdateNotificationRenderer {
                 context,
                 payload.chipTextMode,
                 payload.name,
-                placeText,
+                chipPlaceText,
                 status.minutesToTransition
             )
             status.phase == LiveUpdatePhase.FINISHED -> when (payload.kind) {

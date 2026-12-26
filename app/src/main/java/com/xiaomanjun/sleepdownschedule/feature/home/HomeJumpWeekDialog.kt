@@ -25,7 +25,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 
 /**
- * Miuix OverlayDialog with the app's standard glass quick-sheet style and its original built-in
+ * Standard overlay dialog with the app's glass quick-sheet style and its original built-in
  * dialog animation (no source-aware seamless surface transform).
  */
 @Composable

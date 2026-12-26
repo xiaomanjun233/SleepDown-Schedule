@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- New databases, WebView profiles, consent and personal caches must stay local by default. -->
+    <cloud-backup>
+        <include domain="sharedpref" path="app_language.xml" />
+        <include domain="sharedpref" path="app_icon_preferences.xml" />
+        <include domain="sharedpref" path="app_material_preferences.xml" />
+        <include domain="sharedpref" path="glow_material_preferences.xml" />
+        <include domain="sharedpref" path="visual_effects.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="app_language.xml" />
+        <include domain="sharedpref" path="app_icon_preferences.xml" />
+        <include domain="sharedpref" path="app_material_preferences.xml" />
+        <include domain="sharedpref" path="glow_material_preferences.xml" />
+        <include domain="sharedpref" path="visual_effects.xml" />
+    </device-transfer>
+</data-extraction-rules>

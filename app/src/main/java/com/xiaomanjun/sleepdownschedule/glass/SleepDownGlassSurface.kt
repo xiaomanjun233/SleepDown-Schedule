@@ -113,9 +113,9 @@ private fun DrawScope.drawFallbackTier(tier: GlassMaterialTier, dark: Boolean) {
 }
 
 /**
- * MeowDesign's rim is a directional contour, rather than Kyant's uniform
+ * SleepDown glass rim uses a directional contour rather than a uniform
  * Highlight.Default stroke. The vertical brush is the Compose fallback for
- * the same top/bottom contour windows used by the current MeowDesign shader.
+ * the same top/bottom contour windows used by the SleepDown glass shader.
  */
 private fun Modifier.glassDirectionalRim(
     shape: () -> Shape,
@@ -625,7 +625,7 @@ fun Modifier.sleepDownGlassSurface(
 }
 
 /**
- * Unified path for effects that intentionally use Kyant's plain renderer (for example a
+ * Unified path for effects that intentionally use the plain backdrop renderer (for example a
  * progressive blur shader). It keeps the Shape/effect callbacks stable without upgrading the
  * material to the heavier liquid renderer.
  */

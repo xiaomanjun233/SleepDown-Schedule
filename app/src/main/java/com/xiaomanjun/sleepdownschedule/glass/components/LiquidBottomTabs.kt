@@ -175,7 +175,7 @@ fun LiquidBottomTabs(
         !policy.solidSurfacesOnly &&
         isRuntimeShaderSupported()
     // Theme ownership can change when a dock moves between wallpaper-adaptive Home and the app
-    // themed settings page. Keep one Kyant surface alive and crossfade its material after the tab
+    // themed settings page. Keep one glass surface alive and crossfade its material after the tab
     // settles; recreating light/dark surfaces at release produces a visible one-frame flash.
     val themeBlend by animateFloatAsState(
         targetValue = if (isLightTheme) 1f else 0f,
@@ -430,7 +430,7 @@ fun LiquidBottomTabs(
                 LiquidChrome.dockIndicatorTintAlpha(true),
                 themeBlend
             )
-            // Exact MeowDesign cm_liquid_nav.frag: restAlpha * (1 - press)
+            // Resting glass tint fades smoothly under press: restAlpha * (1 - press)
             Color.Black.copy(alpha = restAlpha * (1f - progress))
         } else if (themeBlend >= 0.5f) {
             Color.Black.copy(alpha = 0.07f * themeBlend * (1f - progress))
@@ -524,7 +524,7 @@ fun LiquidBottomTabs(
         )
 
         // Layer 2: Selected pill / lifted glass lens, strictly BELOW unselected and accent glyphs
-        // (matching MeowDesign cm_liquid_glass_nav_surface.dart). Fixed layout size + graphicsLayer
+        // Fixed layout size + graphicsLayer
         // transform avoids per-frame RenderTarget reallocations.
         val indicatorAllocationPaddingPx = remember(tabWidth, indicatorHeightPx, fusedIndicatorOptics) {
             if (fusedIndicatorOptics) ceil(maxOf(tabWidth * 0.055f, indicatorHeightPx * 0.07f)) else null
@@ -576,7 +576,7 @@ fun LiquidBottomTabs(
                         val base = GlassRimSpec.control(!isLightTheme)
                         val meanScale = ((thumbScaleX() + thumbScaleY()) * 0.5f * panelPressScale(barWidthPx))
                             .coerceAtLeast(0.5f)
-                        // Match MeowDesign cm_liquid_glass_nav_effects: rim alpha * 0.07 * progress,
+                        // Subtle specular boost under active drag: rim alpha * 0.07 * progress,
                         // full innerGlow * progress for the lifted top-edge glass sheen.
                         base.copy(
                             alpha = base.alpha * officialHighlightAlpha,
@@ -611,7 +611,7 @@ fun LiquidBottomTabs(
                         scaleY = thumbScaleY() * panelScale
                     },
                     onDrawSurface = {
-                        // Exact MeowDesign cm_liquid_nav.frag pass 0: resting tint fading out under
+                        // Pass 0: resting tint fading out under
                         // the 3% press darkening.
                         val progress = dampedDragAnimation.pressProgress
                         val rest = restPillColor(progress)

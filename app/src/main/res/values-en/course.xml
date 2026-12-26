@@ -15,7 +15,6 @@
     <string name="course_choose">Choose %1$s</string>
     <string name="course_choose_time">Choose a time</string>
     <string name="course_choose_period">Choose periods</string>
-    <string name="course_open">Open %1$s picker</string>
     <string name="course_color">Class color</string>
     <string name="course_time_order">End time must be after start time</string>
     <string name="course_by_period">Periods</string>

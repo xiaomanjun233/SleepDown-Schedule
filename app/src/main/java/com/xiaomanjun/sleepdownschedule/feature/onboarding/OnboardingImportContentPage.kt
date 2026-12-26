@@ -105,8 +105,8 @@ internal fun OnboardingImportContentPage(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var parsedDraft by remember { mutableStateOf<ImportDraft?>(null) }
-    var createNewSchedule by rememberSaveable(state.schedules.size) {
-        mutableStateOf(state.schedules.isNotEmpty() && !hasExistingCourses)
+    var createNewSchedule by rememberSaveable(state.schedules.size, hasExistingCourses) {
+        mutableStateOf(state.schedules.isNotEmpty() && hasExistingCourses)
     }
     var submitting by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
@@ -141,20 +141,23 @@ internal fun OnboardingImportContentPage(
     fun refreshWarehouse(manual: Boolean) {
         if (warehouseRefreshing) return
         warehouseRefreshing = true
-        if (manual) warehouseStatus = strings.getString(R.string.guide_updating_schools)
+        warehouseStatus = strings.getString(R.string.guide_updating_schools)
         scope.launch {
             try {
                 val result = if (manual) ShiguangWarehouseUpdater.refresh(context)
                 else ShiguangWarehouseUpdater.refreshIfStale(context)
-                if (result?.changed == true) warehouseGeneration += 1
-                if (manual) {
-                    warehouseStatus = if (result?.changed == true) strings.getString(R.string.guide_updated) else strings.getString(R.string.guide_up_to_date)
-                }
+                if (result != null && (result.changed || result.adapterCount > 0)) warehouseGeneration += 1
+                warehouseStatus = if (manual) {
+                    if (result?.changed == true) strings.getString(R.string.guide_updated)
+                    else strings.getString(R.string.guide_up_to_date)
+                } else null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (err: Exception) {
-                if (manual) warehouseStatus = strings.getString(R.string.guide_update_error,
-                    err.message ?: strings.getString(R.string.guide_network_error))
+                warehouseStatus = strings.getString(
+                    R.string.guide_update_error,
+                    err.message ?: strings.getString(R.string.guide_network_error)
+                )
             } finally {
                 warehouseRefreshing = false
             }

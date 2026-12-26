@@ -69,6 +69,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeContentIn
 import com.xiaomanjun.sleepdownschedule.glass.DeferredGlassCornerSize
 import com.xiaomanjun.sleepdownschedule.glass.GlassMorphAllocation
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphFrame
+import com.xiaomanjun.sleepdownschedule.glass.UniformMaterialCornerShape
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.MorphDialogSurface
@@ -96,7 +97,23 @@ internal class CourseEditorMorphCornerShape(
     topEnd: CornerSize = topStart,
     bottomEnd: CornerSize = topStart,
     bottomStart: CornerSize = topStart
-) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
+) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart), UniformMaterialCornerShape {
+    override fun uniformMaterialCornerRadiusPx(
+        size: androidx.compose.ui.geometry.Size,
+        density: Density
+    ): Float? {
+        val currentTaper = taperProvider?.invoke() ?: taper
+        if (abs(currentTaper) >= 0.001f) return null
+        val radius = topStart.toPx(size, density)
+        if (
+            radius != topEnd.toPx(size, density) ||
+            radius != bottomStart.toPx(size, density) ||
+            radius != bottomEnd.toPx(size, density)
+        ) {
+            return null
+        }
+        return radius
+    }
     private var cachedSize = androidx.compose.ui.geometry.Size.Unspecified
     private var cachedTopStart = Float.NaN
     private var cachedTaper = Float.NaN

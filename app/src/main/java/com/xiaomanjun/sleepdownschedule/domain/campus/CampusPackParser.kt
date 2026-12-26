@@ -24,8 +24,9 @@ object CampusPackParser {
     fun isValidId(id: String): Boolean = idPattern.matches(id)
     fun expectedPath(id: String): String = "packs/$id.json"
 
-    fun parseCatalogue(text: String): CampusPackCatalogue {
+    fun parseCatalogue(text: String, downloaded: Boolean = false): CampusPackCatalogue {
         val root = parseJsonObject(text)
+        if (downloaded) requireCurrentProtocol(root)
         val protocolVersion = root.optInt("protocol_version", PROTOCOL_VERSION)
         if (protocolVersion > PROTOCOL_VERSION) {
             return CampusPackCatalogue(protocolVersion, emptyList())
@@ -34,11 +35,19 @@ object CampusPackParser {
             ?.mapNotNull { runCatching { it.asSummary() }.getOrNull() }
             .orEmpty()
             .distinctBy { it.id }
+        if (downloaded) {
+            require(packs.size == root.optArray("packs")?.size) { "功能包目录含无效或重复条目" }
+        }
         return CampusPackCatalogue(protocolVersion, packs)
     }
 
-    fun parsePack(text: String): CampusPack {
+    private fun requireCurrentProtocol(root: JsonObject) {
+        require(root["protocol_version"] == JsonPrimitive(PROTOCOL_VERSION)) { "功能包协议版本不受支持" }
+    }
+
+    fun parsePack(text: String, downloaded: Boolean = false): CampusPack {
         val root = parseJsonObject(text)
+        if (downloaded) requireCurrentProtocol(root)
         val protocolVersion = root.optInt("protocol_version", PROTOCOL_VERSION)
         require(protocolVersion <= PROTOCOL_VERSION) { "功能包协议版本过高：$protocolVersion" }
         val id = root.optString("id").trim()
@@ -58,6 +67,11 @@ object CampusPackParser {
         }.orEmpty()
         require(capabilities.isNotEmpty()) { "功能包未声明能力" }
         require(capabilities.map { it.id }.toSet().size == capabilities.size) { "功能包能力 id 重复" }
+        if (downloaded) {
+            require(capabilities.filterIsInstance<CampusTimetableSpec>().singleOrNull()?.id == "timetable") {
+                "功能包需声明唯一的课表能力"
+            }
+        }
         return CampusPack(
             id = id,
             name = root.localizedText("name") ?: CampusLocalizedText.single(id),
@@ -109,6 +123,9 @@ object CampusPackParser {
             "secret" -> CampusFieldKind.SECRET
             "url" -> CampusFieldKind.URL
             else -> CampusFieldKind.TEXT
+        }
+        require(kind != CampusFieldKind.SECRET || obj.optString("default").isEmpty()) {
+            "密钥字段不能预填默认值"
         }
         return CampusPackField(
             key = key,
@@ -194,6 +211,9 @@ object CampusPackParser {
         require(once || totalWeeks != null) { "非 once 模式需要 totalWeeks" }
         val rowWeeks = optionalExpr(row, "weeks")
         require(!once || (rowsExpr != null && rowWeeks != null)) { "once 模式需要 rows 与 row.weeks" }
+        val startTime = optionalExpr(row, "startTime")
+        val endTime = optionalExpr(row, "endTime")
+        require((startTime == null) == (endTime == null)) { "单课起止时间必须成对声明" }
         val fallback = obj.optObject("fallback")?.let { fallbackObj ->
             require(once) { "timetable.fallback 仅支持 once 模式" }
             CampusTimetableFallback(
@@ -227,6 +247,8 @@ object CampusPackParser {
                 note = requiredExpr(row.optString("note", "\"\""), "row.note"),
                 day = rowDay,
                 weeks = rowWeeks,
+                startTime = startTime,
+                endTime = endTime,
             ),
             fallback = fallback,
             check = optionalExpr(obj, "check"),
@@ -272,13 +294,22 @@ object CampusPackParser {
     private fun parseRequest(obj: JsonObject): CampusRequestSpec {
         val method = obj.optString("method", "GET").trim().uppercase().ifBlank { "GET" }
         require(method in allowedMethods) { "不支持的请求方法：$method" }
+        val body = parsePairs(obj, "body")
+        val bodyJson = optionalExpr(obj, "bodyJson")
+        val contentType = obj.optString("contentType").trim().ifBlank { "application/x-www-form-urlencoded" }
+        if (bodyJson != null) {
+            require(body.isEmpty()) { "请求不能同时包含 body 和 bodyJson" }
+            require(method != "GET" && contentType.contains("json", ignoreCase = true)) {
+                "bodyJson 需要非 GET 的 JSON 请求"
+            }
+        }
         return CampusRequestSpec(
             method = method,
             url = requiredExpr(obj.optString("url"), "request.url"),
-            contentType = obj.optString("contentType").trim().ifBlank { "application/x-www-form-urlencoded" },
+            contentType = contentType,
             vars = parsePairs(obj, "vars"),
-            body = parsePairs(obj, "body"),
-            bodyJson = optionalExpr(obj, "bodyJson"),
+            body = body,
+            bodyJson = bodyJson,
             headers = parsePairs(obj, "headers"),
             raw = obj.optBoolean("raw", false),
             charset = obj.optString("charset").trim(),
@@ -329,19 +360,28 @@ object CampusPackParser {
         } ?: CampusCaptchaPreprocess()
 
         return when (type) {
-            "linear_char" -> CampusLinearCaptchaModelSpec(
-                name = name,
-                alphabet = alphabet,
-                charCount = charCount,
-                weightsDtype = dtype,
-                weightsByteSize = weightsBytes.size,
-                preprocess = preprocess,
-                marginX = obj.optInt("margin_x", 0),
-                pad = obj.optInt("pad", 0),
-                top = obj.optInt("top", 0),
-                bottom = obj.optInt("bottom", 0),
-                weightsBase64 = weightsBase64,
-            )
+            "linear_char" -> {
+                val marginX = obj.optInt("margin_x", 0)
+                val pad = obj.optInt("pad", 0)
+                val top = obj.optInt("top", 0)
+                val bottom = obj.optInt("bottom", 0)
+                require(marginX >= 0 && pad >= 0 && top >= 0 && bottom >= 0) {
+                    "验证码模型 $name 切字参数不能为负数"
+                }
+                CampusLinearCaptchaModelSpec(
+                    name = name,
+                    alphabet = alphabet,
+                    charCount = charCount,
+                    weightsDtype = dtype,
+                    weightsByteSize = weightsBytes.size,
+                    preprocess = preprocess,
+                    marginX = marginX,
+                    pad = pad,
+                    top = top,
+                    bottom = bottom,
+                    weightsBase64 = weightsBase64,
+                )
+            }
             "cnn_char" -> {
                 val width = obj.optInt("input_width", 0)
                 val height = obj.optInt("input_height", 0)

@@ -185,7 +185,9 @@ internal fun ScheduleNotificationSettingsContent(
                 }
             }
             if (experimentalNotifications.allowsLiveUpdateOptions(notificationMode)) {
-                val anyLiveToggleEnabled = notificationsEnabled || livePreferences.examReminderEnabled
+                val anyLiveToggleEnabled = notificationsEnabled ||
+                    livePreferences.examReminderEnabled ||
+                    state.courses.any { it.itemType == CourseItemType.TODO && it.reminderEnabled }
                 item(key = "notification-live-course") {
                     GlassPreferenceSection(
                         stringResource(

@@ -298,25 +298,17 @@ internal fun courseApplyAllScope(
     val changingClock = original.customStartTime != edited.customStartTime ||
         original.customEndTime != edited.customEndTime ||
         original.customPeriodTimes != edited.customPeriodTimes
-    val candidates = (courses + original).filter { candidate ->
-        candidate.scheduleId == original.scheduleId &&
-            candidate.itemType == original.itemType &&
-            candidate.name.trim() == original.name.trim() &&
-            candidate.teacher.orEmpty().trim() == original.teacher.orEmpty().trim() &&
-            candidate.location.orEmpty().trim() == original.location.orEmpty().trim() &&
-            candidate.weekday == original.weekday &&
-            candidate.periods.distinct().sorted() == original.periods.distinct().sorted() &&
-            candidate.weekParity == original.weekParity &&
-            candidate.note.orEmpty().trim() == original.note.orEmpty().trim() &&
-            candidate.customColorArgb == original.customColorArgb &&
-            candidate.reminderEnabled == original.reminderEnabled &&
-            candidate.reminderLeadMinutes == original.reminderLeadMinutes &&
-            (changingClock || (
-                candidate.customStartTime == original.customStartTime &&
-                    candidate.customEndTime == original.customEndTime &&
-                    candidate.customPeriodTimes == original.customPeriodTimes
-            ))
-    }.distinctBy(CourseEntity::id)
+    // Keep the editor's definition of one course. Only an explicit clock edit may
+    // replace weekly clock variants, never a different credit or timetable binding.
+    fun key(course: CourseEntity): CourseEditorGroupingKey {
+        val key = course.editorGroupingKey()
+        return if (changingClock) key.copy(
+            customStartTime = null, customEndTime = null,
+            customPeriodTimes = null, originalPeriodTimes = null
+        ) else key
+    }
+    val originalKey = key(original)
+    val candidates = courses.filter { key(it) == originalKey }.distinctBy(CourseEntity::id)
     val originals = buildList {
         add(original)
         val coveredWeeks = original.weeks.toMutableSet()

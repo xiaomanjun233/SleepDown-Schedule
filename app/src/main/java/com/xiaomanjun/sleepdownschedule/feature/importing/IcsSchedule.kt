@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseReminderSessions
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleIcsLines
 
 import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeCourseClock
@@ -32,14 +33,15 @@ object IcsScheduleCodec {
     fun parse(bytes: ByteArray, baseConfig: ScheduleConfigEntity): Result<ImportDraft> = runCatching {
         val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
         require(text.contains("BEGIN:VCALENDAR", ignoreCase = true)) { "所选文件不是有效的 ICS 日历" }
-        unfoldLines(text).firstOrNull { it.startsWith("X-SLEEPDOWN-JSON:") }?.let { line ->
+        val lines = scheduleIcsLines(text)
+        lines.firstOrNull { it.startsWith("X-SLEEPDOWN-JSON:") }?.let { line ->
             val document=java.util.Base64.getDecoder().decode(line.substringAfter(':')).toString(Charsets.UTF_8)
             return@runCatching CanonicalScheduleJson.decode(document,baseConfig)
         }
-        val metadata = parseSleepDownMetadata(text)
+        val metadata = parseSleepDownMetadata(lines)
         val calendarConfig = baseConfig.copy(weekStartsOnSunday = metadata.weekStartsOnSunday
             ?: if (isSleepDown(bytes)) false else baseConfig.weekStartsOnSunday)
-        val events = parseEvents(text)
+        val events = parseEvents(lines)
         require(events.isNotEmpty()) { "ICS 中没有找到日历事件" }
         require(events.none { "RECURRENCE-ID" in it.properties }) { "日历包含单次例外安排，请通过 AI 文件导入核对" }
 
@@ -297,20 +299,8 @@ object IcsScheduleCodec {
 
     private data class IcsPeriodRange(val indices: List<Int>, val start: LocalTime, val end: LocalTime)
 
-    private fun unfoldLines(text: String): List<String> {
-        val unfolded = mutableListOf<String>()
-        text.replace("\r\n", "\n").replace('\r', '\n').lineSequence().forEach { line ->
-            if ((line.startsWith(' ') || line.startsWith('\t')) && unfolded.isNotEmpty()) {
-                unfolded[unfolded.lastIndex] += line.drop(1)
-            } else {
-                unfolded += line
-            }
-        }
-        return unfolded
-    }
-
-    private fun parseSleepDownMetadata(text: String): SleepDownMetadata {
-        val properties = unfoldLines(text).mapNotNull(::parseProperty)
+    private fun parseSleepDownMetadata(lines: List<String>): SleepDownMetadata {
+        val properties = lines.filter { it.startsWith("X-SLEEPDOWN-", true) }.mapNotNull(::parseProperty)
         val totalWeeks = properties.firstOrNull { it.name == "X-SLEEPDOWN-TOTAL-WEEKS" }?.value?.toIntOrNull()
         val termStart = properties.firstOrNull { it.name == "X-SLEEPDOWN-TERM-START" }?.value
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -331,8 +321,7 @@ object IcsScheduleCodec {
         return SleepDownMetadata(totalWeeks, termStart, counts, periods, sundayFirst)
     }
 
-    private fun parseEvents(text: String): List<IcsEvent> {
-        val unfolded = unfoldLines(text)
+    private fun parseEvents(unfolded: List<String>): List<IcsEvent> {
         val events = mutableListOf<IcsEvent>()
         var current: MutableMap<String, MutableList<IcsProperty>>? = null
         unfolded.forEach { line ->

@@ -67,12 +67,12 @@
 
     <string name="import_script_save_title">保存并上传教务脚本</string>
     <string name="import_script_school_placeholder">学校全称</string>
-    <string name="import_script_save_message">脚本将保存到我的适配，并上传到 SleepDown。</string>
+    <string name="import_script_save_message">脚本将保存到我的适配，并上传到 SleepDown。共享时会发送解析脚本、学校、去掉查询参数和片段的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台。请勿在脚本或说明中填写个人信息。</string>
     <string name="import_script_save_confirm">保存并上传</string>
     <string name="import_script_own_api_title">保存学校导课适配？</string>
     <string name="import_script_own_api_summary_named">已为「%1$s」生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。</string>
     <string name="import_script_own_api_summary">已生成教务导课规则。你可以只保存到本机，下次一键导入；也可以顺手共享给同校同学。</string>
-    <string name="import_script_own_api_privacy">共享内容只含学校导课规则，绝不包含你的个人课表、账号或密码。</string>
+    <string name="import_script_own_api_privacy">共享时会发送解析脚本、学校、去掉查询参数和片段的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台。请勿在脚本或说明中填写个人信息。</string>
     <string name="import_script_save_and_share">保存并共享</string>
     <string name="import_script_save_local_only">仅存本机</string>
     <string name="import_script_save_skip">暂不保存</string>
@@ -89,7 +89,11 @@
     <string name="import_badge_local">本地</string>
     <string name="import_repo_section">仓库</string>
     <string name="import_repo_source_title">适配仓库源</string>
-    <string name="import_repo_source_summary">同步拾光适配库和 AI 教务脚本库</string>
+    <string name="import_repo_source_summary">在线获取拾光适配库与 AI 教务脚本库</string>
+    <string name="import_repo_loading_title">正在获取在线学校列表…</string>
+    <string name="import_repo_loading_summary">首次使用将从在线仓库拉取教务适配索引，请稍候。</string>
+    <string name="import_repo_empty_title">在线学校列表尚未加载</string>
+    <string name="import_repo_empty_summary">点此重新拉取，或在上方切换 Gitee / GitHub 仓库源。</string>
     <string name="import_no_school_adapters">没有找到学校适配资源</string>
     <string name="import_section_ai_edu">AI教务导入</string>
     <string name="import_section_tools">导入工具</string>
@@ -124,6 +128,18 @@
     <string name="import_browser_this_link">此</string>
     <string name="import_browser_reading">正在读取…</string>
     <string name="import_browser_page_refreshed">已刷新页面</string>
+    <string name="import_ssl_warning_title">安全证书提醒</string>
+    <string name="import_ssl_warning_message">当前网站「%1$s」的安全证书未通过系统校验（%2$s）。\n\n部分高校内网教务系统因自签名或缺少中级证书会出现此提示。如确认这是学校官方教务网址，可选择本次继续访问；否则建议取消。</string>
+    <string name="import_ssl_unknown_host">当前教务网站</string>
+    <string name="import_ssl_reason_expired">证书已过期</string>
+    <string name="import_ssl_reason_not_yet_valid">证书尚未生效</string>
+    <string name="import_ssl_reason_id_mismatch">证书域名不匹配</string>
+    <string name="import_ssl_reason_untrusted">证书颁发机构不受信任</string>
+    <string name="import_ssl_reason_date_invalid">证书日期无效</string>
+    <string name="import_ssl_reason_invalid">证书校验异常</string>
+    <string name="import_ssl_cancel">取消访问</string>
+    <string name="import_ssl_proceed_once">继续访问（本次有效）</string>
+    <string name="import_ssl_cancelled_message">已取消访问安全证书异常的网站</string>
 
     <string name="import_dock_edu_system">教务系统</string>
     <string name="import_dock_recent_urls">最近使用的网址</string>
@@ -149,6 +165,7 @@
     <string name="import_adapter_use_ai">改用 AI 导入</string>
     <string name="import_adapter_source_local">本地 · 我的适配</string>
     <string name="import_adapter_source_ai">AI 生成适配</string>
+    <string name="import_adapter_source_community">社区贡献适配</string>
     <string name="import_adapter_source_shiguang">拾光适配资源</string>
     <string name="import_adapter_running_local">已找到本机适配「%1$s」，直接抓取，不消耗 AI 额度</string>
     <string name="import_adapter_loading_script">正在加载教务导入脚本…</string>
@@ -249,8 +266,8 @@
     <string name="import_confirm_send_material">请核对所选材料，确认后才会发送给 AI。</string>
     <string name="import_confirm_send_action">确认发送并解析</string>
     <string name="import_script_hint_own_api">使用自有接口导入时，保存课表后会询问是否保存本地或上传脚本。</string>
-    <string name="import_script_hint_auto_upload">使用免费 AI 时，保存课表后将在后台自动向 SleepDown 提交仅含页面解析规则的适配脚本（不含课表、账号或密码），用于完善同校同学的导课库。如需不共享，可改用常规教务导入或在设置中切换自有 API。</string>
-    <string name="import_script_hint_free_blocked">已关闭自动上传适配器，当前无法使用免费额度。</string>
+    <string name="import_script_hint_auto_upload">使用免费 AI 时，保存课表后会自动向 SleepDown 共享解析脚本、学校、处理后的页面地址、适配说明与编号、课程数量、随机安装编号、应用版本和平台，用于完善同校导课库。若不想共享，可改用常规教务导入或自有 API。</string>
+    <string name="import_script_hint_free_blocked">已关闭「自动共享学校导课适配」，当前无法使用免费额度。</string>
 
     <string name="import_capsule_state_desc">输入 %1$s，输出 %2$s tokens；上下文预算 %3$d tokens</string>
     <string name="import_capsule_unknown">未知</string>
@@ -269,10 +286,12 @@
     <string name="import_json_parse_failed">SleepDown JSON 解析失败</string>
     <string name="import_text_extract_failed">文件文字提取失败</string>
     <string name="import_pdf_render_failed">PDF 页面读取失败</string>
-    <string name="import_deepseek_no_image">当前 DeepSeek 模型只接收文字。请在 AI 设置中选择 V4.1 Flash，或改用带文字的 PDF/XLSX/CSV。</string>
-    <string name="import_model_no_image">当前模型不支持图片输入，请换视觉模型，或上传可提取文字的 PDF/XLSX/CSV。</string>
+    <string name="import_deepseek_no_image">当前 DeepSeek 模型只接收文字。请换用视觉模型或选择 XLSX、CSV 等文字材料。</string>
+    <string name="import_model_no_image">当前模型不支持图片输入，请换用视觉模型或选择 XLSX、CSV 等文字材料。</string>
     <string name="import_route_text_only">已在本机提取文字；确认后只发送文字，不上传原文件。</string>
-    <string name="import_route_pdf_local">PDF 会在本机按页处理，AI 可读取页面并裁切放大细节；确认后才会发送所需内容。</string>
+    <string name="import_pdf_unsupported">当前模型或输入模式无法接收 PDF 和图片，请换用支持文件或图片的模型。</string>
+    <string name="import_route_pdf_direct">确认后会把所选材料中的 PDF 整份发送给模型服务商，包括文件名、全部页面及文件内的元数据。请先移除无关信息。</string>
+    <string name="import_route_pdf_local">确认后，PDF 将在本机按页转成图片发送给模型服务商，模型可按需查看其他页和局部细节。不会发送 PDF 原件。</string>
     <string name="import_route_image_local">图片已在本机压缩暂存；确认后才会发送给视觉模型。</string>
     <string name="import_route_file_local">文件已在本机暂存；确认后才会发送给 AI。</string>
     <string name="import_step_file_ready">已读取文件，等待确认</string>

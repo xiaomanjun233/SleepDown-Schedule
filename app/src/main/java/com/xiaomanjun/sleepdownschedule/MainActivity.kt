@@ -45,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xiaomanjun.sleepdownschedule.app.state.*
 import com.xiaomanjun.sleepdownschedule.app.ui.*
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
@@ -70,6 +71,7 @@ import kotlinx.coroutines.flow.asStateFlow
 internal const val OpenScheduleWeekExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_SCHEDULE_WEEK"
 internal const val OpenOnboardingImportExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_ONBOARDING_IMPORT"
 class MainActivity : LocalizedActivity() {
+    private val pendingExternalBackup = MutableStateFlow<Uri?>(null)
     private val pendingExternalIcsUri = MutableStateFlow<Uri?>(null)
     private val pendingExternalIcsUriFlow = pendingExternalIcsUri.asStateFlow()
     private val pendingScheduleWeek = MutableStateFlow<Int?>(null)
@@ -95,9 +97,9 @@ class MainActivity : LocalizedActivity() {
         }
         val restoreInlineWelcome = savedInstanceState?.getBoolean(InlineWelcomeVisibleState) == true
         if (welcomeSession == null && (restoreInlineWelcome || VersionWelcomeEntry.shouldShow(this, intent))) {
-            val resolvedMode = VersionWelcomeEntry.modeForIntent(intent)
+            val resolvedMode = VersionWelcomeEntry.modeForIntent(this, intent)
             prepareFirstLaunch = if (restoreInlineWelcome) {
-                savedInstanceState?.getBoolean(InlineFirstLaunchState) == true
+                savedInstanceState.getBoolean(InlineFirstLaunchState)
             } else VersionWelcomeEntry.shouldPrepareFirstLaunch(this, intent)
             VersionWelcomeEntry.consumeReplay(intent)
             if (!restoreInlineWelcome && useNativeWelcome()) {
@@ -133,6 +135,18 @@ class MainActivity : LocalizedActivity() {
             )
             val themeSlice by viewModel.themeSlice.collectAsStateWithLifecycle()
             val externalIcsUri by pendingExternalIcsUriFlow.collectAsStateWithLifecycle()
+            val backupUri by pendingExternalBackup.collectAsStateWithLifecycle()
+            LaunchedEffect(backupUri, inlineWelcomeVisible) {
+                val source = backupUri ?: return@LaunchedEffect
+                if (!inlineWelcomeVisible && OnboardingConsentStore.hasPrivacyConsent(this@MainActivity)) {
+                    pendingExternalBackup.compareAndSet(source, null)
+                    this@MainActivity.intent.data = null
+                    startActivity(Intent(this@MainActivity, SettingsDetailActivity::class.java)
+                        .setAction(Intent.ACTION_VIEW)
+                        .setData(source)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }
+            }
             val requestedScheduleWeek by pendingScheduleWeek.collectAsStateWithLifecycle()
             val openOnboardingImport by pendingOnboardingImport.collectAsStateWithLifecycle()
             var homeReady by remember { mutableStateOf(false) }
@@ -231,7 +245,7 @@ class MainActivity : LocalizedActivity() {
                     Box(Modifier.fillMaxSize().then(homeSemantics).then(homeFreezeModifier)) {
                         if (!inlineWelcomeVisible || prepareInlineHome) CourseScheduleAppUi(
                             viewModel = viewModel,
-                            externalIcsUri = externalIcsUri,
+                            externalIcsUri = externalIcsUri.takeUnless { inlineWelcomeVisible },
                             onExternalIcsConsumed = { pendingExternalIcsUri.compareAndSet(it, null) },
                             requestedScheduleWeekId = requestedScheduleWeek,
                             onRequestedScheduleWeekShown = { id ->
@@ -325,6 +339,7 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun useNativeWelcome(): Boolean =
+        intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND &&
         !isInMultiWindowMode && !isInPictureInPictureMode &&
             resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT &&
             TransitionFeatureGate.allowsSharedViewKit(TransitionRouteCatalog.get(TransitionRouteId.WelcomeToHome)) &&
@@ -332,7 +347,7 @@ class MainActivity : LocalizedActivity() {
 
     @Suppress("DEPRECATION")
     private fun showVersionWelcome(
-        mode: com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeMode = VersionWelcomeEntry.modeForIntent(intent),
+        mode: com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeMode,
     ) {
         val target = Intent(this, VersionWelcomeActivity::class.java).addFlags(
             Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
@@ -361,7 +376,7 @@ class MainActivity : LocalizedActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (VersionWelcomeEntry.shouldShow(this, intent)) {
-            val resolvedMode = VersionWelcomeEntry.modeForIntent(intent)
+            val resolvedMode = VersionWelcomeEntry.modeForIntent(this, intent)
             prepareFirstLaunch = VersionWelcomeEntry.shouldPrepareFirstLaunch(this, intent)
             VersionWelcomeEntry.consumeReplay(intent)
             if (useNativeWelcome()) {
@@ -369,6 +384,7 @@ class MainActivity : LocalizedActivity() {
             } else {
                 inlineWelcomeMode = resolvedMode
                 inlineWelcomeVisible = true
+                acceptEntryIntent(intent)
             }
         } else acceptEntryIntent(intent)
     }
@@ -380,22 +396,41 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun acceptEntryIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW || intent?.action == Intent.ACTION_SEND) {
+            val source = externalDocumentUri(intent) ?: return
+            if (intent.component?.className?.endsWith(".OpenBackup") == true) {
+                if (intent.action == Intent.ACTION_VIEW) pendingExternalBackup.value = source
+            } else {
+                pendingExternalIcsUri.value = source
+            }
+            return
+        }
         val scheduleId = intent?.getIntExtra(OpenScheduleWeekExtra, 0) ?: 0
         if (scheduleId > 0) pendingScheduleWeek.value = scheduleId
         if (intent?.getBooleanExtra(OpenOnboardingImportExtra, false) == true) {
             pendingOnboardingImport.value = true
         }
-        acceptExternalIcsIntent(intent)
     }
 
     @Suppress("DEPRECATION")
-    private fun acceptExternalIcsIntent(intent: Intent?) {
-        val uri = when (intent?.action) {
+    private fun externalDocumentUri(intent: Intent): Uri? {
+        val uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
             else -> null
-        } ?: return
-        pendingExternalIcsUri.value = uri
+        } ?: return null
+        return when (uri.scheme) {
+            "content" -> {
+                val authority = uri.authority?.substringAfterLast('@')?.takeIf { it.isNotBlank() } ?: return null
+                uri.takeUnless { packageManager.resolveContentProvider(authority, 0)?.packageName == packageName }
+            }
+            "file" -> runCatching {
+                val file = java.io.File(requireNotNull(uri.path)).canonicalFile
+                val root = android.os.Environment.getExternalStorageDirectory().canonicalFile
+                Uri.fromFile(file).takeIf { file.startsWith(root) && file.isFile }
+            }.getOrNull()
+            else -> null
+        }
     }
 
     override fun onUserLeaveHint() {

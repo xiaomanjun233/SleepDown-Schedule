@@ -64,7 +64,7 @@ internal val SleepDownContinuousShapes = Shapes(
     extraLarge = ContinuousCornerShape(28.dp)
 )
 
-/** Pixel-space counterpart for widget bitmaps and schedule previews, using the same Kyant path. */
+/** Pixel-space counterpart for widget bitmaps and schedule previews, using the same continuous-corner path. */
 internal fun continuousRoundedRectPath(rect: RectF, radiusX: Float, radiusY: Float): Path {
     if (radiusX <= 0f || radiusY <= 0f || rect.isEmpty) {
         return Path().apply { addRect(rect, Path.Direction.CW) }

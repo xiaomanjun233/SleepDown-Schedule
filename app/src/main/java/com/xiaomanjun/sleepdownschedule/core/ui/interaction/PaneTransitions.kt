@@ -36,7 +36,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Matches the navigation motion used by the bundled Miuix system-style navigator. */
+/** Matches the standard horizontal slide-and-parallax pane navigation motion. */
 private class DetailPageNavigationEasing(response: Float = 0.8f, damping: Float = 0.95f) : Easing {
     private val decay: Float
     private val frequency: Float

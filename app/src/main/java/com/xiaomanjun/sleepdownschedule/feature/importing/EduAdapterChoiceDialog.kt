@@ -39,7 +39,9 @@ internal fun EduAdapterChoiceDialog(
                 choices.forEach { selected ->
                     val sourceLabel = when {
                         selected.isSelfUseAdapter() -> stringResource(R.string.import_adapter_source_local)
-                        selected.isAiDockAdapter() -> stringResource(R.string.import_adapter_source_ai) +
+                        selected.isAiGeneratedAdapter() -> stringResource(R.string.import_adapter_source_ai) +
+                            selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
+                        selected.isAiDockAdapter() -> stringResource(R.string.import_adapter_source_community) +
                             selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
                         else -> stringResource(R.string.import_adapter_source_shiguang) +
                             selected.maintainer.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
@@ -48,7 +50,7 @@ internal fun EduAdapterChoiceDialog(
                         title = selected.displayName,
                         selected = false,
                         config = config,
-                        badgeText = if (selected.isAiDockAdapter()) stringResource(R.string.import_badge_ai_generated) else null,
+                        badgeText = if (selected.isAiGeneratedAdapter()) stringResource(R.string.import_badge_ai_generated) else null,
                         description = sourceLabel,
                         onClick = { onDismiss(); onSelect(selected) }
                     )

@@ -31,12 +31,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
 import com.itos.coui.layout.CouiPageDefaults
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsBasicComponent
 
 private val changelogReleaseDates = mapOf(
+    "2.1.2" to "2026-12-27",
     "2.1.1" to "2026-12-25",
     "2.1.0" to "2026-12-25",
     "2.0.5.2" to "2026-12-07",
@@ -75,7 +75,7 @@ private val changelogReleaseDates = mapOf(
 
 @Composable
 internal fun CollapsibleChangelogRow(version: String, body: String) {
-    val isCurrentVersion = version == BuildConfig.VERSION_NAME || version == "下一版本（开发中）"
+    val isCurrentVersion = version == CurrentReleaseVersion || version == "下一版本（开发中）"
     val releaseDate = changelogReleaseDates[version]
     val entries = remember(body) {
         val rawEntries = if ('\n' in body) {

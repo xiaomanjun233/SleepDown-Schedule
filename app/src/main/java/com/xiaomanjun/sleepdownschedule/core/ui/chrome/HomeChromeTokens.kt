@@ -13,7 +13,7 @@ internal val WeekDockScrollPadding = 132.dp
 internal val DockScrollPadding = 132.dp
 internal val LiquidHomeDockHeight = 56.dp
 
-/** MeowDesign toolbar, dock, menu, overlay and sheet optics. Each host owns its layout and hit area. */
+/** SleepDown Liquid Glass toolbar, dock, menu, overlay and sheet optics. Each host owns its layout and hit area. */
 internal object LiquidChrome {
     val blur = 2.2.dp
     val lensHeight = 10.dp

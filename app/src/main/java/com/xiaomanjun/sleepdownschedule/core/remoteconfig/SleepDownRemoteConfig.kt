@@ -1,10 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.core.remoteconfig
 
 import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
+import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import android.content.Context
 import androidx.core.content.edit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,8 @@ object SleepDownRemoteConfig {
 
     @Volatile private var store: RemoteConfigStore? = null
     @Volatile private var appContext: Context? = null
+    @Volatile private var appScope: CoroutineScope? = null
+    @Volatile private var consentNetworkJob: Job? = null
 
     private var onBootstrapLoaded: (Context) -> Unit = {}
     private var onBootstrapUpdated: () -> Unit = {}
@@ -43,6 +47,7 @@ object SleepDownRemoteConfig {
         this.onBootstrapLoaded = onBootstrapLoaded
         this.onBootstrapUpdated = onBootstrapUpdated
         appContext = applicationContext
+        appScope = scope
         val configStore = RemoteConfigStore(applicationContext)
         store = configStore
         val cached = configStore.load()
@@ -52,31 +57,71 @@ object SleepDownRemoteConfig {
         // make the resolved provider active immediately so a process restart does not turn a valid
         // backend-issued key back into an unconfigured "none" provider.
         onBootstrapLoaded(applicationContext)
-        scope.launch(Dispatchers.IO) {
-            refreshIfNeeded(applicationContext, force = false)
-            InstallationAnalytics(applicationContext).sync()
+        startConsentNetwork(applicationContext)
+    }
+
+    /**
+     * Automatic startup traffic (bootstrap refresh and installation statistics) only runs while
+     * the user consents to the privacy policy. Before consent or after withdrawal it is a no-op.
+     */
+    private fun startConsentNetwork(context: Context) {
+        val allowed = OnboardingConsentStore.currentConsent(context)
+        if (!allowed()) return
+        val scope = appScope ?: return
+        consentNetworkJob?.cancel()
+        consentNetworkJob = scope.launch(Dispatchers.IO) {
+            refreshIfNeeded(context, force = false, allowed = allowed)
+            if (allowed()) InstallationAnalytics(context).sync()
+        }
+    }
+
+    /** Called when the user explicitly agrees on the onboarding agreement page. */
+    fun onConsentGranted(context: Context) {
+        if (appContext == null) return
+        startConsentNetwork(context.applicationContext)
+    }
+
+    /** Called when privacy consent is withdrawn; blocks any pending or future automatic upload. */
+    fun onConsentRevoked() {
+        consentNetworkJob?.cancel()
+        consentNetworkJob = null
+        val requests = RemoteConfigClient.activeRequests()
+        if (requests.isNotEmpty()) appScope?.launch(Dispatchers.IO) {
+            requests.forEach { runCatching { it.disconnect() } }
+        }
+    }
+
+    /** Called when optional installation/active reporting is turned off; disconnects in-flight reports only. */
+    fun onReportingRevoked() {
+        val requests = RemoteConfigClient.activeReportingRequests()
+        if (requests.isNotEmpty()) appScope?.launch(Dispatchers.IO) {
+            requests.forEach { runCatching { it.disconnect() } }
         }
     }
 
     fun refresh(scope: CoroutineScope, force: Boolean = true) {
         val context = appContext ?: return
-        scope.launch(Dispatchers.IO) { refreshIfNeeded(context, force) }
+        val allowed = OnboardingConsentStore.currentConsent(context)
+        scope.launch(Dispatchers.IO) { refreshIfNeeded(context, force, allowed) }
     }
 
-    private fun refreshIfNeeded(context: Context, force: Boolean) {
+    private fun refreshIfNeeded(context: Context, force: Boolean, allowed: () -> Boolean) {
+        if (!allowed()) return
         val configStore = store ?: return
         val previous = configStore.load()
         if (!force && System.currentTimeMillis() - (previous?.lastFetchTimeMillis ?: 0L) < RefreshIntervalMillis) return
         if (!refreshInProgress.compareAndSet(false, true)) return
-		mutableState.value = mutableState.value.copy(lastError = null, isRefreshing = true)
+        mutableState.value = mutableState.value.copy(lastError = null, isRefreshing = true)
         try {
-            when (val result = RemoteConfigClient().fetchBootstrap(previous?.etag)) {
+            val result = RemoteConfigClient(allowed = allowed).fetchBootstrap(previous?.etag)
+            if (!allowed()) return
+            when (result) {
                 is BootstrapFetchResult.Updated -> {
                     configStore.save(result.bootstrap, result.etag)
                     mutableState.value = RemoteConfigState(result.bootstrap, System.currentTimeMillis())
                     recomputeExperience(context)
-                    onBootstrapLoaded(context)
-                    onBootstrapUpdated()
+                    if (allowed()) onBootstrapLoaded(context)
+                    if (allowed()) onBootstrapUpdated()
                 }
                 BootstrapFetchResult.NotModified -> {
                     configStore.markNotModified()
@@ -84,9 +129,9 @@ object SleepDownRemoteConfig {
                 }
             }
         } catch (error: Throwable) {
-            mutableState.value = mutableState.value.copy(lastError = error.message ?: "远程配置刷新失败")
+            if (allowed()) mutableState.value = mutableState.value.copy(lastError = error.message ?: "远程配置刷新失败")
         } finally {
-			mutableState.value = mutableState.value.copy(isRefreshing = false)
+            mutableState.value = mutableState.value.copy(isRefreshing = false)
             refreshInProgress.set(false)
         }
     }

@@ -1,7 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup.webdav
 
+import android.app.Application
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.time.Instant
 
 class WebDavAutomationTest {
@@ -23,5 +28,20 @@ class WebDavAutomationTest {
         assertNull(newestRestoreCandidate(listOf(old, newest), state))
         val replacement = newest.copy(modified = "Thu, 08 Oct 2026 11:00:00 GMT", etag = "\"3\"")
         assertEquals(replacement, newestRestoreCandidate(listOf(old, replacement), state))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34], manifest = Config.NONE)
+class WebDavAutomationSessionTest {
+    @Test fun lateResultCannotReplaceStateAfterSavingNewCredentials() {
+        val app = RuntimeEnvironment.getApplication()
+        val oldSession = WebDavAutomation.currentConnection()
+        WebDavAutomation.connectionSaved(app, WebDavConnection("https://example.org/dav/", "local", ""))
+        WebDavAutomation.update(app, WebDavAutomation.currentConnection()) { it.copy(status = "current") }
+        WebDavAutomation.update(app, oldSession) { it.copy(status = "stale", lastUploadedName = "old") }
+        val state = WebDavAutomation.load(app)
+        assertEquals("current", state.status)
+        assertEquals("", state.lastUploadedName)
     }
 }

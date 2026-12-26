@@ -302,7 +302,7 @@ fun SchedulePickerOverlay(
     }
 
     // Keep the picker in the Activity's root composition. A platform Popup is a separate window:
-    // the MIUIX sheet was consequently inserted below it, became invisible, and still consumed
+    // the quick sheet was consequently inserted below it, became invisible, and still consumed
     // every touch. Keeping both overlays in one root also makes the sheet backdrop sample the
     // complete picker without crossing a window boundary.
     BoxWithConstraints(

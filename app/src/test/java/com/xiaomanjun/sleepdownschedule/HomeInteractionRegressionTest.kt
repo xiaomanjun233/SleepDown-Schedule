@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +89,8 @@ class HomeInteractionRegressionTest {
             phase = CustomizeUiState.Picker
             selectedScheduleId = 1
             orderIds.addAll(listOf(1, 2))
+            snapshots[1] = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            snapshots[2] = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         }
         val longName = "我的课程表".repeat(4)
         var previewIds = emptyList<Int>()

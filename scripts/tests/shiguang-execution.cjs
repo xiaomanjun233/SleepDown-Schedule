@@ -56,10 +56,17 @@ const drain = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
   assert.equal(messages.slice(detachedStart).some(it => it.action === 'notifyExecutionFinished'), false);
   assert.equal(win.shiguangBridge._evaluateAdapterInput, undefined);
 
-  const adapter = fs.readFileSync(path.join(__dirname,
-    '../../app/src/main/assets/shiguang_warehouse-main/resources/HNSF/hnsf_01.js'), 'utf8');
-  win.location = { href: 'https://jwc.htu.edu.cn/new/student/home' };
-  execute(adapter, 'hnsf-task'); await drain();
+  // Exercise a prompted import without shipping a school-specific adapter or using the network.
+  const adapter = `function validateYearInput(input) {
+    return /^[0-9]{4}$/.test(input) ? false : "请输入四位数字的学年！";
+  }
+  (async () => {
+    await window.shiguangBridgePromise.showAlert("导课", "选择学年");
+    const year = await window.shiguangBridgePromise.showPrompt("学年", "", "", "validateYearInput");
+    await window.shiguangBridgePromise.showSingleSelection(year, ["春", "秋"], 0);
+    window.shiguangBridge.notifyTaskCompletion();
+  })();`;
+  execute(adapter, 'year-selection'); await drain();
   assert.equal(messages.at(-1).action, 'showAlert');
   win._shiguangNativeCallback(messages.at(-1).callbackId, true, true);
   await drain();
@@ -151,5 +158,5 @@ const drain = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
   assert.match(await timeoutResult, /超时/);
   delete win._shiguangNativeBridge;
   assert.equal(execute(source), 'bridge_unavailable');
-  console.log('Passed: isolated adapters, HNSF year validation and semester handoff, per-prompt scope, iframe validation, execution tokens across old/new async scripts, cleanup, response metadata, bridge rejection and timeout.');
+  console.log('Passed: isolated adapters, year validation and semester handoff, per-prompt scope, iframe validation, execution tokens across old/new async scripts, cleanup, response metadata, bridge rejection and timeout.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

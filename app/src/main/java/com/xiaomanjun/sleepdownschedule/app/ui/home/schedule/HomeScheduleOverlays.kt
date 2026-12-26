@@ -62,8 +62,8 @@ internal fun HomeQuickSettingsHost(
     val context = LocalContext.current
     val density = LocalDensity.current
     // Overlay content is subcomposed by the host, not at its call site. Preserve the
-    // same Miuix/Glass CompositionLocals that wrapped the 1.1.5 host; otherwise sheet
-    // rows fall back to the taller non-Miuix implementation and their dividers become
+    // same overlay/glass CompositionLocals as the root host; otherwise sheet
+    // rows fall back to the default implementation and their dividers become
     // visible. The host remains a sibling of the backdrop producer, so this does not
     // reintroduce the former producer/consumer recursion.
     Box(Modifier.fillMaxSize().then(capture.popupRecorder())) {

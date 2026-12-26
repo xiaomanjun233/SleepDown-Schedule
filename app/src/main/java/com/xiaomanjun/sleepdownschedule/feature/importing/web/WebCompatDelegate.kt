@@ -96,7 +96,7 @@ private val MissingEduScript = Regex(
 )
 
 /**
- * Desktop layout follows Nexio's document-start viewport approach. Legacy portals often write
+ * Desktop layout uses a document-start viewport meta strategy. Legacy portals often write
  * body/login widths inline in document.ready and never handle resize. onPageFinished is too
  * late for those measurements, so it is only the fallback for old WebView providers.
  */
@@ -343,7 +343,7 @@ internal fun desktopViewportScript(content: String): String = """
             if (!head) return;
             // Disconnect around our own mutations to avoid an observer/attribute-write loop.
             state.observer.disconnect();
-            var own = head.querySelector('meta[data-nexio-desktop-viewport]');
+            var own = head.querySelector('meta[data-sleepdown-desktop-viewport]');
             var metas = head.querySelectorAll('meta');
             for (var i = 0; i < metas.length; i++) {
                 var meta = metas[i];
@@ -353,14 +353,14 @@ internal fun desktopViewportScript(content: String): String = """
             }
             if (!own) {
                 own = document.createElement('meta');
-                own.setAttribute('data-nexio-desktop-viewport', 'true');
+                own.setAttribute('data-sleepdown-desktop-viewport', 'true');
                 head.appendChild(own);
             }
             if (own.getAttribute('name') !== 'viewport') own.setAttribute('name', 'viewport');
             if (own.getAttribute('content') !== state.content) own.setAttribute('content', state.content);
             state.observer.observe(head, {
                 childList: true, subtree: true, attributes: true,
-                attributeFilter: ['name', 'content', 'data-nexio-desktop-viewport']
+                attributeFilter: ['name', 'content', 'data-sleepdown-desktop-viewport']
             });
         }
         state.apply = apply;

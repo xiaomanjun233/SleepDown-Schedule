@@ -132,6 +132,25 @@ class TimetableReminderSchedulingTest {
         assertEquals(listOf(window(overrideDate, 9), window(overrideDate, 11), window(baselineDate, 8)), firstTwoDays)
     }
 
+    @Test fun removingAFixedClockReplansTomorrowsDifferentBells() {
+        val today = overrideDate.minusDays(1)
+        val course = lesson(1, "日期方案", overrideDate)
+        val fixed = course.copy(customPeriodTimes = "1,08:00-08:45")
+        fun plan(item: CourseEntity): Pair<String, Long> {
+            val input = state.copy(courses = listOf(item), config = state.config.copy(notificationMode = NotificationMode.STANDARD))
+            val alarms = mutableListOf<ReminderPlan.Alarm>()
+            ReminderPlan.forEachAlarm(input, preferences, today, today.atStartOfDay(zone).toInstant().toEpochMilli(),
+                zone, false, alarms::add)
+            return ReminderPlan.scheduleSignature(input, today) to alarms.minOf { it.trigger }
+        }
+        val before = plan(fixed)
+        val after = plan(course)
+        assertEquals(overrideDate.atTime(7, 50).atZone(zone).toInstant().toEpochMilli(), before.second)
+        assertEquals(overrideDate.atTime(8, 50).atZone(zone).toInstant().toEpochMilli(), after.second)
+        assertNotEquals(before.first, after.first)
+        assertEquals(after, plan(course.copy(note = "不影响提醒")))
+    }
+
     @Test fun signaturesReactToDateRulesAndReferencedBells() {
         fun signature(value: TimetableCatalog) =
             ReminderPlan.scheduleSignature(state.copy(timetableCatalog = value), overrideDate)

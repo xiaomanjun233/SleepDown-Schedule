@@ -73,7 +73,7 @@ internal class EduWebResourcePolicy {
     }
 }
 
-/** Nexio's opt-in resource forwarding, scoped to this window and read-only requests. */
+/** Opt-in resource forwarding, scoped to this window and read-only requests. */
 internal class EduWebResourceInterceptor(
     private val client: OkHttpClient,
     private val cookies: CookieManager = CookieManager.getInstance(),

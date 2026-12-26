@@ -105,6 +105,23 @@ class CourseEditorGroupingTest {
     }
 
     @Test
+    fun applyAllKeepsCreditsIndependentSchemesAndSourceClocksSeparate() {
+        val original = course(41, weekday = 1, weeks = listOf(1)).copy(
+            credit = 2f, independentPeriodSchemeId = 10, originalPeriodTimes = "3,10:00-10:45;4,10:55-11:40"
+        )
+        val equivalent = original.copy(id = 42, weeks = listOf(2))
+        val otherCredit = original.copy(id = 43, weeks = listOf(3), credit = 3f)
+        val otherScheme = original.copy(id = 44, weeks = listOf(4), independentPeriodSchemeId = 11)
+        val otherSnapshot = original.copy(id = 45, weeks = listOf(5), originalPeriodTimes = "3,10:10-10:55;4,11:05-11:50")
+        val all = listOf(original, equivalent, otherCredit, otherScheme, otherSnapshot)
+        val scope = courseApplyAllScope(original, original.copy(location = "B201"), all)
+        assertEquals(listOf(original, equivalent), scope.originals)
+        assertEquals(original.copy(location = "B201", weeks = listOf(1, 2)), scope.edited)
+        val timeEdit = original.copy(customStartTime = "10:30", customEndTime = "12:00", originalPeriodTimes = null)
+        assertEquals(listOf(original, equivalent, otherSnapshot), courseApplyAllScope(original, timeEdit, all).originals)
+    }
+
+    @Test
     fun applyAllDoesNotCollapseConcurrentOrUnchangedTimeVariants() {
         val original = course(41, weekday = 1, weeks = listOf(1, 2))
             .copy(customStartTime = "10:10", customEndTime = "11:45")

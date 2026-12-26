@@ -91,6 +91,8 @@ data class CampusTimetableRowSpec(
     val note: CampusExpr,
     val day: CampusExpr? = null,
     val weeks: CampusExpr? = null,
+    val startTime: CampusExpr? = null,
+    val endTime: CampusExpr? = null,
 )
 
 data class CampusTimetableFallback(

@@ -15,7 +15,7 @@ internal fun glowMaterialCorners(
 ): GlowMaterialCorners? {
     if (size.minDimension <= 0f) return null
     val radius = if (shape is RoundedRectangularShape) {
-        // Continuous Kyant corners produce Outline.Generic, but expose their actual radii here.
+        // Continuous superellipse corners produce Outline.Generic, but expose their actual radii here.
         val corners = shape.corners(size, direction, density)
         if (corners.topLeft != corners.topRight || corners.topLeft != corners.bottomLeft ||
             corners.topLeft != corners.bottomRight) return null

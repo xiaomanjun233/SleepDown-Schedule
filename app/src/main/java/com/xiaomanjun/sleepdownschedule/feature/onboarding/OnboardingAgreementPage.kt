@@ -60,12 +60,13 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar
 @Composable
 internal fun OnboardingAgreementPage(
     title: String,
+    reportInstallation: Boolean,
+    onReportingChanged: (Boolean) -> Unit,
     reducedMotion: Boolean,
     onHeaderCollapseChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalContext.current.resources
-    val privacySections = remember(strings) { SleepDownPrivacyPolicy.sections(strings) }
     val showFullPrivacySheet = remember { mutableStateOf(false) }
     val pageColors = onboardingCouiPageColors()
 
@@ -80,7 +81,6 @@ internal fun OnboardingAgreementPage(
             colors = pageColors,
             shape = OnboardingTokens.CardShape,
             topSpacing = 8.dp,
-            footer = strings.getString(R.string.guide_agree_notice),
         ) {
             CouiItem(
                 icon = {
@@ -174,6 +174,20 @@ internal fun OnboardingAgreementPage(
                 },
                 dark = false,
                 contentPadding = PaddingValues(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
+            )
+        }
+
+        CouiGroup(
+            colors = pageColors,
+            shape = OnboardingTokens.CardShape,
+            topSpacing = 16.dp,
+            footer = strings.getString(R.string.guide_agree_notice),
+        ) {
+            OnboardingCouiSwitchItem(
+                title = strings.getString(R.string.privacy_usage_stats),
+                summary = strings.getString(R.string.privacy_usage_stats_summary),
+                checked = reportInstallation,
+                onCheckedChange = onReportingChanged,
             )
         }
     }

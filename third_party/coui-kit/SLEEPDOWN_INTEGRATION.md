@@ -37,4 +37,4 @@
 
 - **采样坐标系**：同一 Window 内复用 `ProvideCouiMenuBackdrop` 的完整窗口源，独立 Dialog 窗口建立带 `parent` 的子源；坐标变更以实际尺寸与屏幕仿射矩阵为准，不把位置未变的 `onGloballyPositioned` 当作材质重建信号。
 - **开合动画零重组**：Dialog、BottomSheet 与锚点 Popup 的展开进度在 `graphicsLayer` / `draw` 阶段读取，避免每帧触发窗口属性重写或整树重组。
-- **验证入口**：涉及 Kit 或宿主材质集成改动时，同步验证 `glow/` 相关单测、`PopupUnderlayTest`、`CouiSettingsCompatibilityTest` 及 `:app:assembleGithubRelease`。
+- **验证入口**：涉及 Kit 或宿主材质集成改动时，同步验证 `glow/` 相关单测、`PopupUnderlayTest`、`CouiSettingsCompatibilityTest` 及 `:app:assembleRelease`。

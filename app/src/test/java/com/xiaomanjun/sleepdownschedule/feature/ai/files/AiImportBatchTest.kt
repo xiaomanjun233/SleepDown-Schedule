@@ -45,7 +45,7 @@ class AiImportBatchTest {
         val preview = prepareAiImportBatch(context, listOf(AiImportFile(Uri.EMPTY, "前.png", "image/png", bytes),
             text("说明.txt", "本学期共18周"), AiImportFile(Uri.EMPTY, "后.png", "image/png", bytes)))
         assertEquals(2, preview.images.size)
-        val input = preview.input() as AiScheduleInput.Images
+        val input = preview.input() as AiScheduleInput.Attachments
         assertTrue(input.text.indexOf("前.png") < input.text.indexOf("说明.txt"))
         assertTrue(input.text.indexOf("说明.txt") < input.text.indexOf("后.png"))
         assertTrue(input.text.contains("本学期共18周"))

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.menu.CouiMenuPanelMetrics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -136,7 +137,7 @@ internal fun AiRuntimePicker(
     val context = LocalContext.current
     // Settings pages expose their complete root underlay through LocalSettingsPopupBackdrop. The
     // home Agent has no settings scaffold, so use the same complete dialog-scene producer that its
-    // root Miuix host keeps outside the popup tree before falling back to the trigger's local glass.
+    // root overlay host keeps outside the popup tree before falling back to the trigger's local glass.
     val popupBackdrop = LocalSettingsPopupBackdrop.current
         ?: LocalCenteredDialogSceneBackdrop.current
         ?: backdrop
@@ -349,7 +350,7 @@ internal fun AiRuntimePicker(
                 labelContent()
             }
         }
-        // Miuix retains measured parent/host bounds while closed. A complete new opening
+        // Overlay host retains measured parent/host bounds while closed. A complete new opening
         // must measure the current anchor (especially after IME movement); a reversal keeps
         // the same session so its in-flight spring and source geometry remain continuous.
         key(state.popupSession) {
@@ -359,6 +360,7 @@ internal fun AiRuntimePicker(
             onDismissRequest = state::dismiss,
             backdrop = popupBackdrop,
             config = config,
+            panelMinWidth = CouiMenuPanelMetrics.MinWidthWithSubMenu,
             morphFromAnchor = true,
             collapseContent = {
                 // The source remains visible while the root popup obtains its first geometry.

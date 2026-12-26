@@ -67,12 +67,12 @@
 
     <string name="import_script_save_title">Save &amp; upload portal script</string>
     <string name="import_script_school_placeholder">Full school name</string>
-    <string name="import_script_save_message">The script will be saved to My adapters and uploaded to SleepDown.</string>
+    <string name="import_script_save_message">The script will be saved to My adapters and uploaded to SleepDown. Sharing sends the script, school, page URL without query or fragment, adapter notes and ID, course count, random installation ID, app version and platform. Keep personal information out of scripts and notes.</string>
     <string name="import_script_save_confirm">Save &amp; upload</string>
     <string name="import_script_own_api_title">Save school portal adapter?</string>
     <string name="import_script_own_api_summary_named">Generated an import rule for “%1$s”. Save it locally for one-tap imports, or share it with classmates.</string>
     <string name="import_script_own_api_summary">Generated a school import rule. Save it locally for one-tap imports, or share it with classmates.</string>
-    <string name="import_script_own_api_privacy">Only the portal parsing script is shared—never your schedule, account, or password.</string>
+    <string name="import_script_own_api_privacy">Sharing sends the script, school, page URL without query or fragment, adapter notes and ID, course count, random installation ID, app version and platform. Keep personal information out of scripts and notes.</string>
     <string name="import_script_save_and_share">Save &amp; share</string>
     <string name="import_script_save_local_only">Save locally only</string>
     <string name="import_script_save_skip">Don’t save</string>
@@ -89,7 +89,11 @@
     <string name="import_badge_local">Local</string>
     <string name="import_repo_section">Repository</string>
     <string name="import_repo_source_title">Adapter source</string>
-    <string name="import_repo_source_summary">Syncs Shiguang adapters and AI portal scripts</string>
+    <string name="import_repo_source_summary">Fetches Shiguang adapters and AI portal scripts online</string>
+    <string name="import_repo_loading_title">Loading online school list…</string>
+    <string name="import_repo_loading_summary">Fetching the portal adapter index online for the first time…</string>
+    <string name="import_repo_empty_title">Online school list not loaded yet</string>
+    <string name="import_repo_empty_summary">Tap to retry, or switch between Gitee and GitHub above.</string>
     <string name="import_no_school_adapters">No school adapters found</string>
     <string name="import_section_ai_edu">AI portal import</string>
     <string name="import_section_tools">Import tools</string>
@@ -124,6 +128,18 @@
     <string name="import_browser_this_link">this</string>
     <string name="import_browser_reading">Reading…</string>
     <string name="import_browser_page_refreshed">Page refreshed</string>
+    <string name="import_ssl_warning_title">Security certificate warning</string>
+    <string name="import_ssl_warning_message">The security certificate for “%1$s” could not be verified by the system (%2$s).\n\nSome campus intranets use self-signed certificates or omit intermediate CAs. Continue only if you trust this official school portal.</string>
+    <string name="import_ssl_unknown_host">this portal</string>
+    <string name="import_ssl_reason_expired">certificate expired</string>
+    <string name="import_ssl_reason_not_yet_valid">certificate not yet valid</string>
+    <string name="import_ssl_reason_id_mismatch">hostname mismatch</string>
+    <string name="import_ssl_reason_untrusted">untrusted certificate authority</string>
+    <string name="import_ssl_reason_date_invalid">invalid certificate date</string>
+    <string name="import_ssl_reason_invalid">certificate verification error</string>
+    <string name="import_ssl_cancel">Cancel</string>
+    <string name="import_ssl_proceed_once">Continue once</string>
+    <string name="import_ssl_cancelled_message">Cancelled connection due to certificate warning</string>
 
     <string name="import_dock_edu_system">School portal</string>
     <string name="import_dock_recent_urls">Recent URLs</string>
@@ -149,6 +165,7 @@
     <string name="import_adapter_use_ai">Use AI import instead</string>
     <string name="import_adapter_source_local">Local · My adapters</string>
     <string name="import_adapter_source_ai">AI-generated adapter</string>
+    <string name="import_adapter_source_community">Community adapter</string>
     <string name="import_adapter_source_shiguang">Shiguang adapter</string>
     <string name="import_adapter_running_local">Using local adapter “%1$s” directly without AI quota</string>
     <string name="import_adapter_loading_script">Loading portal import script…</string>
@@ -249,8 +266,8 @@
     <string name="import_confirm_send_material">Review the selected materials. Nothing is sent to AI until you confirm.</string>
     <string name="import_confirm_send_action">Confirm &amp; parse</string>
     <string name="import_script_hint_own_api">With your own API, you’ll be asked whether to save locally or share the script after importing.</string>
-    <string name="import_script_hint_auto_upload">With free AI, after saving the schedule, only the parsing rules (never your schedule, account, or password) are sent to SleepDown in the background to improve connectors for classmates. To skip sharing, use regular portal import or switch to your own API in Settings.</string>
-    <string name="import_script_hint_free_blocked">Auto-uploading adapters is off, so free quota can’t be used.</string>
+    <string name="import_script_hint_auto_upload">Free AI automatically shares the script, school, cleaned page URL, adapter notes and ID, course count, random installation ID, app version and platform with SleepDown after you save. This helps improve school connectors. To skip sharing, use regular portal import or your own API.</string>
+    <string name="import_script_hint_free_blocked">“Auto-share connectors” is off, so free quota can’t be used.</string>
 
     <string name="import_capsule_state_desc">Input %1$s, output %2$s tokens; context budget %3$d tokens</string>
     <string name="import_capsule_unknown">unknown</string>
@@ -269,10 +286,12 @@
     <string name="import_json_parse_failed">Couldn’t parse SleepDown JSON</string>
     <string name="import_text_extract_failed">Couldn’t extract text from file</string>
     <string name="import_pdf_render_failed">Couldn’t read PDF pages</string>
-    <string name="import_deepseek_no_image">Current DeepSeek model accepts text only. Switch to V4.1 Flash in AI settings or upload text PDF/XLSX/CSV.</string>
-    <string name="import_model_no_image">Current model doesn’t support image input. Choose a vision model or upload text PDF/XLSX/CSV.</string>
+    <string name="import_deepseek_no_image">This DeepSeek model accepts text only. Choose a vision model or select an XLSX or CSV file.</string>
+    <string name="import_model_no_image">This model cannot receive images. Choose a vision model or select an XLSX or CSV file.</string>
     <string name="import_route_text_only">Text extracted locally; only text will be sent after confirmation.</string>
-    <string name="import_route_pdf_local">PDF is processed locally per page; AI only reads what’s needed after confirmation.</string>
+    <string name="import_pdf_unsupported">This model or input mode cannot accept PDFs or images. Select a model that accepts files or images.</string>
+    <string name="import_route_pdf_direct">Confirm to send each selected PDF in full to the model provider, including the file name, every page and embedded metadata. Remove unrelated information first.</string>
+    <string name="import_route_pdf_local">After confirmation the provider receives locally rendered PDF page images. The model can request other pages and details. The original PDF stays on your device.</string>
     <string name="import_route_image_local">Image compressed locally; sent to the vision model only after confirmation.</string>
     <string name="import_route_file_local">File staged locally; sent to AI only after confirmation.</string>
     <string name="import_step_file_ready">File read, awaiting confirmation</string>

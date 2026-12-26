@@ -43,7 +43,7 @@ internal interface CourseTextureEffects {
 
 /**
  * Page-owned programs. Every card records an immutable shader draw, not a RenderEffect or
- * sampled GraphicsLayer. The original Kyant lens formula consumes the shared texture shader.
+ * sampled GraphicsLayer. The backdrop lens formula consumes the shared texture shader.
  * This class is draw-thread confined; it must never be used while building mip pixels.
  */
 @RequiresApi(33)
@@ -135,7 +135,7 @@ internal class CourseTextureRenderer {
                 }
                 is CornerBasedShape -> {
                     // Generic outlines such as the resize corner still expose the same corner
-                    // geometry used by Kyant's lens. The caller retains the exact outline clip.
+                    // geometry used by the backdrop lens. The caller retains the exact outline clip.
                     val absolute = shape is AbsoluteRoundedCornerShape || layoutDirection == LayoutDirection.Ltr
                     val maximum = size.minDimension / 2f
                     val startTop = shape.topStart.toPx(size, this).coerceAtMost(maximum)

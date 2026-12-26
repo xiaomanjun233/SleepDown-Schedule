@@ -5,7 +5,6 @@ import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackParser
 import com.xiaomanjun.sleepdownschedule.domain.campus.browserEntry
 import com.xiaomanjun.sleepdownschedule.domain.campus.campusPortalCookies
-import com.xiaomanjun.sleepdownschedule.domain.campus.campusSchoolKey
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -30,6 +29,8 @@ import java.util.concurrent.atomic.AtomicInteger
 @Config(sdk = [34], application = Application::class)
 class CampusPackRuntimeTest {
     private lateinit var server: MockWebServer
+    private val originalEncryptor = CampusCredentialStore.encryptor
+    private val originalDecryptor = CampusCredentialStore.decryptor
 
     @Before fun setUp() {
         server = MockWebServer()
@@ -38,8 +39,8 @@ class CampusPackRuntimeTest {
 
     @After fun tearDown() {
         server.shutdown()
-        CampusCredentialStore.encryptor = { it }
-        CampusCredentialStore.decryptor = { it }
+        CampusCredentialStore.encryptor = originalEncryptor
+        CampusCredentialStore.decryptor = originalDecryptor
     }
 
     @Test fun cookiePackRunsOrderedPreparationAndRejectsIncompleteWeeks() = runBlocking {
@@ -81,7 +82,8 @@ class CampusPackRuntimeTest {
     }
 
     @Test fun sharedPortalPackUsesNewLightAppForEveryStep() = runBlocking {
-        val file = java.io.File(System.getenv("CAMPUS_PACK_FIXTURES") ?: "../tmp/campus-packs-fixture", "packs/swu.json")
+        val root = System.getenv("CAMPUS_PACKS_DIR") ?: System.getenv("CAMPUS_PACK_FIXTURES")
+        val file = java.io.File(root ?: "../tmp/campus-packs-fixture", "packs/swu.json")
         org.junit.Assume.assumeTrue(file.isFile)
         val pack = CampusPackParser.parsePack(file.readText())
         assertEquals("https://ywtb.swu.edu.cn", pack.browserEntry(emptyMap())?.trimEnd('/'))
@@ -167,6 +169,7 @@ class CampusPackRuntimeTest {
               "id": "mock_school",
               "name": "模拟大学",
               "version": "1.0.0",
+              "defs": {"term": "'2026-2'"},
               "fields": [
                 {"key": "username", "label": "学号", "kind": "text"},
                 {"key": "password", "label": "密码", "kind": "secret"},
@@ -237,7 +240,7 @@ class CampusPackRuntimeTest {
         val pack = CampusPackParser.parsePack(packJson)
         val cache = CampusSessionCache()
         val runtime = CampusPackRuntime(sessionCache = cache)
-        val creds = mapOf("username" to "2026001", "password" to "pw ", "baseUrl" to baseUrl, "term" to "2026-2")
+        val creds = mapOf("username" to "2026001", "password" to "pw ", "baseUrl" to baseUrl)
 
         // First call logs in, tries 2026-2 (empty), falls back to 2026-1, hits 401 once, re-logs in, merges 1-2 & 3-4 into 1-4.
         val tt = runtime.fetchTimetable(pack, creds)
@@ -253,6 +256,8 @@ class CampusPackRuntimeTest {
         assertEquals("线代", grades[0].title)
         assertEquals("高数", grades[1].title)
         assertEquals(2, loginCalls.get())
+        runtime.fetchRecords(pack.copy(version = "1.0.1"), creds, pack.recordsCapability("grades")!!)
+        assertEquals(3, loginCalls.get())
     }
 
     @Test fun loginStopAbortsImmediatelyWithoutRetrying() = runBlocking {
@@ -339,8 +344,17 @@ class CampusPackRuntimeTest {
         CampusCredentialStore.save(context, pack.id, saved)
         val loaded = CampusCredentialStore.load(context, pack.id)
         assertEquals(" sid=abc ", loaded["cookie"])
+        val decode = CampusCredentialStore.decryptor
+        CampusCredentialStore.decryptor = { null }
+        assertTrue(CampusCredentialStore.hasUnreadableCredentials(context, pack.id))
+        CampusCredentialStore.decryptor = decode
+        assertEquals(loaded, CampusCredentialStore.load(context, pack.id))
         val updated = CampusCredentialStore.resolve(pack, loaded, mapOf("user" to "u2", "cookie" to ""))
         assertEquals(" sid=abc ", updated["cookie"])
+        val moved = mapOf("user" to "u1", "baseUrl" to "https://new.example.edu", "cookie" to "")
+        assertTrue(runCatching { CampusCredentialStore.resolve(pack, loaded, moved) }.isFailure)
+        val entered = moved + ("cookie" to " new=1 ")
+        assertEquals(" new=1 ", CampusCredentialStore.resolve(pack, loaded, entered)["cookie"])
 
         // Downloading a pack must not activate it until selected; signing out clears credentials
         // and active selection while keeping the downloaded pack cached locally.
@@ -350,6 +364,7 @@ class CampusPackRuntimeTest {
         repo.signOut(context, pack.id)
         assertEquals(null, repo.activePack(context))
         assertTrue(CampusCredentialStore.load(context, pack.id).isEmpty())
+        assertTrue(!CampusCredentialStore.hasUnreadableCredentials(context, pack.id))
         assertEquals("demo_pack", repo.installedPack(context, pack.id)?.id)
 
         repo.uninstall(context, pack.id)
@@ -357,7 +372,7 @@ class CampusPackRuntimeTest {
         assertTrue(CampusCredentialStore.load(context, pack.id).isEmpty())
     }
 
-    @Test fun portalCookieMergeIsolatesSsoAndAllCataloguePacksParseCleanly() {
+    @Test fun portalCookieMergeIsolatesSsoAndUsesTheCurrentPath() {
         val mergedSameHost = campusPortalCookies(
             entry = "https://ywtb.swu.edu.cn",
             page = "https://ywtb.swu.edu.cn/new-light-app/schedule",
@@ -376,24 +391,332 @@ class CampusPackRuntimeTest {
             if ("ids.swu.edu.cn" in url) "CASTGC=secret-sso" else "portal=ok"
         }
         assertEquals("portal=ok", isolatedCrossHost)
+    }
 
-        assertEquals("西南大学", campusSchoolKey("西南大学融合门户"))
-        assertEquals("西南大学", campusSchoolKey("西南大学"))
-
-        val catDir = java.io.File("../tmp/cc1224/catalogue")
-        if (catDir.isDirectory) {
-            val indexFile = java.io.File(catDir, "index.json")
-            val catalogue = CampusPackParser.parseCatalogue(indexFile.readText())
-            assertTrue(catalogue.packs.isNotEmpty())
-            for (summary in catalogue.packs) {
-                val packFile = java.io.File(catDir, summary.path)
-                assertTrue("missing ${summary.path}", packFile.isFile)
-                val pack = CampusPackParser.parsePack(packFile.readText())
-                assertEquals(summary.id, pack.id)
-                if (pack.usesCookieField && pack.fields.any { it.kind == com.xiaomanjun.sleepdownschedule.domain.campus.CampusFieldKind.URL && it.defaultValue.isNotBlank() }) {
-                    assertTrue("browserEntry blank for ${pack.id}", !pack.browserEntry(emptyMap()).isNullOrBlank())
+    @Test fun optionalCourseClocksAndExplicitCreditsDoneWorkForCqwuStyleData() = runBlocking {
+        val pack = CampusPackParser.parsePack(
+            """
+            {
+              "protocol_version":2,"id":"cqwu_demo","version":"1.0.0",
+              "fields":[{"key":"baseUrl","kind":"url","default":"https://example.edu"}],
+              "capabilities":[
+                {
+                  "kind":"timetable","id":"timetable","once":true,"probe":false,"mergeAdjacent":true,
+                  "request":{"url":"baseUrl + '/tt'"},
+                  "term":"'2026-2027-1'","totalWeeks":"20","maxSections":"12",
+                  "timeSlots":"['8:20-9:05','9:15-10:00']",
+                  "rows":"body['rows']",
+                  "row":{
+                    "name":"row['name']","code":"row['code']","room":"row['room']",
+                    "day":"row['day']","sections":"[row['s'],row['e']]","weeks":"row['w']",
+                    "startTime":"row['st']","endTime":"row['et']"
+                  }
+                },
+                {
+                  "kind":"records","id":"credits","request":{"url":"baseUrl + '/cr'"},
+                  "rows":"body['rows']","rowTitle":"row['title']",
+                  "columns":[
+                    {"key":"group","label":"分组","expr":"'毕业学分要求'"},
+                    {"key":"required","label":"要求学分","expr":"row['req']"},
+                    {"key":"done","label":"已修学分","expr":"row['done']"}
+                  ]
                 }
+              ]
+            }
+            """.trimIndent()
+        )
+        val baseUrl = server.url("").toString().trimEnd('/')
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/tt" -> MockResponse().setBody(
+                    """{"rows":[
+                      {"name":"食品生物技术","code":"1","room":"XS-1509","day":5,"s":3,"e":4,"w":[12,14],"st":"10:20","et":"12:00"},
+                      {"name":"食品生物技术","code":"1","room":"XS-1509","day":5,"s":4,"e":4,"w":[12,14],"st":"12:10","et":"12:55"},
+                      {"name":"食品分析","code":"2","room":"XS-1317","day":5,"s":5,"e":8,"w":[9],"st":"14:30","et":"17:30"}
+                    ]}"""
+                )
+                "/cr" -> MockResponse().setBody("""{"rows":[{"title":"2024级主修培养方案","req":"171","done":"98"}]}""")
+                else -> MockResponse().setResponseCode(404)
             }
         }
+        val runtime = CampusPackRuntime()
+        val result = runtime.fetchTimetable(pack, mapOf("baseUrl" to baseUrl))
+        assertEquals("08:20", result.timeSlots[0].start)
+        assertEquals("09:05", result.timeSlots[0].end)
+        assertEquals(3, result.courses.size)
+        val lunch = result.courses.single { it.startSection == 4 && it.endSection == 4 }
+        assertEquals("12:10", lunch.startTime)
+        assertEquals("12:55", lunch.endTime)
+        val lab = result.courses.single { it.name == "食品分析" }
+        assertEquals("14:30", lab.startTime)
+        assertEquals("17:30", lab.endTime)
+
+        val draft = campusTimetableToImportDraft(
+            com.xiaomanjun.sleepdownschedule.AppState(
+                config = com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity(
+                    id = 1,
+                    totalWeeks = 20,
+                    currentWeek = 1,
+                    notificationLeadMinutes = 15,
+                ),
+                periods = emptyList(),
+                courses = emptyList(),
+            ),
+            result,
+        )
+        assertEquals("12:10", draft.courses.single { it.periods == listOf(4) }.customStartTime)
+        assertEquals("12:55", draft.courses.single { it.periods == listOf(4) }.customEndTime)
+
+        val creditRecs = runtime.fetchRecords(pack, mapOf("baseUrl" to baseUrl), pack.recordsCapability("credits")!!)
+        val gradeRecs = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord(
+                title = "高数",
+                fields = mapOf("score" to "85", "credits" to "4", "type" to "公共必修"),
+            )
+        )
+        val progress = com.xiaomanjun.sleepdownschedule.domain.campus.CampusCreditsCalculator.requirements(creditRecs, gradeRecs)
+        assertEquals(171.0, progress.single().required, 1e-6)
+        assertEquals(98.0, progress.single().earned, 1e-6)
+    }
+
+    @Test fun captchaEngineSupportsLinearAndCnnFloat16Models() {
+        // Class 0 ('A'): bias=0, pixels=0; Class 1 ('B'): bias=10, pixels=0
+        val f32 = floatArrayOf(0f, 0f, 0f, 0f, 0f, 10f, 0f, 0f, 0f, 0f)
+        // Test linear_char float32
+        val b32 = java.nio.ByteBuffer.allocate(f32.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        f32.forEach { b32.putFloat(it) }
+        val linear = com.xiaomanjun.sleepdownschedule.domain.campus.CampusLinearCaptchaModelSpec(
+            name = "lin",
+            alphabet = "AB",
+            charCount = 2,
+            weightsDtype = "float32",
+            weightsByteSize = f32.size * 4,
+            preprocess = com.xiaomanjun.sleepdownschedule.domain.campus.CampusCaptchaPreprocess(
+                invert = true, autoContrast = true, otsu = true
+            ),
+            marginX = 0,
+            pad = 0,
+            top = 0,
+            bottom = 0,
+            weightsBase64 = Base64.getEncoder().encodeToString(b32.array()),
+        )
+        val pixels = IntArray(4 * 2) { 0xFFFFFFFF.toInt() }
+        assertEquals("BB", CampusCaptchaEngine.solvePixels(linear, pixels, 4, 2))
+
+        // Negative linear_char window params must be rejected at parse time.
+        val badLinear = runCatching {
+            CampusPackParser.parsePack(
+                """
+                {
+                  "protocol_version":2,"id":"bad_lin","version":"1.0.0",
+                  "captcha_models":{"m":{"type":"linear_char","alphabet":"AB","char_count":1,"margin_x":-2,"weights_base64":"AAAAAA=="}},
+                  "capabilities":[{"kind":"timetable","id":"timetable","once":true,"request":{"url":"'https://x'"},"term":"'t'","maxSections":"1","rows":"[]","row":{"name":"''","code":"''","day":"1","sections":"[1,1]","weeks":"[1]"}}]
+                }
+                """.trimIndent()
+            )
+        }
+        assertTrue(badLinear.isFailure)
+
+        // Test cnn_char split_slots float16 (global_pool avg -> dense(2)), including width < inputWidth.
+        // 1ch 8x8 -> global_pool(avg) -> dense(out=2), weights=[w0=0, w1=0, b0=-1, b1=1]
+        val halfBytes = java.nio.ByteBuffer.allocate(4 * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        // IEEE-754 float16: 0.0=0x0000, -1.0=0xBC00, 1.0=0x3C00
+        halfBytes.putShort(0x0000).putShort(0x0000).putShort(0xBC00.toShort()).putShort(0x3C00)
+        val cnn = com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnCaptchaModelSpec(
+            name = "cnn",
+            alphabet = "XY",
+            charCount = 2,
+            weightsDtype = "float16",
+            weightsByteSize = 8,
+            preprocess = com.xiaomanjun.sleepdownschedule.domain.campus.CampusCaptchaPreprocess(threshold = 100),
+            inputWidth = 8,
+            inputHeight = 8,
+            splitSlots = true,
+            layers = listOf(
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnLayerSpec(op = "global_pool", mode = "avg"),
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnLayerSpec(op = "dense", outSize = 2, activation = "linear"),
+            ),
+            weightsBase64 = Base64.getEncoder().encodeToString(halfBytes.array()),
+        )
+        val bigPixels = IntArray(12 * 8) { 0xFF808080.toInt() }
+        assertEquals("YY", CampusCaptchaEngine.solvePixels(cnn, bigPixels, 12, 8))
+        val narrowPixels = IntArray(4 * 8) { 0xFF808080.toInt() }
+        assertEquals("YY", CampusCaptchaEngine.solvePixels(cnn, narrowPixels, 4, 8))
+
+        // Full CNN conv + maxpool + avgpool + flatten + dense path with leaky_relu
+        val convWeights = FloatArray(1 * 1 * 1 * 1 + 1 + 2 * 1 + 2) { 0f }.apply {
+            this[0] = 1f // conv kernel
+            this[1] = 0f // conv bias
+            this[4] = -1f // dense bias 0
+            this[5] = 2f // dense bias 1
+        }
+        val convBuf = java.nio.ByteBuffer.allocate(convWeights.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        convWeights.forEach { convBuf.putFloat(it) }
+        val fullCnn = com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnCaptchaModelSpec(
+            name = "full",
+            alphabet = "01",
+            charCount = 1,
+            weightsDtype = "float32",
+            weightsByteSize = convWeights.size * 4,
+            preprocess = com.xiaomanjun.sleepdownschedule.domain.campus.CampusCaptchaPreprocess(),
+            inputWidth = 8,
+            inputHeight = 8,
+            splitSlots = false,
+            layers = listOf(
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnLayerSpec(
+                    op = "conv", outChannels = 1, kernel = 1, stride = 1, padding = 0, activation = "leaky_relu"
+                ),
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnLayerSpec(op = "maxpool", size = 2, stride = 2),
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnLayerSpec(op = "avgpool", size = 4, stride = 4),
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnLayerSpec(op = "flatten"),
+                com.xiaomanjun.sleepdownschedule.domain.campus.CampusCnnLayerSpec(op = "dense", outSize = 2, activation = "tanh"),
+            ),
+            weightsBase64 = Base64.getEncoder().encodeToString(convBuf.array()),
+        )
+        assertEquals("1", CampusCaptchaEngine.solvePixels(fullCnn, IntArray(8 * 8) { 0xFF404040.toInt() }, 8, 8))
+
+        // End-to-end BitmapFactory decode path via PNG bytes
+        val bmp = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(0xFF808080.toInt())
+        val pngOut = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, pngOut)
+        bmp.recycle()
+        val pack = com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack(
+            id = "bmp_test",
+            name = com.xiaomanjun.sleepdownschedule.domain.campus.CampusLocalizedText.single("bmp"),
+            description = com.xiaomanjun.sleepdownschedule.domain.campus.CampusLocalizedText.Empty,
+            version = "1.0.0",
+            maintainer = "",
+            fields = emptyList(),
+            login = null,
+            prepare = emptyList(),
+            defs = emptyMap(),
+            capabilities = emptyList(),
+            captchaModels = mapOf("cnn" to cnn),
+        )
+        assertEquals("YY", CampusCaptchaEngine.solve(pack, pngOut.toByteArray(), "cnn"))
+    }
+
+    @Test fun skippedCountAndPaginatedPageEnvAndMultiClockDiffWork() = runBlocking {
+        val pack = CampusPackParser.parsePack(
+            """
+            {
+              "protocol_version":2,"id":"pg_demo","version":"1.0.0",
+              "fields":[{"key":"baseUrl","kind":"url","default":"https://example.edu"}],
+              "capabilities":[
+                {
+                  "kind":"timetable","id":"timetable","once":true,"probe":false,
+                  "request":{"url":"baseUrl + '/tt'"},
+                  "term":"'2026-1'","totalWeeks":"10","maxSections":"4",
+                  "rows":"body['rows']",
+                  "row":{"name":"row['n']","code":"''","day":"1","sections":"[row['s'],row['e']]","weeks":"[1]"}
+                },
+                {
+                  "kind":"records","id":"grades",
+                  "request":{"url":"baseUrl + '/g'","body":[["p","str(page)"]]},
+                  "pagination":{"size":1,"total":"2","maxPages":5},
+                  "rows":"body['rows']","rowTitle":"row['t']",
+                  "columns":[{"key":"term","label":"学期","expr":"body['term']"}]
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+        val baseUrl = server.url("").toString().trimEnd('/')
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/tt" -> MockResponse().setBody("""{"rows":[{"n":"OK","s":1,"e":2},{"n":"TooLate","s":5,"e":6}]}""")
+                "/g?p=1" -> MockResponse().setBody("""{"term":"2025-1","rows":[{"t":"CourseA"}]}""")
+                "/g?p=2" -> MockResponse().setBody("""{"term":"2025-2","rows":[{"t":"CourseB"}]}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val runtime = CampusPackRuntime()
+        val tt = runtime.fetchTimetable(pack, mapOf("baseUrl" to baseUrl))
+        assertEquals(1, tt.courses.size)
+        assertEquals(1, tt.skippedCount)
+
+        val grades = runtime.fetchRecords(pack, mapOf("baseUrl" to baseUrl), pack.recordsCapability("grades")!!)
+        assertEquals("2025-1", grades[0].fields["term"])
+        assertEquals("2025-2", grades[1].fields["term"])
+
+        // Diff must keep lunch extra 12:10-12:55 distinct from 11:15-12:00 on section 4
+        val existing = listOf(
+            com.xiaomanjun.sleepdownschedule.CourseEntity(
+                id = 1L, name = "实验", teacher = null, location = null, weekday = 5,
+                periods = listOf(4), weeks = listOf(12),
+                weekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL, note = null,
+                customStartTime = "11:15", customEndTime = "12:00",
+                customColorArgb = null, scheduleId = 1, customPeriodTimes = null, originalPeriodTimes = null,
+            )
+        )
+        val remote = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableCourse(
+                name = "实验", code = "", group = "", teacher = "", room = "",
+                weekday = 5, startSection = 4, endSection = 4, weeks = listOf(12), note = "",
+                startTime = "12:10", endTime = "12:55",
+            )
+        )
+        val diff = computeCampusTimetableDiff(existing, remote)
+        assertEquals(1, diff.added.size)
+        assertEquals(1, diff.removed.size)
+        assertEquals(0, diff.changed.size)
+
+        // Multi-segment diff in the same slot must distinguish added, removed, and changed segments.
+        fun seg(id: Long, weeks: List<Int>, room: String, parity: com.xiaomanjun.sleepdownschedule.WeekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL) =
+            com.xiaomanjun.sleepdownschedule.CourseEntity(
+                id = id, name = "大物", teacher = "T", location = room, weekday = 2,
+                periods = listOf(1, 2), weeks = weeks, weekParity = parity, note = null,
+                customStartTime = null, customEndTime = null, customColorArgb = null,
+                scheduleId = 1, customPeriodTimes = null, originalPeriodTimes = null,
+            )
+        fun rseg(weeks: List<Int>, room: String, note: String = "") =
+            com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableCourse(
+                name = "大物", code = "", group = "", teacher = "T", room = room,
+                weekday = 2, startSection = 1, endSection = 2, weeks = weeks, note = note,
+            )
+        val baseExisting = listOf(seg(1, listOf(1, 2, 3, 4), "A101", com.xiaomanjun.sleepdownschedule.WeekParity.ODD), seg(2, listOf(5, 6), "B202"))
+        val removedDiff = computeCampusTimetableDiff(baseExisting, listOf(rseg(listOf(1, 3), "A101")))
+        assertEquals(0, removedDiff.added.size)
+        assertEquals(0, removedDiff.changed.size)
+        assertEquals(listOf(2L), removedDiff.removed.map { it.id })
+
+        val addedDiff = computeCampusTimetableDiff(baseExisting, listOf(rseg(listOf(1, 3), "A101"), rseg(listOf(5, 6), "B202"), rseg(listOf(9, 10), "C303")))
+        assertEquals(listOf("C303"), addedDiff.added.map { it.room })
+        assertEquals(0, addedDiff.changed.size)
+        assertEquals(0, addedDiff.removed.size)
+
+        val changedDiff = computeCampusTimetableDiff(baseExisting, listOf(rseg(listOf(1, 3), "A101"), rseg(listOf(5, 6), "B203")))
+        assertEquals(0, changedDiff.added.size)
+        assertEquals(listOf("B203"), changedDiff.changed.map { it.room })
+        assertEquals(0, changedDiff.removed.size)
+
+        // Weekly mode skippedCount + HTML error page rejection
+        val weeklyPack = CampusPackParser.parsePack(
+            """
+            {
+              "protocol_version":2,"id":"wk_skip","version":"1.0.0",
+              "fields":[{"key":"baseUrl","kind":"url","default":"https://example.edu"}],
+              "capabilities":[{
+                "kind":"timetable","id":"timetable","once":false,"probe":false,
+                "request":{"url":"baseUrl + '/w?n=' + str(week)"},
+                "term":"'2026-1'","totalWeeks":"2","maxSections":"4",
+                "rows":"body['rows']",
+                "row":{"name":"row['n']","code":"''","day":"row['d']","sections":"[row['s'],row['e']]"}
+              }]
+            }
+            """.trimIndent()
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/w?n=1" -> MockResponse().setBody("""{"rows":[{"n":"OK","d":1,"s":1,"e":2},{"n":"","d":1,"s":1,"e":2}]}""")
+                "/w?n=2" -> MockResponse().setBody("""{"rows":[{"n":"Late","d":1,"s":5,"e":6}]}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val weeklyResult = runtime.fetchTimetable(weeklyPack, mapOf("baseUrl" to baseUrl))
+        assertEquals(1, weeklyResult.courses.size)
+        assertEquals(2, weeklyResult.skippedCount)
+        assertTrue(CampusPackRepository.isLikelyHtmlErrorPage("<!DOCTYPE html><html>502</html>".toByteArray()))
     }
 }

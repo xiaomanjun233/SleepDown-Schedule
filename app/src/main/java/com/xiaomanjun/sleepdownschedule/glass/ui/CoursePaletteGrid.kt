@@ -42,7 +42,7 @@ private const val HueColumns = 12
 private const val Columns = HueColumns + 1
 private const val Rows = 7
 
-// Preserve the hues and rows of the previous Miuix grid. Both hosts store opaque RGB.
+// Preserve the canonical palette hues and grid layout. Both hosts store opaque RGB.
 private val palette = run {
     val saturation = floatArrayOf(.10f, .35f, .70f, 1f, 1f, 1f, 1f)
     val value = floatArrayOf(1f, 1f, 1f, .85f, .65f, .45f, .20f)

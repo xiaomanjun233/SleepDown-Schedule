@@ -1,6 +1,5 @@
 """Regression checks for dependency enforcement, rather than the current application layout."""
 from pathlib import Path
-import runpy
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -10,17 +9,6 @@ import check_architecture as architecture
 
 
 class ArchitectureTest(unittest.TestCase):
-    def test_android_scope_includes_vendored_renderers(self):
-        scope = runpy.run_path(str(Path(__file__).resolve().parents[2] / ".github/scripts/pr_scope.py"))
-        for path in (
-            "third_party/coui-kit/src/main/Kit.kt",
-            "sleepdown-backdrop/build.gradle.kts",
-            "agent-runtime/src/main/kotlin/Run.kt",
-            "schedule-domain/src/main/kotlin/ScheduleDateRules.kt",
-        ):
-            self.assertTrue(scope["android_change"](path))
-        self.assertFalse(scope["android_change"]("docs/README.md"))
-
     def test_runtime_includes_only_production_sources(self):
         with TemporaryDirectory(dir=architecture.ROOT) as temporary:
             root = Path(temporary)
@@ -238,7 +226,7 @@ class ArchitectureTest(unittest.TestCase):
     def test_all_core_paths_exclude_glass(self):
         for area in ("ui", "performance", "wallpaper"):
             with self.subTest(area=area):
-                path = f"app/src/github/java/{architecture.PACKAGE.replace('.', '/')}/core/{area}/Sample.kt"
+                path = f"app/src/main/java/{architecture.PACKAGE.replace('.', '/')}/core/{area}/Sample.kt"
                 self.assertTrue(architecture.assess([self.dependency("core", "glass", path)]))
 
     def test_literals_and_nested_comments_are_masked_without_changing_line_numbers(self):
@@ -253,11 +241,11 @@ class ArchitectureTest(unittest.TestCase):
         self.assertEqual(5, code.count('\n', 0, matches[0].start()) + 1)
         self.assertEqual(len(sample), len(code))
 
-    def test_scan_covers_channel_java_and_kotlin_sources_but_excludes_tests(self):
+    def test_scan_covers_build_type_java_and_kotlin_sources_but_excludes_tests(self):
         with TemporaryDirectory(dir=architecture.ROOT) as temporary:
             root = Path(temporary)
-            for source_set, language, extension in [("main", "java", "kt"), ("github", "java", "java"),
-                                                    ("store", "kotlin", "kt"), ("test", "java", "kt")]:
+            for source_set, language, extension in [("main", "java", "kt"), ("debug", "java", "java"),
+                                                    ("release", "kotlin", "kt"), ("test", "java", "kt")]:
                 path = root / "app/src" / source_set / language / architecture.PACKAGE.replace('.', '/') / "core" / f"Sample.{extension}"
                 path.parent.mkdir(parents=True)
                 path.write_text('import com.xiaomanjun.sleepdownschedule.feature.home.*\n'

@@ -121,15 +121,15 @@ data class ScheduleConfigEntity(
     @ColumnInfo(defaultValue = "1") val courseCardOutlineLightEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "0.5") val courseCardRefractionStrength: Float = 0.5f,
     @ColumnInfo(defaultValue = "1") val courseCardGaussianBlurEnabled: Boolean = true,
-    @ColumnInfo(defaultValue = "0") val courseCardColoredTextEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val courseCardColoredTextEnabled: Boolean = true,
     val courseCardFontScale: Float = 1f,
-    @ColumnInfo(defaultValue = "'SOLID'") val courseCardColorMode: CourseCardColorMode = CourseCardColorMode.SOLID,
+    @ColumnInfo(defaultValue = "'SOLID'") val courseCardColorMode: CourseCardColorMode = CourseCardColorMode.COLORFUL,
     @ColumnInfo(defaultValue = "''") val courseCardPalette: String = "",
     @ColumnInfo(defaultValue = "4293516543") val alternateCardColorArgb: Long = 0xFFD6E9FF,
     @ColumnInfo(defaultValue = "1") val alternateCardAlpha: Float = 1f,
     @ColumnInfo(defaultValue = "18") val alternateCourseCardBlur: Float = 18f,
     @ColumnInfo(defaultValue = "1") val alternateCourseCardFontScale: Float = 1f,
-    @ColumnInfo(defaultValue = "'SOLID'") val alternateCourseCardColorMode: CourseCardColorMode = CourseCardColorMode.SOLID,
+    @ColumnInfo(defaultValue = "'SOLID'") val alternateCourseCardColorMode: CourseCardColorMode = CourseCardColorMode.COLORFUL,
     @ColumnInfo(defaultValue = "''") val alternateCourseCardPalette: String = "",
     val weekCardHeightDp: Float? = null,
     @ColumnInfo(defaultValue = "1") val weekCardHeightScale: Float = 1f,
@@ -144,7 +144,7 @@ data class ScheduleConfigEntity(
     val followSystemDarkMode: Boolean = true,
     val darkMode: Boolean = false,
     val defaultWallpaperStyle: DefaultWallpaperStyle = DefaultWallpaperStyle.NONE,
-    val hideEmptyWeekends: Boolean = false,
+    val hideEmptyWeekends: Boolean = true,
     @ColumnInfo(defaultValue = "0") val showNonCurrentWeekCourses: Boolean = false,
     @ColumnInfo(defaultValue = "0") val weekStartsOnSunday: Boolean = false,
     @ColumnInfo(defaultValue = "''") val scheduleAdjustmentsJson: String = "",
@@ -271,7 +271,7 @@ data class ImportDraft(
     val timetablePlan: ImportedTimetablePlan = ImportedTimetablePlan()
 )
 
-fun defaultConfig(id: Int = 1) = ScheduleConfigEntity(id = id, totalWeeks = 20, currentWeek = 1, notificationLeadMinutes = 10, termStartDate = null, autoCurrentWeek = true, notificationsEnabled = true, notificationMode = NotificationMode.STANDARD, wallpaperUri = null, wallpaperBlur = 0f, wallpaperBrightness = 1f, wallpaperPortraitCenterX = 0.5f, wallpaperPortraitCenterY = 0.5f, wallpaperPortraitScale = 1f, wallpaperLandscapeCenterX = 0.5f, wallpaperLandscapeCenterY = 0.5f, wallpaperLandscapeScale = 1f, wallpaperSourceWidth = null, wallpaperSourceHeight = null, cardColorArgb = 0xFFD6E9FF, cardAlpha = 1f, courseCardBlur = 18f, courseCardGlassEnabled = true, courseCardFontScale = 1f, courseCardColorMode = CourseCardColorMode.SOLID, courseCardPalette = "", weekCardHeightDp = null, weekCardHeightScale = 1f, weekCardCornerProgress = 0.5f, homeTextLight = false, homeChromeBlurScale = DefaultHomeChromeBlurScale, homeChromeSamplingScale = DefaultHomeChromeSamplingScale, followSystemDarkMode = true, darkMode = false, defaultWallpaperStyle = DefaultWallpaperStyle.NONE, hideEmptyWeekends = false, dockAlignment = DockAlignment.CENTER, defaultHomeMode = HomeStartMode.WEEK, liveUpdateActionsEnabled = true, liveUpdateChipTextMode = LiveUpdateChipTextMode.LOCATION, classDurationMinutes = 45, breakDurationMinutes = 10, hideFromRecents = false, autoCheckUpdates = true)
+fun defaultConfig(id: Int = 1) = ScheduleConfigEntity(id = id, totalWeeks = 20, currentWeek = 1, notificationLeadMinutes = 10, termStartDate = null, autoCurrentWeek = true, notificationsEnabled = true, notificationMode = NotificationMode.STANDARD, wallpaperUri = null, wallpaperBlur = 0f, wallpaperBrightness = 1f, wallpaperPortraitCenterX = 0.5f, wallpaperPortraitCenterY = 0.5f, wallpaperPortraitScale = 1f, wallpaperLandscapeCenterX = 0.5f, wallpaperLandscapeCenterY = 0.5f, wallpaperLandscapeScale = 1f, wallpaperSourceWidth = null, wallpaperSourceHeight = null, cardColorArgb = 0xFFD6E9FF, cardAlpha = 1f, courseCardBlur = 18f, courseCardGlassEnabled = true, courseCardColoredTextEnabled = true, courseCardFontScale = 1f, courseCardColorMode = CourseCardColorMode.COLORFUL, courseCardPalette = "", alternateCourseCardColorMode = CourseCardColorMode.COLORFUL, weekCardHeightDp = null, weekCardHeightScale = 1f, weekCardCornerProgress = 0.5f, homeTextLight = false, homeChromeBlurScale = DefaultHomeChromeBlurScale, homeChromeSamplingScale = DefaultHomeChromeSamplingScale, followSystemDarkMode = true, darkMode = false, defaultWallpaperStyle = DefaultWallpaperStyle.NONE, hideEmptyWeekends = true, dockAlignment = DockAlignment.CENTER, defaultHomeMode = HomeStartMode.WEEK, liveUpdateActionsEnabled = true, liveUpdateChipTextMode = LiveUpdateChipTextMode.LOCATION, classDurationMinutes = 45, breakDurationMinutes = 10, hideFromRecents = false, autoCheckUpdates = true)
 
 fun defaultPeriods(scheduleId: Int = 1) = listOf(
     PeriodEntity(1, "08:00", "08:45", scheduleId), PeriodEntity(2, "08:55", "09:40", scheduleId),

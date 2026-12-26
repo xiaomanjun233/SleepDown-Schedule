@@ -157,7 +157,7 @@ class WidgetRegressionTest {
 
     @Test @Config(sdk = [30]) fun legacyHostReceivesBothOrientationLayouts() {
         fun remote(title: String) = android.widget.RemoteViews(context.packageName,
-            com.xiaomanjun.sleepdownschedule.R.layout.widget_today_courses_miuix).apply {
+            com.xiaomanjun.sleepdownschedule.R.layout.widget_today_courses_card).apply {
             setTextViewText(com.xiaomanjun.sleepdownschedule.R.id.widget_title, title)
         }
         val views = widgetResponsiveViews(listOf(WidgetRenderSize(320, 180) to remote("portrait"),

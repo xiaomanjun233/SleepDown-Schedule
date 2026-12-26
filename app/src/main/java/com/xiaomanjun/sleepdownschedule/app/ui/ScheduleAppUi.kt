@@ -502,6 +502,7 @@ fun CourseScheduleAppUi(
     } else activeCalendar
     LaunchedEffect(festiveSettings.isNetworkAllowed, calendar.today) {
         if (festiveSettings.isNetworkAllowed) {
+            FestiveThemeRepository.shared.restoreCachedIfAllowed(context, today = calendar.today)
             FestiveThemeRepository.shared.syncIfAllowed(context, today = calendar.today)
         } else {
             FestiveThemeRepository.shared.clearActiveState()

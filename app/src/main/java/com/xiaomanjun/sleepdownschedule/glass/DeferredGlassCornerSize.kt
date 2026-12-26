@@ -10,6 +10,10 @@ import androidx.compose.ui.unit.dp
 import com.kyant.shapes.RoundedRectangle
 
 /** Read motion in the outline/effect phase, keeping lens and clipping radii in sync. */
+internal interface UniformMaterialCornerShape {
+    fun uniformMaterialCornerRadiusPx(size: Size, density: Density): Float?
+}
+
 internal class DeferredGlassCornerSize(
     private val sourceDensity: Float,
     private val radiusPx: () -> Float
@@ -25,7 +29,9 @@ internal class DeferredGlassRoundedRectangle(
     topEnd: CornerSize = topStart,
     bottomEnd: CornerSize = topStart,
     bottomStart: CornerSize = topStart
-) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
+) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart), UniformMaterialCornerShape {
+    override fun uniformMaterialCornerRadiusPx(size: Size, density: Density): Float =
+        topStart.toPx(size, density)
     override fun createOutline(
         size: Size, topStart: Float, topEnd: Float, bottomEnd: Float, bottomStart: Float,
         layoutDirection: LayoutDirection

@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.ai.provider
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -12,6 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
 /** Uses the published key alias and IV + ciphertext layout. Never used by profile export. */
 internal object AiApiKeyCipher {
     private const val KeyAlias = "sleepdown_ai_import_key"
+    private const val LogTag = "AiApiKeyCipher"
 
     fun encrypt(value: String): String {
         if (value.isBlank()) return ""
@@ -26,13 +28,20 @@ internal object AiApiKeyCipher {
         if (value.isBlank()) return ""
         return runCatching {
             val payload = Base64.decode(value, Base64.NO_WRAP)
+            require(payload.size > 12) { "Ciphertext payload is truncated" }
             val iv = payload.copyOfRange(0, 12)
             val encrypted = payload.copyOfRange(12, payload.size)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(encrypted), Charsets.UTF_8)
-        }.getOrDefault("")
+        }.getOrElse { error ->
+            Log.w(LogTag, "Stored AI API key could not be decrypted (${error.javaClass.simpleName})")
+            ""
+        }
     }
+
+    fun isUnreadableCiphertext(value: String?): Boolean =
+        !value.isNullOrBlank() && decrypt(value).isEmpty()
 
     @Synchronized
     private fun getOrCreateKey(): SecretKey {

@@ -1,13 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.buildIcsAiDigest
 
 import java.time.LocalDate
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.xiaomanjun.sleepdownschedule.feature.ai.files.icsTextForAi
 
 class IcsScheduleCodecTest {
     @Test fun sundayFirstCalendarRoundTripRetainsSundayWeeksAndActualDates() {
@@ -23,11 +23,68 @@ class IcsScheduleCodecTest {
         assertEquals(7, restored.courses.single().weekday)
     }
 
-    @Test fun aiCalendarFallbackKeepsCompleteTextAndRejectsOversizedInputBeforeUpload() {
-        val text = "BEGIN:VCALENDAR\nEND:VCALENDAR"
-        assertEquals(text, icsTextForAi(text.toByteArray()))
-        assertTrue(runCatching { icsTextForAi("x".repeat(60_001).toByteArray()) }.isFailure)
+    @Test fun localCalendarPickerNeverFallsThroughToAiEvenForInvalidFiles() {
+        val config = defaultConfig()
+        val external = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            DTSTART:20260907T080000
+            DTEND:20260907T090000
+            SUMMARY:课程
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray()
+        assertTrue(parseCalendarLocally(external, config, localCalendarOnly = true, aiConfigured = true)?.isSuccess == true)
+        assertTrue(parseCalendarLocally(byteArrayOf(), config, localCalendarOnly = true, aiConfigured = true)?.isFailure == true)
+        assertTrue(parseCalendarLocally(external, config, localCalendarOnly = false, aiConfigured = false)?.isSuccess == true)
+        assertTrue(parseCalendarLocally(external, config, localCalendarOnly = false, aiConfigured = true) == null)
     }
+    @Test fun alarmTextAndAttachmentsStayOutOfLocalNotesAndAiDigest() {
+        val bytes = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            DTSTART:20260907T080000
+            DTEND:20260907T090000
+            SUMMARY:线性
+             代数
+            BEGIN:VALARM
+            ACTION:DISPLAY
+            DESCRIPTION:私人提醒
+            DURATION:PT10M
+            END:VALARM
+            ATTACH;ENCODING=BASE64:private
+             attachment
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().replace("\n", "\r\n").toByteArray()
+        val course = IcsScheduleCodec.parse(bytes, defaultConfig()).getOrThrow().courses.single()
+        assertEquals("线性代数", course.name)
+        assertTrue(course.note.isNullOrBlank())
+        val digest = buildIcsAiDigest(bytes).text
+        assertTrue("线性代数" in digest)
+        assertTrue("私人提醒" !in digest && "private" !in digest)
+
+        // When VALARM precedes DESCRIPTION or DTEND is missing, alarm fields must not leak into VEVENT.
+        val nestedFirst = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            DTSTART:20260907T080000
+            SUMMARY:高等数学
+            BEGIN:VALARM
+            ACTION:DISPLAY
+            DESCRIPTION:闹钟文本
+            DURATION:PT15M
+            END:VALARM
+            DESCRIPTION:正式备注
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().replace("\n", "\r\n").toByteArray()
+        val nestedDigest = buildIcsAiDigest(nestedFirst).text
+        assertTrue("缺少结束时间" in nestedDigest)
+        assertTrue("闹钟文本" !in nestedDigest)
+    }
+
     @Test fun overlappingClockRangesOnDifferentDaysCreateNonOverlappingGrid() {
         val bytes = """
             BEGIN:VCALENDAR
@@ -57,7 +114,7 @@ class IcsScheduleCodecTest {
             periods = listOf(2), weeks = listOf(5, 6), weekParity = WeekParity.ALL, note = null)
         val bytes = IcsScheduleCodec.export("测试", config, periods, listOf(course), LocalDate.parse("2026-09-07")).toByteArray()
         assertTrue(IcsScheduleCodec.isSleepDown(bytes))
-        val restored = IcsScheduleCodec.parse(bytes, defaultConfig()).getOrThrow()
+        val restored = requireNotNull(parseCalendarLocally(bytes, defaultConfig(), localCalendarOnly = false, aiConfigured = true)).getOrThrow()
         assertEquals(listOf(5, 6), restored.courses.single().weeks)
         assertEquals(periods, restored.periods)
         assertTrue(restored.notices.isEmpty())

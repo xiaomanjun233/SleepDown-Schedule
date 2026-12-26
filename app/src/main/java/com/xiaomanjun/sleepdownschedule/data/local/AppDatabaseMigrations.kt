@@ -4,6 +4,7 @@ import com.xiaomanjun.sleepdownschedule.AppDatabase
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
 import androidx.core.database.sqlite.transaction
 import androidx.room.Room
 import androidx.room.migration.Migration
@@ -260,19 +261,37 @@ private val MIGRATION_26_27 = object : Migration(26, 27) {
             db.execSQL("UPDATE schedule_config SET ${addedCountAssignments.joinToString()}")
         }
         createPeriodSchemeTables(db)
-        db.execSQL("""
-            INSERT INTO period_schemes (
-              scheduleId, name, mode, isActive, classDurationMinutes, breakDurationMinutes,
-              morningStartTime, afternoonStartTime, eveningStartTime, specialBreaksJson, overridesJson
-            )
-            SELECT c.id, '默认作息', 'MANUAL', 1, c.classDurationMinutes, c.breakDurationMinutes,
-              COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)<12), '08:00'),
-              COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)>=12 AND CAST(substr(p.startTime,1,2) AS INTEGER)<18), '14:00'),
-              COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)>=18), '19:00'),
-              '{}', '{}'
-            FROM schedule_config c
-            WHERE NOT EXISTS (SELECT 1 FROM period_schemes existing WHERE existing.scheduleId = c.id)
-        """.trimIndent())
+        val hasNoonColumn = db.hasColumn("period_schemes", "noonStartTime")
+        if (hasNoonColumn) {
+            db.execSQL("""
+                INSERT INTO period_schemes (
+                  scheduleId, name, mode, isActive, classDurationMinutes, breakDurationMinutes,
+                  morningStartTime, noonStartTime, afternoonStartTime, eveningStartTime, specialBreaksJson, overridesJson
+                )
+                SELECT c.id, '默认作息', 'MANUAL', 1, c.classDurationMinutes, c.breakDurationMinutes,
+                  COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)<12), '08:00'),
+                  '12:00',
+                  COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)>=12 AND CAST(substr(p.startTime,1,2) AS INTEGER)<18), '14:00'),
+                  COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)>=18), '19:00'),
+                  '{}', '{}'
+                FROM schedule_config c
+                WHERE NOT EXISTS (SELECT 1 FROM period_schemes existing WHERE existing.scheduleId = c.id)
+            """.trimIndent())
+        } else {
+            db.execSQL("""
+                INSERT INTO period_schemes (
+                  scheduleId, name, mode, isActive, classDurationMinutes, breakDurationMinutes,
+                  morningStartTime, afternoonStartTime, eveningStartTime, specialBreaksJson, overridesJson
+                )
+                SELECT c.id, '默认作息', 'MANUAL', 1, c.classDurationMinutes, c.breakDurationMinutes,
+                  COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)<12), '08:00'),
+                  COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)>=12 AND CAST(substr(p.startTime,1,2) AS INTEGER)<18), '14:00'),
+                  COALESCE((SELECT MIN(startTime) FROM periods p WHERE p.scheduleId=c.id AND CAST(substr(p.startTime,1,2) AS INTEGER)>=18), '19:00'),
+                  '{}', '{}'
+                FROM schedule_config c
+                WHERE NOT EXISTS (SELECT 1 FROM period_schemes existing WHERE existing.scheduleId = c.id)
+            """.trimIndent())
+        }
         db.execSQL("""
             INSERT OR IGNORE INTO period_scheme_times (schemeId, periodIndex, startTime, endTime)
             SELECT s.id, p.periodIndex, p.startTime, p.endTime
@@ -338,11 +357,10 @@ private fun rebuildPeriodSchemesWithNoonColumn(db: SupportSQLiteDatabase) {
 
 private val MIGRATION_28_29 = object : Migration(28, 29) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        val addedTermState = !db.hasColumn("schedule_config", "termState")
-        if (addedTermState) {
+        if (!db.hasColumn("schedule_config", "termState")) {
             db.execSQL("ALTER TABLE schedule_config ADD COLUMN termState TEXT NOT NULL DEFAULT 'MANUAL'")
         }
-        if (!addedTermState) return
+        // An older pre-open repair could add the column without backfilling automatic calendars.
         val start = "replace(replace(termStartDate, '.', '-'), '/', '-')"
         db.execSQL(
             """
@@ -359,6 +377,7 @@ private val MIGRATION_28_29 = object : Migration(28, 29) {
                 ) THEN 'ENDED'
                 ELSE 'ACTIVE'
             END
+            WHERE termState = 'MANUAL' AND autoCurrentWeek != 0
             """.trimIndent()
         )
     }
@@ -509,8 +528,12 @@ private val MIGRATION_33_34 = object : Migration(33, 34) {
 
 private val MIGRATION_34_35 = object : Migration(34, 35) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE schedule_config ADD COLUMN homeChromeBlurScale REAL NOT NULL DEFAULT 1")
-        db.execSQL("ALTER TABLE schedule_config ADD COLUMN homeChromeSamplingScale REAL NOT NULL DEFAULT 1")
+        if (!db.hasColumn("schedule_config", "homeChromeBlurScale")) {
+            db.execSQL("ALTER TABLE schedule_config ADD COLUMN homeChromeBlurScale REAL NOT NULL DEFAULT 1")
+        }
+        if (!db.hasColumn("schedule_config", "homeChromeSamplingScale")) {
+            db.execSQL("ALTER TABLE schedule_config ADD COLUMN homeChromeSamplingScale REAL NOT NULL DEFAULT 1")
+        }
     }
 }
 
@@ -657,18 +680,28 @@ private val MIGRATION_42_43 = object : Migration(42, 43) {
 
 private val MIGRATION_43_44 = object : Migration(43, 44) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE schedule_config ADD COLUMN weekCardContentLayout TEXT NOT NULL DEFAULT 'CURRENT'")
+        if (!db.hasColumn("schedule_config", "weekCardContentLayout")) {
+            db.execSQL("ALTER TABLE schedule_config ADD COLUMN weekCardContentLayout TEXT NOT NULL DEFAULT 'CURRENT'")
+        }
     }
 }
 
 private val MIGRATION_44_45 = object : Migration(44, 45) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE schedule_config ADD COLUMN activePeriodSchemeId INTEGER DEFAULT NULL")
-        for (column in listOf("morningPeriodCount", "noonPeriodCount", "afternoonPeriodCount", "eveningPeriodCount")) {
-            db.execSQL("ALTER TABLE period_schemes ADD COLUMN $column INTEGER NOT NULL DEFAULT 0")
+        if (!db.hasColumn("schedule_config", "activePeriodSchemeId")) {
+            db.execSQL("ALTER TABLE schedule_config ADD COLUMN activePeriodSchemeId INTEGER DEFAULT NULL")
         }
-        db.execSQL("ALTER TABLE period_schemes ADD COLUMN publicId TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE period_schemes ADD COLUMN sourceScheduleName TEXT NOT NULL DEFAULT ''")
+        for (column in listOf("morningPeriodCount", "noonPeriodCount", "afternoonPeriodCount", "eveningPeriodCount")) {
+            if (!db.hasColumn("period_schemes", column)) {
+                db.execSQL("ALTER TABLE period_schemes ADD COLUMN $column INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+        if (!db.hasColumn("period_schemes", "publicId")) {
+            db.execSQL("ALTER TABLE period_schemes ADD COLUMN publicId TEXT NOT NULL DEFAULT ''")
+        }
+        if (!db.hasColumn("period_schemes", "sourceScheduleName")) {
+            db.execSQL("ALTER TABLE period_schemes ADD COLUMN sourceScheduleName TEXT NOT NULL DEFAULT ''")
+        }
         db.execSQL("CREATE TABLE IF NOT EXISTS period_scheme_library_migrations (sourceId TEXT NOT NULL, PRIMARY KEY(sourceId))")
         db.execSQL("UPDATE period_schemes SET publicId = 'legacy-' || id, sourceScheduleName = COALESCE((SELECT name FROM schedule_profiles WHERE id = period_schemes.scheduleId), '')")
 
@@ -902,13 +935,17 @@ private val MIGRATION_45_46 = object : Migration(45, 46) {
 
 private val MIGRATION_46_47 = object : Migration(46, 47) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE schedule_config ADD COLUMN showNonCurrentWeekCourses INTEGER NOT NULL DEFAULT 0")
+        if (!db.hasColumn("schedule_config", "showNonCurrentWeekCourses")) {
+            db.execSQL("ALTER TABLE schedule_config ADD COLUMN showNonCurrentWeekCourses INTEGER NOT NULL DEFAULT 0")
+        }
     }
 }
 
 private val MIGRATION_47_48 = object : Migration(47, 48) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE schedule_config ADD COLUMN weekStartsOnSunday INTEGER NOT NULL DEFAULT 0")
+        if (!db.hasColumn("schedule_config", "weekStartsOnSunday")) {
+            db.execSQL("ALTER TABLE schedule_config ADD COLUMN weekStartsOnSunday INTEGER NOT NULL DEFAULT 0")
+        }
     }
 }
 
@@ -921,6 +958,34 @@ private val MIGRATION_48_49 = object : Migration(48, 49) {
         }
         if (!db.hasColumn("schedule_config", "timeSlotCoursesJson")) {
             db.execSQL("ALTER TABLE schedule_config ADD COLUMN timeSlotCoursesJson TEXT NOT NULL DEFAULT ''")
+        }
+    }
+}
+
+private val MIGRATION_50_51 = object : Migration(50, 51) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS local_commit_receipts (operation TEXT NOT NULL PRIMARY KEY, token TEXT NOT NULL)")
+    }
+}
+
+private val MIGRATION_51_52 = object : Migration(51, 52) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        if (!db.hasColumn("courses", "itemType")) {
+            db.execSQL("ALTER TABLE courses ADD COLUMN itemType TEXT NOT NULL DEFAULT 'COURSE'")
+        }
+        if (!db.hasColumn("courses", "externalKey")) {
+            db.execSQL("ALTER TABLE courses ADD COLUMN externalKey TEXT")
+        }
+    }
+}
+
+private val MIGRATION_52_53 = object : Migration(52, 53) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        if (!db.hasColumn("courses", "reminderEnabled")) {
+            db.execSQL("ALTER TABLE courses ADD COLUMN reminderEnabled INTEGER NOT NULL DEFAULT 1")
+        }
+        if (!db.hasColumn("courses", "reminderLeadMinutes")) {
+            db.execSQL("ALTER TABLE courses ADD COLUMN reminderLeadMinutes INTEGER")
         }
     }
 }
@@ -975,31 +1040,9 @@ internal val APP_DATABASE_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_47_48,
     MIGRATION_48_49,
     MIGRATION_49_50,
-    object : Migration(50, 51) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL("CREATE TABLE local_commit_receipts (operation TEXT NOT NULL PRIMARY KEY, token TEXT NOT NULL)")
-        }
-    },
-    object : Migration(51, 52) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            if (!db.hasColumn("courses", "itemType")) {
-                db.execSQL("ALTER TABLE courses ADD COLUMN itemType TEXT NOT NULL DEFAULT 'COURSE'")
-            }
-            if (!db.hasColumn("courses", "externalKey")) {
-                db.execSQL("ALTER TABLE courses ADD COLUMN externalKey TEXT")
-            }
-        }
-    },
-    object : Migration(52, 53) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            if (!db.hasColumn("courses", "reminderEnabled")) {
-                db.execSQL("ALTER TABLE courses ADD COLUMN reminderEnabled INTEGER NOT NULL DEFAULT 1")
-            }
-            if (!db.hasColumn("courses", "reminderLeadMinutes")) {
-                db.execSQL("ALTER TABLE courses ADD COLUMN reminderLeadMinutes INTEGER")
-            }
-        }
-    }
+    MIGRATION_50_51,
+    MIGRATION_51_52,
+    MIGRATION_52_53
 )
 
 private fun addWallpaperCropColumns(db: SupportSQLiteDatabase) {
@@ -1024,102 +1067,37 @@ internal fun createAppDatabase(
         .build()
 }
 
+/**
+ * Surgical, version-preserving pre-open checks.
+ *
+ * Schema upgrades always run strictly through registered Room [Migration]s without rewinding
+ * `user_version` or injecting future-version columns. Only genuinely broken historical snapshots
+ * (such as an early v28 build missing `period_schemes.noonStartTime`) are repaired in place at
+ * their existing version, alongside the active-profile invariant.
+ */
 private fun repairDatabaseFileBeforeRoomOpen(path: File) {
     if (!path.exists()) return
-    runCatching {
+    try {
         SQLiteDatabase.openDatabase(path.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-            // Version 50 uses normalized timing tables. Never run legacy table reconstruction on it.
-            if (db.version >= 50) return@use
-            val needsStructuralRepair = db.version < 26 ||
-                !sqliteTableExists(db, "schedule_profiles") ||
-                !sqliteTableExists(db, "schedule_config") ||
-                !sqliteTableExists(db, "periods") ||
-                !sqliteTableExists(db, "courses") ||
-                !sqliteTableExists(db, "agent_daily_sessions") ||
-                !sqliteTableExists(db, "agent_messages") ||
-                !sqliteColumnExists(db, "courses", "scheduleId") ||
-                (db.version >= 27 && !sqliteTableExists(db, "period_schemes")) ||
-                (db.version >= 27 && !sqliteTableExists(db, "period_scheme_times")) ||
-                (db.version >= 27 && !sqliteColumnExists(db, "schedule_config", "morningPeriodCount")) ||
-                (db.version >= 27 && !sqliteColumnExists(db, "schedule_config", "afternoonPeriodCount")) ||
-                (db.version >= 27 && !sqliteColumnExists(db, "schedule_config", "eveningPeriodCount")) ||
-                (db.version >= 28 && !sqliteColumnExists(db, "schedule_config", "noonPeriodCount")) ||
-                (db.version >= 28 && !sqliteColumnExists(db, "period_schemes", "noonStartTime")) ||
-                (db.version >= 29 && !sqliteColumnExists(db, "schedule_config", "termState")) ||
-                (db.version >= 30 && !sqliteTableExists(db, "widget_appearances")) ||
-                (db.version >= 37 && !sqliteColumnExists(db, "courses", "customStartTime")) ||
-                (db.version >= 37 && !sqliteColumnExists(db, "courses", "customEndTime")) ||
-                (db.version >= 37 && !sqliteColumnExists(db, "courses", "customColorArgb")) ||
-                (db.version >= 42 && !sqliteColumnExists(db, "courses", "customPeriodTimes")) ||
-                (db.version >= 46 && !sqliteColumnExists(db, "courses", "originalPeriodTimes")) ||
-                (db.version >= 46 && !sqliteColumnExists(db, "schedule_config", "periodAlignmentMode")) ||
-                (db.version >= 38 && !sqliteColumnExists(db, "schedule_config", "courseCardColorMode")) ||
-                (db.version >= 38 && !sqliteColumnExists(db, "schedule_config", "courseCardPalette")) ||
-                (db.version >= 38 && !sqliteColumnExists(db, "schedule_config", "alternateCourseCardColorMode")) ||
-                (db.version >= 38 && !sqliteColumnExists(db, "schedule_config", "alternateCourseCardPalette")) ||
-                (db.version >= 38 && !sqliteColumnExists(db, "schedule_config", "weekCardHeightScale")) ||
-                (db.version >= 38 && !sqliteColumnExists(db, "schedule_config", "weekCardCornerProgress")) ||
-                !sqliteColumnExists(db, "periods", "scheduleId") ||
-                !sqliteColumnExists(db, "schedule_config", "dockAlignment") ||
-                !sqliteColumnExists(db, "schedule_config", "notificationMode") ||
-                !sqliteColumnExists(db, "schedule_config", "autoCheckUpdates")
-            if (needsStructuralRepair) {
-                repairSQLiteDatabase(db)
-            } else {
+            val version = db.version
+            if (version in 28..49 &&
+                sqliteTableExists(db, "period_schemes") &&
+                !sqliteColumnExists(db, "period_schemes", "noonStartTime")
+            ) {
+                db.transaction {
+                    // v45+ already carries per-scheme counts, identity and provenance. A v28
+                    // table rebuild would discard them as well as any existing indexes.
+                    execSQL("ALTER TABLE period_schemes ADD COLUMN noonStartTime TEXT NOT NULL DEFAULT '12:00'")
+                    check(sqliteColumnExists(this, "period_schemes", "noonStartTime"))
+                }
+            }
+            if (version >= 21) {
                 repairActiveScheduleProfiles(db)
             }
         }
+    } catch (error: Throwable) {
+        Log.e("AppDatabase", "Pre-open database check failed for ${path.name}", error)
     }
-}
-
-private fun repairSQLiteDatabase(db: SQLiteDatabase) {
-    db.transaction {
-        execSQL("CREATE TABLE IF NOT EXISTS schedule_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, isActive INTEGER NOT NULL)")
-        execSQL("INSERT INTO schedule_profiles (id, name, isActive) SELECT 1, '\u9ED8\u8BA4\u8BFE\u8868', 1 WHERE NOT EXISTS (SELECT 1 FROM schedule_profiles)")
-        repairCoursesTable(this)
-        repairScheduleConfigTable(this)
-        repairPeriodsTable(this)
-        repairAgentTables(this)
-        repairPeriodSchemeTables(this)
-        repairActiveScheduleProfiles(this)
-        execSQL("DROP TABLE IF EXISTS room_master_table")
-        setVersion(26)
-    }
-}
-
-private fun repairCoursesTable(db: SQLiteDatabase) {
-    if (!sqliteTableExists(db, "courses")) {
-        db.execSQL("CREATE TABLE courses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, teacher TEXT, location TEXT, weekday INTEGER NOT NULL, periods TEXT NOT NULL, weeks TEXT NOT NULL, weekParity TEXT NOT NULL, note TEXT, customStartTime TEXT, customEndTime TEXT, customColorArgb INTEGER, scheduleId INTEGER NOT NULL DEFAULT 1, customPeriodTimes TEXT)")
-        return
-    }
-    if (!sqliteColumnExists(db, "courses", "scheduleId")) {
-        db.execSQL("ALTER TABLE courses ADD COLUMN scheduleId INTEGER NOT NULL DEFAULT 1")
-    }
-    ensureSqliteColumn(db, "courses", "customStartTime", "TEXT")
-    ensureSqliteColumn(db, "courses", "customEndTime", "TEXT")
-    ensureSqliteColumn(db, "courses", "customColorArgb", "INTEGER")
-    ensureSqliteColumn(db, "courses", "customPeriodTimes", "TEXT")
-}
-
-private fun repairPeriodSchemeTables(db: SQLiteDatabase) {
-    if (!sqliteTableExists(db, "period_schemes")) {
-        db.execSQL(
-            "CREATE TABLE period_schemes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, scheduleId INTEGER NOT NULL, name TEXT NOT NULL, mode TEXT NOT NULL, isActive INTEGER NOT NULL, classDurationMinutes INTEGER NOT NULL, breakDurationMinutes INTEGER NOT NULL, morningStartTime TEXT NOT NULL, noonStartTime TEXT NOT NULL, afternoonStartTime TEXT NOT NULL, eveningStartTime TEXT NOT NULL, specialBreaksJson TEXT NOT NULL, overridesJson TEXT NOT NULL)"
-        )
-    } else if (!sqliteColumnExists(db, "period_schemes", "noonStartTime")) {
-        db.execSQL("DROP TABLE IF EXISTS period_schemes_room_fix")
-        db.execSQL(
-            "CREATE TABLE period_schemes_room_fix (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, scheduleId INTEGER NOT NULL, name TEXT NOT NULL, mode TEXT NOT NULL, isActive INTEGER NOT NULL, classDurationMinutes INTEGER NOT NULL, breakDurationMinutes INTEGER NOT NULL, morningStartTime TEXT NOT NULL, noonStartTime TEXT NOT NULL, afternoonStartTime TEXT NOT NULL, eveningStartTime TEXT NOT NULL, specialBreaksJson TEXT NOT NULL, overridesJson TEXT NOT NULL)"
-        )
-        db.execSQL(
-            "INSERT INTO period_schemes_room_fix (id, scheduleId, name, mode, isActive, classDurationMinutes, breakDurationMinutes, morningStartTime, noonStartTime, afternoonStartTime, eveningStartTime, specialBreaksJson, overridesJson) SELECT id, scheduleId, name, mode, isActive, classDurationMinutes, breakDurationMinutes, morningStartTime, '12:00', afternoonStartTime, eveningStartTime, specialBreaksJson, overridesJson FROM period_schemes"
-        )
-        db.execSQL("DROP TABLE period_schemes")
-        db.execSQL("ALTER TABLE period_schemes_room_fix RENAME TO period_schemes")
-    }
-    db.execSQL(
-        "CREATE TABLE IF NOT EXISTS period_scheme_times (schemeId INTEGER NOT NULL, periodIndex INTEGER NOT NULL, startTime TEXT NOT NULL, endTime TEXT NOT NULL, PRIMARY KEY(schemeId, periodIndex))"
-    )
 }
 
 private fun sqliteTableExists(db: SQLiteDatabase, table: String): Boolean {
@@ -1143,207 +1121,6 @@ private fun sqliteColumnExists(db: SQLiteDatabase, table: String, column: String
         cursor.close()
     }
     return false
-}
-
-private fun ensureSqliteColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
-    if (!sqliteColumnExists(db, table, column)) {
-        db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
-    }
-}
-
-private fun repairScheduleConfigTable(db: SQLiteDatabase) {
-    if (!sqliteTableExists(db, "schedule_config")) {
-        db.execSQL(scheduleConfigCreateSql("schedule_config"))
-        return
-    }
-    ensureSqliteColumn(db, "schedule_config", "termStartDate", "TEXT")
-    ensureSqliteColumn(db, "schedule_config", "autoCurrentWeek", "INTEGER NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "termState", "TEXT NOT NULL DEFAULT 'MANUAL'")
-    ensureSqliteColumn(db, "schedule_config", "notificationsEnabled", "INTEGER NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "notificationMode", "TEXT NOT NULL DEFAULT 'STANDARD'")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperUri", "TEXT")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperBlur", "REAL NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperBrightness", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperPortraitCenterX", "REAL DEFAULT 0.5")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperPortraitCenterY", "REAL DEFAULT 0.5")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperPortraitScale", "REAL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperLandscapeCenterX", "REAL DEFAULT 0.5")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperLandscapeCenterY", "REAL DEFAULT 0.5")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperLandscapeScale", "REAL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperSourceWidth", "INTEGER")
-    ensureSqliteColumn(db, "schedule_config", "wallpaperSourceHeight", "INTEGER")
-    ensureSqliteColumn(db, "schedule_config", "cardColorArgb", "INTEGER NOT NULL DEFAULT 4293516543")
-    ensureSqliteColumn(db, "schedule_config", "cardAlpha", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "courseCardBlur", "REAL NOT NULL DEFAULT 18")
-    ensureSqliteColumn(db, "schedule_config", "courseCardGlassEnabled", "INTEGER NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "courseCardColoredTextEnabled", "INTEGER NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "courseCardFontScale", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "courseCardColorMode", "TEXT NOT NULL DEFAULT 'SOLID'")
-    ensureSqliteColumn(db, "schedule_config", "courseCardPalette", "TEXT NOT NULL DEFAULT ''")
-    ensureSqliteColumn(db, "schedule_config", "alternateCardColorArgb", "INTEGER NOT NULL DEFAULT 4293516543")
-    ensureSqliteColumn(db, "schedule_config", "alternateCardAlpha", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "alternateCourseCardBlur", "REAL NOT NULL DEFAULT 18")
-    ensureSqliteColumn(db, "schedule_config", "alternateCourseCardFontScale", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "alternateCourseCardColorMode", "TEXT NOT NULL DEFAULT 'SOLID'")
-    ensureSqliteColumn(db, "schedule_config", "alternateCourseCardPalette", "TEXT NOT NULL DEFAULT ''")
-    ensureSqliteColumn(db, "schedule_config", "weekCardHeightDp", "REAL")
-    ensureSqliteColumn(db, "schedule_config", "weekCardHeightScale", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "weekCardCornerProgress", "REAL NOT NULL DEFAULT 0.5")
-    ensureSqliteColumn(db, "schedule_config", "weekCardShowLocation", "INTEGER NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "weekCardShowTeacher", "INTEGER NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "weekCardTextAlignment", "TEXT NOT NULL DEFAULT 'CENTER'")
-    ensureSqliteColumn(db, "schedule_config", "homeTextLight", "INTEGER NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "homeChromeBlurScale", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "homeChromeSamplingScale", "REAL NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "followSystemDarkMode", "INTEGER NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "darkMode", "INTEGER NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "defaultWallpaperStyle", "TEXT NOT NULL DEFAULT 'KANBAN'")
-    ensureSqliteColumn(db, "schedule_config", "hideEmptyWeekends", "INTEGER NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "scheduleAdjustmentsJson", "TEXT NOT NULL DEFAULT ''")
-    ensureSqliteColumn(db, "schedule_config", "dockAlignment", "TEXT NOT NULL DEFAULT 'LEFT'")
-    ensureSqliteColumn(db, "schedule_config", "defaultHomeMode", "TEXT NOT NULL DEFAULT 'WEEK'")
-    ensureSqliteColumn(db, "schedule_config", "liveUpdateActionsEnabled", "INTEGER NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "liveUpdateChipTextMode", "TEXT NOT NULL DEFAULT 'LOCATION'")
-    ensureSqliteColumn(db, "schedule_config", "classDurationMinutes", "INTEGER NOT NULL DEFAULT 45")
-    ensureSqliteColumn(db, "schedule_config", "breakDurationMinutes", "INTEGER NOT NULL DEFAULT 10")
-    ensureSqliteColumn(db, "schedule_config", "hideFromRecents", "INTEGER NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "autoCheckUpdates", "INTEGER NOT NULL DEFAULT 1")
-    ensureSqliteColumn(db, "schedule_config", "morningPeriodCount", "INTEGER NOT NULL DEFAULT 4")
-    ensureSqliteColumn(db, "schedule_config", "noonPeriodCount", "INTEGER NOT NULL DEFAULT 0")
-    ensureSqliteColumn(db, "schedule_config", "afternoonPeriodCount", "INTEGER NOT NULL DEFAULT 4")
-    ensureSqliteColumn(db, "schedule_config", "eveningPeriodCount", "INTEGER NOT NULL DEFAULT 4")
-    db.execSQL(scheduleConfigCreateSql("schedule_config_room_fix"))
-    db.execSQL(
-        """
-        INSERT OR REPLACE INTO schedule_config_room_fix (
-            id, totalWeeks, currentWeek, notificationLeadMinutes, termStartDate, autoCurrentWeek, termState,
-            notificationsEnabled, notificationMode, wallpaperUri, wallpaperBlur, wallpaperBrightness,
-            wallpaperPortraitCenterX, wallpaperPortraitCenterY, wallpaperPortraitScale,
-            wallpaperLandscapeCenterX, wallpaperLandscapeCenterY, wallpaperLandscapeScale,
-            wallpaperSourceWidth, wallpaperSourceHeight,
-            cardColorArgb, cardAlpha, courseCardBlur, courseCardGlassEnabled, courseCardFontScale,
-            courseCardColoredTextEnabled,
-            courseCardColorMode, courseCardPalette,
-            alternateCardColorArgb, alternateCardAlpha, alternateCourseCardBlur, alternateCourseCardFontScale,
-            alternateCourseCardColorMode, alternateCourseCardPalette,
-            weekCardHeightDp, weekCardHeightScale, weekCardCornerProgress,
-            weekCardShowLocation, weekCardShowTeacher, weekCardTextAlignment,
-            homeTextLight, homeChromeBlurScale, homeChromeSamplingScale,
-            followSystemDarkMode, darkMode, defaultWallpaperStyle, hideEmptyWeekends,
-            dockAlignment, defaultHomeMode, liveUpdateActionsEnabled, liveUpdateChipTextMode,
-            classDurationMinutes, breakDurationMinutes, hideFromRecents, autoCheckUpdates,
-            morningPeriodCount, noonPeriodCount, afternoonPeriodCount, eveningPeriodCount, scheduleAdjustmentsJson
-        )
-        SELECT
-            id, totalWeeks, currentWeek, notificationLeadMinutes, termStartDate, autoCurrentWeek, termState,
-            notificationsEnabled, notificationMode, wallpaperUri, wallpaperBlur, wallpaperBrightness,
-            wallpaperPortraitCenterX, wallpaperPortraitCenterY, wallpaperPortraitScale,
-            wallpaperLandscapeCenterX, wallpaperLandscapeCenterY, wallpaperLandscapeScale,
-            wallpaperSourceWidth, wallpaperSourceHeight,
-            cardColorArgb, cardAlpha, courseCardBlur, courseCardGlassEnabled, courseCardFontScale,
-            courseCardColoredTextEnabled,
-            courseCardColorMode, courseCardPalette,
-            alternateCardColorArgb, alternateCardAlpha, alternateCourseCardBlur, alternateCourseCardFontScale,
-            alternateCourseCardColorMode, alternateCourseCardPalette,
-            weekCardHeightDp, weekCardHeightScale, weekCardCornerProgress,
-            weekCardShowLocation, weekCardShowTeacher, weekCardTextAlignment,
-            homeTextLight, homeChromeBlurScale, homeChromeSamplingScale,
-            followSystemDarkMode, darkMode, defaultWallpaperStyle, hideEmptyWeekends,
-            dockAlignment, defaultHomeMode, liveUpdateActionsEnabled, liveUpdateChipTextMode,
-            classDurationMinutes, breakDurationMinutes, hideFromRecents, autoCheckUpdates,
-            morningPeriodCount, noonPeriodCount, afternoonPeriodCount, eveningPeriodCount, scheduleAdjustmentsJson
-        FROM schedule_config
-        """.trimIndent()
-    )
-    db.execSQL("DROP TABLE schedule_config")
-    db.execSQL("ALTER TABLE schedule_config_room_fix RENAME TO schedule_config")
-}
-
-private fun scheduleConfigCreateSql(table: String): String =
-    """
-    CREATE TABLE IF NOT EXISTS $table (
-        id INTEGER NOT NULL PRIMARY KEY,
-        totalWeeks INTEGER NOT NULL,
-        currentWeek INTEGER NOT NULL,
-        notificationLeadMinutes INTEGER NOT NULL,
-        termStartDate TEXT,
-        autoCurrentWeek INTEGER NOT NULL,
-        termState TEXT NOT NULL DEFAULT 'MANUAL',
-        notificationsEnabled INTEGER NOT NULL,
-        notificationMode TEXT NOT NULL,
-        wallpaperUri TEXT,
-        wallpaperBlur REAL NOT NULL,
-        wallpaperBrightness REAL NOT NULL,
-        wallpaperPortraitCenterX REAL DEFAULT 0.5,
-        wallpaperPortraitCenterY REAL DEFAULT 0.5,
-        wallpaperPortraitScale REAL DEFAULT 1,
-        wallpaperLandscapeCenterX REAL DEFAULT 0.5,
-        wallpaperLandscapeCenterY REAL DEFAULT 0.5,
-        wallpaperLandscapeScale REAL DEFAULT 1,
-        wallpaperSourceWidth INTEGER,
-        wallpaperSourceHeight INTEGER,
-        cardColorArgb INTEGER NOT NULL,
-        cardAlpha REAL NOT NULL,
-        courseCardBlur REAL NOT NULL,
-        courseCardGlassEnabled INTEGER NOT NULL,
-        courseCardFontScale REAL NOT NULL,
-        courseCardColoredTextEnabled INTEGER NOT NULL DEFAULT 0,
-        courseCardColorMode TEXT NOT NULL DEFAULT 'SOLID',
-        courseCardPalette TEXT NOT NULL DEFAULT '',
-        alternateCardColorArgb INTEGER NOT NULL DEFAULT 4293516543,
-        alternateCardAlpha REAL NOT NULL DEFAULT 1,
-        alternateCourseCardBlur REAL NOT NULL DEFAULT 18,
-        alternateCourseCardFontScale REAL NOT NULL DEFAULT 1,
-        alternateCourseCardColorMode TEXT NOT NULL DEFAULT 'SOLID',
-        alternateCourseCardPalette TEXT NOT NULL DEFAULT '',
-        weekCardHeightDp REAL,
-        weekCardHeightScale REAL NOT NULL DEFAULT 1,
-        weekCardCornerProgress REAL NOT NULL DEFAULT 0.5,
-        weekCardShowLocation INTEGER NOT NULL DEFAULT 1,
-        weekCardShowTeacher INTEGER NOT NULL DEFAULT 1,
-        weekCardTextAlignment TEXT NOT NULL DEFAULT 'CENTER',
-        homeTextLight INTEGER NOT NULL,
-        homeChromeBlurScale REAL NOT NULL DEFAULT 1,
-        homeChromeSamplingScale REAL NOT NULL DEFAULT 1,
-        followSystemDarkMode INTEGER NOT NULL,
-        darkMode INTEGER NOT NULL,
-        defaultWallpaperStyle TEXT NOT NULL,
-        hideEmptyWeekends INTEGER NOT NULL,
-        scheduleAdjustmentsJson TEXT NOT NULL DEFAULT '',
-        dockAlignment TEXT NOT NULL,
-        defaultHomeMode TEXT NOT NULL,
-        liveUpdateActionsEnabled INTEGER NOT NULL,
-        liveUpdateChipTextMode TEXT NOT NULL,
-        classDurationMinutes INTEGER NOT NULL,
-        breakDurationMinutes INTEGER NOT NULL,
-        hideFromRecents INTEGER NOT NULL,
-        autoCheckUpdates INTEGER NOT NULL DEFAULT 1,
-        morningPeriodCount INTEGER NOT NULL DEFAULT 4,
-        noonPeriodCount INTEGER NOT NULL DEFAULT 0,
-        afternoonPeriodCount INTEGER NOT NULL DEFAULT 4,
-        eveningPeriodCount INTEGER NOT NULL DEFAULT 4
-    )
-    """.trimIndent()
-
-private fun repairPeriodsTable(db: SQLiteDatabase) {
-    if (!sqliteTableExists(db, "periods")) {
-        db.execSQL("CREATE TABLE periods (scheduleId INTEGER NOT NULL, periodIndex INTEGER NOT NULL, startTime TEXT NOT NULL, endTime TEXT NOT NULL, PRIMARY KEY(scheduleId, periodIndex))")
-        return
-    }
-    val hasScheduleId = sqliteColumnExists(db, "periods", "scheduleId")
-    db.execSQL("CREATE TABLE IF NOT EXISTS periods_room_fix (scheduleId INTEGER NOT NULL, periodIndex INTEGER NOT NULL, startTime TEXT NOT NULL, endTime TEXT NOT NULL, PRIMARY KEY(scheduleId, periodIndex))")
-    if (hasScheduleId) {
-        db.execSQL("INSERT OR REPLACE INTO periods_room_fix (scheduleId, periodIndex, startTime, endTime) SELECT scheduleId, periodIndex, startTime, endTime FROM periods")
-    } else {
-        db.execSQL("INSERT OR REPLACE INTO periods_room_fix (scheduleId, periodIndex, startTime, endTime) SELECT 1, periodIndex, startTime, endTime FROM periods")
-    }
-    db.execSQL("DROP TABLE periods")
-    db.execSQL("ALTER TABLE periods_room_fix RENAME TO periods")
-}
-
-private fun repairAgentTables(db: SQLiteDatabase) {
-    db.execSQL("CREATE TABLE IF NOT EXISTS agent_daily_sessions (scheduleId INTEGER NOT NULL, date TEXT NOT NULL, dailyPackJson TEXT NOT NULL, providerId TEXT NOT NULL, model TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, generationStatus TEXT NOT NULL, lastError TEXT, PRIMARY KEY(scheduleId, date))")
-    db.execSQL("CREATE TABLE IF NOT EXISTS agent_messages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, scheduleId INTEGER NOT NULL, sessionDate TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, createdAt INTEGER NOT NULL, status TEXT NOT NULL)")
 }
 
 private fun repairActiveScheduleProfiles(db: SQLiteDatabase) {

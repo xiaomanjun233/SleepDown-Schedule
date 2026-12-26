@@ -3,9 +3,10 @@ package com.xiaomanjun.sleepdownschedule.feature.settings.about
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.xiaomanjun.sleepdownschedule.BuildConfig
 import java.io.FileNotFoundException
 
-internal const val CurrentReleaseVersion = "2.1.1"
+internal val CurrentReleaseVersion = BuildConfig.VERSION_NAME.removeSuffix("-edu-test")
 internal const val ConsolidatedReleaseVersion = "2.0"
 
 internal data class ReleaseNotesSection(val title: String, val entries: List<String>)

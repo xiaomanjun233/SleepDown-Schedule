@@ -49,11 +49,19 @@ internal class VisualEffectsPreferences private constructor(private val preferen
         private const val ModeKey = "mode"
         private const val PersonalizedAccentKey = "personalized_accent_enabled"
         @Volatile private var instance: VisualEffectsPreferences? = null
+        @Volatile private var ownerContext: Context? = null
 
-        fun get(context: Context): VisualEffectsPreferences = instance ?: synchronized(this) {
-            instance ?: VisualEffectsPreferences(
-                context.applicationContext.getSharedPreferences("visual_effects", Context.MODE_PRIVATE)
-            ).also { instance = it }
+        fun get(context: Context): VisualEffectsPreferences {
+            val appContext = context.applicationContext
+            instance?.takeIf { ownerContext === appContext }?.let { return it }
+            return synchronized(this) {
+                instance?.takeIf { ownerContext === appContext } ?: VisualEffectsPreferences(
+                    appContext.getSharedPreferences("visual_effects", Context.MODE_PRIVATE)
+                ).also {
+                    ownerContext = appContext
+                    instance = it
+                }
+            }
         }
     }
 }
