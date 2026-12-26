@@ -1,7 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EduSchoolSearchTest {
@@ -35,5 +38,27 @@ class EduSchoolSearchTest {
         assertEquals(listOf("ai-edu", "general-edu", "local-edu", "#", "J"), sections.map { it.key })
         assertEquals(tool, sections[1].schools.single().adapters.single())
         assertEquals(tool, sections[2].schools.single().adapters.single())
+    }
+
+    @Test fun onlyOfficialAiMaintainersCarryAiGeneratedBadge() {
+        val nexio = secondary.copy(maintainer = "Nexio课程表")
+        val sleepDownAi = secondary.copy(maintainer = "SleepDown课程表AI")
+        val sleepDownAiLower = secondary.copy(maintainer = " sleepdown课程表ai ")
+        val contributor = secondary.copy(maintainer = "huoxk")
+        val blank = secondary.copy(maintainer = "")
+        val shiguang = primary.copy(maintainer = "Nexio课程表")
+
+        assertTrue(nexio.isAiGeneratedAdapter())
+        assertTrue(sleepDownAi.isAiGeneratedAdapter())
+        assertTrue(sleepDownAiLower.isAiGeneratedAdapter())
+        assertFalse(contributor.isAiGeneratedAdapter())
+        assertFalse(blank.isAiGeneratedAdapter())
+        assertFalse(shiguang.isAiGeneratedAdapter())
+
+        assertEquals("AI 生成", defaultEduAdapterBadge(nexio))
+        assertEquals("AI 生成", defaultEduAdapterBadge(sleepDownAi))
+        assertNull(defaultEduAdapterBadge(contributor))
+        assertNull(defaultEduAdapterBadge(blank))
+        assertNull(defaultEduAdapterBadge(shiguang))
     }
 }

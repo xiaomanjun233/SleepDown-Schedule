@@ -145,7 +145,7 @@ fun EduSchoolPickerScreen(
 
 internal fun defaultEduAdapterBadge(adapter: EduAdapter, resources: Resources? = null): String? = when {
     adapter.isSelfUseAdapter() || adapter.isAiEduImportTool() || adapter.isGeneralEduTool() -> null
-    adapter.isAiDockAdapter() -> resources?.getString(R.string.import_badge_ai_generated) ?: "AI 生成"
+    adapter.isAiGeneratedAdapter() -> resources?.getString(R.string.import_badge_ai_generated) ?: "AI 生成"
     else -> null
 }
 
@@ -462,8 +462,8 @@ fun EduSchoolIndexedSelectScreen(
                             }
                             val schoolBadge = when {
                                 section.local -> stringResource(R.string.import_badge_local)
-                                group.adapters.all(EduAdapter::isAiDockAdapter) -> stringResource(R.string.import_badge_ai_generated)
-                                group.adapters.any(EduAdapter::isAiDockAdapter) -> stringResource(R.string.import_badge_contains_ai)
+                                group.adapters.isNotEmpty() && group.adapters.all(EduAdapter::isAiGeneratedAdapter) -> stringResource(R.string.import_badge_ai_generated)
+                                group.adapters.any(EduAdapter::isAiGeneratedAdapter) -> stringResource(R.string.import_badge_contains_ai)
                                 else -> group.adapters.firstNotNullOfOrNull(adapterBadge)
                             }
                             SettingsGroup(backdrop, state.config, topSpacing = 0.dp, position = position) {

@@ -165,6 +165,7 @@
     <string name="import_adapter_use_ai">改用 AI 导入</string>
     <string name="import_adapter_source_local">本地 · 我的适配</string>
     <string name="import_adapter_source_ai">AI 生成适配</string>
+    <string name="import_adapter_source_community">社区贡献适配</string>
     <string name="import_adapter_source_shiguang">拾光适配资源</string>
     <string name="import_adapter_running_local">已找到本机适配「%1$s」，直接抓取，不消耗 AI 额度</string>
     <string name="import_adapter_loading_script">正在加载教务导入脚本…</string>

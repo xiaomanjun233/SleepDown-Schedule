@@ -165,6 +165,7 @@
     <string name="import_adapter_use_ai">Use AI import instead</string>
     <string name="import_adapter_source_local">Local · My adapters</string>
     <string name="import_adapter_source_ai">AI-generated adapter</string>
+    <string name="import_adapter_source_community">Community adapter</string>
     <string name="import_adapter_source_shiguang">Shiguang adapter</string>
     <string name="import_adapter_running_local">Using local adapter “%1$s” directly without AI quota</string>
     <string name="import_adapter_loading_script">Loading portal import script…</string>

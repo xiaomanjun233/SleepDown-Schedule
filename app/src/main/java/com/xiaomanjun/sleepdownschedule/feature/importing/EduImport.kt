@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import java.io.EOFException
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.Locale
 
 data class EduSchool(
     val id: String,
@@ -105,6 +106,19 @@ fun eduAdapterFromIntentKey(value: String?): EduAdapter? {
 }
 
 fun EduAdapter.isAiDockAdapter(): Boolean = source == EduAdapterSource.AI_DOCK
+
+private val AiGeneratedMaintainers = setOf("nexio课程表", "sleepdown课程表ai")
+
+/**
+ * Only entries attributed to the official AI pipelines carry the "AI generated" badge;
+ * entries contributed by real people in edu-ai-dock are not labeled as AI generated.
+ */
+fun EduAdapter.isAiGeneratedAdapter(): Boolean =
+    isAiDockAdapter() &&
+        !isSelfUseAdapter() &&
+        !isAiEduImportTool() &&
+        !isGeneralEduTool() &&
+        maintainer.trim().lowercase(Locale.ROOT) in AiGeneratedMaintainers
 
 fun EduAdapter.isGeneralEduTool(): Boolean {
     return category == "GENERAL_TOOL"
