@@ -127,6 +127,13 @@ internal fun AboutSettingsScreen(
                 SettingsDivider()
                 SettingsNavigationRow(stringResource(R.string.about_privacy), onClick = onPrivacyPolicy)
                 SettingsDivider()
+                SettingsNavigationRow(stringResource(R.string.about_license), onClick = { open("$SleepDownSourceUrl/blob/main/LICENSE.md") })
+                SettingsDivider()
+                SettingsNavigationRow(stringResource(R.string.about_support_developer), onClick = onDonate)
+            }
+        }
+        item(key = "about-usage-stats") {
+            SettingsGroup(backdrop, state.config) {
                 SettingsToggleRow(
                     title = stringResource(R.string.privacy_usage_stats),
                     subtitle = stringResource(R.string.privacy_usage_stats_summary),
@@ -137,10 +144,6 @@ internal fun AboutSettingsScreen(
                         reportInstallation = OnboardingConsentStore.reportsInstallation(context)
                     },
                 )
-                SettingsDivider()
-                SettingsNavigationRow(stringResource(R.string.about_license), onClick = { open("$SleepDownSourceUrl/blob/main/LICENSE.md") })
-                SettingsDivider()
-                SettingsNavigationRow(stringResource(R.string.about_support_developer), onClick = onDonate)
             }
         }
         item(key = "about-open-source") {

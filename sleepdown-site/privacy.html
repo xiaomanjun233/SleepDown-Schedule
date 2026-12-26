@@ -33,7 +33,7 @@
       <div class="privacy-doc-hero-inner">
         <p class="eyebrow">合规与隐私声明</p>
         <h1>SleepDown 课程表隐私政策</h1>
-        <p class="privacy-doc-meta">版本 2.2 · 2026 年 12 月 26 日修订</p>
+        <p class="privacy-doc-meta">版本 2.2 · 2026 年 12 月 27 日修订</p>
         <div class="privacy-doc-badges">
           <span>本地优先（Local-First）</span>
           <span>无强制账号</span>
@@ -62,19 +62,19 @@
       <div class="privacy-doc-content">
         <article class="privacy-doc-section" id="sec-1">
           <h2>一、适用范围</h2>
-          <p>本政策适用于 SleepDown 课程表 Android 应用、可选的 ColorOS 课程组件、官网 sleepdownschedule.cn 和配套接口 api.sleepdownschedule.cn。查看和编辑课表可离线完成，无需注册 SleepDown 账号。联网功能会按下文说明发送数据。</p>
+          <p>本政策适用于 SleepDown 课程表 Android 应用、官网 sleepdownschedule.cn 和配套接口 api.sleepdownschedule.cn。查看和编辑课表可离线完成，无需注册 SleepDown 账号。联网功能会按下文说明发送数据。</p>
           <p>请在使用前阅读本政策。应用首次启动或需要确认新版政策时会展示协议。选择不同意会退出引导。安装与活跃统计可单独选择，默认关闭。</p>
         </article>
 
         <article class="privacy-doc-section" id="sec-2">
           <h2>二、开发者与联系方式</h2>
-          <p>开发者为小漫君（xiaomanjun233），主应用包名为 com.xiaomanjun.sleepdownschedule。官网为 <a href="https://sleepdownschedule.cn" rel="noreferrer">https://sleepdownschedule.cn</a>。您可以通过「设置 → 问题反馈」或第十一节列出的项目渠道联系开发者。</p>
+          <p>开发者为小漫君（xiaomanjun233）。官网为 <a href="https://sleepdownschedule.cn" rel="noreferrer">https://sleepdownschedule.cn</a>。您可以通过「设置 → 问题反馈」或第十一节列出的项目渠道联系开发者。</p>
         </article>
 
         <article class="privacy-doc-section" id="sec-3">
           <h2>三、信息如何使用</h2>
           <h3>本机数据</h3>
-          <p>课表、节次、调休、考试、待办、主题、壁纸、助理记忆、对话、附件、导入记录、校园成绩与学分缓存等默认存放在本机。启用通知、桌面小组件或系统课程卡片后，课程名称、地点、时间等可能出现在桌面、锁屏或系统界面。请按需要调整可见性。</p>
+          <p>课表、节次、调休、考试、待办、主题、壁纸、助理记忆、对话、附件、导入记录、校园成绩与学分缓存等默认存放在本机。启用通知或桌面小组件后，课程名称、地点、时间等可能出现在桌面或锁屏上。请按需要调整可见性。</p>
           <h3>配置与更新</h3>
           <p>同意后，应用会在启动或打开相关页面时向 SleepDown 请求配置、公告、协议摘要、捐赠致谢及共享 AI 配置，携带应用版本和缓存标记。开启自动检查后，应用会按日向 Gitee 查询版本。打开关于或软件更新页也可能触发检查。您确认下载后才会获取安装包。</p>
           <h3>可选统计</h3>
@@ -107,8 +107,8 @@
           <p><code>INTERNET</code> 和 <code>ACCESS_NETWORK_STATE</code> 用于联网并判断后台任务的网络条件。<code>POST_NOTIFICATIONS</code>、<code>POST_PROMOTED_NOTIFICATIONS</code> 和 <code>VIBRATE</code> 用于提醒、实时通知、任务状态及振动反馈。</p>
           <p><code>SCHEDULE_EXACT_ALARM</code> 用于准时提醒，<code>RECEIVE_BOOT_COMPLETED</code> 用于重启后恢复调度。<code>ACCESS_NOTIFICATION_POLICY</code> 和 <code>MODIFY_AUDIO_SETTINGS</code> 用于上课勿扰及媒体音量联动。</p>
           <p><code>ACCESS_COARSE_LOCATION</code> 用于天气。应用不申请精确定位权限。<code>WRITE_EXTERNAL_STORAGE</code> 仅限 Android 9 及以下系统保存网页下载文件。导入和导出也可使用系统文件选择器和临时文件访问授权。</p>
-          <p><code>FOREGROUND_SERVICE</code>、<code>FOREGROUND_SERVICE_DATA_SYNC</code>、<code>FOREGROUND_SERVICE_SPECIAL_USE</code> 和 <code>WAKE_LOCK</code> 用于实时提醒、AI 长任务、登录回调、下载及任务期间保持唤醒。<code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code> 用于引导调整后台限制。<code>REQUEST_INSTALL_PACKAGES</code> 用于调起系统安装应用更新或可选组件。</p>
-          <p><code>com.xiaomanjun.sleepdownschedule.permission.COLOROS_COURSE_BRIDGE</code> 是同签名组件读取课程的权限。<code>com.xiaomanjun.sleepdownschedule.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</code> 用于限制应用内广播。<code>moe.shizuku.manager.permission.API_V23</code> 用于可选的 Shizuku 授权。小米实验功能可通过 Shizuku 或 Root 临时调整小米系统服务的联网规则并尝试恢复，期间可能影响该服务联网。</p>
+          <p><code>FOREGROUND_SERVICE</code>、<code>FOREGROUND_SERVICE_DATA_SYNC</code>、<code>FOREGROUND_SERVICE_SPECIAL_USE</code> 和 <code>WAKE_LOCK</code> 用于实时提醒、AI 长任务、登录回调、下载及任务期间保持唤醒。<code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code> 用于引导调整后台限制。<code>REQUEST_INSTALL_PACKAGES</code> 用于调起系统安装应用更新。</p>
+          <p>应用内广播仅限本应用接收。</p>
         </article>
 
         <article class="privacy-doc-section" id="sec-5">
@@ -116,7 +116,7 @@
           <p>SleepDown 通过 api.sleepdownschedule.cn 提供配置、可选统计、额度核验、反馈、教务脚本共享和短口令服务。访问官网、接口或第三方服务时，接收方可获得来源 IP、请求时间、路径和客户端请求头等网络信息，用于响应请求、运行维护或限制异常访问。</p>
           <p>AI 接收方取决于所选接口或免费服务配置，包括 OpenAI（auth.openai.com、api.openai.com）、DeepSeek、小米 MiMo 或自定义服务。学校和认证服务、网盘以及外部链接由您选择。部分服务可能在境外处理信息，使用前请查阅相应服务的隐私与保留规则。</p>
           <p>小米天气（weatherapi.market.xiaomi.com）与 Open-Meteo（api.open-meteo.com）提供天气，timor.tech 提供节假日数据。GitHub、Gitee 及其内容分发服务提供教务与校园资源、节日装扮、版本信息或安装包。官网的第三方下载链接会打开对应平台。</p>
-          <p>Android 桌面、通知系统和厂商服务可显示选定的提醒和课程。可选的同签名 ColorOS 课程组件使用兼容包名 com.suda.yzune.wakeupschedule，在本机保存课程快照并允许系统应用查询。主应用会检查相关组件、浏览器、Shizuku 和小米系统服务的可用性。应用未集成第三方广告、商业统计或崩溃采集 SDK。</p>
+          <p>打开网页时，应用会检查本机是否有可用的浏览器。应用未集成第三方广告、商业统计或崩溃采集 SDK。</p>
         </article>
 
         <article class="privacy-doc-section" id="sec-6">
@@ -145,7 +145,7 @@
 
         <article class="privacy-doc-section" id="sec-10">
           <h2>十、政策更新</h2>
-          <p>本次修订说明可选统计、文件发送方式、天气接收方、教务脚本、反馈公开、备份和系统联动。重要变化将通过新版政策告知并重新征求同意。应用更新和官网部署可能有时间差，请核对版本。</p>
+          <p>本次修订说明可选统计、文件发送方式、天气接收方、教务脚本、反馈公开和备份。重要变化将通过新版政策告知并重新征求同意。应用更新和官网部署可能有时间差，请核对版本。</p>
         </article>
 
         <article class="privacy-doc-section" id="sec-11">
