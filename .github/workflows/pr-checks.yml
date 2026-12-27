@@ -72,8 +72,9 @@ jobs:
         run: |
           check_android() {
             bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false \
+              -Psleepdown.testMaxParallelForks=2 \
               -Dorg.gradle.jvmargs='-Xmx4096m -Dfile.encoding=UTF-8' \
-              --console=plain --no-daemon --no-parallel --max-workers=2
+              --console=plain --no-daemon --parallel --max-workers=3
           }
           log="$RUNNER_TEMP/ci-gradle.log"
           if ! check_android 2>&1 | tee "$log"; then
@@ -83,7 +84,18 @@ jobs:
             check_android
           fi
       - name: Summarize JVM suites
+        if: ${{ !cancelled() }}
         run: python3 .github/scripts/test_summary.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload failed test reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-reports-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            */build/reports/tests/**
+            */build/test-results/**/*.xml
 
   result:
     name: PR checks

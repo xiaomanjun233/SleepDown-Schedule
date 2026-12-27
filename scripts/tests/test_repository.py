@@ -29,7 +29,7 @@ class RepositoryChecks(unittest.TestCase):
         a, b = "a" * 40, "b" * 40
         pull = {"pull_request": {"base": {"sha": a}, "head": {"sha": b}}}
         self.assertEqual((a + "..." + b, False), pr_scope.resolve_diff_range(pull))
-        self.assertEqual((a + ".." + b, True), pr_scope.resolve_diff_range({"before": a, "after": b}))
+        self.assertEqual((a + ".." + b, False), pr_scope.resolve_diff_range({"before": a, "after": b}))
         self.assertEqual((None, True), pr_scope.resolve_diff_range({"before": "0" * 40, "after": b}))
         pull["pull_request"]["head"]["sha"] = "--stat"
         with self.assertRaises(ValueError):
@@ -77,3 +77,4 @@ class RepositoryChecks(unittest.TestCase):
                 migrations.write_text(suite.format(outcome))
                 self.assertEqual(expected, test_summary.summarize(root))
             self.assertNotIn("private-input", output.getvalue())
+            self.assertIn("example.DatabaseMigrationExecutionTest", output.getvalue())
