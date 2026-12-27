@@ -27,6 +27,135 @@ import java.util.concurrent.atomic.AtomicInteger
 class SettingsSaveCoordinatorsTest {
 
     @Test
+    fun siblingCommitCannotSignalIdleWhileNotificationWriteIsInFlight() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val attempts = AtomicInteger()
+            var storedMinutes = 10
+            val coordinator = GlobalSettingsSaveCoordinator(
+                scope = scope,
+                persistPatch = { patch ->
+                    if (attempts.incrementAndGet() == 1) {
+                        started.complete(Unit)
+                        release.await()
+                        throw IOException("transient")
+                    }
+                    storedMinutes = requireNotNull(patch.notificationLeadMinutes)
+                },
+                persistFullGlobal = {},
+                waitMillis = {},
+            )
+
+            coordinator.enqueuePatch(GlobalSettingsPatch(notificationLeadMinutes = 22))
+            withTimeout(5_000) { started.await() }
+            coordinator.clearOverriddenFields(GlobalSettingsPatch(notificationsEnabled = false))
+            coordinator.flushPending()
+            assertTrue(coordinator.hasPendingChanges.value)
+
+            release.complete(Unit)
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
+            assertEquals(22, storedMinutes)
+            assertEquals(2, attempts.get())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun failedWriteDoesNotRestoreAnExternallyOverriddenField() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val writes = CopyOnWriteArrayList<GlobalSettingsPatch>()
+            val coordinator = GlobalSettingsSaveCoordinator(
+                scope = scope,
+                persistPatch = { patch ->
+                    writes += patch
+                    if (writes.size == 1) {
+                        started.complete(Unit)
+                        release.await()
+                        throw IOException("transient")
+                    }
+                },
+                persistFullGlobal = {},
+                waitMillis = {},
+            )
+
+            coordinator.enqueuePatch(GlobalSettingsPatch(notificationsEnabled = true, notificationLeadMinutes = 22))
+            withTimeout(5_000) { started.await() }
+            coordinator.clearOverriddenFields(GlobalSettingsPatch(notificationsEnabled = false))
+            coordinator.enqueuePatch(GlobalSettingsPatch(notificationLeadMinutes = 25))
+            release.complete(Unit)
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
+            assertEquals(GlobalSettingsPatch(notificationLeadMinutes = 25), writes.drop(1).single())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun overridingTheOnlyInFlightFieldWaitsForCompletionWithoutReportingAStaleFailure() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val release = CompletableDeferred<Unit>()
+            val failures = mutableListOf<Throwable>()
+            val coordinator = GlobalSettingsSaveCoordinator(
+                scope = scope,
+                dispatcher = Dispatchers.Unconfined,
+                persistPatch = {
+                    release.await()
+                    throw IOException("superseded write")
+                },
+                persistFullGlobal = {},
+                retryDelaysMillis = emptyList(),
+                onFailure = { failures += it },
+            )
+
+            coordinator.enqueuePatch(GlobalSettingsPatch(notificationsEnabled = true))
+            coordinator.clearOverriddenFields(GlobalSettingsPatch(notificationsEnabled = false))
+            assertTrue(coordinator.hasPendingChanges.value)
+
+            release.complete(Unit)
+            assertFalse(coordinator.hasPendingChanges.value)
+            assertTrue(failures.isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun returningToBaselineDuringAWritePersistsTheNewerEdit() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val writes = CopyOnWriteArrayList<Int>()
+            val coordinator = GlobalSettingsSaveCoordinator(
+                scope = scope,
+                persistPatch = { patch ->
+                    writes += requireNotNull(patch.notificationLeadMinutes)
+                    started.complete(Unit)
+                    release.await()
+                },
+                persistFullGlobal = {},
+            )
+
+            val baseline = defaultConfig().copy(notificationLeadMinutes = 10)
+            coordinator.enqueueNotification(baseline.copy(notificationLeadMinutes = 22), baseline)
+            withTimeout(5_000) { started.await() }
+            coordinator.enqueueNotification(baseline, baseline)
+            release.complete(Unit)
+            withTimeout(5_000) { coordinator.hasPendingChanges.first { !it } }
+            assertEquals(listOf(22, 10), writes)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun globalSettingsRetriesTransientFailureWithoutDroppingUnpersistedFields() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {

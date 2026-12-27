@@ -16,7 +16,9 @@
 | `Android compile and tests` | Android 或构建相关 PR 与 `main` 推送（含首次/缺失基线）运行 [`:ciCheck`](../../build.gradle.kts)。它编译 Release Kotlin 和设备测试、执行主应用、三个底层/领域库（`:agent-runtime`、`:schedule-domain`、`:sleepdown-backdrop`）及独立组件（`:coloros-wakeup-proxy`）的全量 JVM 测试、构建 Debug APK。失败时上传 JUnit 报告产物并在摘要列出失败用例名。PR 只读 Gradle 缓存。 |
 | `PR checks` | 范围检查必须成功。仅明确无需 Android 的变更可跳过该任务。结果缺失、执行失败或取消均不能作为成功依据。 |
 
-Gradle 遇到失败即停止。Android 任务会先把测试用到的 Robolectric `android-all-instrumented` SDK jar 预取到 `~/.m2/repository` 并缓存该目录；Robolectric 发现本地 jar 后不再在测试运行时访问 Maven Central。仅当 Maven Central 下载 Gradle 依赖返回 HTTP 429，或日志出现 Robolectric `MavenArtifactFetcher` / SDK jar 下载失败时，等待 30 秒后在同一工作目录重试一次。编译、测试或依赖校验失败直接查看对应步骤的首个错误。
+Android 任务先按[预取脚本](../../.github/scripts/prefetch_robolectric_sdks.py)固定的 SHA-256 校验 `~/.m2/repository` 中的 Robolectric `android-all-instrumented`。缺失或损坏时优先从 Google 的 Maven Central 镜像下载，遇到限流、网络错误或校验失败立即换源，所有源都失败后才退避，最多三轮。校验通过后再原子替换缓存。升级 Robolectric 或新增测试 SDK 时同步核对版本表和 Maven Central 发布的校验值。
+
+Gradle 遇到失败即停止。仅当 Maven Central 下载 Gradle 依赖返回 HTTP 429，或日志出现 Robolectric `MavenArtifactFetcher` / SDK jar 下载失败时，等待 30 秒后在同一工作目录重试一次。编译、测试或依赖校验失败直接查看对应步骤的首个错误。
 
 Gradle 成功后才汇总 JVM 用例数量，任一模块没有通过的用例、出现失败或缺少实际通过的 SQLite 迁移测试都会阻断检查。设备测试只编译，真机结果单独记录。GitHub Pages 通过独立工作流发布，[生成脚本](../../scripts/check_repository.py) 只复制公开页面和资源。
 

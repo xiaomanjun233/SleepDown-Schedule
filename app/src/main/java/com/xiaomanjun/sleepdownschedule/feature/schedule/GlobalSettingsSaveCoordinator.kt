@@ -72,6 +72,7 @@ class GlobalSettingsSaveCoordinator(
     private val writeMutex = Mutex()
     private val pendingFields = EnumMap<GlobalSettingsField, PendingField>(GlobalSettingsField::class.java)
     private var nextGeneration = 0L
+    private var patchInFlight = false
 
     private val _hasPendingChanges = MutableStateFlow(false)
     val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
@@ -135,13 +136,13 @@ class GlobalSettingsSaveCoordinator(
             forEachField(committed) { field, _ ->
                 pendingFields.remove(field)
             }
-            _hasPendingChanges.value = pendingFields.isNotEmpty()
+            _hasPendingChanges.value = patchInFlight || pendingFields.isNotEmpty()
         }
     }
 
     /** Re-triggers persistence if earlier writes retained unpersisted changes after retry exhaustion. */
     fun flushPending() {
-        val shouldSignal = synchronized(lock) { pendingFields.isNotEmpty() }
+        val shouldSignal = synchronized(lock) { !patchInFlight && pendingFields.isNotEmpty() }
         if (shouldSignal) {
             saveSignal.trySend(Unit)
         }
@@ -154,21 +155,9 @@ class GlobalSettingsSaveCoordinator(
      */
     suspend fun saveGlobalSettingsAndFlush(config: ScheduleConfigEntity) {
         writeMutex.withLock {
-            val capturedGenerations = synchronized(lock) {
-                pendingFields.mapValuesTo(EnumMap(GlobalSettingsField::class.java)) { it.value.generation }
-            }
+            val generation = synchronized(lock) { nextGeneration }
             persistFullGlobal(config)
-            val shouldDrainRemaining = synchronized(lock) {
-                val iterator = pendingFields.entries.iterator()
-                while (iterator.hasNext()) {
-                    val (field, pendingEntry) = iterator.next()
-                    if (capturedGenerations[field] == pendingEntry.generation) {
-                        iterator.remove()
-                    }
-                }
-                _hasPendingChanges.value = pendingFields.isNotEmpty()
-                pendingFields.isNotEmpty()
-            }
+            val shouldDrainRemaining = finishWrite(generation)
             onSaved()
             if (shouldDrainRemaining) {
                 saveSignal.trySend(Unit)
@@ -180,37 +169,22 @@ class GlobalSettingsSaveCoordinator(
         var consecutiveFailures = 0
         while (true) {
             val attemptFailure = writeMutex.withLock {
-                val batch = synchronized(lock) {
-                    if (pendingFields.isEmpty()) {
-                        _hasPendingChanges.value = false
-                        null
-                    } else {
-                        val snapshot = EnumMap(pendingFields)
-                        pendingFields.clear()
-                        snapshot
-                    }
-                } ?: return
-
-                val patch = toPatch(batch)
-                if (patch.isEmpty) {
-                    synchronized(lock) {
-                        _hasPendingChanges.value = pendingFields.isNotEmpty()
-                    }
-                    return
+                // Keep the submitted values visible to diffs and external commits until acknowledged.
+                val (patch, generation) = synchronized(lock) {
+                    if (pendingFields.isEmpty()) return
+                    patchInFlight = true
+                    currentPatchLocked() to nextGeneration
                 }
 
                 try {
                     persistPatch(patch)
-                    synchronized(lock) {
-                        _hasPendingChanges.value = pendingFields.isNotEmpty()
-                    }
                     onSaved()
+                    finishWrite(generation)
                     null
-                } catch (cancelled: CancellationException) {
-                    restoreFailedBatch(batch)
-                    throw cancelled
                 } catch (error: Throwable) {
-                    restoreFailedBatch(batch)
+                    val remaining = finishWrite(savedThrough = null)
+                    if (error is CancellationException) throw error
+                    if (!remaining) return
                     error
                 }
             }
@@ -233,16 +207,16 @@ class GlobalSettingsSaveCoordinator(
         }
     }
 
-    private fun restoreFailedBatch(batch: EnumMap<GlobalSettingsField, PendingField>) {
-        synchronized(lock) {
-            batch.forEach { (field, failedEntry) ->
-                // Keep any newer edit that arrived for this field while the failed write was in flight.
-                if (!pendingFields.containsKey(field)) {
-                    pendingFields[field] = failedEntry
-                }
-            }
-            _hasPendingChanges.value = pendingFields.isNotEmpty()
+    // Both writers hold writeMutex and snapshot every pending field. On failure the live map
+    // already contains exactly what still needs saving, including any edits made during I/O.
+    private fun finishWrite(savedThrough: Long?): Boolean = synchronized(lock) {
+        if (savedThrough != null) {
+            pendingFields.entries.removeAll { it.value.generation <= savedThrough }
         }
+        patchInFlight = false
+        val remaining = pendingFields.isNotEmpty()
+        _hasPendingChanges.value = remaining
+        remaining
     }
 
     private fun putFieldsLocked(patch: GlobalSettingsPatch) {
