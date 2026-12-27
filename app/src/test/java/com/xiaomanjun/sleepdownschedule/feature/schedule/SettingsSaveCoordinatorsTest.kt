@@ -97,6 +97,36 @@ class SettingsSaveCoordinatorsTest {
     }
 
     @Test
+    fun overridingTheOnlyInFlightFieldWaitsForCompletionWithoutReportingAStaleFailure() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val release = CompletableDeferred<Unit>()
+            val failures = mutableListOf<Throwable>()
+            val coordinator = GlobalSettingsSaveCoordinator(
+                scope = scope,
+                dispatcher = Dispatchers.Unconfined,
+                persistPatch = {
+                    release.await()
+                    throw IOException("superseded write")
+                },
+                persistFullGlobal = {},
+                retryDelaysMillis = emptyList(),
+                onFailure = { failures += it },
+            )
+
+            coordinator.enqueuePatch(GlobalSettingsPatch(notificationsEnabled = true))
+            coordinator.clearOverriddenFields(GlobalSettingsPatch(notificationsEnabled = false))
+            assertTrue(coordinator.hasPendingChanges.value)
+
+            release.complete(Unit)
+            assertFalse(coordinator.hasPendingChanges.value)
+            assertTrue(failures.isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun returningToBaselineDuringAWritePersistsTheNewerEdit() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
