@@ -23,6 +23,13 @@ object CampusPackParser {
 
     fun isValidId(id: String): Boolean = idPattern.matches(id)
     fun expectedPath(id: String): String = "packs/$id.json"
+    fun isStandardPath(id: String, path: String): Boolean =
+        isValidId(id) && (path == expectedPath(id) || path == "packs/$id/standard.json")
+
+    fun extensionPath(id: String): String = "packs/$id/extension.json"
+
+    private val versionPattern = Regex("""(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}""")
+    fun isValidVersion(value: String): Boolean = versionPattern.matches(value)
 
     fun parseCatalogue(text: String, downloaded: Boolean = false): CampusPackCatalogue {
         val root = parseJsonObject(text)
@@ -93,7 +100,7 @@ object CampusPackParser {
         val id = obj.optString("id").trim()
         require(isValidId(id)) { "id 不合法" }
         val path = obj.optString("path").trim()
-        require(path == expectedPath(id)) { "路径不合法" }
+        require(isStandardPath(id, path)) { "路径不合法" }
         val version = obj.optString("version").trim()
         require(version.isNotBlank()) { "缺少版本号" }
         val category = obj.optString("category").trim().lowercase().ifBlank { CampusPackCategory.SCHOOL }
@@ -112,7 +119,207 @@ object CampusPackParser {
             capabilities = capabilities,
             path = path,
             category = category,
+            // A malformed optional entry must never block the standard catalogue.
+            extension = obj.optObject("extension")?.let { it.extensionSummary(id) },
         )
+    }
+
+    private fun JsonObject.extensionSummary(id: String): CampusExtensionSummary? {
+        val path = optString("path")
+        val version = optString("version")
+        if (path != extensionPath(id) || !isValidVersion(version)) return null
+        val ids = optArray("capabilities")?.map {
+            (it as? JsonPrimitive)?.takeIf { value -> value.isString && isValidId(value.content) }?.content
+                ?: return null
+        } ?: return null
+        if (ids.isEmpty() || ids.distinct().size != ids.size) return null
+        return CampusExtensionSummary(version, path, ids)
+    }
+
+    fun parseExtension(text: String, pack: CampusPack, summary: CampusExtensionSummary? = null): CampusExtension {
+        val root = parseJsonObject(text)
+        requireCurrentProtocol(root)
+        require(root.keys.all { it in setOf("id", "protocol_version", "version", "authProfiles", "capabilities") })
+        val version = root.optString("version")
+        require(root.optString("id") == pack.id && isValidVersion(version))
+        val specs = requireNotNull(root.optArray("capabilities")).map { it as JsonObject }
+        val ids = specs.map { it.optString("id") }
+        require(ids.isNotEmpty() && ids.distinct().size == ids.size)
+        require(ids.all { it in setOf("classrooms", "water", "electricity", "utilities") && pack.capability(it) == null })
+        require("utilities" !in ids || ("water" !in ids && "electricity" !in ids))
+        if (summary != null) {
+            require(summary.path == extensionPath(pack.id) && version == summary.version)
+            require(ids.toSet() == summary.capabilities.toSet())
+        }
+        val profiles = root.optObject("authProfiles").orEmpty()
+        val groups = specs.filter { it.optString("kind") == "records" }.groupBy { it.optString("auth") }
+        require(profiles.keys == groups.keys)
+        val identities = profiles.mapValues { (name, profile) ->
+            require(isValidId(name))
+            parseServiceAuth(pack, name, profile as JsonObject, version)
+        }
+        return CampusExtension(version, specs.map { spec ->
+            val id = spec.optString("id")
+            val title = requireNotNull(spec.localizedText("title")).also { require(it.resolve().isNotBlank()) }
+            when (spec.optString("kind")) {
+                "web" -> {
+                    require(spec.keys.all { it in setOf("id", "kind", "title", "url") })
+                    CampusServiceLink(id, title, checkedWebUrl(spec.optString("url")))
+                }
+                "app" -> {
+                    require(spec.keys.all { it in setOf("id", "kind", "title", "appName", "packageName", "guide", "webTitle", "webAlternative") })
+                    val target = spec.optString("packageName")
+                    require(Regex("""[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+""").matches(target))
+                    val web = spec.localizedText("webTitle")
+                    require(("webAlternative" in spec) == (web != null))
+                    CampusServiceLink(
+                        id, title, web?.let { checkedWebUrl(spec.optString("webAlternative"), alternative = true) },
+                        target, requireNotNull(spec.localizedText("appName")), requireNotNull(spec.localizedText("guide")), web,
+                    )
+                }
+                "records" -> {
+                    val auth = identities.getValue(spec.optString("auth"))
+                    val records = parseCapability(spec) as CampusRecordsSpec
+                    for (step in records.prepare) {
+                        require(step.outputs.none { it.first == "query" })
+                        checkQueryRequest(step.request)
+                    }
+                    checkQueryRequest(records.request)
+                    val hasSlots = auth.independent == null && pack.timetableCapability()?.timeSlots != null
+                    CampusServiceQuery(pack.id, version, records, parseQueryParameters(spec, hasSlots), auth)
+                }
+                else -> error("不支持该拓展服务")
+            }
+        })
+    }
+
+    private fun checkedWebUrl(value: String, alternative: Boolean = false): String {
+        val uri = java.net.URI(value)
+        require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null)
+        require(uri.port == -1 || uri.port in 1..65535)
+        if (alternative) require(uri.port == -1 && uri.query == null && uri.fragment == null)
+        return value
+    }
+
+    private fun parseServiceAuth(pack: CampusPack, name: String, profile: JsonObject, version: String): CampusServiceAuth {
+        val fields = profile.optArray("fields").orEmpty().map {
+            require(it is JsonObject && !it.localizedText("label")?.resolve().isNullOrBlank())
+            require(it.optString("kind", "text") in setOf("text", "url", "secret"))
+            it.asField()
+        }
+        val keys = fields.map { it.key }
+        require(keys.toSet().size == fields.size && "query" !in keys)
+        val common = setOf("mode", "label", "fields")
+        val independent = when (profile.optString("mode")) {
+            "standard" -> {
+                require(profile.keys.all { it in common })
+                require(pack.fields.none { it.key in keys || it.key == "query" })
+                require(pack.fields.any { it.kind == CampusFieldKind.URL })
+                null
+            }
+            "independent" -> {
+                require(profile.keys.all { it in common || it in setOf("login", "prepare", "defs", "captcha_models") })
+                CampusPack(
+                    id = pack.id, version = version, name = pack.name, description = CampusLocalizedText.Empty,
+                    maintainer = pack.maintainer, fields = fields, capabilities = emptyList(),
+                    login = parseLogin(profile.optObject("login")),
+                    prepare = parsePrepare(profile.optArray("prepare"), "prepare", requireEffect = true),
+                    defs = parseDefs(profile.optObject("defs")),
+                    captchaModels = parseCaptchaModels(profile.optObject("captcha_models")),
+                )
+            }
+            else -> error("未知拓展认证方式")
+        }
+        val identity = independent ?: pack
+        require("query" !in identity.defs && keys.none { it in identity.defs })
+        require(fields.isEmpty() || identity.login != null || identity.prepare.any { it.check != null })
+        for (step in identity.login?.steps.orEmpty() + identity.prepare) {
+            require(step.outputs.none { it.first == "query" || it.first in keys } && step.request.vars.none { it.first == "query" })
+        }
+        return CampusServiceAuth(name, profile.localizedText("label"), fields, independent)
+    }
+
+    private fun parseQueryParameters(spec: JsonObject, hasSlots: Boolean): List<CampusQueryParameter> {
+        val fields = spec.optArray("parameters").orEmpty()
+        require(fields.size <= 12)
+        val parameters = fields.map {
+            val field = it as JsonObject
+            val key = field.optString("key")
+            require(fieldKeyPattern.matches(key) && key != "query")
+            val widget = when (field.optString("widget", "text")) {
+                "text" -> CampusQueryWidget.TEXT
+                "date" -> CampusQueryWidget.DATE
+                "dropdown", "dialog" -> CampusQueryWidget.CHOICE
+                "time" -> CampusQueryWidget.TIME.also { require(hasSlots) }
+                "range" -> CampusQueryWidget.RANGE
+                else -> error("暂不支持该筛选项")
+            }
+            val bounds = when (widget) {
+                CampusQueryWidget.TIME -> 1..30
+                CampusQueryWidget.RANGE -> {
+                    val min = requireNotNull((field["min"] as? JsonPrimitive)?.intOrNull)
+                    val max = requireNotNull((field["max"] as? JsonPrimitive)?.intOrNull)
+                    require(max.toLong() - min in 0L..200L)
+                    min..max
+                }
+                else -> IntRange.EMPTY
+            }
+            val options = field.optArray("options").orEmpty().map { option ->
+                require(option is JsonObject && (option["value"] as? JsonPrimitive)?.isString == true)
+                val conditions = option.optObject("when").orEmpty().mapValues { (_, expected) ->
+                    require(expected is JsonPrimitive && expected.isString)
+                    expected.content
+                }
+                CampusQueryOption(option.optString("value").trim(), requireNotNull(option.localizedText("label")).resolve(), conditions)
+            }
+            require(options.distinctBy { it.value }.size == options.size)
+            val source = field.optObject("optionsSource")?.let { obj ->
+                val request = parseRequest(obj)
+                checkQueryRequest(request)
+                require(request.method == "GET")
+                val depends = obj.optArray("dependsOn").orEmpty().map { (it as JsonPrimitive).content }
+                require(depends.distinct().size == depends.size)
+                CampusOptionSource(
+                    request, depends, optionalExpr(obj, "check"), requiredExpr(obj.optString("rows"), "rows"),
+                    optionalExpr(obj, "value") ?: CampusExpr.parse("row['value']"),
+                    optionalExpr(obj, "label") ?: CampusExpr.parse("row['label']"),
+                )
+            }
+            require((widget == CampusQueryWidget.CHOICE) == (options.isNotEmpty() || source != null))
+            val default = field.optString("default").trim()
+            CampusQueryParameter(
+                key, requireNotNull(field.localizedText("label")), widget, field.optBoolean("required", true),
+                default, options, source, bounds,
+            ).also {
+                if (default.isNotEmpty() && !bounds.isEmpty()) it.parseRange(default)
+                if (default.isNotEmpty() && widget == CampusQueryWidget.DATE) java.time.LocalDate.parse(default)
+            }
+        }
+        require(parameters.distinctBy { it.key }.size == parameters.size)
+        val resolved = mutableSetOf<String>()
+        while (resolved.size < parameters.size) {
+            val next = parameters.firstOrNull { it.key !in resolved && resolved.containsAll(it.dependencies) }
+            resolved += requireNotNull(next) { "筛选项存在循环依赖或未知字段" }.key
+        }
+        return parameters
+    }
+
+    // Earlier v2 catalogues shipped the room query in the standard pack. It owns
+    // its date expression and has no parameters to display or override.
+    fun legacyClassrooms(pack: CampusPack): CampusServiceQuery? {
+        val spec = pack.recordsCapability("classrooms") ?: return null
+        if (pack.fields.none { it.kind == CampusFieldKind.URL }) return null
+        if (!isQueryRequest(spec.request) || spec.prepare.any { !isQueryRequest(it.request) }) return null
+        val profile = CampusServiceAuth("academic", null, emptyList(), independent = null)
+        return CampusServiceQuery(pack.id, pack.version, spec, emptyList(), profile)
+    }
+
+    private fun isQueryRequest(request: CampusRequestSpec): Boolean =
+        request.method in setOf("GET", "POST") && !request.binary && !request.manualRedirect &&
+            request.vars.none { it.first == "query" }
+
+    private fun checkQueryRequest(request: CampusRequestSpec) {
+        require(isQueryRequest(request))
     }
 
     private fun JsonElement.asField(): CampusPackField {

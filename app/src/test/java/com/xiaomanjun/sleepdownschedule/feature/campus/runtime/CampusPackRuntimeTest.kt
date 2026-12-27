@@ -81,10 +81,13 @@ class CampusPackRuntimeTest {
         assertTrue(failure is IOException)
     }
 
-    @Test fun sharedPortalPackUsesNewLightAppForEveryStep() = runBlocking {
+    @Test fun upstreamPortalAndRoomRequestsMatchTheInstalledCatalogue() = runBlocking {
         val root = System.getenv("CAMPUS_PACKS_DIR") ?: System.getenv("CAMPUS_PACK_FIXTURES")
-        val file = java.io.File(root ?: "../tmp/campus-packs-fixture", "packs/swu.json")
-        org.junit.Assume.assumeTrue(file.isFile)
+        val directory = java.io.File(root ?: "../tmp/campus-packs-fixture")
+        val index = directory.resolve("index.json")
+        org.junit.Assume.assumeTrue(root != null || index.isFile)
+        val summary = CampusPackParser.parseCatalogue(index.readText(), downloaded = true).packs.single { it.id == "swu" }
+        val file = directory.resolve(summary.path)
         val pack = CampusPackParser.parsePack(file.readText())
         assertEquals("https://ywtb.swu.edu.cn", pack.browserEntry(emptyMap())?.trimEnd('/'))
         server.dispatcher = object : Dispatcher() {
@@ -94,6 +97,9 @@ class CampusPackRuntimeTest {
                     "/new-light-app/basic/weekInfo" -> """{"totalWeeks":1,"startDate":"2026-09-07"}"""
                     "/new-light-app/basic/periodList" -> """{"list":[{"periodNo":1,"startTime":"08:00","endTime":"08:45"},{"periodNo":2,"startTime":"08:55","endTime":"09:40"}]}"""
                     "/new-light-app/schedule/query" -> """{"academicSemesterCode":"T","weekNo":1,"list":[{"courseName":"Math","dayOfWeek":1,"startPeriod":1,"endPeriod":2,"teacherName":"Teacher","courseSelectCode":"abc","classroomName":"A","teachingClassName":"B"}]}"""
+                    "/new-light-app/room/buildingList" -> """[{"value":"08","label":"08教"}]"""
+                    "/new-light-app/room/floorList" -> """[{"value":"3楼","label":"3楼"}]"""
+                    "/new-light-app/room/emptyRoomPageList" -> """{"list":[{"roomName":"08-0301","capacity":80}],"total":1}"""
                     else -> return MockResponse().setResponseCode(404)
                 }
                 return MockResponse().setBody("""{"code":"40001","content":$content}""")
@@ -109,6 +115,74 @@ class CampusPackRuntimeTest {
             assertEquals("mock=ok", request.getHeader("Cookie"))
             if (index == 3) assertEquals("/new-light-app/schedule/query?academicSemesterCode=T&weekNo=1", request.path)
         }
+        if (summary.extension != null) {
+            val extension = requireNotNull(summary.extension)
+            val service = CampusPackParser.parseExtension(directory.resolve(extension.path).readText(), pack, extension).query("classrooms")
+            val date = java.time.LocalDate.of(2026, 9, 7)
+            val input = service.defaults(date) + mapOf("building" to "08", "floor" to "3楼", "period" to "1-2")
+            val runtime = CampusPackRuntime()
+            val options = runtime.serviceFilters(pack, creds, service, input, setOf("building", "floor", "period"))
+            assertEquals("08", options.options.getValue("building").single().value)
+            assertEquals("3楼", options.options.getValue("floor").single().value)
+            assertEquals(2, options.periods.size)
+            val room = runtime.fetchServiceRecords(pack, creds, service, input).single()
+            assertEquals("08-0301", room.title)
+            assertEquals("80", room.fields["capacity"])
+            val requests = List(9) { requireNotNull(server.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS)) }
+            assertTrue(requests.all { it.getHeader("Cookie") == "mock=ok" })
+            assertEquals("/new-light-app/room/buildingList?campusCode=1", requests[3].path)
+            assertEquals("/new-light-app/room/floorList?campusCode=1&buildingCode=08", requests[4].path)
+            val json = requests.last().body.readUtf8()
+            assertTrue(json.contains("\"periodNos\":[1,2]"))
+            assertTrue(json.contains("\"floorNo\":\"3\""))
+            assertTrue(json.contains("\"buildingCodes\":[\"08\"]"))
+        }
+        verifyQiangzhiAndLivingExample(directory)
+    }
+
+    private suspend fun verifyQiangzhiAndLivingExample(directory: java.io.File) {
+        val catalogue = CampusPackParser.parseCatalogue(directory.resolve("index.json").readText(), downloaded = true)
+        val summary = catalogue.packs.single { it.id == "qiangzhi" }
+        val pack = CampusPackParser.parsePack(directory.resolve(summary.path).readText())
+        val extension = summary.extension
+        val service = if (extension == null) {
+            requireNotNull(CampusPackRepository.shared.availableServices(RuntimeEnvironment.getApplication(), pack)).query("classrooms")
+        } else CampusPackParser.parseExtension(directory.resolve(extension.path).readText(), pack, extension).query("classrooms")
+        val account = mapOf("baseUrl" to server.url("/qz/").toString(), "xh" to "demo", "pwd" to "mock")
+        server.dispatcher = okhttp3.mockwebserver.QueueDispatcher()
+        server.enqueue(MockResponse().setBody("""{"token":"test"}"""))
+        server.enqueue(MockResponse().setBody("""{"xnxqh":"T","zc":1}"""))
+        server.enqueue(MockResponse().setBody("""{"jsmc":"A201","jzwmc":"A","zws":60}"""))
+        val input = service.defaults(java.time.LocalDate.of(2026, 9, 7))
+        val runtime = CampusPackRuntime(todayProvider = { java.time.LocalDate.of(2026, 9, 1) })
+        val room = runtime.fetchServiceRecords(pack, account, service, input).single()
+        assertEquals("A201", room.title)
+        assertEquals("60", room.fields["capacity"])
+        val requests = List(3) { requireNotNull(server.takeRequest(2, java.util.concurrent.TimeUnit.SECONDS)) }
+        assertEquals(listOf("authUser", "getCurrentTime", "getKxJscx"), requests.map { it.requestUrl?.queryParameter("method") })
+        assertEquals("test", requests.last().getHeader("token"))
+        assertEquals(if (extension == null) "2026-09-01" else "2026-09-07", requests.last().requestUrl?.queryParameter("time"))
+        assertEquals("allday", requests.last().requestUrl?.queryParameter("idleTime"))
+        if (extension == null) {
+            assertTrue(service.parameters.isEmpty())
+            suspend fun rooms(body: String): List<com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord> {
+                server.enqueue(MockResponse().setBody("""{"token":"test"}"""))
+                server.enqueue(MockResponse().setBody("""{"xnxqh":"T","zc":1}"""))
+                server.enqueue(MockResponse().setBody(body))
+                return runtime.fetchServiceRecords(pack, account, service, emptyMap())
+            }
+            assertTrue(rooms("[]").isEmpty())
+            assertTrue(runCatching { rooms("""{"msg":"failed"}""") }.exceptionOrNull() is IOException)
+            return
+        }
+        assertEquals(null, CampusPackParser.legacyClassrooms(pack))
+
+        val sample = directory.resolve("examples/example_u/extension.json").readText()
+        val demo = CampusPackParser.parseExtension(sample, pack.copy(id = "example_u"))
+        assertEquals(null, demo.query("classrooms").auth.independent)
+        val bill = demo.query("electricity")
+        assertEquals(listOf("access"), requireNotNull(bill.auth.independent).fields.map { it.key })
+        assertEquals(mapOf("room" to "A101"), bill.query(mapOf("room" to " A101 ")))
     }
 
     @Test fun manualRedirectSessionReuseExpiryAndFallbackWorkEndToEnd() = runBlocking {

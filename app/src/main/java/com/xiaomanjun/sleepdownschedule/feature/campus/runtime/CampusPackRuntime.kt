@@ -1,6 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCrypto
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExprNode
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusServiceQuery
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusFieldKind
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusQueryOption
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusQueryWidget
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExpr
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExprEngine
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
@@ -17,15 +22,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 
 class CampusSessionExpiredException(message: String) : IOException(message)
+
+data class CampusServiceFilters(
+    val options: Map<String, List<CampusQueryOption>> = emptyMap(),
+    val periods: List<CampusTimeSlot> = emptyList(),
+    val failed: Set<String> = emptySet(),
+)
 
 /**
  * Pure-HTTP runtime executor for `campus-packs` v2.
@@ -100,13 +114,134 @@ class CampusPackRuntime(
         pack: CampusPack,
         credentials: Map<String, String>,
         spec: CampusRecordsSpec,
+    ): List<CampusRecord> = fetchRecords(pack, credentials, spec, query = null)
+
+    private val serviceSessions = CampusSessionCache()
+
+    private data class ServiceAccount(
+        val pack: CampusPack,
+        val credentials: Map<String, String>,
+        val extra: Map<String, String>,
+        val origins: Set<String>,
+        val namespace: String?,
+    )
+
+    // Extra fields are supplied separately by the foreground form. An independent identity
+    // never inherits school credentials, cookies, prepare outputs or captcha models.
+    private fun serviceAccount(
+        school: CampusPack,
+        academic: Map<String, String>,
+        service: CampusServiceQuery,
+        input: Map<String, String>,
+    ): ServiceAccount {
+        require(service.packId == school.id)
+        val profile = service.auth
+        val fields = profile.fields.associate { field ->
+            val value = input[field.key] ?: field.defaultValue
+            require(!field.required || value.isNotBlank())
+            field.key to if (field.kind == CampusFieldKind.SECRET) value else value.trim()
+        }
+        val independent = profile.independent
+        val pack = independent ?: school
+        val credentials = if (independent != null) fields else academic
+        val origins = pack.fields.filter { it.kind == CampusFieldKind.URL }.mapNotNull { field ->
+            (credentials[field.key] ?: field.defaultValue).trim().toHttpUrlOrNull()?.origin
+        }.toMutableSet()
+        if (independent != null && origins.isEmpty()) {
+            val first = pack.login?.steps?.firstOrNull()?.request ?: pack.prepare.firstOrNull()?.request ?: service.records.request
+            val literal = (first.url.root as? CampusExprNode.Literal)?.value as? String
+            val url = requireNotNull(literal?.toHttpUrlOrNull())
+            require(url.isHttps)
+            origins += url.origin
+        }
+        require(origins.isNotEmpty())
+        return ServiceAccount(
+            pack, credentials, if (independent == null) fields else emptyMap(), origins,
+            independent?.let { "${school.version}:${profile.name}" },
+        )
+    }
+
+    suspend fun fetchServiceRecords(
+        pack: CampusPack,
+        credentials: Map<String, String>,
+        service: CampusServiceQuery,
+        values: Map<String, String>,
+        profileFields: Map<String, String> = emptyMap(),
+    ): List<CampusRecord> {
+        val account = serviceAccount(pack, credentials, service, profileFields)
+        return fetchRecords(account.pack, account.credentials, service.records, service.query(values), account)
+    }
+
+    suspend fun serviceFilters(
+        school: CampusPack,
+        academic: Map<String, String>,
+        service: CampusServiceQuery,
+        values: Map<String, String>,
+        keys: Set<String>,
+        profileFields: Map<String, String> = emptyMap(),
+    ): CampusServiceFilters = withContext(Dispatchers.IO) {
+        val account = serviceAccount(school, academic, service, profileFields)
+        val (pack, credentials, extra, origins) = account
+        withSessionRetry(pack, credentials, account) { session ->
+            val env = LinkedHashMap<String, Any?>().apply { putAll(credentials); putAll(session.outputs) }
+            runPrepareSteps(pack, pack.prepare, env, session.jar, origins.takeIf { account.namespace != null })
+            env.putAll(extra)
+            val options = mutableMapOf<String, List<CampusQueryOption>>()
+            val failed = mutableSetOf<String>()
+            var periods = emptyList<CampusTimeSlot>()
+            for (field in service.parameters) {
+                if (field.key !in keys) continue
+                currentCoroutineContext().ensureActive()
+                try {
+                    if (field.widget == CampusQueryWidget.TIME) {
+                        val slots = requireNotNull(pack.timetableCapability()?.timeSlots)
+                        periods = parseTimeSlots(evalExpr(pack, slots, env))
+                            .filter { it.number in 1..30 }.distinctBy { it.number }.sortedBy { it.number }
+                        if (periods.isEmpty()) failed += field.key
+                    }
+                    val source = field.source ?: continue
+                    val query = source.dependsOn.associateWith { values[it].orEmpty().trim() }
+                    val requestEnv = env + ("query" to query)
+                    val outcome = executeRequest(pack, source.request, requestEnv, session.jar, origins = origins)
+                    checkSessionExpired(pack, requestEnv, outcome)
+                    val response = envWithResponse(requestEnv, outcome)
+                    requireCheck(pack, source.check, null, null, response, "无法获取筛选项")
+                    val rows = requireRows(pack, source.rows, response)
+                    require(rows.size <= CampusExprEngine.MAX_LIST_SIZE)
+                    options[field.key] = rows.mapNotNull { row ->
+                        val scope = response + ("row" to row)
+                        val value = CampusExprEngine.toText(evalExpr(pack, source.value, scope)).trim()
+                        val label = CampusExprEngine.toText(evalExpr(pack, source.label, scope)).trim()
+                        if (value.isBlank() || label.isBlank()) null else CampusQueryOption(value, label)
+                    }.distinctBy { it.value }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: CampusSessionExpiredException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed += field.key
+                }
+            }
+            CampusServiceFilters(options, periods, failed)
+        }
+    }
+
+    private suspend fun fetchRecords(
+        pack: CampusPack,
+        credentials: Map<String, String>,
+        spec: CampusRecordsSpec,
+        query: Map<String, String>?,
+        account: ServiceAccount? = null,
     ): List<CampusRecord> = withContext(Dispatchers.IO) {
-        withSessionRetry(pack, credentials) { session ->
+        val origins = account?.origins
+        withSessionRetry(pack, credentials, account) { session ->
             val env = LinkedHashMap<String, Any?>()
             env.putAll(credentials)
             env.putAll(session.outputs)
-            runPrepareSteps(pack, pack.prepare, env, session.jar)
-            runPrepareSteps(pack, spec.prepare, env, session.jar)
+            runPrepareSteps(pack, pack.prepare, env, session.jar, origins.takeIf { account?.namespace != null })
+            account?.let { env.putAll(it.extra) }
+            if (query != null) env["query"] = query
+            runPrepareSteps(pack, spec.prepare, env, session.jar, origins)
 
             val pagination = spec.pagination
             val rawRows = mutableListOf<Pair<Any?, Map<String, Any?>>>()
@@ -114,16 +249,20 @@ class CampusPackRuntime(
             val seenPages = HashSet<List<*>>()
             var expectedTotal: Long? = null
             for (page in 1..(pagination?.maxPages ?: 1)) {
+                currentCoroutineContext().ensureActive()
                 val pageEnv = LinkedHashMap(env)
                 if (pagination != null) {
                     pageEnv["page"] = page.toLong()
                     pageEnv["pageSize"] = pagination.size.toLong()
                 }
-                val outcome = executeRequest(pack, spec.request, pageEnv, session.jar)
+                val outcome = executeRequest(pack, spec.request, pageEnv, session.jar, origins = origins)
                 checkSessionExpired(pack, pageEnv, outcome)
                 val bodyEnv = envWithResponse(pageEnv, outcome)
                 requireCheck(pack, spec.check, spec.message, spec.errorText?.resolve(), bodyEnv, "查询失败")
-                val pageRows = requireRows(pack, spec.rows, bodyEnv)
+                // Legacy room specs wrap even an empty array as a single candidate row.
+                val emptyLegacyList = query != null && spec.id == "classrooms" && pack.capability(spec.id) == spec &&
+                    (outcome.bodyValue as? List<*>)?.isEmpty() == true
+                val pageRows = if (emptyLegacyList) emptyList<Any?>() else requireRows(pack, spec.rows, bodyEnv)
                 if (pageRows.isEmpty() && expectedTotal != null) throw IOException("查询结果不完整，请稍后重试")
                 if (pagination != null && pageRows.isNotEmpty() && !seenPages.add(pageRows)) {
                     throw IOException("查询返回重复页，未能取得完整记录")
@@ -149,6 +288,7 @@ class CampusPackRuntime(
                 val rowEnv = LinkedHashMap(pageBodyEnv)
                 rowEnv["row"] = row
                 val title = CampusExprEngine.toText(evalExpr(pack, spec.rowTitle, rowEnv)).trim()
+                if (query != null && title.isEmpty()) throw IOException("服务返回的记录缺少标题")
                 if (title.isEmpty()) return@mapNotNull null
                 val details = mutableListOf<String>()
                 val fields = LinkedHashMap<String, String>()
@@ -444,16 +584,18 @@ class CampusPackRuntime(
     private suspend fun <T> withSessionRetry(
         pack: CampusPack,
         credentials: Map<String, String>,
+        account: ServiceAccount? = null,
         block: suspend (SessionHandle) -> T,
     ): T {
-        val first = acquireSession(pack, credentials, forceFresh = false)
+        val first = acquireSession(pack, credentials, forceFresh = false, account = account)
         return try {
             block(first)
         } catch (expired: CampusSessionExpiredException) {
             if (pack.login == null) throw expired
             // A concurrent request may already have replaced the expired session.
-            sessionCache.invalidate(first.key, first.cached)
-            val refreshed = acquireSession(pack, credentials, forceFresh = false)
+            val cache = if (account?.namespace != null) serviceSessions else sessionCache
+            cache.invalidate(first.key, first.cached)
+            val refreshed = acquireSession(pack, credentials, forceFresh = false, account = account)
             block(refreshed)
         }
     }
@@ -462,12 +604,15 @@ class CampusPackRuntime(
         pack: CampusPack,
         credentials: Map<String, String>,
         forceFresh: Boolean,
+        account: ServiceAccount? = null,
     ): SessionHandle {
-        val key = sessionKey(pack, credentials)
+        val isolated = account?.takeIf { it.namespace != null }
+        val cache = if (isolated != null) serviceSessions else sessionCache
+        val key = sessionKey(pack, credentials) + (isolated?.let { ":${it.namespace}" } ?: "")
         val login = pack.login ?: return SessionHandle(key, CampusCookieJar(), emptyMap())
-        return sessionCache.mutexFor(key).withLock {
+        return cache.mutexFor(key).withLock {
             if (!forceFresh) {
-                sessionCache.getValid(key)?.let { cached ->
+                cache.getValid(key)?.let { cached ->
                     return@withLock SessionHandle(key, CampusCookieJar().apply { restore(cached.cookies) }, cached.outputs, cached)
                 }
             }
@@ -481,7 +626,7 @@ class CampusPackRuntime(
                 var stopImmediately = false
                 try {
                     for (step in login.steps) {
-                        val outcome = executeRequest(pack, step.request, env, jar, checkAuth = false)
+                        val outcome = executeRequest(pack, step.request, env, jar, checkAuth = false, origins = isolated?.origins)
                         val bodyEnv = envWithResponse(env, outcome)
                         lastBodyEnv = bodyEnv
                         if (step.check != null && !CampusExprEngine.truthy(evalExpr(pack, step.check, bodyEnv))) {
@@ -494,7 +639,7 @@ class CampusPackRuntime(
                     }
                     if (!failedStep && CampusExprEngine.truthy(evalExpr(pack, login.success, lastBodyEnv))) {
                         val outputs = login.steps.flatMap { it.outputs }.associate { (name, _) -> name to env[name] }
-                        val cached = sessionCache.put(key, jar.snapshot(), outputs, login.sessionTtlMinutes)
+                        val cached = cache.put(key, jar.snapshot(), outputs, login.sessionTtlMinutes)
                         return@withLock SessionHandle(key, jar, outputs, cached)
                     }
                     val failureMsg = login.message?.let {
@@ -521,9 +666,10 @@ class CampusPackRuntime(
         steps: List<CampusPrepareStep>,
         env: MutableMap<String, Any?>,
         jar: CampusCookieJar,
+        origins: Set<String>? = null,
     ) {
         for (step in steps) {
-            val outcome = executeRequest(pack, step.request, env, jar)
+            val outcome = executeRequest(pack, step.request, env, jar, origins = origins)
             checkSessionExpired(pack, env, outcome)
             val bodyEnv = envWithResponse(env, outcome)
             requireCheck(pack, step.check, step.message, step.errorText?.resolve(), bodyEnv, "准备步骤失败")
@@ -551,6 +697,7 @@ class CampusPackRuntime(
         baseEnv: Map<String, Any?>,
         jar: CampusCookieJar,
         checkAuth: Boolean = true,
+        origins: Set<String>? = null,
     ): RequestOutcome {
         val env = LinkedHashMap(baseEnv)
         env["cookies"] = ""
@@ -560,6 +707,9 @@ class CampusPackRuntime(
         var url = CampusExprEngine.toText(evalExpr(pack, spec.url, env)).trim()
         require(url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
             "请求地址必须是 HTTP/HTTPS"
+        }
+        if (origins != null) {
+            require(url.toHttpUrlOrNull()?.origin in origins) { "拓展服务地址与学校账号不匹配" }
         }
         env["cookies"] = jar.headerFor(url)
 
@@ -694,10 +844,7 @@ class CampusPackRuntime(
         return if (hmToMinutes(end) > hmToMinutes(start)) start to end else null to null
     }
 
-    private fun normalizeHm(raw: String): String? {
-        val m = HmRegex.matchEntire(raw.trim()) ?: return null
-        return "${m.groupValues[1].padStart(2, '0')}:${m.groupValues[2]}"
-    }
+    private fun normalizeHm(raw: String): String? = CampusExprEngine.clockTime(raw)
 
     private fun hmToMinutes(hm: String): Int {
         val parts = hm.split(':')
@@ -765,10 +912,6 @@ class CampusPackRuntime(
             }
             merged
         }
-    }
-
-    companion object {
-        private val HmRegex = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)$")
     }
 
     private fun sessionKey(pack: CampusPack, credentials: Map<String, String>): String {

@@ -1,5 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="campus_page_academic">Academics</string>
+    <string name="campus_page_services">Campus services</string>
+    <string name="campus_classrooms_title">Available classrooms</string>
+    <string name="campus_utilities_title">Utilities</string>
+    <string name="campus_utilities_hint">View dorm bills</string>
+    <string name="campus_utilities_search">Check bills</string>
+    <string name="campus_utilities_empty">No bills match these filters</string>
+    <string name="campus_utilities_failed">Unable to load bills. Check your service account and filters, then try again.</string>
+    <string name="campus_service_account_note">Used for this query only. Cleared when you leave this page.</string>
+    <string name="campus_service_continue">Continue</string>
+    <string name="campus_service_edit_account">Edit service account</string>
+    <string name="campus_service_web">Open school website</string>
+    <string name="campus_service_launch_failed">Unable to open. Check that the required app is installed.</string>
+    <string name="campus_service_optional">Optional</string>
+    <string name="campus_service_range_end">End value</string>
+    <string name="campus_service_range_any">Any</string>
+    <string name="campus_service_enter">Enter %1$s</string>
+    <string name="campus_service_choose_bill">Choose a bill</string>
+    <string name="campus_classrooms_hint">Find a room to study in</string>
+    <string name="campus_classrooms_expired">Your school session expired. Sign in again.</string>
+    <string name="campus_classrooms_failed">Could not load classrooms. Try again or check your school account.</string>
+    <string name="campus_classrooms_filters_failed">Some filters could not be loaded. Retry or use the available options.</string>
+    <string name="campus_classrooms_search">Find classrooms</string>
+    <string name="campus_classrooms_today">Find classrooms for today</string>
+    <string name="campus_classrooms_empty">No classrooms available for these filters</string>
+    <string name="campus_classrooms_count">Available classrooms: %1$d</string>
+    <string name="campus_classrooms_period">Period %1$d · %2$s–%3$s</string>
+    <string name="campus_classrooms_all_day">All day</string>
+    <string name="campus_classrooms_end">Last period</string>
     <string name="campus_title">Campus Life</string>
     <string name="campus_pull_hint_label">Pull down for Campus Life</string>
     <string name="campus_back">Back</string>

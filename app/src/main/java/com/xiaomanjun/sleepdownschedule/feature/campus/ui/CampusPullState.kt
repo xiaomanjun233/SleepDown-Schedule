@@ -33,7 +33,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 
-internal enum class CampusServiceId { Login, Exams, Grades, Update, Credits, Assistant }
+internal enum class CampusServiceId { Login, Exams, Grades, Update, Credits, Classrooms, Utilities, Assistant }
 
 internal enum class CampusControlPhase { Hidden, Pulling, Expanding, Expanded, Collapsing, Detail }
 

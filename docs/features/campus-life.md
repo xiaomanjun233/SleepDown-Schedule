@@ -1,11 +1,13 @@
 # 校园生活（Campus Life）
 
-实现位于 `app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/campus/` 与 `data/campus/`。
+实现位于 `app/src/main/java/com/xiaomanjun/sleepdownschedule/` 下的 `feature/campus/`、`domain/campus/` 和 `data/campus/`。
 
 ## 1. 控制中心与大屏适配
 
 - **下拉交互**：首页任意位置下拉进入全屏「校园生活」控制中心（与周视图垂直滚动手势互斥，首次提供轻柔下拉引导）；底部居中展示最近同步时间戳。
-- **大屏（HD）布局**：大屏展开时，控制中心模糊/压暗层通过独立未变形快照完整覆盖首页、展开侧栏与折叠顶栏（展开期禁用侧栏导航）；所有非设置嵌入的二级内页（成绩、考试、学分、学校账号、选校目录、AI 助理）采用左右各留 1/4、居中约 50% 排版（保底 `360dp`）。
+- **中间服务区**按已配置学校的实际能力排列。第一页按标准包的 `exams`、`grades`、`timetable` 和 `credits` 显示对应入口。成绩列声明了 `credits` 时也可用本地统计。没有考试、成绩等能力时保留原有的课表更新条。学校账号、AI 助理和同步时间固定，只有中间服务区可以横向翻页。
+- **拓展页**只在存在可用服务时出现。空教室查询和水电管理各占一个入口，卡片不展示查询条件或结果。切换学校后重新确定入口，首页和翻页都不会启动查询。
+- **大屏（HD）布局**在展开时用独立快照覆盖首页、展开侧栏与折叠顶栏，展开期间禁用侧栏导航。控制中心内的二级页面统一居中显示，宽度约为窗口的一半，保底 `360dp`。嵌入设置的页面沿用设置布局。
 - **材质分层**：凝光模式下仅首页卡片使用 1/3 分辨率预烘焙背景 + 真 `CouiContour` 轮廓光；进入二级页后关闭背景采样，确保长列表滚动流畅。
 
 ## 2. 学校功能包与本地安全存储
@@ -16,7 +18,9 @@
 
 ## 3. 功能包更新与协议验证
 
-`CampusPackRepository` 从 GitHub 或 Gitee 按需读取 [edu-ai-dock 校园功能包](https://github.com/HaoZai000/edu-ai-dock/tree/main/campus-packs)的 `index.json` 和 `packs/<id>.json`。索引与单包分别限制为 1 MiB。下载时核对协议、路径、包标识、三段版本号、分类和已声明的能力摘要。旧镜像不会降级已安装的包。APK 不内置学校包。
+`CampusPackRepository` 从 GitHub 或 Gitee 按需读取 [edu-ai-dock 校园功能包](https://github.com/HaoZai000/edu-ai-dock/tree/main/campus-packs)的 `index.json`。协议 2 的标准包按索引读取 `packs/<id>.json` 或 `packs/<id>/standard.json`，本地缓存继续以学校 id 命名。索引和每个文件分别限制为 1 MiB。下载时核对协议、路径、包标识、三段版本号、分类和能力摘要。旧镜像不会降级已安装的包。APK 不内置学校包。
+
+索引可另行声明 `packs/<id>/extension.json`。拓展独立校验和更新，刷新当前学校目录时即使标准包版本未变也能发现拓展。下载或解析失败保留已有可用副本，目录撤下能力后隐藏入口。拓展失败不影响标准教务功能。
 
 `CampusPackRuntime` 按包、版本和配置复用会话。切换教务地址需重新输入凭据。HTTP 跳转只发送目标来源及路径匹配的 Cookie，跨来源不转发原请求头和正文，拒绝 HTTPS 降级。学期回退只在主请求校验成功且课程列表确实为空时发生，每个候选独立执行预请求。按周平铺兼容整周返回 JSON `null`，其他缺失列表按错误处理。成绩和考试分页遇到重复、缺页或达到上限仍未取齐时终止本次查询。
 
@@ -24,4 +28,18 @@
 
 单课起止时间成对写入核对草稿，相同节次的不同时间分别保留。学分要求无法对应到成绩分类时，使用教务返回的已修学分 `done`。
 
-离线验收时，先在上游 `campus-packs` 目录执行 `python pack.py check --all` 和 `python validate_pack.py`。将 `CAMPUS_PACK_FIXTURES` 设为该目录的绝对路径，在本项目执行 `:app:testDebugUnitTest --tests '*Campus*'`。`CampusPackParserTest` 核对完整索引与包文件，`CampusPackCasesTest` 用 Kotlin 表达式引擎回放上游合成响应，`CampusPackProtocolTest` 与 `CampusPackRuntimeTest` 用本地模拟服务核对请求流程。真实登录和教务数据需另行验收。
+## 4. 前台拓展服务
+
+只有学校已配置、拓展可解析、身份和参数控件均受支持时才显示对应入口。直查服务的 `auth` 必须明确引用认证组。标准组沿用教务登录和预请求，附加字段单独填写。独立组只使用本组的字段、定义、登录步骤、验证码模型和会话。服务账号输入仅在当前页面内存中保留。
+
+- `classrooms` 共用一个查询入口。旧标准包内的能力沿用包内日期表达式，强智旧版只能查当天。新版拓展按声明显示日期、校区、教学楼、楼层和节次等条件，进入二级页后才可选择本周或下周的日期。节次来自该校课表作息。切换上游选项会清除关联选择并重载动态列表。选项请求失败时静态项仍可用，页面提供重试。
+- `water` 和 `electricity` 共用水电管理入口，两者都可用时先选择账单。合账 `utilities` 与分账互斥。显示学校返回的字段、单位和字符串精度，保留零值与负数，缺少余额时不推算金额或欠费状态。客户端只查账。
+- 网页入口仅打开固定 HTTPS 地址。应用入口只按声明的包名请求系统启动，可提供学校说明及固定备用网页。两者都不传递校园账号和会话。
+
+`CampusPackRuntime` 在认证组准备完成后将本次参数放入 `query`。动态选项仅使用 GET，查询和筛选请求限制在所属认证组配置的来源。带参数的记录由用户提交，无参数的记录进入详情后读取。查询复用记录服务的校验和分页逻辑。离开页面即丢弃表单与结果，后台同步、备份和 AI 助理均不读取查询结果。
+
+## 5. 离线验收
+
+在上游 `campus-packs` 目录执行 `python pack.py check --all` 和 `python validate_pack.py`。将 `CAMPUS_PACK_FIXTURES` 设为该目录的绝对路径，若有 `CAMPUS_PACKS_DIR` 则指向同一目录。在本项目执行 `:app:testDebugUnitTest --rerun --tests '*Campus*'`。切换新旧快照时保留 `--rerun`，确保测试实际读取新文件。
+
+`CampusPackParserTest` 核对索引与包文件，`CampusPackCasesTest` 用 Kotlin 表达式引擎回放上游合成响应。`CampusPackProtocolTest`、`CampusPackRuntimeTest` 和 `CampusClassroomsTest` 使用本地模拟服务验证请求与更新。`CampusControlCenterTest` 验证翻页范围和二级页返回。真实登录和教务数据需另行验收。

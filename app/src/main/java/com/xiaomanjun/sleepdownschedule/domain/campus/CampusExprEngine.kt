@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.domain.campus
 
 import java.nio.charset.Charset
+import java.time.DateTimeException
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.max
@@ -651,6 +652,19 @@ internal class CampusExprEngine(
         "weekRanges" -> weekRanges(toText(args.getOrNull(0)))
         "trim" -> toText(args.getOrNull(0)).trim()
         "replace" -> toText(args.getOrNull(0)).replace(toText(args.getOrNull(1)), toText(args.getOrNull(2)))
+        "academicTerm" -> academicTerm(args)
+        "daysBetween" -> date(args.getOrNull(1)).toEpochDay() - date(args.getOrNull(0)).toEpochDay()
+        "addDays" -> {
+            val start = date(args.getOrNull(0))
+            val offset = toLong(args.getOrNull(1))
+            val epoch = start.toEpochDay()
+            if (offset !in (LocalDate.of(1, 1, 1).toEpochDay() - epoch)..(LocalDate.of(9999, 12, 31).toEpochDay() - epoch)) {
+                throw CampusExprException("日期超出范围")
+            }
+            start.plusDays(offset).toString()
+        }
+        "clockTime" -> clockTime(args.getOrNull(0)).orEmpty()
+        "htmlOptionValues" -> htmlOptionValues(toText(args.getOrNull(0)), toText(args.getOrNull(1)))
         "today" -> todayProvider().toString()
         "has" -> {
             val list = args.getOrNull(0) as? List<*> ?: return false
@@ -778,6 +792,7 @@ internal class CampusExprEngine(
             "len", "str", "int", "charAt", "charCodeAt", "substring", "padStart", "takeLast", "chunk",
             "join", "map", "range", "md5", "base36", "pick", "largestRows", "sections", "weekRanges",
             "trim", "replace", "today", "has", "max", "min", "filter", "stripTags", "regexFirst", "regexAll",
+            "academicTerm", "daysBetween", "addDays", "clockTime", "htmlOptionValues",
             "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
             "captcha", "toMap", "reverse", "base64Encode", "base64Decode", "base64DecodeBytes",
             "hexEncode", "hexDecode", "hexDecodeBytes",
@@ -908,6 +923,60 @@ internal class CampusExprEngine(
                 toLong(value)
             }
             return n.toString(36)
+        }
+
+        private val datePattern = Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}""")
+        private val clockPattern = Regex("""([01]?[0-9]|2[0-3]):?([0-5][0-9])""")
+
+        private fun date(raw: Any?): LocalDate {
+            val text = toText(raw)
+            if (!datePattern.matches(text) || text.startsWith("0000")) throw CampusExprException("需要 YYYY-MM-DD 日期")
+            return try {
+                LocalDate.parse(text)
+            } catch (_: DateTimeException) {
+                throw CampusExprException("日期无效")
+            }
+        }
+
+        private fun academicTerm(args: List<Any?>): Map<String, Any> {
+            val day = date(args.getOrNull(0))
+            val offset = args.getOrNull(1)?.let(::toLong) ?: 0L
+            val spring = args.getOrNull(2)?.let(::toLong) ?: 2L
+            val autumn = args.getOrNull(3)?.let(::toLong) ?: 8L
+            if (offset !in -100L..100L || spring < 1 || spring >= autumn || autumn > 12) {
+                throw CampusExprException("学期偏移或分界月份无效")
+            }
+            val half = offset + if (day.monthValue.toLong() in spring until autumn) 1 else 0
+            val year = (if (day.monthValue < autumn) day.year - 1 else day.year) + Math.floorDiv(half, 2L)
+            val number = Math.floorMod(half, 2L) + 1
+            val schoolYear = "$year-${year + 1}"
+            return mapOf("year" to year, "number" to number, "schoolYear" to schoolYear, "id" to "$schoolYear-$number")
+        }
+
+        internal fun clockTime(raw: Any?): String? {
+            val match = clockPattern.matchEntire(toText(raw).trim()) ?: return null
+            return match.groupValues[1].padStart(2, '0') + ":" + match.groupValues[2]
+        }
+
+        private val selectPattern = Regex("""(?is)<select\s+([^>]*)>(.*?)</select\s*>""")
+        private val optionPattern = Regex("""(?i)<option\s+([^>]*)>""")
+        private val attributePattern = Regex("""(?i)(?:^|\s)([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
+
+        private fun htmlOptionValues(html: String, target: String): List<String> {
+            fun attribute(attrs: String, key: String): String? {
+                val match = attributePattern.findAll(attrs).firstOrNull { it.groupValues[1].equals(key, true) }
+                    ?: return null
+                return match.groups[2]?.value ?: match.groups[3]?.value ?: match.groups[4]?.value
+            }
+            val block = selectPattern.findAll(html).firstOrNull { attribute(it.groupValues[1], "id") == target }
+                ?.groupValues?.get(2) ?: return emptyList()
+            return buildList {
+                for (option in optionPattern.findAll(block)) {
+                    val value = attribute(option.groupValues[1], "value")?.trim().orEmpty()
+                    if (value.isNotEmpty()) add(value)
+                    if (size > MAX_LIST_SIZE) throw CampusExprException("选项过多")
+                }
+            }
         }
 
         internal fun stripTags(html: String): String =

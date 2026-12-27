@@ -321,6 +321,7 @@ internal fun CampusSchoolAccountPage(
             runCatching { repository.refreshCatalogue(context) }
                 .onSuccess { fetched ->
                     catalogue = fetched
+                    onDataChanged()
                     val okMsg = context.getString(R.string.campus_shell_refresh_ok, fetched.packs.size)
                     setStatus(okMsg, success = true)
                     if (showDialogs) refreshResultMessage = okMsg
@@ -350,10 +351,8 @@ internal fun CampusSchoolAccountPage(
             .onSuccess { latest ->
                 catalogue = repository.cachedCatalogue(context) ?: catalogue
                 installedPacks = repository.installedPacks(context)
-                if (latest.version != current.version) {
-                    activePack = latest
-                    onDataChanged()
-                }
+                activePack = latest
+                onDataChanged()
             }
     }
 
@@ -477,6 +476,8 @@ internal fun CampusSchoolAccountPage(
                 LaunchedEffect(currentRoute.packId, installedPack == null) {
                     if (installedPack == null && summary != null && downloadingPackId != summary.id && downloadError == null) {
                         startPackDownload(summary)
+                    } else if (installedPack != null && summary?.extension != null) {
+                        repository.syncExtension(context, installedPack, summary)
                     }
                 }
                 CampusPackSetupPage(

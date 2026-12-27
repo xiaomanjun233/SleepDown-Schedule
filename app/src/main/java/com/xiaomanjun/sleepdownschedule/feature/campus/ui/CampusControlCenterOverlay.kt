@@ -41,8 +41,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.Grade
+import androidx.compose.material.icons.rounded.MeetingRoom
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,6 +111,7 @@ import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExtension
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
@@ -164,6 +168,7 @@ internal class CampusRecordsSnapshot(
     val averageScore: Double?,
     val weightedGpa: Double?,
     val examAgenda: CampusExamAgenda,
+    val extension: CampusExtension?,
 ) {
     val byTerm = CampusCreditsCalculator.groupByTerm(grades)
     val byType = if (requirements.isEmpty()) CampusCreditsCalculator.breakdownByType(grades) else emptyList()
@@ -176,7 +181,7 @@ internal data class CampusControlPreview(
     val userNickname: String = "",
     val userAvatarPath: String? = null,
     val schoolConfigured: Boolean = false,
-    val hasCampusServices: Boolean = false,
+    val academic: List<CampusServiceId> = emptyList(),
     val autoRefreshOnly: Boolean = false,
     val autoRefreshStatus: String = "",
     val latestCapabilitySyncMs: Long = 0L,
@@ -199,7 +204,9 @@ internal data class CampusControlPreview(
     val publicElectiveEarned: Double = 0.0,
     val publicElectiveRequired: Double = 0.0,
     val hasPublicElectiveTarget: Boolean = false,
-)
+) {
+    val hasCampusServices get() = academic.any { it != CampusServiceId.Update } || records?.extension != null
+}
 
 private data class CampusExamMiniPreview(
     val title: String,
@@ -245,7 +252,10 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
     val pack = CampusPackRepository.shared.activePack(context)
     val packConfigured = pack?.let { CampusCredentialStore.isConfigured(context, it) } == true
     val autoRefresh = AutoRefreshScheduleStore.load(context)
-    val hasCampusServices = packConfigured && pack != null && pack.recordsCapabilities().isNotEmpty()
+    val extension = if (includeRecords && pack != null && packConfigured) {
+        CampusPackRepository.shared.availableServices(context, pack)
+    } else null
+    val academic = if (packConfigured) academicServices(pack) else emptyList()
     val autoRefreshOnly = pack == null && autoRefresh != null
     val exams = CampusCacheStore.loadExams(context).takeIf { it.packId == pack?.id }?.exams.orEmpty()
     val grades = CampusCacheStore.loadGrades(context).takeIf { it.packId == pack?.id }?.records.orEmpty()
@@ -276,13 +286,14 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
     return CampusControlPreview(
         records = if (includeRecords) CampusRecordsSnapshot(
             pack, packConfigured, exams, grades, gradeSummary, allProgress, averageScore, weightedGpa, examAgenda,
+            extension,
         ) else null,
         packId = pack?.id,
         schoolName = pack?.name?.resolve().orEmpty().ifBlank { autoRefresh?.schoolName.orEmpty() },
         userNickname = meta.userNickname.trim(),
         userAvatarPath = CampusCacheStore.resolveUserAvatarPath(context, autoRefresh?.avatarPath),
         schoolConfigured = if (pack != null) packConfigured else autoRefresh?.canCheckInBackground == true,
-        hasCampusServices = hasCampusServices,
+        academic = academic,
         autoRefreshOnly = autoRefreshOnly,
         autoRefreshStatus = autoRefresh?.lastResult.orEmpty(),
         latestCapabilitySyncMs = latestCapSync,
@@ -589,13 +600,14 @@ internal fun CampusControlCenterOverlay(
         heroUnit = gradeUnit?.takeIf { it.isNotBlank() },
         headline = gradeHeadline,
     )
+    val wideUpdate = preview.academic.size % 2 == 1 || !preview.hasCampusServices
     val updateCard = CampusCardSnapshot(
-        if (!preview.hasCampusServices && pendingCount > 0) {
+        if (wideUpdate && pendingCount > 0) {
             "$updateTitle · ${stringResource(R.string.campus_home_update_pending, pendingCount)}"
         } else updateTitle,
         updateSubtitle, Icons.Rounded.Sync, CampusControlTokens.AccentUpdate,
-        highlighted = !preview.hasCampusServices && pendingCount > 0,
-        isFullRow = !preview.hasCampusServices,
+        highlighted = wideUpdate && pendingCount > 0,
+        isFullRow = wideUpdate,
         heroValue = updateHero,
         heroAccent = if (pendingCount > 0) CampusControlTokens.AccentUpdate else CampusControlTokens.TextPrimary,
     )
@@ -606,6 +618,18 @@ internal fun CampusControlCenterOverlay(
         heroUnit = creditUnit,
         headline = creditHeadline,
         progressFraction = creditRatio,
+    )
+    val extension = preview.records?.extension
+    val hasUtilities = !extension?.utilities.isNullOrEmpty()
+    val classroomCard = CampusCardSnapshot(
+        stringResource(R.string.campus_classrooms_title),
+        stringResource(R.string.campus_classrooms_hint),
+        Icons.Rounded.MeetingRoom, CampusControlTokens.AccentGrades, false, isFullRow = !hasUtilities,
+    )
+    val utilitiesCard = CampusCardSnapshot(
+        stringResource(R.string.campus_utilities_title),
+        stringResource(R.string.campus_utilities_hint),
+        Icons.Rounded.Bolt, CampusControlTokens.AccentUpdate, false, isFullRow = extension?.classrooms == null,
     )
     val aiAssistantCard = CampusCardSnapshot(
         stringResource(R.string.campus_service_ai_assistant),
@@ -662,7 +686,8 @@ internal fun CampusControlCenterOverlay(
             hasAiCapsule -> 228f
             else -> 152f
         }
-        val heightLimit = (contentHeight - 102.dp) * (290f / refHeight)
+        val indicatorHeight = if (extension != null) 22.dp else 0.dp
+        val heightLimit = (contentHeight - 102.dp - indicatorHeight) * (290f / refHeight)
         val gridWidth = minOf(available, CampusGridMetrics.MaxGridWidth, heightLimit.coerceAtLeast(290.dp))
         val grid = remember(gridWidth, preview.hasCampusServices) { CampusGridMetrics(gridWidth, preview.hasCampusServices) }
         val gridBackdrop = cardBackdrop ?: backdrop
@@ -752,7 +777,7 @@ internal fun CampusControlCenterOverlay(
                         modifier = Modifier.padding(bottom = betaBottomLift),
                     )
                 }
-                if (preview.hasCampusServices && preview.schoolConfigured) {
+                if (preview.academic.any { it != CampusServiceId.Update }) {
                     CampusControlCardSurface(
                         backdrop = gridBackdrop,
                         preblurred = cardBackdrop != null,
@@ -810,79 +835,52 @@ internal fun CampusControlCenterOverlay(
             )
 
             if (preview.hasCampusServices) {
-                // Row 2: Exam and grade tiles.
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = gridWidth)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(grid.gap),
-                ) {
-                    CampusControlGridTile(
-                        backdrop = gridBackdrop,
-                        preblurred = cardBackdrop != null,
-                        card = examCard,
-                        rowIndex = 2,
-                        pull = pull,
-                        grid = grid,
-                        hidden = hiddenCard == CampusServiceId.Exams,
-                        modifier = Modifier
-                            .weight(1f)
-                            .onGloballyPositioned { cardBounds[CampusServiceId.Exams] = it.boundsInRoot() },
-                        onClick = { pull.openService(CampusServiceId.Exams, cardBounds[CampusServiceId.Exams]) },
+                // The school, assistant and last sync stay in the outer column.
+                key(preview.packId) {
+                    val services = listOfNotNull(
+                        CampusServiceId.Classrooms.takeIf { extension?.classrooms != null },
+                        CampusServiceId.Utilities.takeIf { hasUtilities },
                     )
-
-                    CampusControlGridTile(
-                        backdrop = gridBackdrop,
-                        preblurred = cardBackdrop != null,
-                        card = gradeCard,
-                        rowIndex = 2,
-                        pull = pull,
-                        grid = grid,
-                        hidden = hiddenCard == CampusServiceId.Grades,
-                        modifier = Modifier
-                            .weight(1f)
-                            .onGloballyPositioned { cardBounds[CampusServiceId.Grades] = it.boundsInRoot() },
-                        onClick = { pull.openService(CampusServiceId.Grades, cardBounds[CampusServiceId.Grades]) },
+                    val cards = mapOf(
+                        CampusServiceId.Exams to examCard, CampusServiceId.Grades to gradeCard,
+                        CampusServiceId.Update to updateCard, CampusServiceId.Credits to creditCard,
+                        CampusServiceId.Classrooms to classroomCard, CampusServiceId.Utilities to utilitiesCard,
                     )
-                }
-
-                // Row 3: Timetable Sync Status Tile & Credits Progress-Bar Tile.
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = gridWidth)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(grid.gap),
-                ) {
-                    CampusControlGridTile(
-                        backdrop = gridBackdrop,
-                        preblurred = cardBackdrop != null,
-                        card = updateCard,
-                        rowIndex = 3,
-                        pull = pull,
+                    CampusServicePager(
+                        academicCount = preview.academic.size,
+                        extensionCount = services.size,
+                        modifier = Modifier.widthIn(max = gridWidth).fillMaxWidth(),
                         grid = grid,
-                        hidden = hiddenCard == CampusServiceId.Update,
-                        modifier = Modifier
-                            .weight(1f)
-                            .onGloballyPositioned { cardBounds[CampusServiceId.Update] = it.boundsInRoot() },
-                        onClick = {
-                            if (pendingCount > 0) triggerReviewOnHome()
-                            else pull.openService(CampusServiceId.Update, cardBounds[CampusServiceId.Update])
-                        },
-                    )
-
-                    CampusControlGridTile(
-                        backdrop = gridBackdrop,
-                        preblurred = cardBackdrop != null,
-                        card = creditCard,
-                        rowIndex = 3,
                         pull = pull,
-                        grid = grid,
-                        hidden = hiddenCard == CampusServiceId.Credits,
-                        modifier = Modifier
-                            .weight(1f)
-                            .onGloballyPositioned { cardBounds[CampusServiceId.Credits] = it.boundsInRoot() },
-                        onClick = { pull.openService(CampusServiceId.Credits, cardBounds[CampusServiceId.Credits]) },
-                    )
+                    ) { page ->
+                        val tiles = if (page == 0) preview.academic else services
+                        for ((index, row) in tiles.chunked(2).withIndex()) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(grid.gap)) {
+                                for (id in row) {
+                                    val card = cards.getValue(id)
+                                    val modifier = Modifier.weight(1f).onGloballyPositioned { cardBounds[id] = it.boundsInRoot() }
+                                    val open: () -> Unit = {
+                                        if (id == CampusServiceId.Update && pendingCount > 0) triggerReviewOnHome()
+                                        else pull.openService(id, cardBounds[id])
+                                    }
+                                    if (card.isFullRow) {
+                                        CampusControlRowCard(
+                                            backdrop = gridBackdrop, preblurred = cardBackdrop != null,
+                                            title = card.title, subtitle = card.subtitle, accent = card.accent,
+                                            icon = card.icon, highlighted = card.highlighted, rowIndex = index + 2,
+                                            pull = pull, grid = grid, hidden = hiddenCard == id, modifier = modifier, onClick = open,
+                                        )
+                                    } else {
+                                        CampusControlGridTile(
+                                            backdrop = gridBackdrop, preblurred = cardBackdrop != null,
+                                            card = card, rowIndex = index + 2, pull = pull, grid = grid,
+                                            hidden = hiddenCard == id, modifier = modifier, onClick = open,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 // Unadapted school / auto-refresh fallback: single Timetable Sync feature card only.
@@ -974,6 +972,8 @@ internal fun CampusControlCenterOverlay(
                     CampusServiceId.Grades -> gradeCard
                     CampusServiceId.Update -> updateCard
                     CampusServiceId.Credits -> creditCard
+                    CampusServiceId.Classrooms -> classroomCard
+                    CampusServiceId.Utilities -> utilitiesCard
                     CampusServiceId.Assistant -> aiAssistantCard
                 },
                 sourceBounds = pull.activeMorphSourceBounds,

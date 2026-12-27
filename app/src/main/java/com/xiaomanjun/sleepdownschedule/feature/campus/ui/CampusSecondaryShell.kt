@@ -757,6 +757,16 @@ internal fun CampusSecondaryShell(
                 onImportDraft = onImportDraft,
                 onBack = onBack,
             )
+            CampusServiceId.Classrooms, CampusServiceId.Utilities -> androidx.compose.runtime.key(records, service) {
+                if (records != null) CampusExtensionPage(
+                    section = service,
+                    records = records,
+                    backdrop = resolvedCardBackdrop,
+                    panelBackdrop = panelBackdrop,
+                    onOpenSchoolAccount = { onOpenService(CampusServiceId.Login) },
+                    onBack = onBack,
+                )
+            }
             CampusServiceId.Assistant -> aiAssistantPage?.invoke(resolvedCardBackdrop, panelBackdrop, onBack)
         }
     }

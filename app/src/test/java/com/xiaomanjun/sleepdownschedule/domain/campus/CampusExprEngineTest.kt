@@ -14,6 +14,19 @@ class CampusExprEngineTest {
     private fun eval(source: String, env: Map<String, Any?> = emptyMap(), defs: Map<String, CampusExpr> = emptyMap()): Any? =
         CampusExprEngine(defs = defs).eval(CampusExpr.parse(source), env)
 
+    @Test fun calendarClockAndSelectBuiltinsPreserveTheWireFormat() {
+        assertEquals("2026-2027-2", eval("academicTerm('2027-08-01', -1)['id']"))
+        assertEquals(1L, eval("academicTerm('2027-02-28', 0, 3)['number']"))
+        assertEquals(-2L, eval("daysBetween('2024-03-01', '2024-02-28')"))
+        assertEquals("2024-02-29", eval("addDays('2024-03-01', -1)"))
+        assertEquals(listOf("08:30", "08:01", "", ""), eval("map([830,'8:01',2400,null], fn(x) { clockTime(x) })"))
+        val html = "<select data-id='x'><option value=9></select><select id=x><option selected value=01><option value=01></select>"
+        assertEquals(listOf("01", "01"), eval("htmlOptionValues(body, 'x')", mapOf("body" to html)))
+        for (expr in listOf("academicTerm('2026-01-01',101)", "addDays('2025-02-29',0)", "daysBetween('2024-1-1','2024-01-01')")) {
+            assertTrue(expr, runCatching { eval(expr) }.exceptionOrNull() is CampusExprException)
+        }
+    }
+
     @Test fun matchesCampusExprPyGoldenVectors() {
         assertEquals(7L, eval("1 + 2 * 3"))
         assertEquals(25L, eval("let x = 10; x * 2 + 5"))

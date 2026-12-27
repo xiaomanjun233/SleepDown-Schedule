@@ -46,7 +46,7 @@ class CampusPackParserTest {
         val indexFile = File(fixtureRoot, "index.json")
         assumeTrue("Optional campus catalogue fixtures unavailable", configured != null || indexFile.isFile)
         assertTrue("Missing index.json in CAMPUS_PACK_FIXTURES", indexFile.isFile)
-        val catalogue = CampusPackParser.parseCatalogue(indexFile.readText(Charsets.UTF_8))
+        val catalogue = CampusPackParser.parseCatalogue(indexFile.readText(Charsets.UTF_8), downloaded = true)
         assertEquals(2, catalogue.protocolVersion)
         assertTrue(catalogue.packs.isNotEmpty())
         catalogue.packs.forEach { summary ->
@@ -56,6 +56,11 @@ class CampusPackParserTest {
             assertEquals(summary.id, pack.id)
             assertEquals(summary.version, pack.version)
             assertEquals(summary.category, pack.category)
+            summary.extension?.let { extension ->
+                val content = fixtureRoot.resolve(extension.path).readText()
+                val services = CampusPackParser.parseExtension(content, pack, extension)
+                assertEquals(extension.capabilities.toSet(), services.services.map { it.id }.toSet())
+            }
             if (summary.capabilities.isNotEmpty()) {
                 assertEquals(summary.id, summary.capabilities.map { it.id }.toSet(), pack.capabilities.map { it.id }.toSet())
             }

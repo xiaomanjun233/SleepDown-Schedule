@@ -19,7 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
@@ -34,6 +41,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.ClassroomFixture
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.UtilitiesFixture
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTheme
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
 import com.xiaomanjun.sleepdownschedule.defaultConfig
@@ -166,7 +175,7 @@ class CampusControlCenterTest {
         renderPreview(glow = false, darkSystem = true, fileName = "campus-cc-glass-dark.png")
     }
 
-    @Test fun controlCenterRendersAdaptedFiveCardPreview() {
+    @Test fun gradeOnlyPackHidesUnavailableServicesAndKeepsAssistantAccessible() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val repo = com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository.shared
         val pack = repo.loadDebugPack(
@@ -234,16 +243,18 @@ class CampusControlCenterTest {
             compose.waitForIdle()
             assertEquals(CampusControlPhase.Expanded, captured?.phase)
             compose.onNodeWithText("示例大学").assertExists()
-            compose.onNodeWithText("考试安排").assertExists()
+            compose.onNodeWithText("考试安排").assertDoesNotExist()
             compose.onNodeWithText("成绩查询").assertExists()
             compose.onNodeWithText("课表更新").assertExists()
-            compose.onNodeWithText("学分进度").assertExists()
+            compose.onNodeWithText("学分进度").assertDoesNotExist()
+            compose.onNodeWithText("水电管理").assertDoesNotExist()
+            compose.onNodeWithContentDescription("校园拓展").assertDoesNotExist()
             compose.onNodeWithText("AI 助理").assertExists()
             val outDir = System.getenv("SLEEPDOWN_VISUAL_OUTPUT_DIR")?.takeIf { it.isNotBlank() }
             if (outDir != null) {
                 val folder = File(outDir).apply { mkdirs() }
                 val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-                File(folder, "campus-cc-adapted-5cards.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                File(folder, "campus-cc-grades.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
             compose.onNodeWithText("AI 助理").performClick()
             compose.mainClock.advanceTimeBy(500L)
@@ -276,6 +287,151 @@ class CampusControlCenterTest {
         }
     }
 
+    @Test fun onlyServiceTilesPageWhileSchoolAndAssistantStayAnchored() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val extension = """
+            {"protocol_version":2,"id":"demo_room","version":"1.0.0","authProfiles":{"academic":{"mode":"standard"}},
+             "capabilities":[{"id":"classrooms","kind":"records","title":"空教室查询","auth":"academic",
+              "parameters":[{"key":"date","widget":"date","label":"日期"}],
+              "request":{"url":"baseUrl"},"rows":"body","rowTitle":"row['name']"}]}
+        """.trimIndent()
+        val repo = CampusPackRepository(listOf("https://example.org")) { url, _ ->
+            when {
+                url.endsWith("/index.json") -> ClassroomFixture.index("1.0.0")
+                url.endsWith("/standard.json") -> ClassroomFixture.standard
+                url.endsWith("/extension.json") -> extension
+                else -> error("Unexpected path")
+            }.toByteArray()
+        }
+        try {
+            runBlocking { repo.downloadPack(context, repo.refreshCatalogue(context).packs.single()) }
+            repo.selectPack(context, ClassroomFixture.id)
+            compose.setContent {
+                val scope = rememberCoroutineScope()
+                val state = remember(scope) { CampusPullState(scope) }
+                LaunchedEffect(state) {
+                    state.beginDrag()
+                    state.dragBy(200f)
+                    state.expand()
+                }
+                MaterialTheme(colorScheme = lightColorScheme()) {
+                    CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+                            listOf(Color(0xFF4F8CF5), Color(0xFF9C6ADE), Color(0xFF28B5A0))
+                        ))) {
+                            CampusControlCenterOverlay(pull = state, backdrop = null, aiAssistantPage = { _, _, _ -> })
+                        }
+                    }
+                }
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("校园拓展").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            fun bounds(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+            val school = bounds("示例大学")
+            val assistant = bounds("AI 助理")
+            compose.onNodeWithText("AI 助理").performTouchInput { swipeLeft() }
+            compose.onNodeWithContentDescription("教务服务").assertIsSelected()
+            compose.onNodeWithText("空教室查询").assertDoesNotExist()
+            savePreview("campus-pager-academic.png")
+            compose.onNodeWithText("成绩查询").performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("校园拓展").assertIsSelected()
+            assertEquals(school, bounds("示例大学"))
+            assertEquals(assistant, bounds("AI 助理"))
+            compose.onNodeWithText("日期").assertDoesNotExist()
+            compose.onNodeWithText("水电管理").assertDoesNotExist()
+            compose.onNodeWithText("查询空教室").assertDoesNotExist()
+            savePreview("campus-pager-rooms.png")
+            compose.onNodeWithText("空教室查询").performTouchInput { swipeRight() }
+            compose.onNodeWithContentDescription("教务服务").assertIsSelected()
+            compose.onNodeWithContentDescription("校园拓展").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("空教室查询").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("查询空教室").assertExists()
+            compose.onNodeWithText("日期").assertExists()
+            savePreview("campus-room-lookup.png")
+            compose.onNodeWithContentDescription("返回").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("校园拓展").assertIsSelected()
+            compose.onNodeWithText("空教室查询").assertExists()
+            compose.onNodeWithText("查询空教室").assertDoesNotExist()
+        } finally {
+            repo.uninstall(context, ClassroomFixture.id)
+        }
+    }
+
+    @Test fun splitBillsUseOneTileAndOnlySubmitFromTheSelectedService() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.start()
+        val extension = UtilitiesFixture.services(
+            server.url("").toString().trimEnd('/'), UtilitiesFixture.water + "," + UtilitiesFixture.electricity,
+        )
+        val repo = CampusPackRepository(listOf("https://example.org")) { url, _ ->
+            when {
+                url.endsWith("/index.json") -> ClassroomFixture.index("1.0.0").replace("\"classrooms\"", "\"water\",\"electricity\"")
+                url.endsWith("/standard.json") -> ClassroomFixture.standard
+                url.endsWith("/extension.json") -> extension
+                else -> error("Unexpected path")
+            }.toByteArray()
+        }
+        try {
+            runBlocking { repo.downloadPack(context, repo.refreshCatalogue(context).packs.single()) }
+            repo.selectPack(context, ClassroomFixture.id)
+            compose.setContent {
+                val scope = rememberCoroutineScope()
+                val state = remember(scope) { CampusPullState(scope) }
+                LaunchedEffect(state) {
+                    state.beginDrag()
+                    state.dragBy(200f)
+                    state.expand()
+                }
+                MaterialTheme(colorScheme = darkColorScheme()) {
+                    CompositionLocalProvider(LocalVisualEffects provides VisualEffectsState(effectiveMode = VisualEffectMode.Glow)) {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+                            listOf(Color(0xFF334768), Color(0xFF55426C), Color(0xFF266056))
+                        ))) {
+                            CampusControlCenterOverlay(pull = state, backdrop = null, aiAssistantPage = { _, _, _ -> })
+                        }
+                    }
+                }
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("校园拓展").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("校园拓展").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("空教室查询").assertDoesNotExist()
+            compose.onNodeWithText("电费查询").assertDoesNotExist()
+            compose.onNodeWithText("水电管理").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("水费查询").assertExists()
+            savePreview("campus-utilities.png")
+            compose.onNodeWithText("电费查询").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("生活服务凭证").assertExists()
+            compose.onAllNodes(hasSetTextAction())[0].performTextInput("demo")
+            compose.onNodeWithText("继续").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("房间号").assertExists()
+            compose.onNode(hasSetTextAction()).performTextInput("A101")
+            assertEquals(0, server.requestCount)
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("""{"ok":true}"""))
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("""{"ok":true,"items":[{"balance":"-0.50","usage":"2.00"}]}"""))
+            compose.onNodeWithText("查询账单").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("-0.50").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("2.00").assertExists()
+            assertEquals(2, server.requestCount)
+            savePreview("campus-electricity.png")
+            compose.onNodeWithText("修改服务账号").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("-0.50").assertDoesNotExist()
+            compose.onNodeWithText("请输入生活服务凭证").assertExists()
+        } finally {
+            repo.uninstall(context, ClassroomFixture.id)
+            server.shutdown()
+        }
+    }
+
     @Test fun controlCenterRendersPopulatedDashboardPreview() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val repo = com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository.shared
@@ -288,6 +444,8 @@ class CampusControlCenterTest {
               "version": "1.0.0",
               "fields": [],
               "capabilities": [
+                {"id":"exams","kind":"records","request":{"url":"'https://jw.example.edu.cn/exams'"},"rows":"[]","rowTitle":"''"},
+                {"id":"credits","kind":"records","request":{"url":"'https://jw.example.edu.cn/credits'"},"rows":"[]","rowTitle":"''"},
                 {
                   "id": "timetable", "kind": "timetable", "once": true,
                   "request": {"url": "'https://jw.example.edu.cn/tt'"},
@@ -473,7 +631,7 @@ class CampusControlCenterTest {
                 {
                   "id": "grades", "kind": "records",
                   "request": {"url": "'https://ywtb.swu.edu.cn/grades'"},
-                  "rows": "[]", "rowTitle": "''", "columns": []
+                  "rows": "[]", "rowTitle": "''", "columns": [{"key":"credits","label":"学分","expr":"row['credits']"}]
                 }
               ]
             }
