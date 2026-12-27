@@ -67,8 +67,18 @@ jobs:
         with:
           cache-provider: basic
           cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdks-${{ runner.os }}-${{ hashFiles('app/build.gradle.kts', '.github/scripts/prefetch_robolectric_sdks.py') }}
+          restore-keys: |
+            robolectric-sdks-${{ runner.os }}-
+      - name: Prefetch Robolectric SDK jars
+        run: python3 .github/scripts/prefetch_robolectric_sdks.py
       - name: Compile, run JVM suites and build debug APK
         shell: bash
+        env:
+          SLEEPDOWN_ROBOLECTRIC_REPO_URL: https://maven-central.storage-download.googleapis.com/maven2
         run: |
           check_android() {
             bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false \
@@ -78,9 +88,10 @@ jobs:
           }
           log="$RUNNER_TEMP/ci-gradle.log"
           if ! check_android 2>&1 | tee "$log"; then
-            grep -Eq "Could not (GET|HEAD) 'https://repo\.maven\.apache\.org/maven2/[^']+'\. Received status code 429 " "$log" || exit 1
-            echo "::warning::Maven Central rate limited a dependency download. Retrying once in 30 seconds."
+            grep -Eq "Could not (GET|HEAD) 'https://repo\.maven\.apache\.org/maven2/[^']+'\. Received status code 429 |Failed to fetch maven artifact|MavenArtifactFetcher|Server returned HTTP response code: 429" "$log" || exit 1
+            echo "::warning::Maven Central rate limited a dependency or Robolectric SDK download. Retrying once in 30 seconds."
             sleep 30
+            python3 .github/scripts/prefetch_robolectric_sdks.py
             check_android
           fi
       - name: Summarize JVM suites

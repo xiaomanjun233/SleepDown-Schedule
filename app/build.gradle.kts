@@ -53,6 +53,10 @@ android {
             it.maxHeapSize = "1536m"
             it.forkEvery = 20
             it.maxParallelForks = testMaxParallelForks
+            // CI can point Robolectric at a Maven Central mirror; local runs keep the default download path.
+            System.getenv("SLEEPDOWN_ROBOLECTRIC_REPO_URL")
+                ?.takeIf { url -> url.isNotBlank() }
+                ?.let { url -> it.systemProperty("robolectric.dependency.repo.url", url) }
         }
     }
     lint {
