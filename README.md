@@ -264,7 +264,7 @@ CourseSchedule/
 | [视觉与动效目录](docs/visual/README.md) | 公共设计系统、凝光 / COUI-Kit、液态玻璃与跨页转场 |
 | [业务专题目录](docs/features/README.md) | 校园生活、教务导入、AI 助理与提醒/小组件/厂商联动 |
 | [开发、CI 与发布规范](docs/guide/development-workflow.md) | 分支策略、CI 全量门禁、合并与双平台发布核对 |
-| [文档维护规范](docs/guide/documentation-spec.md) | COUI-Kit 风格文档组织、命名规则与防死链约定 |
+| [文档维护规范](docs/guide/documentation-spec.md) | 文档组织、命名规则与防死链约定 |
 | [外部贡献指南](CONTRIBUTING.md) | Fork、本地验证与提 PR 流程 |
 | [AI 协作约定](AGENTS.md) | 协作原则与[开发流程](docs/guide/development-workflow.md) |
 | [更新记录](CHANGELOG.md) | 主线正式版本摘要与历代变更 |
