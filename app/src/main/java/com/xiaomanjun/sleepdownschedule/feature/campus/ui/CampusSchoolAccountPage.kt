@@ -1582,7 +1582,7 @@ private fun CampusPackSetupPage(
                             if (pack.requiresCaptcha) {
                                 Text(
                                     text = stringResource(R.string.campus_school_captcha_hint),
-                                    color = CampusControlTokens.StatusWarning,
+                                    color = colors.onSurfaceVariant,
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp,
                                 )

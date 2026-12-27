@@ -719,4 +719,101 @@ class CampusPackRuntimeTest {
         assertEquals(2, weeklyResult.skippedCount)
         assertTrue(CampusPackRepository.isLikelyHtmlErrorPage("<!DOCTYPE html><html>502</html>".toByteArray()))
     }
+
+    @Test fun defaultRuntimeSolvesCaptchaDuringLoginAndReusesSessionForSync() = runBlocking {
+        val png = captchaPng()
+        val dataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(png)
+        val captchaHits = AtomicInteger(0)
+        val loginCodes = mutableListOf<String>()
+        val baseUrl = server.url("").toString().trimEnd('/')
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.path == "/captcha" -> {
+                    captchaHits.incrementAndGet()
+                    MockResponse().setHeader("Content-Type", "image/png").setBody(okio.Buffer().write(png))
+                }
+                request.path == "/code" -> MockResponse().setBody("""{"img":"$dataUri"}""")
+                request.path == "/login" -> {
+                    val code = request.body.readUtf8().substringAfter("code=").substringBefore("&")
+                    loginCodes += code
+                    if (code == "BB") MockResponse().setBody("""{"ok":true}""")
+                    else MockResponse().setBody("""{"ok":false,"msg":"验证码错误"}""")
+                }
+                request.path == "/tt" -> MockResponse().setBody("""{"rows":[{"n":"Math"}]}""")
+                request.path == "/grades" -> MockResponse().setBody("""{"rows":[{"t":"Math"}]}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+
+        val binaryPack = CampusPackParser.parsePack(autoCaptchaPackJson(baseUrl, imageExpr = "captcha(body, 'lin')", imagePath = "/captcha", binary = true))
+        assertTrue(binaryPack.requiresCaptcha)
+        val runtime = CampusPackRuntime(sessionCache = CampusSessionCache())
+        runtime.testLogin(binaryPack, emptyMap())
+        assertEquals(listOf("BB"), loginCodes)
+        assertEquals(1, captchaHits.get())
+
+        val timetable = runtime.fetchTimetable(binaryPack, emptyMap())
+        assertEquals("Math", timetable.courses.single().name)
+        val grades = runtime.fetchRecords(binaryPack, emptyMap(), binaryPack.recordsCapability("grades")!!)
+        assertEquals("Math", grades.single().title)
+        assertEquals(1, captchaHits.get())
+
+        loginCodes.clear()
+        captchaHits.set(0)
+        val dataUriPack = CampusPackParser.parsePack(
+            autoCaptchaPackJson(baseUrl, imageExpr = "captcha(body['img'])", imagePath = "/code", binary = false)
+        )
+        CampusPackRuntime(sessionCache = CampusSessionCache()).testLogin(dataUriPack, emptyMap())
+        assertEquals(listOf("BB"), loginCodes)
+    }
+
+    private fun captchaPng(): ByteArray {
+        val bmp = android.graphics.Bitmap.createBitmap(4, 2, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(0xFFFFFFFF.toInt())
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        bmp.recycle()
+        return out.toByteArray()
+    }
+
+    private fun autoCaptchaPackJson(
+        baseUrl: String,
+        imageExpr: String,
+        imagePath: String,
+        binary: Boolean,
+    ): String {
+        val weights = floatArrayOf(0f, 0f, 0f, 0f, 0f, 10f, 0f, 0f, 0f, 0f)
+        val buf = java.nio.ByteBuffer.allocate(weights.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        weights.forEach { buf.putFloat(it) }
+        val weightsBase64 = Base64.getEncoder().encodeToString(buf.array())
+        val binaryFlag = if (binary) ""","binary":true""" else ""
+        return """
+            {
+              "protocol_version":2,"id":"auto_captcha","version":"1.0.0",
+              "captcha_models":{"lin":{"type":"linear_char","alphabet":"AB","char_count":2,"margin_x":0,"pad":0,"top":0,"bottom":0,
+                "preprocess":{"invert":true,"auto_contrast":true,"threshold":"otsu"},
+                "weights_base64":"$weightsBase64"}},
+              "login":{
+                "attempts":2,
+                "steps":[
+                  {"request":{"method":"GET","url":"'$baseUrl$imagePath'"$binaryFlag},
+                   "check":"len($imageExpr) == 2",
+                   "outputs":[["code","$imageExpr"]]},
+                  {"request":{"method":"POST","url":"'$baseUrl/login'","body":[["code","code"]]}}
+                ],
+                "success":"body['ok'] == true",
+                "message":"str(body['msg'])"
+              },
+              "capabilities":[
+                {"kind":"timetable","id":"timetable","once":true,"probe":false,
+                 "request":{"url":"'$baseUrl/tt'"},
+                 "term":"'t'","maxSections":"4",
+                 "rows":"body['rows']","row":{"name":"row['n']","code":"''","day":"1","sections":"[1,2]","weeks":"[1]"}},
+                {"kind":"records","id":"grades",
+                 "request":{"url":"'$baseUrl/grades'"},
+                 "rows":"body['rows']","rowTitle":"row['t']","columns":[]}
+              ]
+            }
+        """.trimIndent()
+    }
 }

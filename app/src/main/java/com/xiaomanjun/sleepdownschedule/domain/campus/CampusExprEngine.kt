@@ -724,7 +724,7 @@ internal class CampusExprEngine(
                 else -> throw CampusExprException("未声明验证码模型")
             }
             captchaHandler?.invoke(image, resolvedName)
-                ?: throw CampusExprException("当前版本暂不支持内置图形验证码（$resolvedName），请改用 Cookie 模式或等待后续版本")
+                ?: throw CampusExprException("验证码识别器未就绪（$resolvedName）")
         }
         "aesEcbEncrypt" -> CampusCrypto.base64Encode(CampusCrypto.aesEcbEncrypt(toBytes(args.getOrNull(0)), toBytes(args.getOrNull(1))))
         "aesEcbDecrypt" -> CampusCrypto.aesEcbDecrypt(cipherBytes(args.getOrNull(0)), toBytes(args.getOrNull(1))).decodeToString()

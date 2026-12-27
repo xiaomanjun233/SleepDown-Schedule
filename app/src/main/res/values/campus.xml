@@ -42,7 +42,7 @@
     <string name="campus_action_open_import_preview">打开导入预览确认</string>
 
     <string name="campus_school_secret_saved_hint">已保存，留空保持不变</string>
-    <string name="campus_school_captcha_hint">该包包含自动验证码模型，当前阶段暂未启用本地推理；若支持 Cookie 字段可直接粘贴使用。</string>
+    <string name="campus_school_captcha_hint">该包会在本机自动识别图形验证码，登录和同步时无需手动填写。若支持 Cookie 字段也可直接粘贴使用。</string>
     <string name="campus_school_save_ok">凭据已加密保存</string>
     <string name="campus_school_login_ok">登录验证成功</string>
     <string name="campus_school_sign_out_ok">已退出登录</string>

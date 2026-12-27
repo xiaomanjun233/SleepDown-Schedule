@@ -41,7 +41,17 @@ internal object CampusCaptchaEngine {
         ) {
             return ""
         }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return ""
+        val decoded = BitmapFactory.decodeByteArray(
+            bytes,
+            0,
+            bytes.size,
+            BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 },
+        ) ?: return ""
+        val bitmap = if (decoded.config == Bitmap.Config.ARGB_8888) {
+            decoded
+        } else {
+            decoded.copy(Bitmap.Config.ARGB_8888, false)?.also { decoded.recycle() } ?: decoded
+        }
         return try {
             val width = bitmap.width
             val height = bitmap.height
