@@ -239,7 +239,8 @@ internal object CampusCaptchaEngine {
         val sb = StringBuilder(model.charCount)
         val feat = FloatArray(featCount)
         for (c in 0 until model.charCount) {
-            val xStart = model.marginX / 2 + c * 2 * piece - model.pad
+            // margin_x only shrinks `piece`; the window starts at `pad`, matching the pack trainer.
+            val xStart = model.pad + c * 2 * piece
             var f = 0
             feat[f++] = 1f
             for (y in rowStart until rowEnd) {
