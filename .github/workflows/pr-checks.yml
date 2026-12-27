@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       android: ${{ steps.scope.outputs.android }}
+      package_debug: ${{ steps.scope.outputs.package_debug }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -75,13 +76,15 @@ jobs:
             robolectric-sdks-${{ runner.os }}-
       - name: Prefetch Robolectric SDK jars
         run: python3 .github/scripts/prefetch_robolectric_sdks.py
-      - name: Compile, run JVM suites and build debug APK
+      - name: Compile, run JVM suites and assemble APK when required
         shell: bash
         env:
+          CI_TASK: ${{ needs.scope.outputs.package_debug == 'false' && ':ciVerify' || ':ciCheck' }}
           SLEEPDOWN_ROBOLECTRIC_REPO_URL: https://maven-central.storage-download.googleapis.com/maven2
         run: |
+          echo "Running $CI_TASK"
           check_android() {
-            bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false \
+            bash ./gradlew "$CI_TASK" -Psleepdown.useMavenMirrors=false \
               -Psleepdown.testMaxParallelForks=2 \
               -Dorg.gradle.jvmargs='-Xmx4096m -Dfile.encoding=UTF-8' \
               --console=plain --no-daemon --parallel --max-workers=3

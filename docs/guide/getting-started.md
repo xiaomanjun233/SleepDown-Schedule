@@ -37,7 +37,7 @@ $env:JAVA_HOME='D:\Android studio\JDK'
 # 编译 Debug APK（无需 Release 签名）
 .\scripts\Invoke-AndroidBuild.ps1 :app:assembleDebug --console=plain --no-parallel --max-workers=2
 
-# 复现 Android CI，并汇总各模块通过、失败和跳过数量
+# 普通源码 PR 运行 :ciVerify。完整检查使用 :ciCheck，额外组装 Debug APK
 .\scripts\Invoke-AndroidBuild.ps1 :ciCheck --continue --console=plain --no-parallel --max-workers=2
 python .github/scripts/test_summary.py
 
@@ -46,6 +46,8 @@ python .github/scripts/test_summary.py
 ~~~
 
 ### Linux / macOS / CI
+
+以下为完整检查，复现普通源码 PR 时将 `:ciCheck` 换成 `:ciVerify`。
 
 ~~~bash
 bash ./gradlew :ciCheck -Psleepdown.useMavenMirrors=false --continue --console=plain --no-daemon --no-parallel --max-workers=2
