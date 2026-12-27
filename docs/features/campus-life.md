@@ -20,6 +20,8 @@
 
 `CampusPackRuntime` 按包、版本和配置复用会话。切换教务地址需重新输入凭据。HTTP 跳转只发送目标来源及路径匹配的 Cookie，跨来源不转发原请求头和正文，拒绝 HTTPS 降级。学期回退只在主请求校验成功且课程列表确实为空时发生，每个候选独立执行预请求。按周平铺兼容整周返回 JSON `null`，其他缺失列表按错误处理。成绩和考试分页遇到重复、缺页或达到上限仍未取齐时终止本次查询。
 
+带 `captcha_models` 的功能包在登录步骤执行 `captcha(image, '模型名')`（仅声明一个模型时可省略模型名）时，由 `CampusCaptchaEngine` 在本机完成 `linear_char` / `cnn_char` 推理。测试登录、手动同步和后台课表刷新都走同一条默认识别路径，不需要用户填写验证码。
+
 单课起止时间成对写入核对草稿，相同节次的不同时间分别保留。学分要求无法对应到成绩分类时，使用教务返回的已修学分 `done`。
 
 离线验收时，先在上游 `campus-packs` 目录执行 `python pack.py check --all` 和 `python validate_pack.py`。将 `CAMPUS_PACK_FIXTURES` 设为该目录的绝对路径，在本项目执行 `:app:testDebugUnitTest --tests '*Campus*'`。`CampusPackParserTest` 核对完整索引与包文件，`CampusPackCasesTest` 用 Kotlin 表达式引擎回放上游合成响应，`CampusPackProtocolTest` 与 `CampusPackRuntimeTest` 用本地模拟服务核对请求流程。真实登录和教务数据需另行验收。

@@ -42,7 +42,7 @@
     <string name="campus_action_open_import_preview">Review &amp; Import</string>
 
     <string name="campus_school_secret_saved_hint">Saved, leave blank to keep</string>
-    <string name="campus_school_captcha_hint">This pack uses automatic captcha models (on-device inference arrives next phase). Paste a Cookie directly if supported.</string>
+    <string name="campus_school_captcha_hint">This pack recognizes image captchas on device during sign-in and sync. Paste a Cookie directly if supported.</string>
     <string name="campus_school_save_ok">Credentials saved securely</string>
     <string name="campus_school_login_ok">Login verified successfully</string>
     <string name="campus_school_sign_out_ok">Signed out</string>
