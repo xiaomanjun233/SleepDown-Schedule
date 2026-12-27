@@ -49,8 +49,12 @@ internal class AiImportRuns {
     fun launchPending(taskId: String, scope: CoroutineScope): Job? {
         val job = synchronized(this) {
             val owner = current?.takeIf { it.id == taskId } ?: return null
-            // Re-delivery of the same service intent attaches to the original job.
-            owner.running?.let { return it }
+            // Re-delivery of the same service intent attaches to the active job only.
+            val existing = owner.running
+            if (existing != null) {
+                if (!existing.isCompleted) return existing
+                owner.running = null
+            }
             val work = owner.pending ?: return null
             owner.pending = null
             scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) { work() }.also { started ->

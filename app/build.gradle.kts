@@ -44,12 +44,15 @@ android {
         buildConfig = true
         aidl = true
     }
+    val testMaxParallelForks = providers.gradleProperty("sleepdown.testMaxParallelForks")
+        .map { it.toIntOrNull()?.coerceIn(1, 4) ?: 1 }
+        .getOrElse(1)
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "1536m"
             it.forkEvery = 20
-            it.maxParallelForks = 1
+            it.maxParallelForks = testMaxParallelForks
         }
     }
     lint {

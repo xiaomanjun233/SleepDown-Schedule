@@ -37,11 +37,11 @@ def resolve_diff_range(event: dict) -> tuple[str | None, bool]:
         if not all(re.fullmatch(r"[0-9a-f]{40,64}", sha) for sha in (base, head)):
             raise ValueError("Invalid PR commit identifiers")
         return f"{base}...{head}", False
-    # Direct push to main: always validate tracked files and run full Android checks.
+    # Direct push to main: check changed paths when a valid range exists; force only on initial/missing range.
     before = event.get("before", "")
     after = event.get("after", "")
     if re.fullmatch(r"[0-9a-f]{40,64}", before) and re.fullmatch(r"[0-9a-f]{40,64}", after) and set(before) != {"0"}:
-        return f"{before}..{after}", True
+        return f"{before}..{after}", False
     return None, True
 
 

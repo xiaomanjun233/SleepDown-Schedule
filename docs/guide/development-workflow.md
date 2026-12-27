@@ -13,7 +13,7 @@
 | 检查 | 运行条件与通过标准 |
 | --- | --- |
 | `PR scope` | 检查 Git 跟踪路径与差异空白，验证架构、中英文资源、文档、官网产物、Python 工具和教务桥接脚本。使用完整 PR 差异判断 Android 范围，删除与移出模块的文件也计入。 |
-| `Android compile and tests` | Android 或构建相关 PR 以及所有 `main` 推送运行 [`:ciCheck`](../../build.gradle.kts)。它编译 Release Kotlin 和设备测试、执行主应用、三个底层/领域库（`:agent-runtime`、`:schedule-domain`、`:sleepdown-backdrop`）及独立组件（`:coloros-wakeup-proxy`）的全量 JVM 测试、构建 Debug APK。PR 只读 Gradle 缓存。 |
+| `Android compile and tests` | Android 或构建相关 PR 与 `main` 推送（含首次/缺失基线）运行 [`:ciCheck`](../../build.gradle.kts)。它编译 Release Kotlin 和设备测试、执行主应用、三个底层/领域库（`:agent-runtime`、`:schedule-domain`、`:sleepdown-backdrop`）及独立组件（`:coloros-wakeup-proxy`）的全量 JVM 测试、构建 Debug APK。失败时上传 JUnit 报告产物并在摘要列出失败用例名。PR 只读 Gradle 缓存。 |
 | `PR checks` | 范围检查必须成功。仅明确无需 Android 的变更可跳过该任务。结果缺失、执行失败或取消均不能作为成功依据。 |
 
 Gradle 遇到失败即停止。仅当 Maven Central 下载依赖返回 HTTP 429 时，等待 30 秒后在同一工作目录重试一次。编译、测试或依赖校验失败直接查看对应步骤的首个错误。
