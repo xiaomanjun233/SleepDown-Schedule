@@ -35,7 +35,7 @@ git switch -c fix/my-change upstream/main
 | 文档与官网 | `python scripts/check_repository.py`，另检查内容与 diff |
 | 教务桥接脚本 | `node --test scripts/tests/*.cjs`，合成样本无需学校登录 |
 
-PowerShell 可按改动范围分别执行编译与定向测试。需要复现完整的 Android CI 时运行 `:ciCheck`。
+PowerShell 可按改动范围分别执行编译与定向测试。普通源码 PR 用 `:ciVerify` 复现 Android 检查，涉及打包时运行 `:ciCheck`。详见[开发规范](docs/guide/development-workflow.md)。
 
 ```powershell
 .\gradlew.bat compileReleaseKotlin --console=plain --no-parallel --max-workers=2

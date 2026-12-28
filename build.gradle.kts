@@ -11,13 +11,19 @@ plugins {
     id("androidx.baselineprofile") version "1.5.0-alpha07" apply false
 }
 
-tasks.register("ciCheck") {
+tasks.register("ciVerify") {
     group = "verification"
-    description = "Compile release and device tests, run JVM suites and assemble the debug APK."
+    description = "Compile release and device tests and run all JVM suites."
     dependsOn(
         ":app:compileReleaseKotlin",
         ":agent-runtime:test", ":schedule-domain:test",
         ":sleepdown-backdrop:testAndroidHostTest", ":coloros-wakeup-proxy:testDebugUnitTest",
-        ":app:testDebugUnitTest", ":app:compileDebugAndroidTestKotlin", ":app:assembleDebug"
+        ":app:testDebugUnitTest", ":app:compileDebugAndroidTestKotlin"
     )
+}
+
+tasks.register("ciCheck") {
+    group = "verification"
+    description = "Run ciVerify and assemble the debug APK."
+    dependsOn(":ciVerify", ":app:assembleDebug")
 }
