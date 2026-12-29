@@ -20,24 +20,29 @@ class BackupExportService(
     private val sourceReader = BackupAssetSourceReader(appContext)
 
     suspend fun export(metadata: BackupSourceMetadata = defaultMetadata()): BackupArchive =
-        withContext(Dispatchers.IO) {
-            com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository(database)
-                .migrateLegacyPeriodSchemeLibrary(appContext)
-            val snapshot = BackupRoomSnapshotReader(database).read()
-            val idMapping = BackupExportMapper.createIdMapping(snapshot)
-            val preferences = BackupPreferencesReader.read(
-                context = appContext,
-                scheduleStableIdsByRoomId = idMapping.scheduleIds
-            )
-            val assets = buildAssetInputs(snapshot)
-            BackupExportMapper.toArchive(
-                metadata = metadata,
-                snapshot = snapshot,
-                preferences = preferences.preferences,
-                assetInputs = assets,
-                additionalAssets = preferences.additionalAssets,
-                idMapping = idMapping
-            )
+        BackupRestoreCoordinator.export {
+            withContext(Dispatchers.IO) {
+                if (hasUncommittedRestoreJournal(appContext.filesDir)) {
+                    throw BackupExportBlockedByRestoreException()
+                }
+                com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository(database)
+                    .migrateLegacyPeriodSchemeLibrary(appContext)
+                val snapshot = BackupRoomSnapshotReader(database).read()
+                val idMapping = BackupExportMapper.createIdMapping(snapshot)
+                val preferences = BackupPreferencesReader.read(
+                    context = appContext,
+                    scheduleStableIdsByRoomId = idMapping.scheduleIds
+                )
+                val assets = buildAssetInputs(snapshot)
+                BackupExportMapper.toArchive(
+                    metadata = metadata,
+                    snapshot = snapshot,
+                    preferences = preferences.preferences,
+                    assetInputs = assets,
+                    additionalAssets = preferences.additionalAssets,
+                    idMapping = idMapping
+                )
+            }
         }
 
     private fun buildAssetInputs(snapshot: BackupRoomSnapshot): List<BackupExportAssetInput> {

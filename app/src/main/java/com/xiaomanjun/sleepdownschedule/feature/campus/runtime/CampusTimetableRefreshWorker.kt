@@ -378,7 +378,7 @@ class CampusTimetableRefreshWorker(
     }
 
     companion object {
-        private const val WorkName = "campus_pack_timetable_auto_refresh"
+        private const val WorkName = CampusCacheStore.CampusTimetableAutoRefreshWorkName
         private const val RecordsWorkName = "campus_pack_records_daily_refresh"
 
         internal fun cancelAll(context: Context) {

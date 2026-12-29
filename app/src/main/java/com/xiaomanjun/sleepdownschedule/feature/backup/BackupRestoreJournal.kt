@@ -20,6 +20,21 @@ enum class BackupRestoreState {
     FINALIZED
 }
 
+enum class PendingRestoreIssueKind {
+    CORRUPT_JOURNAL,
+    INCOMPLETE_FINALIZATION,
+    UNCERTAIN_COMMIT
+}
+
+data class PendingRestoreDiagnostic(
+    val operationId: String,
+    val kind: PendingRestoreIssueKind,
+    val state: BackupRestoreState?,
+    val message: String,
+    val databaseHasRestoreReceipt: Boolean,
+    val quarantinedPath: String? = null
+)
+
 @Serializable
 data class BackupRestoreMarker(
     val operationId: String,
@@ -105,6 +120,8 @@ class BackupRestoreJournal(
         atomicWrite(markerFile, BackupRestoreJson.encodeToString(marker).toByteArray(Charsets.UTF_8))
     }
 
+    fun hasMarkerFile(): Boolean = markerFile.exists()
+
     fun readMarker(): BackupRestoreMarker? {
         if (!markerFile.isFile) return null
         return try {
@@ -155,6 +172,26 @@ class BackupRestoreJournal(
         if (directory.exists() && !directory.deleteRecursively()) {
             throw BackupRestoreJournalException("无法清理 restore operation: ${directory.path}")
         }
+    }
+
+    /** Moves a corrupt journal aside so forensic evidence is preserved while unblocking new restores. */
+    fun quarantineOperation(timestampMillis: Long = System.currentTimeMillis()): File {
+        ensureWithin(root, directory)
+        val quarantineRoot = File(root, ".sleepdown_restore_quarantine").canonicalFile
+        ensureDirectory(quarantineRoot)
+        val target = File(quarantineRoot, "${operationId}_$timestampMillis").canonicalFile
+        ensureWithin(quarantineRoot, target)
+        if (!directory.exists()) return target
+        val moved = runCatching {
+            Files.move(directory.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            true
+        }.getOrElse {
+            directory.copyRecursively(target, overwrite = true) && directory.deleteRecursively()
+        }
+        if (!moved) {
+            throw BackupRestoreJournalException("无法隔离损坏的 restore journal: ${directory.path}")
+        }
+        return target
     }
 
     private fun ensureDirectory(directory: File) {

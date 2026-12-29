@@ -9,7 +9,7 @@ import java.security.MessageDigest
 
 internal fun File.writeVerifiedBackup(archive: BackupArchive) {
     outputStream().buffered().use { BackupCodec.write(it, archive) }
-    inputStream().buffered().use { BackupCodec.decode(it) }
+    inputStream().buffered().use { BackupCodec.verify(it) }
 }
 
 /** Private staging for SAF: validate a complete archive before asking the provider to create a file. */

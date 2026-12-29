@@ -37,7 +37,7 @@ object BackupPrivateAssetRestorer {
         val attachmentNames = linkedMapOf<String, String>()
         val created = linkedSetOf<String>()
 
-        archive.assets.filter { it.bytes != null }.forEach { asset ->
+        archive.assets.filter { it.isPresent }.forEach { asset ->
             val staged = stage.presentFilesByAssetId[asset.assetId]
                 ?: error("present asset 未完成 staging: ${asset.assetId}")
             val targetSpec = targetFile(root, operationPrefix, asset)

@@ -5,8 +5,9 @@ import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import android.content.Context
 import androidx.core.content.edit
 import androidx.work.*
-import com.xiaomanjun.sleepdownschedule.feature.backup.writeVerifiedBackup
+import com.xiaomanjun.sleepdownschedule.feature.backup.BackupExportBlockedByRestoreException
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupExportService
+import com.xiaomanjun.sleepdownschedule.feature.backup.writeVerifiedBackup
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -190,6 +191,11 @@ class WebDavBackupWorker(context: Context, parameters: WorkerParameters) : Corou
             } else WebDavAutomation.update(app, sameConnection) { it.copy(status = "远端检查已完成") }
             Result.success()
         } catch (cancelled: CancellationException) { throw cancelled }
+        catch (blocked: BackupExportBlockedByRestoreException) {
+            if (!allowed()) return@withLock Result.success()
+            WebDavAutomation.update(app, sameConnection) { it.copy(status = "等待未完成的恢复完成后再自动备份") }
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
         catch (error: Exception) {
             if (!allowed()) return@withLock Result.success()
             val reason = (error as? WebDavFailure)?.reason

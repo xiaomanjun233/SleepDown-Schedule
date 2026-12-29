@@ -92,7 +92,7 @@ object BackupRoomRestoreMapper {
             require(asset.ownerId == ownerId && descriptor.ownerId == ownerId) {
                 "asset owner 与引用槽位不一致: $assetId"
             }
-            if (asset.bytes == null) return null
+            if (!asset.isPresent) return null
             return assetUrisById[assetId]
                 ?: error("present asset 尚未生成目标私有 URI: $assetId")
         }
@@ -111,6 +111,12 @@ object BackupRoomRestoreMapper {
         val configRows = schedules.map { schedule ->
             val targetScheduleId = plan.scheduleIds.getValue(schedule.id)
             val config = schedule.config
+            require(config.totalWeeks in 1..60) {
+                "总周数必须在 1 到 60 之间: ${config.totalWeeks}"
+            }
+            require(config.currentWeek in 1..config.totalWeeks) {
+                "当前周次超出学期总周数范围: ${config.currentWeek}/${config.totalWeeks}"
+            }
             val activeScheme = schemeGraph.schemes.firstOrNull { it.id == schemeGraph.activeIds[schedule.id] }
             ScheduleConfigEntity(
                 id = targetScheduleId,
@@ -356,7 +362,7 @@ object BackupRoomRestoreMapper {
                         descriptor.purpose == BackupAssetPurpose.AGENT_ATTACHMENT &&
                         asset.ownerId == message.id && descriptor.ownerId == message.id
                     ) { "Agent attachment owner/purpose 不匹配: $assetId" }
-                    if (asset.bytes == null) null else attachmentFileNamesByAssetId[assetId]
+                    if (!asset.isPresent) null else attachmentFileNamesByAssetId[assetId]
                         ?: error("Agent attachment 尚未生成目标文件名: $assetId")
                 }
                 AgentMessageEntity(

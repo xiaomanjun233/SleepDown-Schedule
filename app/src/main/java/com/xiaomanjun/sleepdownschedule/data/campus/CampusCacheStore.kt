@@ -69,6 +69,34 @@ object CampusCacheStore {
     const val CapabilityCredits = "credits"
     const val CapabilityExams = "exams"
     const val SyncMaxAgeMs = 24L * 60L * 60L * 1000L
+    const val CampusTimetableAutoRefreshWorkName: String = "campus_pack_timetable_auto_refresh"
+
+    /**
+     * After a full backup restore remaps schedule IDs, pause campus timetable auto-updates and
+     * clear the stale target schedule binding while preserving saved login credentials.
+     */
+    fun pauseTimetableAutoUpdateForRestore(
+        context: Context,
+        restoredScheduleIds: Set<Int>,
+        forceReset: Boolean = false,
+    ): String? = synchronized(lock) {
+        val current = loadMeta(context)
+        val packId = current.selectedPackId ?: return@synchronized null
+        val targetId = current.update.targetScheduleId
+        val targetMissing = targetId != null && targetId !in restoredScheduleIds
+        val hadActiveBinding = targetId != null || current.update.intervalHours > 0
+        if (!targetMissing && !(forceReset && hadActiveBinding)) return@synchronized null
+        updateMeta(context) { meta ->
+            meta.copy(
+                update = meta.update.copy(
+                    intervalHours = 0,
+                    targetScheduleId = null,
+                    targetRevision = meta.update.targetRevision + 1L,
+                )
+            )
+        }
+        packId
+    }
 
     private const val DirName = "campus"
     private const val MetaFile = "meta.json"

@@ -304,7 +304,7 @@ internal object BackupContentValidation {
         try {
             com.xiaomanjun.sleepdownschedule.domain.schedule.decodeTimeSlotCourses(config.timeSlotCoursesJson)
         } catch (invalid: Exception) { invalidBackup("时段课程数据无效") }
-        if (config.totalWeeks < 0 || config.currentWeek < 0 || config.notificationLeadMinutes < 0) {
+        if (config.totalWeeks !in 1..60 || config.currentWeek !in 1..config.totalWeeks || config.notificationLeadMinutes < 0) {
             invalidBackup("课表周次/提醒参数非法")
         }
         config.wallpaperAssetId?.let { assetId ->
@@ -367,5 +367,3 @@ internal fun validateBackupShortText(name: String, value: String, allowBlank: Bo
         invalidBackup("$name 过长")
     }
 }
-
-internal fun invalidBackup(message: String): Nothing = throw BackupCodecException(message)

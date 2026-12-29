@@ -86,12 +86,13 @@ fun computeEffectiveCurrentWeek(
     weekStartsOnSunday: Boolean,
     today: LocalDate,
 ): Int {
-    if (!autoCurrentWeek || termStartDate.isNullOrBlank()) return currentWeek.coerceIn(1, totalWeeks)
-    val startDate = parseScheduleDate(termStartDate) ?: return currentWeek.coerceIn(1, totalWeeks)
+    val safeTotalWeeks = totalWeeks.coerceAtLeast(1)
+    if (!autoCurrentWeek || termStartDate.isNullOrBlank()) return currentWeek.coerceIn(1, safeTotalWeeks)
+    val startDate = parseScheduleDate(termStartDate) ?: return currentWeek.coerceIn(1, safeTotalWeeks)
     val start = scheduleCalendarWeekStart(weekStartsOnSunday, startDate)
     val days = ChronoUnit.DAYS.between(start, today)
     val calculated = (Math.floorDiv(days, 7L) + 1).toInt()
-    return calculated.coerceIn(1, totalWeeks)
+    return calculated.coerceIn(1, safeTotalWeeks)
 }
 
 /** Returns null outside the actual teaching-term date range instead of folding into week 1/N. */

@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.backup
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
@@ -10,31 +11,9 @@ import java.util.LinkedHashMap
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-
-class BackupCodecException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
-
-object BackupCodecLimits {
-    const val MAX_ARCHIVE_BYTES = 128L * 1024L * 1024L
-    const val MAX_ENTRY_COUNT = 1024
-    const val MAX_JSON_BYTES = 8L * 1024L * 1024L
-    const val MAX_ASSET_BYTES = 32L * 1024L * 1024L
-    const val MAX_TOTAL_UNCOMPRESSED_BYTES = 256L * 1024L * 1024L
-    const val MAX_ASSET_COUNT = 256
-    const val MAX_COMPRESSION_RATIO = 100L
-    const val MAX_FIELD_LENGTH = 256
-}
-
-internal val BackupJson = Json {
-    encodeDefaults = true
-    explicitNulls = true
-    ignoreUnknownKeys = true
-    isLenient = false
-    prettyPrint = false
-}
 
 /**
  * ZIP codec for the stable v1 protocol. This class is deliberately independent from Android
@@ -56,6 +35,29 @@ object BackupCodec {
     fun decode(bytes: ByteArray): DecodedBackupArchive = decode(ByteArrayInputStream(bytes))
 
     fun decode(input: InputStream): DecodedBackupArchive = decodeEntries(BackupZip.read(input))
+
+    /**
+     * Streams and validates an archive end-to-end (ZIP structure, limits, manifest, SHA-256
+     * checksums, secret-free preferences, and content rules) without buffering asset payloads in RAM.
+     */
+    fun verify(input: InputStream): BackupManifest {
+        val streamed = BackupZip.readStreaming(input, assetStagingDir = null)
+        return validateStreamedArchive(streamed, stagingDirectory = null).manifest
+    }
+
+    /**
+     * Streams and validates an archive into a private [stagingDirectory] so preview and restore
+     * never hold decoded asset byte arrays in heap memory. Cleans up [stagingDirectory] on failure.
+     */
+    fun decodeToStaging(input: InputStream, stagingDirectory: File): DecodedBackupArchive {
+        return try {
+            val streamed = BackupZip.readStreaming(input, assetStagingDir = stagingDirectory)
+            validateStreamedArchive(streamed, stagingDirectory = stagingDirectory)
+        } catch (error: Throwable) {
+            runCatching { if (stagingDirectory.exists()) stagingDirectory.deleteRecursively() }
+            throw error
+        }
+    }
 
     private fun prepare(archive: BackupArchive): List<Pair<String, ByteArray>> {
         validateMetadata(archive.metadata)
@@ -188,6 +190,100 @@ object BackupCodec {
             )
         }
         return DecodedBackupArchive(manifest, data, preferences, checksums, assets)
+    }
+
+    private fun validateStreamedArchive(
+        streamed: StreamedZipArchive,
+        stagingDirectory: File?
+    ): DecodedBackupArchive {
+        val entryNames = streamed.entrySizes.keys
+        BackupFormatV1.fixedEntries.forEach { required ->
+            if (required !in streamed.fixedEntries) invalidBackup("备份缺少必需 entry: $required")
+        }
+        entryNames.forEach { name ->
+            if (name !in BackupFormatV1.fixedEntries && !name.startsWith("assets/")) {
+                invalidBackup("未知备份 entry: $name")
+            }
+        }
+        val manifest = decodeJson<BackupManifest>(
+            BackupFormatV1.MANIFEST_ENTRY,
+            streamed.fixedEntries.getValue(BackupFormatV1.MANIFEST_ENTRY)
+        )
+        validateManifest(manifest, entryNames)
+        val dataBytes = streamed.fixedEntries.getValue(BackupFormatV1.DATA_ENTRY)
+        val preferencesBytes = streamed.fixedEntries.getValue(BackupFormatV1.PREFERENCES_ENTRY)
+        val checksums = decodeJson<BackupChecksums>(
+            BackupFormatV1.CHECKSUMS_ENTRY,
+            streamed.fixedEntries.getValue(BackupFormatV1.CHECKSUMS_ENTRY)
+        )
+        validateStreamedChecksums(manifest, checksums, streamed.entryDigests)
+        validateSecretFreePreferences(preferencesBytes)
+        val data = decodeJson<BackupData>(BackupFormatV1.DATA_ENTRY, dataBytes)
+        val preferences = decodeJson<BackupPreferences>(BackupFormatV1.PREFERENCES_ENTRY, preferencesBytes)
+        val assetsById = manifest.assets.associateBy { it.assetId }
+        BackupContentValidation.validate(
+            data, preferences, assetsById.keys,
+            manifest.assets.map { it.ownerId }
+        )
+        val assets = manifest.assets.map { descriptor ->
+            if (descriptor.present) {
+                val actualLength = streamed.entrySizes[descriptor.relativePath]
+                    ?: invalidBackup("manifest 声明的 asset 不在 ZIP 中: ${descriptor.assetId}")
+                if (actualLength != descriptor.byteLength) {
+                    invalidBackup("asset ${descriptor.assetId} 的实际大小与 manifest 不一致")
+                }
+                val actualDigest = streamed.entryDigests[descriptor.relativePath]
+                    ?: invalidBackup("asset ${descriptor.assetId} 缺少校验摘要")
+                if (actualDigest != descriptor.sha256) {
+                    invalidBackup("asset checksum mismatch: ${descriptor.assetId}")
+                }
+            }
+            val stagedFile = if (descriptor.present && stagingDirectory != null) {
+                streamed.stagedAssetFiles[descriptor.relativePath]
+                    ?: invalidBackup("asset ${descriptor.assetId} 未写入暂存文件")
+            } else null
+            BackupAsset(
+                assetId = descriptor.assetId,
+                category = descriptor.category,
+                purpose = descriptor.purpose,
+                mediaType = descriptor.mediaType,
+                bytes = null,
+                optional = descriptor.optional,
+                ownerId = descriptor.ownerId,
+                missingReason = descriptor.missingReason,
+                stagedFile = stagedFile
+            )
+        }
+        return DecodedBackupArchive(
+            manifest = manifest,
+            data = data,
+            preferences = preferences,
+            checksums = checksums,
+            assets = assets,
+            stagingDirectory = stagingDirectory
+        )
+    }
+
+    private fun validateStreamedChecksums(
+        manifest: BackupManifest,
+        checksums: BackupChecksums,
+        digests: Map<String, String>
+    ) {
+        if (checksums.checksumVersion != BackupFormatV1.CHECKSUM_VERSION) invalidBackup("未知 checksum 版本")
+        if (checksums.algorithm != BackupFormatV1.CHECKSUM_ALGORITHM) invalidBackup("不支持的 checksum 算法")
+        val expected = linkedSetOf(
+            BackupFormatV1.MANIFEST_ENTRY,
+            BackupFormatV1.DATA_ENTRY,
+            BackupFormatV1.PREFERENCES_ENTRY
+        ).apply {
+            manifest.assets.filter { it.present }.forEach { add(it.relativePath) }
+        }
+        if (checksums.entries.keys != expected) invalidBackup("checksums 覆盖范围不完整或包含未知 entry")
+        checksums.entries.forEach { (name, digest) ->
+            if (!digest.matches(sha256Pattern)) invalidBackup("checksum 格式非法: $name")
+            val actual = digests[name] ?: invalidBackup("checksum 对应的 entry 不存在: $name")
+            if (actual != digest) invalidBackup("checksum mismatch: $name")
+        }
     }
 
     private inline fun <reified T> encodeJson(name: String, value: T): ByteArray {

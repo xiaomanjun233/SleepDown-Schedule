@@ -33,6 +33,17 @@
     <string name="backup_restoring">正在恢复，请不要关闭应用…</string>
     <string name="backup_warning_suffix">，另有 %1$d 项内容需在恢复后核对</string>
     <string name="backup_restore_complete">恢复完成%1$s。</string>
+    <string name="backup_restore_pending_cleanup_title">数据已提交，部分收尾待重试</string>
+    <string name="backup_restore_pending_cleanup_summary">课表和设置已写入，以下收尾步骤尚未完成，可点击重试收尾（不会再次覆盖课表）：</string>
+    <string name="backup_restore_retry_cleanup">重试收尾</string>
+    <string name="backup_restore_retrying_cleanup">正在重试恢复收尾…</string>
+    <string name="backup_restore_cleanup_done">恢复收尾已完成。</string>
+    <string name="backup_pending_section">未完成的恢复</string>
+    <string name="backup_corrupt_journal_title">检测到损坏的历史恢复日志</string>
+    <string name="backup_corrupt_journal_receipt_present">日志无法解析，已保留现场。核对结果：数据库已有历史恢复回执，现有课表已生效；隔离日志后可继续正常备份或恢复。</string>
+    <string name="backup_corrupt_journal_receipt_absent">日志无法解析，已保留现场。核对结果：数据库未发现已提交的恢复回执，现有数据未被覆盖；隔离日志后可重新尝试恢复。</string>
+    <string name="backup_corrupt_journal_quarantine">保留日志并解除阻塞</string>
+    <string name="backup_corrupt_journal_quarantining">正在保留日志并解除阻塞…</string>
     <string name="backup_restore_failed">恢复没有完成</string>
     <string name="backup_restore_guidance">请重新打开 SleepDown 查看结果，未完成的恢复会自动继续处理。</string>
     <string name="backup_replace_message">确认后将替换当前课表、设置及相关图片，且无法撤销。API Key、登录状态与系统权限不受影响。</string>

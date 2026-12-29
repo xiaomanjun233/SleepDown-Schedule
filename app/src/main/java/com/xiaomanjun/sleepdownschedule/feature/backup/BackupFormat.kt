@@ -3,6 +3,7 @@ import com.xiaomanjun.sleepdownschedule.model.DefaultHomeChromeBlurScale
 import com.xiaomanjun.sleepdownschedule.model.DefaultHomeChromeSamplingScale
 
 import com.xiaomanjun.sleepdownschedule.model.AppIconPreferencesSnapshot
+import java.io.File
 import kotlinx.serialization.Serializable
 
 // Keep existing backup source imports while shared snapshot values live in model.
@@ -106,8 +107,12 @@ data class BackupAsset(
     val bytes: ByteArray?,
     val optional: Boolean = false,
     val ownerId: String? = null,
-    val missingReason: String? = null
-)
+    val missingReason: String? = null,
+    val stagedFile: File? = null
+) {
+    val isPresent: Boolean
+        get() = bytes != null || stagedFile != null
+}
 
 data class BackupArchive(
     val metadata: BackupSourceMetadata,
@@ -121,8 +126,15 @@ data class DecodedBackupArchive(
     val data: BackupData,
     val preferences: BackupPreferences,
     val checksums: BackupChecksums,
-    val assets: List<BackupAsset>
-)
+    val assets: List<BackupAsset>,
+    val stagingDirectory: File? = null
+) {
+    fun releaseStaging() {
+        stagingDirectory?.let { directory ->
+            runCatching { if (directory.exists()) directory.deleteRecursively() }
+        }
+    }
+}
 
 @Serializable
 data class BackupChecksums(
