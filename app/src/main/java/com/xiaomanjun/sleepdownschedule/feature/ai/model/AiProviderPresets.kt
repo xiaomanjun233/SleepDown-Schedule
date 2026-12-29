@@ -18,18 +18,7 @@ object AiProviderPresets {
         "gpt-4.1-nano"
     )
 
-    val none = AiProviderProfile(
-        id = "none",
-        displayName = "无",
-        providerType = AiProviderType.OpenAIChatCompatible,
-        baseUrl = "",
-        defaultModel = "",
-        capabilities = AiProviderCapabilities(
-            supportsTextInput = false
-        ),
-        endpointStyle = AiEndpointStyle.CHAT_COMPLETIONS,
-        structuredOutputMode = StructuredOutputMode.PROMPT_ONLY
-    )
+    val none = EmptyAiProviderProfile
 
     // Decode old preferences/backups only; new configurations use a custom provider.
     internal val openAI = AiProviderProfile(
@@ -525,3 +514,43 @@ internal data class AiCustomProviderEntry(
     val id: String,
     val displayName: String
 )
+
+fun normalizeAiBaseUrlForProvider(providerId: String, value: String): String {
+    if (AiProviderPresets.isChatGptId(providerId)) return AiProviderPresets.chatGpt.baseUrl
+    if (value.isBlank()) return ""
+    var url = value.trim().trimEnd('/')
+    listOf("/chat/completions", "/responses", "/files").forEach { suffix ->
+        if (url.endsWith(suffix, ignoreCase = true)) {
+            url = url.dropLast(suffix.length).trimEnd('/')
+        }
+    }
+    return when (providerId) {
+        AiProviderPresets.openAI.id ->
+            if (url.equals("https://api.openai.com", ignoreCase = true)) "$url/v1" else url
+        AiProviderPresets.deepSeek.id ->
+            if (url.equals("https://api.deepseek.com/v1", ignoreCase = true)) {
+                "https://api.deepseek.com"
+            } else {
+                url
+            }
+        AiProviderPresets.kimi.id ->
+            if (url.equals("https://api.moonshot.cn", ignoreCase = true)) "$url/v1" else url
+        AiProviderPresets.dashScope.id ->
+            if (url.equals("https://dashscope.aliyuncs.com", ignoreCase = true)) "$url/compatible-mode/v1" else url
+        AiProviderPresets.zhipu.id ->
+            if (url.equals("https://open.bigmodel.cn", ignoreCase = true)) "$url/api/paas/v4" else url
+        AiProviderPresets.qianfan.id ->
+            if (url.equals("https://qianfan.baidubce.com", ignoreCase = true)) "$url/v2" else url
+        AiProviderPresets.doubao.id ->
+            if (url.equals("https://ark.cn-beijing.volces.com", ignoreCase = true)) "$url/api/v3" else url
+        AiProviderPresets.siliconFlow.id ->
+            if (url.equals("https://api.siliconflow.cn", ignoreCase = true)) "$url/v1" else url
+        AiProviderPresets.miniMax.id ->
+            if (url.equals("https://api.minimax.chat", ignoreCase = true)) "$url/v1" else url
+        AiProviderPresets.mimo.id ->
+            if (url.equals("https://api.xiaomimimo.com", ignoreCase = true)) "$url/v1" else url
+        AiProviderPresets.mimoTokenPlan.id ->
+            if (url.equals("https://token-plan-cn.xiaomimimo.com", ignoreCase = true)) "$url/v1" else url
+        else -> url
+    }
+}

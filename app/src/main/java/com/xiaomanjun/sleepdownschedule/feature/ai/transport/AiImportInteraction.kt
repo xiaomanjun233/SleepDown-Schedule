@@ -162,32 +162,6 @@ class AiImportInteraction(val instruction: String) {
     }
 }
 
-internal enum class AiImportActivitySource { STATUS, PROVIDER_SUMMARY, MODEL_PROGRESS }
-
-internal data class AiImportActivity(val text: String, val source: AiImportActivitySource)
-
-internal const val AiImportActivityMaxChars = 180
-
-/** Completed public prose only. JSON, code and opaque protocol fields are never progress reports. */
-internal fun importPublicProgressText(text: CharSequence): String? {
-    val prose = text.toString().trim()
-    if (prose.isBlank() || prose.any { it in "{}<>" } || prose.startsWith('[') && !Regex("^\\[[^]]+](?:\\(|:|\\s)").containsMatchIn(prose) || prose.contains("```") ||
-        Regex("(?i)encrypted_content|chain_of_thought|DSML|tool_calls|function_call").containsMatchIn(prose) ||
-        Regex("[A-Za-z0-9+/_=-]{80,}").containsMatchIn(prose) ||
-        Regex("(?im)^\\s*(?:fun|val|var|class|def|import|package|function|const|let)\\s+").containsMatchIn(prose)) return null
-    return normalizeAiImportReport(AiImportReport(prose, AiImportReportKind.MODEL)).text
-}
-
-/** Bounded, single-line live text. It is deliberately separate from the complete result buffers. */
-internal fun importActivityText(text: CharSequence): String {
-    val window = text.takeLast(AiImportActivityMaxChars * 4).toString()
-        .replace(Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+"), " ").trim()
-    if (window.length <= AiImportActivityMaxChars) return window
-    var start = window.length - AiImportActivityMaxChars + 1
-    if (window[start].isLowSurrogate()) start++
-    return "…" + window.substring(start).trimStart()
-}
-
 /** No force bypass: even end-of-stream and rapid phase changes share the ten-Hz limit. */
 internal class AiImportActivityPublisher(
     private val nanoTime: () -> Long = System::nanoTime,
@@ -231,11 +205,6 @@ internal class AiImportActivityPublisher(
     }
 }
 
-internal const val AskImportDetailsToolName = "ASK_IMPORT_DETAILS"
-
-internal class AiImportClarificationRequired(val questions: List<String>) :
-    IllegalStateException("课表材料缺少关键信息，需要补充后继续。")
-
 internal fun askImportDetailsTool(responses: Boolean): JsonObject {
     val definition = buildJsonObject {
         put("name", JsonPrimitive(AskImportDetailsToolName))
@@ -261,20 +230,4 @@ internal fun askImportDetailsTool(responses: Boolean): JsonObject {
             put("function", definition)
         }
     }
-}
-
-internal fun importClarificationQuestions(response: String): List<String> {
-    val root = Json.parseToJsonElement(response).jsonObject
-    val chatCalls = root.optionalArray("choices").firstOrNull()?.jsonObject
-        ?.get("message")?.jsonObject?.optionalArray("tool_calls").orEmpty()
-        .mapNotNull { (it as? JsonObject)?.get("function") as? JsonObject }
-    val calls = chatCalls + root.optionalArray("output").mapNotNull { it as? JsonObject }
-    val call = calls.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == AskImportDetailsToolName }
-        ?: return emptyList()
-    val arguments = call["arguments"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-        ?: throw AiServiceResponseException("模型提问缺少问题内容。", response)
-    val questions = Json.parseToJsonElement(arguments).jsonObject.optionalArray("questions")
-        .map { it.jsonPrimitive.content.trim().take(300) }.filter(String::isNotBlank).distinct().take(3)
-    if (questions.isEmpty()) throw AiServiceResponseException("模型返回了空的问题列表。", response)
-    return questions
 }

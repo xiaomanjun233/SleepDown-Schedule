@@ -359,16 +359,6 @@ object AiImportHistoryStore {
 
 internal const val MaxAiImportContextBytes = 2 * 1024 * 1024
 
-internal fun sameCheckpointLineage(first: AiEduImportProgress, second: AiEduImportProgress): Boolean =
-    first.checkpointLineageId.ifBlank { first.taskId }.let { lineage ->
-        lineage.isNotBlank() && lineage == second.checkpointLineageId.ifBlank { second.taskId }
-    }
-
-internal fun newerCheckpointProgress(previous: AiEduImportProgress?, incoming: AiEduImportProgress): AiEduImportProgress =
-    if (previous != null && ((sameCheckpointLineage(previous, incoming) &&
-        previous.checkpointGeneration > incoming.checkpointGeneration) ||
-        (previous.taskId == incoming.taskId && previous.checkpointRevision > incoming.checkpointRevision))) previous else incoming
-
 private fun selectedHistoryDraft(fallback: ImportDraft, progress: AiEduImportProgress?): ImportDraft =
     progress?.checkpoints?.firstOrNull { it.id == progress.selectedCheckpointId && it.taskId == progress.taskId }
         ?.restore(fallback.config)?.getOrNull() ?: fallback
@@ -424,19 +414,7 @@ internal fun progressToJson(progress: AiEduImportProgress, maxBytes: Int = MaxAi
     return result
 }
 
-private fun historyText(value: String, limit: Int): String =
-    if (value.length <= limit) value else value.take(limit - 14) + "\n…（历史记录已截断）"
-
-internal fun boundedImportConversationTurns(turns: List<AiEduImportConversationTurn>): List<AiEduImportConversationTurn> =
-    turns.takeLast(8).map { it.copy(
-        userPrompt = historyText(it.userPrompt, 4_096), reasoningOutput = historyText(it.reasoningOutput, 8_192),
-        aiOutput = historyText(it.aiOutput, 16_384), assistantMessage = historyText(it.assistantMessage, 4_096),
-        artifactPayload = it.artifactPayload.takeIf { payload ->
-            payload.toByteArray(Charsets.UTF_8).size <= AiImportCheckpoint.MaxPayloadBytes
-        }.orEmpty(), status = historyText(it.status, 500),
-        activityReports = it.activityReports.takeLast(MaxAiImportReports).map { report ->
-            normalizeAiImportReport(report)
-        }) }
+private fun historyText(value: String, limit: Int): String = truncateImportHistoryText(value, limit)
 
 private fun importReportsJson(reports: List<AiImportReport>) = JSONArray().apply {
     reports.takeLast(MaxAiImportReports).forEach { report ->
@@ -603,40 +581,3 @@ internal fun progressFromJson(root: JSONObject): AiEduImportProgress {
         }
     ))
 }
-
-internal fun draftToPayload(draft: ImportDraft): JSONObject = JSONObject(CanonicalScheduleJson.encode(draft))
-
-/** Old patch paths remain an internal compatibility adapter, never the new public JSON. */
-internal fun draftToLegacyPayload(draft: ImportDraft): JSONObject = JSONObject()
-    .put("schemaVersion", 1)
-    .put(
-        "scheduleConfig",
-        JSONObject()
-            .put("totalWeeks", draft.config.totalWeeks)
-            .put("periodAlignmentMode", draft.config.periodAlignmentMode.name)
-            .put("periods", JSONArray().apply {
-                draft.periods.sortedBy { it.periodIndex }.forEach { period ->
-                    put(JSONObject().put("index", period.periodIndex).put("startTime", period.startTime).put("endTime", period.endTime))
-                }
-            })
-    )
-    .put("courses", JSONArray().apply {
-        draft.courses.forEach { course ->
-            put(
-                JSONObject()
-                    .put("name", course.name)
-                    .put("teacher", course.teacher ?: JSONObject.NULL)
-                    .put("location", course.location ?: JSONObject.NULL)
-                    .put("weekday", course.weekday)
-                    .put("periods", JSONArray(course.periods))
-                    .put("weeks", JSONArray(course.weeks))
-                    .put("weekParity", course.weekParity.name)
-                    .put("note", course.note ?: JSONObject.NULL)
-                    .put("customStartTime", course.customStartTime ?: JSONObject.NULL)
-                    .put("customEndTime", course.customEndTime ?: JSONObject.NULL)
-                    .put("customPeriodTimes", course.customPeriodTimes ?: JSONObject.NULL)
-                    .put("originalPeriodTimes", course.originalPeriodTimes ?: JSONObject.NULL)
-                    .put("customColorArgb", course.customColorArgb ?: JSONObject.NULL)
-            )
-        }
-    })
