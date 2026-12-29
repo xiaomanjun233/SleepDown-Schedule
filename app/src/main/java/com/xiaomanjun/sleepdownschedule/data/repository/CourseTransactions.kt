@@ -9,6 +9,7 @@ import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import androidx.room.withTransaction
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamKeys
 import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
 import com.xiaomanjun.sleepdownschedule.domain.schedule.arrangementForWrite
@@ -50,7 +51,10 @@ internal class CourseTransactions(
         val expectedScheduleId = courses.map { it.scheduleId }.distinct().single()
         database.withTransaction {
             require(activeScheduleId() == expectedScheduleId) { "课表已切换，请重新选择复制位置" }
-            val normalized = normalizeCoursesForSchedule(courses.map { it.copy(id = 0) }, expectedScheduleId)
+            val normalized = normalizeCoursesForSchedule(
+                courses.map { it.copy(id = 0, externalKey = null) },
+                expectedScheduleId,
+            )
             val config = configDao.getConfig(expectedScheduleId) ?: error("课表不存在")
             val periods = configDao.getPeriods(expectedScheduleId)
             val conflicts = com.xiaomanjun.sleepdownschedule.domain.course.conflictWeeksForAddedCourses(
@@ -248,16 +252,20 @@ internal class CourseTransactions(
     }
 
     /**
-     * Only a fresh snapshot can remove exams. Cached entries can be replayed without touching regular
-     * courses, user todos, or manually created entries.
+     * Only a fresh snapshot can remove exams owned by the same `(packId, bindingId)`.
+     * Previous accounts' synced exams, legacy unowned rows, regular courses, todos, and manual entries are preserved.
      */
     suspend fun syncCampusExams(
-        config: ScheduleConfigEntity, packId: String, exams: List<CourseEntity>,
-        replaceMissing: Boolean, stillCurrent: () -> Boolean,
+        config: ScheduleConfigEntity,
+        packId: String,
+        bindingId: String,
+        exams: List<CourseEntity>,
+        replaceMissing: Boolean,
+        stillCurrent: () -> Boolean,
     ): Int = database.withTransaction {
         val targetId = config.id
-        val prefix = "campus_exam:$packId:"
-        require(packId.isNotBlank() && exams.all { it.externalKey?.startsWith(prefix) == true })
+        val prefix = CampusExamKeys.bindingPrefix(packId, bindingId)
+        require(exams.all { it.externalKey?.startsWith(prefix) == true })
         val current = configDao.getConfig(targetId)
         require(activeScheduleId() == targetId && current != null && current.totalWeeks == config.totalWeeks &&
             scheduleWeekStartDate(current, 1) == scheduleWeekStartDate(config, 1)) { "课表已变更，请重新刷新" }
@@ -266,11 +274,22 @@ internal class CourseTransactions(
         val existingSynced = existing.filter {
             it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith(prefix) == true
         }
-        val existingByKey = existingSynced.associateBy { it.externalKey }
+        val existingByKey = existingSynced.groupBy { it.externalKey }
+            .mapValues { (_, rows) -> rows.minBy { it.id } }
+        val packLegacyPrefix = "campus_exam:$packId:"
+        val legacyByKey = existing.filter {
+            it.itemType == CourseItemType.EXAM &&
+                it.externalKey?.startsWith(packLegacyPrefix) == true &&
+                !it.externalKey.startsWith(prefix)
+        }.groupBy { it.externalKey }
         val normalized = if (exams.isEmpty()) emptyList() else {
             normalizeCoursesForSchedule(
                 exams.map { exam ->
+                    val examId = CampusExamKeys.examIdFromScopedKey(packId, bindingId, exam.externalKey)
                     val preserved = exam.externalKey?.let(existingByKey::get)
+                        ?: examId?.let { id ->
+                            legacyByKey[CampusExamKeys.legacyKey(packId, id)]?.singleOrNull()
+                        }
                     exam.copy(
                         id = preserved?.id ?: 0L,
                         scheduleId = targetId,

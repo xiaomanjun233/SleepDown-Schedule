@@ -52,7 +52,7 @@ internal fun courseCopyAtSlot(
         if (seconds <= 0 || start.toSecondOfDay() + seconds > lastEnd.toSecondOfDay()) return null
         val end = start.plusSeconds(seconds)
         return draft.copy(
-            id = 0, weekday = weekday,
+            id = 0, externalKey = null, weekday = weekday,
             periods = courseAnchorPeriodsForTimeRange(start, end, periods),
             customStartTime = start.toString(),
             customEndTime = end.toString(),
@@ -66,7 +66,7 @@ internal fun courseCopyAtSlot(
     val shifted = indexes.map { index ->
         periods.getOrNull(destination + index - first)?.periodIndex ?: return null
     }
-    return draft.copy(id = 0, weekday = weekday, periods = shifted)
+    return draft.copy(id = 0, externalKey = null, weekday = weekday, periods = shifted)
 }
 
 internal fun courseCopyBounds(

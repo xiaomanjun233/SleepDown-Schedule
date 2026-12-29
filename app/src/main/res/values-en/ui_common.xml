@@ -164,6 +164,7 @@ Classes on days off remain as grey cards. Make-up days use the corresponding ori
     <string name="auto_refresh_change_summary">%1$d changes · %2$d selected</string>
     <string name="auto_refresh_term_info">Term information</string>
     <string name="auto_refresh_shorten_warning">Shortening to %1$d weeks will hide %3$d class arrangement(s) in %2$s (kept locally and restored if weeks increase). Uncheck Term information to apply course changes only.</string>
+    <string name="auto_refresh_partial_parse_warning">%1$d timetable row(s) could not be parsed. Deletions and week shortening are disabled for this review.</string>
     <string name="auto_refresh_select_none">Select none</string>
     <string name="auto_refresh_original_info">Original information</string>
     <string name="auto_refresh_updated_info">Updated information</string>

@@ -224,9 +224,16 @@ internal object AutoRefreshScheduleCoordinator {
             val changing = useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged)
             val applied = try {
                 if (changing) {
-                    app.scheduleData.repository.applyReviewedRefresh(pending.scheduleId, pending.before, pending.timingKey,
-                        mergeReviewedRefresh(pending.before, pending.differences, useIncoming),
-                        pending.afterTerm.takeIf { useIncomingTerm && pending.termChanged }, pending.id)
+                    val allowRemovals = !pending.isPartialParse
+                    app.scheduleData.repository.applyReviewedRefresh(
+                        scheduleId = pending.scheduleId,
+                        before = pending.before,
+                        timingKey = pending.timingKey,
+                        selected = mergeReviewedRefresh(pending.before, pending.differences, useIncoming, allowRemovals),
+                        term = pending.effectiveAfterTerm.takeIf { useIncomingTerm && pending.termChanged },
+                        reviewId = pending.id,
+                        allowRemovals = allowRemovals,
+                    )
                 } else false
             } catch (stale: ScheduleRefreshStaleException) {
                 AutoRefreshReviewStore.save(context, pending.rebase(snapshot(app, pending.scheduleId)))
@@ -296,6 +303,7 @@ internal object AutoRefreshScheduleCoordinator {
         scheduleId: Int,
         draft: com.xiaomanjun.sleepdownschedule.model.ImportDraft,
         manuallyOpened: Boolean = true,
+        skippedCourseCount: Int = 0,
     ): Pair<Boolean, String> = refreshMutex.withLock {
         require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
         val app = context.applicationContext
@@ -309,6 +317,7 @@ internal object AutoRefreshScheduleCoordinator {
             courses = prepared.courses,
             config = prepared.config,
             manuallyOpened = manuallyOpened,
+            skippedCourseCount = skippedCourseCount,
         )
         require(pending.hasCurrentBinding(app)) { app.getString(R.string.auto_refresh_review_binding_changed) }
         val old = AutoRefreshReviewStore.load(app)?.takeIf { it.isCampusPackReview && it.adapterId == packId && it.scheduleId == scheduleId }

@@ -204,6 +204,7 @@ internal fun courseShortcutPlacement(anchor: Rect, available: Rect, width: Float
 
 internal fun copiedShortcutCourse(course: CourseEntity, singleWeek: Int?): CourseEntity = course.copy(
     id = 0,
+    externalKey = null,
     weeks = singleWeek?.let(::listOf) ?: course.weeks,
     weekParity = if (singleWeek != null) WeekParity.ALL else course.weekParity
 )

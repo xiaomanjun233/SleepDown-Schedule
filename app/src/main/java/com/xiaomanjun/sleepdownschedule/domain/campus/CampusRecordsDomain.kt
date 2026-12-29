@@ -312,6 +312,32 @@ internal class CampusExamAgenda(exams: List<CampusExamEntry>, now: LocalDateTime
 
 data class CampusExamTime(val date: String, val start: String, val end: String)
 
+object CampusExamKeys {
+    private const val Prefix = "campus_exam:"
+
+    fun bindingPrefix(packId: String, bindingId: String): String {
+        require(packId.isNotBlank() && ':' !in packId) { "校园包标识无效" }
+        require(bindingId.isNotBlank() && ':' !in bindingId) { "账号绑定标识无效" }
+        return "$Prefix$packId:$bindingId:"
+    }
+
+    fun scopedKey(packId: String, bindingId: String, examId: String): String {
+        require(examId.isNotBlank()) { "考试标识无效" }
+        return "${bindingPrefix(packId, bindingId)}$examId"
+    }
+
+    fun legacyKey(packId: String, examId: String): String {
+        require(packId.isNotBlank() && ':' !in packId) { "校园包标识无效" }
+        require(examId.isNotBlank()) { "考试标识无效" }
+        return "$Prefix$packId:$examId"
+    }
+
+    fun examIdFromScopedKey(packId: String, bindingId: String, externalKey: String?): String? {
+        val prefix = bindingPrefix(packId, bindingId)
+        return externalKey?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.takeIf { it.isNotBlank() }
+    }
+}
+
 object CampusExamParser {
     private val dateRegex = Regex("""(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})""")
     private val rangeRegex = Regex("""(\d{1,2}):(\d{2})\s*[-~—–至到]\s*(\d{1,2}):(\d{2})""")

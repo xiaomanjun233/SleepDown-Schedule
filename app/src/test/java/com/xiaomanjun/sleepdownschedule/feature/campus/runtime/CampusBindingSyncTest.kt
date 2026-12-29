@@ -204,4 +204,144 @@ class CampusBindingSyncTest {
         assertEquals("新名称", after.schedules.single().name)
         assertEquals(before.courses, after.courses)
     }
+
+    @Test fun switchingAccountInSamePackWithEmptyExamsPreservesPreviousAccountLegacyAndManualExams() = runBlocking {
+        val repo = app.repository
+        repo.ensureDefaults()
+        val config = repo.activeSnapshot().config.copy(autoCurrentWeek = true, termStartDate = "2026-03-02")
+        app.database.configDao().upsertConfig(config)
+        val manual = CourseEntity(
+            0L, "手工考试", null, null, 1, listOf(1), listOf(1),
+            WeekParity.ALL, null, itemType = CourseItemType.EXAM,
+        )
+        val legacy = manual.copy(name = "历史同步考试", externalKey = "campus_exam:$pack:legacy_exam_1")
+        app.database.courseDao().insertCourses(listOf(manual, legacy))
+
+        val bindingA = store.bindingId(app, pack)
+        assertEquals(2 to 2, saveFetchedCampusExams(app, pack, bindingA, rows, 10L))
+
+        // Switch to account B under the same campus pack and same active schedule.
+        store.save(app, pack, mapOf("user" to "second"))
+        packs.selectPack(app, pack)
+        val bindingB = store.bindingId(app, pack)
+        assertNotEquals(bindingA, bindingB)
+
+        // Account B has no exams: A's synced exams, legacy exams, and manual exams must all remain.
+        assertEquals(0 to 0, saveFetchedCampusExams(app, pack, bindingB, emptyList(), 20L))
+        assertEquals(
+            setOf("手工考试", "历史同步考试", "早场", "跨节"),
+            repo.activeSnapshot().courses.map { it.name }.toSet(),
+        )
+
+        // Account B later syncs its own exam and then clears it: only B's exam is removed.
+        val examB = CampusRecord("B的考试", fields = mapOf("time" to "2026-03-13 14:00-16:00"))
+        assertEquals(1 to 1, saveFetchedCampusExams(app, pack, bindingB, listOf(examB), 30L))
+        assertEquals(
+            setOf("手工考试", "历史同步考试", "早场", "跨节", "B的考试"),
+            repo.activeSnapshot().courses.map { it.name }.toSet(),
+        )
+        assertEquals(0 to 0, saveFetchedCampusExams(app, pack, bindingB, emptyList(), 40L))
+        assertEquals(
+            setOf("手工考试", "历史同步考试", "早场", "跨节"),
+            repo.activeSnapshot().courses.map { it.name }.toSet(),
+        )
+    }
+
+    @Test fun copyingSyncedExamClearsExternalKeySoSubsequentExamSyncKeepsManualCopyIndependent() = runBlocking {
+        val repo = app.repository
+        repo.ensureDefaults()
+        val config = repo.activeSnapshot().config.copy(autoCurrentWeek = true, termStartDate = "2026-03-02")
+        app.database.configDao().upsertConfig(config)
+        val binding = store.bindingId(app, pack)
+        assertEquals(2 to 2, saveFetchedCampusExams(app, pack, binding, rows, 10L))
+
+        val syncedExam = repo.activeSnapshot().courses.first { it.name == "早场" }
+        assertNotNull(syncedExam.externalKey)
+
+        // Copy the synced exam to another slot through copyCourses.
+        repo.copyCourses(listOf(syncedExam.copy(weekday = 5, customStartTime = "14:00", customEndTime = "15:00", periods = listOf(5))))
+        val afterCopy = repo.activeSnapshot().courses.filter { it.name == "早场" }
+        assertEquals(2, afterCopy.size)
+        val manualCopy = afterCopy.single { it.weekday == 5 }
+        assertNull(manualCopy.externalKey)
+
+        // Updating and then cancelling the original synced exam must not touch the manual copy.
+        val updatedRow = CampusRecord("早场", fields = mapOf("time" to "2026-03-11 08:00-09:00", "location" to "新教室"))
+        assertEquals(1 to 1, saveFetchedCampusExams(app, pack, binding, listOf(updatedRow), 20L))
+        assertTrue(repo.activeSnapshot().courses.any { it.id == manualCopy.id && it.weekday == 5 && it.externalKey == null })
+
+        assertEquals(0 to 0, saveFetchedCampusExams(app, pack, binding, emptyList(), 30L))
+        val remaining = repo.activeSnapshot().courses
+        assertEquals(1, remaining.size)
+        assertEquals(manualCopy.id, remaining.single().id)
+        assertNull(remaining.single().externalKey)
+    }
+
+    @Test fun partialCampusTimetableReviewBlocksDeletionAndWeekShorteningAtPreviewAndCommit(): Unit = runBlocking {
+        val repo = app.repository
+        repo.ensureDefaults()
+        val config = repo.activeSnapshot().config.copy(totalWeeks = 18)
+        app.database.configDao().upsertConfig(config)
+        val courseA = CourseEntity(0L, "高数", "王老师", "101", 1, listOf(1, 2), listOf(1, 2, 3, 4), WeekParity.ALL, null)
+        val courseB = CourseEntity(0L, "英语", "李老师", "202", 2, listOf(3, 4), listOf(1, 2, 3), WeekParity.ALL, null)
+        app.database.courseDao().insertCourses(listOf(courseA, courseB))
+
+        val before = repo.activeSnapshot()
+        val partialIncoming = listOf(courseA.copy(id = 0L, location = "303", weeks = listOf(1, 2)))
+        val review = PendingScheduleRefresh.createForCampusPack(
+            packId = pack,
+            bindingId = store.bindingId(app, pack),
+            schoolName = "Test",
+            state = before,
+            courses = partialIncoming,
+            config = before.config.copy(totalWeeks = 16),
+            skippedCourseCount = 1,
+        )
+        assertTrue(review.isPartialParse)
+        assertEquals(18, review.effectiveAfterTerm.totalWeeks)
+        assertFalse(review.termChanged)
+        assertEquals(1, review.differences.size)
+        assertEquals("高数", review.differences.single().after?.name)
+        assertEquals(listOf(1, 2, 3, 4), review.differences.single().after?.weeks)
+
+        val merged = com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh(
+            review.before, review.differences, review.differences.indices.toSet(), allowRemovals = false,
+        )
+        assertTrue(
+            repo.applyReviewedRefresh(
+                scheduleId = review.scheduleId,
+                before = review.before,
+                timingKey = review.timingKey,
+                selected = merged,
+                term = null,
+                reviewId = review.id,
+                allowRemovals = false,
+            )
+        )
+        val after = repo.activeSnapshot()
+        assertEquals(2, after.courses.size)
+        assertEquals("303", after.courses.single { it.name == "高数" }.location)
+        assertEquals(listOf(1, 2, 3, 4), after.courses.single { it.name == "高数" }.weeks)
+        assertEquals("202", after.courses.single { it.name == "英语" }.location)
+
+        // Repository also rejects direct commit attempting deletion when allowRemovals = false.
+        val afterRefresh = after.courses.map(com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse::from)
+        val timingKey = com.xiaomanjun.sleepdownschedule.domain.schedule.refreshTimingKey(
+            after.config, after.periods, after.timetableCatalog,
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                repo.applyReviewedRefresh(
+                    scheduleId = after.config.id,
+                    before = afterRefresh,
+                    timingKey = timingKey,
+                    selected = afterRefresh.filter { it.name == "高数" },
+                    term = null,
+                    reviewId = "reject-delete",
+                    allowRemovals = false,
+                )
+            }
+        }
+        Unit
+    }
 }

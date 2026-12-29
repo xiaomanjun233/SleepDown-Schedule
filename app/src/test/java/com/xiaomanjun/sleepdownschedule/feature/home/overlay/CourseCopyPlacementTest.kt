@@ -31,6 +31,21 @@ class CourseCopyPlacementTest {
         assertEquals(0L, placed.id)
     }
 
+    @Test fun copyingSyncedExamClearsExternalKeyInBothShortcutDraftAndSlotPlacement() {
+        val syncedExam = source.copy(
+            itemType = com.xiaomanjun.sleepdownschedule.model.CourseItemType.EXAM,
+            externalKey = "campus_exam:demo:binding:ex1",
+            customStartTime = "08:00",
+            customEndTime = "09:30",
+        )
+        val draft = copiedShortcutCourse(syncedExam, 3)
+        assertNull(draft.externalKey)
+        assertEquals(0L, draft.id)
+        val placedDirect = requireNotNull(courseCopyAtSlot(syncedExam, 4, 5, periods))
+        assertNull(placedDirect.externalKey)
+        assertEquals(0L, placedDirect.id)
+    }
+
     @Test fun endOfGridAndMissingDefinitionsNeverTruncateTheCourse() {
         assertNull(courseCopyAtSlot(source, 5, 12, periods))
         assertNull(courseCopyAtSlot(source, 8, 3, periods))

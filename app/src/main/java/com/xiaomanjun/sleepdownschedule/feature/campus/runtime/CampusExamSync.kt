@@ -10,6 +10,7 @@ import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamKeys
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamParser
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseAnchorPeriodsForTimeRange
@@ -24,10 +25,11 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Pure mapper converting Campus Life exams into Home schedule [CourseEntity] items with
- * [CourseItemType.EXAM] and stable `campus_exam:<packId>:<examId>` keys for idempotent sync.
+ * [CourseItemType.EXAM] and account-scoped `campus_exam:<packId>:<bindingId>:<examId>` keys for idempotent sync.
  */
 internal fun mapCampusExamsToCourses(
     packId: String,
+    bindingId: String,
     entries: List<CampusExamEntry>,
     config: ScheduleConfigEntity,
     periods: List<PeriodEntity>,
@@ -66,7 +68,7 @@ internal fun mapCampusExamsToCourses(
             customEndTime = end.toString(),
             scheduleId = config.id,
             itemType = CourseItemType.EXAM,
-            externalKey = "campus_exam:$packId:${entry.id}",
+            externalKey = CampusExamKeys.scopedKey(packId, bindingId, entry.id),
         )
     }
 }
@@ -110,13 +112,13 @@ private suspend fun syncCampusExamsToSchedule(
     val snapshot = repository.activeSnapshot()
     val config = snapshot.config
     require(expectedScheduleId == null || expectedScheduleId == config.id) { "课表已切换，请重新刷新" }
-    val mapped = mapCampusExamsToCourses(packId, entries, config, snapshot.periods)
+    val mapped = mapCampusExamsToCourses(packId, bindingId, entries, config, snapshot.periods)
     // A history-only response has no authority to clear the selected semester.
     if (entries.isNotEmpty() && mapped.isEmpty()) return 0
     val signature = SyncedExams(config.id, bindingId, packId, scheduleWeekStartDate(config, 1),
         config.totalWeeks, updatedAt, snapshot.periods)
     if (!fresh && lastSync == signature) return 0
-    val count = repository.syncCampusExams(config, packId, mapped, replaceMissing = fresh) {
+    val count = repository.syncCampusExams(config, packId, bindingId, mapped, replaceMissing = fresh) {
         CampusCredentialStore.bindingId(app, packId) == bindingId &&
             CampusCacheStore.loadMeta(app).selectedPackId == packId
     }

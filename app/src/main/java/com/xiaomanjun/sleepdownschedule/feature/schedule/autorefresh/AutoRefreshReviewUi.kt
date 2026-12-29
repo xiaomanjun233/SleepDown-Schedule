@@ -124,21 +124,22 @@ internal fun AutoRefreshReviewHost(
         val selectedCount = selected.size + if (useTerm) 1 else 0
         val allSelected = totalCount > 0 && selectedCount == totalCount
         val hiddenTermSummary = remember(review, differences, selected, useTerm) {
-            if (!review.termChanged || !useTerm || review.afterTerm.totalWeeks >= review.beforeTerm.totalWeeks) {
+            val targetTerm = review.effectiveAfterTerm
+            if (!review.termChanged || !useTerm || targetTerm.totalWeeks >= review.beforeTerm.totalWeeks) {
                 null
             } else {
-                val projected = mergeReviewedRefresh(review.before, differences, selected)
+                val projected = mergeReviewedRefresh(review.before, differences, selected, !review.isPartialParse)
                     .map { it.entity(review.scheduleId) }
                 val hidden = coursesOutsideShortenedTerm(
                     projected,
                     review.scheduleId,
                     review.beforeTerm.totalWeeks,
-                    review.afterTerm.totalWeeks,
+                    targetTerm.totalWeeks,
                 )
                 if (hidden.isEmpty()) null else {
                     val weeks = hidden.flatMap { course ->
                         course.weeks.filter {
-                            it > review.afterTerm.totalWeeks && parityMatches(course.weekParity, it)
+                            it > targetTerm.totalWeeks && parityMatches(course.weekParity, it)
                         }
                     }.distinct().sorted()
                     weeks to hidden.size
@@ -199,13 +200,32 @@ internal fun AutoRefreshReviewHost(
                                 stringResource(R.string.auto_refresh_change_summary, totalCount, selectedCount))
                         }
                     }
+                    if (review.isPartialParse) {
+                        item("partial_parse_warning") {
+                            ChangePreviewSurface(
+                                foreground = MaterialTheme.colorScheme.error,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                spacing = 4.dp,
+                                cornerRadius = 16.dp,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.auto_refresh_partial_parse_warning,
+                                        review.skippedCourseCount,
+                                    ),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
                     error?.let { message -> item("error") {
                         Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     } }
                     if (review.termChanged) {
                         item("term") {
                             ReviewCard(stringResource(R.string.auto_refresh_term_info), ReviewChange.Updated, foreground,
-                                termFields(review.beforeTerm, review.afterTerm, context.resources), useTerm, interactive) { useTerm = it }
+                                termFields(review.beforeTerm, review.effectiveAfterTerm, context.resources), useTerm, interactive) { useTerm = it }
                         }
                         if (hiddenTermSummary != null) {
                             val (weeks, count) = hiddenTermSummary
@@ -219,7 +239,7 @@ internal fun AutoRefreshReviewHost(
                                     Text(
                                         text = stringResource(
                                             R.string.auto_refresh_shorten_warning,
-                                            review.afterTerm.totalWeeks,
+                                            review.effectiveAfterTerm.totalWeeks,
                                             context.resources.weeksLabel(weeks),
                                             count,
                                         ),

@@ -105,7 +105,8 @@ internal class ScheduleImportTransactions(
         timingKey: String,
         selected: List<RefreshCourse>,
         term: RefreshTerm?,
-        reviewId: String
+        reviewId: String,
+        allowRemovals: Boolean = true,
     ): Boolean = database.withTransaction {
         val receipts = database.commitReceiptDao()
         if (receipts.lastCommit(LocalCommitReceipt.REFRESH_REVIEW) == reviewId) return@withTransaction false
@@ -127,6 +128,23 @@ internal class ScheduleImportTransactions(
         }
         val updatedConfig = if (term == null) config else config.copy(totalWeeks = term.totalWeeks,
             currentWeek = config.currentWeek.coerceIn(1, term.totalWeeks), termStartDate = term.startDate)
+        if (!allowRemovals) {
+            require(retainedIds.containsAll(previous.keys)) { "课表解析不完整，已禁止据此删除课程" }
+            require(updatedConfig.totalWeeks >= config.totalWeeks) { "课表解析不完整，已禁止据此缩短学期周数" }
+            val selectedById = selected.filter { it.id != 0L }.associateBy { it.id }
+            val newSplits = selected.filter { it.id == 0L }
+            for (prev in before) {
+                val kept = selectedById[prev.id] ?: continue
+                val beforeWeeks = prev.effectiveWeeks().toSet()
+                val coveredWeeks = buildSet {
+                    addAll(kept.effectiveWeeks())
+                    newSplits.filter {
+                        it.name.trim() == prev.name.trim() && it.weekday == prev.weekday
+                    }.forEach { addAll(it.effectiveWeeks()) }
+                }
+                require(coveredWeeks.containsAll(beforeWeeks)) { "课表解析不完整，已禁止据此缩短课程周次" }
+            }
+        }
         val changed = selected.map { it.entity(scheduleId) }.filter { it.id == 0L || it != previous[it.id] }
         if (changed.isNotEmpty()) {
             changed.forEach { validateRefreshedCourse(it, updatedConfig, periods, catalog) }

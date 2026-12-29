@@ -125,9 +125,13 @@ class ScheduleRepository(database: AppDatabase) {
         courseEdits.addCourses(courses, expectedScheduleId)
 
     internal suspend fun syncCampusExams(
-        config: ScheduleConfigEntity, packId: String, exams: List<CourseEntity>,
-        replaceMissing: Boolean, stillCurrent: () -> Boolean,
-    ): Int = courseEdits.syncCampusExams(config, packId, exams, replaceMissing, stillCurrent)
+        config: ScheduleConfigEntity,
+        packId: String,
+        bindingId: String,
+        exams: List<CourseEntity>,
+        replaceMissing: Boolean,
+        stillCurrent: () -> Boolean,
+    ): Int = courseEdits.syncCampusExams(config, packId, bindingId, exams, replaceMissing, stillCurrent)
 
     suspend fun copyCourses(courses: List<CourseEntity>) =
         courseEdits.copyCourses(courses)
@@ -199,7 +203,8 @@ class ScheduleRepository(database: AppDatabase) {
         selected: List<RefreshCourse>,
         term: RefreshTerm?,
         reviewId: String,
-    ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId)
+        allowRemovals: Boolean = true,
+    ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId, allowRemovals)
 
     suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) =
         settings.saveConfig(config, periods)

@@ -47,7 +47,7 @@ class CampusExamSyncTest {
             ),
         )
 
-        val mapped = mapCampusExamsToCourses("demo_pack", entries, config, periods)
+        val mapped = mapCampusExamsToCourses("demo_pack", "binding_a", entries, config, periods)
         assertEquals(1, mapped.size)
         val exam = mapped.single()
         assertEquals("高等数学", exam.name)
@@ -59,7 +59,7 @@ class CampusExamSyncTest {
         assertEquals(listOf(2, 3, 4), exam.periods)
         assertEquals("09:00", exam.customStartTime)
         assertEquals("11:00", exam.customEndTime)
-        assertEquals("campus_exam:demo_pack:ex_math", exam.externalKey)
+        assertEquals("campus_exam:demo_pack:binding_a:ex_math", exam.externalKey)
         assertEquals(3, exam.scheduleId)
     }
 

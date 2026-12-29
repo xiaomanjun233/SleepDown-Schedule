@@ -31,19 +31,37 @@ internal data class PendingScheduleRefresh(
     val beforeTerm: RefreshTerm,
     val afterTerm: RefreshTerm,
     val timingKey: String,
-    val manuallyOpened: Boolean = false
+    val manuallyOpened: Boolean = false,
+    val skippedCourseCount: Int = 0,
 ) {
+    val isPartialParse get() = skippedCourseCount > 0
+    val effectiveAfterTerm: RefreshTerm
+        get() = if (isPartialParse && afterTerm.totalWeeks < beforeTerm.totalWeeks) {
+            afterTerm.copy(totalWeeks = beforeTerm.totalWeeks)
+        } else {
+            afterTerm
+        }
+
     val differences get(): List<RefreshDifference> {
         // Legacy rows may not yet carry a clock snapshot. Compare their actual current clock,
         // while retaining the untouched stored row for both the guard and "keep original".
         val raw = before.associateBy { it.id }
-        return refreshDifferences(before.map { it.copy(originalTimes = beforeOriginalTimes[it.id] ?: it.originalTimes) }, after)
-            .map { it.copy(before = it.before?.let { row -> raw.getValue(row.id) }) }
+        return refreshDifferences(
+            before = before.map { it.copy(originalTimes = beforeOriginalTimes[it.id] ?: it.originalTimes) },
+            after = after,
+            allowRemovals = !isPartialParse,
+        ).map { it.copy(before = it.before?.let { row -> raw.getValue(row.id) }) }
     }
-    val termChanged get() = beforeTerm != afterTerm
+    val termChanged get() = beforeTerm != effectiveAfterTerm
     val count get() = differences.size + if (termChanged) 1 else 0
-    val remoteKey get() = refreshDigest(listOf(scheduleId, schoolId, adapterId,
-        after.map { it.contentKey().toString() }.sorted(), afterTerm).toString())
+    val remoteKey get(): String {
+        val parts = mutableListOf<Any>(
+            scheduleId, schoolId, adapterId,
+            after.map { it.contentKey().toString() }.sorted(), afterTerm,
+        )
+        if (skippedCourseCount > 0) parts += skippedCourseCount
+        return refreshDigest(parts.toString())
+    }
 
     val isCampusPackReview get() = bindingId?.startsWith(CampusBindingPrefix) == true
 
@@ -90,6 +108,7 @@ internal data class PendingScheduleRefresh(
             courses: List<CourseEntity>,
             config: ScheduleConfigEntity,
             manuallyOpened: Boolean = true,
+            skippedCourseCount: Int = 0,
         ): PendingScheduleRefresh {
             val classCourses = state.courses.filter { it.itemType == CourseItemType.COURSE }
             return PendingScheduleRefresh(
@@ -105,6 +124,7 @@ internal data class PendingScheduleRefresh(
                 afterTerm = RefreshTerm.from(config),
                 timingKey = refreshTimingKey(state.config, state.periods, state.timetableCatalog),
                 manuallyOpened = manuallyOpened,
+                skippedCourseCount = skippedCourseCount.coerceAtLeast(0),
             )
         }
 

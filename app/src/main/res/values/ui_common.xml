@@ -164,6 +164,7 @@
     <string name="auto_refresh_change_summary">%1$d 项变更 · 已选 %2$d 项</string>
     <string name="auto_refresh_term_info">学期信息</string>
     <string name="auto_refresh_shorten_warning">缩短至 %1$d 周后，%2$s共 %3$d 条课程安排将被隐藏（数据仍保留在本机，恢复周数后可再次显示）。如需保留当前学期范围，可取消勾选「学期信息」。</string>
+    <string name="auto_refresh_partial_parse_warning">有 %1$d 条课表记录未能解析，本次核对已禁止据此删除课程或缩短周次。</string>
     <string name="auto_refresh_select_none">全不选</string>
     <string name="auto_refresh_original_info">原有信息</string>
     <string name="auto_refresh_updated_info">更新后的信息</string>
