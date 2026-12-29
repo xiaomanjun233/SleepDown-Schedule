@@ -213,13 +213,7 @@ internal fun CampusExamAutoSyncEffect(
     exams: List<CampusExamEntry>?,
     appState: AppState?,
 ) {
-    val context = LocalContext.current
-    LaunchedEffect(packId, exams, appState?.config?.id) {
-        if (packId == null || exams.isNullOrEmpty()) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            runCatching { autoSyncCampusExamsToSchedule(context, packId, exams, appState) }
-        }
-    }
+    // Cached exams are display-only; never replay stale disk cache back into Room on screen open.
 }
 
 private fun loadCampusPreview(context: Context, includeRecords: Boolean): CampusControlPreview {

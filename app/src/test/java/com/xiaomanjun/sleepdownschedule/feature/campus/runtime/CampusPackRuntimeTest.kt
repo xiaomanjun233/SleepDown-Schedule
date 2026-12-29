@@ -715,7 +715,7 @@ class CampusPackRuntimeTest {
         assertEquals("2025-1", grades[0].fields["term"])
         assertEquals("2025-2", grades[1].fields["term"])
 
-        // Diff must keep lunch extra 12:10-12:55 distinct from 11:15-12:00 on section 4
+        // D07: Unified diff pairs a unique lesson across time/weekday changes instead of reporting add + remove.
         val existing = listOf(
             com.xiaomanjun.sleepdownschedule.model.CourseEntity(
                 id = 1L, name = "实验", teacher = null, location = null, weekday = 5,
@@ -733,9 +733,29 @@ class CampusPackRuntimeTest {
             )
         )
         val diff = computeCampusTimetableDiff(existing, remote)
-        assertEquals(1, diff.added.size)
-        assertEquals(1, diff.removed.size)
-        assertEquals(0, diff.changed.size)
+        assertEquals(0, diff.added.size)
+        assertEquals(0, diff.removed.size)
+        assertEquals(1, diff.changed.size)
+
+        // Unique course moved from Monday to Tuesday must report 1 change (matching review UI), not 1 add + 1 remove.
+        val monExisting = listOf(
+            com.xiaomanjun.sleepdownschedule.model.CourseEntity(
+                id = 10L, name = "计算机网络", teacher = "陈老师", location = "A201", weekday = 1,
+                periods = listOf(1, 2), weeks = listOf(1, 2, 3),
+                weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null,
+                scheduleId = 1,
+            )
+        )
+        val tueRemote = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableCourse(
+                name = "计算机网络", code = "", group = "", teacher = "陈老师", room = "A201",
+                weekday = 2, startSection = 1, endSection = 2, weeks = listOf(1, 2, 3), note = "",
+            )
+        )
+        val movedDiff = computeCampusTimetableDiff(monExisting, tueRemote)
+        assertEquals(0, movedDiff.added.size)
+        assertEquals(0, movedDiff.removed.size)
+        assertEquals(1, movedDiff.changed.size)
 
         // Multi-segment diff in the same slot must distinguish added, removed, and changed segments.
         fun seg(id: Long, weeks: List<Int>, room: String, parity: com.xiaomanjun.sleepdownschedule.model.WeekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL) =

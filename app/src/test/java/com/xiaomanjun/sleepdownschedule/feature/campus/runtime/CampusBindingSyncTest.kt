@@ -52,6 +52,8 @@ class CampusBindingSyncTest {
     )
 
     @Before fun bind() {
+        resetCampusExamSyncStateForTest()
+        AutoRefreshReviewStore.clear(app)
         store.encryptor = { it }
         store.decryptor = { it }
         packs.loadDebugPack("""
@@ -64,6 +66,8 @@ class CampusBindingSyncTest {
     }
 
     @After fun close() {
+        resetCampusExamSyncStateForTest()
+        AutoRefreshReviewStore.clear(app)
         store.encryptor = encrypt
         store.decryptor = decrypt
         app.database.close()
@@ -343,5 +347,135 @@ class CampusBindingSyncTest {
             }
         }
         Unit
+    }
+
+    @Test fun examRoomOrSeatChangeKeepsIdentityAndLocalColorAndReminder() = runBlocking {
+        val repo = app.repository
+        repo.ensureDefaults()
+        val config = repo.activeSnapshot().config.copy(autoCurrentWeek = true, termStartDate = "2026-03-02")
+        app.database.configDao().upsertConfig(config)
+        val binding = store.bindingId(app, pack)
+
+        val initial = listOf(
+            CampusRecord("高数", fields = mapOf("time" to "2026-03-11 09:00-11:00", "location" to "A101", "seat" to "1")),
+        )
+        assertEquals(1 to 1, saveFetchedCampusExams(app, pack, binding, initial, 100L))
+        val firstRow = repo.activeSnapshot().courses.single()
+        val customized = firstRow.copy(customColorArgb = 0xFF336699, reminderEnabled = false, reminderLeadMinutes = 45)
+        app.database.courseDao().updateCourse(customized)
+
+        // Room and seat change: parser must keep the same stable ID and preserve local settings.
+        val updatedSeat = listOf(
+            CampusRecord("高数", fields = mapOf("time" to "2026-03-11 09:00-11:00", "location" to "B202", "seat" to "2")),
+        )
+        assertEquals(CampusExamParser.toEntries(pack, initial).single().id, CampusExamParser.toEntries(pack, updatedSeat).single().id)
+        assertEquals(1 to 1, saveFetchedCampusExams(app, pack, binding, updatedSeat, 200L))
+        val afterSeat = repo.activeSnapshot().courses.single()
+        assertEquals(firstRow.id, afterSeat.id)
+        assertEquals("B202 · 2座", afterSeat.location)
+        assertEquals(0xFF336699L, afterSeat.customColorArgb)
+        assertFalse(afterSeat.reminderEnabled)
+        assertEquals(45, afterSeat.reminderLeadMinutes)
+
+        // Even if the unique exam's date/time also moves within the same account/schedule, identity & color stay intact.
+        val movedTime = listOf(
+            CampusRecord("高数", fields = mapOf("time" to "2026-03-12 14:00-16:00", "location" to "C303", "seat" to "9")),
+        )
+        assertEquals(1 to 1, saveFetchedCampusExams(app, pack, binding, movedTime, 300L))
+        val afterMove = repo.activeSnapshot().courses.single()
+        assertEquals(firstRow.id, afterMove.id)
+        assertEquals("C303 · 9座", afterMove.location)
+        assertEquals(0xFF336699L, afterMove.customColorArgb)
+    }
+
+    @Test fun staleConcurrentExamFetchCannotOverwriteNewerCommittedRefresh() = runBlocking {
+        val repo = app.repository
+        repo.ensureDefaults()
+        val config = repo.activeSnapshot().config.copy(autoCurrentWeek = true, termStartDate = "2026-03-02")
+        app.database.configDao().upsertConfig(config)
+        val binding = store.bindingId(app, pack)
+
+        // Background request starts first (token 1), manual request starts second (token 2) and commits first.
+        val olderToken = beginCampusExamFetch()
+        val newerToken = beginCampusExamFetch()
+        val newerRows = listOf(
+            CampusRecord("新考试", fields = mapOf("time" to "2026-03-11 09:00-11:00")),
+        )
+        assertEquals(1 to 1, saveFetchedCampusExams(app, pack, binding, newerRows, 200L, config.id, requestToken = newerToken))
+        assertEquals(listOf("新考试"), repo.activeSnapshot().courses.map { it.name })
+
+        // Older snapshot arrives later (empty or old rows) with a larger wall timestamp: must be ignored.
+        val staleResult = saveFetchedCampusExams(app, pack, binding, emptyList(), 300L, config.id, requestToken = olderToken)
+        assertEquals(0 to 0, staleResult)
+        assertEquals(listOf("新考试"), repo.activeSnapshot().courses.map { it.name })
+        assertEquals(listOf("新考试"), CampusCacheStore.loadExams(app).exams.map { it.title })
+    }
+
+    @Test fun staleExamCacheReplayCannotReinsertCancelledExamAfterRoomCommit() = runBlocking {
+        val repo = app.repository
+        repo.ensureDefaults()
+        val config = repo.activeSnapshot().config.copy(autoCurrentWeek = true, termStartDate = "2026-03-02")
+        app.database.configDao().upsertConfig(config)
+        val binding = store.bindingId(app, pack)
+
+        // Sync exam A, snapshot its cache, then confirm exam A is cancelled in Room (empty fresh sync).
+        assertEquals(2 to 2, saveFetchedCampusExams(app, pack, binding, rows, 100L))
+        val oldCacheEntries = CampusCacheStore.loadExams(app).exams
+        assertEquals(0 to 0, saveFetchedCampusExams(app, pack, binding, emptyList(), 200L))
+        assertTrue(repo.activeSnapshot().courses.isEmpty())
+
+        // Simulate process crash before cache overwrite: put old cache back on disk and reset in-memory state.
+        CampusCacheStore.saveExams(app, pack, oldCacheEntries, 100L)
+        resetCampusExamSyncStateForTest()
+        assertEquals(0, autoSyncCampusExamsToSchedule(app, pack, oldCacheEntries, repo.activeSnapshot()))
+        assertTrue(repo.activeSnapshot().courses.isEmpty())
+    }
+
+    @Test fun campusAndEduPendingReviewsStayIsolatedInStoreAndTargetRevisionBlocksStaleOverwrite() = runBlocking {
+        val repo = app.repository
+        repo.ensureDefaults()
+        val s1 = repo.activeSnapshot()
+        val s2Id = repo.createSchedule("第二课表")
+        val binding = store.bindingId(app, pack)
+
+        val campusReview = PendingScheduleRefresh.createForCampusPack(
+            packId = pack,
+            bindingId = binding,
+            schoolName = "CampusTest",
+            state = s1,
+            courses = listOf(CourseEntity(0L, "校园课", null, null, 1, listOf(1), listOf(1), WeekParity.ALL, null)),
+            config = s1.config,
+        )
+        val eduProfile = com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleProfile(
+            schoolId = "edu_1",
+            schoolName = "EduTest",
+            adapterId = "adapter_1",
+            adapterName = "Adapter",
+            scheduleId = s1.config.id,
+            bindingId = "edu_bind_1",
+            isolatedBrowser = true,
+        )
+        val eduReview = PendingScheduleRefresh.create(
+            profile = eduProfile,
+            state = s1,
+            courses = listOf(CourseEntity(0L, "教务课", null, null, 2, listOf(1), listOf(1), WeekParity.ALL, null)),
+            config = s1.config,
+        )
+
+        AutoRefreshReviewStore.save(app, campusReview)
+        AutoRefreshReviewStore.save(app, eduReview)
+        assertEquals(campusReview.id, AutoRefreshReviewStore.loadForCampusPack(app, pack)?.id)
+        assertEquals(eduReview.id, AutoRefreshReviewStore.loadForEdu(app, eduProfile)?.id)
+
+        // Clearing edu review must not wipe campus review.
+        AutoRefreshReviewStore.clearEdu(app, eduProfile.bindingId)
+        assertNull(AutoRefreshReviewStore.loadForEdu(app, eduProfile))
+        assertEquals(campusReview.id, AutoRefreshReviewStore.loadForCampusPack(app, pack)?.id)
+
+        // Target schedule selection increments targetRevision and clears only stale campus review.
+        val updatedMeta = CampusTimetableRefreshCoordinator.selectTargetSchedule(app, pack, binding, s2Id)
+        assertEquals(s2Id, updatedMeta.update.targetScheduleId)
+        assertTrue(updatedMeta.update.targetRevision > 0L)
+        assertNull(AutoRefreshReviewStore.loadForCampusPack(app, pack))
     }
 }

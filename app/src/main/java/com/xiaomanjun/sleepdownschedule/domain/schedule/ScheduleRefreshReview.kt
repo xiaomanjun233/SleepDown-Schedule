@@ -38,7 +38,7 @@ internal data class RefreshCourse(
 
     fun contentKey() = copy(id = 0, color = null, name = name.trim(),
         teacher = teacher.orEmpty().trim(), location = location.orEmpty().trim(), note = note.orEmpty().trim(),
-        periods = periods.distinct().sorted(), weeks = weeks.distinct().sorted())
+        periods = periods.distinct().sorted(), weeks = effectiveWeeks(), parity = WeekParity.ALL.name)
 
     fun effectiveWeeks(): List<Int> {
         val weekParity = WeekParity.valueOf(parity)

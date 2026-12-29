@@ -37,7 +37,7 @@ object CampusCredentialStore {
     // Keep the local ownership token and the encrypted credentials in the same commit.
     // Never use a login name, password or a digest of either in cache files.
     private const val BindingPrefix = "binding:"
-    private val lock = CampusCacheStore.lock
+    private val lock = CampusStorageLock.lock
     private val changes = MutableStateFlow(0L)
     internal val bindingChanges = changes.asStateFlow()
 

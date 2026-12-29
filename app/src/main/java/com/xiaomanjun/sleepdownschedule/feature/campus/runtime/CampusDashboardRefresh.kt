@@ -53,10 +53,17 @@ internal object CampusDashboardRefresh {
     fun requestSchedule(context: Context, schoolId: String) {
         val app = context.applicationContext
         enqueue("schedule:$schoolId", afterBinding = false) {
-            if (AutoRefreshReviewStore.load(app) != null) return@enqueue true
-            if (AutoRefreshScheduleStore.load(app)?.schoolId != schoolId) return@enqueue false
+            val profile = AutoRefreshScheduleStore.load(app)?.takeIf { it.schoolId == schoolId } ?: return@enqueue false
+            if (AutoRefreshReviewStore.loadForEdu(app, profile) != null) return@enqueue true
             AutoRefreshScheduleCoordinator.refreshSaved(app, manual = true).success
         }
+    }
+
+    @Synchronized
+    fun cancelAll() {
+        job?.cancel()
+        job = null
+        changes.value = Status()
     }
 
     @Synchronized
@@ -123,12 +130,21 @@ internal object CampusDashboardRefresh {
             try {
                 val targetId = if (key == CampusCacheStore.CapabilityExams)
                     app.scheduleDataOrNull?.repository?.activeScheduleId() else null
+                val requestToken = if (key == CampusCacheStore.CapabilityExams) beginCampusExamFetch() else 0L
                 val records = runtime.fetchRecords(pack, creds, spec)
                 currentCoroutineContext().ensureActive()
                 if (!current()) return false
                 val now = System.currentTimeMillis()
                 if (key == CampusCacheStore.CapabilityExams) {
-                    saveFetchedCampusExams(app, packId, bindingId, records, now, targetId)
+                    saveFetchedCampusExams(
+                        context = app,
+                        packId = packId,
+                        bindingId = bindingId,
+                        records = records,
+                        now = now,
+                        expectedScheduleId = targetId,
+                        requestToken = requestToken,
+                    )
                 } else {
                     CampusCacheStore.commitRecords(app, packId, bindingId, key, now) {
                         when (key) {
@@ -144,8 +160,15 @@ internal object CampusDashboardRefresh {
                 success = false
             }
         }
-        if (!dailyOnly && pack.timetableCapability() != null && current() && AutoRefreshReviewStore.load(app) == null) {
-            val update = CampusTimetableRefreshCoordinator.refreshActivePack(app, manual = false, dashboardPackId = packId)
+        if (!dailyOnly && pack.timetableCapability() != null && current() &&
+            AutoRefreshReviewStore.loadForCampusPack(app, packId) == null
+        ) {
+            val update = CampusTimetableRefreshCoordinator.refreshActivePack(
+                context = app,
+                manual = false,
+                dashboardPackId = packId,
+                allowed = allowed,
+            )
             success = success && update.success
         }
         return success

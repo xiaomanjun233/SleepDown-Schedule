@@ -42,7 +42,7 @@ import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusDatedExam
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusPackRuntime
-import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.autoSyncCampusExamsToSchedule
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.beginCampusExamFetch
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.saveFetchedCampusExams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -71,13 +71,7 @@ internal fun CampusExamsPage(
 
     val configured = records.configured
 
-    LaunchedEffect(pack?.id, records.exams, appState?.config?.id) {
-        val packId = pack?.id ?: return@LaunchedEffect
-        if (records.exams.isEmpty()) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            runCatching { autoSyncCampusExamsToSchedule(context, packId, records.exams, appState) }
-        }
-    }
+    // Cached exams are display-only; only fresh fetches write to the schedule database.
 
     fun syncNow() {
         if (syncing || !configured || examsSpec == null || pack == null) return
@@ -89,8 +83,17 @@ internal fun CampusExamsPage(
                     val bindingId = CampusCredentialStore.bindingId(context, pack.id)
                     val creds = CampusCredentialStore.load(context, pack.id)
                     val targetId = appState?.config?.id ?: context.scheduleDataOrNull?.repository?.activeScheduleId()
+                    val requestToken = beginCampusExamFetch()
                     val rows = runtime.fetchRecords(pack, creds, examsSpec)
-                    saveFetchedCampusExams(context, pack.id, bindingId, rows, System.currentTimeMillis(), targetId)
+                    saveFetchedCampusExams(
+                        context = context,
+                        packId = pack.id,
+                        bindingId = bindingId,
+                        records = rows,
+                        now = System.currentTimeMillis(),
+                        expectedScheduleId = targetId,
+                        requestToken = requestToken,
+                    )
                 }
             }.onSuccess { (totalCount, scheduledCount) ->
                 statusIsError = false

@@ -15,6 +15,7 @@ import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
+import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshDifference
 import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
 import com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh
@@ -26,6 +27,12 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
+
+internal data class CampusPackReviewStageResult(
+    val hasPending: Boolean,
+    val message: String,
+    val differences: List<RefreshDifference>,
+)
 
 internal data class AutoRefreshOutcome(
     val success: Boolean,
@@ -53,7 +60,7 @@ internal object AutoRefreshScheduleCoordinator {
             require(targetId in app.scheduleData.repository.referencedScheduleIds()) { context.getString(R.string.auto_refresh_schedule_missing) }
 
             val updated = checkNotNull(AutoRefreshScheduleStore.update(app) { it.withTargetSchedule(targetId) })
-            AutoRefreshReviewStore.clear(app)
+            AutoRefreshReviewStore.clearEdu(app, current.bindingId)
             runCatching { AutoRefreshScheduleWorker.updateSchedule(app, updated) }
                 .exceptionOrNull()?.let { context.getString(R.string.auto_refresh_target_saved_no_worker) }
         }
@@ -74,7 +81,7 @@ internal object AutoRefreshScheduleCoordinator {
                 AutoRefreshScheduleWorker.updateSchedule(context, profile)
                 throw failure
             }
-            AutoRefreshReviewStore.clear(context)
+            AutoRefreshReviewStore.clearEdu(context, profile?.bindingId)
             retireProfile(profile?.browserProfileName)
         }
     }
@@ -127,21 +134,17 @@ internal object AutoRefreshScheduleCoordinator {
             }
             AutoRefreshScheduleStore.save(app, verified)
             // The binding probe already fetched the timetable. Reuse it for the first
-            // comparison without a second login or overwriting a pending campus review.
-            val connected = if (AutoRefreshReviewStore.load(app)?.isCampusPackReview == true) {
-                verified
-            } else {
-                AutoRefreshReviewStore.clear(app)
-                if (probe == null) verified else {
-                    val result = try {
-                        stageReview(app, verified, target, probe.draft, manual = false)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        context.getString(R.string.auto_refresh_check_failed)
-                    }
-                    verified.copy(lastResult = result).also { AutoRefreshScheduleStore.save(app, it) }
+            // comparison without a second login or disturbing any campus pack review.
+            AutoRefreshReviewStore.clearEdu(app)
+            val connected = if (probe == null) verified else {
+                val result = try {
+                    stageReview(app, verified, target, probe.draft, manual = false)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    context.getString(R.string.auto_refresh_check_failed)
                 }
+                verified.copy(lastResult = result).also { AutoRefreshScheduleStore.save(app, it) }
             }
             retireProfile(previous?.browserProfileName?.takeIf { it != connected.browserProfileName })
             val message = runCatching { AutoRefreshScheduleWorker.updateSchedule(app, connected) }
@@ -216,10 +219,12 @@ internal object AutoRefreshScheduleCoordinator {
 
     suspend fun confirmReview(context: Context, id: String, useIncoming: Set<Int>, useIncomingTerm: Boolean): String =
         refreshMutex.withLock {
-            val pending = requireNotNull(AutoRefreshReviewStore.load(context)) { context.getString(R.string.auto_refresh_review_updated) }
+            val pending = AutoRefreshReviewStore.loadById(context, id)
+                ?: AutoRefreshReviewStore.load(context)?.takeIf { it.id == id }
+                ?: throw IllegalArgumentException(context.getString(R.string.auto_refresh_review_updated))
             require(pending.id == id) { context.getString(R.string.auto_refresh_review_reselect) }
             val profile = AutoRefreshScheduleStore.load(context)
-            require(pending.belongsTo(profile)) { context.getString(R.string.auto_refresh_review_binding_changed) }
+            require(pending.belongsTo(profile, context)) { context.getString(R.string.auto_refresh_review_binding_changed) }
             val app = context.applicationContext
             val changing = useIncoming.isNotEmpty() || (useIncomingTerm && pending.termChanged)
             val applied = try {
@@ -304,7 +309,7 @@ internal object AutoRefreshScheduleCoordinator {
         draft: com.xiaomanjun.sleepdownschedule.model.ImportDraft,
         manuallyOpened: Boolean = true,
         skippedCourseCount: Int = 0,
-    ): Pair<Boolean, String> = refreshMutex.withLock {
+    ): CampusPackReviewStageResult = refreshMutex.withLock {
         require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
         val app = context.applicationContext
         val target = snapshot(app, scheduleId)
@@ -319,8 +324,9 @@ internal object AutoRefreshScheduleCoordinator {
             manuallyOpened = manuallyOpened,
             skippedCourseCount = skippedCourseCount,
         )
-        require(pending.hasCurrentBinding(app)) { app.getString(R.string.auto_refresh_review_binding_changed) }
-        val old = AutoRefreshReviewStore.load(app)?.takeIf { it.isCampusPackReview && it.adapterId == packId && it.scheduleId == scheduleId }
+        require(pending.isActiveCampusBinding(app)) { app.getString(R.string.auto_refresh_review_binding_changed) }
+        val differences = pending.differences
+        val old = AutoRefreshReviewStore.loadForCampusPack(app, packId, scheduleId)
         when (decideRefreshReview(old, pending, manuallyOpened, AutoRefreshReviewStore.wasReviewed(app, pending))) {
             RefreshReviewDecision.Keep -> {
                 val retained = checkNotNull(old)
@@ -328,18 +334,30 @@ internal object AutoRefreshScheduleCoordinator {
                     AutoRefreshReviewStore.save(app, retained.copy(manuallyOpened = true))
                 }
                 if (manuallyOpened) AutoRefreshReviewStore.reopenReview()
-                true to context.getString(R.string.auto_refresh_pending_changes, retained.count)
+                CampusPackReviewStageResult(
+                    hasPending = true,
+                    message = context.getString(R.string.auto_refresh_pending_changes, retained.count),
+                    differences = retained.differences,
+                )
             }
             RefreshReviewDecision.Replace -> {
                 AutoRefreshReviewStore.save(app, pending)
                 if (manuallyOpened) AutoRefreshReviewStore.reopenReview()
-                true to context.getString(R.string.auto_refresh_pending_changes, pending.count)
+                CampusPackReviewStageResult(
+                    hasPending = true,
+                    message = context.getString(R.string.auto_refresh_pending_changes, pending.count),
+                    differences = differences,
+                )
             }
             RefreshReviewDecision.Clear -> {
-                if (AutoRefreshReviewStore.load(app)?.isCampusPackReview == true) {
-                    AutoRefreshReviewStore.clear(app)
+                if (old != null) {
+                    AutoRefreshReviewStore.clearCampusPack(app, packId, expectedId = old.id)
                 }
-                false to context.getString(R.string.auto_refresh_no_changes)
+                CampusPackReviewStageResult(
+                    hasPending = false,
+                    message = context.getString(R.string.auto_refresh_no_changes),
+                    differences = differences,
+                )
             }
         }
     }
@@ -351,7 +369,7 @@ internal object AutoRefreshScheduleCoordinator {
         require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
         val prepared = preserveTimingForAutoRefresh(target.config, target.periods, draft)
         val pending = PendingScheduleRefresh.create(profile, target, prepared.courses, prepared.config, manuallyOpened = manual)
-        val old = AutoRefreshReviewStore.load(context)?.takeIf { it.belongsTo(profile) }
+        val old = AutoRefreshReviewStore.loadForEdu(context, profile)
         return when (decideRefreshReview(old, pending, manual, AutoRefreshReviewStore.wasReviewed(context, pending))) {
             RefreshReviewDecision.Keep -> {
                 val retained = checkNotNull(old)
@@ -365,7 +383,7 @@ internal object AutoRefreshScheduleCoordinator {
                 context.getString(R.string.auto_refresh_pending_changes, pending.count)
             }
             RefreshReviewDecision.Clear -> {
-                if (AutoRefreshReviewStore.load(context) != null) AutoRefreshReviewStore.clear(context)
+                if (old != null) AutoRefreshReviewStore.clearEdu(context, profile.bindingId, expectedId = old.id)
                 context.getString(R.string.auto_refresh_no_changes)
             }
         }

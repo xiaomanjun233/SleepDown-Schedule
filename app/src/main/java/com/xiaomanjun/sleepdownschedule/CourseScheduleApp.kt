@@ -149,6 +149,13 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         }
         AutoRefreshScheduleWorker.ensureSchedule(this, refreshProfile)
         com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker.ensureSchedule(this)
+        OnboardingConsentStore.addChangeListener { app, change ->
+            if (change == OnboardingConsentStore.Change.Revoked) {
+                com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker.cancelAll(app)
+                com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusDashboardRefresh.cancelAll()
+                AutoRefreshScheduleWorker.updateSchedule(app, null)
+            }
+        }
         com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.schedule(this)
         SleepDownRemoteConfig.initialize(this, applicationScope,
             syncInstallation = { InstallationAnalytics(it).sync() },

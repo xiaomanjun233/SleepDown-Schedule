@@ -9,6 +9,7 @@ import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import androidx.room.withTransaction
+import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamKeys
 import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
@@ -254,6 +255,7 @@ internal class CourseTransactions(
     /**
      * Only a fresh snapshot can remove exams owned by the same `(packId, bindingId)`.
      * Previous accounts' synced exams, legacy unowned rows, regular courses, todos, and manual entries are preserved.
+     * Commits the sync version receipt in the same transaction so stale caches can never replay deleted exams.
      */
     suspend fun syncCampusExams(
         config: ScheduleConfigEntity,
@@ -261,6 +263,7 @@ internal class CourseTransactions(
         bindingId: String,
         exams: List<CourseEntity>,
         replaceMissing: Boolean,
+        syncVersion: Long = 0L,
         stillCurrent: () -> Boolean,
     ): Int = database.withTransaction {
         val targetId = config.id
@@ -270,6 +273,15 @@ internal class CourseTransactions(
         require(activeScheduleId() == targetId && current != null && current.totalWeeks == config.totalWeeks &&
             scheduleWeekStartDate(current, 1) == scheduleWeekStartDate(config, 1)) { "课表已变更，请重新刷新" }
         check(stillCurrent()) { "学校账号已切换，请重新刷新" }
+        val receipts = database.commitReceiptDao()
+        val receiptKey = LocalCommitReceipt.campusExamSyncKey(packId, bindingId, targetId)
+        val committedVersion = receipts.lastCommit(receiptKey)?.toLongOrNull()
+        if (!replaceMissing && committedVersion != null) {
+            return@withTransaction 0
+        }
+        if (replaceMissing && syncVersion > 0L && committedVersion != null && syncVersion < committedVersion) {
+            return@withTransaction 0
+        }
         val existing = courseDao.getCourses(targetId)
         val existingSynced = existing.filter {
             it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith(prefix) == true
@@ -282,14 +294,40 @@ internal class CourseTransactions(
                 it.externalKey?.startsWith(packLegacyPrefix) == true &&
                 !it.externalKey.startsWith(prefix)
         }.groupBy { it.externalKey }
+
+        // First match by exact scoped externalKey or exact unambiguous legacy key.
+        val exactMatches = HashMap<Int, CourseEntity>()
+        val claimedIds = HashSet<Long>()
+        exams.forEachIndexed { index, exam ->
+            val examId = CampusExamKeys.examIdFromScopedKey(packId, bindingId, exam.externalKey)
+            val matched = exam.externalKey?.let(existingByKey::get)
+                ?: examId?.let { id ->
+                    legacyByKey[CampusExamKeys.legacyKey(packId, id)]?.singleOrNull()
+                }
+            if (matched != null && claimedIds.add(matched.id)) {
+                exactMatches[index] = matched
+            }
+        }
+        // Fallback within the same (packId, bindingId, scheduleId): if an exam's time/date or legacy hash changed,
+        // preserve local color/reminder only when the normalized title maps unambiguously 1-to-1.
+        val unmatchedExistingByName = existingSynced
+            .filterNot { it.id in claimedIds }
+            .groupBy { it.name.trim().lowercase() }
+        val unmatchedIncomingByName = exams.indices
+            .filterNot { it in exactMatches }
+            .groupBy { exams[it].name.trim().lowercase() }
+        for ((normalizedName, incomingIndices) in unmatchedIncomingByName) {
+            val incomingIdx = incomingIndices.singleOrNull() ?: continue
+            val existingRow = unmatchedExistingByName[normalizedName]?.singleOrNull() ?: continue
+            if (claimedIds.add(existingRow.id)) {
+                exactMatches[incomingIdx] = existingRow
+            }
+        }
+
         val normalized = if (exams.isEmpty()) emptyList() else {
             normalizeCoursesForSchedule(
-                exams.map { exam ->
-                    val examId = CampusExamKeys.examIdFromScopedKey(packId, bindingId, exam.externalKey)
-                    val preserved = exam.externalKey?.let(existingByKey::get)
-                        ?: examId?.let { id ->
-                            legacyByKey[CampusExamKeys.legacyKey(packId, id)]?.singleOrNull()
-                        }
+                exams.mapIndexed { index, exam ->
+                    val preserved = exactMatches[index]
                     exam.copy(
                         id = preserved?.id ?: 0L,
                         scheduleId = targetId,
@@ -309,6 +347,9 @@ internal class CourseTransactions(
         }
         if (normalized.isNotEmpty()) {
             courseDao.insertCourses(normalized)
+        }
+        if (replaceMissing && syncVersion > 0L) {
+            receipts.record(LocalCommitReceipt(receiptKey, syncVersion.toString()))
         }
         check(stillCurrent()) { "学校账号已切换，请重新刷新" }
         normalized.size

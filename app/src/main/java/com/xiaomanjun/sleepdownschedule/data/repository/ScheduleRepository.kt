@@ -130,8 +130,9 @@ class ScheduleRepository(database: AppDatabase) {
         bindingId: String,
         exams: List<CourseEntity>,
         replaceMissing: Boolean,
+        syncVersion: Long = 0L,
         stillCurrent: () -> Boolean,
-    ): Int = courseEdits.syncCampusExams(config, packId, bindingId, exams, replaceMissing, stillCurrent)
+    ): Int = courseEdits.syncCampusExams(config, packId, bindingId, exams, replaceMissing, syncVersion, stillCurrent)
 
     suspend fun copyCourses(courses: List<CourseEntity>) =
         courseEdits.copyCourses(courses)

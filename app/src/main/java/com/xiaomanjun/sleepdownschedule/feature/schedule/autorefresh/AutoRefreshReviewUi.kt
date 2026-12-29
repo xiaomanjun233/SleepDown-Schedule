@@ -98,7 +98,7 @@ internal fun AutoRefreshReviewHost(
             seenRequest = openRequest
         }
     }
-    val current = pending?.takeIf { it.belongsTo(profile) }?.let { review ->
+    val current = pending?.takeIf { it.belongsTo(profile, context) }?.let { review ->
         schedules.firstOrNull { it.id == review.scheduleId }?.let { ReviewPresentation(review, it.name) }
     }
     val presentation = current ?: retained ?: return

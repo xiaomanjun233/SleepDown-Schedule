@@ -372,6 +372,7 @@ object CampusExamParser {
 
     fun toEntries(packId: String, records: List<CampusRecord>): List<CampusExamEntry> {
         val prefix = "cp_exam_${packId}_"
+        val seenSeeds = HashMap<String, Int>()
         // A missing row is indistinguishable from a deletion once a snapshot reaches Room.
         return records.map { record ->
             require(record.title.isNotBlank()) { "考试名称缺失，已保留原有安排" }
@@ -380,12 +381,25 @@ object CampusExamParser {
             val location = record.value("location", listOf("地点", "考试地点", "Location"))
             val seat = record.value("seat", listOf("座位号", "座位", "Seat"))
             val examName = record.value("examName", listOf("考试", "考试类型", "考试科目", "Exam"))
+            val term = record.value("term", listOf("学期", "学年学期", "Term", "Semester"))
             val note = listOfNotNull(
                 examName.takeIf { it.isNotBlank() && !record.title.contains(it) },
                 record.value("note", listOf("备注", "Note")).takeIf { it.isNotBlank() },
             ).joinToString(" · ")
-            val seed = listOf(packId, record.title, parsed.date, parsed.start, parsed.end, location, seat)
-                .joinToString("|")
+            // Prefer an explicit school-supplied stable exam/course ID when available.
+            // Otherwise derive a stable identity from title, term, and exam slot without volatile room/seat.
+            val stableRemoteId = record.value(
+                "examId",
+                listOf("id", "examId", "kcid", "courseId", "kch", "课程编号", "考试编号"),
+            ).trim()
+            val baseSeed = if (stableRemoteId.isNotEmpty()) {
+                listOf(packId, "id", term.trim(), stableRemoteId).joinToString("|")
+            } else {
+                listOf(packId, term.trim(), record.title.trim(), parsed.date, parsed.start, parsed.end)
+                    .joinToString("|")
+            }
+            val occurrence = seenSeeds.merge(baseSeed, 1, Int::plus) ?: 1
+            val seed = if (occurrence == 1) baseSeed else "$baseSeed#$occurrence"
             CampusExamEntry(
                 id = prefix + CampusCrypto.md5Hex(seed.toByteArray(Charsets.UTF_8)).take(16),
                 title = record.title,
@@ -395,7 +409,7 @@ object CampusExamParser {
                 location = location,
                 seat = seat,
                 note = note,
-                term = record.value("term", listOf("学期", "学年学期", "Term", "Semester")),
+                term = term,
             )
         }.distinctBy { it.id }
     }

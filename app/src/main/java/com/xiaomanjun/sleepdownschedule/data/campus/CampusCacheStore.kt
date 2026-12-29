@@ -27,6 +27,7 @@ import java.nio.file.StandardCopyOption
 data class CampusUpdateMeta(
     val intervalHours: Int = 24,
     val targetScheduleId: Int? = null,
+    val targetRevision: Long = 0L,
     val lastUpdatedAt: Long = 0L,
     val lastAdded: Int = 0,
     val lastRemoved: Int = 0,
@@ -76,7 +77,7 @@ object CampusCacheStore {
     private const val ExamsFile = "exams.json"
 
     private val json = Json { ignoreUnknownKeys = true }
-    internal val lock = Any()
+    internal val lock = CampusStorageLock.lock
 
     /** Reject late responses, including sign-out followed by a new login to the same pack. */
     internal fun commitRecords(
@@ -137,6 +138,7 @@ object CampusCacheStore {
             val update = CampusUpdateMeta(
                 intervalHours = (updateObj?.get("intervalHours") as? JsonPrimitive)?.intOrNull ?: CampusUpdateMeta().intervalHours,
                 targetScheduleId = (updateObj?.get("targetScheduleId") as? JsonPrimitive)?.intOrNull,
+                targetRevision = (updateObj?.get("targetRevision") as? JsonPrimitive)?.longOrNull ?: 0L,
                 lastUpdatedAt = (updateObj?.get("lastUpdatedAt") as? JsonPrimitive)?.longOrNull ?: 0L,
                 lastAdded = (updateObj?.get("lastAdded") as? JsonPrimitive)?.intOrNull ?: 0,
                 lastRemoved = (updateObj?.get("lastRemoved") as? JsonPrimitive)?.intOrNull ?: 0,
@@ -185,6 +187,7 @@ object CampusCacheStore {
             put("update", buildJsonObject {
                 put("intervalHours", next.update.intervalHours)
                 next.update.targetScheduleId?.let { put("targetScheduleId", it) }
+                put("targetRevision", next.update.targetRevision)
                 put("lastUpdatedAt", next.update.lastUpdatedAt)
                 put("lastAdded", next.update.lastAdded)
                 put("lastRemoved", next.update.lastRemoved)
