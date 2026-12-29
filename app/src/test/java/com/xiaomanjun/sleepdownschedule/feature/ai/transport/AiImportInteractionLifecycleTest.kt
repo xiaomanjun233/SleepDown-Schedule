@@ -3,13 +3,30 @@ package com.xiaomanjun.sleepdownschedule.feature.ai.transport
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiImportInteractionLifecycleTest {
+    @Test
+    fun markCancelledRejectsLatePublishWithCancellationException() {
+        val interaction = AiImportInteraction("导入课表")
+        val delivered = CopyOnWriteArrayList<String>()
+        interaction.onActivity = { delivered += it.text }
+
+        interaction.publishActivity("开始读取")
+        interaction.markCancelled()
+
+        assertThrows(CancellationException::class.java) {
+            interaction.publishActivity("取消后的迟到状态")
+        }
+        assertEquals(listOf("开始读取"), delivered)
+    }
+
     @Test
     fun closeCancelsPendingDelayedActivityWithoutMarkingCancelled() = runBlocking {
         val interaction = AiImportInteraction("导入课表")

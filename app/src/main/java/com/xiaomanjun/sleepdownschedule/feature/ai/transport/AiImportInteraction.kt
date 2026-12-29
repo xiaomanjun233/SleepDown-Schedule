@@ -83,8 +83,8 @@ class AiImportInteraction(val instruction: String) {
             }
         }
     }) { activity ->
-        if (closed) return@AiImportActivityPublisher
         checkActive()
+        if (closed) return@AiImportActivityPublisher
         onActivity?.invoke(activity)
     }
 
@@ -95,8 +95,8 @@ class AiImportInteraction(val instruction: String) {
 
     @Synchronized
     internal fun publishActivity(activity: AiImportActivity?) {
-        if (closed) return
         checkActive()
+        if (closed) return
         if (activity == null || (onActivity == null && onProgressReport == null)) return
         val visible = if (activity.source != AiImportActivitySource.STATUS) {
             activity.copy(text = importPublicProgressText(activity.text) ?: return)
