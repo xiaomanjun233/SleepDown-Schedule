@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -35,7 +33,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
-import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
@@ -48,8 +45,8 @@ import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnc
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapBadge
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
+import com.xiaomanjun.sleepdownschedule.glass.ui.CardRemoveBadge
+import com.xiaomanjun.sleepdownschedule.glass.ui.CardResizeCornerHandle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -133,7 +130,6 @@ internal fun Modifier.weekCourseCardTransform(
     editingAllowed: Boolean,
     bodyDragging: Boolean,
     handleDragging: Boolean,
-    pressScale: Float,
     editActivation: State<Float>,
     hiddenByTuckHost: Boolean,
     isOverlayTarget: Boolean,
@@ -143,11 +139,7 @@ internal fun Modifier.weekCourseCardTransform(
     if (!active) return this
     return graphicsLayer {
         val activation = if (editingAllowed) editActivation.value.coerceIn(0f, 1f) else 0f
-        val activeScale = if (bodyDragging) {
-            WeekEditLiftedScale
-        } else {
-            pressScale * (1f + activation * 0.006f)
-        }
+        val activeScale = if (bodyDragging || handleDragging) 1f else 1f + activation * 0.006f
         transformOrigin = if (handleDragging) {
             TransformOrigin(0.5f, 0f)
         } else {
@@ -280,37 +272,9 @@ internal fun BoxScope.WeekCourseEditOverlays(
         exit = fadeOut(tween(90)) +
             scaleOut(tween(120), targetScale = 0.55f, transformOrigin = TransformOrigin(1f, 1f))
     ) {
-        GlassSurface(
-            nativeMaterial = true,
-            backdrop = backdrop,
-            config = config,
-            modifier = Modifier.fillMaxSize(),
-            shape = Capsule(),
-            tokens = GlassTokens.pill(intensity = 0.82f).copy(
-                surfaceAlpha = 0.36f,
-                shadowAlpha = 0.18f,
-                innerShadowAlpha = 0.14f
-            ),
-            selected = true,
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onDeleteCourse()
-            }
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clip(Capsule())
-                    .background(ComposeColor(0xFFFF1F2D).copy(alpha = 0.48f))
-            )
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .width(10.dp)
-                    .height(2.dp)
-                    .clip(Capsule())
-                    .background(ComposeColor.White)
-            )
+        CardRemoveBadge(config, backdrop, Modifier.fillMaxSize()) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onDeleteCourse()
         }
     }
     val resizeHandleBounds = Modifier
@@ -333,7 +297,7 @@ internal fun BoxScope.WeekCourseEditOverlays(
         exit = fadeOut(tween(90)) +
             scaleOut(tween(125), targetScale = 0.55f, transformOrigin = TransformOrigin(0f, 0f))
     ) {
-        WeekResizeCornerHandle(
+        CardResizeCornerHandle(
             config = config,
             backdrop = backdrop,
             cardSize = DpSize(geometry.cardLayoutWidth, geometry.height),

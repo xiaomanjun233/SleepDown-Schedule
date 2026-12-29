@@ -103,9 +103,10 @@ fun TopAppBarSurface(
     dark: Boolean = CouiTheme.isDark,
     topExtension: () -> androidx.compose.ui.unit.Dp = { 0.dp },
     useCouiBlur: Boolean = LocalUseCouiTopAppBarBlur.current,
+    blurEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    if (!LocalCouiMaterialEnabled.current || Build.VERSION.SDK_INT < 31) {
+    if (!blurEnabled || !LocalCouiMaterialEnabled.current || Build.VERSION.SDK_INT < 31) {
         Box(modifier, content = { content() })
         return
     }

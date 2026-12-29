@@ -83,6 +83,10 @@ data class CourseEntity @Ignore constructor(
 internal fun courseNameGroupKey(course: CourseEntity): String =
     course.name.trim().lowercase().ifBlank { "course:${course.id}" }
 
+// A course and its exam may share a color, but never an edit or deletion group.
+internal fun managedCourseGroupKey(course: CourseEntity): String =
+    "${course.itemType.name}:${courseNameGroupKey(course)}"
+
 @Entity(tableName = "schedule_profiles")
 @Immutable
 data class ScheduleProfileEntity(

@@ -357,7 +357,9 @@ class CampusPackRepository(
 
     fun selectPack(context: Context, id: String) {
         if (!CampusPackParser.isValidId(id) || id !in installedIds(context)) return
-        CampusCacheStore.updateMeta(context) { it.copy(selectedPackId = id) }
+        CampusCacheStore.updateMeta(context) {
+            if (it.selectedPackId == id) it else it.copy(selectedPackId = id, capabilitySyncedAt = emptyMap())
+        }
     }
 
     fun clearSelection(context: Context) {

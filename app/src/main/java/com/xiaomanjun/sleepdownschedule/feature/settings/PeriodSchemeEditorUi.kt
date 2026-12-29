@@ -56,7 +56,6 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTextFieldRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekResizeCornerShape
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -642,7 +641,7 @@ private fun TimelineEditCard(
                 Box(Modifier.width(10.dp).height(2.dp).clip(Capsule()).background(Color.White))
             }
         }
-        val cornerShape = remember(cardWidth, height) { WeekResizeCornerShape(DpSize(cardWidth, height), 24.dp, 34.dp) }
+        val cornerShape = remember(cardWidth, height) { CardResizeCornerShape(DpSize(cardWidth, height), 24.dp, 34.dp) }
         Box(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp).size(48.dp)
             .semantics {
                 contentDescription = resources.getString(com.xiaomanjun.sleepdownschedule.R.string.ui_adjust_period_duration, title)

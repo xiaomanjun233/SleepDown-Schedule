@@ -35,6 +35,12 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class CampusSessionExpiredException(message: String) : IOException(message)
 
+internal data class ClassroomKey(val title: String, val campus: String, val building: String, val floor: String)
+
+internal fun CampusRecord.classroomKey() = ClassroomKey(
+    title.trim(), fields["campus"].orEmpty().trim(), fields["building"].orEmpty().trim(), fields["floor"].orEmpty().trim(),
+)
+
 data class CampusServiceFilters(
     val options: Map<String, List<CampusQueryOption>> = emptyMap(),
     val periods: List<CampusTimeSlot> = emptyList(),
@@ -226,6 +232,65 @@ class CampusPackRuntime(
         }
     }
 
+    // Only a foreground room tap requests individual periods. Share the school's preparation
+    // (including its calendar and authentication) across this bounded batch.
+    internal suspend fun fetchClassroomDay(
+        school: CampusPack,
+        credentials: Map<String, String>,
+        service: CampusServiceQuery,
+        values: Map<String, String>,
+        numbers: List<Int>,
+        profileFields: Map<String, String> = emptyMap(),
+    ): Map<Int, Set<ClassroomKey>> = withContext(Dispatchers.IO) {
+        require(service.id == "classrooms")
+        val time = service.parameters.single { it.widget == CampusQueryWidget.TIME }
+        require(numbers.isNotEmpty() && numbers.all { it in 1..30 && it in time.bounds })
+        val account = serviceAccount(school, credentials, service, profileFields)
+        val pack = account.pack
+        withSessionRetry(pack, account.credentials, account) { session ->
+            val base = prepareRecords(pack, account.credentials, session, account)
+            val slots = requireNotNull(pack.timetableCapability()?.timeSlots)
+            val declared = parseTimeSlots(evalExpr(pack, slots, base)).map { it.number }.toSet()
+            val completed = mutableMapOf<Int, Set<ClassroomKey>>()
+            for (batch in numbers.distinct().filter { it in declared }.chunked(3)) {
+                currentCoroutineContext().ensureActive()
+                val outcomes = coroutineScope {
+                    batch.map { number ->
+                        async {
+                            val query = service.query(values + (time.key to "$number-$number"))
+                            try {
+                                val rows = readRecords(pack, service.records, base, session.jar, account.origins, query)
+                                number to rows.mapTo(mutableSetOf()) { it.classroomKey() }
+                            } catch (error: CampusSessionExpiredException) {
+                                throw error
+                            } catch (error: IOException) {
+                                if (error is CampusHttpException && error.status in listOf(401, 403, 429)) throw error
+                                // Only a complete response can rule out a free room.
+                                null
+                            }
+                        }
+                    }.awaitAll()
+                }
+                for ((number, rooms) in outcomes.filterNotNull()) completed[number] = rooms
+            }
+            completed
+        }
+    }
+
+    private fun prepareRecords(
+        pack: CampusPack,
+        credentials: Map<String, String>,
+        session: SessionHandle,
+        account: ServiceAccount?,
+    ): Map<String, Any?> {
+        val env = LinkedHashMap<String, Any?>()
+        env.putAll(credentials)
+        env.putAll(session.outputs)
+        runPrepareSteps(pack, pack.prepare, env, session.jar, account?.origins?.takeIf { account.namespace != null })
+        account?.let { env.putAll(it.extra) }
+        return env
+    }
+
     private suspend fun fetchRecords(
         pack: CampusPack,
         credentials: Map<String, String>,
@@ -233,74 +298,81 @@ class CampusPackRuntime(
         query: Map<String, String>?,
         account: ServiceAccount? = null,
     ): List<CampusRecord> = withContext(Dispatchers.IO) {
-        val origins = account?.origins
         withSessionRetry(pack, credentials, account) { session ->
-            val env = LinkedHashMap<String, Any?>()
-            env.putAll(credentials)
-            env.putAll(session.outputs)
-            runPrepareSteps(pack, pack.prepare, env, session.jar, origins.takeIf { account?.namespace != null })
-            account?.let { env.putAll(it.extra) }
-            if (query != null) env["query"] = query
-            runPrepareSteps(pack, spec.prepare, env, session.jar, origins)
+            val base = prepareRecords(pack, credentials, session, account)
+            readRecords(pack, spec, base, session.jar, account?.origins, query)
+        }
+    }
 
-            val pagination = spec.pagination
-            val rawRows = mutableListOf<Pair<Any?, Map<String, Any?>>>()
+    private suspend fun readRecords(
+        pack: CampusPack,
+        spec: CampusRecordsSpec,
+        base: Map<String, Any?>,
+        jar: CampusCookieJar,
+        origins: Set<String>?,
+        query: Map<String, String>?,
+    ): List<CampusRecord> {
+        val env = LinkedHashMap(base)
+        if (query != null) env["query"] = query
+        runPrepareSteps(pack, spec.prepare, env, jar, origins)
 
-            val seenPages = HashSet<List<*>>()
-            var expectedTotal: Long? = null
-            for (page in 1..(pagination?.maxPages ?: 1)) {
-                currentCoroutineContext().ensureActive()
-                val pageEnv = LinkedHashMap(env)
-                if (pagination != null) {
-                    pageEnv["page"] = page.toLong()
-                    pageEnv["pageSize"] = pagination.size.toLong()
-                }
-                val outcome = executeRequest(pack, spec.request, pageEnv, session.jar, origins = origins)
-                checkSessionExpired(pack, pageEnv, outcome)
-                val bodyEnv = envWithResponse(pageEnv, outcome)
-                requireCheck(pack, spec.check, spec.message, spec.errorText?.resolve(), bodyEnv, "查询失败")
-                // Legacy room specs wrap even an empty array as a single candidate row.
-                val emptyLegacyList = query != null && spec.id == "classrooms" && pack.capability(spec.id) == spec &&
-                    (outcome.bodyValue as? List<*>)?.isEmpty() == true
-                val pageRows = if (emptyLegacyList) emptyList<Any?>() else requireRows(pack, spec.rows, bodyEnv)
-                if (pageRows.isEmpty() && expectedTotal != null) throw IOException("查询结果不完整，请稍后重试")
-                if (pagination != null && pageRows.isNotEmpty() && !seenPages.add(pageRows)) {
-                    throw IOException("查询返回重复页，未能取得完整记录")
-                }
-                pageRows.forEach { rawRows.add(it to bodyEnv) }
-                if (pagination == null) break
+        val pagination = spec.pagination
+        val rawRows = mutableListOf<Pair<Any?, Map<String, Any?>>>()
 
-                // Some packs compute the stopping total from the current semester/page.
-                val total = pagination.total?.let { evalExpr(pack, it, bodyEnv) }
-                if (total != null && total != "") {
-                    val count = CampusExprEngine.toLong(total)
-                    if (count > 0) expectedTotal = count
-                }
-                val complete = expectedTotal?.let { rawRows.size.toLong() >= it }
-                    ?: (pageRows.size < pagination.size)
-                if (complete) break
-                if (pageRows.isEmpty() || page == pagination.maxPages) {
-                    throw IOException("查询结果不完整，请稍后重试")
-                }
+        val seenPages = HashSet<List<*>>()
+        var expectedTotal: Long? = null
+        for (page in 1..(pagination?.maxPages ?: 1)) {
+            currentCoroutineContext().ensureActive()
+            val pageEnv = LinkedHashMap(env)
+            if (pagination != null) {
+                pageEnv["page"] = page.toLong()
+                pageEnv["pageSize"] = pagination.size.toLong()
             }
-
-            rawRows.mapNotNull { (row, pageBodyEnv) ->
-                val rowEnv = LinkedHashMap(pageBodyEnv)
-                rowEnv["row"] = row
-                val title = CampusExprEngine.toText(evalExpr(pack, spec.rowTitle, rowEnv)).trim()
-                if (query != null && title.isEmpty()) throw IOException("服务返回的记录缺少标题")
-                if (title.isEmpty()) return@mapNotNull null
-                val details = mutableListOf<String>()
-                val fields = LinkedHashMap<String, String>()
-                for (column in spec.columns) {
-                    val value = CampusExprEngine.toText(evalExpr(pack, column.expr, rowEnv)).trim()
-                    if (value.isEmpty()) continue
-                    if (column.key.isNotEmpty()) fields[column.key] = value
-                    val label = column.label?.resolve().orEmpty().trim()
-                    details.add(if (label.isNotEmpty()) "$label: $value" else value)
-                }
-                CampusRecord(title = title, details = details, fields = fields)
+            val outcome = executeRequest(pack, spec.request, pageEnv, jar, origins = origins)
+            checkSessionExpired(pack, pageEnv, outcome)
+            val bodyEnv = envWithResponse(pageEnv, outcome)
+            requireCheck(pack, spec.check, spec.message, spec.errorText?.resolve(), bodyEnv, "查询失败")
+            // Legacy room specs wrap even an empty array as a single candidate row.
+            val emptyLegacyList = query != null && spec.id == "classrooms" && pack.capability(spec.id) == spec &&
+                (outcome.bodyValue as? List<*>)?.isEmpty() == true
+            val pageRows = if (emptyLegacyList) emptyList<Any?>() else requireRows(pack, spec.rows, bodyEnv)
+            if (pageRows.isEmpty() && expectedTotal != null) throw IOException("查询结果不完整，请稍后重试")
+            if (pagination != null && pageRows.isNotEmpty() && !seenPages.add(pageRows)) {
+                throw IOException("查询返回重复页，未能取得完整记录")
             }
+            pageRows.forEach { rawRows.add(it to bodyEnv) }
+            if (pagination == null) break
+
+            // Some packs compute the stopping total from the current semester/page.
+            val total = pagination.total?.let { evalExpr(pack, it, bodyEnv) }
+            if (total != null && total != "") {
+                val count = CampusExprEngine.toLong(total)
+                if (count > 0) expectedTotal = count
+            }
+            val complete = expectedTotal?.let { rawRows.size.toLong() >= it }
+                ?: (pageRows.size < pagination.size)
+            if (complete) break
+            if (pageRows.isEmpty() || page == pagination.maxPages) {
+                throw IOException("查询结果不完整，请稍后重试")
+            }
+        }
+
+        return rawRows.mapNotNull { (row, pageBodyEnv) ->
+            val rowEnv = LinkedHashMap(pageBodyEnv)
+            rowEnv["row"] = row
+            val title = CampusExprEngine.toText(evalExpr(pack, spec.rowTitle, rowEnv)).trim()
+            if (query != null && title.isEmpty()) throw IOException("服务返回的记录缺少标题")
+            if (title.isEmpty()) return@mapNotNull null
+            val details = mutableListOf<String>()
+            val fields = LinkedHashMap<String, String>()
+            for (column in spec.columns) {
+                val value = CampusExprEngine.toText(evalExpr(pack, column.expr, rowEnv)).trim()
+                if (value.isEmpty()) continue
+                if (column.key.isNotEmpty()) fields[column.key] = value
+                val label = column.label?.resolve().orEmpty().trim()
+                details.add(if (label.isNotEmpty()) "$label: $value" else value)
+            }
+            CampusRecord(title = title, details = details, fields = fields)
         }
     }
 

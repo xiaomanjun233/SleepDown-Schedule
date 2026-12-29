@@ -90,7 +90,6 @@ internal fun LazyListScope.dayAgentProgress(
     facts: DayAgentFacts,
     foreground: Color,
     answerTextStyle: TextStyle,
-    fullPageStyle: Boolean,
     backdrop: Backdrop?,
     config: ScheduleConfigEntity,
     attachmentError: String?,
@@ -103,7 +102,7 @@ internal fun LazyListScope.dayAgentProgress(
             val text = remember(streamingAnswer, facts.sourceHash) {
                 parseAgentActions(streamingAnswer, facts).displayText
             }
-            AgentMarkdownText(text, foreground, answerTextStyle, spacious = fullPageStyle)
+            AgentMarkdownText(text, foreground, answerTextStyle, spacious = true)
         }
     }
     val exhausted = quota?.isExhausted == true

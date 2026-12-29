@@ -448,26 +448,19 @@ internal fun CampusTimetableUpdatePage(
                     config = appState?.config,
                 )
                 CampusCouiDivider()
-                CampusCouiDropdownItem(
+                CampusCouiItem(
                     title = stringResource(R.string.settings_detail_auto_refresh),
-                    summary = when {
-                        !configured -> stringResource(R.string.campus_need_config)
-                        packFreqIdx != 0 -> stringResource(R.string.settings_detail_auto_refresh_summary)
-                        else -> stringResource(R.string.settings_detail_manual_refresh_summary)
+                    summary = stringResource(R.string.campus_update_unified_hint),
+                    value = frequencyLabels[packFreqIdx],
+                    trailing = {
+                        Icon(
+                            imageVector = CouiIcons.Next,
+                            contentDescription = null,
+                            tint = CouiTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(width = 12.dp, height = 24.dp),
+                        )
                     },
-                    items = frequencyLabels,
-                    selectedIndex = packFreqIdx,
-                    onSelectedIndexChange = { idx ->
-                        val hours = CampusTimetableFrequency.hoursForIndex(idx)
-                        meta = CampusCacheStore.updateMeta(context) { current ->
-                            current.copy(update = current.update.copy(intervalHours = hours))
-                        }
-                        CampusTimetableRefreshWorker.updateSchedule(context)
-                        onDataChanged()
-                    },
-                    enabled = !fetching && configured,
-                    backdrop = backdrop,
-                    config = appState?.config,
+                    onClick = onOpenSchoolAccount,
                 )
             }
             CampusCouiDivider()

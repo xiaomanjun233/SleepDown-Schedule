@@ -509,7 +509,8 @@ internal fun CampusRawPageScaffold(
                             .onSizeChanged { measuredTopBarHeightPx = it.height },
                         contentModifier = Modifier.padding(horizontal = sideInset),
                         dark = true,
-                        useCouiBlur = materialEnabled && !isMorphing,
+                        useCouiBlur = materialEnabled,
+                        blurEnabled = materialEnabled && !isMorphing,
                         backdrop = activeChromeBackdrop,
                         colors = CouiTopAppBarDefaults.colors(
                             backgroundColor = Color.Transparent,

@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.glass.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isFinite
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -30,16 +31,18 @@ internal fun rememberScreenScaledBackdrop(
     scale: () -> Float,
     rootPositionOnScreen: () -> Offset,
     rootSize: () -> IntSize,
-    translation: () -> Offset = { Offset.Zero }
+    translation: () -> Offset = { Offset.Zero },
+    compensateConsumerTransform: Boolean = false,
 ): Backdrop? {
     if (backdrop == null) return null
-    return remember(backdrop) {
+    return remember(backdrop, compensateConsumerTransform) {
         ScreenScaledBackdrop(
             delegate = backdrop,
             scale = scale,
             rootPositionOnScreen = rootPositionOnScreen,
             rootSize = rootSize,
-            translation = translation
+            translation = translation,
+            compensateConsumerTransform = compensateConsumerTransform,
         ).also { com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand.link(it, backdrop) }
     }
 }
@@ -49,7 +52,8 @@ private class ScreenScaledBackdrop(
     private val scale: () -> Float,
     private val rootPositionOnScreen: () -> Offset,
     private val rootSize: () -> IntSize,
-    private val translation: () -> Offset
+    private val translation: () -> Offset,
+    private val compensateConsumerTransform: Boolean,
 ) : Backdrop {
 
     override val isCoordinatesDependent: Boolean = true
@@ -80,6 +84,24 @@ private class ScreenScaledBackdrop(
             x = rootOrigin.x + size.width / 2f,
             y = rootOrigin.y + size.height / 2f
         )
+        if (compensateConsumerTransform && delegate is LayerBackdrop) {
+            if (!coordinates.isAttached) return
+            // The panel and its cards have independent, axis-aligned scales. Map
+            // the two corners of the visible source into the moving consumer.
+            // This also includes parent translation, pivot, scroll and row lag.
+            val extent = Offset(size.width.toFloat(), size.height.toFloat()) * zoom
+            val start = rootCenterOnScreen + shift - extent * 0.5f
+            val first = coordinates.screenToLocal(start)
+            val last = coordinates.screenToLocal(start + extent)
+            if (!first.isFinite || !last.isFinite) return
+            withTransform({
+                translate(first.x, first.y)
+                scale((last.x - first.x) / size.width, (last.y - first.y) / size.height, Offset.Zero)
+            }) {
+                drawLayer(delegate.graphicsLayer)
+            }
+            return
+        }
         val consumerOriginOnScreen = coordinates.positionOnScreen()
         val pivotInConsumer = rootCenterOnScreen - consumerOriginOnScreen
         val providerOriginInConsumer = rootOrigin - consumerOriginOnScreen

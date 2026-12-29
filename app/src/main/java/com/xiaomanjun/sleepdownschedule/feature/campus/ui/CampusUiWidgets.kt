@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import com.itos.coui.button.CouiButton
 import com.itos.coui.button.CouiButtonDefaults
@@ -263,6 +264,7 @@ internal fun CampusCouiButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     backdrop: Backdrop? = LocalCampusButtonBackdrop.current,
+    compact: Boolean = false,
 ) {
     val embedded = LocalCampusEmbeddedSettings.current
     val isDark = CouiTheme.isDark
@@ -273,15 +275,21 @@ internal fun CampusCouiButton(
     // matching the Control Center card material (no dark-mode black slabs or blue accents).
     if (!embedded) {
         val isHighlighted = primary && !destructive
+        val minimum = if (compact) 34.dp else CouiButtonDefaults.minHeight
+        val width = if (compact) Modifier else Modifier.fillMaxWidth()
         val textColor = when {
             destructive -> CampusControlTokens.StatusError.copy(alpha = if (effectiveEnabled) 0.96f else 0.45f)
             isHighlighted -> CampusControlTokens.HighlightTextPrimary.copy(alpha = if (effectiveEnabled) 1f else 0.45f)
             else -> CampusControlTokens.TextPrimary.copy(alpha = if (effectiveEnabled) 1f else 0.45f)
         }
-        val textStyle = CouiButtonDefaults.textStyle().copy(
+        val standard = CouiButtonDefaults.textStyle()
+        val textStyle = standard.copy(
             color = textColor,
+            fontSize = if (compact) 14.sp else standard.fontSize,
+            lineHeight = if (compact) 18.sp else standard.lineHeight,
             textAlign = TextAlign.Center,
         )
+        val touch = rememberCouiTouchMotion(compact && effectiveEnabled)
         val press = rememberCouiPressMotion()
         val interactionSource = remember { MutableInteractionSource() }
         CampusControlCardSurface(
@@ -290,15 +298,19 @@ internal fun CampusCouiButton(
             highlighted = isHighlighted,
             dialogCard = false,
             dark = true,
-            cornerRadius = 24.dp,
+            cornerRadius = if (compact) 17.dp else 24.dp,
             cornerWeight = 2f,
+            controlOutline = compact,
             modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = CouiButtonDefaults.minHeight)
+                .then(width)
+                .heightIn(min = minimum)
+                .then(if (compact) Modifier.couiTouchMotion(touch, effectiveEnabled) else Modifier)
                 .couiPressMotion(press, enabled = effectiveEnabled, cancelOnConsumedMove = true)
                 .graphicsLayer {
-                    scaleX = press.scale.value
-                    scaleY = press.scale.value
+                    translationX = touch.translationX.value
+                    translationY = touch.translationY.value
+                    scaleX = touch.scaleX.value * press.scale.value
+                    scaleY = touch.scaleY.value * press.scale.value
                 }
                 .clickable(
                     interactionSource = interactionSource,
@@ -310,9 +322,9 @@ internal fun CampusCouiButton(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = CouiButtonDefaults.minHeight)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .then(width)
+                    .heightIn(min = minimum)
+                    .padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 10.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -774,6 +786,7 @@ internal fun CampusCouiDropdownItem(
     enabled: Boolean = true,
     backdrop: Backdrop? = null,
     config: ScheduleConfigEntity? = null,
+    inline: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var transferred by remember { mutableStateOf(false) }
@@ -809,35 +822,34 @@ internal fun CampusCouiDropdownItem(
             )
         }
     }
-    CampusCouiItem(
-        title = title,
-        summary = summary,
-        enabled = enabled && items.isNotEmpty(),
-        onClick = {
-            expanded = !expanded
-            if (expanded) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-        },
-        trailing = {
-            Row(
-                modifier = Modifier.padding(start = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.graphicsLayer { alpha = if (transferred) 0f else 1f }) { trigger() }
-                SettingsDropdownPopup(
-                    items = items,
-                    selectedIndex = selectedIndex,
-                    show = expanded,
-                    backdrop = backdrop,
-                    config = popupConfig,
-                    maxHeight = 318.dp,
-                    onDismiss = { expanded = false },
-                    onDismissFinished = { transferred = false },
-                    onSelected = onSelectedIndexChange,
-                    collapseContent = trigger,
-                )
-            }
-        },
-    )
+    val toggle = {
+        expanded = !expanded
+        if (expanded) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+    }
+    val active = enabled && items.isNotEmpty()
+    val anchor: @Composable () -> Unit = {
+        Row(
+            modifier = if (inline) Modifier.clickable(enabled = active, role = Role.Button, onClickLabel = title, onClick = toggle)
+                .heightIn(min = 36.dp) else Modifier.padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.graphicsLayer { alpha = if (transferred) 0f else 1f }) { trigger() }
+            SettingsDropdownPopup(
+                items = items,
+                selectedIndex = selectedIndex,
+                show = expanded,
+                backdrop = backdrop,
+                config = popupConfig,
+                maxHeight = 318.dp,
+                onDismiss = { expanded = false },
+                onDismissFinished = { transferred = false },
+                onSelected = onSelectedIndexChange,
+                collapseContent = trigger,
+            )
+        }
+    }
+    if (inline) anchor()
+    else CampusCouiItem(title = title, summary = summary, enabled = active, onClick = toggle, trailing = anchor)
 }
 
 /**

@@ -141,7 +141,8 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.previewCourseEdits
 import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
 import com.xiaomanjun.sleepdownschedule.feature.agent.LocalDayAgentCountdownCinematic
-import com.xiaomanjun.sleepdownschedule.feature.agent.rememberDayAgentBackgroundMotionState
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentMovingCard
+import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusAssistantOrigin
 import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusControlCenterOverlay
 import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusControlPhase
 import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusPullEntryHint
@@ -256,7 +257,6 @@ fun CourseScheduleAppUi(
     }
     val allSchedulesState by schedules
     val message by viewModel.snackbar.collectAsStateWithLifecycle()
-    val dayAgentBackgroundMotionState = rememberDayAgentBackgroundMotionState()
     val dayAgentCountdownCinematic = remember { DayAgentCountdownCinematicState() }
     val dayAssistantPager = remember { DayAssistantPager() }
     // Saving may activate a new schedule before the import window has finished retracting.
@@ -476,10 +476,10 @@ fun CourseScheduleAppUi(
     )
     fun campusPullAvailable() = !pullExclusions.blocked && !homeBackgroundOverlayActive &&
         !courseCopy.active && dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
-        pickerState.phase is CustomizeUiState.Home && dayAgentBackgroundMotionState.progress.value < 0.001f
+        pickerState.phase is CustomizeUiState.Home
     val overlays = rememberHomeOverlayBackdrops(
         scene, homeWindow, courseEditorSessions, courseOverlapPreview, menu.motion,
-        previewProgress, dayAgentBackgroundMotionState, campusPull
+        previewProgress, campusPull
     )
     val wallpaperLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -525,7 +525,7 @@ fun CourseScheduleAppUi(
         pickerFrames, visualState, wallpaperImages, homeWallpaperRecordKey, courseColors.signature,
         homeMode, calendar, editingCourseId, editingCourseIds,
         activeHomeAnchoredOverlay, addButtonHidden, pageMotion, courseOverlapPreview
-    )
+    ) + if (campusPull.assistantReady) "|day-card-hidden" else ""
     val depth = homeOverlayDepth(
         courseEditorSessions, courseOverlapPreview, menu.motion, activeHomeAnchoredOverlay,
         menu.request, personalizationSession, previewProgress, preserveHomeOverlayMotion
@@ -692,8 +692,7 @@ fun CourseScheduleAppUi(
         !courseCopy.active && !dialogs.visible &&
         quickSettings.draft == null &&
         courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
-        (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker) &&
-        dayAgentBackgroundMotionState.progress.value < 0.001f
+        (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker)
     val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
         menu,
         homeWindow,
@@ -873,7 +872,7 @@ fun CourseScheduleAppUi(
             LocalVisualEffects.current.usesCouiDock && dockVisible
         val dockUnderlay = if (couiDockEnabled) rememberDockUnderlay() else null
         HomeSceneLayers(
-            depth, dayAgentBackgroundMotionState,
+            depth,
             courseShortcuts, courseOverlapPreview, pickerState, recorder, pageMotion,
             homeBackgroundFreezeActive, homeCaptureFrameKey, visualState.config.id, prompts,
             campusPull = campusPull,
@@ -998,13 +997,21 @@ fun CourseScheduleAppUi(
                                 },
                                 onSwipeDay = calendar::swipeDay,
                                 onContentUnderTopBarChange = { if (screen is Screen.Home) homeContentUnderTopBar = it },
-                                dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
+                                onOpenDayAgent = { source ->
+                                    campusPull.openAssistantFromDay(
+                                        CampusAssistantOrigin(
+                                            bounds = source.bounds,
+                                            cornerRadius = source.cornerRadius,
+                                            onReady = source.onReady,
+                                            onReturning = source.onReturning,
+                                            onClosed = source.onClosed,
+                                        ) { frame, alpha ->
+                                            DayAgentMovingCard(source, state.config, overlays.dayAgent, frame, alpha)
+                                        }
+                                    )
+                                },
                                 assistantPager = dayAssistantPager,
                                 onCourseClick = homeCourseClick,
-                                onAgentAction = handleHomeAgentAction,
-                                onAgentImportFile = { uris ->
-                                    importRoute.open(files = uris)
-                                },
                                 onUpdateCourseSingleWeek = viewModel::updateCourseSingleWeek,
                                 onDeleteCourseSingleWeek = { course, week ->
                                     dialogs.delete(listOf(course), week)
@@ -1089,8 +1096,7 @@ fun CourseScheduleAppUi(
                 !prompts.showFestiveOffer &&
                 !prompts.showAiOffer &&
                 prompts.holiday == null &&
-                menu.motion.phase == HomeAnchoredOverlayPhase.Idle &&
-                dayAgentBackgroundMotionState.progress.value < 0.001f,
+                menu.motion.phase == HomeAnchoredOverlayPhase.Idle,
             dark = appearance.darkTheme,
             modifier = Modifier.zIndex(105f),
         )
@@ -1106,11 +1112,9 @@ fun CourseScheduleAppUi(
                     state = state,
                     backdrop = agentCardBackdrop,
                     panelBackdrop = agentPanelBackdrop,
+                    isMorphing = !campusPull.detailSettled,
                     onAgentAction = handleHomeAgentAction,
-                    onImportFile = { uris ->
-                        campusPull.resetImmediate()
-                        importRoute.open(files = uris)
-                    },
+                    onImportFile = { uris -> importRoute.open(files = uris) },
                     onDismissToHome = campusPull::resetImmediate,
                     onBack = onAgentBack,
                 )

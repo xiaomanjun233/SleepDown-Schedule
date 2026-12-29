@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import android.app.Application
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -12,17 +13,26 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.transition.legacy.sharedViewGeometry
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Rule
@@ -37,6 +47,59 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DayAgentCardHandoffTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun afterAnExamTheWholeHeadlineGoesIdleAndTheEveningPreviewStaysBelow() {
+        val date = LocalDate.of(2026, 12, 29)
+        val course = CourseEntity(1, "Math", null, null, 2, listOf(1), listOf(1),
+            WeekParity.ALL, null, itemType = CourseItemType.EXAM)
+        val exam = AgentCourseSlot(course, date, LocalTime.of(9, 0), LocalTime.of(11, 7))
+        var now by mutableStateOf(date.atTime(11, 6))
+        var today by mutableStateOf(listOf(exam))
+        lateinit var visual: DayAgentCardVisual
+        var height = 0
+        compose.setContent {
+            val facts = DayAgentFacts(date, now, today, listOf(exam.copy(date = date.plusDays(1))),
+                today, null, "fixture")
+            val presentation = rememberDayAgentPresentation(facts, false, true, false, false, true, false)
+            SideEffect { visual = presentation.visual }
+            DayAgentCardVisualContent(presentation.visual, Color.White, presentation.accent,
+                Modifier.width(310.dp).onSizeChanged { height = it.height })
+        }
+        val activeHeight = compose.runOnIdle {
+            assertEquals("Math", visual.courseName)
+            assertEquals(60L, visual.countdownSeconds)
+            assertTrue(height > 0)
+            height
+        }
+        val activeWeatherTop = compose.onNodeWithText(visual.weatherText).getUnclippedBoundsInRoot().top
+        compose.runOnIdle { now = date.atTime(11, 7) }
+        val headline = compose.runOnIdle {
+            assertEquals("after exam", activeHeight, height)
+            assertNull(visual.courseName)
+            assertTrue(visual.countdownText.isBlank())
+            assertTrue(visual.courseCountText.isBlank())
+            assertTrue(visual.activityLabel.isNotBlank())
+            visual.activityLabel
+        }
+        assertEquals("weather stays bottom-aligned after exam", activeWeatherTop,
+            compose.onNodeWithText(visual.weatherText).getUnclippedBoundsInRoot().top)
+        compose.runOnIdle { today = emptyList() }
+        compose.runOnIdle {
+            assertEquals(headline, visual.activityLabel)
+            assertEquals("empty day", activeHeight, height)
+        }
+        assertEquals("weather stays bottom-aligned on empty day", activeWeatherTop,
+            compose.onNodeWithText(visual.weatherText).getUnclippedBoundsInRoot().top)
+        compose.runOnIdle { now = date.atTime(22, 0) }
+        compose.runOnIdle {
+            assertNull(visual.courseName)
+            assertTrue(visual.countdownText.isBlank())
+            assertTrue(visual.courseCountText.contains("09:00") && visual.courseCountText.contains("Math"))
+            assertEquals("tomorrow preview", activeHeight, height)
+        }
+        assertEquals("weather stays bottom-aligned for tomorrow preview", activeWeatherTop,
+            compose.onNodeWithText(visual.weatherText).getUnclippedBoundsInRoot().top)
+    }
 
     @Test fun elapsedCountdownReturnsWithTheSamePixelsAsTheRestoredCard() {
         val first = DayAgentCardVisual(
@@ -54,12 +117,9 @@ class DayAgentCardHandoffTest {
         lateinit var animate: (Boolean) -> Unit
         compose.setContent {
             val scope = rememberCoroutineScope()
-            val motion = remember {
-                DayAgentDialogPresentationState(scope, DayAgentBackgroundMotionState())
-            }
+            val progress = remember { Animatable(0f) }
             animate = { closing ->
-                motion.closing = closing
-                scope.launch { motion.expansion.animateTo(if (closing) 0f else 1f, tween(520)) }
+                scope.launch { progress.animateTo(if (closing) 0f else 1f, tween(520)) }
             }
             val density = LocalDensity.current
             val radius = with(density) { 28.dp.toPx() }
@@ -80,14 +140,11 @@ class DayAgentCardHandoffTest {
                 }
                 val size = foreground.layer?.size
                 if (recording && size != null) {
-                    val source = DayAgentDialogSourceAppearance(
-                        Rect(0f, 0f, size.width.toFloat(), size.height.toFloat()),
-                        28.dp, visual, Color.Black, accent, tokens, foreground
-                    )
-                    DayAgentDialogMaterial(
-                        null, config, Modifier.matchParentSize().graphicsLayer { alpha = if (hidden) 1f else 0f }, source.cornerRadius,
-                        { motion.dayShellShape(density, radius, target) }, tokens, motion.expansion.asState()
-                    ) { DayAgentMorphCard(source, motion, radius, target) }
+                    val bounds = Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
+                    val source = DayAgentCardSource(bounds, 28.dp, visual, accent, tokens, foreground, {}, {}, {})
+                    DayAgentMovingCard(source, config, null, frame = {
+                        sharedViewGeometry(bounds, bounds, radius, target, progress.value, progress.value)
+                    }, opacity = { if (hidden) 1f - progress.value else 0f })
                 }
             }
         }
@@ -108,12 +165,12 @@ class DayAgentCardHandoffTest {
         compose.runOnIdle { recording = true }
         nextFrame()
         checkPixels("Preparing source", before)
-        // Like the real popup, mount the shell at zero opacity before switching owners.
         nextFrame()
-        checkPixels("Overlay laid out", before)
+        checkPixels("Moving layer laid out", before)
+        compose.runOnIdle { assertNotNull(foreground.layer) }
         compose.runOnIdle { hidden = true }
         nextFrame()
-        checkPixels("First popup frame", before)
+        checkPixels("First moving card frame", before)
         compose.runOnIdle { animate(false) }
         compose.mainClock.advanceTimeBy(640)
         compose.runOnIdle {

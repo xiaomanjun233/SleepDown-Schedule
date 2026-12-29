@@ -8,7 +8,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.arrangementForWrite
 import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
-import com.xiaomanjun.sleepdownschedule.model.courseNameGroupKey
+import com.xiaomanjun.sleepdownschedule.model.managedCourseGroupKey
 
 /** Owns editor writes and their optimistic checks. Imports and confirmed AI plans reuse the same normalization inside their own transaction. */
 internal class CourseTransactions(
@@ -135,7 +135,7 @@ internal class CourseTransactions(
             val current = requireCurrentCourse(scheduleId, original)
             val originalName = current.name.trim()
             val related = courseDao.getCourses(scheduleId).filter {
-                it.id == current.id || it.name.trim() == originalName
+                it.id == current.id || (it.itemType == current.itemType && it.name.trim() == originalName)
             }.map {
                 it.copy(
                     name = edited.name,
@@ -169,8 +169,8 @@ internal class CourseTransactions(
         database.withTransaction {
             require(activeScheduleId() == scheduleId) { "当前课表已变化，请重新选择课程" }
             val expected = courses.map { it.originalArrangement() }.toSet()
-            val keys = expected.map(::courseNameGroupKey).toSet()
-            val current = courseDao.getCourses(scheduleId).filter { courseNameGroupKey(it) in keys }
+            val keys = expected.map(::managedCourseGroupKey).toSet()
+            val current = courseDao.getCourses(scheduleId).filter { managedCourseGroupKey(it) in keys }
             require(current.toSet() == expected) { "所选课程的安排已变化，请重新确认" }
             current.filterNot { it.id in retainedIds }.forEach { courseDao.deleteCourse(it.id) }
         }

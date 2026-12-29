@@ -14,6 +14,7 @@ data class LocalCommitReceipt(@PrimaryKey val operation: String, val token: Stri
     companion object {
         const val RESTORE = "restore"
         const val REFRESH_REVIEW = "refresh_review"
+        val automaticCourseColors = LocalCommitReceipt("automatic_course_colors", "1")
     }
 }
 

@@ -24,6 +24,7 @@ import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableCourse
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableResult
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
+import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleCoordinator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -189,6 +190,7 @@ internal object CampusTimetableRefreshCoordinator {
         context: Context,
         manual: Boolean,
         targetScheduleIdOverride: Int? = null,
+        dashboardPackId: String? = null,
     ): CampusTimetableRefreshOutcome = mutex.withLock {
         val app = context.applicationContext
         val pack = CampusPackRepository.shared.activePack(app)
@@ -200,7 +202,10 @@ internal object CampusTimetableRefreshCoordinator {
             return@withLock CampusTimetableRefreshOutcome(false, false, app.getString(R.string.campus_need_config))
         }
         val meta = CampusCacheStore.loadMeta(app)
-        if (!manual && meta.update.intervalHours <= 0) {
+        if (dashboardPackId != null && (pack.id != dashboardPackId || AutoRefreshReviewStore.load(app) != null)) {
+            return@withLock CampusTimetableRefreshOutcome(false, false, "")
+        }
+        if (!manual && dashboardPackId == null && meta.update.intervalHours <= 0) {
             return@withLock CampusTimetableRefreshOutcome(true, false, "")
         }
         try {
@@ -220,6 +225,10 @@ internal object CampusTimetableRefreshCoordinator {
                 repository.activeSnapshot()
             }
             val result = CampusPackRuntime().fetchTimetable(pack, creds, spec)
+            if (CampusPackRepository.shared.selectedPackId(app) != pack.id ||
+                CampusCredentialStore.load(app, pack.id) != creds ||
+                (dashboardPackId != null && AutoRefreshReviewStore.load(app) != null)
+            ) return@withLock CampusTimetableRefreshOutcome(false, false, "")
             val summary = computeCampusTimetableDiff(targetState.courses, result.courses)
             val now = System.currentTimeMillis()
             CampusCacheStore.updateMeta(app) { current ->
@@ -278,6 +287,14 @@ internal object CampusTimetableRefreshCoordinator {
     }
 }
 
+class CampusRecordsRefreshWorker(
+    context: Context,
+    parameters: WorkerParameters,
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result =
+        if (CampusDashboardRefresh.refreshDaily(applicationContext)) Result.success() else Result.failure()
+}
+
 class CampusTimetableRefreshWorker(
     context: Context,
     parameters: WorkerParameters,
@@ -295,6 +312,7 @@ class CampusTimetableRefreshWorker(
 
     companion object {
         private const val WorkName = "campus_pack_timetable_auto_refresh"
+        private const val RecordsWorkName = "campus_pack_records_daily_refresh"
 
         internal fun updateSchedule(context: Context) {
             enqueue(context, ExistingPeriodicWorkPolicy.UPDATE)
@@ -309,27 +327,35 @@ class CampusTimetableRefreshWorker(
             val manager = WorkManager.getInstance(app)
             val pack = CampusPackRepository.shared.activePack(app)
             val meta = CampusCacheStore.loadMeta(app)
+            val configured = pack != null && CampusCredentialStore.isConfigured(app, pack)
+            val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val hours = meta.update.intervalHours
-            val enabled = pack != null &&
-                pack.timetableCapability() != null &&
-                CampusCredentialStore.isConfigured(app, pack) &&
-                hours > 0
-            if (!enabled) {
-                manager.cancelUniqueWork(WorkName)
-                return
-            }
             val normalizedHours = if (hours >= CampusTimetableFrequency.WeeklyHours) {
                 CampusTimetableFrequency.WeeklyHours.toLong()
             } else {
                 CampusTimetableFrequency.DailyHours.toLong()
             }
+            // Records and timetable share one auto-refresh schedule (default daily).
+            if (pack != null && configured && hours > 0 && CampusDashboardRefresh.hasRecords(pack)) {
+                val request = PeriodicWorkRequestBuilder<CampusRecordsRefreshWorker>(normalizedHours, TimeUnit.HOURS)
+                    .setConstraints(network)
+                    .setInitialDelay(if (policy == ExistingPeriodicWorkPolicy.UPDATE) normalizedHours else 0L, TimeUnit.HOURS)
+                    .build()
+                manager.enqueueUniquePeriodicWork(RecordsWorkName, policy, request)
+            } else {
+                manager.cancelUniqueWork(RecordsWorkName)
+            }
+            val enabled = pack != null &&
+                pack.timetableCapability() != null &&
+                configured &&
+                hours > 0
+            if (!enabled) {
+                manager.cancelUniqueWork(WorkName)
+                return
+            }
             val request = PeriodicWorkRequestBuilder<CampusTimetableRefreshWorker>(normalizedHours, TimeUnit.HOURS)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
-                .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
-                )
+                .setConstraints(network)
                 .setInitialDelay(normalizedHours, TimeUnit.HOURS)
                 .build()
             manager.enqueueUniquePeriodicWork(WorkName, policy, request)

@@ -45,7 +45,6 @@ import kotlin.math.min
 @Composable
 fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
     val context = LocalContext.current
-    var enabled by remember { mutableStateOf(DayAgentPreferences.isEnabled(context)) }
     var weatherEnabled by remember { mutableStateOf(DayAgentPreferences.isWeatherEnabled(context)) }
     var memoryEnabled by remember { mutableStateOf(DayAgentPreferences.isMemoryEnabled(context)) }
     var memoryText by remember { mutableStateOf(DayAgentPreferences.memory(context)) }
@@ -69,22 +68,10 @@ fun DayAgentSettingsScreen(state: AppState, backdrop: Backdrop?) {
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        title = context.getString(R.string.settings_detail_enable_assistant),
-                        subtitle = context.getString(R.string.settings_detail_enable_assistant_summary),
-                        checked = enabled,
-                        backdrop = backdrop,
-                        onCheckedChange = {
-                            enabled = it
-                            DayAgentPreferences.setEnabled(context, it)
-                        }
-                    )
-                    SettingsDivider()
-                    SettingsToggleRow(
                         title = context.getString(R.string.settings_detail_weather),
                         subtitle = context.getString(R.string.settings_detail_weather_summary),
                         checked = weatherEnabled,
                         backdrop = backdrop,
-                        enabled = enabled,
                         onCheckedChange = {
                             weatherEnabled = it
                             DayAgentPreferences.setWeatherEnabled(context, it)

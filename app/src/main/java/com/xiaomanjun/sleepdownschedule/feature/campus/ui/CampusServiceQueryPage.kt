@@ -82,33 +82,80 @@ internal fun CampusServiceQueryPage(
     onEditProfile: (() -> Unit)?,
     onBack: () -> Unit,
 ) {
+    if (service.id != "classrooms" || service.parameters.isEmpty()) {
+        CampusQueryContent(pack, service, profileFields, backdrop, panelBackdrop, onOpenSchoolAccount, onEditProfile, onBack)
+        return
+    }
+    ClassroomPages(
+        selector = { open ->
+            CampusQueryContent(pack, service, profileFields, backdrop, panelBackdrop, onOpenSchoolAccount, onEditProfile,
+                onBack, open = open)
+        },
+        results = { target, close ->
+            CampusQueryContent(pack, service, profileFields, backdrop, panelBackdrop, onOpenSchoolAccount, onEditProfile,
+                close, destination = target)
+        },
+    )
+}
+
+// An empty UI selection means all day. Keep optional fields empty for the school's
+// all-day expression, and expand required ranges using only the returned school slots.
+internal fun CampusQueryParameter.classroomPeriodValue(selection: String, periods: List<CampusTimeSlot>): String {
+    if (selection.isNotBlank() || !required) return selection
+    val numbers = periods.map { it.number }.filter { it in bounds }
+    return if (numbers.isEmpty()) "" else "${numbers.min()}-${numbers.max()}"
+}
+
+@Composable
+private fun CampusQueryContent(
+    pack: CampusPack,
+    service: CampusServiceQuery,
+    profileFields: Map<String, String>,
+    backdrop: Backdrop?,
+    panelBackdrop: Backdrop?,
+    onOpenSchoolAccount: () -> Unit,
+    onEditProfile: (() -> Unit)?,
+    onBack: () -> Unit,
+    open: ((ClassroomDestination) -> Unit)? = null,
+    destination: ClassroomDestination? = null,
+) {
     val context = LocalContext.current.applicationContext
     val focus = LocalFocusManager.current
     val classrooms = service.id == "classrooms"
+    val building = service.parameters.firstOrNull {
+        classrooms && it.key == "building" && it.widget == CampusQueryWidget.CHOICE
+    }
+    val pickingBuilding = open != null && building != null
+    // Delay dependent floor/period requests and validation until the user confirms a building.
+    val queryFields = if (pickingBuilding) service.parameters.filter { it == building || it.key == "campus" }
+        else service.parameters
     val runtime = remember { CampusPackRuntime() }
     val today = remember { LocalDate.now() }
     val days = remember { List(14) { today.with(DayOfWeek.MONDAY).plusDays(it.toLong()) } }
     var values by remember {
-        val defaults = service.defaults(today).toMutableMap()
+        val defaults = (destination?.values ?: service.defaults(today)).toMutableMap()
         for (field in service.parameters) {
+            if (classrooms && destination == null && field.widget == CampusQueryWidget.TIME) defaults[field.key] = ""
             if (field.widget == CampusQueryWidget.DATE && days.none { it.toString() == defaults[field.key] }) {
                 defaults[field.key] = today.toString()
             }
         }
         mutableStateOf<Map<String, String>>(defaults)
     }
-    var filters by remember { mutableStateOf(CampusServiceFilters()) }
+    var filters by remember { mutableStateOf(destination?.filters ?: CampusServiceFilters()) }
+    var initialQuery by remember { mutableStateOf(destination != null) }
+    var adjusting by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var request by remember { mutableStateOf<Map<String, String>?>(values.takeIf { service.parameters.isEmpty() }) }
     var result by remember { mutableStateOf<List<CampusRecord>?>(null) }
     var failure by remember { mutableStateOf<Int?>(null) }
-    val dependencies = service.parameters.mapNotNull { field ->
+    val dependencies = queryFields.mapNotNull { field ->
         val source = field.source
         if (source != null || field.widget == CampusQueryWidget.TIME) {
             field.key to source?.dependsOn.orEmpty().map { values[it] }
         } else null
     }.toMap()
-    var loaded by remember { mutableStateOf<Map<String, List<String?>>>(emptyMap()) }
+    var loaded by remember { mutableStateOf(destination?.loaded.orEmpty()) }
     val keys = dependencies.keys.filterTo(mutableSetOf()) { loaded[it] != dependencies[it] }
 
     LaunchedEffect(dependencies, reload) {
@@ -135,6 +182,7 @@ internal fun CampusServiceQueryPage(
 
     fun change(name: String, value: String) {
         if (value == values[name]) return
+        initialQuery = false
         values = service.edit(values, name, value)
         request = null
         result = null
@@ -163,8 +211,16 @@ internal fun CampusServiceQueryPage(
     }
 
     val rows = result
-    val canSubmit = service.parameters.all { field ->
-        val current = values[field.key].orEmpty().trim()
+    val dayTime = if (classrooms) service.parameters.singleOrNull { it.widget == CampusQueryWidget.TIME }
+        ?.takeIf { field -> filters.periods.any { it.number in field.bounds } } else null
+    val day = remember(service, profileFields, values, filters, rows) { ClassroomDayState() }
+    val inputValues = if (!classrooms) values else values.toMutableMap().apply {
+        for (field in queryFields) if (field.widget == CampusQueryWidget.TIME) {
+            this[field.key] = field.classroomPeriodValue(values[field.key].orEmpty(), filters.periods)
+        }
+    }
+    val canSubmit = queryFields.all { field ->
+        val current = inputValues[field.key].orEmpty().trim()
         when {
             current.isEmpty() -> !field.required
             field.widget == CampusQueryWidget.CHOICE ->
@@ -176,13 +232,51 @@ internal fun CampusServiceQueryPage(
             else -> true
         }
     }
+    fun submit() {
+        focus.clearFocus()
+        result = null
+        failure = null
+        adjusting = false
+        request = inputValues
+    }
+    LaunchedEffect(initialQuery, keys, canSubmit) {
+        if (initialQuery && keys.isEmpty()) {
+            initialQuery = false
+            if (canSubmit) submit() else adjusting = true
+        }
+    }
+    val buttonTitle = stringResource(when {
+        !classrooms -> R.string.campus_utilities_search
+        service.parameters.isEmpty() && pack.recordsCapability("classrooms") != null -> R.string.campus_classrooms_today
+        else -> R.string.campus_classrooms_search
+    })
+    val busy = initialQuery || request != null || keys.isNotEmpty()
+    val resultsTitle = building?.choices(values, filters)?.firstOrNull { it.value == values["building"] }?.label
+        ?: stringResource(R.string.campus_classrooms_results)
     CampusRecordsScaffold(
-        title = service.title.resolve(),
+        title = destination?.title ?: service.title.resolve(),
         onBack = onBack, backdrop = backdrop, panelBackdrop = panelBackdrop, actions = {},
+        floatingBottom = if (classrooms) { { chrome ->
+            ClassroomQueryButton(buttonTitle, canSubmit, busy, chrome) { anchor ->
+                if (open == null) submit() else {
+                    focus.clearFocus()
+                    open(ClassroomDestination(resultsTitle, anchor, values, filters, loaded))
+                }
+            }
+        } } else null,
     ) {
         item("filters") {
-            if (service.parameters.isNotEmpty()) CampusCouiGroup(backdrop = backdrop) {
-                service.parameters.forEachIndexed { index, field ->
+            val fields = if (destination == null) queryFields else queryFields.filterNot { field ->
+                field.key == "building" || field.key == "campus" || (building == null && !adjusting && failure == null && rows?.isEmpty() != true &&
+                    (field.widget == CampusQueryWidget.DATE || field.widget == CampusQueryWidget.TIME))
+            }
+            if (classrooms) ClassroomFilters(
+                fields, days, today, values, filters, keys, backdrop,
+                change = ::change,
+            )
+            val remaining = if (classrooms) fields.filterNot { it.inClassroomPicker() } else fields
+            if (remaining.isNotEmpty()) CampusCouiGroup(backdrop = backdrop, topSpacing = if (classrooms) 12.dp else null) {
+                remaining.forEachIndexed { index, field ->
                     val label = field.label.resolve()
                     val current = values[field.key].orEmpty()
                     if (index > 0) CampusCouiDivider()
@@ -222,20 +316,9 @@ internal fun CampusServiceQueryPage(
                     onAction = { loaded = loaded - filters.failed; reload++ },
                 )
             }
-            CampusCouiButton(
-                text = stringResource(when {
-                    !classrooms -> R.string.campus_utilities_search
-                    pack.recordsCapability("classrooms") != null -> R.string.campus_classrooms_today
-                    else -> R.string.campus_classrooms_search
-                }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                enabled = canSubmit, loading = request != null || keys.isNotEmpty(), backdrop = backdrop,
-                onClick = {
-                    focus.clearFocus()
-                    result = null
-                    failure = null
-                    request = values
-                },
+            if (!classrooms) CampusCouiButton(
+                text = buttonTitle, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                enabled = canSubmit, loading = busy, backdrop = backdrop, onClick = ::submit,
             )
             if (onEditProfile != null) CampusCouiButton(
                 text = stringResource(R.string.campus_service_edit_account), primary = false,
@@ -253,27 +336,33 @@ internal fun CampusServiceQueryPage(
             )
         }
         if (!rows.isNullOrEmpty()) {
-            if (classrooms) item("count") {
-                CampusCouiNoticeGroup(stringResource(R.string.campus_classrooms_count, rows.size), backdrop)
-            }
-            items(rows) { row ->
+            if (classrooms) {
+                val labels = service.records.columns.filter { it.key.isNotEmpty() }
+                    .associate { it.key to it.label?.resolve().orEmpty().trim() }
+                classroomResults(rows, backdrop, labels, service.parameters, values, filters.periods, today,
+                    onRoomClick = if (dayTime != null) day::open else null,
+                    onAdjust = if (destination == null || building != null) null else { { adjusting = !adjusting } })
+            } else items(rows) { row ->
                 CampusCouiGroup(backdrop = backdrop, topSpacing = 10.dp) {
-                    if (classrooms) {
-                        CampusCouiItem(title = row.title, summary = row.details.joinToString(" · "))
-                    } else {
-                        CampusCouiItem(title = row.title)
-                        val entries = service.records.columns.mapNotNull { column ->
-                            val value = row.fields[column.key] ?: return@mapNotNull null
-                            column.label?.resolve().orEmpty() to value
-                        }
-                        val display = if (entries.size == row.details.size) entries else row.details.map { "" to it }
-                        for ((label, value) in display) {
-                            CampusCouiDivider()
-                            if (label.isEmpty()) CampusCouiItem(title = value)
-                            else CampusCouiItem(title = label, value = value)
-                        }
+                    CampusCouiItem(title = row.title)
+                    val entries = service.records.columns.mapNotNull { column ->
+                        val value = row.fields[column.key] ?: return@mapNotNull null
+                        column.label?.resolve().orEmpty() to value
+                    }
+                    val display = if (entries.size == row.details.size) entries else row.details.map { "" to it }
+                    for ((label, value) in display) {
+                        CampusCouiDivider()
+                        if (label.isEmpty()) CampusCouiItem(title = value)
+                        else CampusCouiItem(title = label, value = value)
                     }
                 }
+            }
+        }
+    }
+    if (dayTime != null && day.room != null) {
+        ClassroomDayDialog(day, dayTime, values, filters) { input, missing ->
+            withSchoolAccount(context, pack, service) { account ->
+                runtime.fetchClassroomDay(pack, account, service, input, missing, profileFields)
             }
         }
     }

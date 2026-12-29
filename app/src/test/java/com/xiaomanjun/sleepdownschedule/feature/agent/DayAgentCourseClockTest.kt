@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import java.time.LocalDate
@@ -16,6 +17,28 @@ class DayAgentCourseClockTest {
     private val course = CourseEntity(1, "课程", null, null, 3, listOf(1, 2), listOf(1),
         WeekParity.ALL, null)
     private val slot = AgentCourseSlot(course, date, LocalTime.of(8, 0), LocalTime.of(9, 40))
+
+    @Test fun examsAndTasksUseOneIntervalAcrossTheBellBreak() {
+        for (type in listOf(CourseItemType.EXAM, CourseItemType.TODO)) {
+            val event = slot.copy(course = course.copy(itemType = type))
+            val focus = agentLessonFocus(listOf(event), periods, date.atTime(8, 50))!!
+            assertEquals(AgentLessonPhase.IN_CLASS, focus.phase)
+            assertEquals(date.atTime(9, 40), focus.transitionAt)
+            assertEquals(null, agentLessonFocus(listOf(event), periods, date.atTime(9, 40)))
+        }
+    }
+
+    @Test fun idleLinesDoNotFlickerOrRepeatInAnOvernightRotation() {
+        val lines = Array(8) { it.toString() }
+        val start = date.atTime(22, 0)
+        val shown = (0L..7L).map { hour ->
+            val at = start.plusHours(hour)
+            val text = dayAgentIdleLine(at, 1, lines)
+            assertEquals(text, dayAgentIdleLine(at.plusMinutes(59), 1, lines))
+            text
+        }
+        assertEquals(lines.toSet(), shown.toSet())
+    }
 
     @Test fun assistantMovesThroughEachLessonAndBreak() {
         val beforeBreak = agentLessonFocus(listOf(slot), periods, date.atTime(8, 40))!!

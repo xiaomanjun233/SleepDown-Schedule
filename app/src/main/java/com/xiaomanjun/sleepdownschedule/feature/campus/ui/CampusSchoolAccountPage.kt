@@ -142,6 +142,7 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackCatalogue
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackCategory
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackSummary
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusDashboardRefresh
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusPackRuntime
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableFrequency
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshCoordinator
@@ -494,6 +495,7 @@ internal fun CampusSchoolAccountPage(
                     onRetryDownload = { summary?.let(::startPackDownload) },
                     onSaved = { savedPack, msg ->
                         repository.selectPack(context, savedPack.id)
+                        CampusDashboardRefresh.request(context, savedPack.id, afterBinding = true)
                         CampusTimetableRefreshWorker.updateSchedule(context)
                         credentialVersion += 1
                         setStatus(msg, success = true)
@@ -1964,6 +1966,41 @@ private fun CampusAccountDashboard(
                         onClick = onEditCredentials,
                     )
                     CampusCouiDivider()
+                    if (CampusDashboardRefresh.hasRecords(pack) || packSupportsTimetable) {
+                        val hasRecords = CampusDashboardRefresh.hasRecords(pack)
+                        CampusCouiDropdownItem(
+                            title = stringResource(R.string.settings_detail_auto_refresh),
+                            summary = stringResource(
+                                when {
+                                    hasRecords && packSupportsTimetable -> R.string.campus_unified_refresh_summary
+                                    packSupportsTimetable -> R.string.settings_detail_auto_refresh_summary
+                                    else -> R.string.campus_records_refresh_summary
+                                }
+                            ),
+                            items = listOf(
+                                stringResource(R.string.settings_detail_never),
+                                stringResource(R.string.settings_detail_daily),
+                                stringResource(R.string.settings_detail_weekly),
+                            ),
+                            selectedIndex = CampusTimetableFrequency.selectedIndex(meta.update.intervalHours),
+                            enabled = packConfigured,
+                            backdrop = backdrop,
+                            config = dialogConfig,
+                            onSelectedIndexChange = { index ->
+                                val hours = CampusTimetableFrequency.hoursForIndex(index)
+                                CampusCacheStore.updateMeta(context) {
+                                    it.copy(
+                                        dailyRecordsEnabled = hours > 0,
+                                        update = it.update.copy(intervalHours = hours),
+                                    )
+                                }
+                                CampusTimetableRefreshWorker.updateSchedule(context)
+                                profileVersion++
+                                onProfileChanged()
+                            },
+                        )
+                        CampusCouiDivider()
+                    }
                 } else if (autoRefresh != null && sharedPackAvailable) {
                     CampusCouiItem(
                         title = stringResource(R.string.campus_account_shared_login),
@@ -1998,7 +2035,7 @@ private fun CampusAccountDashboard(
                 CampusCouiGroup(backdrop = backdrop) {
                     CampusCouiItem(
                         title = stringResource(R.string.campus_service_update),
-                        summary = stringResource(R.string.settings_detail_auto_refresh),
+                        summary = if (pack != null) null else stringResource(R.string.settings_detail_auto_refresh),
                         trailing = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

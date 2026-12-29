@@ -117,6 +117,32 @@ class CampusClassroomsTest {
         assertNull(CampusPackParser.parseCatalogue(invalid, downloaded = true).packs.single().extension)
     }
 
+    @Test fun dailyAvailabilityUsesOnePrepareAndNeverTreatsFailedOrUndeclaredPeriodsAsBusy() = runBlocking {
+        MockWebServer().use { server ->
+            val slots = """[{"number":1,"start":830,"end":915},{"number":2,"start":930,"end":1015},{"number":4,"start":1130,"end":1215}]"""
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    if (request.path == "/prepare") return MockResponse().setBody(slots)
+                    val json = request.body.readUtf8()
+                    if (request.path != "/rooms" || !json.contains("2026-12-28")) return MockResponse().setResponseCode(400)
+                    return when {
+                        json.contains("\"periods\":[1]") -> MockResponse().setBody(
+                            """{"ok":true,"total":1,"rooms":[{"name":"301","size":80}]}""")
+                        json.contains("\"periods\":[2]") -> MockResponse().setBody("""{"ok":true,"total":0,"rooms":[]}""")
+                        else -> MockResponse().setBody("""{"ok":false}""")
+                    }
+                }
+            }
+            server.start()
+            val account = mapOf("baseUrl" to server.url("").toString().trimEnd('/'), "cookie" to "test-token")
+            val found = CampusPackRuntime().fetchClassroomDay(pack, account, service, service.defaults(today), listOf(1, 2, 3, 4))
+            assertEquals(setOf(1, 2), found.keys)
+            assertEquals("301", found.getValue(1).single().title)
+            assertTrue(found.getValue(2).isEmpty())
+            assertEquals(4, server.requestCount)
+        }
+    }
+
     @Test fun classroomQueriesPrepareOptionsAndReturnOnlyCompletePages() = runBlocking {
         val runtime = CampusPackRuntime()
         MockWebServer().use { server ->

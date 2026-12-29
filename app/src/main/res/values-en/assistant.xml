@@ -5,22 +5,23 @@
     <string name="assistant_until_class">Starts in</string>
     <string name="assistant_break">On break</string>
     <string name="assistant_next">Next class</string>
-    <string name="assistant_first">Tomorrow</string>
-    <string name="assistant_none">No classes</string>
-    <string name="assistant_done">All done</string>
+    <string name="assistant_until_exam">Exam in</string>
+    <string name="assistant_until_start">Starts in</string>
+    <string name="assistant_until_finish">Ends in</string>
     <string name="assistant_class_ends">Ends in %1$s min</string>
     <string name="assistant_break_starts">Break in %1$s min</string>
     <string name="assistant_class_starts">Starts in %1$s min</string>
     <string name="assistant_in_minutes">In %1$s min</string>
-    <string name="assistant_free">Free day</string>
-    <string name="assistant_over">Done for today</string>
+    <string name="assistant_item_ends">Ends in %1$d min</string>
     <string name="assistant_weather_off">Weather off</string>
     <string name="assistant_enable_weather">📍 Enable weather</string>
     <string name="assistant_loading_weather">Loading weather</string>
     <string name="assistant_chat">Chat with AI</string>
     <string name="assistant_setup">Set up API key</string>
-    <string name="assistant_tomorrow">Tomorrow · %1$s classes</string>
+    <string name="assistant_tomorrow_at">Tomorrow at %1$s · %2$s</string>
+    <string name="assistant_today_items">Today · %1$d scheduled</string>
     <string name="assistant_today">Today · %1$s classes</string>
+    <string name="assistant_no_upcoming">No upcoming plans</string>
     <string name="assistant_processing_image">Processing image…</string>
     <string name="assistant_image">Image · %1$s</string>
     <string name="assistant_images">Images: %1$s</string>
@@ -29,11 +30,6 @@
     <string name="assistant_undo">Undo changes</string>
     <string name="assistant_applied">Applied and verified: %1$s</string>
     <string name="assistant_saving">Saving and checking…</string>
-    <string name="assistant_empty">No classes today.</string>
-    <string name="assistant_finished">Classes are over for today.</string>
-    <string name="assistant_tomorrow_summary">Classes tomorrow: %1$d. First up: %2$s</string>
-    <string name="assistant_today_summary">Classes today: %1$d. %2$s · %3$s</string>
-    <string name="assistant_with_details">%1$s · %2$s</string>
 
     <string name="assistant_configure_api_key">Set up API key</string>
     <string name="assistant_choose_image">Choose image</string>
@@ -198,4 +194,55 @@
     <string name="assistant_special_item">%1$s · %2$s–%3$s · %4$s · %5$s · Weeks %6$d–%7$s</string>
     <string name="assistant_special_empty">No special classes</string>
     <string name="assistant_special_unreadable">Couldn’t read special class data; check Settings first</string>
+
+    <string-array name="assistant_idle_morning">
+        <item>Morning! Take your time waking up.</item>
+        <item>What sounds good for breakfast?</item>
+        <item>Which song starts your morning?</item>
+        <item>Peek outside. How does the sky look?</item>
+        <item>A warm breakfast sounds good.</item>
+        <item>A big stretch first. Plans can wait.</item>
+        <item>Maybe take the scenic route today.</item>
+        <item>Good morning. Pour yourself a favorite drink.</item>
+    </string-array>
+    <string-array name="assistant_idle_noon">
+        <item>Lunch plan, or a wander around the dining hall?</item>
+        <item>Quite a nice time for a little nap.</item>
+        <item>A little daydreaming counts as a lunch break.</item>
+        <item>The usual spot, or somewhere new?</item>
+        <item>How about a stroll after lunch?</item>
+        <item>Find a comfy spot and take a breather.</item>
+        <item>What are you sipping this afternoon?</item>
+        <item>Anyone you fancy inviting to lunch?</item>
+    </string-array>
+    <string-array name="assistant_idle_afternoon">
+        <item>A little fresh air downstairs?</item>
+        <item>Headphones on, slow stroll around campus?</item>
+        <item>What would you like to do with a little time?</item>
+        <item>Take a one-song break.</item>
+        <item>What snack would you pick up on campus?</item>
+        <item>A seat by the window sounds nice.</item>
+        <item>Anyone up for a quick game of ball?</item>
+        <item>Tea break. Something sweet?</item>
+    </string-array>
+    <string-array name="assistant_idle_evening">
+        <item>How about a walk around campus tonight?</item>
+        <item>A couple of laps after dinner?</item>
+        <item>Music or a movie tonight?</item>
+        <item>Take the long way back if you like.</item>
+        <item>Save a bit of this evening for yourself.</item>
+        <item>A run or a snack tonight?</item>
+        <item>Still in the mood for that movie you saved?</item>
+        <item>Anything fun happen today?</item>
+    </string-array>
+    <string-array name="assistant_idle_night">
+        <item>Late night. Give your eyes a little rest.</item>
+        <item>Your pillow might be missing you.</item>
+        <item>Still up? Maybe something soft to listen to.</item>
+        <item>What little thing made you smile today?</item>
+        <item>Found that perfect cozy spot yet?</item>
+        <item>Fancy a little chat before bed?</item>
+        <item>Dim the screen and unwind a little.</item>
+        <item>Close your eyes. What can you hear?</item>
+    </string-array>
 </resources>

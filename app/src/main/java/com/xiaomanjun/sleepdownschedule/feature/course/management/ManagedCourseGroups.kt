@@ -6,13 +6,15 @@ import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.isHiddenByPeriodAlignment
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
-import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardColorKey
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.managedCourseGroupKey
 
 internal data class ManagedCourseGroup(
     val key: String,
     val courses: List<CourseEntity>
 ) {
     val representative: CourseEntity = courses.minBy(CourseEntity::id)
+    val isExam: Boolean get() = representative.itemType == CourseItemType.EXAM
 }
 
 private val arrangementOrder = compareBy<CourseEntity> { it.weekday }
@@ -21,7 +23,7 @@ private val arrangementOrder = compareBy<CourseEntity> { it.weekday }
     .thenBy { it.id }
 
 internal fun buildManagedCourseGroups(courses: List<CourseEntity>): List<ManagedCourseGroup> = courses
-    .groupBy(::courseCardColorKey)
+    .groupBy(::managedCourseGroupKey)
     .map { (key, entries) -> ManagedCourseGroup(key, entries.sortedWith(arrangementOrder)) }
     .sortedWith(
         compareBy<ManagedCourseGroup> { it.representative.customColorArgb ?: Long.MAX_VALUE }
@@ -33,8 +35,8 @@ internal fun managedCourseGroupForCourseId(
     courseId: Long
 ): ManagedCourseGroup? {
     val selected = courses.firstOrNull { it.id == courseId } ?: return null
-    val key = courseCardColorKey(selected)
-    val entries = courses.filter { courseCardColorKey(it) == key }
+    val key = managedCourseGroupKey(selected)
+    val entries = courses.filter { managedCourseGroupKey(it) == key }
     return ManagedCourseGroup(key, entries.sortedWith(arrangementOrder))
 }
 

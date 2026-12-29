@@ -3,13 +3,18 @@ package com.xiaomanjun.sleepdownschedule.app.ui.home.scene
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntSize
 import com.itos.coui.theme.LocalCouiMaterialEnabled
@@ -27,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusControlMotion
 import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusPullState
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorMotion
@@ -58,7 +62,6 @@ internal fun rememberHomeOverlayBackdrops(
     courseOverlapPreview: ScheduleOverlapController,
     homeAnchoredMorphState: HomeAnchoredMorphState,
     previewProgress: State<Float>,
-    dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
     campusPull: CampusPullState? = null
 ): HomeOverlayBackdrops {
     // The scaled backdrops retain their draw callbacks. Read motion and coordinates on draw.
@@ -116,7 +119,7 @@ internal fun rememberHomeOverlayBackdrops(
         // TodayAgentHost is inside scene.layer: sampling that layer here would
         // make its RenderNode graph recursive. The wallpaper producer excludes the agent.
         backdrop = scene.background,
-        scale = { dayAgentBackgroundMotionState.backgroundZoom.value },
+        scale = { lerp(1f, CampusControlMotion.BackgroundRestScale, campusPull?.clampedExpand ?: 0f) },
         rootPositionOnScreen = { homeWindow.onScreen },
         rootSize = { homeWindow.size }
     )
@@ -125,12 +128,13 @@ internal fun rememberHomeOverlayBackdrops(
             backdrop = scene.cachedWeek,
             scale = { lerp(1f, CampusControlMotion.BackgroundRestScale, pull.clampedExpand) },
             rootPositionOnScreen = { homeWindow.onScreen },
-            rootSize = { homeWindow.size }
+            rootSize = { homeWindow.size },
+            compensateConsumerTransform = true,
         )
     }
     val usesGlow = LocalVisualEffects.current.usesGlowMaterials
     val couiMaterialEnabled = LocalCouiMaterialEnabled.current
-    val campusCards = if (campusPull?.visible == true && Build.VERSION.SDK_INT >= 31 &&
+    val campusCards = if (campusPull?.visible == true && campusPull.assistantOrigin == null && Build.VERSION.SDK_INT >= 31 &&
         (!usesGlow || couiMaterialEnabled) &&
         !AppMaterialPreferences.effectiveSuperPerformance && homeWindow.size.width > 0 && homeWindow.size.height > 0
     ) rememberCampusCards(scene, homeWindow, campusPull, bakeGlowMaterial = usesGlow) else null
@@ -207,6 +211,11 @@ private fun rememberCampusCards(
         } else {
             BlurEffect(radius * sx, radius * sy, TileMode.Mirror)
         }
+        // Grade only the shared card sample during its existing bake. Keep the panel,
+        // foreground, and the separate Glow luminosity/overlay mix untouched.
+        blurStage.colorFilter = if (bakeGlowMaterial) null else ColorFilter.colorMatrix(
+            ColorMatrix().apply { setToSaturation(CampusControlTokens.GlassSampleSaturation) },
+        )
         blurStage.compositingStrategy = CompositingStrategy.Offscreen
         blurStage.record(density, direction, paddedSize) { drawLayer(rawStage) }
         // Flatten into an effect-free Offscreen texture so consumers blit directly with 100% alpha.
@@ -220,6 +229,7 @@ private fun rememberCampusCards(
         layer.translationY = (size.height - paddedSize.height) * 0.5f
         onDispose {
             blurStage.renderEffect = null
+            blurStage.colorFilter = null
             blurStage.compositingStrategy = CompositingStrategy.Auto
             layer.renderEffect = null
             layer.compositingStrategy = CompositingStrategy.Auto
@@ -229,11 +239,44 @@ private fun rememberCampusCards(
             layer.scaleY = 1f
         }
     }
+    LaunchedEffect(source, scene.layer, size, density, direction, bakeGlowMaterial) {
+        // Flatten the baked layer once into a leaf ImageBitmap so every card/handle consumer
+        // blits a single texture instead of making prepareTree traverse blurStage -> rawStage -> 9x scene.layer.
+        withFrameNanos { }
+        val layer = source.graphicsLayer
+        val reduced = size.campusBlurSize()
+        val sx = reduced.width.toFloat() / size.width
+        val sy = reduced.height.toFloat() / size.height
+        val radius = with(density) { CampusControlTokens.BlurRadiusDp.toPx() } / CampusControlMotion.BackgroundRestScale
+        val blurPad = ceil(radius * maxOf(sx, sy) * 1.5f).toInt().coerceAtLeast(12)
+        val padX = ceil(reduced.width * 0.04f).toInt().coerceAtLeast(2) + blurPad
+        val padY = ceil(reduced.height * 0.04f).toInt().coerceAtLeast(2) + blurPad
+        val paddedSize = IntSize(reduced.width + padX * 2, reduced.height + padY * 2)
+        val snapshot = try {
+            blurStage.toImageBitmap()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            null
+        } ?: return@LaunchedEffect
+        if (snapshot.width <= 0 || snapshot.height <= 0 || layer.isReleased) return@LaunchedEffect
+        layer.renderEffect = null
+        layer.compositingStrategy = CompositingStrategy.Auto
+        layer.record(density, direction, paddedSize) {
+            drawImage(snapshot)
+        }
+        blurStage.renderEffect = null
+        blurStage.colorFilter = null
+        blurStage.compositingStrategy = CompositingStrategy.Auto
+        blurStage.record(density, direction, IntSize(1, 1)) {}
+        rawStage.record(density, direction, IntSize(1, 1)) {}
+    }
     return rememberScreenScaledBackdrop(
         backdrop = source,
         scale = { lerp(1f, CampusControlMotion.BackgroundRestScale, pull.clampedExpand) },
         rootPositionOnScreen = { window.onScreen },
         rootSize = { window.size },
+        compensateConsumerTransform = true,
     )
 }
 

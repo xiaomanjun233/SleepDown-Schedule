@@ -40,7 +40,10 @@ class CouiEdge(
 
     init {
         require(radiusPx.isFinite() && radiusPx >= 0f) { "圆角半径必须为有限非负值" }
-        require(cornerWeight.isFinite() && cornerWeight >= 2f) { "圆角权重必须为有限值且不小于 2, 与裁剪 Shape 保持一致" }
+        // smoothSDF_D uses the separate sdCapsule branch for CouiCapsuleShape.
+        require(cornerWeight.isFinite() && (cornerWeight == 1f || cornerWeight >= 2f)) {
+            "胶囊权重为 1，普通圆角权重必须为不小于 2 的有限值"
+        }
         require(innerGlowAlpha.isFinite() && innerGlowAlpha in 0f..1f) { "内晕透明度必须为 0 到 1 的有限值" }
         require(lineAlpha.isFinite() && lineAlpha in 0f..1f) { "描边透明度必须为 0 到 1 的有限值" }
         shader.setFloatUniform("uMixColor", mix.red, mix.green, mix.blue, mix.alpha)

@@ -990,6 +990,9 @@ class AgentToolsTest {
         assertTrue(results[0].content.contains("一教 204"))
         assertTrue(results[0].content.contains("[2025-2026-1]"))
         assertTrue(results[0].content.contains("大学英语"))
+        val atEnd = populatedFacts.copy(date = LocalDate.of(2026, 6, 18), now = LocalDateTime.of(2026, 6, 18, 11, 0))
+        val finished = executeAgentReadTools(listOf(AgentToolCall("end", AgentToolName.GET_CAMPUS_EXAMS)), atEnd)
+        assertTrue(finished.single().content.contains("待考 0 场，已结束 2 场"))
 
         assertTrue(results[1].content.contains("未通过 1 门"))
         assertTrue(results[1].content.contains("加权绩点=2.67"))

@@ -142,16 +142,15 @@ class AgentSettingPlanExecutorTest {
 
     @Test
     fun preferenceWriteFailureRollsBackTheDatabaseAndEarlierPreferences() = runBlocking {
-        DayAgentPreferences.setEnabled(app, false, markDecided = false)
+        DayAgentPreferences.setWeatherEnabled(app, false)
         val before = repository.snapshot()
-        val result = execute(setting("TOTAL_WEEKS", "24"), setting("DAY_AGENT_ENABLED", "true"),
+        val result = execute(setting("TOTAL_WEEKS", "24"), setting("DAY_AGENT_WEATHER", "true"),
             setting("DAY_AGENT_MEMORY_ENABLED", "invalid"))
 
         assertFalse(result.success)
         assertEquals(before.config, repository.snapshot().config)
         assertEquals(before.periods, repository.snapshot().periods)
-        assertFalse(DayAgentPreferences.isEnabled(app))
-        assertFalse(DayAgentPreferences.hasDecision(app))
+        assertFalse(DayAgentPreferences.isWeatherEnabled(app))
     }
 
     @Test
@@ -165,28 +164,24 @@ class AgentSettingPlanExecutorTest {
     }
 
     @Test
-    fun preferenceConsentAndOptionsAreRestoredOnUndo() = runBlocking {
-        DayAgentPreferences.setEnabled(app, false, markDecided = false)
-        val result = execute(setting("DAY_AGENT_ENABLED", "true"), setting("DAY_AGENT_WEATHER", "false"),
+    fun weatherAndMemoryAreRestoredOnUndo() = runBlocking {
+        val result = execute(setting("DAY_AGENT_WEATHER", "false"),
             setting("DAY_AGENT_MEMORY_ENABLED", "true"))
 
         assertTrue(result.success)
-        assertTrue(DayAgentPreferences.hasDecision(app))
-        assertTrue(DayAgentPreferences.isEnabled(app))
         assertFalse(DayAgentPreferences.isWeatherEnabled(app))
         assertTrue(DayAgentPreferences.isMemoryEnabled(app))
         assertTrue(undo(result).success)
-        assertFalse(DayAgentPreferences.hasDecision(app))
-        assertFalse(DayAgentPreferences.isEnabled(app))
         assertTrue(DayAgentPreferences.isWeatherEnabled(app))
         assertFalse(DayAgentPreferences.isMemoryEnabled(app))
     }
 
     @Test
-    fun retiredWeekAssistantSettingIsRejected() = runBlocking {
-        val key = "DAY_AGENT_WEEK_ENABLED"
-        assertNull(AgentSettingRegistry.normalize(key, "false"))
-        assertFalse(execute(setting(key, "false")).success)
+    fun retiredVisibilitySettingsAreRejected() = runBlocking {
+        for (key in listOf("DAY_AGENT_ENABLED", "DAY_AGENT_WEEK_ENABLED")) {
+            assertNull(AgentSettingRegistry.normalize(key, "false"))
+            assertFalse(execute(setting(key, "false")).success)
+        }
     }
 
     @Test
@@ -219,25 +214,23 @@ class AgentSettingPlanExecutorTest {
     }
 
     @Test
-    fun backupPreservesUndecidedDefaultAndExplicitChoices() {
+    fun backupPreservesRetiredVisibilityChoices() {
+        val defaults = DayAgentPreferences.backupPreferences(app, emptyMap())
         listOf(null, false, true).forEach { choice ->
-            if (choice != null) DayAgentPreferences.setEnabled(app, choice)
-            val backup = DayAgentPreferences.backupPreferences(app, emptyMap())
-            DayAgentPreferences.setEnabled(app, choice == false)
+            val backup = defaults.copy(hasDecision = choice != null, enabled = choice ?: true, weekAssistantEnabled = false)
             DayAgentPreferences.applyBackupPreferences(app, backup, emptyMap())
-            assertEquals(choice ?: true, DayAgentPreferences.isEnabled(app))
-            assertEquals(choice != null, DayAgentPreferences.hasDecision(app))
+            assertEquals(backup, DayAgentPreferences.backupPreferences(app, emptyMap()))
         }
     }
 
     @Test
-    fun newerConsentDecisionIsNotOverwrittenByUndo() = runBlocking {
-        val result = execute(setting("DAY_AGENT_ENABLED", "true"))
-        DayAgentPreferences.setEnabled(app, false)
+    fun newerWeatherChoiceIsNotOverwrittenByUndo() = runBlocking {
+        val result = execute(setting("DAY_AGENT_WEATHER", "false"))
+        assertTrue(result.success)
+        DayAgentPreferences.setWeatherEnabled(app, true)
 
         assertFalse(undo(result).success)
-        assertFalse(DayAgentPreferences.isEnabled(app))
-        assertTrue(DayAgentPreferences.hasDecision(app))
+        assertTrue(DayAgentPreferences.isWeatherEnabled(app))
     }
 
     private suspend fun CoroutineScope.execute(vararg actions: AgentValidatedAction): AgentPlanExecutionResult {

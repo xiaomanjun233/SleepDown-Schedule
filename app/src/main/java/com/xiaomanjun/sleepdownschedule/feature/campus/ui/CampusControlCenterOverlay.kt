@@ -13,8 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +21,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -37,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -45,9 +43,10 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.Grade
 import androidx.compose.material.icons.rounded.MeetingRoom
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,15 +55,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -74,7 +72,6 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Color
@@ -91,9 +88,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -118,9 +113,11 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge
+import com.xiaomanjun.sleepdownschedule.core.ui.time.rememberCurrentMinute
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.loadWallpaperSource
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
@@ -131,11 +128,9 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamAgenda
-import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamParser
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
-import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusPackRuntime
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.autoSyncCampusExamsToSchedule
-import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.syncCampusExamsToSchedule
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusDashboardRefresh
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen
@@ -144,10 +139,10 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.sharedViewGeometry
 import com.xiaomanjun.sleepdownschedule.transition.legacy.seamlessDestinationAlpha
 import com.xiaomanjun.sleepdownschedule.transition.legacy.seamlessPageTravel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -158,7 +153,7 @@ private val OutgoingCardFadeEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
 // Loaded together with the dashboard on IO. Only the open panel retains the records.
 // Account secrets are read at the time of a manual sync, never stored in this model.
-internal class CampusRecordsSnapshot(
+internal data class CampusRecordsSnapshot(
     val pack: CampusPack?,
     val configured: Boolean,
     val exams: List<CampusExamEntry>,
@@ -182,7 +177,7 @@ internal data class CampusControlPreview(
     val userAvatarPath: String? = null,
     val schoolConfigured: Boolean = false,
     val academic: List<CampusServiceId> = emptyList(),
-    val autoRefreshOnly: Boolean = false,
+    val scheduleSchoolId: String? = null,
     val autoRefreshStatus: String = "",
     val latestCapabilitySyncMs: Long = 0L,
     val examCount: Int = 0,
@@ -204,11 +199,24 @@ internal data class CampusControlPreview(
     val publicElectiveEarned: Double = 0.0,
     val publicElectiveRequired: Double = 0.0,
     val hasPublicElectiveTarget: Boolean = false,
+    val hideGpaOnHome: Boolean = false,
 ) {
+    val autoRefreshOnly get() = scheduleSchoolId != null
+    val layoutKey get() = packId?.let { "pack:$it" } ?: scheduleSchoolId?.let { "schedule:$it" } ?: "guest"
     val hasCampusServices get() = academic.any { it != CampusServiceId.Update } || records?.extension != null
+
+    fun withExamAgenda(agenda: CampusExamAgenda): CampusControlPreview {
+        val next = agenda.upcoming.firstOrNull { it.date != null }
+        return copy(
+            records = records?.let { if (it.examAgenda === agenda) it else it.copy(examAgenda = agenda) },
+            upcomingExamCount = agenda.upcoming.count { it.date != null },
+            nextExam = next?.entry,
+            nextExamDaysLeft = next?.daysLeft,
+        )
+    }
 }
 
-private data class CampusExamMiniPreview(
+internal data class CampusExamMiniPreview(
     val title: String,
     val countdown: String,
     val urgent: Boolean,
@@ -217,18 +225,23 @@ private data class CampusExamMiniPreview(
     val moreCount: Int,
 )
 
-private data class CampusCardSnapshot(
+internal data class CampusCardSnapshot(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
     val accent: Color,
     val highlighted: Boolean,
-    val isFullRow: Boolean,
+    val size: CampusCardSize = CampusCardSize.Row,
+    val centered: Boolean = false,
+    val compactSubtitle: String? = null,
     val ambientGlowColor: Color = accent,
     val avatarBitmap: Bitmap? = null,
     val heroValue: String? = null,
     val heroUnit: String? = null,
     val heroAccent: Color = CampusControlTokens.TextPrimary,
+    val heroActionIcon: ImageVector? = null,
+    val heroActionContentDescription: String? = null,
+    val onHeroActionClick: (() -> Unit)? = null,
     val headline: String? = null,
     val progressFraction: Float? = null,
     val examPreview: CampusExamMiniPreview? = null,
@@ -245,7 +258,21 @@ private fun rememberCampusControlPreview(visible: Boolean, version: Int): Campus
             preview = preview?.copy(records = null)
         }
     }
-    return preview ?: CampusControlPreview()
+    val loaded = preview ?: return CampusControlPreview()
+    val records = loaded.records
+    if (visible && records != null && records.exams.isNotEmpty()) {
+        val minute = rememberCurrentMinute()
+        // Update the tile and the open detail list together without another sync or cache read.
+        LaunchedEffect(loaded, minute) {
+            val boundary = androidx.compose.runtime.snapshotFlow { minute.value }
+                .first { !records.examAgenda.isCurrentAt(it) }
+            val updated = withContext(Dispatchers.Default) {
+                loaded.withExamAgenda(CampusExamAgenda(records.exams, boundary))
+            }
+            if (preview === loaded) preview = updated
+        }
+    }
+    return loaded
 }
 
 private fun loadCampusPreview(context: Context, includeRecords: Boolean): CampusControlPreview {
@@ -256,13 +283,11 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
         CampusPackRepository.shared.availableServices(context, pack)
     } else null
     val academic = if (packConfigured) academicServices(pack) else emptyList()
-    val autoRefreshOnly = pack == null && autoRefresh != null
     val exams = CampusCacheStore.loadExams(context).takeIf { it.packId == pack?.id }?.exams.orEmpty()
     val grades = CampusCacheStore.loadGrades(context).takeIf { it.packId == pack?.id }?.records.orEmpty()
     val credits = CampusCacheStore.loadCredits(context).takeIf { it.packId == pack?.id }?.records.orEmpty()
     val meta = CampusCacheStore.loadMeta(context)
-    val examAgenda = CampusExamAgenda(exams, LocalDate.now())
-    val nextUpcoming = examAgenda.upcoming.firstOrNull { it.date != null }
+    val examAgenda = CampusExamAgenda(exams, LocalDateTime.now())
 
     val gradeSummary = CampusCreditsCalculator.summarize(grades)
     val weightedGpa = CampusCreditsCalculator.weightedGpa(grades)
@@ -294,13 +319,10 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
         userAvatarPath = CampusCacheStore.resolveUserAvatarPath(context, autoRefresh?.avatarPath),
         schoolConfigured = if (pack != null) packConfigured else autoRefresh?.canCheckInBackground == true,
         academic = academic,
-        autoRefreshOnly = autoRefreshOnly,
+        scheduleSchoolId = if (pack == null) autoRefresh?.schoolId else null,
         autoRefreshStatus = autoRefresh?.lastResult.orEmpty(),
-        latestCapabilitySyncMs = latestCapSync,
+        latestCapabilitySyncMs = if (pack != null) latestCapSync else autoRefresh?.lastRefreshAt ?: 0L,
         examCount = exams.size,
-        upcomingExamCount = examAgenda.upcoming.count { it.date != null },
-        nextExam = nextUpcoming?.entry,
-        nextExamDaysLeft = nextUpcoming?.daysLeft,
         gradeCount = grades.size,
         passedGradeCount = gradeSummary.passedCount,
         failedGradeCount = gradeSummary.failedCount,
@@ -308,7 +330,7 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
         averageScore = averageScore,
         latestGradeLabel = latestGradeLabel,
         lastSyncTimeMs = if (pack != null) meta.update.lastUpdatedAt else (autoRefresh?.lastRefreshAt ?: 0L),
-        lastRemoteCourseCount = meta.update.lastTotal,
+        lastRemoteCourseCount = if (pack != null) meta.update.lastTotal else 0,
         earnedCredits = earned,
         requiredCredits = required,
         hasRequirementTarget = hasReq,
@@ -316,24 +338,23 @@ private fun loadCampusPreview(context: Context, includeRecords: Boolean): Campus
         publicElectiveEarned = if (hasPublicReq) publicProgress.sumOf { it.earned } else 0.0,
         publicElectiveRequired = if (hasPublicReq) publicProgress.sumOf { it.required } else 0.0,
         hasPublicElectiveTarget = hasPublicReq,
-    )
+        hideGpaOnHome = meta.hideGpaOnHome,
+    ).withExamAgenda(examAgenda)
 }
 
-// Separate QS CellCalculatorManager uses 62dp content on a 76dp pitch (14dp gap) and
-// 138x138 square tiles. Every homepage card shares the exact same proportional continuous
-// rounded corner (`28dp` on the 290dp/360dp reference, weight = 3f — matching ColorOS 17
-// unified 28dp smooth Bento card corner radius).
-internal class CampusGridMetrics(width: Dp, val hasServices: Boolean = true) {
+// At 290dp the cell is 62dp on a 76dp pitch. Single rows use a capsule,
+// taller tiles use a continuous 28dp corner at the same scale.
+internal class CampusGridMetrics(val width: Dp) {
     val gap = width * (14f / 290f)
     val rowHeight = width * (62f / 290f)
     val tileSide = (width - gap) / 2f
     val cardRadius = width * (28f / 290f)
-    val rowRadius = cardRadius
+    val rowRadius = rowHeight / 2f
     val tileRadius = cardRadius
 
     companion object {
         val MaxGridWidth: Dp = 420.dp
-        const val RowCornerRatio: Float = 28f / 62f
+        const val RowCornerRatio: Float = 0.5f
         const val TileCornerRatio: Float = 28f / 138f
 
         fun tileRadius(side: Dp) = side * TileCornerRatio
@@ -356,18 +377,60 @@ internal fun CampusControlCenterOverlay(
     aiAssistantPage: (@Composable (backdrop: Backdrop?, panelBackdrop: Backdrop?, onBack: () -> Unit) -> Unit)? = null,
     onImportDraft: ((ImportDraft) -> Unit)? = null,
 ) {
+    val direct = pull.assistantOrigin
+    if (direct != null) {
+        // Do not load the dashboard, sync exams, or render the grid behind a Day view chat.
+        LaunchedEffect(direct) {
+            // Keep the original card visible until the root overlay has its first layout.
+            androidx.compose.runtime.withFrameNanos { }
+            pull.assistantLaidOut(direct)
+        }
+        Box(modifier.fillMaxSize()) {
+            CampusPanelScrim(pull, backdrop)
+            CampusPageMorph(
+                sourceBounds = direct.bounds,
+                cardSize = CampusCardSize.Panel,
+                sourceCornerRadius = direct.cornerRadius,
+                progress = { pull.morphFraction },
+                settled = pull.detailSettled,
+                surface = { frame ->
+                    direct.movingCard(frame) { if (pull.assistantReady) campusSurfaceAlpha(pull.morphFraction) else 0f }
+                },
+            ) {
+                aiAssistantPage?.invoke(cardBackdrop ?: backdrop, panelBackdrop, pull::closeService)
+            }
+        }
+        return
+    }
     var previewVersion by remember { mutableIntStateOf(0) }
+    val refresh by CampusDashboardRefresh.status.collectAsState()
+    LaunchedEffect(refresh) { if (!refresh.running && refresh.schoolKey != null) previewVersion++ }
     val preview = rememberCampusControlPreview(pull.visible, previewVersion)
+    val context = LocalContext.current
+    var hideGpaOverride by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(hideGpaOverride) {
+        val target = hideGpaOverride ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            CampusCacheStore.updateMeta(context.applicationContext) { it.copy(hideGpaOnHome = target) }
+        }
+        previewVersion++
+    }
+    LaunchedEffect(preview.hideGpaOnHome) {
+        if (hideGpaOverride == preview.hideGpaOnHome) hideGpaOverride = null
+    }
     if (!pull.visible) return
 
+    val layoutKey = preview.layoutKey
+    val editor = remember(layoutKey) { CampusCardEditor(context, layoutKey) }
     BackHandler(enabled = pull.visible) {
-        if (pull.phase == CampusControlPhase.Detail) pull.closeService()
-        else pull.collapse()
+        when {
+            editor.galleryVisible.value -> editor.showGallery(false)
+            editor.editing -> editor.close(false)
+            pull.phase == CampusControlPhase.Detail -> pull.closeService()
+            else -> pull.collapse()
+        }
     }
-
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var refreshingAll by remember { mutableStateOf(false) }
+    val refreshingAll = refresh.running && refresh.schoolKey == layoutKey
     LaunchedEffect(preview.packId, preview.records?.exams, appState?.config?.id) {
         val packId = preview.packId ?: return@LaunchedEffect
         val exams = preview.records?.exams ?: return@LaunchedEffect
@@ -383,53 +446,6 @@ internal fun CampusControlCenterOverlay(
     }?.count ?: 0
     val cardBounds = remember { mutableMapOf<CampusServiceId, Rect>() }
     val safeInsets = WindowInsets.safeDrawing.asPaddingValues()
-    val usesRealPanelMix = Build.VERSION.SDK_INT >= 31 &&
-        !AppMaterialPreferences.effectiveSuperPerformance &&
-        backdrop != null
-
-    fun refreshAllCampusData() {
-        if (refreshingAll) return
-        val pack = CampusPackRepository.shared.activePack(context) ?: return
-        val creds = CampusCredentialStore.load(context, pack.id)
-        if (!CampusCredentialStore.isConfigured(pack, creds)) return
-        refreshingAll = true
-        scope.launch {
-            val runtime = CampusPackRuntime()
-            val now = System.currentTimeMillis()
-            pack.recordsCapability(CampusCacheStore.CapabilityExams)?.let { spec ->
-                runCatching {
-                    val records = runtime.fetchRecords(pack, creds, spec)
-                    val entries = CampusExamParser.toEntries(pack.id, records)
-                        .sortedWith(compareBy({ it.date }, { it.startTime }))
-                    CampusCacheStore.saveExams(context, pack.id, entries, now)
-                    CampusCacheStore.updateMeta(context) { m ->
-                        m.copy(capabilitySyncedAt = m.capabilitySyncedAt + (CampusCacheStore.CapabilityExams to now))
-                    }
-                    runCatching { syncCampusExamsToSchedule(context, pack.id, entries, appState) }
-                }
-            }
-            pack.recordsCapability(CampusCacheStore.CapabilityGrades)?.let { spec ->
-                runCatching {
-                    val records = runtime.fetchRecords(pack, creds, spec)
-                    CampusCacheStore.saveGrades(context, pack.id, records, now)
-                    CampusCacheStore.updateMeta(context) { m ->
-                        m.copy(capabilitySyncedAt = m.capabilitySyncedAt + (CampusCacheStore.CapabilityGrades to now))
-                    }
-                }
-            }
-            pack.recordsCapability(CampusCacheStore.CapabilityCredits)?.let { spec ->
-                runCatching {
-                    val records = runtime.fetchRecords(pack, creds, spec)
-                    CampusCacheStore.saveCredits(context, pack.id, records, now)
-                    CampusCacheStore.updateMeta(context) { m ->
-                        m.copy(capabilitySyncedAt = m.capabilitySyncedAt + (CampusCacheStore.CapabilityCredits to now))
-                    }
-                }
-            }
-            previewVersion++
-            refreshingAll = false
-        }
-    }
 
     val latestCapSyncLabel = remember(preview.latestCapabilitySyncMs) {
         campusFormatTimestamp(preview.latestCapabilitySyncMs)
@@ -544,8 +560,12 @@ internal fun CampusControlCenterOverlay(
             moreCount = preview.upcomingExamCount,
         )
     }
+    val hideGpa = hideGpaOverride ?: preview.hideGpaOnHome
     val (gradeHero, gradeUnit) = when {
-        preview.weightedGpa != null -> String.format(Locale.US, "%.2f", preview.weightedGpa) to stringResource(R.string.campus_home_gpa_unit)
+        preview.weightedGpa != null -> {
+            val gpaText = if (hideGpa) "••••" else String.format(Locale.US, "%.2f", preview.weightedGpa)
+            gpaText to stringResource(R.string.campus_home_gpa_unit)
+        }
         preview.averageScore != null -> String.format(Locale.US, "%.1f", preview.averageScore) to stringResource(R.string.campus_home_avg_unit)
         preview.gradeCount > 0 -> preview.gradeCount.toString() to stringResource(R.string.campus_home_grade_count, preview.gradeCount).removePrefix(preview.gradeCount.toString()).trim()
         else -> null to null
@@ -585,35 +605,42 @@ internal fun CampusControlCenterOverlay(
 
     val schoolCard = CampusCardSnapshot(
         schoolTitle, schoolSubtitle, schoolIcon,
-        CampusControlTokens.AccentSchool, signedIn, isFullRow = true,
+        CampusControlTokens.AccentSchool, signedIn,
         avatarBitmap = userAvatarBitmap,
+        centered = true,
+        compactSubtitle = if (signedIn) stringResource(R.string.campus_account_signed_in) else "",
     )
     val examCard = CampusCardSnapshot(
         examsTitle, examsSubtitle, Icons.Rounded.EventNote,
-        CampusControlTokens.AccentExams, false, isFullRow = false,
+        CampusControlTokens.AccentExams, false,
         examPreview = examMiniPreview,
     )
+    val hasGpaHero = preview.weightedGpa != null
     val gradeCard = CampusCardSnapshot(
         gradesTitle, gradesSubtitle, Icons.Rounded.Grade,
-        CampusControlTokens.AccentGrades, false, isFullRow = false,
+        CampusControlTokens.AccentGrades, false,
         heroValue = gradeHero,
         heroUnit = gradeUnit?.takeIf { it.isNotBlank() },
+        heroActionIcon = if (hasGpaHero) {
+            if (hideGpa) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility
+        } else null,
+        heroActionContentDescription = if (hasGpaHero) {
+            stringResource(if (hideGpa) R.string.campus_home_show_gpa else R.string.campus_home_hide_gpa)
+        } else null,
+        onHeroActionClick = if (hasGpaHero) {
+            { hideGpaOverride = !hideGpa }
+        } else null,
         headline = gradeHeadline,
     )
-    val wideUpdate = preview.academic.size % 2 == 1 || !preview.hasCampusServices
     val updateCard = CampusCardSnapshot(
-        if (wideUpdate && pendingCount > 0) {
-            "$updateTitle · ${stringResource(R.string.campus_home_update_pending, pendingCount)}"
-        } else updateTitle,
-        updateSubtitle, Icons.Rounded.Sync, CampusControlTokens.AccentUpdate,
-        highlighted = wideUpdate && pendingCount > 0,
-        isFullRow = wideUpdate,
+        updateTitle, updateSubtitle, Icons.Rounded.Sync, CampusControlTokens.AccentUpdate,
+        highlighted = pendingCount > 0,
         heroValue = updateHero,
         heroAccent = if (pendingCount > 0) CampusControlTokens.AccentUpdate else CampusControlTokens.TextPrimary,
     )
     val creditCard = CampusCardSnapshot(
         creditsTitle, creditsSubtitle, Icons.Rounded.WorkspacePremium,
-        CampusControlTokens.AccentCredits, false, isFullRow = false,
+        CampusControlTokens.AccentCredits, false,
         heroValue = creditHero,
         heroUnit = creditUnit,
         headline = creditHeadline,
@@ -624,21 +651,24 @@ internal fun CampusControlCenterOverlay(
     val classroomCard = CampusCardSnapshot(
         stringResource(R.string.campus_classrooms_title),
         stringResource(R.string.campus_classrooms_hint),
-        Icons.Rounded.MeetingRoom, CampusControlTokens.AccentGrades, false, isFullRow = !hasUtilities,
+        Icons.Rounded.MeetingRoom, CampusControlTokens.AccentGrades, false, compactSubtitle = "",
     )
     val utilitiesCard = CampusCardSnapshot(
         stringResource(R.string.campus_utilities_title),
         stringResource(R.string.campus_utilities_hint),
-        Icons.Rounded.Bolt, CampusControlTokens.AccentUpdate, false, isFullRow = extension?.classrooms == null,
+        Icons.Rounded.Bolt, CampusControlTokens.AccentUpdate, false, compactSubtitle = "",
     )
     val aiAssistantCard = CampusCardSnapshot(
         stringResource(R.string.campus_service_ai_assistant),
-        stringResource(R.string.campus_service_ai_assistant_hint),
+        stringResource(
+            if (!preview.records?.exams.isNullOrEmpty()) R.string.campus_service_ai_assistant_exams_hint
+            else R.string.campus_service_ai_assistant_hint
+        ),
         CouiIcons.Filled.AI,
         Color.Unspecified,
         false,
-        isFullRow = true,
         ambientGlowColor = CampusControlTokens.AccentAssistant,
+        centered = true, compactSubtitle = "",
     )
 
     fun triggerReviewOnHome() {
@@ -646,7 +676,29 @@ internal fun CampusControlCenterOverlay(
         pull.collapse()
     }
 
-    val scroll = rememberScrollState()
+    val available = buildList {
+        add(CampusServiceId.Login)
+        addAll(preview.academic)
+        if (preview.academic.isEmpty() && !preview.hasCampusServices && !preview.schoolConfigured) add(CampusServiceId.Update)
+        if (preview.autoRefreshOnly && CampusServiceId.Update !in this) add(CampusServiceId.Update)
+        if (extension?.classrooms != null) add(CampusServiceId.Classrooms)
+        if (hasUtilities) add(CampusServiceId.Utilities)
+        if (aiAssistantPage != null) add(CampusServiceId.Assistant)
+    }
+    val items = editor.items(available)
+    val cards = mapOf(
+        CampusServiceId.Login to schoolCard, CampusServiceId.Exams to examCard,
+        CampusServiceId.Grades to gradeCard, CampusServiceId.Update to updateCard,
+        CampusServiceId.Credits to creditCard, CampusServiceId.Classrooms to classroomCard,
+        CampusServiceId.Utilities to utilitiesCard, CampusServiceId.Assistant to aiAssistantCard,
+    ).mapValues { (id, card) ->
+        val size = items.firstOrNull { it.id == id }?.size ?: card.size
+        card.copy(size = size, highlighted = card.highlighted && (!size.tall || id == CampusServiceId.Login))
+    }
+    // Keep position while visiting a detail, and start every new pull at the top.
+    val scroll = remember(layoutKey) { ScrollState(0) }
+    val boardTop = safeInsets.calculateTopPadding() + 22.dp
+    val headerEdge = with(LocalDensity.current) { (boardTop + 48.dp).toPx() }
     val direction = LocalLayoutDirection.current
     val contourCache = rememberCampusContourCache()
     val usesGlow = LocalVisualEffects.current.usesGlowMaterials
@@ -670,45 +722,25 @@ internal fun CampusControlCenterOverlay(
                 pull.updateViewportHeight(it.height.toFloat())
             }
             .campusControlCenterPull(
-                state = pull, enabled = true, onPanel = true,
-                canDrag = { dy -> if (dy > 0f) !scroll.canScrollBackward else !scroll.canScrollForward },
+                state = pull, enabled = !editor.editing, onPanel = true,
+                // Eligibility is sampled at DOWN. A fling that merely reaches the end
+                // belongs to the list. Only a new upward stroke can close the panel.
+                canStart = { point -> point.y < headerEdge || !scroll.canScrollForward },
+                canDrag = { dy -> dy < 0f || !scroll.canScrollBackward },
             ),
     ) {
         val startMargin = safeInsets.calculateStartPadding(direction)
         val endMargin = safeInsets.calculateEndPadding(direction)
         val safeWidth = (maxWidth - startMargin - endMargin).coerceAtLeast(1.dp)
-        val available = CampusGridMetrics.contentWidth(safeWidth)
-        val contentHeight = maxHeight - safeInsets.calculateTopPadding() - safeInsets.calculateBottomPadding()
-        val hasAiCapsule = aiAssistantPage != null
-        val refHeight = when {
-            preview.hasCampusServices && hasAiCapsule -> 456f
-            preview.hasCampusServices -> 380f
-            hasAiCapsule -> 228f
-            else -> 152f
-        }
-        val indicatorHeight = if (extension != null) 22.dp else 0.dp
-        val heightLimit = (contentHeight - 102.dp - indicatorHeight) * (290f / refHeight)
-        val gridWidth = minOf(available, CampusGridMetrics.MaxGridWidth, heightLimit.coerceAtLeast(290.dp))
-        val grid = remember(gridWidth, preview.hasCampusServices) { CampusGridMetrics(gridWidth, preview.hasCampusServices) }
+        val gridWidth = CampusGridMetrics.contentWidth(safeWidth)
+        val grid = remember(gridWidth) { CampusGridMetrics(gridWidth) }
         val gridBackdrop = cardBackdrop ?: backdrop
-        // Scrim gesture layer. When real API 31+ panel mix runs on HomeSceneLayers (LUMINOSITY #6E000000
-        // + OVERLAY #1C808080), keep this transparent so the wallpaper is not double-darkened.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (usesRealPanelMix) Modifier
-                    else Modifier
-                        .graphicsLayer { alpha = pull.clampedExpand }
-                        .background(Color(0x6E000000))
-                        .background(Color(0x14808080))
-                ),
-        )
+        CampusPanelScrim(pull, backdrop)
 
         val activeService = pull.selectedService
         val hiddenCard = activeService?.takeIf { pull.sourceHidden }
         val dashboardOffscreen = activeService != null && !pull.detailSettled
-        Column(
+        CampusBoardScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -720,39 +752,17 @@ internal fun CampusControlCenterOverlay(
                 }
                 .drawWithContent { if (pull.gridVisible) drawContent() }
                 .then(if (activeService != null) Modifier.clearAndSetSemantics {} else Modifier)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    enabled = pull.phase == CampusControlPhase.Expanded,
-                ) { pull.collapse() }
-                .verticalScroll(scroll, overscrollEffect = null)
-                .padding(
-                    top = safeInsets.calculateTopPadding() + 22.dp,
-                    bottom = safeInsets.calculateBottomPadding() + 24.dp,
-                    start = startMargin,
-                    end = endMargin,
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(grid.gap),
-        ) {
-            // Keep the badge on the title’s optical centre, including when a refresh action is present.
-            Row(
-                modifier = Modifier
-                    .widthIn(max = gridWidth)
-                    .fillMaxWidth()
-                    .onSizeChanged { pull.updateHeaderHeight(it.height.toFloat()) }
-                    .padding(horizontal = 2.dp, vertical = 4.dp)
-                    .graphicsLayer {
-                        alpha = pull.rowRevealProgress(0)
-                        scaleX = pull.rowScale(0)
-                        scaleY = scaleX
-                        translationY = pull.rowOffsetPx(0)
-                    }
-                    .drawWithContent { if (pull.rowRevealProgress(0) > 0.001f) drawContent() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
+                .padding(start = startMargin, end = endMargin),
+            pull = pull, editor = editor, items = items, grid = grid, scroll = scroll,
+            panel = panelBackdrop ?: backdrop,
+            material = !superPerformance && (!usesGlow || couiMaterialEnabled) && Build.VERSION.SDK_INT >= 31,
+            preblurred = cardBackdrop != null,
+            top = boardTop, bottom = safeInsets.calculateBottomPadding(),
+            onEdit = { editor.begin(available) },
+            header = { editing ->
+                if (editing) {
+                    CampusAddButton(editor, gridBackdrop)
+                } else Row(
                     modifier = Modifier.weight(1f, fill = false),
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -777,205 +787,65 @@ internal fun CampusControlCenterOverlay(
                         modifier = Modifier.padding(bottom = betaBottomLift),
                     )
                 }
-                if (preview.academic.any { it != CampusServiceId.Update }) {
-                    CampusControlCardSurface(
-                        backdrop = gridBackdrop,
-                        preblurred = cardBackdrop != null,
-                        highlighted = false,
-                        cornerRadius = 999.dp,
-                        cornerWeight = 2f,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .clickable(
-                                enabled = !refreshingAll,
-                                role = Role.Button,
-                                onClick = ::refreshAllCampusData,
-                            ),
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (refreshingAll) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = CampusControlTokens.TextPrimary,
-                                )
-                            } else {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_refresh),
-                                    contentDescription = stringResource(R.string.campus_home_refresh_all),
-                                    tint = CampusControlTokens.TextPrimary,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Row 1: Full-width school capsule.
-            CampusControlRowCard(
-                backdrop = gridBackdrop,
-                preblurred = cardBackdrop != null,
-                highlighted = signedIn,
-                title = schoolTitle,
-                subtitle = schoolSubtitle,
-                accent = CampusControlTokens.AccentSchool,
-                icon = schoolIcon,
-                avatarBitmap = userAvatarBitmap,
-                rowIndex = 1,
-                pull = pull,
-                grid = grid,
-                hidden = hiddenCard == CampusServiceId.Login,
-                modifier = Modifier
-                    .widthIn(max = gridWidth)
-                    .fillMaxWidth()
-                    .onGloballyPositioned { cardBounds[CampusServiceId.Login] = it.boundsInRoot() },
-                onClick = { pull.openService(CampusServiceId.Login, cardBounds[CampusServiceId.Login]) },
-            )
-
-            if (preview.hasCampusServices) {
-                // The school, assistant and last sync stay in the outer column.
-                key(preview.packId) {
-                    val services = listOfNotNull(
-                        CampusServiceId.Classrooms.takeIf { extension?.classrooms != null },
-                        CampusServiceId.Utilities.takeIf { hasUtilities },
-                    )
-                    val cards = mapOf(
-                        CampusServiceId.Exams to examCard, CampusServiceId.Grades to gradeCard,
-                        CampusServiceId.Update to updateCard, CampusServiceId.Credits to creditCard,
-                        CampusServiceId.Classrooms to classroomCard, CampusServiceId.Utilities to utilitiesCard,
-                    )
-                    CampusServicePager(
-                        academicCount = preview.academic.size,
-                        extensionCount = services.size,
-                        modifier = Modifier.widthIn(max = gridWidth).fillMaxWidth(),
-                        grid = grid,
-                        pull = pull,
-                    ) { page ->
-                        val tiles = if (page == 0) preview.academic else services
-                        for ((index, row) in tiles.chunked(2).withIndex()) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(grid.gap)) {
-                                for (id in row) {
-                                    val card = cards.getValue(id)
-                                    val modifier = Modifier.weight(1f).onGloballyPositioned { cardBounds[id] = it.boundsInRoot() }
-                                    val open: () -> Unit = {
-                                        if (id == CampusServiceId.Update && pendingCount > 0) triggerReviewOnHome()
-                                        else pull.openService(id, cardBounds[id])
-                                    }
-                                    if (card.isFullRow) {
-                                        CampusControlRowCard(
-                                            backdrop = gridBackdrop, preblurred = cardBackdrop != null,
-                                            title = card.title, subtitle = card.subtitle, accent = card.accent,
-                                            icon = card.icon, highlighted = card.highlighted, rowIndex = index + 2,
-                                            pull = pull, grid = grid, hidden = hiddenCard == id, modifier = modifier, onClick = open,
-                                        )
-                                    } else {
-                                        CampusControlGridTile(
-                                            backdrop = gridBackdrop, preblurred = cardBackdrop != null,
-                                            card = card, rowIndex = index + 2, pull = pull, grid = grid,
-                                            hidden = hiddenCard == id, modifier = modifier, onClick = open,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Unadapted school / auto-refresh fallback: single Timetable Sync feature card only.
-                CampusControlRowCard(
-                    backdrop = gridBackdrop,
-                    preblurred = cardBackdrop != null,
-                    highlighted = updateCard.highlighted,
-                    title = updateCard.title,
-                    subtitle = updateCard.subtitle,
-                    accent = CampusControlTokens.AccentUpdate,
-                    icon = Icons.Rounded.Sync,
-                    rowIndex = 2,
-                    pull = pull,
-                    grid = grid,
-                    hidden = hiddenCard == CampusServiceId.Update,
-                    modifier = Modifier
-                        .widthIn(max = gridWidth)
-                        .fillMaxWidth()
-                        .onGloballyPositioned { cardBounds[CampusServiceId.Update] = it.boundsInRoot() },
-                    onClick = {
-                        if (pendingCount > 0) triggerReviewOnHome()
-                        else pull.openService(CampusServiceId.Update, cardBounds[CampusServiceId.Update])
+                CampusLayoutActions(
+                    editing = editing, editor = editor, available = available, backdrop = gridBackdrop,
+                    refreshable = preview.schoolConfigured && (preview.academic.isNotEmpty() || preview.autoRefreshOnly),
+                    refreshing = refreshingAll,
+                    onRefresh = {
+                        if (preview.packId != null) CampusDashboardRefresh.request(context, preview.packId)
+                        else preview.scheduleSchoolId?.let { CampusDashboardRefresh.requestSchedule(context, it) }
                     },
                 )
-            }
-
-            if (aiAssistantPage != null) {
-                // Bottom independent rounded-rectangle card expanding into full-screen AI Assistant
-                // through the exact same CampusCardMorphContainer transition as every other card.
-                CampusControlRowCard(
-                    backdrop = gridBackdrop,
-                    preblurred = cardBackdrop != null,
-                    highlighted = false,
-                    title = aiAssistantCard.title,
-                    subtitle = aiAssistantCard.subtitle,
-                    accent = Color.Unspecified,
-                    glowColor = CampusControlTokens.AccentAssistant,
-                    icon = CouiIcons.Filled.AI,
-                    rowIndex = if (preview.hasCampusServices) 4 else 3,
-                    pull = pull,
-                    grid = grid,
-                    hidden = hiddenCard == CampusServiceId.Assistant,
-                    modifier = Modifier
-                        .widthIn(max = gridWidth)
-                        .fillMaxWidth()
-                        .onGloballyPositioned { cardBounds[CampusServiceId.Assistant] = it.boundsInRoot() },
-                    onClick = {
-                        pull.openService(CampusServiceId.Assistant, cardBounds[CampusServiceId.Assistant])
-                    },
-                )
-            }
-
-            if (signedIn && latestCapSyncLabel.isNotEmpty()) {
-                val footerRowIndex = when {
-                    preview.hasCampusServices && aiAssistantPage != null -> 5
-                    preview.hasCampusServices || aiAssistantPage != null -> 4
-                    else -> 3
+            },
+        ) { footerRow ->
+            Box(Modifier.width(gridWidth)) {
+                val config = appState?.config ?: remember { com.xiaomanjun.sleepdownschedule.defaultConfig() }
+                CampusCardGrid(editor, items, grid, scroll, cards, config, gridBackdrop) { slot, tileModifier, foreground ->
+                    val id = slot.item.id
+                    CampusControlGridTile(
+                        backdrop = gridBackdrop, preblurred = cardBackdrop != null,
+                        card = cards.getValue(id), rowIndex = slot.row + 1, pull = pull, grid = grid,
+                        editing = editor.editing, hidden = hiddenCard == id,
+                        foreground = foreground,
+                        modifier = tileModifier.onGloballyPositioned { cardBounds[id] = it.boundsInRoot() },
+                        onClick = {
+                            if (id == CampusServiceId.Update && pendingCount > 0) triggerReviewOnHome()
+                            else pull.openService(id, cardBounds[id])
+                        },
+                    )
                 }
+            }
+            val footer = when {
+                editor.editing -> null
+                refresh.failed && refresh.schoolKey == layoutKey -> stringResource(R.string.campus_layout_failure)
+                signedIn && latestCapSyncLabel.isNotEmpty() -> stringResource(R.string.campus_home_last_sync, latestCapSyncLabel)
+                else -> null
+            }
+            if (footer != null) {
                 Text(
-                    text = stringResource(R.string.campus_home_last_sync, latestCapSyncLabel),
-                    color = CampusControlTokens.TextSecondary.copy(alpha = 0.72f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .widthIn(max = gridWidth)
-                        .fillMaxWidth()
-                        .padding(top = 2.dp)
-                        .graphicsLayer {
-                            alpha = pull.rowRevealProgress(footerRowIndex)
-                            scaleX = pull.rowScale(footerRowIndex)
-                            scaleY = scaleX
-                            translationY = pull.rowOffsetPx(footerRowIndex)
-                        }
-                        .drawWithContent { if (pull.rowRevealProgress(footerRowIndex) > 0.001f) drawContent() },
+                    text = footer, color = CampusControlTokens.TextSecondary, fontSize = 12.sp,
+                    lineHeight = 17.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.width(gridWidth).campusChain(pull, footerRow),
                 )
             }
         }
+
+        CampusCardGallery(
+            editor = editor,
+            items = items,
+            cards = cards,
+            backdrop = gridBackdrop,
+            preblurred = cardBackdrop != null,
+            bottomInset = safeInsets.calculateBottomPadding(),
+            maxSheetHeight = (maxHeight - boardTop).coerceAtLeast(160.dp),
+            observeSampleMotion = { pull.observeSampleMotion(0) },
+        )
 
         // Seamless card-to-page morph aligned with AnchoredDetailActivityMorph + SharedViewFallbackMotion.
         if (activeService != null) {
             CampusCardMorphContainer(
                 service = activeService,
-                snapshot = when (activeService) {
-                    CampusServiceId.Login -> schoolCard
-                    CampusServiceId.Exams -> examCard
-                    CampusServiceId.Grades -> gradeCard
-                    CampusServiceId.Update -> updateCard
-                    CampusServiceId.Credits -> creditCard
-                    CampusServiceId.Classrooms -> classroomCard
-                    CampusServiceId.Utilities -> utilitiesCard
-                    CampusServiceId.Assistant -> aiAssistantCard
-                },
+                snapshot = cards.getValue(activeService),
                 sourceBounds = pull.activeMorphSourceBounds,
                 grid = grid,
                 pull = pull,
@@ -1004,68 +874,6 @@ internal fun CampusControlCenterOverlay(
 }
 
 @Composable
-private fun CampusControlRowCard(
-    backdrop: Backdrop?,
-    highlighted: Boolean,
-    title: String,
-    subtitle: String,
-    accent: Color,
-    icon: ImageVector,
-    rowIndex: Int,
-    pull: CampusPullState,
-    grid: CampusGridMetrics,
-    preblurred: Boolean,
-    hidden: Boolean,
-    modifier: Modifier = Modifier,
-    glowColor: Color = accent,
-    avatarBitmap: Bitmap? = null,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = tween(
-            durationMillis = if (pressed) 200 else 340,
-            easing = if (pressed) TilePressDownEasing else TilePressResumeEasing,
-        ),
-        label = "campusRowPress",
-    )
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                alpha = if (hidden) 0f else pull.rowRevealProgress(rowIndex)
-                scaleX = pull.rowScale(rowIndex) * pressScale
-                scaleY = scaleX
-                translationY = pull.rowOffsetPx(rowIndex)
-            }
-            .drawWithContent { if (!hidden && pull.rowRevealProgress(rowIndex) > 0.001f) drawContent() },
-    ) {
-        CampusControlCardSurface(
-            backdrop = backdrop,
-            highlighted = highlighted,
-            preblurred = preblurred,
-            controlOutline = true,
-            cornerRadius = grid.rowRadius,
-            cornerWeight = CampusControlTokens.CardCornerWeight,
-            ambientGlowColor = glowColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(grid.rowHeight)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = !hidden,
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
-        ) {
-            CampusRowContent(grid.rowHeight, highlighted, title, subtitle, accent, icon, avatarBitmap)
-        }
-    }
-}
-
-@Composable
 private fun CampusRowContent(
     rowHeight: Dp,
     highlighted: Boolean,
@@ -1074,19 +882,21 @@ private fun CampusRowContent(
     accent: Color,
     icon: ImageVector,
     avatarBitmap: Bitmap?,
+    compact: Boolean,
+    editing: Boolean,
 ) {
     val titleColor = if (highlighted) CampusControlTokens.HighlightTextPrimary else CampusControlTokens.TextPrimary
     val subtitleColor = if (highlighted) CampusControlTokens.HighlightTextSecondary else CampusControlTokens.TextSecondary
     val arrowTint = if (highlighted) CampusControlTokens.HighlightTextSecondary else CampusControlTokens.TextSecondary
-    val horizontalPad = (rowHeight * 0.25f).coerceIn(14.dp, 20.dp)
-    val avatarSize = (rowHeight * 0.70f).coerceIn(40.dp, 48.dp)
-    val iconSize = (rowHeight * 0.56f).coerceIn(32.dp, 40.dp)
+    val horizontalPad = if (compact) (rowHeight * 0.16f).coerceIn(9.dp, 13.dp) else (rowHeight * 0.19f).coerceIn(12.dp, 18.dp)
+    val avatarSize = (rowHeight * (if (compact) 0.60f else 0.70f)).coerceIn(31.dp, 48.dp)
+    val iconSize = (avatarSize * 0.58f).coerceIn(19.dp, 28.dp)
     Row(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = horizontalPad, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 12.dp),
     ) {
         if (avatarBitmap != null) {
             Image(
@@ -1103,36 +913,36 @@ private fun CampusRowContent(
                     ),
             )
         } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(iconSize),
-            )
+            Box(
+                Modifier.size(avatarSize).background(titleColor.copy(alpha = 0.105f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(iconSize))
+            }
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 3.dp),
         ) {
             Text(
                 text = title,
                 color = titleColor,
-                fontSize = 17.sp,
-                lineHeight = 21.sp,
+                fontSize = if (compact) 14.sp else 17.sp,
+                lineHeight = if (compact) 18.sp else 21.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
+            if (subtitle.isNotBlank()) Text(
                 text = subtitle,
                 color = subtitleColor,
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
+                fontSize = if (compact) 11.sp else 13.sp,
+                lineHeight = if (compact) 14.sp else 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(
+        if (!compact && !editing) Icon(
             imageVector = CouiIcons.Next,
             contentDescription = null,
             tint = arrowTint,
@@ -1149,15 +959,17 @@ private fun CampusControlGridTile(
     pull: CampusPullState,
     grid: CampusGridMetrics,
     preblurred: Boolean,
+    editing: Boolean,
     hidden: Boolean,
+    foreground: Modifier,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = tween(
+        targetValue = if (pressed && !editing) 0.965f else 1f,
+        animationSpec = if (editing) LauncherDragMotion.pickup else tween(
             durationMillis = if (pressed) 200 else 340,
             easing = if (pressed) TilePressDownEasing else TilePressResumeEasing,
         ),
@@ -1175,30 +987,72 @@ private fun CampusControlGridTile(
     ) {
         CampusControlCardSurface(
             backdrop = backdrop,
-            highlighted = false,
+            highlighted = card.highlighted,
             preblurred = preblurred,
+            interactiveSpotlight = !editing,
+            observeSampleMotion = {
+                pull.observeSampleMotion(rowIndex)
+                pressScale
+            },
             controlOutline = true,
-            cornerRadius = grid.tileRadius,
+            cornerRadius = if (card.size.tall) grid.tileRadius else grid.rowRadius,
+            cornerWeight = card.size.cornerWeight,
             ambientGlowColor = card.ambientGlowColor,
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
+                .fillMaxSize()
                 .clickable(
                     interactionSource = interaction,
                     indication = null,
-                    enabled = !hidden,
+                    enabled = !hidden && !editing,
                     role = Role.Button,
                     onClick = onClick,
                 ),
         ) {
-            CampusTileContent(card, grid.tileSide)
+            Box(Modifier.fillMaxSize().then(foreground)) { CampusCardContent(card, grid, editing) }
         }
     }
 }
 
 // Use the same content for the stationary card and the moving source of the detail transition.
 @Composable
-private fun CampusTileContent(card: CampusCardSnapshot, side: Dp) {
+private fun CampusCardContent(card: CampusCardSnapshot, grid: CampusGridMetrics, editing: Boolean = false) {
+    if (!card.size.tall) {
+        val compact = !card.size.wide
+        val metric = listOfNotNull(card.heroValue, card.heroUnit).joinToString(" ")
+        val detail = when {
+            compact && card.compactSubtitle != null -> card.compactSubtitle
+            card.examPreview != null -> if (compact) card.examPreview.countdown.ifBlank { card.examPreview.title }
+                else listOf(card.examPreview.title, card.examPreview.timeLine).filter(String::isNotBlank).joinToString(" · ")
+            metric.isNotBlank() -> if (compact || card.subtitle.isBlank()) metric else "$metric · ${card.subtitle}"
+            else -> card.subtitle
+        }
+        CampusRowContent(grid.rowHeight, card.highlighted, card.title, detail, card.accent,
+            card.icon, card.avatarBitmap, compact = compact, editing = editing)
+        return
+    }
+    if (card.centered) {
+        val primary = if (card.highlighted) CampusControlTokens.HighlightTextPrimary else CampusControlTokens.TextPrimary
+        val secondary = if (card.highlighted) CampusControlTokens.HighlightTextSecondary else CampusControlTokens.TextSecondary
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            val iconSize = (grid.tileSide * 0.32f).coerceAtMost(56.dp)
+            if (card.avatarBitmap != null) {
+                Image(card.avatarBitmap.asImageBitmap(), null, Modifier.size(iconSize).clip(CircleShape), contentScale = ContentScale.Crop)
+            } else {
+                Icon(card.icon, null, tint = card.accent, modifier = Modifier.size(iconSize))
+            }
+            Text(card.title, color = primary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp,
+                modifier = Modifier.padding(top = 7.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(card.subtitle, color = secondary, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2,
+                textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
+    CampusTileContent(card, grid.tileSide, editing)
+}
+
+@Composable
+private fun CampusTileContent(card: CampusCardSnapshot, side: Dp, editing: Boolean) {
     val compact = side < 148.dp || LocalDensity.current.fontScale > 1.15f
     val inset = minOf(21.dp, side * 0.10f)
     val primary = CampusControlTokens.TextPrimary
@@ -1217,7 +1071,7 @@ private fun CampusTileContent(card: CampusCardSnapshot, side: Dp) {
                 fontSize = if (compact) 13.sp else 14.sp, lineHeight = 18.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Icon(CouiIcons.Next, null, tint = secondary, modifier = Modifier.size(10.dp, 20.dp))
+            if (!editing) Icon(CouiIcons.Next, null, tint = secondary, modifier = Modifier.size(10.dp, 20.dp))
         }
         val exam = card.examPreview
         if (exam != null) {
@@ -1234,7 +1088,14 @@ private fun CampusTileContent(card: CampusCardSnapshot, side: Dp) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(cardShape)
+                        .drawWithCache {
+                            val clipOutline = Path().apply {
+                                addOutline(cardShape.createOutline(size, layoutDirection, this@drawWithCache))
+                            }
+                            onDrawWithContent {
+                                clipPath(clipOutline) { this@onDrawWithContent.drawContent() }
+                            }
+                        }
                         .background(Color(0x1EFFFFFF))
                         .border(0.75.dp, Color(0x24FFFFFF), cardShape)
                         .padding(horizontal = 9.dp, vertical = if (compact) 7.dp else 9.dp),
@@ -1346,14 +1207,22 @@ private fun CampusTileContent(card: CampusCardSnapshot, side: Dp) {
             }
         } else {
             // A shared middle band keeps adjacent metrics aligned even when only one has a unit.
+            val showHeroAction = !editing && card.onHeroActionClick != null && card.heroActionIcon != null
+            val eyeBaselinePx = with(LocalDensity.current) { 18.dp.roundToPx() }
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = inset),
+                    .padding(
+                        start = inset,
+                        end = if (showHeroAction) (inset - 7.dp).coerceAtLeast(0.dp) else inset,
+                    ),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     val shortValue = card.heroValue.length <= 5
                     val metricSize = when {
                         !shortValue -> if (compact) 16.sp else 18.sp
@@ -1371,6 +1240,30 @@ private fun CampusTileContent(card: CampusCardSnapshot, side: Dp) {
                             fontSize = if (compact) 11.sp else 12.sp, lineHeight = 15.sp,
                             fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    if (showHeroAction) {
+                        Spacer(Modifier.weight(1f))
+                        val eyeInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .size(width = 30.dp, height = 26.dp)
+                                .alignBy { eyeBaselinePx }
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = eyeInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = card.onHeroActionClick!!,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = card.heroActionIcon!!,
+                                contentDescription = card.heroActionContentDescription,
+                                tint = secondary.copy(alpha = 0.78f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1450,35 +1343,82 @@ private fun CampusCardMorphContainer(
     onImportDraft: ((ImportDraft) -> Unit)?,
     onBack: () -> Unit,
 ) {
+    CampusPageMorph(
+        sourceBounds = sourceBounds, cardSize = snapshot.size,
+        progress = { pull.morphFraction }, settled = pull.detailSettled,
+        surface = { frame ->
+            CampusMovingCard(
+                snapshot = snapshot, grid = grid, frame = frame,
+                backdrop = cardBackdrop ?: backdrop, preblurred = cardBackdrop != null,
+            )
+        },
+    ) {
+        CampusSecondaryShell(
+            service = service,
+            records = records,
+            backdrop = backdrop,
+            cardBackdrop = cardBackdrop,
+            panelBackdrop = panelBackdrop,
+            appState = appState,
+            onDataChanged = onDataChanged,
+            onOpenService = onOpenService,
+            onReviewStaged = onReviewStaged,
+            onImportDraft = onImportDraft,
+            aiAssistantPage = aiAssistantPage,
+            onBack = onBack,
+        )
+    }
+}
+
+@Composable
+private fun CampusPanelScrim(pull: CampusPullState, backdrop: Backdrop?) {
+    // HomeSceneLayers already applies the panel tint on devices with the live material.
+    val tinted = Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance && backdrop != null
+    Box(
+        Modifier.fillMaxSize()
+            .then(
+                if (tinted) Modifier else Modifier
+                    .graphicsLayer { alpha = pull.clampedExpand }
+                    .background(Color(0x6E000000))
+                    .background(Color(0x14808080))
+            )
+    )
+}
+
+/** Dashboard, building picker and Day view share the same source-to-viewport handoff. */
+@Composable
+internal fun CampusPageMorph(
+    sourceBounds: Rect?,
+    cardSize: CampusCardSize,
+    sourceCornerRadius: Dp? = null,
+    progress: () -> Float,
+    settled: Boolean,
+    surface: @Composable (() -> HomeAnchoredMorphGeometry) -> Unit,
+    content: @Composable () -> Unit,
+) {
     val targetRadius = deviceScreenCornerRadiusPx()
-    val settled = pull.detailSettled
-    val frozen = remember(pull) { { !pull.detailSettled } }
+    val currentProgress by androidx.compose.runtime.rememberUpdatedState(progress)
+    val frozen = remember(settled) { { !settled } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val full = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val start = sourceBounds?.takeUnless { it.isEmpty } ?: Rect(
             full.width * 0.1f, full.height * 0.25f, full.width * 0.9f, full.height * 0.45f,
         )
-        val sourceRadius = if (snapshot.isFullRow) start.height * CampusGridMetrics.RowCornerRatio
-            else start.width * CampusGridMetrics.TileCornerRatio
-        val geometry = remember(pull, start, full, sourceRadius, targetRadius) {
+        val sourceRadius = sourceCornerRadius?.let { with(LocalDensity.current) { it.toPx() } }
+            ?: start.height * if (cardSize.tall) CampusGridMetrics.TileCornerRatio else CampusGridMetrics.RowCornerRatio
+        val geometry = remember(start, full, sourceRadius, targetRadius) {
             derivedStateOf {
-                val t = pull.morphFraction
+                val t = currentProgress()
                 sharedViewGeometry(start, full, sourceRadius, targetRadius, t, seamlessPageTravel(start, full, t))
             }
         }
-        val pageAlpha = remember(pull) { derivedStateOf { campusPageAlpha(pull.morphFraction) } }
-        val showSurface by remember(pull) {
-            derivedStateOf { pull.sourceHidden && campusSurfaceAlpha(pull.morphFraction) > 0.001f }
+        val pageAlpha = remember { derivedStateOf { campusPageAlpha(currentProgress()) } }
+        val showSurface by remember(sourceCornerRadius) {
+            derivedStateOf {
+                (sourceCornerRadius != null || currentProgress() > 0.001f) && campusSurfaceAlpha(currentProgress()) > 0.001f
+            }
         }
-        if (showSurface) {
-            CampusMovingCard(
-                snapshot = snapshot,
-                grid = grid,
-                frame = { geometry.value },
-                backdrop = cardBackdrop ?: backdrop,
-                preblurred = cardBackdrop != null,
-            )
-        }
+        if (showSurface) surface { geometry.value }
 
         val clip = remember { Path() }
         Box(
@@ -1492,7 +1432,7 @@ private fun CampusCardMorphContainer(
                     if (pageAlpha.value <= 0f) return@drawWithContent
                     val frame = geometry.value
                     val rect = frame.rect
-                    val shape = CouiShape(frame.cornerRadiusPx.toDp(), CampusControlTokens.CardCornerWeight)
+                    val shape = CouiShape(frame.cornerRadiusPx.toDp(), cardSize.pageCornerWeight(frame.expansionProgress))
                     clip.rewind()
                     clip.addOutline(shape.createOutline(rect.size, layoutDirection, this))
                     // Keep the title at the top of the expanding card. Drawing the transform outside
@@ -1525,20 +1465,7 @@ private fun CampusCardMorphContainer(
                     LocalCampusMorphing provides !settled,
                     LocalCampusBakedBackdrop provides null,
                 ) {
-                    CampusSecondaryShell(
-                        service = service,
-                        records = records,
-                        backdrop = backdrop,
-                        cardBackdrop = cardBackdrop,
-                        panelBackdrop = panelBackdrop,
-                        appState = appState,
-                        onDataChanged = onDataChanged,
-                        onOpenService = onOpenService,
-                        onReviewStaged = onReviewStaged,
-                        onImportDraft = onImportDraft,
-                        aiAssistantPage = aiAssistantPage,
-                        onBack = onBack,
-                    )
+                    content()
                 }
             }
         }
@@ -1570,31 +1497,34 @@ private fun CampusMovingCard(
     backdrop: Backdrop?,
     preblurred: Boolean,
 ) {
-    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    val effects = LocalVisualEffects.current
     val couiMaterialEnabled = LocalCouiMaterialEnabled.current
     val contour = LocalCouiContourGlowEnabled.current
     val superPerformance = AppMaterialPreferences.effectiveSuperPerformance
-    val height = if (snapshot.isFullRow) grid.rowHeight else grid.tileSide
-    val width = if (snapshot.isFullRow) grid.tileSide * 2 + grid.gap else grid.tileSide
-    val useGlowLightLayer = usesGlow && couiMaterialEnabled && !superPerformance &&
-        preblurred && Build.VERSION.SDK_INT >= 33
-    val useFastDrawPath = useGlowLightLayer || superPerformance || backdrop == null || (usesGlow && !couiMaterialEnabled)
+    val height = if (snapshot.size.tall) grid.tileSide else grid.rowHeight
+    val width = if (snapshot.size.wide) grid.width else grid.tileSide
+    // A moving glass card otherwise resizes its sampler and remeasures its content on every
+    // frame. Both modes can update a draw-only contour over the already blurred panel.
+    val useContourLayer = effects.couiKitAvailable && couiMaterialEnabled && !superPerformance &&
+        preblurred && Build.VERSION.SDK_INT >= 34
+    val useFastDrawPath = useContourLayer || superPerformance || backdrop == null ||
+        (effects.usesGlowMaterials && !couiMaterialEnabled)
     if (useFastDrawPath) {
         val lightUnderlay = LocalCampusLightUnderlay.current
         val fill = when {
-            useGlowLightLayer && snapshot.highlighted -> CampusControlTokens.TranslucentHighlightedFill
-            useGlowLightLayer -> CampusControlTokens.translucentCardFill(lightUnderlay)
+            useContourLayer && snapshot.highlighted -> CampusControlTokens.TranslucentHighlightedFill
+            useContourLayer -> CampusControlTokens.translucentCardFill(lightUnderlay)
             snapshot.highlighted -> Color(0xDCE6E8EC)
             else -> Color(0xD4494C54)
         }
         val morphPath = remember { Path() }
-        val morphContour = remember(useGlowLightLayer) {
-            if (useGlowLightLayer && Build.VERSION.SDK_INT >= 33) CouiContour(style = CouiContourStyle.Panel) else null
+        val morphContour = remember(useContourLayer) {
+            if (useContourLayer && Build.VERSION.SDK_INT >= 33) CouiContour(style = CouiContourStyle.Panel) else null
         }
         val morphContourPaint = remember(morphContour) {
             morphContour?.let { Paint(Paint.ANTI_ALIAS_FLAG) }
         }
-        val bakedBackdrop = if (useGlowLightLayer && !snapshot.highlighted) LocalCampusBakedBackdrop.current else null
+        val bakedBackdrop = if (useContourLayer && !snapshot.highlighted) LocalCampusBakedBackdrop.current else null
         val hostCoordsRef = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
             Box(
@@ -1610,7 +1540,7 @@ private fun CampusMovingCard(
                         val current = frame()
                         val rect = current.rect
                         if (rect.width <= 1f || rect.height <= 1f) return@drawBehind
-                        val shape = CouiShape(current.cornerRadiusPx.toDp(), CampusControlTokens.CardCornerWeight)
+                        val shape = CouiShape(current.cornerRadiusPx.toDp(), snapshot.size.pageCornerWeight(current.expansionProgress))
                         morphPath.rewind()
                         morphPath.addOutline(shape.createOutline(rect.size, layoutDirection, this))
                         withTransform({ translate(rect.left, rect.top) }) {
@@ -1623,7 +1553,7 @@ private fun CampusMovingCard(
                                 } else {
                                     drawRect(fill, size = rect.size)
                                 }
-                                if (useGlowLightLayer && contour && morphContour != null &&
+                                if (useContourLayer && contour && morphContour != null &&
                                     morphContourPaint != null && Build.VERSION.SDK_INT >= 33
                                 ) {
                                     drawCampusAuthenticContour(
@@ -1631,7 +1561,7 @@ private fun CampusMovingCard(
                                         paint = morphContourPaint,
                                         virtualSize = rect.size,
                                         cornerRadiusPx = current.cornerRadiusPx,
-                                        cornerWeight = CampusControlTokens.CardCornerWeight,
+                                        cornerWeight = shape.cornerWeight,
                                         highlighted = snapshot.highlighted,
                                         dark = true,
                                     )
@@ -1653,14 +1583,7 @@ private fun CampusMovingCard(
                         translationY = rect.top
                     },
             ) {
-                if (snapshot.isFullRow) {
-                    CampusRowContent(
-                        grid.rowHeight, snapshot.highlighted, snapshot.title, snapshot.subtitle,
-                        snapshot.accent, snapshot.icon, snapshot.avatarBitmap,
-                    )
-                } else {
-                    CampusTileContent(snapshot, grid.tileSide)
-                }
+                CampusCardContent(snapshot, grid)
             }
         }
         return
@@ -1672,6 +1595,7 @@ private fun CampusMovingCard(
     val t = current.expansionProgress
     val sourceAlpha = 1f - OutgoingCardFadeEasing.transform((t / 0.28f).coerceIn(0f, 1f))
     CampusControlCardSurface(
+        cornerWeight = snapshot.size.pageCornerWeight(t),
         backdrop = backdrop,
         preblurred = preblurred,
         highlighted = snapshot.highlighted,
@@ -1692,14 +1616,7 @@ private fun CampusMovingCard(
                     .requiredSize(width, height)
                     .graphicsLayer { alpha = sourceAlpha },
             ) {
-                if (snapshot.isFullRow) {
-                    CampusRowContent(
-                        grid.rowHeight, snapshot.highlighted, snapshot.title, snapshot.subtitle,
-                        snapshot.accent, snapshot.icon, snapshot.avatarBitmap,
-                    )
-                } else {
-                    CampusTileContent(snapshot, grid.tileSide)
-                }
+                CampusCardContent(snapshot, grid)
             }
         }
     }

@@ -88,8 +88,11 @@
     <string name="course_no_valid_occurrence">（没有有效排课）</string>
     <string name="schedule_item_todo">待办</string>
     <string name="schedule_item_exam">考试</string>
+    <string name="course_management_exam_title">考试 · %1$s</string>
     <string name="course_add_tab_course">添加课程</string>
+    <string name="course_add_tab_exam">添加考试</string>
     <string name="course_add_tab_todo">添加待办</string>
+    <string name="course_add_exam">添加考试</string>
     <string name="course_add_todo">添加待办</string>
     <string name="course_edit_todo">编辑待办</string>
     <string name="course_todo_title">待办事项</string>

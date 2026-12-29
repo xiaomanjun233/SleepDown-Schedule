@@ -97,8 +97,6 @@
     <string name="settings_detail_manage_usage_summary">前往 ChatGPT 官网查看账户用量</string>
     <string name="settings_detail_assistant">AI 助理</string>
     <string name="settings_detail_assistant_summary">日视图展示今日安排，校园生活也可随时进入对话，两处共享同一份对话记录。</string>
-    <string name="settings_detail_enable_assistant">启用 AI 助理</string>
-    <string name="settings_detail_enable_assistant_summary">展示课程、空闲时段、天气与问答入口</string>
     <string name="settings_detail_weather">天气提醒</string>
     <string name="settings_detail_weather_summary">根据设备大致位置获取当地天气信息</string>
     <string name="settings_detail_memory">助理记忆</string>

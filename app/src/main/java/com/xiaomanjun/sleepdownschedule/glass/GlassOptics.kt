@@ -1,7 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.glass
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
+import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.shape.CouiShape
 import com.sleepdown.backdrop.BackdropEffectScope
 import com.sleepdown.backdrop.effects.cornerRadii
 import com.sleepdown.backdrop.effects.runtimeShaderEffect
@@ -24,9 +27,16 @@ internal fun BackdropEffectScope.glassOptics(
     zoomX: Float = 1f,
     zoomY: Float = 1f,
 ) {
+    // Generic COUI outlines have no CornerBasedShape radii. Keep full capsules
+    // separate from the Lp curve so both the refraction and rim follow the clip.
+    val capsule = contour == null && shape === CouiCapsuleShape
+    val profile = contour ?: (shape as? CouiShape)?.let {
+        val radius = it.radius.toPx().coerceAtMost(size.minDimension / 2f)
+        GlassDropletGeometry(Rect(0f, 0f, size.width, size.height), radius, exponent = it.cornerWeight)
+    }
     val corners = cornerRadii
-    val circle = abs(size.width - size.height) <= 1f && if (contour != null) {
-        contour.radiusX >= size.width * .5f - .5f && contour.dropRadius >= size.height * .5f - .5f && contour.exponent == 2f
+    val circle = abs(size.width - size.height) <= 1f && if (profile != null) {
+        profile.radiusX >= size.width * .5f - .5f && profile.dropRadius >= size.height * .5f - .5f && profile.exponent == 2f
     } else corners?.all { it >= size.width * .5f - .5f } == true
     val line = rim ?: GlassRimSpec.None
     val defaultControlWidth = GlassRimSpec.control(dark).width
@@ -34,7 +44,7 @@ internal fun BackdropEffectScope.glassOptics(
         GlassRimSpec.control(dark, circle = true).width
     } else line.width
     val color = if (tint.isSpecified) tint else Color.Transparent
-    val band = if ((corners != null || contour != null) && lensAmount > 0f) lensHeight else 0f
+    val band = if ((corners != null || profile != null || capsule) && lensAmount > 0f) lensHeight else 0f
     val safeZoomX = zoomX.coerceAtLeast(0.01f)
     val safeZoomY = zoomY.coerceAtLeast(0.01f)
     val zoomMargin = maxOf(
@@ -62,7 +72,9 @@ internal fun BackdropEffectScope.glassOptics(
         setFloatUniform("zoom", safeZoomX, safeZoomY)
         setFloatUniform("dark", if (dark) 1f else 0f)
         setFloatUniform("tier", tier)
-        setFloatUniform("contour", contour?.radiusX ?: 0f, contour?.dropRadius ?: 0f, contour?.exponent ?: 0f)
+        // Negative selects the full capsule. Positive values are Lp exponents.
+        setFloatUniform("contour", profile?.radiusX ?: 0f, profile?.dropRadius ?: 0f,
+            if (capsule) -1f else profile?.exponent ?: 0f)
         setFloatUniform("tint", color.red, color.green, color.blue, color.alpha)
         setFloatUniform("saturation", when {
             material.role == GlassMaterialRole.Popup -> 1f + .8f * tier
@@ -71,6 +83,7 @@ internal fun BackdropEffectScope.glassOptics(
         })
         setFloatUniform("rim", line.alpha * line.opacity, width.toPx(), line.topRatio,
             line.innerGlow * line.opacity)
+        setFloatUniform("circularRim", if (circle && line.circular) 1f else 0f)
     }
 }
 
@@ -83,6 +96,7 @@ uniform float2 zoom;
 uniform float4 corners;
 uniform float4 tint;
 uniform float4 rim;
+uniform float circularRim;
 uniform float3 contour;
 uniform float dark;
 uniform float tier;
@@ -149,7 +163,20 @@ half4 main(float2 coord) {
     float2 q = abs(p) - halfSize + radii;
     float2 outer = max(q, float2(0.));
     float depth = max(0., r - length(outer) - min(max(q.x, q.y), 0.));
-    if (contour.z > 0.) {
+    if (contour.z < 0.) {
+        // CouiCapsuleShape's softened straight-to-arc junction, in sample pixels.
+        bool vertical = halfSize.x < halfSize.y;
+        float2 axis = vertical ? p.yx : p;
+        float2 dist = sqrt(axis * axis + float2(1.));
+        r = max(.001, min(halfSize.x, halfSize.y));
+        float s = dist.x - abs(halfSize.x - halfSize.y);
+        float k = r * (26.6 / 80.);
+        float soft = .5 * (s + sqrt(s * s + k * k));
+        float junction = (1. - smoothstep(0., r * .875, abs(s))) * smoothstep(r * .25, r, dist.y);
+        float2 endCap = float2(mix(max(0., s), soft, junction), dist.y);
+        depth = max(0., r - length(endCap));
+        outer = vertical ? endCap.yx : endCap;
+    } else if (contour.z > 0.) {
         float2 unit = outer / max(radii, float2(.001));
         float2 power = pow(unit, float2(contour.z));
         float norm = pow(power.x + power.y, 1. / contour.z);
@@ -190,7 +217,12 @@ half4 main(float2 coord) {
     float alpha = mix(pixel.a, 1., opacity);
     float3 c = mix(raw, materialColor(raw), min(tier, 1.));
     c = mix(c, tint.rgb, opacity / max(.0001, alpha));
-    if (rim.x > .001) c = illuminate(c, raw, p, depth);
+    if (rim.x > .001) {
+        // Fixed-pixel fades can overlap on small circles. Keep the side arcs clear
+        // at every density, matching the directional fallback's vertical gradient.
+        float coverage = circularRim > .5 ? smoothstep(.32, .68, abs(p.y) / halfSize.y) : 1.;
+        c = mix(c, illuminate(c, raw, p, depth), coverage);
+    }
     float dither = (fract(sin(dot(coord, float2(12.9898, 78.233))) * 43758.5453) - .5) * (1.2 / 255.);
     c = clamp(c + dither, 0., 1.);
     return half4(c * alpha, alpha);

@@ -30,6 +30,51 @@ import org.robolectric.annotation.GraphicsMode
 class WeekEditCompositionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun movingAndResizingBlurOnlyTheActiveTransitionAndReleaseClearsIt() {
+        lateinit var motion: WeekEditOverlayController
+        val course = CourseEntity(1, "课程", null, null, 2, listOf(2, 3), listOf(1), WeekParity.ALL, null)
+        val request = WeekEditOverlayRequest(WeekEditOverlayMode.Move, course,
+            Rect(65f, 150f, 115f, 246f), 2, 2, 2, 10, 52f, 50f,
+            (1..12).toList(), listOf(course), 1, 7, Offset(85f, 190f), pickupScale = 1.12f)
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            motion = remember { WeekEditOverlayController(scope, ScrollState(0)) }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { motion.start(request) }
+        compose.mainClock.advanceTimeBy(130)
+        assertTrue(motion.blurAmount > 0f)
+        compose.mainClock.advanceTimeBy(850)
+        assertEquals(0f, motion.blurAmount, 0.001f)
+        compose.runOnIdle { motion.finishMove(androidx.compose.ui.unit.Velocity.Zero) { _, _, _ -> fail() } }
+        compose.mainClock.advanceTimeBy(200)
+        assertTrue(motion.blurAmount > 0f)
+        assertTrue(motion.scale in 0.97f..1f)
+        compose.mainClock.advanceTimeBy(850)
+        assertEquals(1f, motion.scale, 0.001f)
+        assertEquals(0f, motion.blurAmount, 0.001f)
+        compose.runOnIdle {
+            motion.start(request.copy(mode = WeekEditOverlayMode.Resize))
+            motion.drag(Offset(0f, 40f), 640f, 48f, 4f)
+        }
+        assertTrue(motion.blurAmount > 0f)
+        assertEquals(1f, motion.scale, 0.001f)
+        assertEquals(request.sourceBounds.height, motion.renderedHeight, 0.001f)
+        assertTrue(motion.height > motion.renderedHeight)
+        compose.mainClock.advanceTimeByFrame()
+        val first = motion.renderedHeight
+        assertTrue(first > request.sourceBounds.height && first < 136f)
+        compose.mainClock.advanceTimeBy(160)
+        assertTrue(motion.renderedHeight > first)
+        val beforeCancel = motion.renderedHeight
+        compose.runOnIdle { motion.cancelGesture() }
+        assertEquals(0f, motion.offsetY, 0.001f)
+        assertEquals(beforeCancel, motion.renderedHeight, 0.001f)
+        compose.mainClock.advanceTimeBy(900)
+        assertNull(motion.request)
+        assertEquals(0f, motion.blurAmount, 0.001f)
+    }
+
     @Test fun draggingAndLiftSpringsDoNotRecomposeTheTimetableOwner() {
         var ownerCompositions = 0
         lateinit var motion: WeekEditOverlayController

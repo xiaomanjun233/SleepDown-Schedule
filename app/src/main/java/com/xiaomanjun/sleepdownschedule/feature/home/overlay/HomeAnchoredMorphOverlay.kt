@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -71,7 +70,6 @@ import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMenuSurfaceRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuSurfaceRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.feature.home.*
@@ -413,7 +411,8 @@ internal fun HomeAnchoredMorphOverlayHost(
                 try {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val change = event.changes.singleOrNull()?.takeIf { it.id == down.id } ?: break
+                        if (!change.pressed) completedNormally = event.isMenuRelease(change)
                         change.consume()
                         lastPosition = change.position
                         val inside = targetMenuPosition(lastPosition) != null
@@ -425,10 +424,7 @@ internal fun HomeAnchoredMorphOverlayHost(
                                 outsideDragHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                         }
-                        if (!change.pressed) {
-                            completedNormally = change.changedToUpIgnoreConsumed()
-                            break
-                        }
+                        if (!change.pressed) break
                     }
                 } finally {
                     val targetPosition = targetMenuPosition(lastPosition)
@@ -468,7 +464,7 @@ internal fun HomeAnchoredMorphOverlayHost(
                 .motionEventSpy(::forwardMenuLight)
         )
 
-        val nativeMenuSurface = LocalNativeMenuSurfaceRenderer.current
+        val nativeMenuSurface = homeMenuSurfaceRenderer()
         val nativeMenuMotion = remember(shown) {
             com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMenuMotion()
         }

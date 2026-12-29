@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.itos.coui.icons.CouiIcons
-import com.itos.coui.layout.Divider as CouiDivider
 import com.itos.coui.layout.Group as CouiGroup
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
@@ -41,7 +40,6 @@ internal fun OnboardingAiSetupPage(
         val freeAiEnabled = !AiImportSettingsStore.isManagedFreeDeclined(context)
         mutableStateOf(configured || freeAiEnabled)
     }
-    var todayCardEnabled by remember(context) { mutableStateOf(DayAgentPreferences.isEnabled(context)) }
     var memoryEnabled by remember(context) { mutableStateOf(DayAgentPreferences.isMemoryEnabled(context)) }
 
     OnboardingScrollableStepPage(
@@ -86,7 +84,6 @@ internal fun OnboardingAiSetupPage(
                         AiImportSettingsStore.declineManagedFreeAi(context)
                         AiImportSettingsStore.save(context, AiImportSettings(AiProviderPresets.none, ""))
                     }
-                    DayAgentPreferences.setEnabled(context, enabled && todayCardEnabled, markDecided = true)
                 },
             )
         }
@@ -98,23 +95,10 @@ internal fun OnboardingAiSetupPage(
             shape = OnboardingTokens.CardShape,
         ) {
             OnboardingCouiSwitchItem(
-                title = strings.getString(R.string.guide_ai_day_card),
-                summary = strings.getString(R.string.guide_ai_day_hint),
-                checked = todayCardEnabled,
-                enabled = aiEnabled,
-                onCheckedChange = { enabled ->
-                    todayCardEnabled = enabled
-                    DayAgentPreferences.setEnabled(context, enabled, markDecided = true)
-                },
-            )
-
-            CouiDivider(color = pageColors.divider)
-
-            OnboardingCouiSwitchItem(
                 title = strings.getString(R.string.guide_ai_memory),
                 summary = strings.getString(R.string.guide_ai_memory_info),
                 checked = memoryEnabled,
-                enabled = aiEnabled && todayCardEnabled,
+                enabled = aiEnabled,
                 onCheckedChange = { enabled ->
                     memoryEnabled = enabled
                     DayAgentPreferences.setMemoryEnabled(context, enabled)

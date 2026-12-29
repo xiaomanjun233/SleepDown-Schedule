@@ -1,5 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import android.view.ViewTreeObserver
+import android.view.WindowManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -8,24 +12,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.view.WindowCompat
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
-import android.view.WindowManager
-import android.view.ViewTreeObserver
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
-import com.sleepdown.backdrop.Backdrop
-import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 
 @Composable
 internal fun DayAgentHostWindowEffect() {
@@ -43,7 +30,7 @@ internal fun DayAgentHostWindowEffect() {
             )
             view.requestApplyInsets()
         }
-        // The root popup and Home share this window. Only the composer consumes the IME.
+        // The conversation and Home share this window. Only the composer consumes the IME.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         applyAgentWindowPolicy()
         // Returning from Recents can restore the Activity's default pan mode after onResume.
@@ -72,38 +59,4 @@ internal fun DayAgentHostWindowEffect() {
             }
         }
     }
-}
-
-@Composable
-internal fun DayAgentDialogMaterial(
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    modifier: Modifier,
-    sourceCornerRadius: Dp,
-    shape: () -> Shape,
-    sourceTokens: GlassTokens,
-    expansion: State<Float>,
-    content: @Composable () -> Unit
-) {
-    val blurProgress by remember(expansion) {
-        derivedStateOf {
-            quantizeHomeProgressiveBackdropBlurProgress(agentSmoothStep(0.06f, 0.82f, expansion.value))
-        }
-    }
-    val expandedBlur = DayAgentHomeBackdropBlur * 2f
-    val nativeBlur = DayAgentCardNativeBlurRadius + (expandedBlur - DayAgentCardNativeBlurRadius) * blurProgress
-    val liquidBlur = sourceTokens.blur + (expandedBlur - sourceTokens.blur) * blurProgress
-    GlassSurface(
-        backdrop = backdrop,
-        config = config,
-        modifier = modifier,
-        shape = RoundedRectangle(sourceCornerRadius),
-        shapeProvider = shape,
-        tokens = sourceTokens.copy(blur = liquidBlur),
-        nativeMaterial = true,
-        nativeDockMaterial = true,
-        nativeBlurRadius = nativeBlur,
-        nativeFollowLightIntensityScale = 1f - 0.55f * blurProgress,
-        content = content
-    )
 }

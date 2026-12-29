@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.room.Room
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodec
+import com.xiaomanjun.sleepdownschedule.glass.ui.buildCourseCardColorAssignments
+import com.xiaomanjun.sleepdownschedule.glass.ui.resolvedCourseCardPalette
 import kotlinx.coroutines.runBlocking
 import org.junit.*
 import org.junit.Assert.*
@@ -46,6 +48,48 @@ class ImportAndOccurrenceRepositoryTest {
         END:VEVENT
         END:VCALENDAR
     """.trimIndent().toByteArray(), defaultConfig()).getOrThrow()
+
+    @Test fun editingAndDeletingCoursesDoesNotTouchTheSameNamedExam() = runBlocking {
+        repository.addCourse(course())
+        repository.addCourse(course().copy(itemType = CourseItemType.EXAM, weekday = 2))
+        val courses = db.courseDao().getCourses(1)
+        val exam = courses.single { it.itemType == CourseItemType.EXAM }
+        val lesson = courses.single { it.itemType == CourseItemType.COURSE }
+        repository.updateRelatedCourses(lesson, lesson.copy(teacher = "老师"))
+        val updated = db.courseDao().getCourses(1).single { it.id == lesson.id }
+        assertEquals("老师", updated.teacher)
+        repository.deleteManagedCourses(1, listOf(updated))
+        assertEquals(listOf(exam), db.courseDao().getCourses(1))
+    }
+
+    @Test fun automaticColorsSurviveRoomAndBothImportTargets() = runBlocking {
+        fun checkDefaults(config: ScheduleConfigEntity) {
+            for (glass in listOf(true, false)) {
+                val active = config.switchCourseCardGlassMode(glass)
+                assertEquals(CourseCardColorMode.COLORFUL, active.courseCardColorMode)
+                assertTrue(active.courseCardPalette.isBlank())
+            }
+        }
+        val initial = repository.activeSnapshot().config
+        checkDefaults(initial)
+        fun asSolid(config: ScheduleConfigEntity) = config.copy(
+            courseCardColorMode = CourseCardColorMode.SOLID,
+            alternateCourseCardColorMode = CourseCardColorMode.SOLID,
+        )
+        val incoming = calendar().let { it.copy(config = asSolid(it.config)) }
+        for (createNew in listOf(true, false)) {
+            val current = repository.activeSnapshot().config
+            db.configDao().upsertConfig(asSolid(current))
+            val target = repository.importDraft(incoming, createNew, current.id)
+            repository.ensureDefaults()
+            val stored = repository.activeSnapshot()
+            assertEquals(target, stored.config.id)
+            checkDefaults(stored.config)
+            val palette = resolvedCourseCardPalette(stored.config, emptyList())
+            assertEquals(2, buildCourseCardColorAssignments(stored.courses, palette).values.distinct().size)
+        }
+        assertEquals(CourseCardColorMode.SOLID, db.configDao().getConfig(initial.id)?.courseCardColorMode)
+    }
 
     @Test fun calendarCanCreateAndOverwriteWithoutRejectingOverlappingClockRanges() = runBlocking {
         repository.addCourse(course())

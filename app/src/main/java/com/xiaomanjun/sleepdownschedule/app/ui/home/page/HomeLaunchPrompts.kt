@@ -216,7 +216,10 @@ internal fun rememberHomeLaunchPrompts(
         holiday = upcomingHoliday,
         dismissAiOffer = { showManagedFreeAiOffer = false },
         dismissFestiveOffer = { showFestiveConsentOffer = false },
-        dismissHoliday = { upcomingHoliday = null },
+        dismissHoliday = {
+            upcomingHoliday?.let { HolidayReminder.dismissHoliday(context, it) }
+            upcomingHoliday = null
+        },
         editHoliday = {
             upcomingHoliday = null
             openAdjustments(latestHomeConfig)

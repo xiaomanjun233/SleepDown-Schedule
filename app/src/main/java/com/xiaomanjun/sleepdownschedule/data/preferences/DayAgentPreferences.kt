@@ -24,8 +24,6 @@ object DayAgentPreferences {
     private val mutableChanges = MutableStateFlow(0L)
     val changes: Flow<Long> = mutableChanges
 
-    fun hasDecision(context: Context): Boolean = prefs(context).getBoolean("has_decision", false)
-    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean("enabled", true)
     fun isWeatherEnabled(context: Context): Boolean = prefs(context).getBoolean("weather_enabled", true)
     fun isMemoryEnabled(context: Context): Boolean = prefs(context).getBoolean("memory_enabled", false)
     fun memory(context: Context): String = prefs(context).getString("memory", null).orEmpty()
@@ -41,8 +39,9 @@ object DayAgentPreferences {
             if (actions.isNotEmpty()) appliedActions[stableId] = actions
         }
         return BackupDayAgentPreferences(
-            hasDecision = hasDecision(context),
-            enabled = isEnabled(context),
+            // Retired card visibility settings survive a backup round trip for older clients.
+            hasDecision = storage.getBoolean("has_decision", false),
+            enabled = storage.getBoolean("enabled", true),
             weekAssistantEnabled = storage.getBoolean("week_assistant_enabled", true),
             weatherEnabled = isWeatherEnabled(context),
             memoryEnabled = isMemoryEnabled(context),
@@ -113,14 +112,6 @@ object DayAgentPreferences {
         return storage.getString("memory_turn_day", null) == today &&
             storage.getInt("memory_turn_count", 0) >= MemoryTurnsBeforeUpdate &&
             storage.getString("memory_last_agent_update_day", null) != today
-    }
-
-    fun setEnabled(context: Context, enabled: Boolean, markDecided: Boolean = true) {
-        prefs(context).edit {
-                putBoolean("enabled", enabled)
-                .putBoolean("has_decision", markDecided)
-            }
-        mutableChanges.value += 1
     }
 
     fun setWeatherEnabled(context: Context, weatherEnabled: Boolean) {
