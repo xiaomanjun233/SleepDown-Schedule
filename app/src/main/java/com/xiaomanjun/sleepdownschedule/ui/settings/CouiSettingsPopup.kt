@@ -19,7 +19,46 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
+
+/** 挂在触发值所在 Row 内，让 COUI 锚点展开取得实际控件的窗口坐标。 */
+@Composable
+internal fun SettingsDropdownPopup(
+    items: List<String>,
+    selectedIndex: Int,
+    show: Boolean,
+    backdrop: Backdrop?,
+    config: ScheduleConfigEntity,
+    maxHeight: Dp,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+    onSelected: (Int) -> Unit,
+    collapseContent: @Composable () -> Unit,
+) {
+    val dark = appUsesDarkTheme(config)
+    val style = rememberCouiPopupMenuStyle(dark)
+    val settingsBackdrop = LocalSettingsPopupBackdrop.current
+    val dialogBackdrop = LocalCenteredDialogSceneBackdrop.current
+    val effectiveBackdrop = settingsBackdrop ?: dialogBackdrop ?: backdrop
+    val binding = rememberCouiPopupBackdropSource(effectiveBackdrop)
+    CouiMorphDropdownPopup(
+        items = items,
+        selectedIndex = selectedIndex,
+        show = show,
+        style = style,
+        backdrop = binding.source,
+        blurEnabled = binding.blurEnabled,
+        maxHeight = maxHeight,
+        renderInRootScaffold = false,
+        excludeFromBackdropCapture = binding.needsSceneCapture,
+        onDismiss = onDismiss,
+        onDismissFinished = onDismissFinished,
+        onSelected = onSelected,
+        collapseContent = collapseContent,
+    )
+}
 
 /** COUI 负责设置行，改编 COUI 菜单引擎负责锚点展开、面板材质、选中态和滑动选择。 */
 @Composable

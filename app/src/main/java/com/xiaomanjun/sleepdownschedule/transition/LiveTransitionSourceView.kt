@@ -62,7 +62,7 @@ internal class LiveTransitionSourceView(
     private val cornerRadiusPx: Float? = null,
     initialCropLeft: Float = 0f,
     private val presentInComposeUntilSharedTransition: Boolean = false,
-) : View(activity) {
+) : View(activity), SoftwareFrameTransitionSource {
     private val scope = CanvasDrawScope()
     private val softwarePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val softwareBounds = RectF()
@@ -134,7 +134,7 @@ internal class LiveTransitionSourceView(
         return cornerRadiusPx?.coerceIn(0f, maximum) ?: maximum
     }
 
-    val sourceRadiusPx: Float get() = radius(width, height)
+    override val sourceRadiusPx: Float get() = radius(width, height)
     val presentsButton: Boolean get() = renderButton
 
     fun updatePresentation(density: Density, layoutDirection: LayoutDirection, render: Boolean) {
@@ -177,7 +177,7 @@ internal class LiveTransitionSourceView(
         if (beforePress != null) postDelayed(discardRestFrame, PressFrameRetentionMillis)
     }
 
-    suspend fun copyRestFrame(window: Window, bounds: AndroidRect): Bitmap? {
+    override suspend fun copyRestFrame(window: Window, bounds: AndroidRect): Bitmap? {
         val capture = beforePress?.takeIf { it.window === window && it.boundsOnScreen == bounds } ?: return null
         capture.ready.await()
         return capture.bitmap?.softwareCopyForKit(sourceRadiusPx)
@@ -192,7 +192,7 @@ internal class LiveTransitionSourceView(
     }
 
     /** The SDK can call View.draw with a software canvas. Sample the original button's pixels. */
-    fun prepareSoftwareFrame(bitmap: Bitmap?): Boolean {
+    override fun prepareSoftwareFrame(bitmap: Bitmap?): Boolean {
         softwareFrame = bitmap?.takeUnless { it.isRecycled }?.let {
             if (it.config == Bitmap.Config.HARDWARE) {
                 runCatching { it.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
@@ -203,7 +203,7 @@ internal class LiveTransitionSourceView(
         return sharedFrameReady
     }
 
-    fun clearSoftwareFrame() {
+    override fun clearSoftwareFrame() {
         softwareFrame = null
         sharedFrameReady = false
         if (presentInComposeUntilSharedTransition) invalidate()

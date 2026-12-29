@@ -198,34 +198,6 @@ fun SettingsNavigationRow(
     }
 }
 
-/**
- * The unified forward indicator every row uses when it opens a secondary surface. Rows that cannot
- * be a plain [SettingsNavigationRow] still reuse the current settings family's arrow.
- */
-@Composable
-internal fun SettingsForwardIndicator(modifier: Modifier = Modifier) {
-    val dark = if (LocalCouiSettingsEnabled.current) com.itos.coui.theme.CouiTheme.isDark
-    else MaterialTheme.colorScheme.background.luminance() < 0.5f
-    CouiForwardIndicator(
-        modifier = modifier,
-        tint = ComposeColor(if (dark) 0x4DFFFFFF else 0x42000000),
-    )
-}
-
-@Composable
-internal fun CouiForwardIndicator(
-    tint: ComposeColor,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null
-) {
-    Icon(
-        imageVector = CouiIcons.Next,
-        contentDescription = contentDescription,
-        modifier = modifier.size(width = 12.dp, height = 24.dp),
-        tint = tint
-    )
-}
-
 @Composable
 fun SettingsToggleRow(title: String, subtitle: String, checked: Boolean, backdrop: Backdrop?, enabled: Boolean = true, badgeText: String? = null, compact: Boolean = false, onCheckedChange: (Boolean) -> Unit) {
     if (LocalCouiSettingsEnabled.current && !LocalCouiLiquidMaterial.current) {

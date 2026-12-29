@@ -49,8 +49,6 @@ import com.sleepdown.backdrop.effects.runtimeShaderEffect
 import com.sleepdown.backdrop.effects.textureLensShaderSource
 import com.sleepdown.backdrop.highlight.Highlight
 import com.sleepdown.backdrop.highlight.HighlightStyle
-import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
-import com.xiaomanjun.sleepdownschedule.glass.ui.progressiveBlurShaderSource
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger

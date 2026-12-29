@@ -1,7 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.glass
 
 import com.xiaomanjun.sleepdownschedule.backdrop.CourseTextureEffects
-import com.xiaomanjun.sleepdownschedule.glass.ui.*
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color

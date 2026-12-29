@@ -20,7 +20,9 @@ object ActivityTransitionCoordinator {
     private const val LogTag = "ActivityTransition"
     private val installed = AtomicBoolean(false)
     private val legacyBackend = LegacyTransitionBackend()
-    private val nativeBackend: TransitionBackend = SharedViewKitBackend()
+    private val nativeBackend: TransitionBackend = SharedViewKitBackend(
+        onOneWayOpenFinished = ::finishOneWayOpen,
+    )
 
     fun install(application: Application) {
         if (!installed.compareAndSet(false, true)) return
