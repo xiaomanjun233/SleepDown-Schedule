@@ -25,17 +25,6 @@ import kotlinx.serialization.json.jsonObject
  */
 internal const val AiDefaultConnectTimeoutMs = 30_000
 internal const val AiDefaultReadTimeoutMs = 600_000
-internal const val AiStreamResponseLimitChars = 2 * 1024 * 1024
-
-/** A hard failure keeps oversized/truncated JSON from being mistaken for a usable artifact. */
-internal class AiStreamResponseBudget {
-    private var receivedChars = 0L
-    fun record(payload: CharSequence) {
-        receivedChars += payload.length
-        if (receivedChars > AiStreamResponseLimitChars) throw AiServiceResponseException(
-            "AI 响应超过安全大小限制，未采用未完成的数据。请缩小导入范围后重试。", "")
-    }
-}
 
 internal fun HttpURLConnection.setAiAuthHeader(apiKey: String, authType: AiAuthType, model: String? = null) {
     when (authType) {

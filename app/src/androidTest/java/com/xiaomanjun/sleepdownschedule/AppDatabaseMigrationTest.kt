@@ -6,6 +6,8 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.xiaomanjun.sleepdownschedule.data.local.APP_DATABASE_MIGRATIONS
+import com.xiaomanjun.sleepdownschedule.data.local.createAppDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule

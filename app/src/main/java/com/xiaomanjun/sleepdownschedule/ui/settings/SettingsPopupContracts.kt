@@ -6,6 +6,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.luminance
@@ -19,6 +20,8 @@ import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
+
+internal val LocalPopupUnderlayOwner = compositionLocalOf<Backdrop?> { null }
 
 /** Business model for global cascading & dropdown menus backed by COUI-Kit Menu visuals. */
 @Immutable

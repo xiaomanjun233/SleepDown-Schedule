@@ -23,6 +23,18 @@ class AiServiceResponseException(
     internal val contextWindowExceeded: Boolean = isAiContextWindowError(rawBody)
 ) : IllegalStateException(message, cause)
 
+internal const val AiStreamResponseLimitChars = 2 * 1024 * 1024
+
+/** A hard failure keeps oversized/truncated JSON from being mistaken for a usable artifact. */
+internal class AiStreamResponseBudget {
+    private var receivedChars = 0L
+    fun record(payload: CharSequence) {
+        receivedChars += payload.length
+        if (receivedChars > AiStreamResponseLimitChars) throw AiServiceResponseException(
+            "AI 响应超过安全大小限制，未采用未完成的数据。请缩小导入范围后重试。", "")
+    }
+}
+
 internal fun isAiContextWindowError(body: String): Boolean =
     Regex(
         "context_length_exceeded|context_window_exceeded|maximum context length|context length exceeded|context window exceeded|context window is too small|input exceeds the context window",

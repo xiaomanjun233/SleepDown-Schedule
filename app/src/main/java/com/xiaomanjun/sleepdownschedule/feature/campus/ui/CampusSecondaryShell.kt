@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -13,6 +14,59 @@ import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewHost
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+
+// Use the shared opening/closing clock in both directions. The real page is laid out once
+// at the viewport size. Only the short-lived source material needs changing constraints.
+@Composable
+internal fun CampusCardMorphContainer(
+    service: CampusServiceId,
+    snapshot: CampusCardSnapshot,
+    sourceBounds: Rect?,
+    grid: CampusGridMetrics,
+    pull: CampusPullState,
+    records: CampusRecordsSnapshot?,
+    backdrop: Backdrop?,
+    cardBackdrop: Backdrop?,
+    panelBackdrop: Backdrop?,
+    appState: AppState?,
+    aiAssistantPage: (@Composable (backdrop: Backdrop?, panelBackdrop: Backdrop?, onBack: () -> Unit) -> Unit)?,
+    onDataChanged: () -> Unit,
+    onOpenService: (CampusServiceId) -> Unit,
+    onReviewStaged: () -> Unit,
+    onImportDraft: ((ImportDraft) -> Unit)?,
+    onBack: () -> Unit,
+) {
+    CampusPageMorph(
+        sourceBounds = sourceBounds,
+        cardSize = snapshot.size,
+        progress = { pull.morphFraction },
+        settled = pull.detailSettled,
+        surface = { frame ->
+            CampusMovingCard(
+                snapshot = snapshot,
+                grid = grid,
+                frame = frame,
+                backdrop = cardBackdrop ?: backdrop,
+                preblurred = cardBackdrop != null,
+            )
+        },
+    ) {
+        CampusSecondaryShell(
+            service = service,
+            records = records,
+            backdrop = backdrop,
+            cardBackdrop = cardBackdrop,
+            panelBackdrop = panelBackdrop,
+            appState = appState,
+            onDataChanged = onDataChanged,
+            onOpenService = onOpenService,
+            onReviewStaged = onReviewStaged,
+            onImportDraft = onImportDraft,
+            aiAssistantPage = aiAssistantPage,
+            onBack = onBack,
+        )
+    }
+}
 
 /** Public-facing Settings entry reusing the exact same Campus Life account & directory layout. */
 @Composable

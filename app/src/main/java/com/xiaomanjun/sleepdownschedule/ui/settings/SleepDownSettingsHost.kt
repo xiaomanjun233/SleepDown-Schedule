@@ -32,7 +32,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.progressiveBackdropBlur
 internal val LocalSleepDownSettingsTheme = compositionLocalOf { false }
 internal val LocalGlassSettingsContentTopPadding = compositionLocalOf<Dp?> { null }
 internal val LocalSettingsPopupBackdrop = compositionLocalOf<Backdrop?> { null }
-internal val LocalPopupUnderlayOwner = compositionLocalOf<Backdrop?> { null }
 
 /** Root-level sibling host for controls that must float outside the scroll/card subtree. */
 internal class DetailActivityFloatingOverlayHost(

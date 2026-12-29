@@ -46,8 +46,6 @@ import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.glass.LocalGlassCoordinatesFrozen
-import com.xiaomanjun.sleepdownschedule.model.AppState
-import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry
 import com.xiaomanjun.sleepdownschedule.transition.legacy.seamlessDestinationAlpha
 import com.xiaomanjun.sleepdownschedule.transition.legacy.seamlessPageTravel
@@ -55,59 +53,6 @@ import com.xiaomanjun.sleepdownschedule.transition.legacy.sharedViewGeometry
 import kotlin.math.roundToInt
 
 private val OutgoingCardFadeEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
-
-// Use the shared opening/closing clock in both directions. The real page is laid out once
-// at the viewport size. Only the short-lived source material needs changing constraints.
-@Composable
-internal fun CampusCardMorphContainer(
-    service: CampusServiceId,
-    snapshot: CampusCardSnapshot,
-    sourceBounds: Rect?,
-    grid: CampusGridMetrics,
-    pull: CampusPullState,
-    records: CampusRecordsSnapshot?,
-    backdrop: Backdrop?,
-    cardBackdrop: Backdrop?,
-    panelBackdrop: Backdrop?,
-    appState: AppState?,
-    aiAssistantPage: (@Composable (backdrop: Backdrop?, panelBackdrop: Backdrop?, onBack: () -> Unit) -> Unit)?,
-    onDataChanged: () -> Unit,
-    onOpenService: (CampusServiceId) -> Unit,
-    onReviewStaged: () -> Unit,
-    onImportDraft: ((ImportDraft) -> Unit)?,
-    onBack: () -> Unit,
-) {
-    CampusPageMorph(
-        sourceBounds = sourceBounds,
-        cardSize = snapshot.size,
-        progress = { pull.morphFraction },
-        settled = pull.detailSettled,
-        surface = { frame ->
-            CampusMovingCard(
-                snapshot = snapshot,
-                grid = grid,
-                frame = frame,
-                backdrop = cardBackdrop ?: backdrop,
-                preblurred = cardBackdrop != null,
-            )
-        },
-    ) {
-        CampusSecondaryShell(
-            service = service,
-            records = records,
-            backdrop = backdrop,
-            cardBackdrop = cardBackdrop,
-            panelBackdrop = panelBackdrop,
-            appState = appState,
-            onDataChanged = onDataChanged,
-            onOpenService = onOpenService,
-            onReviewStaged = onReviewStaged,
-            onImportDraft = onImportDraft,
-            aiAssistantPage = aiAssistantPage,
-            onBack = onBack,
-        )
-    }
-}
 
 @Composable
 internal fun CampusPanelScrim(pull: CampusPullState, backdrop: Backdrop?) {
@@ -229,7 +174,7 @@ internal fun campusSurfaceAlpha(progress: Float): Float =
     1f - OutgoingCardFadeEasing.transform(((progress - 0.12f) / 0.42f).coerceIn(0f, 1f))
 
 @Composable
-private fun CampusMovingCard(
+internal fun CampusMovingCard(
     snapshot: CampusCardSnapshot,
     grid: CampusGridMetrics,
     frame: () -> HomeAnchoredMorphGeometry,
