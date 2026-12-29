@@ -32,7 +32,7 @@ data class CampusHttpResult(
     val contentType: String,
 )
 
-private val HttpUrl.origin: String get() = "$scheme://$host:$port"
+internal val HttpUrl.origin: String get() = "$scheme://$host:$port"
 
 /** In-memory-only Cookie jar for one campus pack session. Never persisted to disk. */
 class CampusCookieJar : CookieJar {

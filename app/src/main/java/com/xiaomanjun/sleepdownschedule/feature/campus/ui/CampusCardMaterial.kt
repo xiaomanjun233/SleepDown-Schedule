@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.ui
 
 import android.graphics.BlendMode
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.Shader
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -76,6 +78,7 @@ import com.itos.coui.motion.couiPressMotion
 import com.itos.coui.motion.couiTouchMotion
 import com.itos.coui.motion.rememberCouiPressMotion
 import com.itos.coui.motion.rememberCouiTouchMotion
+import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.topappbar.CouiToolbarStyle
@@ -105,6 +108,10 @@ import com.xiaomanjun.sleepdownschedule.glass.sleepDownGlassSurface
  * or SleepDown's `sleepDownGlassSurface` + `GlassRimSpec` with zero custom shaders or duplicate borders.
  */
 internal object CampusControlTokens {
+    // Separate QS highlight tiles use getFullCornerParams(height / 2), weight 1.
+    // This selects the smooth capsule distance field, not an Lp exponent.
+    const val CapsuleWeight = 1f
+    const val GlassSampleSaturation = 0.70f
     const val CardCornerWeight: Float = 3.0f          // Smooth continuous corner weight (COUI-Kit default)
     val CardCornerRadius: Dp = 28.dp                  // Unified 28dp smooth corner for campus Bento cards
     val GroupCornerRadius: Dp = 24.dp                 // Matches CouiPageDefaults.shape (24dp, 3f)
@@ -278,14 +285,20 @@ private fun DrawScope.drawCampusAmbientGlow(cache: CampusAmbientGlowCache?) {
  * system dark/light black-or-white slabs or dynamic accent hues).
  */
 internal object CampusNeutralControlMaterial {
+    private val neutralMix = Color(0x883A3A3C)
+    private val neutralBlend = Color(0x22909094)
+    val sheet = com.itos.coui.dialog.CouiDialogMaterial(
+        mix = neutralMix, blend = neutralBlend, blurRadius = 200,
+    )
+
     @RequiresApi(29)
     fun controlMaterial(
         capsule: Boolean = true,
         blurredUnderlay: Boolean = true,
     ): CouiFloatingMaterial = CouiFloatingMaterial(
-        firstColor = Color(0x883A3A3C),
+        firstColor = neutralMix,
         firstBlendMode = BlendMode.LUMINOSITY,
-        secondColor = Color(0x22909094),
+        secondColor = neutralBlend,
         secondBlendMode = BlendMode.OVERLAY,
         blurRadius = if (blurredUnderlay) 0f else 26f,
         strokeType = if (capsule) 1 else 2,
@@ -401,10 +414,10 @@ internal val LocalCampusContourCache = staticCompositionLocalOf<CampusContourCac
 
 @Composable
 internal fun rememberCampusContourCache(): CampusContourCache? {
-    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    val supportsContours = LocalVisualEffects.current.couiKitAvailable
     val couiMaterialEnabled = LocalCouiMaterialEnabled.current
     val superPerformance = AppMaterialPreferences.effectiveSuperPerformance
-    return if (Build.VERSION.SDK_INT >= 33 && usesGlow && couiMaterialEnabled && !superPerformance) {
+    return if (Build.VERSION.SDK_INT >= 34 && supportsContours && couiMaterialEnabled && !superPerformance) {
         remember { CampusContourCache() }
     } else null
 }
@@ -425,6 +438,8 @@ internal fun rememberCampusGlowLightSurfaceModifier(
     edgeWidthDp: Float = if (contourStyle == CouiContourStyle.MaterialCircle) 1.85f else 2.0f,
     cornerWeight: Float = if (contourStyle == CouiContourStyle.MaterialCircle) 2f else 1f,
     overlayColor: Color = Color.Transparent,
+    underlay: Modifier = Modifier,
+    circleReferencePx: Float? = null,
     drawLight: (DrawScope.() -> Unit)? = null,
 ): Modifier {
     val contour = remember(contourStyle, contourEnabled) {
@@ -432,22 +447,33 @@ internal fun rememberCampusGlowLightSurfaceModifier(
     }
     val paint = remember(contour) { contour?.let { Paint(Paint.ANTI_ALIAS_FLAG) } }
     return Modifier
-        .clip(shape)
+        .drawWithCache {
+            val clipOutline = Path().apply {
+                addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+            }
+            onDrawWithContent {
+                clipPath(clipOutline) { this@onDrawWithContent.drawContent() }
+            }
+        }
+        .then(underlay)
         .drawWithCache {
             val activePaint = if (contour != null && paint != null && size.width > 1f && size.height > 1f &&
                 Build.VERSION.SDK_INT >= 33
             ) {
-                paint.shader = contour.shader(
-                    size = size,
-                    density = density,
-                    radiusPx = size.minDimension * 0.5f,
+                val scale = circleReferencePx?.div(size.minDimension) ?: 1f
+                val shader = contour.shader(
+                    size = size * scale,
+                    density = density * scale,
+                    radiusPx = size.minDimension * scale * 0.5f,
                     cornerWeight = cornerWeight,
                     surfaceColor = Color.Transparent,
                     innerGlowAlpha = innerGlowAlpha,
                     lineAlpha = lineAlpha,
                     effectAlpha = 1f,
-                    lineWidthPx = edgeWidthDp * density,
+                    lineWidthPx = edgeWidthDp * density * scale,
                 )
+                shader.setLocalMatrix(if (scale == 1f) null else Matrix().apply { setScale(1f / scale, 1f / scale) })
+                paint.shader = shader
                 paint
             } else null
             onDrawWithContent {
@@ -537,6 +563,7 @@ internal fun CampusGlowCircleButton(
  * per-card backdrop sampling or scroll invalidation overhead.
  */
 internal val LocalCampusBakedBackdrop = staticCompositionLocalOf<CouiBackdrop?> { null }
+internal val LocalCampusSampleMotion = staticCompositionLocalOf<(DrawScope.() -> Unit)?> { null }
 
 /**
  * True when the Home scene underneath the smoked Campus Control Center panel is light (light theme
@@ -545,10 +572,107 @@ internal val LocalCampusBakedBackdrop = staticCompositionLocalOf<CouiBackdrop?> 
  */
 internal val LocalCampusLightUnderlay = staticCompositionLocalOf { false }
 
+/**
+ * Glow edit-mode handle surface reusing the already-blurred [LocalCampusBakedBackdrop] texture
+ * instead of allocating 13 live `RenderEffect` blur FBOs for remove badges and resize arcs.
+ */
+@Composable
+internal fun CampusGlowEditHandleSurface(
+    baked: CouiBackdrop,
+    modifier: Modifier,
+    shape: Shape,
+    onClick: (() -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    val surfaceModifier = rememberCampusGlowLightSurfaceModifier(
+        shape = shape,
+        surfaceColor = Color.Transparent,
+        overlayColor = Color(0x2EFFFFFF),
+        contourStyle = CouiContourStyle.MaterialCircle,
+        lineAlpha = 0.25f,
+        innerGlowAlpha = 0.30f,
+        edgeWidthDp = 2.5f,
+        underlay = Modifier.campusBakedBackdrop(
+            backdrop = baked,
+            fallbackFill = CampusControlTokens.TranslucentCardFill,
+            observeSampleMotion = LocalCampusSampleMotion.current,
+        ),
+    )
+    Box(
+        modifier = modifier
+            .then(surfaceModifier)
+            .then(
+                if (onClick != null) Modifier.clickable(
+                    interactionSource = null,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ) else Modifier
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+/** The board buttons sample the tiles' underlay, but have the same optics as round toolbar controls. */
+@Composable
+internal fun Modifier.campusToolbarButtonSurface(
+    backdrop: Backdrop?,
+    diameter: Dp,
+    enabled: Boolean,
+): Modifier {
+    val glow = LocalVisualEffects.current.usesGlowMaterials
+    if (backdrop == null || AppMaterialPreferences.effectiveSuperPerformance ||
+        (glow && !LocalCouiMaterialEnabled.current)
+    ) return clip(CircleShape).background(Color(0xD4494C54))
+
+    val observeSampleMotion = LocalCampusSampleMotion.current
+    val (lightInput, drawLight) = rememberCouiSpotlight(
+        interactive = enabled, preset = SpotlightPreset.OpaqueSmall2, dark = true,
+    )
+    if (glow) {
+        val baked = LocalCampusBakedBackdrop.current
+        val fill = CampusControlTokens.translucentCardFill(LocalCampusLightUnderlay.current)
+        return then(lightInput).then(
+            rememberCampusGlowLightSurfaceModifier(
+                shape = CircleShape,
+                surfaceColor = if (baked == null) fill else Color.Transparent,
+                contourStyle = CouiContourStyle.MaterialCircle,
+                // COUI floatingEdge uses a 160 px circle. Scale its coordinates, never the
+                // backdrop or icon, so the fixed-length light arcs stay apart at low densities.
+                circleReferencePx = 160f,
+                underlay = if (baked == null) Modifier else
+                    Modifier.campusBakedBackdrop(baked, fill, observeSampleMotion),
+                drawLight = drawLight,
+            ),
+        )
+    }
+
+    // A capsule's softened junction would flip its normal at the centre of a square.
+    return then(lightInput)
+        .campusGlassSurface(
+            backdrop = backdrop,
+            shape = CircleShape,
+            preblurred = LocalCampusCardPreblurred.current,
+            observeSampleMotion = observeSampleMotion,
+            buttonRadius = diameter / 2,
+            enabled = enabled,
+        )
+        .drawWithContent {
+            drawLight?.invoke(this)
+            drawContent()
+        }
+}
+
 private fun Modifier.campusBakedBackdrop(
     backdrop: CouiBackdrop,
     fallbackFill: Color,
-): Modifier = this then CampusBakedBackdropElement(backdrop, fallbackFill)
+    observeSampleMotion: (DrawScope.() -> Unit)?,
+): Modifier = then(if (observeSampleMotion == null) Modifier else Modifier.drawWithContent {
+    observeSampleMotion()
+    drawContent()
+}).then(CampusBakedBackdropElement(backdrop, fallbackFill))
 
 private data class CampusBakedBackdropElement(
     val backdrop: CouiBackdrop,
@@ -645,11 +769,10 @@ internal fun DrawScope.drawCampusAuthenticContour(
     }
 }
 
-/**
- * Renders one Control Center card surface using COUI-Kit [CouiEdge] + [rememberCouiSpotlight] on
- * Glow API 34+, or SleepDown's [sleepDownGlassSurface] + [GlassRimSpec] on LiquidGlass / older APIs.
- * Every branch draws a single exact G2 contour matching [CouiShape] with zero overlapping borders.
- */
+internal fun campusControlShape(radius: Dp, weight: Float): Shape =
+    if (weight == CampusControlTokens.CapsuleWeight) CouiCapsuleShape else CouiShape(radius, weight)
+
+/** Keep the clip, shadow, edit handles and light contour on the same card outline. */
 @Composable
 internal fun CampusControlCardSurface(
     backdrop: Backdrop?,
@@ -664,24 +787,34 @@ internal fun CampusControlCardSurface(
     ambientGlowColor: Color? = null,
     ambientGlowScale: Float = CampusControlTokens.CardAmbientGlowScale,
     interactiveSpotlight: Boolean = true,
+    observeSampleMotion: (DrawScope.() -> Unit)? = LocalCampusSampleMotion.current,
     groupPosition: CampusRowGroupPosition = CampusRowGroupPosition.Whole,
     groupIndex: Int = 0,
     groupCount: Int = 1,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    val effects = LocalVisualEffects.current
     val couiMaterialEnabled = LocalCouiMaterialEnabled.current
     val contour = LocalCouiContourGlowEnabled.current
     val contourCache = LocalCampusContourCache.current
     val superPerformance = AppMaterialPreferences.effectiveSuperPerformance
-    val safeCornerWeight = if (cornerWeight.isFinite()) cornerWeight.coerceAtLeast(2f) else 2f
-    val baseShape = remember(usesGlow, cornerRadius, safeCornerWeight) {
-        if (usesGlow) CouiShape(cornerRadius, safeCornerWeight)
+    // Secondary rows sit over one already blurred panel. Use Glow's translucent
+    // contour pass there, with no scrolling glass consumer per row.
+    val sharedPanel = preblurred && !controlOutline && !dialogCard &&
+        effects.couiKitAvailable && couiMaterialEnabled && Build.VERSION.SDK_INT >= 34
+    val usePanelMaterial = effects.usesGlowMaterials || sharedPanel
+    val safeCornerWeight = when {
+        controlOutline && cornerWeight == CampusControlTokens.CapsuleWeight -> cornerWeight
+        cornerWeight.isFinite() -> cornerWeight.coerceAtLeast(2f)
+        else -> 2f
+    }
+    val baseShape = remember(usePanelMaterial, controlOutline, cornerRadius, safeCornerWeight) {
+        if (usePanelMaterial || controlOutline) campusControlShape(cornerRadius, safeCornerWeight)
         else if (safeCornerWeight == 2f) Capsule()
         else RoundedRectangle(cornerRadius, style = RoundedCornerStyle.Continuous)
     }
-    val shape = remember(baseShape, usesGlow, cornerRadius, groupPosition) {
-        if (usesGlow) {
+    val shape = remember(baseShape, usePanelMaterial, cornerRadius, groupPosition) {
+        if (usePanelMaterial) {
             baseShape.forCampusRowPosition(groupPosition)
         } else {
             when (groupPosition) {
@@ -716,7 +849,7 @@ internal fun CampusControlCardSurface(
         else androidx.compose.ui.graphics.BlendMode.Plus,
     )
 
-    if (superPerformance || backdrop == null || (usesGlow && !couiMaterialEnabled)) {
+    if (superPerformance || backdrop == null || (usePanelMaterial && !couiMaterialEnabled)) {
         val fill = when {
             highlighted -> Color(0xDCE6E8EC)
             dialogCard && !dark -> Color(0xE6FFFFFF)
@@ -737,7 +870,7 @@ internal fun CampusControlCardSurface(
         return
     }
 
-    if (usesGlow && Build.VERSION.SDK_INT >= 34) {
+    if (usePanelMaterial && Build.VERSION.SDK_INT >= 34) {
         val lineAlpha = when {
             highlighted -> CampusControlTokens.ContourActiveAlpha
             dialogCard && !dark -> 0.55f
@@ -763,18 +896,24 @@ internal fun CampusControlCardSurface(
             }
             val contourPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
             if (bakedBackdrop != null) {
-                // Campus Home tiles: isolate the pre-baked couiMaterial blit inside its own
-                // RenderNode so drag/overdrag never re-records contour shaders or card content.
+                // Keep one clipPath owner with no nested RenderNode under an Outline.Generic clip;
+                // CampusBakedBackdropNode still invalidates only its own draw pass during motion.
                 Box(
                     modifier = modifier
                         .then(observeLight)
-                        .clip(shape),
+                        .drawWithCache {
+                            val clipOutline = Path().apply {
+                                addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+                            }
+                            onDrawWithContent {
+                                clipPath(clipOutline) { this@onDrawWithContent.drawContent() }
+                            }
+                        },
                 ) {
                     Spacer(
                         Modifier
                             .matchParentSize()
-                            .graphicsLayer {}
-                            .campusBakedBackdrop(bakedBackdrop, surfaceFill),
+                            .campusBakedBackdrop(bakedBackdrop, surfaceFill, observeSampleMotion),
                     )
                     Spacer(
                         Modifier
@@ -940,23 +1079,72 @@ internal fun CampusControlCardSurface(
         return
     }
 
-    // LiquidGlass mode wired directly to SleepDown LiquidChrome tokens + container optics.
-    val darkStyle = dark && !highlighted
+    Box(
+        modifier = modifier
+            .then(observeLight)
+            .campusGlassSurface(
+                backdrop = backdrop,
+                shape = shape,
+                preblurred = preblurred,
+                observeSampleMotion = observeSampleMotion,
+                controlOutline = controlOutline,
+                dialogCard = dialogCard,
+                darkStyle = glowDark,
+                highlighted = highlighted,
+                groupPosition = groupPosition,
+            )
+            .drawWithCache {
+                val ambient = createCampusAmbientGlowCache(shape, effectiveGlowColor, glowDark, ambientGlowScale)
+                onDrawWithContent {
+                    drawCampusAmbientGlow(ambient)
+                    drawLight?.invoke(this)
+                    drawContent()
+                }
+            },
+        content = content,
+    )
+}
+
+@Composable
+private fun Modifier.campusGlassSurface(
+    backdrop: Backdrop,
+    shape: Shape,
+    preblurred: Boolean,
+    observeSampleMotion: (DrawScope.() -> Unit)?,
+    controlOutline: Boolean = false,
+    dialogCard: Boolean = false,
+    darkStyle: Boolean = true,
+    highlighted: Boolean = false,
+    groupPosition: CampusRowGroupPosition = CampusRowGroupPosition.Whole,
+    buttonRadius: Dp? = null,
+    enabled: Boolean = true,
+): Modifier {
     val glassBlur = if (dialogCard) LiquidChrome.overlayBlur else LiquidChrome.frostedBlur
-    val glassLensHeight = if (dialogCard) LiquidChrome.overlayLensHeight else LiquidChrome.frostedLensHeight
-    val glassLensAmount = if (dialogCard) LiquidChrome.overlayLensAmount else LiquidChrome.frostedLensAmount
-    val tint = when {
-        highlighted -> LiquidChrome.overlayTint(dark = false)
-        dialogCard -> LiquidChrome.overlayTint(dark = darkStyle)
-        else -> LiquidChrome.popupTint(dark = darkStyle)
+    val glassLensHeight = when {
+        buttonRadius != null -> minOf(LiquidChrome.lensHeight, buttonRadius)
+        dialogCard -> LiquidChrome.overlayLensHeight
+        controlOutline -> LiquidChrome.lensHeight
+        else -> LiquidChrome.frostedLensHeight
     }
-    val groupEdge = when (groupPosition) {
-        CampusRowGroupPosition.Whole -> 0
-        CampusRowGroupPosition.First -> 1
-        CampusRowGroupPosition.Middle -> 2
-        CampusRowGroupPosition.Last -> 3
+    val glassLensAmount = when {
+        // Keep refraction on the same side of the centre, including at the outermost pixel.
+        buttonRadius != null -> minOf(LiquidChrome.lensAmount, buttonRadius)
+        dialogCard -> LiquidChrome.overlayLensAmount
+        controlOutline -> LiquidChrome.lensAmount
+        else -> LiquidChrome.frostedLensAmount
     }
-    val glassMaterial = remember(highlighted, dialogCard, darkStyle, groupEdge) {
+    val glassMaterial = remember(highlighted, dialogCard, darkStyle, groupPosition, controlOutline, buttonRadius, enabled) {
+        val tint = when {
+            highlighted -> LiquidChrome.overlayTint(dark = false)
+            dialogCard -> LiquidChrome.overlayTint(dark = darkStyle)
+            else -> LiquidChrome.popupTint(dark = darkStyle)
+        }
+        val groupEdge = when (groupPosition) {
+            CampusRowGroupPosition.Whole -> 0
+            CampusRowGroupPosition.First -> 1
+            CampusRowGroupPosition.Middle -> 2
+            CampusRowGroupPosition.Last -> 3
+        }
         GlassMaterialSpec(
             role = if (dialogCard) GlassMaterialRole.Dialog else GlassMaterialRole.Popup,
             blur = glassBlur,
@@ -972,44 +1160,38 @@ internal fun CampusControlCardSurface(
             useVibrancy = true,
             materialTier = GlassMaterialTier.Container,
             tint = tint,
-            rim = GlassRimSpec.container(dark = darkStyle).copy(topRatio = LiquidChrome.overlayRimTopRatio),
+            rim = if (buttonRadius != null) {
+                GlassRimSpec.control(dark = darkStyle, circle = true)
+                    .resolve(samplesBackdrop = true, dark = darkStyle, enabled = enabled)
+            } else {
+                GlassRimSpec.container(dark = darkStyle).copy(topRatio = LiquidChrome.overlayRimTopRatio)
+            },
             groupEdge = groupEdge,
         )
     }
     val descriptor = rememberGlassSurfaceDescriptor(
-        debugLabel = if (dialogCard) "CampusDetailCard" else "CampusControlCard",
+        debugLabel = when {
+            buttonRadius != null -> "CampusToolbarButton"
+            dialogCard -> "CampusDetailCard"
+            else -> "CampusControlCard"
+        },
         domain = GlassBackdropDomain.DialogBridge,
         materialRole = glassMaterial.role,
     )
-    Box(
-        modifier = modifier
-            .then(observeLight)
-            .sleepDownGlassSurface(
-                backdrop = backdrop,
-                descriptor = descriptor,
-                material = glassMaterial,
-                shape = { shape },
-                fallbackColor = if (highlighted) Color(0xDCE6E8EC) else Color(0xCC3B3E45),
-                darkOverride = darkStyle,
-                effectFrame = GlassEffectFrame(
-                    blur = if (preblurred) null else glassBlur,
-                    lensHeight = glassLensHeight,
-                    lensAmount = glassLensAmount,
-                    useVibrancy = true,
-                    depthEffect = false,
-                    chromaticAberration = false,
-                ),
-                effectInputKey = glassMaterial to preblurred,
-                onDrawBehind = null,
-            )
-            .drawWithCache {
-                val ambient = createCampusAmbientGlowCache(shape, effectiveGlowColor, glowDark, ambientGlowScale)
-                onDrawWithContent {
-                    drawCampusAmbientGlow(ambient)
-                    drawLight?.invoke(this)
-                    drawContent()
-                }
-            },
-        content = content,
+    return sleepDownGlassSurface(
+        backdrop = backdrop,
+        descriptor = descriptor,
+        material = glassMaterial,
+        shape = { shape },
+        fallbackColor = if (highlighted) Color(0xDCE6E8EC) else Color(0xCC3B3E45),
+        darkOverride = darkStyle,
+        effectFrame = GlassEffectFrame(
+            blur = if (preblurred) null else glassBlur,
+            lensHeight = glassLensHeight,
+            lensAmount = glassLensAmount,
+            useVibrancy = true,
+        ),
+        effectInputKey = Triple(glassMaterial, preblurred, shape),
+        onDrawBehind = observeSampleMotion,
     )
 }

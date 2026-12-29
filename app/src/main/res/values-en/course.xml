@@ -88,8 +88,11 @@
     <string name="course_no_valid_occurrence"> (no scheduled dates)</string>
     <string name="schedule_item_todo">Todo</string>
     <string name="schedule_item_exam">Exam</string>
+    <string name="course_management_exam_title">Exam · %1$s</string>
     <string name="course_add_tab_course">Class</string>
+    <string name="course_add_tab_exam">Exam</string>
     <string name="course_add_tab_todo">Todo</string>
+    <string name="course_add_exam">Add exam</string>
     <string name="course_add_todo">Add todo</string>
     <string name="course_edit_todo">Edit todo</string>
     <string name="course_todo_title">Todo item</string>

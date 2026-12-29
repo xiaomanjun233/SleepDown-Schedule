@@ -15,13 +15,11 @@
     <string name="guide_close">Close</string>
     <string name="guide_ai_service">AI service</string>
     <string name="guide_ai_service_info">Free AI is enabled by default. Quota checks send a digest of ANDROID_ID. Free AI portal imports automatically share scripts. You can switch to your own key in AI settings.</string>
-    <string name="guide_ai_enable">AI assistant</string>
+    <string name="guide_ai_enable">Online AI services</string>
     <string name="guide_ai_enabled">Ask about classes, reschedule them or import a timetable.</string>
-    <string name="guide_ai_disabled">Only offline schedule calculations are available.</string>
+    <string name="guide_ai_disabled">The Day view card still shows your local schedule.</string>
     <string name="guide_ai_preferences">AI preferences</string>
-    <string name="guide_ai_preferences_info">Change these in Settings → AI assistant. The assistant card appears in Day view by default.</string>
-    <string name="guide_ai_day_card">Show assistant in Day view</string>
-    <string name="guide_ai_day_hint">See the countdown to your next class and start a chat.</string>
+    <string name="guide_ai_preferences_info">You can change memory in Settings → AI assistant.</string>
     <string name="guide_ai_memory">Remember my preferences</string>
     <string name="guide_ai_memory_info">Let the assistant remember your routine and scheduling preferences across chats.</string>
     <string name="guide_period_eight">Period 8</string>

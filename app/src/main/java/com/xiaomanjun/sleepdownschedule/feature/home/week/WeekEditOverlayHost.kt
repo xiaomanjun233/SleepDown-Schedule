@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
@@ -22,7 +22,6 @@ import androidx.compose.ui.layout.layout
 import com.xiaomanjun.sleepdownschedule.backdrop.LocalBackdropRecordKey
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,10 +47,13 @@ import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberLauncherDragBlur
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
+import com.xiaomanjun.sleepdownschedule.glass.ui.CardResizeCornerHandle
 import kotlin.math.roundToInt
 import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseCardTextContent
 
@@ -63,7 +65,8 @@ internal fun WeekEditOverlayHost(
     config: ScheduleConfigEntity
 ) {
     val req = motion.request ?: return
-    val heightPx = motion.height
+    val dragBlur = rememberLauncherDragBlur(active = true)
+    val heightPx = motion.renderedHeight
     // Read coordinates only in the active overlay, never in the whole timetable during a slide.
     val host = hostBounds.value ?: return
     if (heightPx <= 1f || req.sourceBounds.width <= 1f) return
@@ -84,7 +87,6 @@ internal fun WeekEditOverlayHost(
     val originLeft = req.sourceBounds.left - host.left
     val originTop = req.sourceBounds.top - host.top
     val cardGlowRadiusPx = with(density) { (widthDp * 1.65f).coerceIn(72.dp, 120.dp).toPx() }
-    val liftPx = with(density) { 8.dp.toPx() }
     val touchTransformOrigin = remember(req.initialPointerPosition, req.sourceBounds) {
         TransformOrigin(
             pivotFractionX = (
@@ -105,7 +107,7 @@ internal fun WeekEditOverlayHost(
         derivedStateOf {
             when (req.mode) {
                 WeekEditOverlayMode.Move -> req.moveTarget(motion.offsetX, motion.gridOffsetY)
-                WeekEditOverlayMode.Resize -> req.resizeTarget(motion.height)
+                WeekEditOverlayMode.Resize -> req.resizeTarget(motion.height, motion.resizeGap)
             }
         }
     }
@@ -129,7 +131,7 @@ internal fun WeekEditOverlayHost(
         animationSpec = spring(dampingRatio = 0.74f, stiffness = 560f),
         label = "week-edit-preview-height"
     )
-    val elevationPx = with(density) { 18.dp.toPx() }
+    val elevationPx = with(density) { 16.dp.toPx() }
     val parentRedraw = rememberUpdatedState(LocalBackdropRecordKey.current)
     val tuckActive = motion.tuckUnderActive
     val dipMaxPx = (heightPx * 0.78f).coerceIn(
@@ -145,7 +147,7 @@ internal fun WeekEditOverlayHost(
     val redraw = remember(motion) { {
         parentRedraw.value()
         // Placement and transforms do not invalidate a retained drawing on their own.
-        motion.offsetX; motion.offsetY; motion.height; motion.scale; motion.rotation; motion.liftProgress; motion.tuckUnderProgress
+        motion.renderedOffset; motion.renderedHeight; motion.scale; motion.liftProgress; motion.tuckUnderProgress; motion.blurAmount
     } }
     CompositionLocalProvider(LocalBackdropRecordKey provides redraw) {
         Box(
@@ -160,8 +162,8 @@ internal fun WeekEditOverlayHost(
                 modifier = Modifier
                     .offset {
                         IntOffset(
-                            (originLeft + motion.offsetX + req.sourceBounds.width / 2f - cardGlowRadiusPx).roundToInt(),
-                            (originTop + motion.offsetY + motion.height / 2f - liftPx * motion.liftProgress - cardGlowRadiusPx).roundToInt()
+                            (originLeft + motion.renderedOffset.x + req.sourceBounds.width / 2f - cardGlowRadiusPx).roundToInt(),
+                            (originTop + motion.renderedOffset.y + motion.renderedHeight / 2f - cardGlowRadiusPx).roundToInt()
                         )
                     }
                     .size(cardGlowDiameterDp)
@@ -192,8 +194,12 @@ internal fun WeekEditOverlayHost(
             }
             Box(
                 modifier = Modifier
-                    .offset { IntOffset((originLeft + motion.offsetX).roundToInt(), (originTop + motion.offsetY).roundToInt()) }
+                    .offset {
+                        val position = motion.renderedOffset
+                        IntOffset((originLeft + position.x).roundToInt(), (originTop + position.y).roundToInt())
+                    }
                     .width(widthDp)
+                    .wrapContentHeight(align = Alignment.Top, unbounded = true)
                     .height(heightDp)
                     .zIndex(if (tuckTransform?.behindFront == true) 1f else 3f)
                     .onGloballyPositioned { cardCoordinates[0] = it }
@@ -210,8 +216,8 @@ internal fun WeekEditOverlayHost(
                         val baseScale = if (req.mode == WeekEditOverlayMode.Resize) 1f else motion.scale
                         scaleX = baseScale * tuckScale
                         scaleY = baseScale * tuckScale
-                        translationY = -liftPx * motion.liftProgress + (tuckTransform?.dipOffsetY ?: 0f)
-                        rotationZ = motion.rotation
+                        translationY = (tuckTransform?.dipOffsetY ?: 0f) -
+                            if (req.mode == WeekEditOverlayMode.Move) LauncherDragMotion.liftDistance.toPx() * motion.liftProgress else 0f
                         alpha = motion.alpha * (tuckTransform?.alpha ?: 1f)
                         shadowElevation = elevationPx * motion.liftProgress * (tuckTransform?.shadowFraction ?: 1f)
                         shape = cardShape
@@ -223,21 +229,25 @@ internal fun WeekEditOverlayHost(
                     course = req.course,
                     modifier = Modifier.fillMaxSize(),
                     shape = cardShape,
-                    followTouch = true,
-                    externalTouch = {
+                    followTouch = req.mode == WeekEditOverlayMode.Move,
+                    externalTouch = if (req.mode == WeekEditOverlayMode.Resize) null else ({
                         val coordinates = cardCoordinates[0]?.takeIf { it.isAttached }
                         com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeSurfaceTouch(
                             coordinates?.localPositionOf(coordinates.findRootCoordinates(), motion.pointerPosition)
                                 ?: Offset(req.sourceBounds.width / 2f, heightPx / 2f),
                             motion.gestureActive
                         )
-                    },
+                    }),
                     onClick = null
                 ) {
-                    WeekCourseOverlayCardContent(req.course, config)
+                    // RenderEffect allocates a rectangular offscreen buffer. Keep the
+                    // surface, outer shadow and overhanging grip outside that buffer.
+                    Box(Modifier.fillMaxSize().graphicsLayer { renderEffect = dragBlur?.invoke(motion.blurAmount) }) {
+                        WeekCourseOverlayCardContent(req.course, config)
+                    }
                 }
                 if (req.mode == WeekEditOverlayMode.Resize) {
-                    WeekResizeCornerHandle(
+                    CardResizeCornerHandle(
                         config = config,
                         backdrop = backdrop,
                         cardSize = androidx.compose.ui.unit.DpSize(widthDp, heightDp),

@@ -281,7 +281,7 @@ private fun ExamListItem(exam: CampusDatedExam) {
                 CouiText(text = entry.note, kind = CouiTextKind.ItemSummary, color = secondary)
             }
         }
-        if (days != null && days >= 0) {
+        if (!exam.finished && days != null) {
             CampusCouiBadge(
                 label = if (days == 0) stringResource(R.string.campus_exams_today)
                     else stringResource(R.string.campus_exams_days_left, days),

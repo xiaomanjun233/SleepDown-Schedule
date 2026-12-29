@@ -103,12 +103,10 @@ internal class DayAgentConversationController(
     fun send(
         sending: Boolean,
         facts: DayAgentFacts,
-        hideKeyboardOnSend: Boolean = false,
-        hideKeyboard: () -> Unit = {},
-        questionOverride: String? = null,
+        hideKeyboard: () -> Unit,
     ) {
         if (attachmentProcessing) return
-        val question = questionOverride?.trim().orEmpty().ifBlank { inputState.value.trim() }
+        val question = inputState.value.trim()
         if (question.isBlank() && imageAttachments.isEmpty()) return
         if (question.length > 6_000) {
             attachmentError = context.getString(R.string.assistant_message_too_long)
@@ -126,7 +124,7 @@ internal class DayAgentConversationController(
             imageAttachments = imageAttachments
         )
         if (started) {
-            if (hideKeyboardOnSend) hideKeyboard()
+            hideKeyboard()
             inputState.value = ""
             imageAttachments = emptyList()
             attachmentMenuExpanded = false
@@ -137,8 +135,7 @@ internal class DayAgentConversationController(
     fun toggleSend(
         sending: Boolean,
         facts: DayAgentFacts,
-        hideKeyboardOnSend: Boolean = false,
-        hideKeyboard: () -> Unit = {},
+        hideKeyboard: () -> Unit,
     ) {
         if (sending && inputState.value.isBlank() && imageAttachments.isEmpty()) {
             DayAgentRunCoordinator.cancel(
@@ -150,7 +147,6 @@ internal class DayAgentConversationController(
             send(
                 sending = sending,
                 facts = facts,
-                hideKeyboardOnSend = hideKeyboardOnSend,
                 hideKeyboard = hideKeyboard
             )
         }

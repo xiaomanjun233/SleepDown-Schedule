@@ -96,8 +96,6 @@ When enabled, saving a school portal import with free AI automatically sends Sle
     <string name="settings_detail_manage_usage_summary">View account usage on ChatGPT</string>
     <string name="settings_detail_assistant">AI assistant</string>
     <string name="settings_detail_assistant_summary">See today’s plan in Day view or chat anytime from Campus Life. Both share the same conversation history.</string>
-    <string name="settings_detail_enable_assistant">Enable AI assistant</string>
-    <string name="settings_detail_enable_assistant_summary">Show classes, free periods, weather and the chat entry point</string>
     <string name="settings_detail_weather">Weather alerts</string>
     <string name="settings_detail_weather_summary">Use the device’s approximate location for local weather</string>
     <string name="settings_detail_memory">Assistant memory</string>

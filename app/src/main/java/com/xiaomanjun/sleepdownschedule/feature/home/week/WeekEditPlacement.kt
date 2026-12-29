@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.home.week
 
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
@@ -53,25 +54,33 @@ internal fun WeekEditOverlayRequest.heightForSpan(span: Int, startPeriod: Int = 
     return (rowTopFor(periodIndexes[last]) + periodRowHeightPx - rowTopFor(startPeriod) - gap).coerceAtLeast(1f)
 }
 
-internal fun WeekEditOverlayRequest.spanForHeight(height: Float): Int =
-    (1..maxSpan.coerceAtLeast(1)).minByOrNull { kotlin.math.abs(heightForSpan(it) - height) } ?: 1
+internal fun WeekEditOverlayRequest.spanForHeight(height: Float, gap: Float = 0f): Int =
+    (1..maxSpan.coerceAtLeast(1)).minByOrNull { kotlin.math.abs(heightForSpan(it, gap = gap) - height) } ?: 1
 
-// The bottom handle moves with the resized card. A conservative gain prevents tiny local pointer
-// changes from turning into several timetable rows while retaining continuous visual feedback.
-internal const val WeekEditResizeDragGain = 0.52f
-
+// Keep physical finger travel independent from the resistance of the moving edge.
 internal fun WeekEditOverlayRequest.resizedHeight(height: Float, deltaY: Float, padding: Float): Float =
-    (height + deltaY * WeekEditResizeDragGain).coerceIn(
+    (height + deltaY).coerceIn(
         heightForSpan(1, gap = padding),
         heightForSpan(maxSpan, gap = padding)
     )
+
+internal fun WeekEditOverlayRequest.resizeFrameHeight(raw: Float, gap: Float): Float {
+    var lower = heightForSpan(1, gap = gap)
+    if (raw <= lower) return lower
+    for (span in 2..maxSpan) {
+        val upper = heightForSpan(span, gap = gap)
+        if (raw <= upper) return lower + LauncherDragMotion.resizeTravel(raw - lower, upper - lower)
+        lower = upper
+    }
+    return lower
+}
 
 /** Preview and release share the same grid. Velocity only affects the landing animation. */
 internal fun WeekEditOverlayRequest.moveTarget(deltaX: Float, gridDeltaY: Float) =
     weekCourseEditTarget(periodIndexes, weekdayAfterMove(deltaX), startPeriodAfterMove(gridDeltaY), currentSpan, weekdayCount)
 
-internal fun WeekEditOverlayRequest.resizeTarget(height: Float) =
-    weekCourseEditTarget(periodIndexes, dayIndex, periodIndex, spanForHeight(height), weekdayCount)
+internal fun WeekEditOverlayRequest.resizeTarget(height: Float, gap: Float = 0f) =
+    weekCourseEditTarget(periodIndexes, dayIndex, periodIndex, spanForHeight(height, gap), weekdayCount)
 
 internal fun weekCourseEditTarget(
     periodIndexes: List<Int>,

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.effect.SpotlightPreset
@@ -75,7 +78,16 @@ internal fun CouiMessageInput(
             })
         }
         CompositionLocalProvider(LocalNativeMaterialSurfaceActive provides true) {
-            Box(Modifier.clip(CouiAiInputShape)) { content() }
+            Box(
+                Modifier.drawWithCache {
+                    val clipOutline = Path().apply {
+                        addOutline(CouiAiInputShape.createOutline(size, layoutDirection, this@drawWithCache))
+                    }
+                    onDrawWithContent {
+                        clipPath(clipOutline) { this@onDrawWithContent.drawContent() }
+                    }
+                },
+            ) { content() }
         }
     }
 }

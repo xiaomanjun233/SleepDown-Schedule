@@ -81,21 +81,17 @@ internal class AgentSettingPlanExecutor(
         val iconKeys = keys.filter(AgentSettingRegistry::isAppIconSetting)
         fun preferences() = preferenceKeys.associateWith { key ->
             when (key) {
-                "DAY_AGENT_ENABLED" -> DayAgentPreferences.isEnabled(app)
                 "DAY_AGENT_WEATHER" -> DayAgentPreferences.isWeatherEnabled(app)
                 "DAY_AGENT_MEMORY_ENABLED" -> DayAgentPreferences.isMemoryEnabled(app)
                 else -> error("未知助理设置")
             }
         }
-        fun decision() = if ("DAY_AGENT_ENABLED" in keys) DayAgentPreferences.hasDecision(app) else null
         fun icons() = iconKeys.associateWith { AgentSettingRegistry.currentAppIconValue(app, it) }
         val beforePreferences = preferences()
-        val beforeDecision = decision()
         val beforeIcons = icons()
         fun restorePreferences() {
             beforePreferences.forEach { (key, value) ->
-                if (key == "DAY_AGENT_ENABLED") DayAgentPreferences.setEnabled(app, value, requireNotNull(beforeDecision))
-                else check(AgentSettingRegistry.applyPreference(app, key, value.toString()))
+                check(AgentSettingRegistry.applyPreference(app, key, value.toString()))
             }
             beforeIcons.forEach { (key, value) -> check(AgentSettingRegistry.applyAppIcon(app, key, value)) }
         }
@@ -205,7 +201,7 @@ internal class AgentSettingPlanExecutor(
                 targetSchemes, targetName, courseActions)
             courseResult = saved.first
             committed = saved.second
-            check(preferences() == beforePreferences && decision() == beforeDecision && icons() == beforeIcons) {
+            check(preferences() == beforePreferences && icons() == beforeIcons) {
                 "设置在确认期间发生变化，请重新生成计划"
             }
             writingPreferences = true
@@ -290,7 +286,6 @@ internal class AgentSettingPlanExecutor(
         }
 
         val appliedPreferences = preferences()
-        val appliedDecision = decision()
         val appliedIcons = icons()
         onGlobalSettingsCommitted(GlobalSettingsPatch.diffGlobal(before.config, actual.config))
         requestRefresh()
@@ -303,7 +298,7 @@ internal class AgentSettingPlanExecutor(
                 undo = { undoResult ->
                     scope.launch {
                         val restoreError = runCatching {
-                            check(preferences() == appliedPreferences && decision() == appliedDecision && icons() == appliedIcons) {
+                            check(preferences() == appliedPreferences && icons() == appliedIcons) {
                                 "助理偏好已有后续修改，无法覆盖撤销"
                             }
                             repository.restoreAgentSettingPlan(requireNotNull(committed), before, beforeSchemes, beforeName)

@@ -19,7 +19,6 @@ import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetri
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayViewMode
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeScreen
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewStyle
@@ -100,7 +99,7 @@ class HomeScheduleVisualTest {
                             onSwipeDay = {},
                             onContentUnderTopBarChange = {},
                             onRenderedCardCountChanged = { pane, count -> if (pane == mode) visibleCards = count },
-                            dayAgentBackgroundMotionState = remember { DayAgentBackgroundMotionState() },
+                            onOpenDayAgent = { false },
                             onCourseClick = { _, _, _ -> }
                         )
                     }

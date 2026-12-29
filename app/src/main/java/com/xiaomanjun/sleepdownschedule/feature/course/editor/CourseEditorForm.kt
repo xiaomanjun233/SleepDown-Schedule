@@ -6,6 +6,8 @@ import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeCoursePeriodTimes
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
+import com.xiaomanjun.sleepdownschedule.core.ui.time.rememberCurrentMinute
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +59,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.hasCustomTime
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
-import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 private val TodoReminderLeadOptions: List<Int?> = listOf(null, 0, 5, 10, 15, 20, 30, 45, 60, 90, 120)
@@ -192,15 +193,17 @@ internal fun CourseEditorFormPage(
         if (allowTypeSwitch) {
             item(key = "item-type", contentType = "segment") {
                 val editorDark = editorContentColor.luminance() > 0.5f
+                val types = listOf(CourseItemType.COURSE, CourseItemType.EXAM, CourseItemType.TODO)
                 ControlSegments(
                     SegmentControlRequest(
                         labels = listOf(
                             stringResource(R.string.course_add_tab_course),
+                            stringResource(R.string.course_add_tab_exam),
                             stringResource(R.string.course_add_tab_todo),
                         ),
-                        selected = if (draft.itemType == CourseItemType.TODO) 1 else 0,
+                        selected = types.indexOf(draft.itemType).coerceAtLeast(0),
                         onSelected = { idx ->
-                            val targetType = if (idx == 1) CourseItemType.TODO else CourseItemType.COURSE
+                            val targetType = types[idx]
                             if (draft.itemType != targetType) {
                                 onDraftChange(latestDraft.copy(itemType = targetType))
                             }
@@ -307,9 +310,15 @@ internal fun CourseEditorFormPage(
                 runCatching { scheduleWeekStartDate(config, week).plusDays((day - 1).toLong()) }.getOrNull()
             } else null
             val examStatusValue = examDate?.let { targetDate ->
-                val days = ChronoUnit.DAYS.between(LocalDate.now(), targetDate).toInt()
+                val now by rememberCurrentMinute()
+                val days = ChronoUnit.DAYS.between(now.toLocalDate(), targetDate).toInt()
+                val end = remember(draft, course, periods, periodValues) {
+                    draft.toCourses(listOfNotNull(course), selectedValues.ifEmpty { periodValues }, false)
+                        .firstOrNull()?.let { courseEndTime(it, periods) }
+                }
                 when {
-                    days < 0 -> strings.getString(R.string.course_exam_status_past)
+                    days < 0 || (days == 0 && end != null && now.toLocalTime() >= end) ->
+                        strings.getString(R.string.course_exam_status_past)
                     days == 0 -> strings.getString(R.string.course_exam_status_today)
                     days == 1 -> strings.getString(R.string.course_exam_status_tomorrow)
                     else -> strings.getString(R.string.course_exam_status_in_days, days)

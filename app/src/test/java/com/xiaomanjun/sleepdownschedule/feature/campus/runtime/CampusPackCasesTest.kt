@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExpr
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExprEngine
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackParser
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackSummary
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecordsSpec
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableSpec
 import org.junit.Assert.assertEquals
@@ -20,6 +21,20 @@ class CampusPackCasesTest {
         assumeTrue("No campus pack cases configured", path != null || cases.isDirectory)
         val files = cases.walkTopDown().filter { it.isFile && it.extension == "json" }.toList()
         assertTrue("Missing campus-packs/cases fixtures", files.isNotEmpty())
+        val packs = CampusPackParser.parseCatalogue(root.resolve("index.json").readText(), downloaded = true)
+            .packs.associateBy { it.id }
+        val expressions = root.resolve("examples/expressions.json")
+        if (expressions.isFile || packs.values.any { it.extension != null }) {
+            val vectors = readObject(expressions)["cases"] as List<*>
+            assertTrue(vectors.isNotEmpty())
+            for (vector in vectors) {
+                val item = vector as Map<*, *>
+                val expr = item["expr"] as String
+                @Suppress("UNCHECKED_CAST")
+                val input = (item["input"] as? Map<String, Any?>).orEmpty()
+                assertEquals(expr, item["expect"], CampusExprEngine().eval(CampusExpr.parse(expr), input))
+            }
+        }
         for (file in files) {
             val case = readObject(file)
             assertEquals(1L, case["format"])
@@ -31,7 +46,7 @@ class CampusPackCasesTest {
                 require(id is String && CampusPackParser.isValidId(id))
                 val label = "$id/${file.name}"
                 try {
-                    replay(root.resolve(CampusPackParser.expectedPath(id)), case, label)
+                    replay(root, packs.getValue(id), case, label)
                 } catch (error: Exception) {
                     throw AssertionError(label, error)
                 }
@@ -44,9 +59,17 @@ class CampusPackCasesTest {
         CampusHttpClient.decodeBodyAsValue(file.readBytes(), raw = false, Charsets.UTF_8) as Map<String, Any?>
 
     @Suppress("UNCHECKED_CAST")
-    private fun replay(packFile: File, case: Map<String, Any?>, label: String) {
-        val pack = CampusPackParser.parsePack(packFile.readText())
-        val cap = requireNotNull(pack.capability(case["capability"] as String))
+    private fun replay(root: File, summary: CampusPackSummary, case: Map<String, Any?>, label: String) {
+        val pack = CampusPackParser.parsePack(root.resolve(summary.path).readText(), downloaded = true)
+        val id = case["capability"] as String
+        val cap = when (case["package"]) {
+            null, "standard" -> requireNotNull(pack.capability(id))
+            "extension" -> {
+                val ext = requireNotNull(summary.extension)
+                CampusPackParser.parseExtension(root.resolve(ext.path).readText(), pack, ext).query(id).records
+            }
+            else -> error("Unknown fixture package")
+        }
         val engine = CampusExprEngine(defs = pack.defs, captchaModels = pack.captchaModels.keys)
         val env = (case["input"] as Map<String, Any?>) + (case["context"] as? Map<String, Any?>).orEmpty()
         if (case["stage"] == "check") {

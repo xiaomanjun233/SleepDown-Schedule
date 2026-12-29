@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
 
 import com.xiaomanjun.sleepdownschedule.feature.home.week.*
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,9 +11,15 @@ import org.junit.Test
 class WeekEditMotionTest {
 
     @Test
-    fun liftedCardIsNoticeablyLargerWithoutBecomingDisruptive() {
-        assertTrue(WeekEditLiftedScale >= 1.06f)
-        assertTrue(WeekEditLiftedScale <= 1.14f)
+    fun pickupIsVisibleOnLargeCardsAndBoundedOnNarrowOnes() {
+        for (width in listOf(42f, 60f, 92f, 138f, 290f)) {
+            val scale = LauncherDragMotion.pickupScale(width)
+            assertEquals((6f / width).coerceIn(0.05f, 0.085f), scale - 1f, 0.001f)
+            assertEquals(0f, LauncherDragMotion.pickupBlur(scale, scale, width), 0.001f)
+        }
+        assertEquals(0f, LauncherDragMotion.resizeBlur(0f, 0f), 0f)
+        assertEquals(0.5f, LauncherDragMotion.resizeBlur(10f, -20f), 0f)
+        assertEquals(1f, LauncherDragMotion.resizeBlur(70f, -20f), 0f)
     }
 
     @Test

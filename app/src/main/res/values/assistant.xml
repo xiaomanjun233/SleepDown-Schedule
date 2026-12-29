@@ -5,22 +5,23 @@
     <string name="assistant_until_class">距上课</string>
     <string name="assistant_break">课间休息</string>
     <string name="assistant_next">下节课</string>
-    <string name="assistant_first">明日首课</string>
-    <string name="assistant_none">今日无课</string>
-    <string name="assistant_done">课程已结束</string>
+    <string name="assistant_until_exam">距开考</string>
+    <string name="assistant_until_start">距开始</string>
+    <string name="assistant_until_finish">距结束</string>
     <string name="assistant_class_ends">%1$s 分钟后下课</string>
     <string name="assistant_break_starts">%1$s 分钟后进入课间</string>
     <string name="assistant_class_starts">%1$s 分钟后上课</string>
     <string name="assistant_in_minutes">%1$s 分钟后</string>
-    <string name="assistant_free">轻松一天</string>
-    <string name="assistant_over">今日已结课</string>
+    <string name="assistant_item_ends">%1$d 分钟后结束</string>
     <string name="assistant_weather_off">天气未启用</string>
     <string name="assistant_enable_weather">📍 点击开启天气</string>
     <string name="assistant_loading_weather">天气加载中</string>
-    <string name="assistant_chat">点击卡片与 AI 助理对话</string>
+    <string name="assistant_chat">点我聊聊</string>
     <string name="assistant_setup">配置 API Key 后可使用完整对话功能</string>
-    <string name="assistant_tomorrow">明天有 %1$s 节课</string>
+    <string name="assistant_tomorrow_at">明天 %1$s · %2$s</string>
+    <string name="assistant_today_items">今天有 %1$d 项安排</string>
     <string name="assistant_today">今天有 %1$s 节课</string>
+    <string name="assistant_no_upcoming">最近暂无安排</string>
     <string name="assistant_processing_image">正在处理图片…</string>
     <string name="assistant_image">图片 · %1$s</string>
     <string name="assistant_images">%1$s 张图片</string>
@@ -29,11 +30,6 @@
     <string name="assistant_undo">撤销本次修改</string>
     <string name="assistant_applied">已执行并验证：%1$s</string>
     <string name="assistant_saving">正在保存并核对…</string>
-    <string name="assistant_empty">今天没有课程。</string>
-    <string name="assistant_finished">今天的课程已经结束。</string>
-    <string name="assistant_tomorrow_summary">明天有 %1$d 节课，最早一节是%2$s</string>
-    <string name="assistant_today_summary">今天有 %1$d 节课，%2$s是%3$s</string>
-    <string name="assistant_with_details">%1$s，%2$s</string>
 
     <string name="assistant_configure_api_key">配置 API Key</string>
     <string name="assistant_choose_image">选择图片</string>
@@ -198,4 +194,55 @@
     <string name="assistant_special_item">%1$s · %2$s–%3$s · %4$s · %5$s · 第%6$d–%7$s周</string>
     <string name="assistant_special_empty">无特殊课程</string>
     <string name="assistant_special_unreadable">特殊课程数据无法读取，请先在设置中检查</string>
+
+    <string-array name="assistant_idle_morning">
+        <item>早呀，慢慢醒也来得及。</item>
+        <item>今天的早餐，想吃点什么？</item>
+        <item>早上的第一首歌，听哪首？</item>
+        <item>拉开窗帘，看看今天的天。</item>
+        <item>有空去吃顿热乎的早饭啦。</item>
+        <item>伸个懒腰，再想想去哪儿。</item>
+        <item>今天可以走条远一点的路。</item>
+        <item>早安，先给自己倒杯喜欢的。</item>
+    </string-array>
+    <string-array name="assistant_idle_noon">
+        <item>午饭想好了，还是去食堂再看？</item>
+        <item>这个点，适合眯一小会儿。</item>
+        <item>午休时间，发呆也算正经事。</item>
+        <item>去常吃的那家，还是换个口味？</item>
+        <item>吃完饭，顺路散个步吧。</item>
+        <item>找个舒服的位置，歇一会儿。</item>
+        <item>午后的第一杯，想喝什么？</item>
+        <item>今天要不要约个饭搭子？</item>
+    </string-array>
+    <string-array name="assistant_idle_afternoon">
+        <item>要不要下楼，吹会儿风？</item>
+        <item>适合戴上耳机，慢悠悠走一圈。</item>
+        <item>这会儿，想做点什么都行。</item>
+        <item>先歇首歌的工夫吧。</item>
+        <item>路过小卖部的话，带点什么好呢？</item>
+        <item>找个靠窗的位置，坐会儿吧。</item>
+        <item>要不要约个人去打会儿球？</item>
+        <item>下午茶时间，要来点甜的吗？</item>
+    </string-array>
+    <string-array name="assistant_idle_evening">
+        <item>今晚想去校园里逛逛吗？</item>
+        <item>晚饭后，去操场走两圈？</item>
+        <item>今晚想听歌，还是看部电影？</item>
+        <item>回去的路上，慢一点也挺好。</item>
+        <item>这个傍晚，留一点给自己吧。</item>
+        <item>夜跑和夜宵，今天选哪个？</item>
+        <item>收藏夹里那部电影，还想看吗？</item>
+        <item>今天有什么好玩的事吗？</item>
+    </string-array>
+    <string-array name="assistant_idle_night">
+        <item>夜深了，给眼睛放个小假吧。</item>
+        <item>枕头那边，好像在等你。</item>
+        <item>还没睡呀，来首轻一点的歌？</item>
+        <item>今天有什么小事让你开心了？</item>
+        <item>被窝里最舒服的姿势，找到了吗？</item>
+        <item>睡前还想跟我聊两句吗？</item>
+        <item>把屏幕调暗一点，慢慢放松。</item>
+        <item>闭上眼睛，听听周围的声音。</item>
+    </string-array>
 </resources>

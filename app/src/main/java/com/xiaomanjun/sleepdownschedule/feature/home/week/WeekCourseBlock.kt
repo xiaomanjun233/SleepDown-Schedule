@@ -2,14 +2,10 @@ package com.xiaomanjun.sleepdownschedule.feature.home.week
 
 import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,14 +20,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,11 +34,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
@@ -69,56 +64,10 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseCopy
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapPreview
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseShortcuts
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseRemovalMotion
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
-import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
-import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 import com.xiaomanjun.sleepdownschedule.hasCustomTime
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
 import kotlinx.coroutines.flow.collectLatest
-
-@Composable
-internal fun WeekResizeCornerHandle(
-    config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
-    cardSize: DpSize,
-    cardCorner: Dp,
-    selected: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val handleLight = glassUsesLightStyle(config)
-    val handleColor = if (handleLight) {
-        ComposeColor.Black.copy(alpha = if (selected) 0.74f else 0.58f)
-    } else {
-        ComposeColor.White.copy(alpha = if (selected) 0.88f else 0.72f)
-    }
-    val badgeSize = (cardCorner * 1.35f + 8.dp).coerceIn(16.dp, 34.dp)
-        .coerceAtMost(minOf(cardSize.width, cardSize.height) / 2f + 4.dp)
-    val handleShape = remember(cardSize, cardCorner, badgeSize) {
-        WeekResizeCornerShape(cardSize, cardCorner, badgeSize)
-    }
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.BottomEnd
-    ) {
-        GlassSurface(
-            nativeMaterial = true,
-            backdrop = backdrop,
-            config = config,
-            modifier = Modifier.size(badgeSize),
-            shape = handleShape,
-            tokens = GlassTokens.pill(intensity = 0.82f).copy(
-                surfaceAlpha = 0.36f,
-                shadowAlpha = 0.18f,
-                innerShadowAlpha = 0.14f
-            ),
-            selected = true,
-            onClick = null
-        ) {
-            Box(Modifier.fillMaxSize().background(handleColor.copy(alpha = if (selected) 0.28f else 0.16f), handleShape))
-        }
-    }
-}
 
 @Composable
 fun WeekCourseBlock(
@@ -198,11 +147,7 @@ fun WeekCourseBlock(
      * lifted card is rendered by WeekEditOverlayHost outside that recorder.
      */
     val activeCardBackdrop = backdrop
-    val pressScale by animateFloatAsState(
-        targetValue = if (bodyDragging || handleDragging) WeekEditLiftedScale else 1f,
-        animationSpec = spring(dampingRatio = 0.60f, stiffness = 470f),
-        label = "week-edit-press-scale-${course.id}"
-    )
+    val pickupScale = LauncherDragMotion.pickupScale(measuredCardWidthPx / density.density)
     val cardWidthForCorner = geometry.gridColumnWidth.takeIf { it > 0.dp } ?: (windowSize.width / 8f)
     val cardCorner = adaptiveWeekCardCornerRadius(
         cardWidth = (cardWidthForCorner - 4.dp).coerceAtLeast(1.dp),
@@ -243,7 +188,9 @@ fun WeekCourseBlock(
     }
     fun buildWeekEditOverlayRequest(mode: WeekEditOverlayMode, pointerInSource: Offset): WeekEditOverlayRequest? {
         if (!editingAllowed) return null
-        val bounds = refreshOwnBounds() ?: return null
+        // A partly scrolled course must lift at full size, not at its visible intersection.
+        val coordinates = ownCoordinatesRef[0]?.takeIf { it.isAttached } ?: return null
+        val bounds = coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
         return WeekEditOverlayRequest(
             mode = mode,
             course = course,
@@ -259,6 +206,9 @@ fun WeekCourseBlock(
             editWeek = editWeek,
             weekdayCount = geometry.weekdayCount,
             initialPointerPosition = bounds.topLeft + pointerInSource,
+            pickupScale = pickupScale,
+            followLimitPx = with(density) { LauncherDragMotion.followLimit.toPx() },
+            largeScreen = minOf(windowSize.width, windowSize.height) >= 600.dp,
             rowTopsPx = rowTopsPx,
             weekdays = timeGrid?.weekdays.orEmpty()
         )
@@ -433,7 +383,7 @@ fun WeekCourseBlock(
                 course.id, editActivation, editingAllowed, hiddenByTuckHost
             ) {
                 derivedStateOf {
-                    bodyDragging || handleDragging || pressScale != 1f ||
+                    bodyDragging || handleDragging ||
                         (editingAllowed && editActivation.value != 0f) ||
                         isOverlayTarget || activeOverlayCourseId == course.id || hiddenByTuckHost
                 }
@@ -450,7 +400,6 @@ fun WeekCourseBlock(
                         editingAllowed = editingAllowed,
                         bodyDragging = bodyDragging,
                         handleDragging = handleDragging,
-                        pressScale = pressScale,
                         editActivation = editActivation,
                         hiddenByTuckHost = hiddenByTuckHost,
                         isOverlayTarget = isOverlayTarget,

@@ -434,6 +434,8 @@ class BackupRoomReplaceTransaction(private val database: AppDatabase) {
             if (rows.agentDailySessions.isNotEmpty()) database.agentDao().upsertDailySessions(rows.agentDailySessions)
             if (rows.agentMessages.isNotEmpty()) database.agentDao().upsertMessages(rows.agentMessages)
             rows.widgetAppearances.forEach { database.widgetAppearanceDao().upsert(it) }
+            // An explicit restore owns the saved colors, even before the first normal startup.
+            database.commitReceiptDao().record(LocalCommitReceipt.automaticCourseColors)
             database.commitReceiptDao().record(LocalCommitReceipt(LocalCommitReceipt.RESTORE, commitToken))
         }
     }

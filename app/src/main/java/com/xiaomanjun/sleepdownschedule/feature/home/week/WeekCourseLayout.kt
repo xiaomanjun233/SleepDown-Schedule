@@ -272,15 +272,41 @@ internal fun WeekCourseColumnsLayer(
                 }
             if (occupied) return@let null
 
-            val (cardTop, cardBottom) = weekGridCardBounds(row.toFloat(), row + 1f, cardHeight, timeGrid)
             val inset = with(density) { WeekCourseCardInset.toPx() }
             if (columnWidth <= inset * 2) return@let null
-            val bounds = Rect(
-                grid.localToRoot(Offset(physicalColumn * columnWidth + inset, with(density) { cardTop.dp.toPx() })),
-                grid.localToRoot(Offset((physicalColumn + 1) * columnWidth - inset, with(density) { cardBottom.dp.toPx() }))
-            ).intersect(grid.boundsInRoot())
-            if (bounds.isEmpty) return@let null
-            WeekCourseAddTarget(config.id, editWeek, day, period, bounds)
+            val gridBounds = Rect(
+                grid.localToRoot(Offset.Zero),
+                grid.localToRoot(Offset(width, grid.size.height.toFloat()))
+            )
+            val slotLeft = physicalColumn * columnWidth + inset
+            val slotRight = (physicalColumn + 1) * columnWidth - inset
+            val periodSlots = buildList {
+                var endRow = row
+                while (endRow in timeGrid.rowTops.indices && endRow !in timeGrid.collapsedRows) {
+                    val slotPeriod = periods.getOrNull(endRow)?.periodIndex ?: break
+                    val slotTop = timeGrid.rowTops[endRow]
+                    val slotBottom = slotTop + timeGrid.rowHeights[endRow]
+                    fun slotIntersects(start: Float, end: Float) = start < slotBottom && end > slotTop
+                    val slotOccupied = endRow != row && (
+                        cardBoundsByDay[day].orEmpty().any { (start, end) -> slotIntersects(start, end) } ||
+                            referencesByDay[day].orEmpty().any { slotIntersects(it.top, it.bottom) } ||
+                            bandRuns.any { (band, runs) ->
+                                slotIntersects(band.top, band.top + band.height) && runs.any { column in it }
+                            }
+                        )
+                    if (slotOccupied) break
+                    val (t, b) = weekGridCardBounds(row.toFloat(), endRow + 1f, cardHeight, timeGrid)
+                    val slotBounds = Rect(
+                        grid.localToRoot(Offset(slotLeft, with(density) { t.dp.toPx() })),
+                        grid.localToRoot(Offset(slotRight, with(density) { b.dp.toPx() }))
+                    ).intersect(gridBounds)
+                    if (slotBounds.isEmpty) break
+                    add(slotPeriod to slotBounds)
+                    endRow++
+                }
+            }
+            val bounds = periodSlots.firstOrNull()?.second ?: return@let null
+            WeekCourseAddTarget(config.id, editWeek, day, period, bounds, period, periodSlots)
         }
         if (target != null && addition?.target != target) {
             copyHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

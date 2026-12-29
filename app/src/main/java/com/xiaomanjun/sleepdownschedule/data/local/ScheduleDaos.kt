@@ -23,6 +23,18 @@ interface ConfigDao {
     @Query("SELECT * FROM schedule_config")
     suspend fun getAllConfigs(): List<ScheduleConfigEntity>
 
+    // Historical factory seeds were #FFD6E9FF in the app and #FFE9DCFF in old SQL defaults.
+    // Treat the two material profiles as a pair. Any other mode, seed or saved palette opts out.
+    @Query("""
+        UPDATE schedule_config
+        SET courseCardColorMode = 'COLORFUL', alternateCourseCardColorMode = 'COLORFUL'
+        WHERE courseCardColorMode = 'SOLID' AND alternateCourseCardColorMode = 'SOLID'
+          AND courseCardPalette = '' AND alternateCourseCardPalette = ''
+          AND cardColorArgb IN (4292274687, 4293516543)
+          AND alternateCardColorArgb IN (4292274687, 4293516543)
+    """)
+    suspend fun upgradeLegacyDefaultCourseColors()
+
     @Query("SELECT * FROM periods WHERE scheduleId = (SELECT id FROM schedule_profiles WHERE isActive = 1 LIMIT 1) ORDER BY periodIndex")
     fun observePeriods(): Flow<List<PeriodEntity>>
 

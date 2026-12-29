@@ -4,6 +4,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.CoursePeriodTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import java.time.Duration
 import java.time.LocalDateTime
 
@@ -41,16 +42,20 @@ internal fun agentLessonFocus(
     periods: List<PeriodEntity>,
     now: LocalDateTime
 ): AgentLessonFocus? = slots.mapNotNull { slot ->
-    val segments = courseTimeSegments(slot.course, periods).ifEmpty {
+    // Exams and tasks occupy a single time range even when they span multiple bells.
+    val segments = if (slot.course.itemType == CourseItemType.COURSE) {
+        courseTimeSegments(slot.course, periods)
+    } else emptyList()
+    val timeline = segments.ifEmpty {
         listOf(CoursePeriodTime(slot.course.periods.minOrNull() ?: 0, slot.start, slot.end))
     }
     val positionByPeriod = periods.sortedBy(PeriodEntity::periodIndex)
         .map(PeriodEntity::periodIndex).withIndex().associate { it.value to it.index }
-    segments.forEachIndexed { index, segment ->
+    timeline.forEachIndexed { index, segment ->
         val start = slot.date.atTime(segment.start)
         val end = slot.date.atTime(segment.end)
         if (now.isBefore(start)) {
-            val previous = segments.getOrNull(index - 1)
+            val previous = timeline.getOrNull(index - 1)
             val continuous = previous != null && (slot.course.hasCustomTime() ||
                 positionByPeriod[previous.index]?.plus(1) == positionByPeriod[segment.index])
             val phase = if (continuous) AgentLessonPhase.BREAK else AgentLessonPhase.BEFORE
@@ -59,7 +64,7 @@ internal fun agentLessonFocus(
         }
         if (now.isBefore(end)) {
             return@mapNotNull AgentLessonFocus(slot, AgentLessonPhase.IN_CLASS, segment, start, end,
-                index == segments.lastIndex)
+                index == timeline.lastIndex)
         }
     }
     null

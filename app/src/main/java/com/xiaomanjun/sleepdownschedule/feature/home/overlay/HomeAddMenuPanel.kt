@@ -41,8 +41,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -70,6 +73,18 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
+
+// The home overflow already draws a liquid droplet from the button into the menu.
+// The compact course shortcut keeps its own menu material.
+@Composable
+internal fun homeMenuSurfaceRenderer(compact: Boolean = false) =
+    if (compact || com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesGlowMaterials)
+        LocalNativeMenuSurfaceRenderer.current else null
+
+// A cancelled Android gesture can arrive as a consumed synthetic up. Check BEFORE consuming.
+internal fun PointerEvent.isMenuRelease(change: PointerInputChange): Boolean =
+    type == PointerEventType.Release && changes.size == 1 && change.changedToUp() &&
+        (motionEvent?.actionMasked == android.view.MotionEvent.ACTION_UP || motionEvent == null)
 
 @Composable
 internal fun HomeAddMenuMorphPanel(
@@ -155,14 +170,14 @@ internal fun HomeAddMenuMorphPanel(
                 try {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                            ?: break
+                        val change = event.changes.singleOrNull()?.takeIf { it.id == down.id } ?: break
                         lastPosition = change.position
-                        change.consume()
                         if (!change.pressed) {
-                            completedNormally = change.changedToUpIgnoreConsumed()
+                            completedNormally = event.isMenuRelease(change)
+                            change.consume()
                             break
                         }
+                        change.consume()
                         val nextIndex = if (change.position.x !in 0f..size.width.toFloat()) {
                             -1
                         } else hitIndex(change.position.y)
@@ -324,7 +339,8 @@ internal fun HomeAddMenuMorphPanel(
         modifier = modifier,
         contentAlignment = Alignment.TopEnd
     ) {
-        if (externalSurface && LocalNativeMenuSurfaceRenderer.current == null) {
+        val nativeSurface = homeMenuSurfaceRenderer(compactActions)
+        if (externalSurface && nativeSurface == null) {
             MenuContent()
         } else if (showSurface || externalSurface) {
             val surfaceModifier = Modifier
@@ -337,7 +353,6 @@ internal fun HomeAddMenuMorphPanel(
                     drawContent()
                     onSurfaceDrawn()
                 }
-            val nativeSurface = LocalNativeMenuSurfaceRenderer.current
             val nativeRendered = nativeSurface?.invoke(
                 NativeMenuSurfaceRequest(
                 com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeMaterialSurfaceRequest(

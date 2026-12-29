@@ -59,7 +59,6 @@ import com.itos.coui.effect.CouiCriticalShaderWarmup
 import com.itos.coui.effect.CouiShaderWarmup
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.CouiTheme
-import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
@@ -367,13 +366,6 @@ internal fun VersionWelcomeScreen(
                 !AiImportSettingsStore.hasUserConfiguredApiKey(context)
             ) {
                 AiImportSettingsStore.enableManagedFreeAi(context)
-            }
-            if (!DayAgentPreferences.hasDecision(context)) {
-                DayAgentPreferences.setEnabled(
-                    context,
-                    enabled = DayAgentPreferences.isEnabled(context),
-                    markDecided = true,
-                )
             }
         }
         val primaryButton = when (activeStep) {

@@ -509,7 +509,8 @@ internal fun CampusRawPageScaffold(
                             .onSizeChanged { measuredTopBarHeightPx = it.height },
                         contentModifier = Modifier.padding(horizontal = sideInset),
                         dark = true,
-                        useCouiBlur = materialEnabled && !isMorphing,
+                        useCouiBlur = materialEnabled,
+                        blurEnabled = materialEnabled && !isMorphing,
                         backdrop = activeChromeBackdrop,
                         colors = CouiTopAppBarDefaults.colors(
                             backgroundColor = Color.Transparent,
@@ -757,6 +758,16 @@ internal fun CampusSecondaryShell(
                 onImportDraft = onImportDraft,
                 onBack = onBack,
             )
+            CampusServiceId.Classrooms, CampusServiceId.Utilities -> androidx.compose.runtime.key(records, service) {
+                if (records != null) CampusExtensionPage(
+                    section = service,
+                    records = records,
+                    backdrop = resolvedCardBackdrop,
+                    panelBackdrop = panelBackdrop,
+                    onOpenSchoolAccount = { onOpenService(CampusServiceId.Login) },
+                    onBack = onBack,
+                )
+            }
             CampusServiceId.Assistant -> aiAssistantPage?.invoke(resolvedCardBackdrop, panelBackdrop, onBack)
         }
     }

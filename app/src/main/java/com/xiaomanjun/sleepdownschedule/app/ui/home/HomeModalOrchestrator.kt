@@ -194,7 +194,7 @@ internal fun HomePopupOrchestrator(
             onConfirm = { target ->
                 if (scope.canSelectWeekAddSlot && target === scope.editing.addition.target &&
                     target.scheduleId == state.config.id && target.week == scope.calendar.week &&
-                    state.periods.any { it.periodIndex == target.period }
+                    target.selectedPeriods.all { p -> state.periods.any { it.periodIndex == p } }
                 ) {
                     scope.editing.open(
                         homeMode = scope.homeMode,
@@ -203,7 +203,7 @@ internal fun HomePopupOrchestrator(
                             teacher = null,
                             location = null,
                             weekday = target.weekday,
-                            periods = listOf(target.period),
+                            periods = target.selectedPeriods,
                             weeks = listOf(target.week),
                             weekParity = WeekParity.ALL,
                             note = null,

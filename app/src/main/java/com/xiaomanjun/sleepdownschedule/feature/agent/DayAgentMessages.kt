@@ -143,7 +143,6 @@ internal fun AgentAssistantMessage(
     backdrop: Backdrop?,
     foreground: Color,
     answerTextStyle: TextStyle,
-    fullPageStyle: Boolean,
     onConfirm: (String, AgentPlan) -> Unit
 ) {
     val strings = LocalContext.current.resources
@@ -168,7 +167,7 @@ internal fun AgentAssistantMessage(
             )
         }
         if (parsed.displayText.isNotBlank()) {
-            AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = fullPageStyle)
+            AgentMarkdownText(parsed.displayText, foreground, answerTextStyle, spacious = true)
             AgentMessageActionBar(
                 copyText = parsed.displayText,
                 tint = foreground,

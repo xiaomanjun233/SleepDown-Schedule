@@ -55,6 +55,7 @@ fun TopAppBar(
         "顶栏需要显式 backdrop 或 ProvideCouiBackdrop 作用域"
     },
     useCouiBlur: Boolean = LocalUseCouiTopAppBarBlur.current,
+    blurEnabled: Boolean = true,
     contentModifier: Modifier = Modifier,
     centerTitle: Boolean = false,
     contentBelowTitle: (@Composable (CouiBackdrop) -> Unit)? = null,
@@ -64,7 +65,7 @@ fun TopAppBar(
         referenceBlurRadius = with(density) { CouiTopAppBarDefaults.systemBlurRadiusPx.toDp() },
         bottomExtension = if (contentBelowTitle == null) CouiTopAppBarDefaults.bottomExtension else 32.dp,
         gradientSpeed = CouiTopAppBarDefaults.systemGradientSpeed, gradientColor = colors.backgroundColor, dark = dark,
-        useCouiBlur = useCouiBlur) {
+        useCouiBlur = useCouiBlur, blurEnabled = blurEnabled) {
         CompositionLocalProvider(LocalCouiDarkTheme provides dark) {
             Column {
                 AppBarLayout(title, navigationIcon, actions, colors, windowInsets,

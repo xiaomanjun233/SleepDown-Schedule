@@ -228,7 +228,10 @@ data class CampusPackSummary(
     val capabilities: List<CampusCapabilitySummary>,
     val path: String,
     val category: String = CampusPackCategory.SCHOOL,
+    val extension: CampusExtensionSummary? = null,
 )
+
+data class CampusExtensionSummary(val version: String, val path: String, val capabilities: List<String>)
 
 data class CampusPackCatalogue(val protocolVersion: Int, val packs: List<CampusPackSummary>)
 

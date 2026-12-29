@@ -57,7 +57,9 @@ data class GlassRimSpec(
     val width: Dp,
     val topRatio: Float = 1f,
     val innerGlow: Float = 0f,
-    val opacity: Float = 1f
+    val opacity: Float = 1f,
+    /** Taper the light across a round button's sides even at small pixel diameters. */
+    val circular: Boolean = false,
 ) {
     init {
         require(alpha in 0f..1f)
@@ -88,7 +90,8 @@ data class GlassRimSpec(
         fun control(dark: Boolean, circle: Boolean = false): GlassRimSpec = GlassRimSpec(
             alpha = if (dark) 0.62f else 0.48f,
             width = if (circle) 1.9.dp else 2.2.dp,
-            innerGlow = if (dark) 0.04f else 0.095f
+            innerGlow = if (dark) 0.04f else 0.095f,
+            circular = circle,
         )
 
         fun container(dark: Boolean): GlassRimSpec = control(dark)

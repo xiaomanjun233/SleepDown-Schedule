@@ -2,6 +2,7 @@ package com.xiaomanjun.sleepdownschedule.data.repository
 
 import androidx.room.withTransaction
 import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withChangesFrom
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
@@ -22,6 +23,13 @@ internal class ScheduleProfileTransactions(
 
     suspend fun ensureDefaults() {
         database.withTransaction {
+            // Only upgrade existing defaults once, even when multiple entry points start together.
+            val colors = LocalCommitReceipt.automaticCourseColors
+            val receipts = database.commitReceiptDao()
+            if (receipts.lastCommit(colors.operation) == null) {
+                configDao.upgradeLegacyDefaultCourseColors()
+                receipts.record(colors)
+            }
             if (profileDao.getProfiles().isEmpty()) {
                 profileDao.upsertProfile(ScheduleProfileEntity(id = 1, name = "\u9ED8\u8BA4\u8BFE\u8868", isActive = true))
             }

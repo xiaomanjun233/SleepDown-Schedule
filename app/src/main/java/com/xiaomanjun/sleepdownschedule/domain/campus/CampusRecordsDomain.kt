@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.domain.campus
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
@@ -263,17 +265,36 @@ data class CampusExamEntry(
     val term: String = "",
 )
 
-internal data class CampusDatedExam(val entry: CampusExamEntry, val date: LocalDate?, val daysLeft: Int?)
+internal data class CampusDatedExam(
+    val entry: CampusExamEntry,
+    val date: LocalDate?,
+    val daysLeft: Int?,
+    val finished: Boolean,
+)
 
-internal class CampusExamAgenda(exams: List<CampusExamEntry>, today: LocalDate) {
+internal class CampusExamAgenda(exams: List<CampusExamEntry>, now: LocalDateTime) {
     val upcoming: List<CampusDatedExam>
     val pastByTerm: Map<String, List<CampusDatedExam>>
+    private val today = now.toLocalDate()
+    private var validFrom = LocalTime.MIN
+    private var nextEnd: LocalTime? = null
+
+    // Counts, day badges and term groups only change on a finish boundary or at midnight.
+    fun isCurrentAt(time: LocalDateTime): Boolean = time.toLocalDate() == today &&
+        time.toLocalTime() >= validFrom && (nextEnd?.let { time.toLocalTime() < it } ?: true)
 
     init {
         val (pending, past) = exams.map { entry ->
             val date = runCatching { LocalDate.parse(entry.date) }.getOrNull()
-            CampusDatedExam(entry, date, date?.let { ChronoUnit.DAYS.between(today, it).toInt() })
-        }.partition { it.daysLeft == null || it.daysLeft >= 0 }
+            val daysLeft = date?.let { ChronoUnit.DAYS.between(today, it).toInt() }
+            // Legacy entries without a usable end remain pending until the date changes.
+            val end = if (daysLeft == 0) runCatching { LocalTime.parse(entry.endTime) }.getOrNull() else null
+            val finished = (daysLeft != null && daysLeft < 0) || (end != null && now.toLocalTime() >= end)
+            if (end != null) {
+                if (finished) validFrom = maxOf(validFrom, end) else nextEnd = minOf(nextEnd ?: end, end)
+            }
+            CampusDatedExam(entry, date, daysLeft, finished)
+        }.partition { !it.finished }
         val order = compareBy<CampusDatedExam>({ it.date ?: LocalDate.MAX }, { it.entry.startTime })
         upcoming = pending.sortedWith(order)
         pastByTerm = past.sortedWith(order.reversed()).groupBy { exam ->

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -23,7 +24,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 data class CampusUpdateMeta(
-    val intervalHours: Int = 0,
+    val intervalHours: Int = 24,
     val targetScheduleId: Int? = null,
     val lastUpdatedAt: Long = 0L,
     val lastAdded: Int = 0,
@@ -41,6 +42,8 @@ data class CampusPackMeta(
     val update: CampusUpdateMeta = CampusUpdateMeta(),
     val userNickname: String = "",
     val userAvatarPath: String? = null,
+    val dailyRecordsEnabled: Boolean = true,
+    val hideGpaOnHome: Boolean = false,
 )
 
 data class CampusRecordsCacheEntry(
@@ -114,7 +117,7 @@ object CampusCacheStore {
                 }?.toMap().orEmpty()
             val updateObj = obj["update"] as? JsonObject
             val update = CampusUpdateMeta(
-                intervalHours = (updateObj?.get("intervalHours") as? JsonPrimitive)?.intOrNull ?: 0,
+                intervalHours = (updateObj?.get("intervalHours") as? JsonPrimitive)?.intOrNull ?: CampusUpdateMeta().intervalHours,
                 targetScheduleId = (updateObj?.get("targetScheduleId") as? JsonPrimitive)?.intOrNull,
                 lastUpdatedAt = (updateObj?.get("lastUpdatedAt") as? JsonPrimitive)?.longOrNull ?: 0L,
                 lastAdded = (updateObj?.get("lastAdded") as? JsonPrimitive)?.intOrNull ?: 0,
@@ -128,6 +131,8 @@ object CampusCacheStore {
                 catalogueUpdatedAt = (obj["catalogueUpdatedAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
                 packCheckedAt = (obj["packCheckedAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
                 capabilitySyncedAt = syncMap,
+                dailyRecordsEnabled = (obj["dailyRecordsEnabled"] as? JsonPrimitive)?.booleanOrNull ?: true,
+                hideGpaOnHome = (obj["hideGpaOnHome"] as? JsonPrimitive)?.booleanOrNull ?: false,
                 update = update,
                 userNickname = (obj["userNickname"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
                 userAvatarPath = (obj["userAvatarPath"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() },
@@ -142,6 +147,8 @@ object CampusCacheStore {
             next.selectedPackId?.let { put("selectedPackId", it) }
             put("catalogueUpdatedAt", next.catalogueUpdatedAt)
             put("packCheckedAt", next.packCheckedAt)
+            put("dailyRecordsEnabled", next.dailyRecordsEnabled)
+            put("hideGpaOnHome", next.hideGpaOnHome)
             put("capabilitySyncedAt", buildJsonObject {
                 next.capabilitySyncedAt.forEach { (k, v) -> put(k, v) }
             })

@@ -100,6 +100,7 @@ internal fun newManagedCourseArrangement(
     periods: List<PeriodEntity>
 ): CourseEntity = template.copy(
     id = 0,
+    externalKey = null,
     weekday = 1,
     periods = listOf(periods.firstOrNull()?.periodIndex ?: 1),
     weeks = (1..config.totalWeeks.coerceAtLeast(1)).toList(),
@@ -298,7 +299,8 @@ internal fun CourseManagementDetailPage(
             }
         } else Modifier)) {
     DetailActivityScaffold(
-        title = name.ifBlank { context.getString(R.string.course_management_detail) },
+        title = if (group.isExam) context.getString(R.string.course_management_exam_title, name.ifBlank { originalGroup.representative.name })
+            else name.ifBlank { context.getString(R.string.course_management_detail) },
         config = state.config,
         onBack = ::requestBack,
         topBarActions = { topBackdrop ->

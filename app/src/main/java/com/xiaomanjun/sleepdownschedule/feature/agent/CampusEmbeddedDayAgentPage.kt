@@ -127,15 +127,13 @@ private val EmbeddedAgentNeutralScheme = CouiPresets.Dark.copy(
     accentOnSurface = Color(0xF0FFFFFF),
 )
 
-/**
- * Full-screen Day Agent conversation hosted inside Campus Control Center's shared card-to-page
- * morph container so expanding/collapsing matches all other Campus Life cards identically.
- */
+/** Shared full-screen conversation for both the Day card and Campus Life. */
 @Composable
 internal fun CampusEmbeddedDayAgentPage(
     state: AppState,
     backdrop: Backdrop?,
     panelBackdrop: Backdrop?,
+    isMorphing: Boolean = false,
     onAgentAction: AgentActionHandler,
     onImportFile: (List<Uri>) -> Unit,
     onDismissToHome: () -> Unit,
@@ -264,7 +262,8 @@ internal fun CampusEmbeddedDayAgentPage(
         diagnosticName = "campus-agent-body",
         isolateContent = true,
     )
-    val overlayBackdrop = rememberGlassWindowBackdrop(bodyCouiBackdrop)
+    val activeChromeBackdrop = if (isMorphing && panelCouiBackdrop != null) panelCouiBackdrop else bodyCouiBackdrop
+    val overlayBackdrop = rememberGlassWindowBackdrop(activeChromeBackdrop)
     val overscrollFactory = rememberHapticOverscrollFactory()
 
     val adaptiveMetrics = rememberHomeAdaptiveMetrics()
@@ -276,7 +275,6 @@ internal fun CampusEmbeddedDayAgentPage(
         controller.send(
             sending = backgroundRun.running,
             facts = facts,
-            hideKeyboardOnSend = true,
             hideKeyboard = { keyboard?.hide() },
         )
     }
@@ -285,7 +283,6 @@ internal fun CampusEmbeddedDayAgentPage(
         controller.toggleSend(
             sending = backgroundRun.running,
             facts = facts,
-            hideKeyboardOnSend = true,
             hideKeyboard = { keyboard?.hide() },
         )
     }
@@ -318,7 +315,6 @@ internal fun CampusEmbeddedDayAgentPage(
                             .then(inputInsets.viewportModifier),
                     ) {
                         val windowWidth = maxWidth
-                        val windowHeight = maxHeight
                         val homeExpandedWidth = if (adaptiveMetrics.isLargeScreen) {
                             maxOf(windowWidth * 0.5f, minOf(windowWidth, 360.dp))
                         } else windowWidth
@@ -327,47 +323,31 @@ internal fun CampusEmbeddedDayAgentPage(
                         } else 0.dp
                         val homeWidth = if (adaptiveMetrics.isLargeScreen) homeExpandedWidth else windowWidth - 16.dp
                         val homeComposerWidth = minOf(homeExpandedWidth - 16.dp, homeWidth - 8.dp)
-                        val fullRect = with(density) {
-                            Rect(0f, 0f, windowWidth.toPx(), windowHeight.toPx())
-                        }
                         val answerTextStyle = MaterialTheme.typography.bodyLarge.copy(
                             fontSize = 16.sp,
                             lineHeight = 24.sp,
                         )
-                        val dialogStyle = DayAgentDialogStyle(
+                        val pageStyle = DayAgentPageStyle(
                             config = config,
                             foreground = Color.White,
                             answerTextStyle = answerTextStyle,
                             backdrop = pageUnderlay,
                             composerBackdrop = overlayBackdrop,
-                            agentInputBackdrop = overlayBackdrop,
-                            fullPageStyle = true,
-                            anchoredTabletConversation = false,
                         )
-                        val dialogGeometry = DayAgentDialogGeometry(
+                        val pageLayout = DayAgentPageLayout(
                             adaptiveMetrics = adaptiveMetrics,
                             inputInsets = inputInsets,
-                            windowWidth = windowWidth,
-                            answerWidth = homeExpandedWidth,
-                            targetRect = fullRect,
-                            composerOverlap = 0.dp,
-                            fullPageTopBarHeight = homeTopBarHeight,
-                            fullPageInputHeight = homeInputHeight,
-                            fullPageComposerWidth = homeComposerWidth,
+                            topBarHeight = homeTopBarHeight,
+                            inputHeight = homeInputHeight,
+                            composerWidth = homeComposerWidth,
                             pendingCapsulesHeightPx = pendingCapsulesHeightPx,
-                        )
-                        val dialogMotion = DayAgentDialogMotion(
-                            expansionProgress = { 1f },
-                            fullPageComposerTopPx = {
-                                with(density) { (windowHeight - inputInsets.bottom - homeInputHeight - 8.dp).toPx() }
-                            },
                         )
 
                         // Producer: full-bleed scrolling transcript recorded into native CouiBackdrop.
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .then(if (materialEnabled) Modifier.couiBackdrop(bodyCouiBackdrop) else Modifier),
+                                .then(if (materialEnabled && !isMorphing) Modifier.couiBackdrop(bodyCouiBackdrop) else Modifier),
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             Column(
@@ -380,13 +360,12 @@ internal fun CampusEmbeddedDayAgentPage(
                                 DayAgentConversationTranscript(
                                     dialogContext = context,
                                     controller = controller,
-                                    style = dialogStyle,
-                                    geometry = dialogGeometry,
+                                    style = pageStyle,
+                                    geometry = pageLayout,
                                     facts = facts,
                                     messages = messages,
                                     backgroundRun = backgroundRun,
                                     streamingAnswer = streamingParts.answer,
-                                    initialText = presentation.initialText,
                                     sourceVisual = presentation.visual,
                                     sourceActivityAccent = presentation.accent,
                                     freeChatQuotaBucket = freeChatQuotaBucket,
@@ -406,13 +385,14 @@ internal fun CampusEmbeddedDayAgentPage(
                         }
 
                         // Top sibling: COUI TopAppBar with native progressive blur matching Campus secondary pages.
-                        ProvideCouiBackdrop(bodyCouiBackdrop) {
+                        ProvideCouiBackdrop(activeChromeBackdrop) {
                             TopAppBar(
                                 modifier = Modifier.align(Alignment.TopCenter),
                                 contentModifier = Modifier.padding(horizontal = topBarSideInset),
                                 dark = true,
-                                useCouiBlur = true,
-                                backdrop = bodyCouiBackdrop,
+                                useCouiBlur = materialEnabled,
+                                blurEnabled = materialEnabled && !isMorphing,
+                                backdrop = activeChromeBackdrop,
                                 colors = CouiTopAppBarDefaults.colors(
                                     backgroundColor = Color.Transparent,
                                     titleColor = EmbeddedAgentNeutralScheme.onSurface,
@@ -551,7 +531,9 @@ internal fun CampusEmbeddedDayAgentPage(
                                 .fillMaxWidth()
                                 .height(inputInsets.bottom + homeInputHeight + 36.dp)
                                 .then(
-                                    if (materialEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    if (!materialEnabled || isMorphing) {
+                                        Modifier
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                         Modifier.drawCouiGradientBackdrop(
                                             backdrop = bodyCouiBackdrop,
                                             fadeHeightPx = 0f,
@@ -579,15 +561,14 @@ internal fun CampusEmbeddedDayAgentPage(
                         DayAgentConversationAccessories(
                             conversationListState = conversationListState,
                             scope = scope,
-                            style = dialogStyle,
-                            geometry = dialogGeometry,
+                            style = pageStyle,
+                            geometry = pageLayout,
                         )
 
                         DayAgentComposerBar(
                             controller = controller,
-                            style = dialogStyle,
-                            geometry = dialogGeometry,
-                            motion = dialogMotion,
+                            style = pageStyle,
+                            geometry = pageLayout,
                             facts = facts,
                             queuedInputs = queuedInputs,
                             sending = backgroundRun.running,
@@ -597,7 +578,6 @@ internal fun CampusEmbeddedDayAgentPage(
                             onBoundsChanged = { inputCapsuleBounds = it },
                             onPendingHeightChanged = { pendingCapsulesHeightPx = it },
                             onHeightChanged = { composerHeightPx = it },
-                            hasImportFileAction = true,
                             onPickImage = { imagePicker.launch("image/*") },
                             onPickImportFile = { importFilePicker.launch(arrayOf("*/*")) },
                             onSend = ::send,

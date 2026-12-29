@@ -62,10 +62,10 @@ import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.glass.ui.TopAssistantSurface
-import com.xiaomanjun.sleepdownschedule.glass.ui.fixedAssistantContentSize
+import com.xiaomanjun.sleepdownschedule.glass.ui.EduImportGuideSurface
+import com.xiaomanjun.sleepdownschedule.glass.ui.fixedGuideContentSize
 import com.xiaomanjun.sleepdownschedule.glass.ui.platformMotionBlurRenderEffect
-import com.xiaomanjun.sleepdownschedule.glass.ui.rememberTopAssistantMotion
+import com.xiaomanjun.sleepdownschedule.glass.ui.rememberEduImportGuideMotion
 import com.xiaomanjun.sleepdownschedule.transition.legacy.detailMotionBlurRadiusDp
 import kotlinx.coroutines.delay
 
@@ -86,8 +86,8 @@ internal fun EduImportGuideMorphOverlay(
     val isLargeScreen = rememberHomeAdaptiveMetrics().isLargeScreen
     val density = LocalDensity.current
     val view = LocalView.current
-    com.xiaomanjun.sleepdownschedule.core.ui.interaction.TopAssistantSystemBars(hidden = visible)
-    val islandMotion = rememberTopAssistantMotion()
+    com.xiaomanjun.sleepdownschedule.core.ui.interaction.TopSurfaceStatusBar(hidden = visible)
+    val islandMotion = rememberEduImportGuideMotion()
     val openMorphEasing = remember { CubicBezierEasing(0.20f, 0.48f, 0.18f, 1f) }
     val closeMorphEasing = remember { CubicBezierEasing(0.32f, 0f, 0.22f, 1f) }
     var handleDragY by remember(adapter) { mutableFloatStateOf(0f) }
@@ -250,7 +250,7 @@ internal fun EduImportGuideMorphOverlay(
                     ) { _, dragAmount -> handleDragY += dragAmount }
                 }
         ) {
-            TopAssistantSurface(backdrop, config, cardShape, solidShade = geometryProgress < 0.04f, modifier = Modifier.fillMaxSize(),
+            EduImportGuideSurface(backdrop, config, cardShape, solidShade = geometryProgress < 0.04f, modifier = Modifier.fillMaxSize(),
                 glow = expanded && geometryProgress >= 0.04f) {
             Box(Modifier.fillMaxSize().clip(cardShape).drawBehind {
                 if (pressProgress.value > 0f) drawRect(ComposeColor.White.copy(alpha = 0.16f * pressProgress.value))
@@ -258,7 +258,7 @@ internal fun EduImportGuideMorphOverlay(
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .fixedAssistantContentSize(collapsedWidth, collapsedHeight)
+                        .fixedGuideContentSize(collapsedWidth, collapsedHeight)
                         .padding(horizontal = 13.dp)
                         .graphicsLayer {
                             alpha = collapsedContentAlpha
@@ -292,7 +292,7 @@ internal fun EduImportGuideMorphOverlay(
 
                 Column(
                     modifier = Modifier
-                        .fixedAssistantContentSize(expandedWidth, expandedHeight)
+                        .fixedGuideContentSize(expandedWidth, expandedHeight)
                         .graphicsLayer {
                             alpha = expandedContentAlpha
                             translationY = (1f - expandedContentAlpha) * 6.dp.toPx()

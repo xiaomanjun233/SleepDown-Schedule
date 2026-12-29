@@ -108,9 +108,10 @@ internal object AutoRefreshScheduleCoordinator {
             require(AutoRefreshLoginRoutes.isSessionPage(authenticatedUrl)) { context.getString(R.string.auto_refresh_need_logged_in_page) }
             val target = snapshot(app, scheduleId)
             val source = if (isolatedBrowser) ShiguangApiAdapterCatalog.backgroundScriptOrNull(app, adapter) else null
-            val connected = if (source != null) {
-                val probe = AutoRefreshShiguangRunner.fetch(app, provisional, target, source, onInteraction)
+            val probe = source?.let { AutoRefreshShiguangRunner.fetch(app, provisional, target, it, onInteraction) }
+            val verified = if (probe != null) {
                 provisional.copy(connection = RefreshConnection.Ready,
+                    lastRefreshAt = System.currentTimeMillis(),
                     scriptFingerprint = ShiguangApiAdapterCatalog.fingerprint(source),
                     interactionAnswers = probe.answers,
                     lastResult = context.getString(R.string.auto_refresh_verified))
@@ -119,8 +120,24 @@ internal object AutoRefreshScheduleCoordinator {
                     lastResult = if (isolatedBrowser) context.getString(R.string.auto_refresh_browser_only_msg)
                         else context.getString(R.string.auto_refresh_no_isolation_msg))
             }
-            AutoRefreshScheduleStore.save(app, connected)
-            AutoRefreshReviewStore.clear(app)
+            AutoRefreshScheduleStore.save(app, verified)
+            // The binding probe already fetched the timetable. Reuse it for the first
+            // comparison without a second login or overwriting a pending campus review.
+            val connected = if (AutoRefreshReviewStore.load(app)?.isCampusPackReview == true) {
+                verified
+            } else {
+                AutoRefreshReviewStore.clear(app)
+                if (probe == null) verified else {
+                    val result = try {
+                        stageReview(app, verified, target, probe.draft, manual = false)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        context.getString(R.string.auto_refresh_check_failed)
+                    }
+                    verified.copy(lastResult = result).also { AutoRefreshScheduleStore.save(app, it) }
+                }
+            }
             retireProfile(previous?.browserProfileName?.takeIf { it != connected.browserProfileName })
             val message = runCatching { AutoRefreshScheduleWorker.updateSchedule(app, connected) }
                 .fold(

@@ -400,6 +400,17 @@ internal fun ManagedCourseListCardContent(
                     .clip(Capsule())
                     .background(cardColor)
             )
+            if (group.isExam) {
+                Text(
+                    text = stringResource(R.string.schedule_item_exam),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 8.dp)
+                        .background(MaterialTheme.colorScheme.secondaryContainer, Capsule())
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+            }
             Text(
                 representative.name,
                 color = textColor,

@@ -258,7 +258,7 @@ fun CouiMenuPanelBox(
             transformOrigin = TransformOrigin.Center
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
-        val touchInputModifier = if (attachTouchInput && spotlightBridge == null) material.input else Modifier
+        val touchInputModifier = if (attachTouchInput || spotlightBridge != null) material.input else Modifier
         Box(
             modifier = modifier.then(shadow.drawing),
             propagateMinConstraints = true,

@@ -1,20 +1,41 @@
 package com.xiaomanjun.sleepdownschedule.glass
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.unit.IntSize
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import com.xiaomanjun.sleepdownschedule.backdrop.MaterialSamplingDiagnostics
+import com.itos.coui.theme.LocalCouiMaterialEnabled
+import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
+import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
+import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusControlCardSurface
+import com.xiaomanjun.sleepdownschedule.feature.campus.ui.LocalCampusBakedBackdrop
+import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
+import com.xiaomanjun.sleepdownschedule.glass.ui.rememberScreenScaledBackdrop
 import com.xiaomanjun.sleepdownschedule.model.*
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.effects.blur
@@ -78,6 +99,106 @@ class MaterialRenderingTest {
                     val text = names.single().boundsInRoot
                     assertTrue("${preview.value}: $text outside $bounds", text.top >= bounds.top - 1 && text.bottom <= bounds.bottom + 1)
                 }
+    }
+
+    @Test fun campusDetailRowsShareThePanelWhileBoardCardsKeepTheirGlass() {
+        AppMaterialPreferences.setLevel(context, AppMaterialLevel.QUALITY)
+        val mode = mutableStateOf(VisualEffectMode.Glow)
+        val board = mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalVisualEffects provides VisualEffectsState(effectiveMode = mode.value, couiKitAvailable = true),
+                LocalCouiMaterialEnabled provides true,
+            ) {
+                val backdrop = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "campus-test")
+                Box(Modifier.size(170.dp, 224.dp)) {
+                    Box(Modifier.matchParentSize().glassBackdropProducer(backdrop).background(Color.Blue))
+                    Column {
+                        repeat(4) {
+                            CampusControlCardSurface(
+                                backdrop = backdrop, preblurred = true, controlOutline = board.value,
+                                modifier = Modifier.size(170.dp, 56.dp), cornerRadius = 28.dp,
+                                cornerWeight = if (board.value) 1f else 3f, interactiveSpotlight = false,
+                            ) {}
+                        }
+                    }
+                }
+            }
+        }
+        fun sampleCount() = compose.runOnIdle {
+            val root = compose.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+            try {
+                MaterialSamplingDiagnostics.reset()
+                MaterialSamplingDiagnostics.enabled = true
+                root.draw(android.graphics.Canvas(bitmap))
+                MaterialSamplingDiagnostics.denseDraws
+            } finally {
+                MaterialSamplingDiagnostics.enabled = false
+                bitmap.recycle()
+            }
+        }
+        val glowRows = sampleCount()
+        compose.runOnIdle { mode.value = VisualEffectMode.LiquidGlass }
+        val glassRows = sampleCount()
+        compose.runOnIdle { board.value = true }
+        val glassBoard = sampleCount()
+        assertTrue("Board sampling must remain active, observed $glassBoard", glassBoard > 0L)
+        assertEquals(0L, glowRows)
+        assertEquals("Separate backdrop samples in detail rows", glowRows, glassRows)
+    }
+
+    @Test fun campusSampleStaysAlignedWithTheScreenDuringRowScaleAndRebound() {
+        AppMaterialPreferences.setLevel(context, AppMaterialLevel.QUALITY)
+        val mode = mutableStateOf(VisualEffectMode.Glow)
+        val moving = mutableStateOf(false)
+        compose.setContent {
+            val root = remember { mutableStateOf<LayoutCoordinates?>(null) }
+            val source = rememberGlassLayerBackdrop(GlassBackdropDomain.Content, "campus-sample-test")
+            val backdrop = checkNotNull(rememberScreenScaledBackdrop(
+                source, scale = { 0.94f },
+                rootPositionOnScreen = { root.value?.positionOnScreen() ?: Offset.Zero },
+                rootSize = { root.value?.size ?: IntSize.Zero },
+                compensateConsumerTransform = true,
+            ))
+            val baked = rememberCouiGlassBackdrop(backdrop)
+            CompositionLocalProvider(
+                LocalVisualEffects provides VisualEffectsState(effectiveMode = mode.value, couiKitAvailable = true),
+                LocalCouiMaterialEnabled provides true,
+                LocalCampusBakedBackdrop provides baked,
+            ) {
+                Box(Modifier.size(200.dp).testTag("sample").onGloballyPositioned { root.value = it }) {
+                    Box(Modifier.matchParentSize().glassBackdropProducer(source).drawBehind {
+                        drawRect(Color.Blue)
+                        drawRect(Color.Red, size = Size(size.width, size.height / 2f))
+                    })
+                    // Occlude the actual source so a transparent card cannot pass.
+                    Box(Modifier.matchParentSize().background(Color.Black))
+                    Box(Modifier.matchParentSize().graphicsLayer {
+                        scaleX = if (moving.value) 0.72f else 1f
+                        scaleY = scaleX
+                        translationY = if (moving.value) size.height * 0.08f else 0f
+                    }) {
+                        CampusControlCardSurface(
+                            backdrop, Modifier.matchParentSize(), preblurred = true, controlOutline = true,
+                            interactiveSpotlight = false, observeSampleMotion = { moving.value },
+                        ) {}
+                    }
+                }
+            }
+        }
+        for (effect in listOf(VisualEffectMode.Glow, VisualEffectMode.LiquidGlass)) {
+            compose.runOnIdle { mode.value = effect }
+            for (displaced in listOf(false, true, false)) {
+                compose.runOnIdle { moving.value = displaced }
+                val image = compose.onNodeWithTag("sample").captureToImage()
+                val pixels = image.toPixelMap()
+                val above = pixels[image.width / 2, image.height * 44 / 100]
+                val below = pixels[image.width / 2, image.height * 56 / 100]
+                assertTrue("$effect displaced=$displaced above=$above", above.red > above.blue)
+                assertTrue("$effect displaced=$displaced below=$below", below.blue > below.red)
+            }
+        }
     }
 
     @Test fun weekMotionNeverSchedulesMaterialWarmupFrames() {

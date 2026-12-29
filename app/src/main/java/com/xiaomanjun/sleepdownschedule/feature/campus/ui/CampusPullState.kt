@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -25,6 +27,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry
 import com.xiaomanjun.sleepdownschedule.transition.legacy.SharedViewFallbackMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,7 +36,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 
-internal enum class CampusServiceId { Login, Exams, Grades, Update, Credits, Assistant }
+internal enum class CampusServiceId { Login, Exams, Grades, Update, Credits, Classrooms, Utilities, Assistant }
 
 internal enum class CampusControlPhase { Hidden, Pulling, Expanding, Expanded, Collapsing, Detail }
 
@@ -45,7 +48,7 @@ internal object CampusControlMotion {
     const val TravelPx = 300f
     const val FastVelocityPx = 1000f
     const val MinFlingDpPerSecond = 250f
-    val BackgroundMaxBlurDp = CampusControlTokens.BlurRadiusDp
+    fun backgroundBlur(glow: Boolean) = if (glow) CampusControlTokens.BlurRadiusDp else 12.dp
 
     fun responseToStiffness(seconds: Float): Float {
         val omega = 2.0 * PI / seconds
@@ -107,7 +110,7 @@ private class CampusRowMotion(val index: Int) {
         delayNanos -= dt
         val alphaResponse = if (!show) 0.20f else if (header) 0.30f else 0.35f
         val fading = delayNanos > 0 || alpha.advance(dt, target, alphaResponse, if (header && !show) 0.85f else 1f)
-        val response = if (header) 0.40f else 0.30f + 0.05f * index
+        val response = if (header) 0.40f else 0.30f + 0.05f * index.coerceAtMost(7)
         val scaling = scale.advance(dt, target, response, if (header) 0.85f else 0.75f)
         val moving = index > 1 && offset.advance(dt, target, response, 0.80f)
         return fading || scaling || moving
@@ -123,6 +126,16 @@ private class CampusRowMotion(val index: Int) {
     }
 }
 
+/** A direct entry borrows the panel's background and page transition, without opening the grid. */
+internal class CampusAssistantOrigin(
+    val bounds: Rect,
+    val cornerRadius: Dp,
+    val onReady: () -> Unit,
+    val onReturning: () -> Unit,
+    val onClosed: () -> Unit,
+    val movingCard: @Composable (frame: () -> HomeAnchoredMorphGeometry, alpha: () -> Float) -> Unit,
+)
+
 @Stable
 internal class CampusPullState(private val scope: CoroutineScope) {
     var phase by mutableStateOf(CampusControlPhase.Hidden)
@@ -135,7 +148,24 @@ internal class CampusPullState(private val scope: CoroutineScope) {
     private val blur = PanelSpring()
     private val lift = PanelSpring()
     private val stretch = PanelSpring(0.1f)
-    private val rows = Array(6, ::CampusRowMotion)
+    // One header, at most two rows per service, and an independent trailing footer.
+    private val rows = Array(CampusServiceId.entries.size * 2 + 2, ::CampusRowMotion)
+    private var lastRow = 5
+
+    fun updateLastRow(index: Int) {
+        val next = index.coerceIn(1, rows.lastIndex)
+        if (next > lastRow && showingCards) {
+            val anchor = rows[lastRow]
+            for (i in lastRow + 1..next) {
+                rows[i].alpha.reset(anchor.alpha.value)
+                rows[i].scale.reset(anchor.scale.value)
+                rows[i].offset.reset(anchor.offset.value)
+                rows[i].rebound.reset(anchor.rebound.value)
+            }
+        }
+        lastRow = next
+    }
+
     private var frameJob: Job? = null
     private var distance = 0f
     private var initialDistance = 0f
@@ -149,9 +179,14 @@ internal class CampusPullState(private val scope: CoroutineScope) {
     private var rootHeight = 1f
     private var headerHeight by mutableFloatStateOf(102f)
 
-    val clampedExpand get() = panel.value.coerceIn(0f, 1f)
+    var assistantOrigin by mutableStateOf<CampusAssistantOrigin?>(null)
+        private set
+    var assistantReady by mutableStateOf(false)
+        private set
+    val clampedExpand get() = if (assistantOrigin != null) morphFraction else panel.value.coerceIn(0f, 1f)
     val useLightStatusIcons by derivedStateOf { clampedExpand >= 0.5f }
-    val blurFraction get() = (blur.value / CampusControlMotion.BlurFullRawFraction).coerceIn(0f, 1f)
+    val blurFraction get() = if (assistantOrigin != null) morphFraction
+        else (blur.value / CampusControlMotion.BlurFullRawFraction).coerceIn(0f, 1f)
 
     private val morphAnim = Animatable(0f)
     val morphFraction get() = morphAnim.value.coerceIn(0f, 1f)
@@ -169,16 +204,27 @@ internal class CampusPullState(private val scope: CoroutineScope) {
     fun updateViewportHeight(heightPx: Float) { rootHeight = heightPx.coerceAtLeast(1f) }
     fun updateHeaderHeight(heightPx: Float) { headerHeight = heightPx }
 
-    fun rowRevealProgress(index: Int) = rows[index].alpha.value.coerceIn(0f, 1f)
-    fun rowScale(index: Int): Float {
+    fun rowRevealProgress(index: Int) = rows[index.coerceAtMost(rows.lastIndex)].alpha.value.coerceIn(0f, 1f)
+    fun rowScale(rowIndex: Int): Float {
+        val index = rowIndex.coerceAtMost(rows.lastIndex)
         val start = if (index == 0) 0.72f else (0.80f - (index - 1) * 0.05f).coerceAtLeast(0.65f)
         return start + (1f - start) * rows[index].scale.value
     }
 
-    fun rowOffsetPx(index: Int): Float {
+    fun rowOffsetPx(rowIndex: Int): Float {
+        val index = rowIndex.coerceAtMost(rows.lastIndex)
         val row = rows[index]
         val stagger = -60f * (index - 1).coerceAtLeast(0) * (1f - row.offset.value)
         return -headerHeight * (1f - lift.value) + stagger + row.rebound.value
+    }
+
+    // Subscribe inside the sample's draw node. A parent graphicsLayer can change
+    // after placement, even after the panel itself has already stopped moving.
+    fun observeSampleMotion(rowIndex: Int) {
+        rowScale(rowIndex)
+        rowOffsetPx(rowIndex)
+        clampedExpand
+        morphFraction
     }
 
     fun beginDrag() {
@@ -226,6 +272,7 @@ internal class CampusPullState(private val scope: CoroutineScope) {
 
     fun collapse() {
         if (!visible || phase == CampusControlPhase.Collapsing) return
+        if (assistantOrigin != null) return closeService()
         if (phase == CampusControlPhase.Detail) clearService()
         fast = false
         settle(false)
@@ -292,7 +339,8 @@ internal class CampusPullState(private val scope: CoroutineScope) {
             val overResponse = if (fast) 0.35f - 0.05f * (stretch.value / (rootHeight * 0.2f)).coerceIn(0f, 1f) else 0.30f
             if (stretch.advance(dt, overTarget, overResponse, 0.86f)) moving = true
         }
-        for (row in rows) {
+        for (index in 0..lastRow) {
+            val row = rows[index]
             val showRow = if (row.index == 0) showHeader else showCards
             val wasShowing = if (row.index == 0) showingHeader else showingCards
             if (row.reveal(dt, showRow, showRow != wasShowing)) moving = true
@@ -319,13 +367,33 @@ internal class CampusPullState(private val scope: CoroutineScope) {
         return moving
     }
 
+    fun openAssistantFromDay(origin: CampusAssistantOrigin): Boolean {
+        if (visible || origin.bounds.isEmpty) return false
+        assistantOrigin = origin
+        selectedService = CampusServiceId.Assistant
+        activeMorphSourceBounds = origin.bounds
+        phase = CampusControlPhase.Detail
+        return true
+    }
+
+    fun assistantLaidOut(origin: CampusAssistantOrigin) {
+        if (assistantOrigin !== origin || assistantReady || morphClosing) return
+        assistantReady = true
+        origin.onReady()
+        animateServiceOpen()
+    }
+
     fun openService(service: CampusServiceId, sourceBounds: Rect?) {
-        if (phase != CampusControlPhase.Expanded && phase != CampusControlPhase.Detail) return
-        morphJob?.cancel()
-        morphClosing = false
+        if (assistantOrigin != null || (phase != CampusControlPhase.Expanded && phase != CampusControlPhase.Detail)) return
         selectedService = service
         activeMorphSourceBounds = sourceBounds
         phase = CampusControlPhase.Detail
+        animateServiceOpen()
+    }
+
+    private fun animateServiceOpen() {
+        morphJob?.cancel()
+        morphClosing = false
         morphJob = scope.launch {
             morphAnim.animateTo(1f, SharedViewFallbackMotion.open)
         }
@@ -335,23 +403,30 @@ internal class CampusPullState(private val scope: CoroutineScope) {
         if (phase != CampusControlPhase.Detail || morphClosing) return
         morphJob?.cancel()
         morphClosing = true
+        assistantOrigin?.onReturning?.invoke()
         morphJob = scope.launch {
             morphAnim.animateTo(0f, SharedViewFallbackMotion.close)
             if (phase == CampusControlPhase.Detail) {
-                morphClosing = false
-                selectedService = null
-                activeMorphSourceBounds = null
-                phase = CampusControlPhase.Expanded
+                val direct = assistantOrigin != null
+                finishService()
+                phase = if (direct) CampusControlPhase.Hidden else CampusControlPhase.Expanded
             }
         }
     }
 
     private fun clearService() {
         morphJob?.cancel()
+        finishService()
+        morphJob = scope.launch { morphAnim.snapTo(0f) }
+    }
+
+    private fun finishService() {
         morphClosing = false
         selectedService = null
         activeMorphSourceBounds = null
-        morphJob = scope.launch { morphAnim.snapTo(0f) }
+        assistantOrigin?.onClosed?.invoke()
+        assistantOrigin = null
+        assistantReady = false
     }
 
     private fun resetPanel() {

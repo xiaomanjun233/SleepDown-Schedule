@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExtension
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackCatalogue
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackParser
@@ -11,6 +12,7 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,7 +28,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Online-only repository for `edu-ai-dock/campus-packs` v2.
- * Never bundles packs in APK assets; downloads `index.json` and `packs/<id>.json` on demand
+ * Never bundles packs in APK assets; downloads the index and validated pack paths on demand
  * from GitHub/Gitee with anti-hotlink handling, caches atomically under `filesDir/campus/`,
  * and keeps [lastGoodBase] in memory to avoid repeating timeouts.
  */
@@ -42,14 +44,13 @@ class CampusPackRepository(
         private const val SharedSourceKey = "repo_url"
         private const val CampusSourceKey = "campus_repo_source"
         private const val MaxDownloadBytes = 1L * 1024L * 1024L
-        private val versionPattern = Regex("""(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}""")
         private val AutoUpdateIntervalMs = TimeUnit.DAYS.toMillis(7)
 
         val shared: CampusPackRepository by lazy { CampusPackRepository() }
 
         internal fun isNewerVersion(candidate: String, installed: String): Boolean {
-            if (!versionPattern.matches(candidate)) return false
-            if (!versionPattern.matches(installed)) return true
+            if (!CampusPackParser.isValidVersion(candidate)) return false
+            if (!CampusPackParser.isValidVersion(installed)) return true
             val current = installed.split('.').map(String::toInt)
             val next = candidate.split('.').map(String::toInt)
             for (index in next.indices) {
@@ -69,6 +70,11 @@ class CampusPackRepository(
                 "功能包路径越界：$id"
             }
             return target
+        }
+
+        private fun extensionFile(context: Context, id: String): File {
+            require(CampusPackParser.isValidId(id))
+            return File(CampusCacheStore.rootDir(context), "extensions/$id.json")
         }
 
         internal fun downloadWithAntiHotlink(url: String, maxBytes: Long): ByteArray {
@@ -207,7 +213,7 @@ class CampusPackRepository(
                     val bytes = downloader("$base/$CatalogueFileName", MaxDownloadBytes)
                     val catalogue = CampusPackParser.parseCatalogue(bytes.toString(Charsets.UTF_8), downloaded = true)
                     if (catalogue.packs.isEmpty()) throw IOException("功能包目录为空")
-                    if (catalogue.packs.any { !versionPattern.matches(it.version) }) throw IOException("功能包版本号无效")
+                    if (catalogue.packs.any { !CampusPackParser.isValidVersion(it.version) }) throw IOException("功能包版本号无效")
                     ensureActive()
                     atomicWrite(catalogueFile(app), bytes)
                     CampusCacheStore.updateMeta(app) { it.copy(catalogueUpdatedAt = System.currentTimeMillis()) }
@@ -215,7 +221,15 @@ class CampusPackRepository(
                     catalogue
                 }
                 attempt.onFailure { if (it is CancellationException) throw it }
-                attempt.getOrNull()?.let { return@withLock it }
+                attempt.getOrNull()?.let { catalogue ->
+                    val active = activePack(app)
+                    if (active != null) {
+                        catalogue.packs.firstOrNull { it.id == active.id }?.let { summary ->
+                            syncExtensionLocked(app, active, summary)
+                        }
+                    }
+                    return@withLock catalogue
+                }
                 lastError = attempt.exceptionOrNull()
             }
             throw (lastError ?: IOException("功能包列表下载失败"))
@@ -226,7 +240,8 @@ class CampusPackRepository(
         mutex.withLock {
             val app = context.applicationContext
             require(CampusPackParser.isValidId(summary.id)) { "功能包 id 不合法" }
-            require(summary.path == CampusPackParser.expectedPath(summary.id)) { "功能包路径不合法" }
+            require(CampusPackParser.isStandardPath(summary.id, summary.path)) { "功能包路径不合法" }
+            require(CampusPackParser.isValidVersion(summary.version)) { "功能包版本号无效" }
             val installed = installedPack(app, summary.id)
             if (installed != null && isNewerVersion(installed.version, summary.version)) return@withLock installed
             var lastError: Throwable? = null
@@ -249,10 +264,68 @@ class CampusPackRepository(
                     pack
                 }
                 attempt.onFailure { if (it is CancellationException) throw it }
-                attempt.getOrNull()?.let { return@withLock it }
+                attempt.getOrNull()?.let { pack ->
+                    syncExtensionLocked(app, pack, summary)
+                    return@withLock pack
+                }
                 lastError = attempt.exceptionOrNull()
             }
             throw (lastError ?: IOException("功能包下载失败"))
+        }
+    }
+
+    fun availableServices(context: Context, pack: CampusPack): CampusExtension? {
+        val extension = installedExtension(context, pack)
+        val legacy = CampusPackParser.legacyClassrooms(pack) ?: return extension
+        if (extension?.classrooms != null) return extension
+        return CampusExtension(extension?.version ?: pack.version, extension?.services.orEmpty() + legacy)
+    }
+
+    internal fun installedExtension(context: Context, pack: CampusPack): CampusExtension? {
+        if (isDebugPack(pack.id)) return null
+        val catalogue = cachedCatalogue(context)
+        if (catalogue != null) {
+            val summary = catalogue.packs.firstOrNull { it.id == pack.id }?.extension ?: return null
+            val cached = readExtension(context, pack) ?: return null
+            val active = cached.services.filter { it.id in summary.capabilities }
+            return cached.copy(services = active).takeIf { active.isNotEmpty() }
+        }
+        return readExtension(context, pack)
+    }
+
+    private fun readExtension(context: Context, pack: CampusPack): CampusExtension? {
+        val file = extensionFile(context, pack.id)
+        if (!file.isFile || file.length() > MaxDownloadBytes) return null
+        return runCatching { CampusPackParser.parseExtension(file.readText(), pack) }.getOrNull()
+    }
+
+    suspend fun syncExtension(context: Context, pack: CampusPack, summary: CampusPackSummary) =
+        withContext(Dispatchers.IO) {
+            mutex.withLock { syncExtensionLocked(context.applicationContext, pack, summary) }
+        }
+
+    // Updates independently of the standard version. A bad mirror cannot replace the last good copy.
+    private suspend fun syncExtensionLocked(context: Context, pack: CampusPack, summary: CampusPackSummary) {
+        val extension = summary.extension ?: return
+        if (isDebugPack(pack.id) || pack.id != summary.id || pack.version != summary.version ||
+            extension.path != CampusPackParser.extensionPath(pack.id)
+        ) return
+        val cached = readExtension(context, pack)
+        if (cached != null && !isNewerVersion(extension.version, cached.version)) return
+        for (base in orderedRemotes(context)) {
+            currentCoroutineContext().ensureActive()
+            try {
+                val bytes = downloader("$base/${extension.path}", MaxDownloadBytes)
+                require(bytes.size <= MaxDownloadBytes)
+                CampusPackParser.parseExtension(bytes.toString(Charsets.UTF_8), pack, extension)
+                currentCoroutineContext().ensureActive()
+                atomicWrite(extensionFile(context, pack.id), bytes)
+                return
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // This service is optional. Continue to the other mirror, leaving the standard pack intact.
+            }
         }
     }
 
@@ -284,7 +357,9 @@ class CampusPackRepository(
 
     fun selectPack(context: Context, id: String) {
         if (!CampusPackParser.isValidId(id) || id !in installedIds(context)) return
-        CampusCacheStore.updateMeta(context) { it.copy(selectedPackId = id) }
+        CampusCacheStore.updateMeta(context) {
+            if (it.selectedPackId == id) it else it.copy(selectedPackId = id, capabilitySyncedAt = emptyMap())
+        }
     }
 
     fun clearSelection(context: Context) {
@@ -327,6 +402,7 @@ class CampusPackRepository(
         if (debugPack?.id == id) debugPack = null
         if (CampusPackParser.isValidId(id)) {
             packFile(app, id).delete()
+            extensionFile(app, id).delete()
         }
         com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusSessionCache.shared.invalidatePack(id)
         CampusCacheStore.updateMeta(app) { meta ->

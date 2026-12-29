@@ -2,10 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.home.week
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
@@ -17,16 +14,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Velocity
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragInertia
+import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import kotlin.math.exp
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -56,10 +55,11 @@ data class WeekEditOverlayRequest(
     val initialPointerPosition: Offset,
     val destinationWeek: Int = editWeek,
     val rowTopsPx: List<Float> = emptyList(),
-    val weekdays: List<Int> = emptyList()
+    val weekdays: List<Int> = emptyList(),
+    val pickupScale: Float = LauncherDragMotion.WidgetScale,
+    val largeScreen: Boolean = false,
+    val followLimitPx: Float = 14f,
 )
-
-internal const val WeekEditLiftedScale = 1.12f
 
 internal data class WeekEditNeighborRippleTransform(
     val translationFactor: Float,
@@ -178,9 +178,26 @@ internal class WeekEditOverlayController(
     private val overlayScale = Animatable(1f)
     private val overlayAlpha = Animatable(1f)
     private val overlayLift = Animatable(0f)
-    private val overlayRotation = Animatable(0f)
+    private val dropBlur = Animatable(0f)
+    private val inertia = LauncherDragInertia()
+    val renderedOffset: Offset get() =
+        if (directManipulation && request?.mode == WeekEditOverlayMode.Move) inertia.position
+        else Offset(offsetX, offsetY)
+    private var resizeDisplacement = 0f
+    var resizeGap by mutableFloatStateOf(0f)
+        private set
+    private var resizeBlur by mutableFloatStateOf(0f)
+    val blurAmount: Float get() {
+        val current = request ?: return 0f
+        return when {
+            !gestureActive -> dropBlur.value
+            current.mode == WeekEditOverlayMode.Resize -> resizeBlur
+            else -> LauncherDragMotion.pickupBlur(scale, current.pickupScale, current.sourceBounds.width)
+        }
+    }
     private var scrollCompensationY by mutableFloatStateOf(0f)
-    private var autoScrollDirection by mutableIntStateOf(0)
+    private var autoScrollDirection = 0
+    private var autoScrollJob: Job? = null
     private var dragPointerX by mutableFloatStateOf(0f)
     private var dragPointerY by mutableFloatStateOf(0f)
     private var gestureTargetX by mutableFloatStateOf(0f)
@@ -251,19 +268,31 @@ internal class WeekEditOverlayController(
             directManipulation -> gestureTargetHeight
             else -> overlayHeight.value
         }
+    // Only the lifted card trails the finger. Preview and save share the same
+    // logical height even when a release arrives before the next display frame.
+    val renderedHeight: Float get() {
+        val active = request
+        if (!directManipulation || active?.mode != WeekEditOverlayMode.Resize) return height
+        val dy = inertia.position.y
+        return if (dy == 0f) active.sourceBounds.height
+        else active.resizedHeight(active.sourceBounds.height, dy, resizeGap)
+    }
     val scale: Float get() = overlayScale.value
     val alpha: Float get() = overlayAlpha.value
     val liftProgress: Float get() = overlayLift.value
-    val rotation: Float get() = overlayRotation.value
     val pointerPosition: Offset get() = Offset(dragPointerX, dragPointerY)
     val gridOffsetY: Float get() = offsetY + scrollCompensationY
     val gridScrollCompensationY: Float get() = scrollCompensationY
 
     private fun resetGesture(next: WeekEditOverlayRequest?) {
+        autoScrollJob?.cancel()
         liftAnimation?.cancel()
         flightJob?.cancel()
         transferJob?.cancel()
         stopLandingRipple()
+        inertia.reset()
+        resizeDisplacement = 0f
+        resizeGap = 0f
         handoff = null
         request = next
         gestureActive = next != null
@@ -295,27 +324,20 @@ internal class WeekEditOverlayController(
     fun start(nextRequest: WeekEditOverlayRequest) {
         resetGesture(nextRequest)
         rootOwnsMoveGesture = false
-        liftAnimation = scope.launch {
+        liftAnimation = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             tuckUnderProgressAnim.snapTo(0f)
             overlayX.snapTo(0f)
             overlayY.snapTo(0f)
             overlayHeight.snapTo(nextRequest.sourceBounds.height)
-            overlayScale.snapTo(0.985f)
+            overlayScale.snapTo(1f)
+            resizeBlur = 0f
+            dropBlur.snapTo(0f)
             overlayAlpha.snapTo(1f)
             overlayLift.snapTo(0f)
-            overlayRotation.snapTo(0f)
-            launch {
-                overlayScale.animateTo(
-                    WeekEditLiftedScale,
-                    spring(dampingRatio = 0.66f, stiffness = 980f)
-                )
+            if (nextRequest.mode == WeekEditOverlayMode.Move) {
+                launch { overlayScale.animateTo(nextRequest.pickupScale, LauncherDragMotion.pickup) }
             }
-            launch {
-                overlayLift.animateTo(
-                    1f,
-                    spring(dampingRatio = 0.68f, stiffness = 720f)
-                )
-            }
+            launch { overlayLift.animateTo(1f, LauncherDragMotion.pickup) }
         }
     }
 
@@ -332,62 +354,58 @@ internal class WeekEditOverlayController(
                 // animation coroutines made fast drags accumulate a visible one-to-two-frame lag.
                 gestureTargetX += delta.x
                 gestureTargetY += delta.y
+                inertia.move(scope, Offset(gestureTargetX, gestureTargetY), activeRequest.followLimitPx)
                 dragPointerX += delta.x
                 dragPointerY += delta.y
-                scope.launch {
-                    launch {
-                        overlayRotation.animateTo(
-                            (delta.x * 0.018f).coerceIn(-0.28f, 0.28f),
-                            spring(dampingRatio = 0.96f, stiffness = 1_450f)
-                        )
-                    }
-                    autoScroll(activeRequest, screenHeightPx, edgePx)
-                }
+                updateEdgeScroll(activeRequest, screenHeightPx, edgePx)
             }
             WeekEditOverlayMode.Resize -> {
                 val previousHeight = gestureTargetHeight
-                gestureTargetHeight = activeRequest.resizedHeight(previousHeight, delta.y, resizePaddingPx)
+                resizeDisplacement += delta.y
+                resizeGap = resizePaddingPx
+                val raw = activeRequest.resizedHeight(activeRequest.sourceBounds.height, resizeDisplacement, resizeGap)
+                gestureTargetHeight = activeRequest.resizeFrameHeight(raw, resizeGap)
+                inertia.resize(scope, Offset(0f, gestureTargetHeight - activeRequest.sourceBounds.height))
                 dragPointerX += delta.x
                 dragPointerY += gestureTargetHeight - previousHeight
+                val snapped = activeRequest.heightForSpan(activeRequest.spanForHeight(gestureTargetHeight, resizeGap), gap = resizePaddingPx)
+                resizeBlur = LauncherDragMotion.resizeBlur(0f, gestureTargetHeight - snapped)
             }
         }
     }
 
+    // Keep the logical target for committing the span. Land from the last frame
+    // actually shown, and never transfer a height delta into the card's position.
+    private fun freezeGesture(): Offset {
+        val offset = inertia.freeze()
+        if (request?.mode != WeekEditOverlayMode.Resize) return offset
+        gestureTargetHeight = renderedHeight
+        return Offset.Zero
+    }
+
     fun cancelGesture() {
         val activeRequest = request ?: return
+        autoScrollJob?.cancel()
+        val blur = blurAmount
         gestureActive = false
-        flightJob = scope.launch {
-            overlayX.snapTo(gestureTargetX)
-            overlayY.snapTo(gestureTargetY)
+        liftAnimation?.cancel()
+        val pose = freezeGesture()
+        flightJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            overlayX.snapTo(pose.x)
+            overlayY.snapTo(pose.y)
             overlayHeight.snapTo(gestureTargetHeight)
             directManipulation = false
-            val xJob = launch {
-                overlayX.animateTo(0f, spring(dampingRatio = 0.66f, stiffness = 440f))
+            coroutineScope {
+                if (blur > 0f) launch {
+                    dropBlur.snapTo(blur)
+                    dropBlur.animateTo(0f, LauncherDragMotion.settle)
+                }
+                launch { overlayX.animateTo(0f, LauncherDragMotion.reversePosition) }
+                launch { overlayY.animateTo(-scrollCompensationY, LauncherDragMotion.reversePosition) }
+                launch { overlayHeight.animateTo(activeRequest.sourceBounds.height, LauncherDragMotion.reversePosition) }
+                launch { overlayScale.animateTo(1f, LauncherDragMotion.settle) }
+                launch { overlayLift.animateTo(0f, LauncherDragMotion.settle) }
             }
-            val yJob = launch {
-                overlayY.animateTo(0f, spring(dampingRatio = 0.66f, stiffness = 440f))
-            }
-            val heightJob = launch {
-                overlayHeight.animateTo(
-                    activeRequest.sourceBounds.height,
-                    spring(dampingRatio = 0.66f, stiffness = 440f)
-                )
-            }
-            val scaleJob = launch {
-                overlayScale.animateTo(1f, spring(dampingRatio = 0.60f, stiffness = 450f))
-            }
-            val liftJob = launch {
-                overlayLift.animateTo(0f, spring(dampingRatio = 0.64f, stiffness = 470f))
-            }
-            val rotationJob = launch {
-                overlayRotation.animateTo(0f, spring(dampingRatio = 0.58f, stiffness = 450f))
-            }
-            xJob.join()
-            yJob.join()
-            heightJob.join()
-            scaleJob.join()
-            liftJob.join()
-            rotationJob.join()
             if (request === activeRequest) clear()
         }
     }
@@ -399,6 +417,7 @@ internal class WeekEditOverlayController(
     ): Boolean {
         val activeRequest = request ?: return false
         if (!gestureActive || activeRequest.mode != WeekEditOverlayMode.Move) return false
+        autoScrollJob?.cancel()
         gestureActive = false
         val target = activeRequest.moveTarget(gestureTargetX, gestureTargetY + scrollCompensationY)
         val edited = activeRequest.course.copy(weekday = target.weekday, periods = target.periods,
@@ -416,7 +435,7 @@ internal class WeekEditOverlayController(
             activeRequest.rowTopFor(target.periods.firstOrNull() ?: activeRequest.periodIndex) -
                 activeRequest.rowTopFor(activeRequest.periodIndex) - scrollCompensationY
         } else {
-            0f
+            -scrollCompensationY
         }
         if (canSave) {
             val overlapOutcome = predictWeekEditOverlapOutcome(
@@ -458,7 +477,7 @@ internal class WeekEditOverlayController(
         val activeRequest = request ?: return
         if (!gestureActive || activeRequest.mode != WeekEditOverlayMode.Resize) return
         gestureActive = false
-        val target = activeRequest.resizeTarget(gestureTargetHeight)
+        val target = activeRequest.resizeTarget(gestureTargetHeight, resizePaddingPx)
         val edited = activeRequest.course.copy(periods = target.periods)
         val canSave = canCommitWeekCourseEditResize(
             target = target,
@@ -483,7 +502,7 @@ internal class WeekEditOverlayController(
                 targetX = 0f,
                 targetY = 0f,
                 targetHeight = targetHeight,
-                releaseVelocity = Velocity(0f, velocity.y * WeekEditResizeDragGain),
+                releaseVelocity = Velocity(0f, velocity.y),
                 overlappedHost = if (overlapOutcome.movedCardEndsBehindFront) overlapOutcome.frontHostCourse else null,
                 hostWeek = activeRequest.editWeek,
                 overlapCount = overlapOutcome.overlapCount
@@ -495,7 +514,7 @@ internal class WeekEditOverlayController(
                 targetX = 0f,
                 targetY = 0f,
                 targetHeight = targetHeight,
-                releaseVelocity = Velocity(0f, velocity.y * WeekEditResizeDragGain)
+                releaseVelocity = Velocity(0f, velocity.y)
             )
         }
     }
@@ -525,6 +544,7 @@ internal class WeekEditOverlayController(
     ) {
         val target = handoff ?: return
         val landedRequest = request ?: return
+        liftAnimation?.cancel()
         val projectedCenter = Offset(
             landedRequest.sourceBounds.center.x + targetX,
             landedRequest.sourceBounds.top + targetY + targetHeight / 2f + scrollState.value
@@ -546,14 +566,15 @@ internal class WeekEditOverlayController(
         // Publish the exact release pose synchronously. Animatable.snapTo is suspendable, so
         // waiting to leave direct-manipulation mode inside the coroutine could leave one rendered
         // frame parked at its previous value before the landing spring became observable.
-        releaseFrameX = gestureTargetX
-        releaseFrameY = gestureTargetY
+        val pose = freezeGesture()
+        releaseFrameX = pose.x
+        releaseFrameY = pose.y
         releaseFrameHeight = gestureTargetHeight
         releaseFrameActive = true
         directManipulation = false
         flightJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            overlayX.snapTo(gestureTargetX)
-            overlayY.snapTo(gestureTargetY)
+            overlayX.snapTo(pose.x)
+            overlayY.snapTo(pose.y)
             overlayHeight.snapTo(gestureTargetHeight)
             if (tuckMode) tuckUnderProgressAnim.snapTo(0f)
             releaseFrameActive = false
@@ -574,7 +595,6 @@ internal class WeekEditOverlayController(
                     launch { overlayX.animateTo(targetX, alignSpec) }
                     launch { overlayY.animateTo(targetY, alignSpec) }
                     launch { overlayHeight.animateTo(targetHeight, alignSpec) }
-                    launch { overlayRotation.animateTo(0f, alignSpec) }
                     launch { overlayScale.animateTo(1f, alignSpec) }
                     launch { overlayLift.animateTo(0f, alignSpec) }
                 }
@@ -588,75 +608,38 @@ internal class WeekEditOverlayController(
                 }
                 playContactRipple()
             } else {
-                // Reuse the original conflict-return flight: the same damped spring handles a legal
-                // destination and a rejected drop (whose target is the source). This keeps the release
-                // continuous with the finger instead of pinning the clone through a new tween.
-                val landingPositionSpec = spring<Float>(dampingRatio = 0.66f, stiffness = 390f)
-                val landingHeightSpec = spring<Float>(dampingRatio = 0.66f, stiffness = 360f)
-                val xJob = launch {
-                    overlayX.animateTo(
-                        targetX,
-                        landingPositionSpec,
-                        initialVelocity = releaseVelocity.x.coerceIn(-2_400f, 2_400f)
-                    )
-                }
-                val yJob = launch {
-                    overlayY.animateTo(
-                        targetY,
-                        landingPositionSpec,
-                        initialVelocity = releaseVelocity.y.coerceIn(-2_400f, 2_400f)
-                    )
-                }
-                val heightJob = launch {
-                    overlayHeight.animateTo(
-                        targetHeight,
-                        landingHeightSpec,
-                        initialVelocity = releaseVelocity.y.coerceIn(-1_800f, 1_800f)
-                    )
-                }
-                val scaleJob = launch {
-                    var reachedLiftPeak = false
-                    overlayScale.animateTo(
-                        1f,
-                        keyframes {
-                            // Land on the same spring as the card position, with a distinct
-                            // compression and rebound entirely on the moving foreground card.
-                            durationMillis = 350
-                            1.03f at 115 using FastOutSlowInEasing
-                            0.973f at 183 using FastOutSlowInEasing
-                            1.014f at 265 using FastOutSlowInEasing
+                // Position follows the same landing clock as the moving card. Keep the
+                // resize handle on its own axis and retain its velocity on release.
+                val moving = landedRequest.mode == WeekEditOverlayMode.Move
+                coroutineScope {
+                    if (moving) {
+                        launch {
+                            overlayX.animateTo(targetX, LauncherDragMotion.position,
+                                initialVelocity = LauncherDragMotion.releaseVelocity(releaseVelocity.x, landedRequest.gridColumnWidthPx))
                         }
-                    ) {
-                        // Signal the first compression of the visible landing, even while the
-                        // repository and the real card are still preparing the handoff.
-                        if (value > 1.01f) reachedLiftPeak = true
-                        if (reachedLiftPeak && value < 0.995f) playContactRipple()
+                        launch {
+                            overlayY.animateTo(targetY, LauncherDragMotion.position,
+                                initialVelocity = LauncherDragMotion.releaseVelocity(releaseVelocity.y, landedRequest.periodRowHeightPx))
+                        }
                     }
-                    playContactRipple()
+                    launch {
+                        // A blocked shrink stays at the minimum, including the release frame.
+                        val speed = if (moving || (targetHeight - gestureTargetHeight) * releaseVelocity.y <= 0f) 0f
+                            else LauncherDragMotion.releaseVelocity(releaseVelocity.y, landedRequest.periodRowHeightPx)
+                        overlayHeight.animateTo(targetHeight, LauncherDragMotion.position, initialVelocity = speed)
+                    }
+                    launch { overlayLift.animateTo(0f, LauncherDragMotion.settle) }
+                    if (moving) {
+                        launch { LauncherDragMotion.blurOnDrop(dropBlur) }
+                        LauncherDragMotion.land(overlayScale, landedRequest.largeScreen, ::playContactRipple)
+                    } else {
+                        if (resizeBlur > 0f) launch {
+                            dropBlur.snapTo(resizeBlur)
+                            dropBlur.animateTo(0f, LauncherDragMotion.clearBlur)
+                        }
+                        playContactRipple()
+                    }
                 }
-                val rotationJob = launch {
-                    overlayRotation.animateTo(
-                        0f,
-                        spring(dampingRatio = 0.68f, stiffness = 390f)
-                    )
-                }
-                // The clone must lose its lifted Z offset during the same landing flight. Room can
-                // legitimately take longer than the spring; keeping liftProgress at 1f until the
-                // repository-backed card appears makes the clone visibly hover at its destination.
-                // Returning it to the grid plane here keeps the visual landing continuous while the
-                // existing real-card handoff still waits for the persisted occurrence.
-                val liftJob = launch {
-                    overlayLift.animateTo(
-                        0f,
-                        spring(dampingRatio = 0.66f, stiffness = 360f)
-                    )
-                }
-                xJob.join()
-                yJob.join()
-                heightJob.join()
-                rotationJob.join()
-                liftJob.join()
-                scaleJob.join()
             }
             target.landed()
             maybeHandoffOverlayToRealCard(target)
@@ -728,15 +711,12 @@ internal class WeekEditOverlayController(
         landingRipple = null
     }
 
-    private suspend fun autoScroll(
+    private fun updateEdgeScroll(
         activeRequest: WeekEditOverlayRequest,
         screenHeightPx: Float,
         edgePx: Float
     ) {
-        if (overlayHeight.value >= screenHeightPx - edgePx * 1.25f) {
-            autoScrollDirection = 0
-            return
-        }
+        if (edgePx <= 0f || activeRequest.sourceBounds.height >= screenHeightPx - edgePx * 1.25f) return
         val deadZone = edgePx * 0.22f
         val bottomLimit = screenHeightPx - edgePx
         val topLimit = edgePx
@@ -746,24 +726,27 @@ internal class WeekEditOverlayController(
             dragPointerY < bottomLimit - deadZone && dragPointerY > topLimit + deadZone -> 0
             else -> autoScrollDirection
         }
+        if (wantedDirection == autoScrollDirection && (wantedDirection == 0 || autoScrollJob?.isActive == true)) return
         autoScrollDirection = wantedDirection
-        val delta = when {
-            wantedDirection > 0 -> {
-                val pressure = ((dragPointerY - bottomLimit) / edgePx).coerceIn(0f, 1f)
-                1.2f + 6.5f * pressure
+        autoScrollJob?.cancel()
+        if (wantedDirection == 0) return
+        // Touch samples can arrive in bursts or stop altogether during an edge hold.
+        // Keep a single scroll mutation and advance the grid once per display frame.
+        autoScrollJob = scope.launch {
+            scrollState.scroll {
+                var previous = withFrameNanos { it }
+                while (gestureActive) {
+                    val now = withFrameNanos { it }
+                    val dt = ((now - previous) / 1e9f).coerceIn(0f, 0.04f)
+                    previous = now
+                    val depth = if (wantedDirection > 0) dragPointerY - bottomLimit else topLimit - dragPointerY
+                    val pressure = (depth / edgePx).coerceIn(0f, 1f)
+                    val before = scrollState.value
+                    val moved = scrollBy(wantedDirection * pressure * edgePx * 6f * dt)
+                    scrollCompensationY += (scrollState.value - before).toFloat()
+                    if (moved == 0f) break
+                }
             }
-            wantedDirection < 0 -> {
-                val pressure = ((topLimit - dragPointerY) / edgePx).coerceIn(0f, 1f)
-                -(1.2f + 6.5f * pressure)
-            }
-            else -> 0f
-        }
-        if (delta == 0f) return
-        val before = scrollState.value
-        val next = (before + delta).roundToInt().coerceIn(0, scrollState.maxValue)
-        if (next != before) {
-            scrollState.scrollTo(next)
-            scrollCompensationY += (scrollState.value - before).toFloat()
         }
     }
 }

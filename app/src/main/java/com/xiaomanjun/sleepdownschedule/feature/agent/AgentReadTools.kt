@@ -262,7 +262,7 @@ private fun agentCampusEmptyNotice(packId: String?, label: String): String =
 private fun agentCampusExamsResult(facts: DayAgentFacts): String {
     val campus = facts.campus
     if (campus.exams.isEmpty()) return agentCampusEmptyNotice(campus.packId, "考试安排")
-    val agenda = CampusExamAgenda(campus.exams, facts.date)
+    val agenda = CampusExamAgenda(campus.exams, facts.now)
     val pastCount = agenda.pastByTerm.values.sumOf { it.size }
     return buildString {
         appendLine(

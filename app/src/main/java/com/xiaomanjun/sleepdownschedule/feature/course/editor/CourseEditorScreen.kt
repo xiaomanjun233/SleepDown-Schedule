@@ -309,6 +309,7 @@ fun NormalizedCourseEditorScreen(
                 course = course,
                 title = when {
                     copyDraft != null -> strings.getString(R.string.course_copy)
+                    course == null && draft.itemType == CourseItemType.EXAM -> strings.getString(R.string.course_add_exam)
                     course == null && draft.itemType == CourseItemType.TODO -> strings.getString(R.string.course_add_todo)
                     course == null -> strings.getString(R.string.course_add)
                     draft.itemType == CourseItemType.TODO -> strings.getString(R.string.course_edit_todo)

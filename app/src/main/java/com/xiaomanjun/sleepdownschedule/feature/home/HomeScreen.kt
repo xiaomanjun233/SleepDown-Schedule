@@ -33,8 +33,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCardSource
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalPullGestureExclusions
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
@@ -76,11 +75,9 @@ internal fun HomeScreen(
     onWeekHeaderPreview: (Int?) -> Unit = {},
     onWeekJumpSettled: (Int) -> Unit = {},
     onRenderedCardCountChanged: (HomeMode, Int) -> Unit = { _, _ -> },
-    dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
+    onOpenDayAgent: (DayAgentCardSource) -> Boolean,
     assistantPager: DayAssistantPager? = null,
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit,
-    onAgentAction: AgentActionHandler = { _, _ -> },
-    onAgentImportFile: ((List<android.net.Uri>) -> Unit)? = null,
     onUpdateCourseSingleWeek: (CourseEntity, CourseEntity, Int) -> Unit = { _, _, _ -> },
     conflictFocusCourseId: Long? = null,
     conflictFocusCourseKey: String? = null,
@@ -192,11 +189,9 @@ internal fun HomeScreen(
                         onSwipeDay = onSwipeDay,
                         onContentUnderTopBarChange = reportContentUnderTopBar,
                         onRenderedCardCountChanged = { onRenderedCardCountChanged(HomeMode.Day, it) },
-                        dayAgentBackgroundMotionState = dayAgentBackgroundMotionState,
+                        onOpenDayAgent = onOpenDayAgent,
                         assistantPager = assistantPager,
                         onCourseClick = onCourseClick,
-                        onAgentAction = onAgentAction,
-                        onAgentImportFile = onAgentImportFile,
                     )
                 }
                 HomeMode.Week -> key(state.config.id) {

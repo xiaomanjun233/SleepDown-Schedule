@@ -23,6 +23,7 @@ object HolidayReminder {
     private const val KEY_CALENDAR = "calendar_"
     private const val KEY_FETCHED_AT = "fetched_at_"
     private const val KEY_LAST_PROMPT = "last_prompt_date"
+    private const val KEY_DISMISSED = "dismissed_holidays"
     private const val LEAD_DAYS = 14L
     private const val REFRESH_DAYS = 30L
 
@@ -32,6 +33,8 @@ object HolidayReminder {
         today: LocalDate = LocalDate.now()
     ): UpcomingHoliday? {
         val configured = decodeScheduleAdjustments(config.scheduleAdjustmentsJson).map { it.date }.toSet()
+        val dismissed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_DISMISSED, emptySet()).orEmpty()
         val proposals = load(context, today)
         if (proposals.isEmpty()) return null
         return planHolidays(proposals)
@@ -40,12 +43,24 @@ object HolidayReminder {
                 val start = plan.restDates.first()
                 if (ChronoUnit.DAYS.between(today, start) !in 0..LEAD_DAYS) return@mapNotNull null
                 if (config.autoCurrentWeek && scheduleWeekForDateOrNull(config, start) == null) return@mapNotNull null
-                // A holiday the user already planned stays silent, however many days remain.
+                // A holiday the user already planned or dismissed stays silent, however many days remain.
+                if (dismissalKey(plan.name, start) in dismissed) return@mapNotNull null
                 if (plan.restDates.any { it.toString() in configured }) return@mapNotNull null
                 UpcomingHoliday(plan.name, start, plan.restDates.last())
             }
             .minByOrNull { it.start }
     }
+
+    /** Remembers that the user dismissed this holiday prompt so it will not be shown again. */
+    fun dismissHoliday(context: Context, holiday: UpcomingHoliday) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val updated = prefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty().toMutableSet()
+        if (updated.add(dismissalKey(holiday.name, holiday.start))) {
+            prefs.edit { putStringSet(KEY_DISMISSED, updated) }
+        }
+    }
+
+    private fun dismissalKey(name: String, start: LocalDate): String = "$start|$name"
 
     /** Claims today's single prompt. Returns false when the user has already been asked today. */
     fun claimDailyPrompt(context: Context, today: LocalDate = LocalDate.now()): Boolean {

@@ -1,8 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.interaction
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.os.Build
 import android.os.CancellationSignal
 import android.view.WindowManager
@@ -25,9 +22,9 @@ import kotlin.coroutines.resume
 
 /** Owns only the status bar while a top-anchored surface is present. Never hides navigation/IME. */
 @Composable
-internal fun TopAssistantSystemBars(hidden: Boolean) {
+internal fun TopSurfaceStatusBar(hidden: Boolean) {
     val view = LocalView.current
-    val window = remember(view) { view.context.assistantActivity()?.window } ?: return
+    val window = remember(view) { view.context.findActivity()?.window } ?: return
     val insets = remember(window, view) { WindowCompat.getInsetsController(window, view) }
     val originalBehavior = remember(window) { insets.systemBarsBehavior }
     val originalCutout = remember(window) {
@@ -97,10 +94,4 @@ internal fun TopAssistantSystemBars(hidden: Boolean) {
             cancellation.cancel()
         }
     }
-}
-
-private tailrec fun Context.assistantActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.assistantActivity()
-    else -> null
 }

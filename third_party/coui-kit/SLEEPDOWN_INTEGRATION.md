@@ -24,6 +24,8 @@
 
 ## 宿主扩展一览
 
+校园生活的单行卡片使用 `CouiCapsuleShape`。宿主允许 `CouiEdge` 接受权重 1，选择着色器已有的 `sdCapsule` 分支。普通 `CouiShape` 的权重仍需大于或等于 2。
+
 | 组件区域 | 关键文件 | 架构职责与宿主扩展 |
 | --- | --- | --- |
 | **背景采样与轮廓** | `backdrop/DrawCouiBackdrop.kt`、`effect/CouiEdge.kt`、`effect/CouiGradientBlur.kt` | 支持按需录制（`recordWhenIdle = false`）、非隔离源（`isolateContent = false`）避免重复分配整屏纹理；为长列表滚动卡片提供 128px 对齐的 `limitToVisibleHeight()` 采样裁剪与 `uSampleTop` 着色偏移；`CouiGradientBlur` 支持 `CouiGradientDirection`、`fullBlurFraction`、`isolateOutput` 与 `updateEffects` 早退。 |

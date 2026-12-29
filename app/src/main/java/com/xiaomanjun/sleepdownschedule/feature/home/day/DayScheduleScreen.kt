@@ -43,8 +43,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DayDockScrollPadding
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.domain.agent.AgentActionHandler
-import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentBackgroundMotionState
+import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCardSource
 import com.xiaomanjun.sleepdownschedule.feature.agent.TodayAgentHost
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDayPageDrawingScope
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
@@ -89,11 +88,9 @@ internal fun DayScheduleScreen(
     onSwipeDay: (Int) -> Unit,
     onContentUnderTopBarChange: (Boolean) -> Unit,
     onRenderedCardCountChanged: (Int) -> Unit = {},
-    dayAgentBackgroundMotionState: DayAgentBackgroundMotionState,
+    onOpenDayAgent: (DayAgentCardSource) -> Boolean,
     assistantPager: DayAssistantPager?,
     onCourseClick: (CourseEntity, Int, Rect?) -> Unit,
-    onAgentAction: AgentActionHandler,
-    onAgentImportFile: ((List<android.net.Uri>) -> Unit)? = null,
 ) {
     val strings = LocalContext.current.resources
     val centerPage = 10_000
@@ -253,10 +250,8 @@ internal fun DayScheduleScreen(
                             backdrop = dayAgentBackdrop,
                             collapsed = false,
                             isActive = active,
-                            backgroundMotionState = dayAgentBackgroundMotionState,
+                            onOpen = onOpenDayAgent,
                             onPrepareOpen = { assistantPager?.awaitSettled() },
-                            onAgentAction = onAgentAction,
-                            onImportFile = onAgentImportFile,
                         )
                     }
                 }

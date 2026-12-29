@@ -88,6 +88,19 @@ class CourseManagementTest {
         assertEquals(listOf(1L, 2L), math.courses.map(CourseEntity::id))
     }
 
+    @Test fun examsAndClassesWithTheSameTitleHaveSeparateGroupsAndDetails() {
+        val courses = listOf(
+            course(1, "数学", 1),
+            course(2, "数学", 2).copy(itemType = CourseItemType.EXAM),
+            course(3, "数学", 3),
+        )
+        val groups = buildManagedCourseGroups(courses)
+        assertEquals(listOf(1L, 3L), groups.single { !it.isExam }.courses.map { it.id })
+        val exam = groups.single { it.isExam }
+        assertEquals(listOf(2L), exam.courses.map { it.id })
+        assertEquals(exam, managedCourseGroupForCourseId(courses, 2L))
+    }
+
     @Test
     fun detailActivityResolvesTheWholeGroupFromOneCourseId() {
         val courses = listOf(

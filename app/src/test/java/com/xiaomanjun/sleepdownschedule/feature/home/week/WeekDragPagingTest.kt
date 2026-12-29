@@ -91,12 +91,39 @@ class WeekDragPagingTest {
             periodRowHeightPx = 50f, rowTopsPx = listOf(0f, 50f, 130f)
         )
         val first = grid.resizedHeight(96f, 10f, 4f)
-        assertEquals(101.2f, first, 0.001f)
-        assertEquals(99.12f, grid.resizedHeight(first, -4f, 4f), 0.001f)
+        assertEquals(106f, first, 0.001f)
+        assertEquals(102f, grid.resizedHeight(first, -4f, 4f), 0.001f)
         assertEquals(46f, grid.resizedHeight(first, -500f, 4f), 0.001f)
         assertEquals(176f, grid.resizedHeight(first, 500f, 4f), 0.001f)
         assertEquals(listOf(1, 2), grid.resizeTarget(139.9f).periods)
         assertEquals(listOf(1, 2, 3), grid.resizeTarget(140.1f).periods)
+    }
+
+    @Test fun releaseUsesTheDisplayedPoseWhileTheRawPointerStillDecidesTheDestination() {
+        val clock = BroadcastFrameClock()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + clock)
+        try {
+            val controller = WeekEditOverlayController(scope, ScrollState(0))
+            controller.start(request())
+            controller.drag(Offset(20f, 0f), 1000f, 40f, 4f)
+            controller.drag(Offset(38f, 0f), 1000f, 40f, 4f)
+            clock.sendFrame(16_000_000L)
+            val pose = controller.renderedOffset
+            assertTrue(pose.x in 43.99f..49f)
+            assertEquals(58f, controller.offsetX, 0.01f)
+            controller.finishMove(Velocity.Zero) { _, changed, _ -> assertEquals(2, changed.weekday) }
+            assertEquals(pose, controller.renderedOffset)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun resistanceHasStableDetentsAndPreservesTheMidpointAcrossBreaks() {
+        val grid = request(WeekEditOverlayMode.Resize).copy(rowTopsPx = listOf(0f, 100f, 260f))
+        assertEquals(96f, grid.resizeFrameHeight(96f, 4f), 0.001f)
+        assertTrue(grid.resizeFrameHeight(106f, 4f) < 106f)
+        assertEquals(146f, grid.resizeFrameHeight(146f, 4f), 0.001f)
+        assertEquals(196f, grid.resizeFrameHeight(196f, 4f), 0.001f)
+        assertEquals(276f, grid.resizeFrameHeight(276f, 4f), 0.001f)
+        assertEquals(356f, grid.resizeFrameHeight(356f, 4f), 0.001f)
     }
 
     @Test fun resizeCommitsThePreviewEvenWithAGapBeforeTheLastRow() {
@@ -105,12 +132,24 @@ class WeekDragPagingTest {
             val controller = WeekEditOverlayController(scope, ScrollState(0))
             val grid = request(WeekEditOverlayMode.Resize).copy(rowTopsPx = listOf(0f, 130f, 300f))
             controller.start(grid)
-            controller.drag(Offset(0f, 320f), 1000f, 40f, 4f)
+            controller.drag(Offset(0f, 166f), 1000f, 40f, 4f)
             val preview = grid.resizeTarget(controller.height)
             assertEquals(listOf(1, 2), preview.periods)
             var saved: CourseEntity? = null
             controller.finishResize(Velocity(0f, 2000f), 4f) { _, next, _ -> saved = next }
             assertEquals(preview.periods, saved?.periods)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun pushingPastMinimumThenEasingBackDoesNotAddAPeriod() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + BroadcastFrameClock())
+        try {
+            val controller = WeekEditOverlayController(scope, ScrollState(0))
+            controller.start(request(WeekEditOverlayMode.Resize).copy(sourceBounds = Rect(0f, 0f, 100f, 96f)))
+            controller.drag(Offset(0f, -120f), 1000f, 40f, 4f)
+            controller.drag(Offset(0f, 80f), 1000f, 40f, 4f)
+            assertEquals(96f, controller.height, 0.01f)
+            controller.finishResize(Velocity(0f, 1400f), 4f) { _, _, _ -> error("minimum expanded") }
         } finally { scope.cancel() }
     }
 
