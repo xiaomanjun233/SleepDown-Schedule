@@ -396,6 +396,7 @@ class CampusPackRepository(
         val app = context.applicationContext
         CampusCredentialStore.clear(app, id)
         com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache.shared.invalidatePack(id)
+        com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache.sharedServices.invalidatePack(id)
         CampusCacheStore.updateMeta(app) { meta ->
             meta.copy(selectedPackId = meta.selectedPackId?.takeUnless { it == id })
         }
@@ -409,6 +410,7 @@ class CampusPackRepository(
             extensionFile(app, id).delete()
         }
         com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache.shared.invalidatePack(id)
+        com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache.sharedServices.invalidatePack(id)
         CampusCacheStore.updateMeta(app) { meta ->
             meta.copy(
                 installedIds = meta.installedIds - id,

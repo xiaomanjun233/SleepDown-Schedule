@@ -54,5 +54,7 @@ class CampusSessionCache(
 
     companion object {
         val shared: CampusSessionCache by lazy { CampusSessionCache() }
+        /** Physically isolated cache for services with independent auth profiles. */
+        val sharedServices: CampusSessionCache by lazy { CampusSessionCache() }
     }
 }

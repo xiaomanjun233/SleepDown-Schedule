@@ -76,7 +76,7 @@ internal class OpenAiResponsesAgentRunner(
             excludedTools = emptySet(), reasoningEffort = settings.profile.reasoningEffort
         )))
 
-    fun chat(
+    suspend fun chat(
         settings: AiImportSettings,
         chatMessages: List<JsonObject>,
         includeMemoryTool: Boolean,
@@ -91,7 +91,7 @@ internal class OpenAiResponsesAgentRunner(
         harness: AgentHarness = AgentHarness(MaxAgentToolRounds, checkActive = { interaction?.checkActive() }),
         turnTools: AgentTurnToolSession = AgentTurnToolSession(cachedResults, harness, executeTool),
         importWorkspace: Boolean = false,
-        acceptSteering: () -> List<AgentTaskInput> = { interaction?.acceptSteering().orEmpty() }
+        acceptSteering: suspend () -> List<AgentTaskInput> = { interaction?.acceptSteeringSuspend().orEmpty() }
     ): String {
         val includeImageDetail = settings.usesOfficialOpenAiEndpoint() ||
             settings.profile.id == AiProviderPresets.chatGpt.id
@@ -111,7 +111,7 @@ internal class OpenAiResponsesAgentRunner(
         val initialReadRequired = settings.profile.id == AiProviderPresets.chatGpt.id &&
             !importWorkspace && agentNeedsScheduleRead(chatMessages)
 
-        return harness.run(step = step@ { round ->
+        return harness.runSuspend(step = step@ { round ->
             val supplements = acceptSteering()
             input += supplements.map { toResponsesInputMessage(agentUserMessage(it.text, it.allImages), includeImageDetail) }
             loop.beginStep(supplements.isNotEmpty())

@@ -18,7 +18,7 @@ internal fun eduToolOperation(name: String, args: JsonObject): String =
 internal interface EduWorkspace {
     val taskId: String?
     fun taskFileChanged(path: String, hash: String, expectedTaskId: String?)
-    fun execute(
+    suspend fun execute(
         operation: String,
         args: JsonObject,
         files: AgentTaskFiles,
@@ -44,14 +44,27 @@ internal class AiTaskWorkspace(context: Context, private val edu: EduWorkspace? 
     fun execute(name: String, args: JsonObject): AiMaterialReply {
         checkActive()
         val operation = eduToolOperation(name, args)
-        fun str(key: String) = args[key]?.jsonPrimitive?.contentOrNull.orEmpty()
-        fun snapshot(value: AgentTaskFiles.Snapshot) = AiMaterialReply(buildJsonObject {
-            put("path", value.path); put("sha256", value.hash); put("text", value.text)
-        }.toString())
+        require(name != EduWorkspaceTool && name !in EduPrimaryTools) {
+            "教务工作区操作必须在协程挂起上下文中通过 executeSuspend 调用"
+        }
+        return executeTaskFileOperation(name, operation, args)
+    }
+
+    suspend fun executeSuspend(name: String, args: JsonObject): AiMaterialReply {
+        checkActive()
+        val operation = eduToolOperation(name, args)
         if (name == EduWorkspaceTool || name in EduPrimaryTools) {
             require(operation != "VIEW_PAGE" || allowPageImages) { "当前模型不支持图片输入，请使用 DOM、接口或探测脚本" }
             return checkNotNull(edu) { "本轮没有教务网页权限" }.execute(operation, args, files, checkActive, checkNotNull(eduEvidence))
         }
+        return executeTaskFileOperation(name, operation, args)
+    }
+
+    private fun executeTaskFileOperation(name: String, operation: String, args: JsonObject): AiMaterialReply {
+        fun str(key: String) = args[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+        fun snapshot(value: AgentTaskFiles.Snapshot) = AiMaterialReply(buildJsonObject {
+            put("path", value.path); put("sha256", value.hash); put("text", value.text)
+        }.toString())
         require(name == TaskWorkspaceTool)
         return when (operation) {
             "LIST" -> AiMaterialReply(files.list().joinToString("\n").ifBlank { "任务目录为空" })

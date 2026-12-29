@@ -84,8 +84,8 @@ internal class AiEduWorkspace @MainThread constructor(
             check(ownerTaskId != null && AiEduImportProgressSession.progress.value?.taskId == ownerTaskId) { "此教务工具所属任务已结束，请重新开始" }
         }
     }
-    override fun execute(operation: String, args: JsonObject, files: AgentTaskFiles, checkActive: () -> Unit,
-                evidence: EduImportEvidence): AiMaterialReply = runBlocking {
+    override suspend fun execute(operation: String, args: JsonObject, files: AgentTaskFiles, checkActive: () -> Unit,
+                evidence: EduImportEvidence): AiMaterialReply {
         if (initialHasUserTurn) evidence.markUserTurn()
         if (initialAskedTimeSlots) evidence.markTimeSlotsAsked()
         fun str(key: String) = args[key]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -105,7 +105,7 @@ internal class AiEduWorkspace @MainThread constructor(
             "LIST_ADAPTERS", "READ_ADAPTER" -> "检查本机适配"
             else -> "检查导入结果"
         }
-        try {
+        return try {
         val browser = page()
         when (operation) {
             "NET_LOG" -> {
@@ -171,13 +171,13 @@ internal class AiEduWorkspace @MainThread constructor(
                 val timeSlots = str("timeSlots").trim().lowercase()
                 if (timeSlots !in setOf("api", "user", "custom", "unknown") ||
                     (timeSlots == "unknown" && (!evidence.askedTimeSlots || !evidence.hasUserTurn))) {
-                    return@runBlocking AiMaterialReply(
+                    return AiMaterialReply(
                         "TIME_SLOTS_REQUIRED：请先确认作息。timeSlots 为 api/user/custom/unknown；" +
                             "用户明确回答不知道后才使用 unknown。"
                     )
                 }
                 if (scriptRuns >= MaxScriptRuns) {
-                    return@runBlocking AiMaterialReply(
+                    return AiMaterialReply(
                         "脚本已尝试运行 $scriptRuns 次达到本轮上限，请总结目前试过的接口、错误原因与下一步建议回复用户。"
                     )
                 }

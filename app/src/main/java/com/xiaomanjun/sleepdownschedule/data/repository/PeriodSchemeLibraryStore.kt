@@ -7,10 +7,12 @@ import kotlinx.serialization.json.Json
 
 /** Read-only compatibility bridge. Live writes and the one-time migration journal belong to Room. */
 object PeriodSchemeLibraryStore {
+    private val json = Json { ignoreUnknownKeys = true }
+
     fun load(context: Context): List<SavedPeriodScheme> {
         val text = context.applicationContext.getSharedPreferences("period_scheme_library", Context.MODE_PRIVATE)
             .getString("schemes", null) ?: return emptyList()
-        return Json { ignoreUnknownKeys = true }.decodeFromString<List<SavedPeriodScheme>>(text).also(::validate)
+        return json.decodeFromString<List<SavedPeriodScheme>>(text).also(::validate)
     }
 
     fun validate(schemes: List<SavedPeriodScheme>) {

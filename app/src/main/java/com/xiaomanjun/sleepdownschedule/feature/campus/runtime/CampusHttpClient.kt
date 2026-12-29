@@ -43,11 +43,9 @@ class CampusHttpClient(
     readTimeoutSeconds: Long = 20L,
     private val maxResponseBytes: Long = 8L * 1024L * 1024L,
 ) {
-    private val baseClient = OkHttpClient.Builder()
+    private val baseClient = sharedBaseClient.newBuilder()
         .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
         .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
         .build()
 
     fun execute(
@@ -147,6 +145,13 @@ class CampusHttpClient(
         private val BodyHeaders = setOf("content-type", "content-length", "transfer-encoding")
         private val CharsetMetaRegex = Regex("(?i)charset\\s*=\\s*[\"']?([A-Za-z0-9_\\-]+)")
         private val json = Json { ignoreUnknownKeys = true }
+        private val sharedBaseClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+        }
+        val shared: CampusHttpClient by lazy { CampusHttpClient() }
 
         fun resolveCharset(explicit: String, contentType: String, bytes: ByteArray): Charset {
             val fromExplicit = explicit.trim().takeIf { it.isNotEmpty() }

@@ -135,9 +135,13 @@ internal object DayAgentRunCoordinator {
                         if (entry.generation != generation) return@launch
                         entry.interaction = interaction
                     }
-                    val failure = runCatching {
-                        runInput(appContext, scheduleId, facts, input, interaction, entry, generation)
-                    }.exceptionOrNull()
+                    val failure = try {
+                        runCatching {
+                            runInput(appContext, scheduleId, facts, input, interaction, entry, generation)
+                        }.exceptionOrNull()
+                    } finally {
+                        interaction.close()
+                    }
                     val next = synchronized(entry) {
                         if (entry.generation != generation) return@launch
                         entry.interaction = null

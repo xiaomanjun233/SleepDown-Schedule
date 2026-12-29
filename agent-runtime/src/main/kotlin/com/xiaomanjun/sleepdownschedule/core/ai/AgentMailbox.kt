@@ -36,17 +36,27 @@ class AgentMailbox<T> {
     }
     fun drainSteering(): List<T> = acceptSteering { true }
 
+    private fun beginSteering(): Pair<List<Input<T>>, List<String>>? = synchronized(this) {
+        if (paused || reserved != 0) return null
+        val snapshot = pending.value
+        val (steering, queued) = snapshot.partition { it.mode == Mode.STEER }
+        reserved = steering.size
+        pending.value = queued
+        steering to snapshot.map { it.id }
+    }
+
+    private fun finishSteering(batch: List<Input<T>>, order: List<String>, processed: Int) = synchronized(this) {
+        if (processed < batch.size) {
+            val remaining = (batch.drop(processed) + pending.value).associateBy { it.id }
+            pending.value = order.mapNotNull(remaining::get) + pending.value.filter { it.id !in order }
+        }
+        reserved = 0
+    }
+
     /** Do not hold the mailbox monitor across file IO or a Room insert. Reserve the original
      * IDs and capacity until each callback succeeds, including when new input races a failure. */
     fun acceptSteering(accept: (T) -> Boolean): List<T> {
-        val (batch, order) = synchronized(this) {
-            if (paused || reserved != 0) return emptyList()
-            val snapshot = pending.value
-            val (steering, queued) = snapshot.partition { it.mode == Mode.STEER }
-            reserved = steering.size
-            pending.value = queued
-            steering to snapshot.map { it.id }
-        }
+        val (batch, order) = beginSteering() ?: return emptyList()
         val accepted = mutableListOf<T>()
         var processed = 0
         try {
@@ -57,13 +67,24 @@ class AgentMailbox<T> {
             }
             return accepted
         } finally {
-            synchronized(this) {
-                if (processed < batch.size) {
-                    val remaining = (batch.drop(processed) + pending.value).associateBy { it.id }
-                    pending.value = order.mapNotNull(remaining::get) + pending.value.filter { it.id !in order }
-                }
-                reserved = 0
+            finishSteering(batch, order, processed)
+        }
+    }
+
+    /** Coroutine-native steering acceptance so Room/IO callbacks never require `runBlocking`. */
+    suspend fun acceptSteeringSuspend(accept: suspend (T) -> Boolean): List<T> {
+        val (batch, order) = beginSteering() ?: return emptyList()
+        val accepted = mutableListOf<T>()
+        var processed = 0
+        try {
+            for (input in batch) {
+                if (paused) break
+                if (accept(input.value)) accepted += input.value
+                processed++
             }
+            return accepted
+        } finally {
+            finishSteering(batch, order, processed)
         }
     }
     @Synchronized fun nextQueued(): T? {

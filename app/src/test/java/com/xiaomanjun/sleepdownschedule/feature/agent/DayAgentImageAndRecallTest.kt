@@ -155,7 +155,7 @@ class DayAgentImageAndRecallTest {
     }
 
     @Test
-    fun thirdPartyResponsesOmitsImageDetailHigh() {
+    fun thirdPartyResponsesOmitsImageDetailHigh() = runBlocking {
         val requests = mutableListOf<JsonObject>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/responses") { exchange ->

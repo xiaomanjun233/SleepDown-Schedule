@@ -18,6 +18,7 @@ import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateStatus
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateTransitionKind
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 
@@ -232,7 +233,8 @@ internal object XiaomiSuperIsland {
             LiveUpdatePhase.IN_CLASS -> when {
                 payload.kind == LiveUpdateKind.EXAM || payload.kind == LiveUpdateKind.TODO ->
                     resources?.getString(R.string.notification_island_target_end) ?: "结束"
-                timerAt != payload.endAtMillis() ->
+                status.transitionKind == LiveUpdateTransitionKind.BREAK_START ||
+                    (status.transitionKind == null && timerAt != payload.endAtMillis()) ->
                     resources?.getString(R.string.notification_island_target_break) ?: "课间"
                 else ->
                     resources?.getString(R.string.notification_island_target_dismiss) ?: "下课"
@@ -245,9 +247,9 @@ internal object XiaomiSuperIsland {
                 resources.getString(R.string.notification_live_tomorrow_title, payload.tomorrowCourseCount)
             else -> payload.name.ifBlank { shortText }
         }
-        val localizedTimeText = if (tomorrow && resources != null && payload.timeText.endsWith("开始")) {
-            val raw = payload.timeText.removeSuffix("开始").trim()
-            if (raw.isNotEmpty()) resources.getString(R.string.notification_live_starts_at, raw) else payload.timeText
+        val localizedTimeText = if (tomorrow && resources != null) {
+            payload.tomorrowStartTimeText()?.let { resources.getString(R.string.notification_live_starts_at, it) }
+                ?: payload.timeText
         } else {
             payload.timeText
         }

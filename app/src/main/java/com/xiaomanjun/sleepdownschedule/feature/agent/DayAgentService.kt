@@ -181,8 +181,8 @@ class DayAgentService(
             }
         }
         var actionAuthorization = authorization()
-        fun acceptInputs(): List<AgentTaskInput> {
-            val inputs = interaction?.acceptSteering().orEmpty()
+        suspend fun acceptInputs(): List<AgentTaskInput> {
+            val inputs = interaction?.acceptSteeringSuspend().orEmpty()
             if (inputs.isNotEmpty()) {
                 authorizationQuestion += inputs.joinToString("\n", prefix = "\n用户最新补充（优先于原要求）：\n") { it.text }
                 actionAuthorization = authorization()
@@ -350,7 +350,7 @@ class DayAgentService(
                 messages += supplementalInputs
             }
 
-            return@withContext harness.run(step = step@ { _ ->
+            return@withContext harness.runSuspend(step = step@ { _ ->
                 val inputs = acceptInputs()
                 if (inputs.isNotEmpty()) {
                     supplementalInputs += inputs.map { agentUserMessage(it.text.ifBlank { if (it.allImages.isNotEmpty()) "请查看补充的图片。" else "" }, it.allImages) }

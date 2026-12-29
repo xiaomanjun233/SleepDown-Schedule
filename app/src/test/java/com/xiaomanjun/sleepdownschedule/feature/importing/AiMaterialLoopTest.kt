@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -18,7 +19,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportNetworkCont
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolName
 
 class AiMaterialLoopTest {
-    @Test fun steeringArrivingWithATerminalCandidateIsAppliedBeforeCompletionInBothProtocols() {
+    @Test fun steeringArrivingWithATerminalCandidateIsAppliedBeforeCompletionInBothProtocols() = runBlocking {
         for (responses in listOf(false, true)) {
             val interaction = AiImportInteraction("导入课表")
             val accepted = mutableListOf<String>()
@@ -66,7 +67,7 @@ class AiMaterialLoopTest {
         }) })
     }.toString()
 
-    @Test fun textOnlyModeBlocksImageToolsEvenWhenTheModelSupportsVision() {
+    @Test fun textOnlyModeBlocksImageToolsEvenWhenTheModelSupportsVision() = runBlocking {
         for (responses in listOf(false, true)) {
             val source = AiMaterialWorkspace("sheet.xlsx", "周一数学", 1,
                 view = { _, _ -> throw AssertionError("Text-only import rendered an image") })
@@ -84,7 +85,7 @@ class AiMaterialLoopTest {
         }
     }
 
-    @Test fun bothProtocolsCanReadThenZoomAndSubmitWithPairedToolResults() {
+    @Test fun bothProtocolsCanReadThenZoomAndSubmitWithPairedToolResults() = runBlocking {
         for (responses in listOf(false, true)) {
             var views = 0
             val source = AiMaterialWorkspace("fixture.pdf", "周一课程 第1–8周", 2,
@@ -116,7 +117,7 @@ class AiMaterialLoopTest {
         }
     }
 
-    @Test fun replayedMaterialCallsDoNotReadAgainAndIdCollisionGetsFeedback() {
+    @Test fun replayedMaterialCallsDoNotReadAgainAndIdCollisionGetsFeedback() = runBlocking {
         var reads = 0
         val source = AiMaterialWorkspace("web", "", 0, refresh = { reads++; "课程文本" })
         val requests = mutableListOf<JsonObject>()

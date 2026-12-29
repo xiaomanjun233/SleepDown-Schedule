@@ -171,7 +171,7 @@ class AgentImportWorkspaceTest {
         assertTrue(second.content.contains("\"revision\":1"))
     }
 
-    @Test fun realResponsesTaskLoopContinuesAcrossTwoValidatedEditsAndFreshRead() {
+    @Test fun realResponsesTaskLoopContinuesAcrossTwoValidatedEditsAndFreshRead() = kotlinx.coroutines.runBlocking {
         val checkpoints = mutableListOf<ImportDraft>()
         val workspace = AgentImportWorkspace(source()) { draft, _ -> checkpoints += draft }
         val calls = listOf(

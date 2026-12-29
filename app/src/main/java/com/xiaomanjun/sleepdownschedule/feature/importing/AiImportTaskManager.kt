@@ -512,6 +512,8 @@ object AiImportTaskManager {
                 throw cancelled
             } catch (error: Exception) {
                 workflow.finishFailure(error, failureStep)
+            } finally {
+                interaction.close()
             }
         }
     }

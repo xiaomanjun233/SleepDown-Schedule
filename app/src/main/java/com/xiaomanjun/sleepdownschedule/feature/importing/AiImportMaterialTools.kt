@@ -19,7 +19,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolN
 internal data class ImportMaterialCall(val id: String, val name: String, val arguments: String)
 
 /** Only local operation labels go to the timeline. Arguments and tool replies stay in the protocol. */
-internal fun executeImportMaterialCall(
+internal suspend fun executeImportMaterialCall(
     call: ImportMaterialCall,
     materials: AiMaterialWorkspace?,
     supportsVision: Boolean,
@@ -43,7 +43,7 @@ internal fun executeImportMaterialCall(
         val arguments = Json.parseToJsonElement(call.arguments).jsonObject
         label = "工具调用 · " + materialOperationLabel(call.name, eduToolOperation(call.name, arguments))
         interaction?.publishActivity(label)
-        materials.execute(call.name, arguments)
+        materials.executeSuspend(call.name, arguments)
     } catch (error: Exception) {
         if (error is CancellationException || error is FreeAiQuotaExceededException ||
             error is FreeAiVersionBlockedException) throw error

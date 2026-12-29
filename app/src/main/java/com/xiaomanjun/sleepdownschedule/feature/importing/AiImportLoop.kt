@@ -31,7 +31,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.requireUsableChatCo
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.responsesOutputText
 
 /** A progress-only turn may continue once; it must never enter JSON repair as a fake result. */
-internal fun requestScheduleImport(
+internal suspend fun requestScheduleImport(
     config: AiProviderConfig,
     body: JsonObject,
     networkContext: AiImportNetworkContext,
@@ -131,8 +131,8 @@ internal fun requestScheduleImport(
     var eduBudget = policy.inputBudget
     var summaryOnly = 0
     val summaries = mutableListOf<String>()
-    return harness.run(step = step@ { _ ->
-        interaction?.takeUnless { networkContext.inputType == "REPAIR" }?.acceptSteering { input ->
+    return harness.runSuspend(step = step@ { _ ->
+        interaction?.takeUnless { networkContext.inputType == "REPAIR" }?.acceptSteeringSuspend { input ->
             if (input.files.isEmpty()) true else try {
                 addFiles(input.files)
                 true
@@ -264,7 +264,7 @@ internal fun requestScheduleImport(
             val images = mutableListOf<AiMaterialReply>()
             calls.forEach { call ->
                 require(call.id.isNotBlank()) { "模型工具调用缺少 ID，无法安全回传材料" }
-                val reply = harness.tool(call.id, call.name, call.name + "\u0000" + call.arguments,
+                val reply = harness.toolSuspend(call.id, call.name, call.name + "\u0000" + call.arguments,
                     conflict = { AiMaterialReply("工具调用 ID 已用于其他参数，请使用新 ID。") },
                     expired = { AiMaterialReply("此调用已结算，结果已压缩。若需要完整资料，可用新 ID 重新读取；请勿重复写入。") }) {
                     executeImportMaterialCall(call, materials, config.acceptsImportImages, interaction)

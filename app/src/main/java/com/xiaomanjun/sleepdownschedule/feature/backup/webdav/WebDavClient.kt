@@ -153,9 +153,12 @@ internal class WebDavClient(connection: WebDavConnection, client: OkHttpClient =
     companion object {
         const val ArchiveLimit = 128L * 1024 * 1024
         private const val ListLimit = 4 * 1024 * 1024
-        fun defaultClient() = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS)
-            .callTimeout(90, TimeUnit.SECONDS).build()
+        private val sharedDefaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(90, TimeUnit.SECONDS).build()
+        }
+        fun defaultClient(): OkHttpClient = sharedDefaultClient
 
         fun folderUrl(address: String): HttpUrl {
             val url = address.trim().toHttpUrlOrNull() ?: throw WebDavFailure(WebDavFailure.Reason.ADDRESS)

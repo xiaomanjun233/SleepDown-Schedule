@@ -20,6 +20,7 @@ internal const val ScheduleImportToolName = "IMPORT_SCHEDULE"
 class AiImportInteraction(val instruction: String) {
     internal var mailbox = AgentMailbox<AgentTaskInput>()
     internal var onAcceptedInput: ((AgentTaskInput) -> Unit)? = null
+    internal var onAcceptedInputSuspend: (suspend (AgentTaskInput) -> Unit)? = null
     @Volatile internal var supplementalFiles: List<AiImportFile> = emptyList()
     // Progress callbacks can enter the session from publishActivity. Never take its
     // monitor in the reverse direction while the session is accepting an attachment.
@@ -48,6 +49,20 @@ class AiImportInteraction(val instruction: String) {
             true
         }
     }
+
+    internal suspend fun acceptSteeringSuspend(
+        beforeAccept: suspend (AgentTaskInput) -> Boolean = { true }
+    ): List<AgentTaskInput> {
+        checkActive()
+        return mailbox.acceptSteeringSuspend take@ { input ->
+            checkActive()
+            if (!beforeAccept(input)) return@take false
+            onAcceptedInputSuspend?.invoke(input)
+            onAcceptedInput?.invoke(input)
+            supplementalFiles = supplementalFiles + input.files
+            true
+        }
+    }
     internal fun hasSteering(): Boolean = !mailbox.paused && mailbox.inputs.value.any { it.mode == AgentMailbox.Mode.STEER }
     internal var onHttpPhase: (AiImportHttpPhase) -> Unit = {}
     internal var onTransportPhase: ((AiImportHttpPhase) -> Unit)? = null
@@ -59,12 +74,16 @@ class AiImportInteraction(val instruction: String) {
     private val emittedProgressReports = linkedSetOf<String>()
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val activityPublisher = AiImportActivityPublisher(schedule = { delayMs, flush ->
-        activityScope.launch {
-            delay(delayMs)
-            checkActive()
-            flush()
+        if (!closed) {
+            activityScope.launch {
+                delay(delayMs)
+                if (closed) return@launch
+                checkActive()
+                flush()
+            }
         }
     }) { activity ->
+        if (closed) return@AiImportActivityPublisher
         checkActive()
         onActivity?.invoke(activity)
     }
@@ -76,6 +95,7 @@ class AiImportInteraction(val instruction: String) {
 
     @Synchronized
     internal fun publishActivity(activity: AiImportActivity?) {
+        if (closed) return
         checkActive()
         if (activity == null || (onActivity == null && onProgressReport == null)) return
         val visible = if (activity.source != AiImportActivitySource.STATUS) {
@@ -115,6 +135,7 @@ class AiImportInteraction(val instruction: String) {
     }
 
     @Volatile private var cancelled = false
+    @Volatile private var closed = false
     @Volatile private var connection: HttpURLConnection? = null
 
     internal fun attach(connection: HttpURLConnection) {
@@ -125,9 +146,15 @@ class AiImportInteraction(val instruction: String) {
         }
     }
 
+    /** Release delayed activity timers after a turn finishes normally or fails. */
+    internal fun close() {
+        closed = true
+        activityScope.cancel()
+    }
+
     internal fun markCancelled() {
         cancelled = true
-        activityScope.cancel()
+        close()
     }
     internal fun disconnect() { connection?.disconnect() }
     internal fun checkActive() {

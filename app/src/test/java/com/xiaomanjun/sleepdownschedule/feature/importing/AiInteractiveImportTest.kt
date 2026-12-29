@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.After
 import org.junit.Assert.*
@@ -79,7 +80,7 @@ class AiInteractiveImportTest {
 
     @After fun resetSession() = AiEduImportProgressSession.update(null)
 
-    @Test fun enabledMemorySurvivesProgressContinuationInBothProtocols() {
+    @Test fun enabledMemorySurvivesProgressContinuationInBothProtocols() = runBlocking {
         for (style in listOf(AiEndpointStyle.CHAT_COMPLETIONS, AiEndpointStyle.RESPONSES)) {
             val requests = mutableListOf<JsonObject>()
             requestScheduleImport(config(style), body(style), AiImportNetworkContext("TEXT", assistantMemory = "课程名称保留英文")) { request, _ ->
@@ -103,11 +104,12 @@ class AiInteractiveImportTest {
         }
     }
 
-    @Test fun formatRepairNeverReceivesAssistantMemory() {
+    @Test fun formatRepairNeverReceivesAssistantMemory() = runBlocking {
         requestScheduleImport(config(), body(AiEndpointStyle.RESPONSES), AiImportNetworkContext("REPAIR", assistantMemory = "私有偏好")) { request, _ ->
             assertFalse(request.toString().contains("私有偏好"))
             response(AiEndpointStyle.RESPONSES, "", ScheduleImportToolName to """{"courses":[]}""")
         }
+        Unit
     }
 
     @Test fun partialSummaryIsNotShownAndMarkedSummaryDoesNotCorruptFinalJson() {
@@ -151,7 +153,7 @@ class AiInteractiveImportTest {
         assertEquals(listOf("核对节次", "核对周次"), updates)
     }
 
-    @Test fun summaryOnlyResponseContinuesOnceWithSourceAndNewRequirementsInBothProtocols() {
+    @Test fun summaryOnlyResponseContinuesOnceWithSourceAndNewRequirementsInBothProtocols() = runBlocking {
         for (style in listOf(AiEndpointStyle.CHAT_COMPLETIONS, AiEndpointStyle.RESPONSES)) {
             val sent = mutableListOf<JsonObject>()
             val args = """{"changeSummary":"识别完成","courses":[]}"""
@@ -171,7 +173,7 @@ class AiInteractiveImportTest {
         }
     }
 
-    @Test fun repeatedProgressDoesNotLoopOrReturnAFalseFinalResult() {
+    @Test fun repeatedProgressDoesNotLoopOrReturnAFalseFinalResult() = runBlocking {
         var count = 0
         val error = runCatching {
             requestScheduleImport(config(), body(AiEndpointStyle.RESPONSES), AiImportNetworkContext("TEXT")) { _, _ ->
@@ -183,7 +185,7 @@ class AiInteractiveImportTest {
         assertTrue(error is AiServiceResponseException)
     }
 
-    @Test fun questionsPreemptSpeculativeDataWithoutRetryingOrEnteringJsonRepair() {
+    @Test fun questionsPreemptSpeculativeDataWithoutRetryingOrEnteringJsonRepair() = runBlocking {
         for (style in listOf(AiEndpointStyle.CHAT_COMPLETIONS, AiEndpointStyle.RESPONSES)) {
             var count = 0
             val error = runCatching {
@@ -204,7 +206,7 @@ class AiInteractiveImportTest {
         assertTrue(error is AiServiceResponseException)
     }
 
-    @Test fun cancellationDisconnectsAndPreventsSendingOrAcceptingLateData() {
+    @Test fun cancellationDisconnectsAndPreventsSendingOrAcceptingLateData() = runBlocking {
         val interaction = AiImportInteraction("")
         var disconnected = false
         val connection = object : HttpURLConnection(URL("https://example.invalid")) {

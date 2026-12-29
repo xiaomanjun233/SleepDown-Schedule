@@ -57,11 +57,13 @@ data class CampusServiceFilters(
  * `mergeAdjacent` consolidation, and paginated `records`.
  */
 class CampusPackRuntime(
-    private val httpClient: CampusHttpClient = CampusHttpClient(),
+    private val httpClient: CampusHttpClient = CampusHttpClient.shared,
     private val sessionCache: CampusSessionCache = CampusSessionCache.shared,
     private val captchaHandler: ((image: Any?, modelName: String) -> String)? = null,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
     private val maxWeeklyConcurrency: Int = 4,
+    private val serviceSessions: CampusSessionCache =
+        if (sessionCache === CampusSessionCache.shared) CampusSessionCache.sharedServices else CampusSessionCache(),
 ) {
     private data class SessionHandle(
         val key: String,
@@ -125,9 +127,8 @@ class CampusPackRuntime(
         spec: CampusRecordsSpec,
     ): List<CampusRecord> = fetchRecords(pack, credentials, spec, query = null)
 
-    private val serviceSessions = CampusSessionCache()
-
     private data class ServiceAccount(
+        val schoolId: String,
         val pack: CampusPack,
         val credentials: Map<String, String>,
         val extra: Map<String, String>,
@@ -165,7 +166,7 @@ class CampusPackRuntime(
         }
         require(origins.isNotEmpty())
         return ServiceAccount(
-            pack, credentials, if (independent == null) fields else emptyMap(), origins,
+            school.id, pack, credentials, if (independent == null) fields else emptyMap(), origins,
             independent?.let { "${school.version}:${profile.name}" },
         )
     }
@@ -190,7 +191,7 @@ class CampusPackRuntime(
         profileFields: Map<String, String> = emptyMap(),
     ): CampusServiceFilters = withContext(Dispatchers.IO) {
         val account = serviceAccount(school, academic, service, profileFields)
-        val (pack, credentials, extra, origins) = account
+        val (_, pack, credentials, extra, origins) = account
         withSessionRetry(pack, credentials, account) { session ->
             val env = LinkedHashMap<String, Any?>().apply { putAll(credentials); putAll(session.outputs) }
             runPrepareSteps(pack, pack.prepare, env, session.jar, origins.takeIf { account.namespace != null })
@@ -683,7 +684,11 @@ class CampusPackRuntime(
     ): SessionHandle {
         val isolated = account?.takeIf { it.namespace != null }
         val cache = if (isolated != null) serviceSessions else sessionCache
-        val key = sessionKey(pack, credentials) + (isolated?.let { ":${it.namespace}" } ?: "")
+        val key = if (isolated != null) {
+            "${isolated.schoolId}:${sessionKey(pack, credentials)}:${isolated.namespace}"
+        } else {
+            sessionKey(pack, credentials)
+        }
         val login = pack.login ?: return SessionHandle(key, CampusCookieJar(), emptyMap())
         return cache.mutexFor(key).withLock {
             if (!forceFresh) {
