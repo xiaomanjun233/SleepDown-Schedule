@@ -217,8 +217,12 @@ internal fun CampusEmbeddedDayAgentPage(
 
     DayAgentHostWindowEffect()
     DisposableEffect(config.id, date) {
+        val releaseObserver = DayAgentRunCoordinator.retainObserver(config.id, date)
         DayAgentRunCoordinator.setConversationVisible(config.id, date, true)
-        onDispose { DayAgentRunCoordinator.setConversationVisible(config.id, date, false) }
+        onDispose {
+            DayAgentRunCoordinator.setConversationVisible(config.id, date, false)
+            releaseObserver()
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         DayAgentRunCoordinator.setConversationVisible(config.id, date, true)

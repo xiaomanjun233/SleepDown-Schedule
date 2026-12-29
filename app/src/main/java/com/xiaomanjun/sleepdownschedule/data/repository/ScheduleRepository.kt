@@ -262,4 +262,7 @@ class ScheduleRepository(database: AppDatabase) {
 
     suspend fun deleteSchedule(scheduleId: Int) =
         profiles.deleteSchedule(scheduleId)
+
+    suspend fun referencedAgentMessageContents(): List<String> =
+        profiles.referencedAgentMessageContents()
 }

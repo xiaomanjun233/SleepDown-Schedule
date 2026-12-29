@@ -144,7 +144,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         ChatGptAuthManager.initialize(this, ChatGptLoginService::class.java)
         AppIconManager.onIconApplied = { changed ->
             NotificationScheduler.refreshLiveUpdateIcon(this)
-            if (changed) TodayCoursesWidgetProvider.refreshAll(this)
+            if (changed) com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates.refreshAllAsync(this)
         }
         AppIconManager.applyStoredMode(this)
         val refreshProfile = AutoRefreshScheduleStore.load(this)

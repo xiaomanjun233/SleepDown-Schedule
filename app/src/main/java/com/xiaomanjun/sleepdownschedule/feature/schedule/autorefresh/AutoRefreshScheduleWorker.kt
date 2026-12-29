@@ -263,7 +263,12 @@ internal object AutoRefreshScheduleCoordinator {
                     }
                 }
                 finish(context.getString(R.string.auto_refresh_warn_notifications)) { NotificationScheduler.refreshLatest(app) }
-                finish(context.getString(R.string.auto_refresh_warn_widgets)) { WidgetUpdates.refreshAllAsync(app) }
+                finish(context.getString(R.string.auto_refresh_warn_widgets)) {
+                    val report = WidgetUpdates.refreshAll(app)
+                    if (report.hasFailures) {
+                        throw IllegalStateException(report.failures.joinToString("; ") { it.reason })
+                    }
+                }
                 finish(context.getString(R.string.auto_refresh_warn_status)) {
                     val separator = context.getString(R.string.list_separator)
                     AutoRefreshScheduleStore.update(context) {

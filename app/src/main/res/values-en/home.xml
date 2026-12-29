@@ -46,7 +46,7 @@
     <string name="home_data_not_ready">Schedule isn’t ready</string>
     <string name="home_share">Share schedule</string>
     <string name="home_new">New schedule</string>
-    <string name="home_confirm_delete">Delete “%1$s” and all its classes?</string>
+    <string name="home_confirm_delete">Delete “%1$s” along with all its classes and assistant conversations?</string>
     <string name="home_delete">Delete</string>
     <string name="home_share_code">Share a code</string>
     <string name="home_share_json">Share JSON</string>

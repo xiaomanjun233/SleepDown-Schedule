@@ -17,40 +17,66 @@ import com.xiaomanjun.sleepdownschedule.core.identity.applyAppNotificationIcon
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 
 open class DayAgentForegroundServiceHost : Service() {
+    private val activeRunTokens = linkedSetOf<String>()
+
     override fun onCreate() {
         super.onCreate()
         createChannels()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val runToken = intent?.getStringExtra(EXTRA_RUN_TOKEN)?.takeIf { it.isNotBlank() }
         when (intent?.action) {
             ACTION_COMPLETE -> {
                 val alert = intent.getBooleanExtra(EXTRA_ALERT, true)
-                stopRunningNotification()
+                removeRunToken(runToken)
                 if (alert) {
                     notificationManager.notify(RESULT_NOTIFICATION_ID, completedNotification())
                 }
-                stopSelf()
+                stopIfNoActiveRuns()
             }
             ACTION_FAILED -> {
                 val alert = intent.getBooleanExtra(EXTRA_ALERT, true)
                 val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
-                stopRunningNotification()
+                removeRunToken(runToken)
                 if (alert) {
                     notificationManager.notify(
                         RESULT_NOTIFICATION_ID,
                         failedNotification(message)
                     )
                 }
-                stopSelf()
+                stopIfNoActiveRuns()
             }
             ACTION_CANCEL -> {
-                stopRunningNotification()
-                stopSelf()
+                removeRunToken(runToken)
+                stopIfNoActiveRuns()
             }
-            else -> startForeground(RUNNING_NOTIFICATION_ID, runningNotification())
+            else -> {
+                if (runToken != null) activeRunTokens += runToken
+                startForeground(RUNNING_NOTIFICATION_ID, runningNotification())
+            }
         }
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        activeRunTokens.clear()
+        super.onDestroy()
+    }
+
+    private fun removeRunToken(runToken: String?) {
+        if (runToken != null) {
+            activeRunTokens.remove(runToken)
+        } else {
+            activeRunTokens.clear()
+        }
+    }
+
+    private fun stopIfNoActiveRuns() {
+        if (activeRunTokens.isEmpty()) {
+            stopRunningNotification()
+            stopSelf()
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -155,39 +181,44 @@ open class DayAgentForegroundServiceHost : Service() {
         private val ACTION_CANCEL = "${BuildConfig.APPLICATION_ID}.action.DAY_AGENT_CANCEL"
         private const val EXTRA_ALERT = "alert_user"
         private const val EXTRA_MESSAGE = "message"
+        internal const val EXTRA_RUN_TOKEN = "run_token"
         private const val RUNNING_CHANNEL_ID = "day_agent_running"
         private const val RESULT_CHANNEL_ID = "day_agent_result"
         private const val RUNNING_NOTIFICATION_ID = 20260731
         private const val RESULT_NOTIFICATION_ID = 20260732
-        fun startThinking(context: Context) {
+        fun startThinking(context: Context, runToken: String? = null) {
             ContextCompat.startForegroundService(
                 context,
                 AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_START)
+                    .apply { if (runToken != null) putExtra(EXTRA_RUN_TOKEN, runToken) }
             )
         }
 
-        fun finishThinking(context: Context, alertUser: Boolean) {
+        fun finishThinking(context: Context, alertUser: Boolean, runToken: String? = null) {
             context.startService(
                 AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_COMPLETE)
                     .putExtra(EXTRA_ALERT, alertUser)
+                    .apply { if (runToken != null) putExtra(EXTRA_RUN_TOKEN, runToken) }
             )
         }
 
-        fun failThinking(context: Context, message: String, alertUser: Boolean) {
+        fun failThinking(context: Context, message: String, alertUser: Boolean, runToken: String? = null) {
             context.startService(
                 AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_FAILED)
                     .putExtra(EXTRA_MESSAGE, message)
                     .putExtra(EXTRA_ALERT, alertUser)
+                    .apply { if (runToken != null) putExtra(EXTRA_RUN_TOKEN, runToken) }
             )
         }
 
-        fun cancelThinking(context: Context) {
+        fun cancelThinking(context: Context, runToken: String? = null) {
             context.startService(
                 AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_CANCEL)
+                    .apply { if (runToken != null) putExtra(EXTRA_RUN_TOKEN, runToken) }
             )
         }
     }

@@ -259,6 +259,12 @@ interface AgentDao {
     @Query("DELETE FROM agent_messages")
     suspend fun deleteAllMessages()
 
+    @Query("DELETE FROM agent_daily_sessions WHERE scheduleId = :scheduleId")
+    suspend fun deleteDailySessionsBySchedule(scheduleId: Int)
+
+    @Query("DELETE FROM agent_messages WHERE scheduleId = :scheduleId")
+    suspend fun deleteMessagesBySchedule(scheduleId: Int)
+
     @Query("DELETE FROM agent_daily_sessions WHERE date < :oldestDate")
     suspend fun deleteSessionsBefore(oldestDate: String)
 

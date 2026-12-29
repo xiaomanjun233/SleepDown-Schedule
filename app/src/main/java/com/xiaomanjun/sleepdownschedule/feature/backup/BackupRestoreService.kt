@@ -621,7 +621,10 @@ class BackupRestoreService(
             }
         }
         guarded("桌面小组件刷新失败") {
-            WidgetUpdates.refreshAllAsync(appContext)
+            val report = WidgetUpdates.refreshAll(appContext)
+            if (report.hasFailures) {
+                throw IllegalStateException(report.failures.joinToString("；") { it.reason })
+            }
         }
         CleanupOutcome(failures = failures, notices = notices)
     }

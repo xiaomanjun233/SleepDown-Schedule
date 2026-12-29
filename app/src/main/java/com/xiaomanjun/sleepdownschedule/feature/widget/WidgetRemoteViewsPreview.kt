@@ -185,9 +185,3 @@ internal fun WidgetRemoteViewsPreview(
         ) }
     }
 }
-
-internal fun canonicalWidgetPreviewSize(type: WidgetAppearanceVariant): WidgetRenderSize = when (type) {
-    WidgetAppearanceVariant.COURSES_SQUARE -> WidgetRenderSize(168, 168)
-    WidgetAppearanceVariant.WEEK_SCHEDULE -> WidgetRenderSize(336, 252)
-    else -> WidgetRenderSize(336, 168)
-}

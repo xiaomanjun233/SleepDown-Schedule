@@ -33,14 +33,6 @@ import kotlin.math.sqrt
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
 
-data class WidgetRenderSize(val widthDp: Int, val heightDp: Int)
-
-internal fun normalizedWidgetRenderSize(widthDp: Int, heightDp: Int): WidgetRenderSize =
-    WidgetRenderSize(
-        widthDp = widthDp.coerceAtLeast(80),
-        heightDp = heightDp.coerceAtLeast(80)
-    )
-
 data class WidgetBackgroundResult(
     val bitmap: Bitmap,
     val header: Int,

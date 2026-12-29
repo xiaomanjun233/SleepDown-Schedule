@@ -34,11 +34,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private val widgetWorkMutex = Mutex()
 
@@ -125,12 +127,59 @@ internal object WidgetUpdates {
         launchWidgetWork(context) { update(context, manager, type, ids) }
 
     fun refreshAllAsync(context: Context): Job = launchWidgetWork(context) {
+        refreshAllLocked(context)
+    }
+
+    /**
+     * Awaitable full widget refresh for restore and schedule-review commits so callers observe
+     * real per-widget render/publish failures instead of discarding an async [Job].
+     */
+    suspend fun refreshAll(context: Context): WidgetRefreshReport = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val repository = appContext.scheduleData.repository
+        widgetWorkMutex.withLock {
+            val refresh = WidgetRefresh(repository)
+            val report = refresh.refreshAllLocked(appContext)
+            val alarmFailure = try {
+                scheduleNextBoundaryRefresh(appContext, refresh)
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Log.e("ScheduleWidget", "Failed to schedule widget boundary refresh", error)
+                WidgetRefreshFailure(
+                    variant = null,
+                    appWidgetId = null,
+                    reason = "boundary refresh: ${error.message ?: error.javaClass.simpleName}"
+                )
+            }
+            if (alarmFailure == null) report else report.copy(failures = report.failures + alarmFailure)
+        }
+    }
+
+    private suspend fun WidgetRefresh.refreshAllLocked(context: Context): WidgetRefreshReport {
         val manager = AppWidgetManager.getInstance(context)
+        var updatedCount = 0
+        val failures = mutableListOf<WidgetRefreshFailure>()
         for (type in WidgetAppearanceVariant.entries) {
             val ids = manager.getAppWidgetIds(widgetProviderComponent(context, type))
-            update(context, manager, type, ids)
+            val result = update(context, manager, type, ids)
+            updatedCount += result.updatedCount
+            failures += result.failures
         }
-        publishPreviews(context, manager)
+        try {
+            publishPreviews(context, manager)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Log.e("ScheduleWidget", "Failed to publish widget previews", error)
+            failures += WidgetRefreshFailure(
+                variant = null,
+                appWidgetId = null,
+                reason = "preview: ${error.message ?: error.javaClass.simpleName}"
+            )
+        }
+        return WidgetRefreshReport(updatedCount = updatedCount, failures = failures)
     }
 
     private suspend fun WidgetRefresh.update(
@@ -138,24 +187,38 @@ internal object WidgetUpdates {
         manager: AppWidgetManager,
         type: WidgetAppearanceVariant,
         ids: IntArray
-    ) {
-        if (ids.isEmpty()) return
+    ): WidgetRefreshReport {
+        if (ids.isEmpty()) return WidgetRefreshReport()
         val app = context.applicationContext as WidgetAppearanceOwner
         val state = snapshot()
         val weather = widgetWeather(context, type)
+        var updatedCount = 0
+        val failures = mutableListOf<WidgetRefreshFailure>()
         ids.forEach { id ->
-            val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)
-            // The scrollable week layout takes the host's single effective size.
-            val result = if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) {
-                renderWidget(context, type, state, appearance, widgetRenderSize(manager, id, type), weather)
-            } else {
-                widgetResponsiveViews(widgetRenderSizes(manager, id, type).map { size ->
-                    size to renderWidget(context, type, state, appearance, size, weather)
-                })
+            try {
+                val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)
+                // The scrollable week layout takes the host's single effective size.
+                val result = if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) {
+                    renderWidget(context, type, state, appearance, widgetRenderSize(manager, id, type), weather)
+                } else {
+                    widgetResponsiveViews(widgetRenderSizes(manager, id, type).map { size ->
+                        size to renderWidget(context, type, state, appearance, size, weather)
+                    })
+                }
+                manager.updateAppWidget(id, result)
+                updatedCount += 1
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Log.e("ScheduleWidget", "Failed to update $type widget $id", error)
+                failures += WidgetRefreshFailure(
+                    variant = type,
+                    appWidgetId = id,
+                    reason = "${type.key}#$id: ${error.message ?: error.javaClass.simpleName}"
+                )
             }
-            runCatching { manager.updateAppWidget(id, result) }
-                .onFailure { Log.e("ScheduleWidget", "Failed to update $type widget $id", it) }
         }
+        return WidgetRefreshReport(updatedCount = updatedCount, failures = failures)
     }
 
     private fun publishPreviews(context: Context, manager: AppWidgetManager) {

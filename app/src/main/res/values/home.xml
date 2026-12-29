@@ -46,7 +46,7 @@
     <string name="home_data_not_ready">课表数据尚未就绪</string>
     <string name="home_share">分享课表</string>
     <string name="home_new">新建课表</string>
-    <string name="home_confirm_delete">确定要删除「%1$s」吗？该课表内的课程会一起删除。</string>
+    <string name="home_confirm_delete">确定要删除「%1$s」吗？该课表内的课程及对应助理对话会一起删除。</string>
     <string name="home_delete">删除</string>
     <string name="home_share_code">分享短口令</string>
     <string name="home_share_json">分享 JSON 文件</string>
