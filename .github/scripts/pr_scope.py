@@ -18,6 +18,19 @@ def android_change(path: str) -> bool:
     }
 
 
+SOURCE_PATH = re.compile(
+    r"(?:app|agent-runtime|schedule-domain|coloros-wakeup-proxy|sleepdown-backdrop)"
+    r"/src/[^/]+/(?:java|kotlin)/.+\.(?:kt|java)"
+)
+
+
+def android_tasks(changed: list[str], *, pull_request: bool) -> tuple[bool, bool]:
+    """Skip APK assembly only for PRs whose Android inputs are all ordinary source files."""
+    inputs = [path for path in changed if android_change(path)]
+    package = bool(inputs) and (not pull_request or any(not SOURCE_PATH.fullmatch(path) for path in inputs))
+    return bool(inputs), package
+
+
 def forbidden_path(path: str) -> bool:
     parts = PurePosixPath(path.lower()).parts
     return bool(parts) and (
@@ -51,17 +64,18 @@ def main() -> None:
     paths = subprocess.check_output(["git", "ls-files", "-z"]).decode("utf-8").split("\0")[:-1]
     if any(forbidden_path(path) for path in paths):
         raise SystemExit("Remove private data, credentials, local files or build outputs. See CONTRIBUTING.md.")
-    run_android = force_android
+    run_android = package_debug = force_android
     if diff_range is not None:
         # Include deletions and both sides of moves, even when a source file moves into docs/.
         changed = subprocess.check_output(
             ["git", "diff", "--no-renames", "--name-only", "-z", diff_range]
         ).decode("utf-8").split("\0")
-        run_android = force_android or any(android_change(path) for path in changed)
+        run_android, package_debug = android_tasks(changed, pull_request="pull_request" in event)
         subprocess.run(["git", "diff", "--check", diff_range], check=True)
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
         output.write(f"android={str(run_android).lower()}\n")
-    print(f"Checked {len(paths)} paths (android={run_android}).")
+        output.write(f"package_debug={str(package_debug).lower()}\n")
+    print(f"Checked {len(paths)} paths (android={run_android}, package_debug={package_debug}).")
 
 
 if __name__ == "__main__":

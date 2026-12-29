@@ -25,6 +25,21 @@ class RepositoryChecks(unittest.TestCase):
         for path in ("docs/README.md", "sleepdown-site/privacy.html"):
             self.assertFalse(pr_scope.android_change(path), path)
 
+    def test_only_ordinary_source_prs_omit_apk_assembly(self):
+        source = ["app/src/main/java/a/App.kt", "app/src/test/java/a/Test.java", "docs/README.md"]
+        self.assertEqual((True, False), pr_scope.android_tasks(source, pull_request=True))
+        self.assertEqual((True, True), pr_scope.android_tasks(source, pull_request=False))
+        for path in (
+            "app/src/main/AndroidManifest.xml", "app/src/main/res/values/strings.xml",
+            "app/src/main/assets/snippet.kt", "app/src/main/jniLibs/arm64-v8a/lib.so",
+            "app/proguard-rules.pro", "gradle/libs.versions.toml", "agent-runtime/build.gradle.kts",
+            "buildSrc/src/main/kotlin/Plugin.kt", ".github/workflows/pr-checks.yml",
+            "third_party/coui-kit/src/main/java/a/Dependency.kt", "app/unknown-input",
+        ):
+            self.assertEqual((True, True), pr_scope.android_tasks(source + [path], pull_request=True), path)
+        for pull in (True, False):
+            self.assertEqual((False, False), pr_scope.android_tasks(["docs/README.md"], pull_request=pull))
+
     def test_range_distinguishes_push_from_pr_and_rejects_non_commit_arguments(self):
         a, b = "a" * 40, "b" * 40
         pull = {"pull_request": {"base": {"sha": a}, "head": {"sha": b}}}

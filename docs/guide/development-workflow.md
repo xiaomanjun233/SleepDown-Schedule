@@ -13,8 +13,10 @@
 | 检查 | 运行条件与通过标准 |
 | --- | --- |
 | `PR scope` | 检查 Git 跟踪路径与差异空白，验证架构、中英文资源、文档、官网产物、Python 工具和教务桥接脚本。使用完整 PR 差异判断 Android 范围，删除与移出模块的文件也计入。 |
-| `Android compile and tests` | Android 或构建相关 PR 与 `main` 推送（含首次/缺失基线）运行 [`:ciCheck`](../../build.gradle.kts)。它编译 Release Kotlin 和设备测试、执行主应用、三个底层/领域库（`:agent-runtime`、`:schedule-domain`、`:sleepdown-backdrop`）及独立组件（`:coloros-wakeup-proxy`）的全量 JVM 测试、构建 Debug APK。失败时上传 JUnit 报告产物并在摘要列出失败用例名。PR 只读 Gradle 缓存。 |
+| `Android compile and tests` | Android 或构建相关变更运行 [`:ciVerify`](../../build.gradle.kts)，编译 Release Kotlin 和设备测试，执行主应用、`:agent-runtime`、`:schedule-domain`、`:sleepdown-backdrop`、`:coloros-wakeup-proxy` 的全量 JVM 测试。需要打包时使用包含以上任务及 `:app:assembleDebug` 的 `:ciCheck`。失败时上传 JUnit 报告并在摘要列出失败用例名。PR 只读 Gradle 缓存。 |
 | `PR checks` | 范围检查必须成功。仅明确无需 Android 的变更可跳过该任务。结果缺失、执行失败或取消均不能作为成功依据。 |
+
+普通源码 PR 的 Android 变更全部位于上述模块的 `src/<源集>/java` 或 `src/<源集>/kotlin` 且均为 Kotlin 或 Java 源码时，省去 Debug APK 组装。资源、Manifest、依赖、第三方库、构建配置、未知 Android 输入及混合改动仍打包。触发 Android 检查的 `main` 推送、首次推送或缺少基线时均走完整打包。具体路径判定见 [pr_scope.py](../../.github/scripts/pr_scope.py)。
 
 Android 任务先按[预取脚本](../../.github/scripts/prefetch_robolectric_sdks.py)固定的 SHA-256 校验 `~/.m2/repository` 中的 Robolectric `android-all-instrumented`。缺失或损坏时优先从 Google 的 Maven Central 镜像下载，遇到限流、网络错误或校验失败立即换源，所有源都失败后才退避，最多三轮。校验通过后再原子替换缓存。升级 Robolectric 或新增测试 SDK 时同步核对版本表和 Maven Central 发布的校验值。
 
