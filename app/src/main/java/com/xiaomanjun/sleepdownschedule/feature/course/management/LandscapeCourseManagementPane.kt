@@ -27,7 +27,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeletionSelection
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardSelectionChrome
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CourseManagementCardShape
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LandscapePageTransition
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.animateScrollToTop
 import com.xiaomanjun.sleepdownschedule.ui.settings.settingsCouiPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig

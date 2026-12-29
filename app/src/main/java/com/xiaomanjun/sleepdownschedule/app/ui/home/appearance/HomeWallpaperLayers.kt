@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.performance.HomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme

@@ -22,7 +22,7 @@ import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.menu.rememberCouiPopupUnderlay
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberHapticOverscrollFactory
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalLegacyProgressiveBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme

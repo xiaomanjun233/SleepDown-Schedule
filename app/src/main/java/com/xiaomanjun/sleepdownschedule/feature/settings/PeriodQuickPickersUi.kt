@@ -20,7 +20,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker as NumberPicker
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker as NumberPicker
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActions

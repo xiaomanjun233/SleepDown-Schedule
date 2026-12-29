@@ -457,21 +457,21 @@ private fun QuickScheduleSettingsSheetSession(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                 value = dateYear,
                 onValueChange = { dateYear = it },
                 range = 2000..2100,
                 label = { strings.getString(R.string.home_year, it) },
                 modifier = Modifier.weight(1.25f)
             )
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                 value = dateMonth,
                 onValueChange = { dateMonth = it },
                 range = 1..12,
                 label = { strings.getString(R.string.home_month, it) },
                 modifier = Modifier.weight(1f)
             )
-            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                 value = dateDay.coerceAtMost(maxDay),
                 onValueChange = { dateDay = it },
                 range = 1..maxDay,

@@ -18,7 +18,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeDetailCapture
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeWindowGeometry
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.cropToAnchoredBounds
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAddMenuTargetCornerDp
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.homeAddMenuTargetRect

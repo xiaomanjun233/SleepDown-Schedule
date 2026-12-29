@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.interaction
 
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SinglePointerTapGate
+import com.xiaomanjun.sleepdownschedule.ui.interaction.observeCoursePointers
+
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable

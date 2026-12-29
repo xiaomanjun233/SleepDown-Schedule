@@ -56,8 +56,8 @@ import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperSourceSize
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.loadWallpaperSource

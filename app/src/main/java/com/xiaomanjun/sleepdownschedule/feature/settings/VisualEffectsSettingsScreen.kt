@@ -44,7 +44,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectsSettingsSlice
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.drawContinuousRoundRect
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock

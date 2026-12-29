@@ -48,8 +48,8 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockDarkFollowIntensity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockLightFollowIntensity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIcon
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.dockImeCompensationPx
+import com.xiaomanjun.sleepdownschedule.glow.homeActionIcon
+import com.xiaomanjun.sleepdownschedule.ui.interaction.dockImeCompensationPx
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.DockImportSource
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
@@ -57,7 +57,7 @@ import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.transition.LiveTransitionSourceView
 import com.xiaomanjun.sleepdownschedule.transition.captureTransitionPress
-import com.xiaomanjun.sleepdownschedule.core.ui.material.rememberGlowDockAccent
+import com.xiaomanjun.sleepdownschedule.ui.material.rememberGlowDockAccent
 import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockCapsuleTrim
 import com.xiaomanjun.sleepdownschedule.ui.festive.FestiveDockPlusTrim
 

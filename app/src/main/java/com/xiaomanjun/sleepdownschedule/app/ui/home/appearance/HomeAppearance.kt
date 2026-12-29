@@ -9,10 +9,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeWindowGeometry
-import com.xiaomanjun.sleepdownschedule.core.performance.HomeWallpaperImages
-import com.xiaomanjun.sleepdownschedule.core.performance.homeWallpaperRenderKey
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.homeWallpaperRenderKey
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.setStatusBarDarkIcons
+import com.xiaomanjun.sleepdownschedule.ui.interaction.setStatusBarDarkIcons
+import com.xiaomanjun.sleepdownschedule.ui.material.rememberGlowHomeAccents
 import com.xiaomanjun.sleepdownschedule.core.ui.material.HomeMaterialStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
@@ -85,11 +86,10 @@ internal fun rememberHomeAppearance(
     val homeChromeHasWallpaper = visualState.config.hasAnyWallpaper()
     val homeChromeForeground = adaptiveGlassState.contentColor.toArgb().takeIf { homeChromeHasWallpaper }
     val homeChromeDark = if (homeChromeHasWallpaper) !adaptiveGlassState.lightGlass else appDarkTheme
-    val glowHomeAccents = com.xiaomanjun.sleepdownschedule.core.ui.material
-        .rememberGlowHomeAccents(visualState.config, dockDark = homeChromeDark)
+    val glowHomeAccents = rememberGlowHomeAccents(visualState.config, dockDark = homeChromeDark)
     val glowActiveDockAccent = if (screen is Screen.Home) glowHomeAccents?.dock
         else glowHomeAccents?.button?.let {
-            com.xiaomanjun.sleepdownschedule.core.ui.material.contrastingAccent(
+            com.xiaomanjun.sleepdownschedule.ui.material.contrastingAccent(
                 it, MaterialTheme.colorScheme.background.toArgb())
         }
     val homeChromeStyle = remember(glowVisuals, homeChromeDark, homeChromeHasWallpaper, homeChromeForeground) {

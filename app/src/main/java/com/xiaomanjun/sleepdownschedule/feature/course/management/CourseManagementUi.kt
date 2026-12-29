@@ -68,7 +68,7 @@ import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
-import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.rememberHomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.animateScrollToTop
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveWeekPeriods

@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryRowContent
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeletionSelection
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SwipeDeleteRow
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportHistoryEntry
 

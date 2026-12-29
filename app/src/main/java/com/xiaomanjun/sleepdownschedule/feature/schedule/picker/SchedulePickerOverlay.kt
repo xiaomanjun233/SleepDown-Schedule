@@ -911,11 +911,11 @@ private fun PickerIconLiquidButton(
             lensAmount = 44.dp,
             contentPadding = PaddingValues(0.dp)
         ) {
-            Icon(com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
+            Icon(com.xiaomanjun.sleepdownschedule.glow.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
         }
     } else {
         Box(modifier.clip(Capsule()).background(tint.copy(alpha = 0.5f)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
+            Icon(com.xiaomanjun.sleepdownschedule.glow.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
         }
     }
 }

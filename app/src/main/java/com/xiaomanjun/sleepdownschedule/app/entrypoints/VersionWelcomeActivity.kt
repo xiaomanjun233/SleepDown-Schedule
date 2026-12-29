@@ -28,7 +28,7 @@ import com.xiaomanjun.sleepdownschedule.OpenOnboardingImportExtra
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
 import com.xiaomanjun.sleepdownschedule.app.ui.launchOnboardingEduAdapter
-import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.rememberHomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.VersionWelcomeEntry
 import com.xiaomanjun.sleepdownschedule.feature.onboarding.WelcomeContinueColors

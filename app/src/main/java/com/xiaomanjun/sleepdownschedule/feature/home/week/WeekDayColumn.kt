@@ -24,8 +24,8 @@ import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset

@@ -13,7 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayEntry
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayEntry
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 

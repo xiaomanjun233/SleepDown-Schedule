@@ -24,6 +24,8 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefresh
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.core.performance.*
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.clearHomeWallpaperCaches
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.shouldClearHomeWallpaperCaches
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler

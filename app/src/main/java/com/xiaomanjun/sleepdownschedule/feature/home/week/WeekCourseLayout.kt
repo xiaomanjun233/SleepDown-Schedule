@@ -64,7 +64,7 @@ import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
-import com.xiaomanjun.sleepdownschedule.core.ui.text.unclippedMarquee
+import com.xiaomanjun.sleepdownschedule.ui.text.unclippedMarquee
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups

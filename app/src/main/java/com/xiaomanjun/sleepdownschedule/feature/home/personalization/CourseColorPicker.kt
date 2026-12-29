@@ -58,7 +58,7 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.glass.ui.CoursePaletteGrid
-import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseColorPaletteButton
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor

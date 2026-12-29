@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.defaultPeriods
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import org.junit.Assert.*
 import org.junit.Rule

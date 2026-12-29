@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
+import com.xiaomanjun.sleepdownschedule.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphCurveContinuity
 import com.xiaomanjun.sleepdownschedule.glass.LiquidMorphController
@@ -30,9 +30,9 @@ class CourseEditorMotionState internal constructor() {
     internal val curveContinuity = MorphCurveContinuity()
     var hasInterrupted by mutableStateOf(false)
         private set
-    internal val retarget = com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphRetargetState()
+    internal val retarget = com.xiaomanjun.sleepdownschedule.ui.interaction.MorphRetargetState()
     val backgroundZoom = Animatable(1f)
-    internal val backgroundRetarget = com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphRetargetState(
+    internal val backgroundRetarget = com.xiaomanjun.sleepdownschedule.ui.interaction.MorphRetargetState(
         1f..CourseEditorMotion.BackgroundZoomOpenScale)
     private val controllerBridge = LiquidMorphControllerBridge { "course-editor" }
     val liquidMorphController: LiquidMorphController get() = controllerBridge.controller

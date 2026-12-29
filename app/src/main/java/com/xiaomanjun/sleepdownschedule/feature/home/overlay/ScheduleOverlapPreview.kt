@@ -79,7 +79,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.usesNativeMaterialMotion
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEditorScreen

@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule.ui.designsystem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState

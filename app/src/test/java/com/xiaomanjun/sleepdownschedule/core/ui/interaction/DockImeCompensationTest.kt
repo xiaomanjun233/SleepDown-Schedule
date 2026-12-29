@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.interaction
 
+import com.xiaomanjun.sleepdownschedule.ui.interaction.dockImeCompensationPx
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

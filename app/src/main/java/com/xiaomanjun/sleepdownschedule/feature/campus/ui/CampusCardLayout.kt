@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.util.lerp
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
 

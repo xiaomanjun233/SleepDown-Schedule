@@ -36,7 +36,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsPickerValueRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsTimePickerContent
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import java.time.LocalTime
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker as NumberPicker
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker as NumberPicker
 
 private enum class LessonClockField(@androidx.annotation.StringRes val title: Int) {
     START(R.string.course_start_time), COUNT(R.string.course_period_count), CLASS(R.string.course_duration), BREAK(R.string.course_break_length)

@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LandscapePageTransition
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.campus.account.CampusAccountStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.SwuUnifiedAuthActivity

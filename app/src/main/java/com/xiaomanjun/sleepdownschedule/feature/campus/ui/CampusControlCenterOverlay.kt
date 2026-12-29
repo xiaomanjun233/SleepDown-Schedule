@@ -113,11 +113,11 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge
-import com.xiaomanjun.sleepdownschedule.core.ui.time.rememberCurrentMinute
+import com.xiaomanjun.sleepdownschedule.ui.settings.PreferenceBadge
+import com.xiaomanjun.sleepdownschedule.ui.time.rememberCurrentMinute
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.loadWallpaperSource
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore

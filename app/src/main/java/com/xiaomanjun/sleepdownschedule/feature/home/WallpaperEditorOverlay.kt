@@ -62,15 +62,15 @@ import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
-import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.drawContinuousRoundRect
+import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 
 private val WallpaperMorphEasing = CubicBezierEasing(0.3f, 0.72f, 0.2f, 1f)
 

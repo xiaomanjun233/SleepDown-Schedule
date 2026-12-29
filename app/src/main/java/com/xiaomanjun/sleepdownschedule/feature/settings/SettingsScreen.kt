@@ -32,9 +32,9 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.blockPaneInputWhile
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.landscapePageBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.interaction.blockPaneInputWhile
+import com.xiaomanjun.sleepdownschedule.ui.interaction.landscapePageBlur
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.SoftwareUpdateMenu

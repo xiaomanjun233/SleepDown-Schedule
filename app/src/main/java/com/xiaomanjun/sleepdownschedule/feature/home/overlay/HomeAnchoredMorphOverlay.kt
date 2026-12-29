@@ -83,8 +83,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.morphDismissSwipe
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.interaction.morphDismissSwipe
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 
 @Composable
 internal fun HomeAnchoredMorphOverlayHost(

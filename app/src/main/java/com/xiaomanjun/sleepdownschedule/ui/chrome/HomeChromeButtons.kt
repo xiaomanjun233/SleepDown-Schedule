@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.ui.chrome
 
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassAccentTintAlpha
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
+import com.xiaomanjun.sleepdownschedule.glow.homeActionIconPainter
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Box

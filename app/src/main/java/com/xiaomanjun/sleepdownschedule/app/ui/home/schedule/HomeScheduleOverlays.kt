@@ -32,7 +32,7 @@ import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHostContent
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHostContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

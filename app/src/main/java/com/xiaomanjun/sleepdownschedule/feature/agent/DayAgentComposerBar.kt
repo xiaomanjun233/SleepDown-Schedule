@@ -24,8 +24,8 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.FloatingInputInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.FloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePicker
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePickerState
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentInputCapsules

@@ -25,7 +25,7 @@ import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.text.CourseCardText
+import com.xiaomanjun.sleepdownschedule.ui.text.CourseCardText
 import com.xiaomanjun.sleepdownschedule.core.ui.text.courseTextColorForPage
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor

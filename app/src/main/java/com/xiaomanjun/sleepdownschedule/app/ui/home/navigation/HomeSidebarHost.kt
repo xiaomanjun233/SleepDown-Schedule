@@ -7,7 +7,7 @@ import androidx.compose.ui.geometry.Rect
 import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebar
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.CustomizeUiState

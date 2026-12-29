@@ -78,10 +78,10 @@ import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.softBlurEnter
+import com.xiaomanjun.sleepdownschedule.ui.layout.floatingInputPadding
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberFloatingInputInsets
 import com.xiaomanjun.sleepdownschedule.core.ui.text.*
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
@@ -121,7 +121,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogScene
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground

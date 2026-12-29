@@ -46,8 +46,8 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor

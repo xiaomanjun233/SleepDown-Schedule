@@ -54,7 +54,7 @@ import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
+import com.xiaomanjun.sleepdownschedule.ui.interaction.pageVerticalScroll
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.campus.account.CampusAccountOverview
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusDashboardRefresh

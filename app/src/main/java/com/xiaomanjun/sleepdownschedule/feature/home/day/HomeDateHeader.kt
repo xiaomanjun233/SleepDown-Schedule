@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.get
 import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
+import com.xiaomanjun.sleepdownschedule.ui.interaction.excludeParentPullGesture
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderMotionSpec
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderText
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderWeather

@@ -20,8 +20,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Velocity
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragInertia
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragInertia
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import kotlin.math.exp

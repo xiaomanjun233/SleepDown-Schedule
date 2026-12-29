@@ -46,6 +46,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownTimeSectionDivider
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop

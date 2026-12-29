@@ -91,10 +91,10 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberGlassWindowBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ProvideGlowControlMaterialsIfAvailable
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.glow.ProvideGlowControlMaterialsIfAvailable
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberHapticOverscrollFactory
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberFloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore

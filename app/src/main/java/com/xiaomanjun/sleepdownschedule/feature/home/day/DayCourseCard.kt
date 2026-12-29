@@ -31,12 +31,12 @@ import com.sleepdown.backdrop.Backdrop
 import com.sleepdown.backdrop.effects.blur
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
+import com.xiaomanjun.sleepdownschedule.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
-import com.xiaomanjun.sleepdownschedule.core.ui.text.CourseCardText
+import com.xiaomanjun.sleepdownschedule.ui.chrome.LocalEditingCourseId
+import com.xiaomanjun.sleepdownschedule.ui.text.CourseCardText
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
@@ -141,7 +141,7 @@ fun CourseCard(course: CourseEntity, periods: List<PeriodEntity>, showTime: Bool
         }
     CourseBoundsSource(
         visible = editId != course.id && course.id !in
-            com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds.current,
+            com.xiaomanjun.sleepdownschedule.ui.chrome.LocalEditingCourseIds.current,
         modifier = Modifier.fillMaxWidth(),
     ) { sharedModifier ->
     Box(

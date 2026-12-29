@@ -83,7 +83,7 @@ internal fun HomeJumpWeekDialog(
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center
         )
-        com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+        com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
             value = selectedWeek,
             onValueChange = { selectedWeek = it },
             range = 1..boundedTotalWeeks,

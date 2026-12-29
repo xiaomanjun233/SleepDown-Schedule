@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
 
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeBackgroundFrozen
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberPageMotionBlur
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberPageMotionBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
@@ -48,7 +48,7 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.LocalHomeAdaptiveMetrics
 
 private const val SwitchGroupCount = HomeMotionSpec.FollowGroups
 

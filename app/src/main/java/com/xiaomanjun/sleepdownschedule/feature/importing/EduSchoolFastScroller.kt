@@ -4,7 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.AlphabetFastScroller
+import com.xiaomanjun.sleepdownschedule.ui.controls.AlphabetFastScroller
 
 @Composable
 internal fun EduSchoolFastScroller(

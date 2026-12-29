@@ -11,10 +11,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveProfile
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.calculateHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveProfile
+import com.xiaomanjun.sleepdownschedule.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.ui.layout.calculateHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.contentRectPx
 
 class HomeAdaptiveMetricsTest {
     @Test fun sharedMorphArcRetainsPhoneAndTabletWindowBoundaries() {

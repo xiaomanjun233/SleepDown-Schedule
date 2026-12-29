@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.*
 
-import androidx.compose.runtime.Immutable
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -76,7 +75,6 @@ sealed interface PeriodTopologyOperation {
     data class Delete(val periodIndex: Int) : PeriodTopologyOperation
 }
 
-@Immutable
 data class PeriodSchemeDraft(
     val scheme: PeriodSchemeEntity,
     val times: List<PeriodSchemeTimeEntity>,
@@ -84,7 +82,6 @@ data class PeriodSchemeDraft(
     val overriddenPeriods: Set<Int> = emptySet()
 )
 
-@Immutable
 data class SchedulePeriodSchemesDraft(
     val schemes: List<PeriodSchemeDraft>,
     val activeSchemeId: Long,

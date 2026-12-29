@@ -60,10 +60,10 @@ import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.ui.chrome.homeHeaderGlassTokens
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.text.AutoFitSingleLineText
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.drawContinuousRoundRect
+import com.xiaomanjun.sleepdownschedule.ui.interaction.excludeParentPullGesture
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberMotionBlur
+import com.xiaomanjun.sleepdownschedule.ui.text.AutoFitSingleLineText
 import com.xiaomanjun.sleepdownschedule.feature.home.homeHeaderBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.homeHeaderTextLayer
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeReadableText

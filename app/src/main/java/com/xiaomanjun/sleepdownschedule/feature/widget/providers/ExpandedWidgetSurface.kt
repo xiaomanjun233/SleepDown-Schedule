@@ -219,7 +219,7 @@ internal fun centeredTextBaseline(rect: RectF, paint: Paint): Float =
     rect.centerY() - (paint.fontMetrics.ascent + paint.fontMetrics.descent) / 2f
 
 internal fun continuousRoundedRectPath(rect: RectF, radius: Float): Path {
-    return com.xiaomanjun.sleepdownschedule.core.ui.designsystem.continuousRoundedRectPath(
+    return com.xiaomanjun.sleepdownschedule.ui.designsystem.continuousRoundedRectPath(
         rect, radius, radius
     )
 }

@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.settings
 
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

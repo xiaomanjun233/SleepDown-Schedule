@@ -44,7 +44,7 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
+import com.xiaomanjun.sleepdownschedule.ui.interaction.pageVerticalScroll
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusFieldKind
 import com.xiaomanjun.sleepdownschedule.domain.campus.browserEntry
 import com.xiaomanjun.sleepdownschedule.domain.campus.portalField

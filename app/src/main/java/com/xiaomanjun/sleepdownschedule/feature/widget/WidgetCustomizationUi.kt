@@ -65,8 +65,8 @@ import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidMenuButton
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCardLightRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCardLightRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.rememberCardLightAnimation
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.ProjectPagerIndicator
@@ -460,7 +460,7 @@ private fun WidgetPreviewCarousel(
     pagerState: androidx.compose.foundation.pager.PagerState,
     appearances: List<WidgetAppearanceEntity>,
     state: AppState,
-    adaptiveMetrics: com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics,
+    adaptiveMetrics: com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics,
     editorSourceHandedOff: Boolean,
     captureForLight: Boolean,
     onPreviewBoundsChanged: (WidgetAppearanceVariant, Rect) -> Unit,
@@ -587,7 +587,7 @@ private fun WidgetSliderRow(
                     valueRange = range,
                     visibilityThreshold = 0.005f,
                     backdrop = backdrop,
-                    accentTint = com.xiaomanjun.sleepdownschedule.core.ui.material.personalizedAccentColorOrNull(),
+                    accentTint = com.xiaomanjun.sleepdownschedule.ui.material.personalizedAccentColorOrNull(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (!enabled) {

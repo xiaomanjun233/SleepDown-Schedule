@@ -519,16 +519,16 @@ private fun CourseScheduleThemeContent(
         }
     }
     val glow = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
-    val wallpaperAccentInt = com.xiaomanjun.sleepdownschedule.core.ui.material.rememberWallpaperThemeAccent(theme.wallpaperUri)
+    val wallpaperAccentInt = com.xiaomanjun.sleepdownschedule.ui.material.rememberWallpaperThemeAccent(theme.wallpaperUri)
     val useWallpaperAccent = glow || (
         com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled.current &&
-            wallpaperAccentInt != com.xiaomanjun.sleepdownschedule.core.ui.material.DefaultThemeAccent
+            wallpaperAccentInt != com.xiaomanjun.sleepdownschedule.ui.material.DefaultThemeAccent
         )
     val blue = if (useWallpaperAccent) Color(wallpaperAccentInt) else Color(0xFF007AFF)
     val blueContainer = if (useWallpaperAccent) androidx.compose.ui.graphics.lerp(blue, Color.White, 0.84f) else Color(0xFFD6E9FF)
     val darkBlueContainer = if (useWallpaperAccent) androidx.compose.ui.graphics.lerp(blue, Color.Black, 0.55f) else Color(0xFF003A66)
     MaterialTheme(
-        shapes = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownContinuousShapes,
+        shapes = com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownContinuousShapes,
         colorScheme = if (darkTheme) {
             darkColorScheme(
                 primary = blue,

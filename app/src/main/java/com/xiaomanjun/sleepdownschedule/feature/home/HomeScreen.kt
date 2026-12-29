@@ -32,10 +32,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberHapticOverscrollFactory
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCardSource
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalPullGestureExclusions
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LocalPullGestureExclusions
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizationPreviewState
 import com.xiaomanjun.sleepdownschedule.feature.home.day.DayAssistantPager

@@ -22,7 +22,7 @@ import com.kyant.shapes.RoundedRectangle
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialSurfaceActive
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
+import com.xiaomanjun.sleepdownschedule.ui.interaction.CardForeground
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassTokens
 import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry

@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.settings
 
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*

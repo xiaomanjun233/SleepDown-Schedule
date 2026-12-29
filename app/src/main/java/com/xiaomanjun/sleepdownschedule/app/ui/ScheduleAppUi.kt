@@ -115,19 +115,19 @@ import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalStartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.StartupPhase
 import com.xiaomanjun.sleepdownschedule.core.performance.animatedGlassQuality
-import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.rememberHomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.ui.chrome.LocalEditingCourseId
+import com.xiaomanjun.sleepdownschedule.ui.chrome.LocalEditingCourseIds
 import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalFloatingChromeBounds
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalPullGestureExclusions
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.PullGestureExclusions
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LocalFloatingChromeBounds
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LocalPullGestureExclusions
+import com.xiaomanjun.sleepdownschedule.ui.interaction.PullGestureExclusions
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.deviceScreenCornerRadiusPx
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.observeCoursePointers
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.LocalHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.withSidebarInsets
+import com.xiaomanjun.sleepdownschedule.ui.interaction.observeCoursePointers
+import com.xiaomanjun.sleepdownschedule.ui.layout.LocalHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.withSidebarInsets
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeButtonAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeDockAccent
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialStyle
@@ -796,7 +796,7 @@ fun CourseScheduleAppUi(
     // Home owns an explicit AppOverlayHost, matching the secondary-page topology. Its complete
     // business stack is the underlay; every second-level popup renders in the later sibling
     // overlayHost so a dialog consumer can never be recorded by the LayerBackdrop it samples.
-    com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost(
+    com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost(
         modifier = Modifier.fillMaxSize(),
         // Page gestures must not be ancestors of the overlay host: an Initial-pass
         // pull recognizer there can take a dialog slider's drag before it reaches the slider.

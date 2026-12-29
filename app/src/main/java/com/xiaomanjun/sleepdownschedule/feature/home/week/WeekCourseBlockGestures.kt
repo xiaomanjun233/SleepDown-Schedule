@@ -16,7 +16,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.awaitLauncherPickup
+import com.xiaomanjun.sleepdownschedule.ui.interaction.awaitLauncherPickup
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseShortcutRequest
 

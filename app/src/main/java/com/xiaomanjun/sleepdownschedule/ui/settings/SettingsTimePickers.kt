@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.settings
 
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 

@@ -44,11 +44,11 @@ import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberLauncherDragBlur
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberLauncherDragBlur
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseOverlayCardContent
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.CardResizeCornerHandle

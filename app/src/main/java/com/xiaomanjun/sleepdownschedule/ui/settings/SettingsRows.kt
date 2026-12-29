@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.settings
 
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceLabel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,7 +54,7 @@ import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
 import com.xiaomanjun.sleepdownschedule.NotificationMode
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.ConicGlowProgressRing
+import com.xiaomanjun.sleepdownschedule.ui.controls.ConicGlowProgressRing
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
@@ -127,7 +126,7 @@ fun SettingsNavigationRow(
             endActions = {
                 if (badgeText != null) {
                     if (badgeOutlined) {
-                        com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge(
+                        com.xiaomanjun.sleepdownschedule.ui.settings.PreferenceBadge(
                             text = badgeText,
                             color = badgeColor,
                             outlined = true,
@@ -180,7 +179,7 @@ fun SettingsNavigationRow(
         }
         if (badgeText != null) {
             if (badgeOutlined) {
-                com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge(
+                com.xiaomanjun.sleepdownschedule.ui.settings.PreferenceBadge(
                     text = badgeText, color = badgeColor, outlined = true,
                 )
             } else Text(

@@ -300,5 +300,29 @@ class ArchitectureTest(unittest.TestCase):
             self.assertEqual(6, len(dependencies))
             self.assertEqual({"app", "feature.home"}, {item.target for item in dependencies})
 
+    def test_domain_core_and_visual_effect_extra_invariants(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
+            fixtures = {
+                "domain/schedule/Rule.kt": "import androidx.compose.runtime.Immutable\n@Immutable data class Rule(val id: Int)",
+                "core/ui/designsystem/Menu.kt": "import com.itos.coui.menu.Menu\nfun show() = Unit",
+                "glow/EffectPrefs.kt": "fun load(ctx: Any) = ctx.getSharedPreferences(\"p\", 0)",
+                "glass/GlassPrefs.kt": "fun load(ctx: Any) = ctx.getSharedPreferences(\"p\", 0)",
+                "ui/controls/Allowed.kt": "import com.itos.coui.menu.Menu\nfun ok() = Unit",
+            }
+            for name, content in fixtures.items():
+                path = base / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            violations = architecture.forbidden_dependencies(architecture.scan(root)[0])
+            expected = {
+                ((base / "domain/schedule/Rule.kt").relative_to(root).as_posix(), "android.platform"),
+                ((base / "core/ui/designsystem/Menu.kt").relative_to(root).as_posix(), "coui.kit"),
+                ((base / "glow/EffectPrefs.kt").relative_to(root).as_posix(), "android.preferences"),
+                ((base / "glass/GlassPrefs.kt").relative_to(root).as_posix(), "android.preferences"),
+            }
+            self.assertEqual(expected, violations)
+
 if __name__ == '__main__':
     unittest.main()

@@ -11,8 +11,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.model.*
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHostContent
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHostContent
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.*

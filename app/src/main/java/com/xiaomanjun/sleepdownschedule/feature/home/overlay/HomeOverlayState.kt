@@ -45,9 +45,9 @@ internal class HomeAnchoredMorphState {
         internal set
     val progress = Animatable(0f)
     val curveContinuity = com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphCurveContinuity()
-    val retarget = com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphRetargetState()
+    val retarget = com.xiaomanjun.sleepdownschedule.ui.interaction.MorphRetargetState()
     val backgroundZoom = Animatable(1f)
-    val backgroundRetarget = com.xiaomanjun.sleepdownschedule.core.ui.interaction.MorphRetargetState(
+    val backgroundRetarget = com.xiaomanjun.sleepdownschedule.ui.interaction.MorphRetargetState(
         1f..com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphBackgroundScale)
     var renderedKind by mutableStateOf<HomeAnchoredOverlayKind?>(null)
         internal set

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.controls
 
+import com.xiaomanjun.sleepdownschedule.ui.controls.ConicGlowProgressRing
+
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background

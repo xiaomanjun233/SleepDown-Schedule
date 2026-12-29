@@ -43,7 +43,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettings
 import com.xiaomanjun.sleepdownschedule.app.ui.home.schedule.HomeQuickSettingsHost
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCountdownCinematicState
 import com.xiaomanjun.sleepdownschedule.feature.agent.HomeCountdownCinematicOverlay
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavRestorePrompt

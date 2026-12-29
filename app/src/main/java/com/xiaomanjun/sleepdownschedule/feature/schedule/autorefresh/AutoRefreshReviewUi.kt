@@ -45,6 +45,9 @@ import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ChangePreviewBadge
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ChangePreviewSurface
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.ChangePreviewTone
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar

@@ -48,9 +48,9 @@ import com.xiaomanjun.sleepdownschedule.WeekParity
 import com.xiaomanjun.sleepdownschedule.core.locale.periodsLabel
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCardMotion
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCorners
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SwipeDeleteCardMotion
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SwipeDeleteCorners
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SwipeDeleteRow
 import com.xiaomanjun.sleepdownschedule.courseAnchorPeriodsForTimeRange
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes

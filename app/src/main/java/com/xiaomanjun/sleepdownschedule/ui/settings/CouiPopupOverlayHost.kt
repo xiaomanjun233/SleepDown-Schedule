@@ -2,8 +2,8 @@ package com.xiaomanjun.sleepdownschedule.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayEntry
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayEntry
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost
 
 /**
  * Lightweight sibling overlay host for COUI-Kit popups backed by [AppOverlayHost].

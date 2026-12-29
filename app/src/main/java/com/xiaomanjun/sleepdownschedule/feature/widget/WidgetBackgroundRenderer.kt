@@ -428,7 +428,7 @@ internal object WidgetBackgroundRenderer {
             source.height().coerceAtLeast(1)
         )
         val target = RectF(0f, 0f, output.width.toFloat(), output.height.toFloat())
-        val fillPath = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.continuousRoundedRectPath(
+        val fillPath = com.xiaomanjun.sleepdownschedule.ui.designsystem.continuousRoundedRectPath(
             target, cornerRadiusX, cornerRadiusY
         )
         val canvas = Canvas(output)
@@ -444,7 +444,7 @@ internal object WidgetBackgroundRenderer {
         }
         val outlineInset = (0.55f * minOf(sx, sy)).coerceAtLeast(0.5f)
         val outlineRegion = RectF(target).apply { inset(outlineInset, outlineInset) }
-        val outlinePath = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.continuousRoundedRectPath(
+        val outlinePath = com.xiaomanjun.sleepdownschedule.ui.designsystem.continuousRoundedRectPath(
                 outlineRegion,
                 (cornerRadiusX - outlineInset).coerceAtLeast(0f),
                 (cornerRadiusY - outlineInset).coerceAtLeast(0f)

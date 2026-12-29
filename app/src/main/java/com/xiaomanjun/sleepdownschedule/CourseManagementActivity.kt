@@ -35,7 +35,6 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.CourseManagementCardCorn
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.*
 import com.xiaomanjun.sleepdownschedule.domain.course.*
 import com.xiaomanjun.sleepdownschedule.feature.course.management.*
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator

@@ -19,9 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.R
 import com.itos.coui.theme.CouiTheme
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCardMotion
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteCorners
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SwipeDeleteRow
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SwipeDeleteCardMotion
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SwipeDeleteCorners
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SwipeDeleteRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceCategory
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup

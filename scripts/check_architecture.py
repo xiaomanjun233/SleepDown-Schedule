@@ -34,6 +34,9 @@ BACKDROP_ALIAS = re.compile(
     r"^\s*import\s+com\.sleepdown\.backdrop\.(?:backdrops\.)?" + RAW_BACKDROP + r"\s+as\s+(\w+)",
     re.MULTILINE,
 )
+DOMAIN_ANDROID_REF = re.compile(r"\b(?:android|androidx)\.[A-Za-z_]\w*")
+COUI_REF = re.compile(r"\bcom\.itos\.coui\.[A-Za-z_]\w*")
+SHARED_PREFS_CALL = re.compile(r"\bgetSharedPreferences\s*\(")
 
 
 @dataclass(frozen=True)
@@ -166,6 +169,21 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
             if raw:
                 dependencies.append(Dependency(path, source.count("\n", 0, raw.start()) + 1,
                                                owner, "sleepdown.backdrop"))
+        if owner == "domain":
+            android_ref = DOMAIN_ANDROID_REF.search(source)
+            if android_ref:
+                dependencies.append(Dependency(path, source.count("\n", 0, android_ref.start()) + 1,
+                                               owner, "android.platform"))
+        if owner == "core":
+            coui_ref = COUI_REF.search(source)
+            if coui_ref:
+                dependencies.append(Dependency(path, source.count("\n", 0, coui_ref.start()) + 1,
+                                               owner, "coui.kit"))
+        if owner in {"glow", "glass"}:
+            prefs_ref = SHARED_PREFS_CALL.search(source)
+            if prefs_ref:
+                dependencies.append(Dependency(path, source.count("\n", 0, prefs_ref.start()) + 1,
+                                               owner, "android.preferences"))
         references = [(match[1], match.start()) for match in REFERENCE.finditer(source)]
         if ROOT_WILDCARD.search(source):
             references.extend((match[0], match.start()) for match in re.finditer(r"\b\w+\b", source)
@@ -183,7 +201,7 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
 
 
 def forbidden(edge: Dependency) -> bool:
-    if edge.target == "sleepdown.backdrop":
+    if edge.target in {"sleepdown.backdrop", "android.platform", "coui.kit", "android.preferences"}:
         return True
     if edge.source == "feature.ai" and edge.target.startswith("feature."):
         return True

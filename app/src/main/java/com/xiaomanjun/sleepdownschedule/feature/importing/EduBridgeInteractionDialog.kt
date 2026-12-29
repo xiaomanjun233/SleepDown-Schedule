@@ -260,7 +260,7 @@ internal fun EduBridgeInteractionDialog(
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
                 )
-                com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+                com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                     value = selectedIndex,
                     onValueChange = { selectedIndex = it },
                     range = request.options.indices,

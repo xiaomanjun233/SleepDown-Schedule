@@ -51,9 +51,9 @@ import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidMenuButton
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardMode
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeCourseCardRenderer
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.NativeCourseCardMode
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightScaleFromSlider
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightSliderFromScale
+import com.xiaomanjun.sleepdownschedule.ui.interaction.pageVerticalScroll
+import com.xiaomanjun.sleepdownschedule.ui.layout.weekCardHeightScaleFromSlider
+import com.xiaomanjun.sleepdownschedule.ui.layout.weekCardHeightSliderFromScale
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardAlphaSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardBlurSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardColorChange
@@ -73,7 +73,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSl
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekLayoutChange
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekLocationChange
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekTeacherChange
-import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.wallpaperBlurDp
 import com.xiaomanjun.sleepdownschedule.courseCardBlurMaximum

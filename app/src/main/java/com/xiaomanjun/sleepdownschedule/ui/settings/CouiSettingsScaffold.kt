@@ -57,7 +57,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogRende
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.avoidFloatingChrome
+import com.xiaomanjun.sleepdownschedule.ui.interaction.avoidFloatingChrome
 import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsContentPadding
 import com.xiaomanjun.sleepdownschedule.ui.environment.LocalSettingsEditorProgress
 import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig

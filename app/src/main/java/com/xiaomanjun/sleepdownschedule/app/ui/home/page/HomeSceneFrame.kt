@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.Dp
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePageMotion
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomePickerFrames
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeWindowGeometry
-import com.xiaomanjun.sleepdownschedule.core.performance.HomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperPixels
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayKind
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapController

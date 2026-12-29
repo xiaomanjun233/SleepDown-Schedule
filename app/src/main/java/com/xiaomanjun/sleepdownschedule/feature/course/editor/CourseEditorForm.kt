@@ -7,7 +7,7 @@ import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.platform.LocalContext
 import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
-import com.xiaomanjun.sleepdownschedule.core.ui.time.rememberCurrentMinute
+import com.xiaomanjun.sleepdownschedule.ui.time.rememberCurrentMinute
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text

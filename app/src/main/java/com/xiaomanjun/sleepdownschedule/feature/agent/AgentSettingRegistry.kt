@@ -11,8 +11,8 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightScaleFromSlider
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.weekCardHeightSliderFromScale
+import com.xiaomanjun.sleepdownschedule.ui.layout.weekCardHeightScaleFromSlider
+import com.xiaomanjun.sleepdownschedule.ui.layout.weekCardHeightSliderFromScale
 
 import android.content.Context
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
