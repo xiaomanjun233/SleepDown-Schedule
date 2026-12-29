@@ -19,7 +19,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarState
 import com.xiaomanjun.sleepdownschedule.domain.schedule.weekCourseBuckets
 import com.xiaomanjun.sleepdownschedule.feature.home.week.weekPresentationWeekdays
 import com.xiaomanjun.sleepdownschedule.model.AppState
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

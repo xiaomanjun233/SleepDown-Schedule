@@ -69,12 +69,12 @@ internal fun CampusGradesPage(
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val bindingId = CampusCredentialStore.bindingId(context, pack.id)
                     val creds = CampusCredentialStore.load(context, pack.id)
                     val records = runtime.fetchRecords(pack, creds, gradesSpec)
                     val now = System.currentTimeMillis()
-                    CampusCacheStore.saveGrades(context, pack.id, records, now)
-                    CampusCacheStore.updateMeta(context) { meta ->
-                        meta.copy(capabilitySyncedAt = meta.capabilitySyncedAt + (CampusCacheStore.CapabilityGrades to now))
+                    CampusCacheStore.commitRecords(context, pack.id, bindingId, CampusCacheStore.CapabilityGrades, now) {
+                        CampusCacheStore.saveGrades(context, pack.id, records, now)
                     }
                     records
                 }

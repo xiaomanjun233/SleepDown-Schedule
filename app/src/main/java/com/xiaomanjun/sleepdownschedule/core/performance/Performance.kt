@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.core.performance
 
-import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
 
@@ -402,9 +401,11 @@ fun homeWallpaperRenderKey(
 }
 
 @Composable
-fun rememberHomeWallpaperImages(config: ScheduleConfigEntity): State<HomeWallpaperImages> {
+fun rememberHomeWallpaperImages(
+    config: ScheduleConfigEntity,
+    useDarkDefaultWallpaper: Boolean
+): State<HomeWallpaperImages> {
     val context = LocalContext.current.applicationContext
-    val useDarkDefaultWallpaper = appUsesDarkTheme(config)
     val blurBucket = bucketWallpaperBlur(config.wallpaperBlur)
     val sourceKey = remember(config.wallpaperUri, useDarkDefaultWallpaper) {
         "${config.wallpaperUri.orEmpty()}|$useDarkDefaultWallpaper"

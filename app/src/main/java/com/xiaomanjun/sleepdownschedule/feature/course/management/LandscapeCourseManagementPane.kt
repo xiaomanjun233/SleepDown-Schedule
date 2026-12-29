@@ -30,7 +30,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.animateScrollToTop
 import com.xiaomanjun.sleepdownschedule.ui.settings.settingsCouiPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain

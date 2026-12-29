@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduBridgeInteractionRequest
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduPromptCredentialType
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduPromptCredentialType

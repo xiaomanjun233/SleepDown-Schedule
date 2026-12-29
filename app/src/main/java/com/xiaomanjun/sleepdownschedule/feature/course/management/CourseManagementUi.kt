@@ -94,7 +94,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -110,7 +110,7 @@ internal fun CourseManagementColorProvider(
     // separate composition) on the same light/dark side as the page instead of the default
     // luminance=1 state, which renders all picker text black on a dark glass surface.
     val adaptiveGlass = rememberFallbackAdaptiveGlassState(state.config)
-    val wallpaperImages by rememberHomeWallpaperImages(state.config)
+    val wallpaperImages by rememberHomeWallpaperImages(state.config, appUsesDarkTheme(state.config))
     val colorSignature = remember(state.config.id, state.courses) {
         state.courses.map(::courseCardColorKey).distinct().sorted()
     }

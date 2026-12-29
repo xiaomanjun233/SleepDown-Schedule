@@ -4,7 +4,6 @@ import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.domain.course.conflictsWith
 
 /** Positive identities belong to saved lessons; negative identities belong to new draft lessons. */
 internal fun netPeriodIdentities(originalCount: Int, operations: List<PeriodTopologyOperation>): List<Int> {

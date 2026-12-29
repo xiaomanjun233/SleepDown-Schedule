@@ -39,11 +39,11 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusDatedExam
-import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamParser
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusPackRuntime
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.autoSyncCampusExamsToSchedule
-import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.syncCampusExamsToSchedule
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.saveFetchedCampusExams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,19 +86,11 @@ internal fun CampusExamsPage(
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val bindingId = CampusCredentialStore.bindingId(context, pack.id)
                     val creds = CampusCredentialStore.load(context, pack.id)
-                    val records = runtime.fetchRecords(pack, creds, examsSpec)
-                    val entries = CampusExamParser.toEntries(pack.id, records)
-                        .sortedWith(compareBy({ it.date }, { it.startTime }))
-                    val now = System.currentTimeMillis()
-                    CampusCacheStore.saveExams(context, pack.id, entries, now)
-                    CampusCacheStore.updateMeta(context) { meta ->
-                        meta.copy(capabilitySyncedAt = meta.capabilitySyncedAt + (CampusCacheStore.CapabilityExams to now))
-                    }
-                    val scheduledCount = runCatching {
-                        syncCampusExamsToSchedule(context, pack.id, entries, appState)
-                    }.getOrDefault(0)
-                    entries.size to scheduledCount
+                    val targetId = appState?.config?.id ?: context.scheduleDataOrNull?.repository?.activeScheduleId()
+                    val rows = runtime.fetchRecords(pack, creds, examsSpec)
+                    saveFetchedCampusExams(context, pack.id, bindingId, rows, System.currentTimeMillis(), targetId)
                 }
             }.onSuccess { (totalCount, scheduledCount) ->
                 statusIsError = false

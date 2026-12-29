@@ -27,11 +27,11 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduBrowserActionFailure
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.commitSystemCredentialAutofill
 import com.xiaomanjun.sleepdownschedule.domain.campus.campusPortalCookies
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBrowserPrimaryAction
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchool
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
 import com.xiaomanjun.sleepdownschedule.feature.importing.eduAdapterFromIntentKey
 import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain

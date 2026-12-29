@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
-import com.xiaomanjun.sleepdownschedule.domain.course.conflictsWith
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode

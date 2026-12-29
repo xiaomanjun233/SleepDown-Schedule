@@ -25,7 +25,7 @@ import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsToolbar
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle

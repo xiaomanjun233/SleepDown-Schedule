@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.parseProtocolV2Snapshot
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -41,7 +43,7 @@ internal object LocalEduAdapterPackage {
                 files[entry.name] = output.toByteArray()
             }
         }
-        val adapter = ShiguangWarehouse.parseProtocolV2Snapshot(checkNotNull(files["school_index.pb"])).adapters.single()
+        val adapter = parseProtocolV2Snapshot(checkNotNull(files["school_index.pb"])).adapters.single()
         require(adapter.school.folder.matches(Regex("[A-Za-z0-9_-]{1,100}")) && adapter.assetJsPath == "adapter.js")
         yamlFiles(adapter).forEach { (path, expected) ->
             require(files[path]?.contentEquals(expected) == true) { "适配元数据与已编译索引不一致" }

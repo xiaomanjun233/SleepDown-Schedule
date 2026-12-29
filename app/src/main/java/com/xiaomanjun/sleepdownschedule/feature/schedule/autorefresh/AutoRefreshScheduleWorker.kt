@@ -18,7 +18,7 @@ import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
 import com.xiaomanjun.sleepdownschedule.domain.schedule.mergeReviewedRefresh
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import kotlinx.coroutines.CancellationException
@@ -58,12 +58,17 @@ internal object AutoRefreshScheduleCoordinator {
                 .exceptionOrNull()?.let { context.getString(R.string.auto_refresh_target_saved_no_worker) }
         }
 
-    suspend fun logout(context: Context) {
+    suspend fun logout(context: Context, expectedBinding: String?) {
+        fun matches(profile: AutoRefreshScheduleProfile?) = profile != null && profile.bindingId == expectedBinding
+        check(matches(AutoRefreshScheduleStore.load(context))) {
+            context.getString(R.string.auto_refresh_review_binding_changed)
+        }
         // Stop a scheduled lookup before waiting for its browser to close.
         AutoRefreshScheduleWorker.updateSchedule(context, null)
         refreshMutex.withLock {
             val profile = AutoRefreshScheduleStore.load(context)
             try {
+                check(matches(profile)) { context.getString(R.string.auto_refresh_review_binding_changed) }
                 AutoRefreshScheduleStore.clear(context)
             } catch (failure: IllegalStateException) {
                 AutoRefreshScheduleWorker.updateSchedule(context, profile)
@@ -286,6 +291,7 @@ internal object AutoRefreshScheduleCoordinator {
     suspend fun stageCampusPackReview(
         context: Context,
         packId: String,
+        bindingId: String,
         schoolName: String,
         scheduleId: Int,
         draft: com.xiaomanjun.sleepdownschedule.ImportDraft,
@@ -297,12 +303,14 @@ internal object AutoRefreshScheduleCoordinator {
         val prepared = preserveTimingForAutoRefresh(target.config, target.periods, draft)
         val pending = PendingScheduleRefresh.createForCampusPack(
             packId = packId,
+            bindingId = bindingId,
             schoolName = schoolName,
             state = target,
             courses = prepared.courses,
             config = prepared.config,
             manuallyOpened = manuallyOpened,
         )
+        require(pending.hasCurrentBinding(app)) { app.getString(R.string.auto_refresh_review_binding_changed) }
         val old = AutoRefreshReviewStore.load(app)?.takeIf { it.isCampusPackReview && it.adapterId == packId && it.scheduleId == scheduleId }
         when (decideRefreshReview(old, pending, manuallyOpened, AutoRefreshReviewStore.wasReviewed(app, pending))) {
             RefreshReviewDecision.Keep -> {

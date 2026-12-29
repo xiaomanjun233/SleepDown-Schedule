@@ -49,7 +49,7 @@ import com.xiaomanjun.sleepdownschedule.model.toVisualEffectsSlice
 import com.xiaomanjun.sleepdownschedule.ui.chrome.TopGlassIconButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTabletDetailPaneScaffold
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 

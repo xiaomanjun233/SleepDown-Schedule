@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.core.remoteconfig
 
-import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import android.content.Context
 import androidx.core.content.edit
@@ -33,17 +32,20 @@ object SleepDownRemoteConfig {
     @Volatile private var appScope: CoroutineScope? = null
     @Volatile private var consentNetworkJob: Job? = null
 
+    private var syncInstallation: (Context) -> Unit = {}
     private var onBootstrapLoaded: (Context) -> Unit = {}
     private var onBootstrapUpdated: () -> Unit = {}
 
     fun initialize(
         context: Context,
         scope: CoroutineScope,
+        syncInstallation: (Context) -> Unit,
         onBootstrapLoaded: (Context) -> Unit,
         onBootstrapUpdated: () -> Unit
     ) {
         val applicationContext = context.applicationContext
         if (!initialized.compareAndSet(false, true)) return
+        this.syncInstallation = syncInstallation
         this.onBootstrapLoaded = onBootstrapLoaded
         this.onBootstrapUpdated = onBootstrapUpdated
         appContext = applicationContext
@@ -57,6 +59,13 @@ object SleepDownRemoteConfig {
         // make the resolved provider active immediately so a process restart does not turn a valid
         // backend-issued key back into an unconfigured "none" provider.
         onBootstrapLoaded(applicationContext)
+        OnboardingConsentStore.onChange = { app, change ->
+            when (change) {
+                OnboardingConsentStore.Change.Granted -> startConsentNetwork(app)
+                OnboardingConsentStore.Change.Revoked -> onConsentRevoked()
+                OnboardingConsentStore.Change.ReportingDisabled -> onReportingRevoked()
+            }
+        }
         startConsentNetwork(applicationContext)
     }
 
@@ -71,18 +80,12 @@ object SleepDownRemoteConfig {
         consentNetworkJob?.cancel()
         consentNetworkJob = scope.launch(Dispatchers.IO) {
             refreshIfNeeded(context, force = false, allowed = allowed)
-            if (allowed()) InstallationAnalytics(context).sync()
+            if (allowed()) syncInstallation(context)
         }
     }
 
-    /** Called when the user explicitly agrees on the onboarding agreement page. */
-    fun onConsentGranted(context: Context) {
-        if (appContext == null) return
-        startConsentNetwork(context.applicationContext)
-    }
-
     /** Called when privacy consent is withdrawn; blocks any pending or future automatic upload. */
-    fun onConsentRevoked() {
+    private fun onConsentRevoked() {
         consentNetworkJob?.cancel()
         consentNetworkJob = null
         val requests = RemoteConfigClient.activeRequests()
@@ -92,7 +95,7 @@ object SleepDownRemoteConfig {
     }
 
     /** Called when optional installation/active reporting is turned off; disconnects in-flight reports only. */
-    fun onReportingRevoked() {
+    private fun onReportingRevoked() {
         val requests = RemoteConfigClient.activeReportingRequests()
         if (requests.isNotEmpty()) appScope?.launch(Dispatchers.IO) {
             requests.forEach { runCatching { it.disconnect() } }

@@ -197,6 +197,7 @@ internal object CampusTimetableRefreshCoordinator {
             ?: return@withLock CampusTimetableRefreshOutcome(false, false, app.getString(R.string.campus_need_config))
         val spec = pack.timetableCapability()
             ?: return@withLock CampusTimetableRefreshOutcome(false, false, app.getString(R.string.campus_cap_unsupported))
+        val bindingId = CampusCredentialStore.bindingId(app, pack.id)
         val creds = CampusCredentialStore.load(app, pack.id)
         if (!CampusCredentialStore.isConfigured(pack, creds)) {
             return@withLock CampusTimetableRefreshOutcome(false, false, app.getString(R.string.campus_need_config))
@@ -226,12 +227,15 @@ internal object CampusTimetableRefreshCoordinator {
             }
             val result = CampusPackRuntime().fetchTimetable(pack, creds, spec)
             if (CampusPackRepository.shared.selectedPackId(app) != pack.id ||
-                CampusCredentialStore.load(app, pack.id) != creds ||
+                CampusCredentialStore.bindingId(app, pack.id) != bindingId ||
                 (dashboardPackId != null && AutoRefreshReviewStore.load(app) != null)
             ) return@withLock CampusTimetableRefreshOutcome(false, false, "")
             val summary = computeCampusTimetableDiff(targetState.courses, result.courses)
             val now = System.currentTimeMillis()
             CampusCacheStore.updateMeta(app) { current ->
+                check(current.selectedPackId == pack.id && CampusCredentialStore.bindingId(app, pack.id) == bindingId) {
+                    app.getString(R.string.auto_refresh_review_binding_changed)
+                }
                 current.copy(
                     update = current.update.copy(
                         targetScheduleId = targetState.config.id,
@@ -247,6 +251,7 @@ internal object CampusTimetableRefreshCoordinator {
                 AutoRefreshScheduleCoordinator.stageCampusPackReview(
                     context = app,
                     packId = pack.id,
+                    bindingId = bindingId,
                     schoolName = pack.name.resolve(),
                     scheduleId = targetState.config.id,
                     draft = campusTimetableToImportDraft(targetState, result),

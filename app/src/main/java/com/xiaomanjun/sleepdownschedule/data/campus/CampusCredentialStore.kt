@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.data.campus
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -16,6 +18,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.net.URI
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -31,7 +34,15 @@ object CampusCredentialStore {
     private const val KeyAlias = "sleepdown_campus_pack_key"
     private const val LogTag = "CampusCredentialStore"
     private val json = Json { ignoreUnknownKeys = true }
-    private val lock = Any()
+    // Keep the local ownership token and the encrypted credentials in the same commit.
+    // Never use a login name, password or a digest of either in cache files.
+    private const val BindingPrefix = "binding:"
+    private val lock = CampusCacheStore.lock
+    private val changes = MutableStateFlow(0L)
+    internal val bindingChanges = changes.asStateFlow()
+
+    internal fun bindingId(context: Context, packId: String): String =
+        prefs(context).getString(BindingPrefix + packId, null) ?: "initial"
 
     internal var encryptor: (String) -> String? = ::encryptWithKeystore
     internal var decryptor: (String) -> String? = ::decryptWithKeystore
@@ -63,13 +74,21 @@ object CampusCredentialStore {
         }.toString()
         val encrypted = encryptor(payload)
             ?: throw IllegalStateException("无法加密保存校园账号信息")
-        val ok = prefs(context).edit().putString(EntryPrefix + packId, encrypted).commit()
+        val editor = prefs(context).edit().putString(EntryPrefix + packId, encrypted)
+        val changed = !prefs(context).contains(EntryPrefix + packId) || load(context, packId) != values
+        if (changed) {
+            editor.putString(BindingPrefix + packId, UUID.randomUUID().toString())
+        }
+        val ok = editor.commit()
         check(ok) { "校园账号信息保存失败，请重试" }
+        if (changed) changes.value++
     }
 
     fun clear(context: Context, packId: String) = synchronized(lock) {
-        val ok = prefs(context).edit().remove(EntryPrefix + packId).commit()
+        val ok = prefs(context).edit().remove(EntryPrefix + packId)
+            .putString(BindingPrefix + packId, UUID.randomUUID().toString()).commit()
         check(ok) { "移除校园账号信息失败，请重试" }
+        changes.value++
     }
 
     fun isConfigured(context: Context, pack: CampusPack): Boolean {

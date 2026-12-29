@@ -14,7 +14,8 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveTimetable
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleCalendarWeekStart
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleTermStatusDescription
-import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.teachingDateForSchedule
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
@@ -173,10 +174,7 @@ fun buildDayAgentFacts(
     val schedule = AppState(config = config, courses = scheduleCourses, periods = schedulePeriods,
         timetableCatalog = timetableCatalog)
     fun slotsFor(targetDate: LocalDate): List<AgentCourseSlot> {
-        val teachingDate = teachingDateForSchedule(config, targetDate) ?: return emptyList()
-        val week = (if (teachingDate != targetDate)
-            adjustedTeachingWeekForDate(config, teachingDate)
-            else scheduleWeekForDateOrNull(config, targetDate)) ?: return emptyList()
+        val day = occurrenceDate(config, targetDate)
         val dayPeriods = resolveTimetable(config, schedulePeriods, timetableCatalog, targetDate)
             .periods.ifEmpty { schedulePeriods }
         return coursesForDate(schedule, targetDate)
@@ -184,7 +182,8 @@ fun buildDayAgentFacts(
                 val start = courseStartTime(course, dayPeriods)
                 val end = courseEndTime(course, dayPeriods)
                 if (start == null || end == null) null else AgentCourseSlot(course, targetDate, start, end,
-                    teachingDate.takeIf { it != targetDate }, week)
+                    day.teachingDate?.takeIf { course.followsTeachingCalendar && it != targetDate },
+                    day.weekFor(course) ?: return@mapNotNull null)
             }
     }
     val weekStart = scheduleCalendarWeekStart(config, date)

@@ -42,7 +42,6 @@ import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.AiImportHistoryDetailActivityHost
 import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.StaticTransitionAnchorProvider
@@ -368,7 +367,7 @@ fun NormalizedAiManualImportScreen(
                     activity = activity,
                     routeId = TransitionRouteId.AiHistoryToDetail,
                     intent = Intent(context, AiImportHistoryDetailActivity::class.java)
-                        .putExtra(AiImportHistoryDetailActivityHost.EntryIdExtra, entry.id),
+                        .putExtra(AiImportHistoryEntryIdExtra, entry.id),
                     payload = TransitionPayload(
                         openingAnchor = anchor,
                         returnAnchorProvider = StaticTransitionAnchorProvider(anchor),

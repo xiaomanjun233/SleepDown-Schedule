@@ -7,6 +7,7 @@ import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeCourseClock
 
 import android.content.Context
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import java.io.File
 import java.time.DayOfWeek
 import java.time.Duration

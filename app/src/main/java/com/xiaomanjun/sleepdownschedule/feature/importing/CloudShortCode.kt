@@ -4,6 +4,7 @@ import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
 import java.io.IOException
 import java.io.InputStream

@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.feature.course.card.weekEditLandingImpactTransform
 import com.xiaomanjun.sleepdownschedule.feature.home.week.*
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey

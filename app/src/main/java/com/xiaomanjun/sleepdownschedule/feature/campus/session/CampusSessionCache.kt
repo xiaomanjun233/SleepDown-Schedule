@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
+package com.xiaomanjun.sleepdownschedule.feature.campus.session
 
 import kotlinx.coroutines.sync.Mutex
 

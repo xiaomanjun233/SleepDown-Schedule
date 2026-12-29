@@ -99,17 +99,28 @@ def node(parts: list[str]) -> str | None:
     return ".".join(parts[:2]) if parts[0] == "feature" and len(parts) > 1 else parts[0]
 
 
-def sibling_group(parts: list[str]) -> str | None:
-    """Track cycles between packages inside a host without mixing them into its feature graph."""
-    for scope in (["app", "ui", "home"], ["feature", "ai"]):
-        if parts[:len(scope)] == scope and len(parts) > len(scope):
-            return ".".join(parts[:len(scope) + 1])
+def package_edge(source: str, reference: str, packages: set[str]) -> tuple[str, str] | None:
+    """Compare the first diverging siblings. A class, function or property is not a subpackage."""
+    target = reference
+    while target and target not in packages:
+        target = target.rpartition(".")[0]
+    if not source or not target or target == source:
+        return None
+    left, right = source.split("."), target.split(".")
+    for level, (a, b) in enumerate(zip(left, right)):
+        if a != b:
+            return ".".join(left[:level + 1]), ".".join(right[:level + 1])
+    # Hosts such as app.ui deliberately supply shared types to their children. Import adapters
+    # instead consume independent contracts and must never depend on the importing host.
+    if "feature.importing" in (source, target):
+        return ".".join(left[:3]), ".".join(right[:3])
     return None
 
 
 def scan(root: Path) -> tuple[list[Dependency], int]:
     dependencies = []
     units = []
+    packages = set()
     aliases = defaultdict(set)
     source_sets = (path for module in ("app", "agent-runtime", "schedule-domain") for path in (root / module / "src").glob("*"))
     for source_set in sorted(source_sets):
@@ -125,24 +136,25 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
                 folders = list(parts[:-1])
                 owner = node(folders) or ROOT_TYPES.get(path.stem, "app")
                 source = code_only(path.read_text(encoding="utf-8"))
-                units.append((path.relative_to(root).as_posix(), owner, sibling_group(folders), source))
+                package = ".".join(folders)
+                packages.add(package)
+                units.append((path.relative_to(root).as_posix(), owner, package, source))
                 if len(parts) == 1:
                     for match in ROOT_ALIAS.finditer(source):
                         aliases[match[1]].add(match[2])
 
-    def targets(reference: str, visited: frozenset[str] = frozenset()) -> set[str]:
-        direct = node(reference.split("."))
-        if direct:
-            return {direct}
+    def resolve(reference: str, visited: frozenset[str] = frozenset()) -> set[str]:
+        if node(reference.split(".")):
+            return {reference}
         alias = reference.split(".")[0]
         if alias in ROOT_TYPES:
             return {ROOT_TYPES[alias]}
         if alias in visited:
             return set()
         return {target for value in aliases.get(alias, ())
-            for target in targets(value, visited | {alias})}
+            for target in resolve(value, visited | {alias})}
 
-    for path, owner, group, source in units:
+    for path, owner, package, source in units:
         # Hosts may pass a LayerBackdrop as a value. Rendering and sampling layers own creation and drawing.
         if owner not in {"glass", "backdrop"}:
             raw = BACKDROP_CALL.search(source)
@@ -159,15 +171,14 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
             references.extend((match[0], match.start()) for match in re.finditer(r"\b\w+\b", source)
                 if match[0] in aliases or match[0] in ROOT_TYPES)
         for reference, offset in references:
-            # Keep sibling cycles separate from the application graph. The host assembles
-            # home groups and also supplies shared types (Screen, navigation helpers).
-            if group:
-                sibling = sibling_group(reference.split("."))
-                if sibling and sibling != group and sibling.rsplit(".", 1)[0] == group.rsplit(".", 1)[0]:
-                    dependencies.append(Dependency(path, source.count("\n", 0, offset) + 1, group, sibling))
-            for target in targets(reference):
+            for resolved in resolve(reference):
+                target = node(resolved.split("."))
                 if target != owner:
                     dependencies.append(Dependency(path, source.count("\n", 0, offset) + 1, owner, target))
+                else:
+                    edge = package_edge(package, resolved, packages)
+                    if edge:
+                        dependencies.append(Dependency(path, source.count("\n", 0, offset) + 1, *edge))
     return dependencies, len(units)
 
 

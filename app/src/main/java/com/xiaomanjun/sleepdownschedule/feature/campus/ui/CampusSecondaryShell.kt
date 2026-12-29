@@ -89,7 +89,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.progressiveBackdropBlur
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsContentPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownPopupHost
 

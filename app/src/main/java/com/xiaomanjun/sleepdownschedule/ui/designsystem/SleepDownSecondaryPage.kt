@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.rememberOverscrollEffect
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsListLayout
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsListLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 

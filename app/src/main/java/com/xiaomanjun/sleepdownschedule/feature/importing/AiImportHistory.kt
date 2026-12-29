@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.*
 
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.model.backup.BackupAiImportHistoryEntry
 import com.xiaomanjun.sleepdownschedule.model.backup.DefaultAiImportHistoryRetentionDays
 import com.xiaomanjun.sleepdownschedule.model.backup.AiImportHistoryRetentionOptions
@@ -18,6 +19,8 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportReports
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.normalizeAiImportReport
+
+internal const val AiImportHistoryEntryIdExtra = "ai_import_history_entry_id"
 
 data class AiImportHistoryEntry(
     val id: String,

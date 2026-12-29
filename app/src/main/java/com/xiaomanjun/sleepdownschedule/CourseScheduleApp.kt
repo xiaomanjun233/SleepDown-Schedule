@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveCoordinator
@@ -132,6 +133,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker.ensureSchedule(this)
         com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.schedule(this)
         SleepDownRemoteConfig.initialize(this, applicationScope,
+            syncInstallation = { InstallationAnalytics(it).sync() },
             onBootstrapLoaded = { appContext ->
                 com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore.syncBootstrapPolicy(
                     context = appContext,

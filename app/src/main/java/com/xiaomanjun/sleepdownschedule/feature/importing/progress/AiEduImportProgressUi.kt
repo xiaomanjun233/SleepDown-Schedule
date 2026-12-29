@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.feature.importing.historyConversationProgress
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.*
@@ -106,7 +107,6 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScripts
 import com.xiaomanjun.sleepdownschedule.feature.importing.draftToPayload
 import com.xiaomanjun.sleepdownschedule.feature.importing.ensureImportCheckpoint
 import com.xiaomanjun.sleepdownschedule.feature.importing.parseCheckpointDraft
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -125,7 +125,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

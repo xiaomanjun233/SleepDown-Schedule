@@ -62,7 +62,7 @@ import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.GlassCoveredShaderWarmup
 import com.xiaomanjun.sleepdownschedule.glass.GlassShaderWarmup

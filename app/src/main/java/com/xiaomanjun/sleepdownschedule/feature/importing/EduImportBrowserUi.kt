@@ -50,6 +50,8 @@ import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduBridgeInteractionRequest
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduSslErrorCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebTopEdgeSampler

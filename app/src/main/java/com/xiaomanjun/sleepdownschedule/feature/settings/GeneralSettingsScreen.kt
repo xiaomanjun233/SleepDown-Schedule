@@ -33,7 +33,7 @@ import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup

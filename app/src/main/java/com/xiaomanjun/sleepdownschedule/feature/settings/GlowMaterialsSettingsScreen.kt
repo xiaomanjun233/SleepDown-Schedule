@@ -25,7 +25,7 @@ import com.xiaomanjun.sleepdownschedule.model.toSettingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import androidx.compose.ui.draw.clip
 import com.itos.coui.shape.CouiShape
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider

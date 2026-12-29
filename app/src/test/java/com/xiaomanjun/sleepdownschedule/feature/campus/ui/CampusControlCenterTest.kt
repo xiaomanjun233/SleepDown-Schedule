@@ -1107,6 +1107,9 @@ class CampusControlCenterTest {
                     }
                 }
             }
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("账号与登录").fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("账号与登录").performClick()
             compose.waitForIdle()
             compose.onNodeWithContentDescription("返回").assertDoesNotExist()

@@ -8,6 +8,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
 import com.xiaomanjun.sleepdownschedule.domain.schedule.validateResolvedPeriodTimes
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
 import java.time.LocalTime

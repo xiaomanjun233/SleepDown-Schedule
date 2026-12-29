@@ -39,6 +39,8 @@ import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsListLayout
 
 internal enum class SettingsGroupPosition { Whole, First, Middle, Last }
 

@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 import androidx.compose.material3.MaterialTheme
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidToggle

@@ -22,7 +22,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDatePickerContent
 import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesOutsideShortenedTerm

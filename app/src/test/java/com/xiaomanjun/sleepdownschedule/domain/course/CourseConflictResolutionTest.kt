@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.domain.course
 
+import com.xiaomanjun.sleepdownschedule.domain.schedule.conflictsWith
 import com.xiaomanjun.sleepdownschedule.model.*
 
 import org.junit.Assert.assertEquals

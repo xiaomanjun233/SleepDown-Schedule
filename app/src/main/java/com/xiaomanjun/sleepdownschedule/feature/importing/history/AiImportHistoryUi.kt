@@ -59,7 +59,7 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTabletDetailPaneScaffold
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.*
@@ -135,7 +135,7 @@ open class AiImportHistoryActivityHost : LocalizedActivity() {
                                         intent = Intent(
                                             this@AiImportHistoryActivityHost,
                                             AiImportHistoryDetailActivity::class.java
-                                        ).putExtra(AiImportHistoryDetailActivityHost.EntryIdExtra, entry.id),
+                                        ).putExtra(AiImportHistoryEntryIdExtra, entry.id),
                                         payload = TransitionPayload(
                                             openingAnchor = anchor,
                                             // The row may scroll, be reshuffled or disappear while the

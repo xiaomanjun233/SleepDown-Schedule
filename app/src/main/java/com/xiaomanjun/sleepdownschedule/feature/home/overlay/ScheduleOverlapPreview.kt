@@ -86,7 +86,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.NormalizedCourseEd
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorDialogRect
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.rememberCourseEditorFormData
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.rememberCourseEditorHostSession
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseOverlayCardContent
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseOverlayCardContent
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -98,7 +98,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseGlassTintAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import kotlin.math.ceil
 import kotlin.math.floor

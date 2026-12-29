@@ -48,8 +48,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.icons.CouiIcons
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsSearch
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsListLayout
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsListLayout
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsContentPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsArrowPreference
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 

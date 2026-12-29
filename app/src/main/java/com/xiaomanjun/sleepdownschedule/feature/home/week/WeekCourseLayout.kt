@@ -69,6 +69,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekGrid
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
@@ -164,7 +165,17 @@ internal fun WeekCourseColumnsLayer(
     DisposableEffect(flightRegistry, editWeek) {
         onDispose { flightRegistry?.remove(editWeek) }
     }
-    val coursesByWeekday = remember(courses) { courses.groupBy(CourseEntity::weekday) }
+    val adjustmentsByDay = remember(config, editWeek, weekdays) {
+        val start = scheduleWeekStartDate(config, editWeek)
+        weekdays.associateWith { day -> com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(config, start.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, day))) }
+    }
+    val coursesByWeekday = remember(courses, adjustmentsByDay) {
+        courses.filterNot { course ->
+            course.followsTeachingCalendar && adjustmentsByDay[course.weekday]?.let {
+                it.allDayPlaceholder && it.sourceDate == null
+            } == true
+        }.groupBy(CourseEntity::weekday)
+    }
     val periodIndexes = remember(periods) { periods.map { it.periodIndex } }
     val inheritedTimeGrid = LocalWeekTimeSlotGrid.current
     val timeGrid = remember(inheritedTimeGrid, config.timeSlotCoursesJson, weekdays, periods, cardHeight, courses, referenceCourses) {
@@ -215,10 +226,6 @@ internal fun WeekCourseColumnsLayer(
                     timeLabelHeight + WeekCustomTimeLabelGap, useRailClocks = rail != null)
             }
         }
-    }
-    val adjustmentsByDay = remember(config, editWeek, weekdays) {
-        val start = scheduleWeekStartDate(config, editWeek)
-        weekdays.associateWith { day -> com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(config, start.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, day))) }
     }
     val bandRuns = remember(timeGrid, weekdays, adjustmentsByDay, cardBoundsByDay) {
         timeGrid.bands.map { band ->
@@ -319,8 +326,8 @@ internal fun WeekCourseColumnsLayer(
     if (onRenderedCardCountChanged != null) SideEffect {
         onRenderedCardCountChanged(bandRuns.sumOf { it.second.size } + weekdays.sumOf { day ->
             val adjustment = adjustmentsByDay[day]
-            if (adjustment?.allDayPlaceholder == true && adjustment.sourceDate == null) 1 else
-                renderedSegmentsByDay[day].orEmpty().size + referencesByDay[day].orEmpty().size
+            renderedSegmentsByDay[day].orEmpty().size + referencesByDay[day].orEmpty().size +
+                if (adjustment?.allDayPlaceholder == true && adjustment.sourceDate == null) 1 else 0
         })
     }
     val tailCardOrder = remember(renderedSegmentsByDay, referencesByDay, weekdays, periods, cardHeight, timeGrid, bandRuns) {
@@ -483,8 +490,8 @@ internal fun WeekCourseColumnsLayer(
                     WeekDayColumn(
                         column = WeekDayColumnData(
                             dayIndex = day,
-                            renderedSegments = if (fullDayPlaceholder) emptyList() else renderedSegmentsByDay[day].orEmpty(),
-                            visibleCardBounds = if (fullDayPlaceholder) emptyList() else cardBoundsByDay[day].orEmpty(),
+                            renderedSegments = renderedSegmentsByDay[day].orEmpty(),
+                            visibleCardBounds = cardBoundsByDay[day].orEmpty(),
                             referenceCards = referencesByDay[day].orEmpty(),
                             holidayLabel = if (fullDayPlaceholder) dayAdjustment?.label.orEmpty().ifBlank { stringResource(R.string.home_holiday_default) } else null,
                             tailCardOrder = tailCardOrder,

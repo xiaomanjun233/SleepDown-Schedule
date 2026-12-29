@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionRequest
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduBridgeInteractionRequest
 
 /** Remember selections by label, not position: upstream option ordering can change. */
 internal object AutoRefreshAnswers {

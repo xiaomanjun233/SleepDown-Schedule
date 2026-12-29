@@ -1,4 +1,4 @@
-package com.xiaomanjun.sleepdownschedule.core.ui.designsystem
+package com.xiaomanjun.sleepdownschedule.core.ui.material
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector

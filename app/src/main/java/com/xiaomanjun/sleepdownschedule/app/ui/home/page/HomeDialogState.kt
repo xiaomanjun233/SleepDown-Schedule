@@ -17,6 +17,8 @@ internal class HomeDialogState {
     var visible by mutableStateOf(false)
         private set
 
+    val blocksInput get() = request != null || rendered != null
+
     fun dismiss() {
         visible = false
         request = null

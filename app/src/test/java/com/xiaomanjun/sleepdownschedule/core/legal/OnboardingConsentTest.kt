@@ -27,6 +27,28 @@ class OnboardingConsentTest {
     }
 
     @Test
+    fun consentEventsReflectTheCommittedStateAndIgnoreRepeatedDecisions() {
+        val previous = OnboardingConsentStore.onChange
+        val events = mutableListOf<OnboardingConsentStore.Change>()
+        try {
+            OnboardingConsentStore.onChange = { app, event ->
+                events += event
+                assertEquals(event != OnboardingConsentStore.Change.Revoked,
+                    OnboardingConsentStore.hasPrivacyConsent(app))
+                assertEquals(event == OnboardingConsentStore.Change.Granted,
+                    OnboardingConsentStore.reportsInstallation(app))
+            }
+            repeat(2) { OnboardingConsentStore.grantPrivacyConsent(context, reportInstallation = true) }
+            repeat(2) { OnboardingConsentStore.setInstallationReporting(context, false) }
+            repeat(2) { OnboardingConsentStore.revokePrivacyConsent(context) }
+            assertEquals(listOf(OnboardingConsentStore.Change.Granted,
+                OnboardingConsentStore.Change.ReportingDisabled, OnboardingConsentStore.Change.Revoked), events)
+        } finally {
+            OnboardingConsentStore.onChange = previous
+        }
+    }
+
+    @Test
     fun freshInstallHasNoConsentAndSendsNoInstallationReport() {
         assertFalse(OnboardingConsentStore.hasPrivacyConsent(context))
         InstallationAnalytics(context).sync()

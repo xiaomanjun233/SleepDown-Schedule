@@ -28,7 +28,7 @@ import com.xiaomanjun.sleepdownschedule.core.locale.parityLabel
 import com.xiaomanjun.sleepdownschedule.core.locale.periodsLabel
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.sleepDownPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.core.ui.text.readableAccentColor
 import com.xiaomanjun.sleepdownschedule.courseTimeLabel

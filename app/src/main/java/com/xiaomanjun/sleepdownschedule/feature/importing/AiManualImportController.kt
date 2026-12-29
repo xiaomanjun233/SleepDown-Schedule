@@ -19,6 +19,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.model.hasCredentialConfigurat
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.normalizedForRequest
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.toProviderConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity

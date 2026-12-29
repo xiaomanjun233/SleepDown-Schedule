@@ -44,7 +44,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
 import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleDisplayWeek
-import com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedTimeSlotCourses
@@ -52,7 +52,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDat
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset
-import com.xiaomanjun.sleepdownschedule.domain.schedule.teachingDateForSchedule
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.TrackHomeWallpaperTextMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowClip
@@ -100,8 +99,7 @@ internal fun SinglePillWeekScheduleScreen(
     fun openOccurrence(course: CourseEntity, week: Int, bounds: Rect?) {
         val original = state.courses.firstOrNull { it.id == course.id } ?: course
         val date = scheduleWeekStartDate(state.config, week, today).plusDays(scheduleWeekdayOffset(state.config, course.weekday))
-        val source = teachingDateForSchedule(state.config, date)
-        val sourceWeek = source?.let { adjustedTeachingWeekForDate(state.config, it, today) } ?: week
+        val sourceWeek = occurrenceDate(state.config, date, today, week).weekFor(original) ?: week
         hostCallbacks.onCourseClick(original, sourceWeek, bounds)
     }
     val currentOpenOccurrence = rememberUpdatedState<(CourseEntity, Int, Rect?) -> Unit>(::openOccurrence)

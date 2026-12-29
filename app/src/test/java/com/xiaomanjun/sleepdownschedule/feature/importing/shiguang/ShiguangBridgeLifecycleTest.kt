@@ -39,7 +39,7 @@ class ShiguangBridgeLifecycleTest {
     @Test fun agentCaptureReturnsValidatedDraftWithoutTriggeringNormalImportAndRoutesQuestions() {
         var normalDrafts = 0
         var result: Result<com.xiaomanjun.sleepdownschedule.model.ImportDraft>? = null
-        val questions = mutableListOf<com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionRequest>()
+        val questions = mutableListOf<com.xiaomanjun.sleepdownschedule.domain.importing.EduBridgeInteractionRequest>()
         val host = ShiguangBridgeHost({ normalDrafts++ }, {}, { fail("Question escaped AI host") })
         host.beginTask(defaultConfig(), defaultPeriods(), capture = { result = it }, captureInteraction = questions::add)
         host.onMessageReceived(JSONObject().put("action", "showAlert").put("callbackId", "question")

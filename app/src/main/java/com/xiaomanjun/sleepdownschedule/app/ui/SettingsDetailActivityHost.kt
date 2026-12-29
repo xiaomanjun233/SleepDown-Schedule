@@ -79,9 +79,9 @@ import com.xiaomanjun.sleepdownschedule.transition.transitionRouteIdOrNull
 import com.xiaomanjun.sleepdownschedule.ui.chrome.TopGlassIconButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarButton
-import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarTextButton
+import com.xiaomanjun.sleepdownschedule.ui.controls.CouiSettingsToolbarTextButton
 
 private data class SettingsDetailLaunchSpec(
     val section: SettingsPage,

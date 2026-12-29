@@ -684,7 +684,7 @@ fun DialogLiquidButton(
         Color.Black.copy(alpha = if (controlDark) 0.62f else 0.52f)
     } else when (role) {
         DialogButtonRole.Confirm -> controlAccentColor(
-            if (com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled.current)
+            if (com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled.current)
                 MaterialTheme.colorScheme.primary else Color(0xFF0A84FF))
             .copy(alpha = if (glowOpaque) 1f else 0.82f)
         DialogButtonRole.Cancel -> if (destructiveFilled) {

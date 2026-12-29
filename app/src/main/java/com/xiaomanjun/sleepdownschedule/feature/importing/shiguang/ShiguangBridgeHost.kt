@@ -8,7 +8,7 @@ import android.webkit.WebView
 import com.xiaomanjun.sleepdownschedule.ImportDraft
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionRequest
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduBridgeInteractionRequest
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.decodeFromString

@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.ui.designsystem
 
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.HomeAddMenuSelectionCornerDp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

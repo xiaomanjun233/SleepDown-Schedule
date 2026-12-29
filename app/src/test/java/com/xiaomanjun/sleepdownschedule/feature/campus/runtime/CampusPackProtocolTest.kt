@@ -4,6 +4,7 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExpr
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackParser
 import com.xiaomanjun.sleepdownschedule.domain.campus.campusPortalCookies
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
+import com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusCookieJar
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer

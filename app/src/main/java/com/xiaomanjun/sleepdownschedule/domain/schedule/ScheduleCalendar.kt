@@ -31,28 +31,48 @@ fun coursesOutsideShortenedTerm(
 fun coursesForDate(state: AppState, date: LocalDate): List<CourseEntity> =
     projectedCoursesForDate(state, date).filterNot { it.isHiddenByPeriodAlignment() }
 
+/** Only lessons follow the academic calendar. Exams and todos keep their own calendar slot. */
+internal val CourseEntity.followsTeachingCalendar: Boolean get() = itemType == CourseItemType.COURSE
+
+internal data class ScheduleOccurrenceDate(
+    val date: LocalDate,
+    val adjustment: ScheduleAdjustment?,
+    val teachingDate: LocalDate?,
+    val teachingWeek: Int?,
+    val calendarWeek: Int?,
+) {
+    fun weekFor(course: CourseEntity) = if (course.followsTeachingCalendar) teachingWeek else calendarWeek
+
+    fun matches(course: CourseEntity, keepCancelled: Boolean): Boolean {
+        val weekday = if (course.followsTeachingCalendar) {
+            if (teachingDate == null && !keepCancelled) return false
+            (teachingDate ?: date).dayOfWeek.value
+        } else date.dayOfWeek.value
+        if (course.weekday != weekday) return false
+        val week = weekFor(course) ?: return false
+        return week in course.weeks && parityMatches(course.weekParity, week)
+    }
+}
+
+internal fun occurrenceDate(
+    config: ScheduleConfigEntity, date: LocalDate, today: LocalDate = LocalDate.now(), gridWeek: Int? = null,
+): ScheduleOccurrenceDate {
+    val adjustment = scheduleAdjustmentForDate(config, date)
+    val source = if (adjustment == null) date else adjustment.sourceDate?.let(LocalDate::parse)
+    val regularWeek = if (gridWeek != null) gridWeek.takeIf { it in 1..config.totalWeeks }
+        else scheduleWeekForDateOrNull(config, date)
+    val teachingWeek = if (source != null && source != date) adjustedTeachingWeekForDate(config, source, today)
+        else regularWeek
+    return ScheduleOccurrenceDate(date, adjustment, source, teachingWeek,
+        gridWeek ?: regularWeek ?: postTermWeekForDateOrNull(config, date))
+}
+
 /** Includes scheduled courses with no usable time so exports can report skipped rows. */
 internal fun projectedCoursesForDate(state: AppState, date: LocalDate): List<CourseEntity> {
-    val teachingDate = teachingDateForSchedule(state.config, date) ?: return emptyList()
-    val weekday = teachingDate.dayOfWeek.toChineseWeekday()
-    // Do not fold dates before/after the term into week 1/the final week. Explicit makeup days
-    // resolve their teaching week from sourceDate while keeping date's bell schedule and reminders.
-    val currentWeek = if (teachingDate != date) adjustedTeachingWeekForDate(state.config, teachingDate)
-        else scheduleWeekForDateOrNull(state.config, teachingDate)
-    val postTermWeek = if (currentWeek == null && teachingDate == date) {
-        postTermWeekForDateOrNull(state.config, date)
-    } else {
-        null
-    }
-    val activeWeek = currentWeek ?: postTermWeek ?: return emptyList()
+    val day = occurrenceDate(state.config, date)
     val dayPeriods = resolveTimetable(state.config, state.periods, state.timetableCatalog, date)
         .periods.ifEmpty { state.periods }
-    return state.courses.filter { course ->
-        (currentWeek != null || course.itemType != CourseItemType.COURSE) &&
-            course.weekday == weekday &&
-            course.weeks.contains(activeWeek) &&
-            parityMatches(course.weekParity, activeWeek)
-    }
+    return state.courses.filter { day.matches(it, keepCancelled = false) }
         .map { projectCourseArrangement(it, state.config, dayPeriods, state.timetableCatalog, date) }
         .sortedBy { courseStartTime(it, dayPeriods) ?: LocalTime.MAX }
 }
@@ -185,7 +205,8 @@ internal fun postTermWeekForDateOrNull(config: ScheduleConfigEntity, date: Local
 
 fun scheduleDayNavigationRange(
     config: ScheduleConfigEntity,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = LocalDate.now(),
+    courses: List<CourseEntity> = emptyList(),
 ): ClosedRange<LocalDate>? {
     if (!config.autoCurrentWeek || config.termStartDate.isNullOrBlank()) return null
     val start = parseScheduleDate(config.termStartDate) ?: return null
@@ -197,7 +218,12 @@ fun scheduleDayNavigationRange(
     // Before/after the semester the current date remains a useful empty landing page, and explicit
     // makeup dates stay browsable without exposing arbitrary clamped pre/post-term days.
     val minDate = (listOf(today, start) + makeupDates).minOrNull() ?: start
-    val maxDate = (listOf(today, end) + makeupDates).maxOrNull() ?: end
+    val lastEvent = courses.asSequence().filterNot { it.followsTeachingCalendar }.mapNotNull { event ->
+        val week = event.weeks.filter { it > config.totalWeeks && parityMatches(event.weekParity, it) }.maxOrNull()
+            ?: return@mapNotNull null
+        scheduleWeekStartDate(config, week, today).plusDays(scheduleWeekdayOffset(config, event.weekday))
+    }.maxOrNull()
+    val maxDate = (listOfNotNull(today, end, lastEvent) + makeupDates).maxOrNull() ?: end
     return minDate..maxDate
 }
 

@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -39,7 +38,6 @@ import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
-import com.itos.coui.theme.LocalCouiContentColor
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.topappbar.*
 import com.itos.coui.search.SearchBar
@@ -60,7 +58,9 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogScene
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.avoidFloatingChrome
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalSettingsEditorProgress
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -69,7 +69,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 internal val LocalCouiSettingsToolbar = staticCompositionLocalOf { false }
-internal val LocalCouiSettingsContentPadding = staticCompositionLocalOf<PaddingValues?> { null }
 
 internal data class CouiSettingsSearch(
     val query: String,
@@ -385,31 +384,4 @@ internal fun CouiSettingsToolbarButton(backdrop: Backdrop?, onClick: () -> Unit,
         .couiButtonFeedback(dark, interaction, true)
         .clickable(interaction, null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center, content = { content() })
-}
-
-/** ColorOS action-menu text uses a 60dp minimum width and a 40dp capsule. */
-@Composable
-internal fun CouiSettingsToolbarTextButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val dark = CouiTheme.isDark
-    val textStyle = CouiButtonDefaults.textStyle()
-    if (Build.VERSION.SDK_INT >= 34 && LocalCouiMaterialEnabled.current) {
-        val style = CouiTopAppBarButtonDefaults.style(dark).copy(
-            textStyle = textStyle,
-            material = { CouiTopAppBarButtonDefaults.systemMaterial(dark, it) }
-        )
-        TopAppBarButton(onClick = onClick, enabled = enabled, text = true, style = style) {
-            BasicText(label, style = textStyle.copy(color = LocalCouiContentColor.current), maxLines = 1)
-        }
-    } else {
-        val colors = CouiButtonDefaults.secondaryColors(dark)
-        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-            CouiCapsuleButton(
-                modifier = Modifier.widthIn(min = 60.dp), onClick = onClick, dark = dark, enabled = enabled,
-                colors = colors, height = 40.dp, contentPadding = PaddingValues(horizontal = 12.dp),
-                preserveMaterialWhenDisabled = true
-            ) {
-                BasicText(label, style = textStyle.copy(color = if (enabled) colors.content else colors.disabledContent), maxLines = 1)
-            }
-        }
-    }
 }

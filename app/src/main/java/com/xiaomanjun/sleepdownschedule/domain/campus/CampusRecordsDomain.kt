@@ -327,31 +327,30 @@ object CampusExamParser {
         val dateMatch = dateRegex.find(text) ?: return null
         val iso = "${dateMatch.groupValues[1]}-${dateMatch.groupValues[2].padStart(2, '0')}-${dateMatch.groupValues[3].padStart(2, '0')}"
         if (runCatching { LocalDate.parse(iso) }.isFailure) return null
-        val (startMin, endMin) = run {
-            val range = rangeRegex.find(text)
-            if (range != null) {
-                val s = range.groupValues[1].toInt().coerceIn(0, 23) * 60 + range.groupValues[2].toInt().coerceIn(0, 59)
-                val e = range.groupValues[3].toInt().coerceIn(0, 23) * 60 + range.groupValues[4].toInt().coerceIn(0, 59)
-                s to e
-            } else {
-                val single = singleRegex.find(text)
-                val s = single?.let {
-                    it.groupValues[1].toInt().coerceIn(0, 23) * 60 + it.groupValues[2].toInt().coerceIn(0, 59)
-                } ?: (8 * 60)
-                s to (s + 120)
-            }
+        fun minutes(hour: String, minute: String): Int? {
+            val h = hour.toInt().takeIf { it in 0..23 } ?: return null
+            val m = minute.toInt().takeIf { it in 0..59 } ?: return null
+            return h * 60 + m
         }
-        val safeStart = startMin.coerceIn(0, 23 * 60 + 59)
-        val safeEnd = if (endMin <= safeStart) (safeStart + 120).coerceAtMost(23 * 60 + 59)
-        else endMin.coerceAtMost(23 * 60 + 59)
-        return CampusExamTime(iso, formatHm(safeStart), formatHm(safeEnd))
+        val range = rangeRegex.find(text)
+        val clock = range ?: singleRegex.find(text) ?: return null
+        val start = minutes(clock.groupValues[1], clock.groupValues[2]) ?: return null
+        // Some schools supply only a starting time. Retain their existing two-hour convention.
+        val end = if (range == null) {
+            if (singleRegex.findAll(text).count() != 1) return null
+            start + 120
+        } else minutes(range.groupValues[3], range.groupValues[4]) ?: return null
+        if (end <= start || end >= 24 * 60) return null
+        return CampusExamTime(iso, formatHm(start), formatHm(end))
     }
 
     fun toEntries(packId: String, records: List<CampusRecord>): List<CampusExamEntry> {
         val prefix = "cp_exam_${packId}_"
-        return records.mapNotNull { record ->
+        // A missing row is indistinguishable from a deletion once a snapshot reaches Room.
+        return records.map { record ->
+            require(record.title.isNotBlank()) { "考试名称缺失，已保留原有安排" }
             val timeText = record.value("time", listOf("时间", "考试时间", "Time"))
-            val parsed = parseExamTime(timeText) ?: return@mapNotNull null
+            val parsed = requireNotNull(parseExamTime(timeText)) { "考试时间不完整，已保留原有安排" }
             val location = record.value("location", listOf("地点", "考试地点", "Location"))
             val seat = record.value("seat", listOf("座位号", "座位", "Seat"))
             val examName = record.value("examName", listOf("考试", "考试类型", "考试科目", "Exam"))

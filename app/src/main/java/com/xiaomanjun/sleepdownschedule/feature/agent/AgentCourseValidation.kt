@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeCourseClock
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
@@ -7,6 +8,9 @@ import com.xiaomanjun.sleepdownschedule.model.agent.AgentActionScope
 import java.time.LocalTime
 
 internal fun currentCourseActionWeek(facts: DayAgentFacts, course: CourseEntity?, weekday: Int? = null): Int {
+    if (course != null && !course.followsTeachingCalendar) {
+        return facts.today.firstOrNull { it.course.id == course.id }?.teachingWeek ?: facts.currentWeek
+    }
     if (!facts.todayIsAdjusted) return facts.currentWeek
     val teachingDate = facts.currentTeachingDate ?: return facts.currentWeek
     if (teachingDate == facts.date) return facts.currentWeek

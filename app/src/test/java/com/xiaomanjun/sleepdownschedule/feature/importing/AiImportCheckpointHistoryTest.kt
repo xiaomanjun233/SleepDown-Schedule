@@ -5,7 +5,6 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 import android.app.Application
 import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.historyConversationProgress
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before

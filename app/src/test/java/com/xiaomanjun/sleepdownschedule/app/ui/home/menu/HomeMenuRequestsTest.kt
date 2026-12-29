@@ -51,6 +51,7 @@ class HomeMenuRequestsTest {
         compose.runOnIdle { requests.jumpWeek() }
         compose.runOnIdle {
             assertNull(menu.request)
+            assertTrue(requests.awaitingDestination)
             assertFalse(requests.jumpWeekMounted)
             screen.value = Screen.Config
             menu.motion.phase = HomeAnchoredOverlayPhase.Idle
@@ -60,6 +61,7 @@ class HomeMenuRequestsTest {
             screen.value = Screen.Home
         }
         compose.runOnIdle {
+            assertFalse(requests.awaitingDestination)
             assertTrue(requests.jumpWeekMounted && requests.jumpWeekVisible)
             requests.dismissJumpWeek()
             assertFalse(requests.jumpWeekVisible)

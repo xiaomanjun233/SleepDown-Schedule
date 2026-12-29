@@ -17,6 +17,9 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimeSlot
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableCourse
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableResult
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableSpec
+import com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusCookieJar
+import com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache
+import com.xiaomanjun.sleepdownschedule.feature.campus.session.origin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -361,7 +364,7 @@ class CampusPackRuntime(
             val rowEnv = LinkedHashMap(pageBodyEnv)
             rowEnv["row"] = row
             val title = CampusExprEngine.toText(evalExpr(pack, spec.rowTitle, rowEnv)).trim()
-            if (query != null && title.isEmpty()) throw IOException("服务返回的记录缺少标题")
+            if ((query != null || spec.id == "exams") && title.isEmpty()) throw IOException("服务返回的记录缺少标题")
             if (title.isEmpty()) return@mapNotNull null
             val details = mutableListOf<String>()
             val fields = LinkedHashMap<String, String>()

@@ -1,6 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.app.Application
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
+import com.xiaomanjun.sleepdownschedule.domain.importing.parseProtocolV2Snapshot
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,7 +56,7 @@ class LocalEduAdapterStoreTest {
             java.util.zip.ZipFile(archive).use { zip ->
                 assertEquals(setOf("index/root_index.yaml", "resources/${saved.school.folder}/adapters.yaml", "resources/${saved.school.folder}/adapter.js", "school_index.pb"),
                     zip.entries().asSequence().map { it.name }.toSet())
-                val index = zip.getInputStream(zip.getEntry("school_index.pb")).use { ShiguangWarehouse.parseProtocolV2Snapshot(it.readBytes()) }
+                val index = zip.getInputStream(zip.getEntry("school_index.pb")).use { parseProtocolV2Snapshot(it.readBytes()) }
                 assertEquals(2, index.protocolVersion)
                 assertTrue(index.versionId.matches(Regex("TIME_\\d{14}_\\d{3}")))
                 assertEquals(saved.copy(warehouseGeneration = index.indexSha), index.adapters.single())

@@ -5,55 +5,19 @@ import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.domain.importing.ShiguangCourseConfigPayload
+import com.xiaomanjun.sleepdownschedule.domain.importing.ShiguangCoursePayload
+import com.xiaomanjun.sleepdownschedule.domain.importing.ShiguangTimeSlotPayload
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseAnchorPeriodsForTimeRange
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeCourseClock
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseScheduleDate
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import java.time.LocalTime
-import com.xiaomanjun.sleepdownschedule.feature.importing.NativeCourseTimingJson
-import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJson
-import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleDocument
-import com.xiaomanjun.sleepdownschedule.feature.importing.ComboScheduleJson
+import com.xiaomanjun.sleepdownschedule.domain.importing.NativeCourseTimingJson
+import com.xiaomanjun.sleepdownschedule.domain.importing.CanonicalScheduleDocument
+import com.xiaomanjun.sleepdownschedule.domain.importing.ComboScheduleJson
 import kotlinx.serialization.encodeToString
-
-@Serializable
-internal data class ShiguangCoursePayload(
-    val id: String? = null,
-    val name: String,
-    val teacher: String,
-    val position: String,
-    val day: Int,
-    val startSection: Int? = null,
-    val endSection: Int? = null,
-    val weeks: List<Int>,
-    val isCustomTime: Boolean = false,
-    val customStartTime: String? = null,
-    val customEndTime: String? = null,
-    val color: Int? = null,
-    val remark: String? = null,
-    val customPeriodTimes: String? = null,
-    val credit: Float? = null,
-    val sleepdown: NativeCourseTimingJson? = null
-)
-
-@Serializable
-internal data class ShiguangCourseConfigPayload(
-    val semesterStartDate: String? = null,
-    val semesterTotalWeeks: Int = 20,
-    val defaultClassDuration: Int = 45,
-    val defaultBreakDuration: Int = 10,
-    val firstDayOfWeek: Int = 1
-)
-
-@Serializable
-internal data class ShiguangTimeSlotPayload(
-    val number: Int,
-    val startTime: String,
-    val endTime: String,
-    val alias: String? = null
-)
 
 internal class ShiguangImportSession {
     private val lock = Any()

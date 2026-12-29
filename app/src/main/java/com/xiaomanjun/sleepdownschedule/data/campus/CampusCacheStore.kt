@@ -16,6 +16,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.File
@@ -75,7 +76,22 @@ object CampusCacheStore {
     private const val ExamsFile = "exams.json"
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val lock = Any()
+    internal val lock = Any()
+
+    /** Reject late responses, including sign-out followed by a new login to the same pack. */
+    internal fun commitRecords(
+        context: Context, packId: String, bindingId: String, key: String, now: Long, write: () -> Unit,
+    ) = synchronized(lock) {
+        check(loadMeta(context).selectedPackId == packId &&
+            CampusCredentialStore.bindingId(context, packId) == bindingId) { "学校账号已切换，请重新刷新" }
+        write()
+        updateMeta(context) { it.copy(capabilitySyncedAt = it.capabilitySyncedAt + (key to now)) }
+    }
+
+    private fun ownsCache(context: Context, obj: JsonObject): Boolean {
+        val packId = obj["packId"]?.jsonPrimitive?.contentOrNull ?: return false
+        return obj["bindingId"]?.jsonPrimitive?.contentOrNull == CampusCredentialStore.bindingId(context, packId)
+    }
 
     fun rootDir(context: Context): File = File(context.applicationContext.filesDir, DirName).apply { mkdirs() }
 
@@ -110,6 +126,8 @@ object CampusCacheStore {
                 .orEmpty()
             val selected = (obj["selectedPackId"] as? JsonPrimitive)?.contentOrNull
                 ?.takeIf(CampusPackParser::isValidId)
+            val bound = selected != null &&
+                obj["bindingId"]?.jsonPrimitive?.contentOrNull == CampusCredentialStore.bindingId(context, selected)
             val syncMap = (obj["capabilitySyncedAt"] as? JsonObject)
                 ?.mapNotNull { (k, v) ->
                     val ts = (v as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
@@ -130,10 +148,14 @@ object CampusCacheStore {
                 selectedPackId = selected,
                 catalogueUpdatedAt = (obj["catalogueUpdatedAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
                 packCheckedAt = (obj["packCheckedAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
-                capabilitySyncedAt = syncMap,
+                capabilitySyncedAt = if (bound) syncMap else emptyMap(),
                 dailyRecordsEnabled = (obj["dailyRecordsEnabled"] as? JsonPrimitive)?.booleanOrNull ?: true,
                 hideGpaOnHome = (obj["hideGpaOnHome"] as? JsonPrimitive)?.booleanOrNull ?: false,
-                update = update,
+                update = if (bound || selected == null) update else CampusUpdateMeta(
+                    intervalHours = update.intervalHours,
+                    // An upgrade must keep the user's target, while a new account starts unbound.
+                    targetScheduleId = update.targetScheduleId.takeIf { "bindingId" !in obj },
+                ),
                 userNickname = (obj["userNickname"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
                 userAvatarPath = (obj["userAvatarPath"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() },
             )
@@ -141,10 +163,18 @@ object CampusCacheStore {
     }
 
     fun updateMeta(context: Context, transform: (CampusPackMeta) -> CampusPackMeta): CampusPackMeta = synchronized(lock) {
-        val next = transform(loadMeta(context))
+        val previous = loadMeta(context)
+        val changed = transform(previous)
+        val next = if (previous.selectedPackId == changed.selectedPackId) changed else changed.copy(
+            capabilitySyncedAt = emptyMap(),
+            update = CampusUpdateMeta(intervalHours = changed.update.intervalHours),
+        )
         val payload = buildJsonObject {
             put("installedIds", buildJsonArray { next.installedIds.sorted().forEach { add(JsonPrimitive(it)) } })
-            next.selectedPackId?.let { put("selectedPackId", it) }
+            next.selectedPackId?.let {
+                put("selectedPackId", it)
+                put("bindingId", CampusCredentialStore.bindingId(context, it))
+            }
             put("catalogueUpdatedAt", next.catalogueUpdatedAt)
             put("packCheckedAt", next.packCheckedAt)
             put("dailyRecordsEnabled", next.dailyRecordsEnabled)
@@ -190,11 +220,12 @@ object CampusCacheStore {
         val text = readText(File(rootDir(context), ExamsFile)) ?: return CampusExamsCacheEntry()
         return runCatching {
             val obj = json.parseToJsonElement(text).jsonObject
-            val exams = (obj["exams"] as? JsonArray)?.mapNotNull { el ->
-                val item = el as? JsonObject ?: return@mapNotNull null
-                val id = (item["id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-                val title = (item["title"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-                val date = (item["date"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            if (!ownsCache(context, obj)) return CampusExamsCacheEntry()
+            val exams = obj.getValue("exams").jsonArray.map { el ->
+                val item = el.jsonObject
+                val id = requireNotNull(item["id"]?.jsonPrimitive?.contentOrNull)
+                val title = requireNotNull(item["title"]?.jsonPrimitive?.contentOrNull)
+                val date = requireNotNull(item["date"]?.jsonPrimitive?.contentOrNull)
                 CampusExamEntry(
                     id = id,
                     title = title,
@@ -206,7 +237,7 @@ object CampusCacheStore {
                     note = (item["note"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
                     term = (item["term"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
                 )
-            }.orEmpty()
+            }
             CampusExamsCacheEntry(
                 packId = (obj["packId"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
                 updatedAt = (obj["updatedAt"] as? JsonPrimitive)?.longOrNull ?: 0L,
@@ -224,6 +255,7 @@ object CampusCacheStore {
         val payload = buildJsonObject {
             put("packId", packId)
             put("updatedAt", nowMillis)
+            put("bindingId", CampusCredentialStore.bindingId(context, packId))
             put("exams", buildJsonArray {
                 exams.forEach { exam ->
                     add(buildJsonObject {
@@ -247,6 +279,7 @@ object CampusCacheStore {
         val text = readText(File(rootDir(context), fileName)) ?: return CampusRecordsCacheEntry()
         return runCatching {
             val obj = json.parseToJsonElement(text).jsonObject
+            if (!ownsCache(context, obj)) return CampusRecordsCacheEntry()
             val records = (obj["records"] as? JsonArray)?.mapNotNull { el ->
                 val item = el as? JsonObject ?: return@mapNotNull null
                 val title = (item["title"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
@@ -278,6 +311,7 @@ object CampusCacheStore {
         val payload = buildJsonObject {
             put("packId", packId)
             put("updatedAt", nowMillis)
+            put("bindingId", CampusCredentialStore.bindingId(context, packId))
             put("records", buildJsonArray {
                 records.forEach { rec ->
                     add(buildJsonObject {

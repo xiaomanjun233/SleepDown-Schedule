@@ -48,12 +48,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.effect.CouiIdleWindowShaderWarmup
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.GlassIdleShaderWarmup
 import com.xiaomanjun.sleepdownschedule.AppState
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeImportRequestEffects
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeInteractionState
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeOverlayPresence
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeLifecycleAndJumpEffects
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuAndEditorsOrchestrator
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuEditorsScope
@@ -115,7 +118,7 @@ import com.xiaomanjun.sleepdownschedule.core.performance.animatedGlassQuality
 import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalFloatingChromeBounds
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LocalPullGestureExclusions
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.PullGestureExclusions
@@ -150,7 +153,6 @@ import com.xiaomanjun.sleepdownschedule.feature.campus.ui.CampusPullState
 import com.xiaomanjun.sleepdownschedule.feature.campus.ui.campusControlCenterPull
 import com.xiaomanjun.sleepdownschedule.feature.course.card.LocalAdjustedCourseEditor
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
-import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.LocalCourseEditorFlightRegistry
 import com.xiaomanjun.sleepdownschedule.feature.home.DockBackdropContinuityPatch
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDialog
@@ -173,7 +175,6 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseShortcut
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSidebarState
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberHomeSwitchMotion
-import com.xiaomanjun.sleepdownschedule.feature.home.shouldUseFrozenHomeMorphBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.week.BoundlessWeekHeaderRowHeight
 import com.xiaomanjun.sleepdownschedule.feature.home.week.LocalWeekCourseAddition
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekViewPreferences
@@ -355,8 +356,8 @@ fun CourseScheduleAppUi(
             it.copy(id = 0, weeks = landingCourse.weeks, weekParity = landingCourse.weekParity) == landingCourse.copy(id = 0)
         }?.id
     } else courseEditorRenderedCourseId
-    val activeHomeAnchoredOverlay =
-        menu.request?.kind ?: menu.motion.renderedKind
+    val overlayPresence = HomeOverlayPresence.read(menu, editing, campusPull.visible)
+    val activeHomeAnchoredOverlay = overlayPresence.menu
     val addButtonHidden = activeHomeAnchoredOverlay == HomeAnchoredOverlayKind.Add ||
         menu.launched
 
@@ -365,22 +366,21 @@ fun CourseScheduleAppUi(
             personalizationSession.sliderKey != null || personalizationPreviewProgress > 0.001f
         }
     }
-    val retainedHomeOverlayActive =
-        menu.request != null || menu.motion.phase != HomeAnchoredOverlayPhase.Idle ||
-            courseEditorRequest != null ||
-            courseEditorSessions.any { it.visible } || courseShortcuts.backgroundActive ||
-            courseOverlapPreview.backgroundActive ||
-            campusPull.visible
-    val homeBackgroundOverlayActive = retainedHomeOverlayActive || courseShortcuts.request != null || courseOverlapPreview.visible
-    val preserveHomeOverlayMotion = !isLandscapeMenuWindow() ||
-        activeHomeAnchoredOverlay == HomeAnchoredOverlayKind.Personalize ||
-        courseShortcuts.backgroundActive || courseOverlapPreview.backgroundActive ||
-        campusPull.visible || courseEditorSessions.any { it.visible }
-    val homeBackgroundFreezeActive = preserveHomeOverlayMotion && !rootPageMotion.moving && !homeModeMotion.moving && shouldUseFrozenHomeMorphBlur(
-        screenIsHome = screen is Screen.Home,
-        previewActive = personalizationPreviewActive,
-        overlayActive = retainedHomeOverlayActive
+    val interactions = HomeInteractionState(
+        home = screen is Screen.Home,
+        loaded = state.loaded,
+        mode = homeMode,
+        switching = rootPageMotion.moving || homeModeMotion.moving,
+        paneBusy = panes.busy,
+        picker = pickerState.phase,
+        overlays = overlayPresence,
+        modal = dialogs.blocksInput || menuRequests.jumpWeekMounted || quickSettings.draft != null ||
+            (screen is Screen.Home && menuRequests.awaitingDestination),
+        copying = courseCopy.active,
+        landscapeMenu = isLandscapeMenuWindow(),
+        preview = personalizationPreviewActive,
     )
+    val homeBackgroundFreezeActive = interactions.freezeBackground
     // Retain data inputs as well as the drawn scene. Foreground editing still uses the live
     // ViewModel state. A copied course must enter layout before its existing landing animation.
     val retainedHomeState = remember(baseVisualState.config.id) { RetainedHomeValue(baseVisualState) }
@@ -444,7 +444,7 @@ fun CourseScheduleAppUi(
     }
     val automaticUpdates = rememberAppUpdateSession()
     AutomaticAppUpdateCheck(automaticUpdates, state.loaded, !versionWelcomeVisible && state.config.autoCheckUpdates)
-    val wallpaperImages by rememberHomeWallpaperImages(visualState.config)
+    val wallpaperImages by rememberHomeWallpaperImages(visualState.config, appUsesDarkTheme(visualState.config))
     val overflowActions = remember { mutableStateOf<List<AddMenuAction>>(emptyList()) }
     val homeWallpaperRecordKey = remember { mutableStateOf<WallpaperPixels?>(null) }
     val pageMotion = remember(rootPageMotion, homeModeMotion, homeSidebarState) {
@@ -474,9 +474,6 @@ fun CourseScheduleAppUi(
         scene.state, startupPhase, screen, homeMode, activeHomeAnchoredOverlay,
         menu.motion, personalizationSession.sliderKey, courseEditorOverlayPhase, dialogs.visible
     )
-    fun campusPullAvailable() = !pullExclusions.blocked && !homeBackgroundOverlayActive &&
-        !courseCopy.active && dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
-        pickerState.phase is CustomizeUiState.Home
     val overlays = rememberHomeOverlayBackdrops(
         scene, homeWindow, courseEditorSessions, courseOverlapPreview, menu.motion,
         previewProgress, campusPull
@@ -496,9 +493,9 @@ fun CourseScheduleAppUi(
     // Previewing another home frame must not reset the user's selected date or week.
     val previewingOtherSchedule = pickerFrames.previewScheduleId != null && visualState.config.id != state.config.id
     val activeState = if (previewingOtherSchedule) state else visualState
-    val activeCalendar = rememberHomeCalendar(activeState.config, activeState.loaded)
+    val activeCalendar = rememberHomeCalendar(activeState)
     val calendar = if (previewingOtherSchedule) {
-        rememberHomeCalendar(visualState.config, visualState.loaded)
+        rememberHomeCalendar(visualState)
     } else activeCalendar
     LaunchedEffect(festiveSettings.isNetworkAllowed, calendar.today) {
         if (festiveSettings.isNetworkAllowed) {
@@ -509,15 +506,12 @@ fun CourseScheduleAppUi(
         }
     }
     val homeShowingAnotherDate = calendar.showingAnotherDate(homeMode)
-    val canUseHomeNavigation = screen is Screen.Home && state.loaded &&
-        !rootPageMotion.moving && !homeModeMotion.moving && !homeBackgroundOverlayActive &&
-        !courseCopy.active && dialogs.request == null && dialogs.rendered == null &&
-        !menuRequests.jumpWeekMounted && quickSettings.draft == null && pickerState.phase is CustomizeUiState.Home
-    val canSelectWeekAddSlot = canUseHomeNavigation && homeMode == HomeMode.Week
+    val canUseHomeNavigation = interactions.canUseHomeNavigation
+    val canSelectWeekAddSlot = interactions.canSelectWeekAddSlot
     editing.BindCourseContext(
         courseCopy, screen, homeMode, visualState.config.id, menu.request, pickerState.overlayVisible,
         calendar.week, homeAdaptiveMetrics.screenWidth, homeAdaptiveMetrics.screenHeight,
-        state.config, state.periods, state.courses, canSelectWeekAddSlot
+        state, canSelectWeekAddSlot
     )
     val courseColors = rememberHomeCourseColors(visualState.config, visualState.courses, wallpaperImages.representativeColors)
     val homeCaptureFrameKey = rememberHomeFrameKey(
@@ -528,10 +522,10 @@ fun CourseScheduleAppUi(
     ) + if (campusPull.assistantReady) "|day-card-hidden" else ""
     val depth = homeOverlayDepth(
         courseEditorSessions, courseOverlapPreview, menu.motion, activeHomeAnchoredOverlay,
-        menu.request, personalizationSession, previewProgress, preserveHomeOverlayMotion
+        menu.request, personalizationSession, previewProgress, interactions.preserveOverlayMotion
     )
     suspend fun awaitHomeBackgroundFrame() = recorder.awaitFrame(
-        homeBackgroundFreezeActive, visualState.config.id, homeCaptureFrameKey, retainedHomeOverlayActive,
+        homeBackgroundFreezeActive, visualState.config.id, homeCaptureFrameKey, overlayPresence.retained,
         homeActive = { screen is Screen.Home }, previewActive = { personalizationPreviewActive },
         sidebar = homeSidebarState
     )
@@ -631,12 +625,9 @@ fun CourseScheduleAppUi(
     // Keep the warmup out of the captured backdrop and let the opaque page cover it.
     // On-demand idle warmup stays active even after inline onboarding so mode switches or
     // unfinished buckets complete quietly on idle VSyncs; warm caches are a zero-cost no-op.
-    val idleShaderWarmupReady = !versionWelcomeVisible &&
-        state.loaded && wallpaperLoadFinished && startupAnimation == "Idle" &&
+    val idleShaderWarmupReady = !versionWelcomeVisible && interactions.idle &&
+        wallpaperLoadFinished && startupAnimation == "Idle" && !homeSidebarState.moving &&
         (screen is Screen.Home || screen is Screen.Config) &&
-        !rootPageMotion.moving && !homeModeMotion.moving && !homeSidebarState.moving &&
-        !homeBackgroundOverlayActive &&
-        dialogs.rendered == null && !menuRequests.jumpWeekMounted &&
         automaticUpdates.dialog == null && !prompts.showAiOffer && !prompts.showFestiveOffer
     CouiIdleWindowShaderWarmup(
         ready = glowSystemMenus && idleShaderWarmupReady,
@@ -682,17 +673,7 @@ fun CourseScheduleAppUi(
     val dockSelect = rememberHomeDockSelection(tabs)
     val dockPlusAnchor = remember { mutableStateOf(HomeDockPlusAnchor(Rect.Zero)) }
     val reportDockPlusAnchor = remember { { anchor: HomeDockPlusAnchor -> dockPlusAnchor.value = anchor } }
-    val dockOpenImport = rememberDockImportAction(importRoute) {
-        homeBackgroundOverlayActive || dialogs.visible || screen !is Screen.Home ||
-            rootPageMotion.moving || homeModeMotion.moving
-    }
-    val sidebarNavigationEnabled = !pageMotion.root.moving && !pageMotion.mode.moving && !panes.busy &&
-        !homeBackgroundOverlayActive && !campusPull.visible &&
-        editing.shortcuts.request == null && !editing.overlap.visible &&
-        !courseCopy.active && !dialogs.visible &&
-        quickSettings.draft == null &&
-        courseEditorRequest == null && courseEditorOverlayPhase == CourseEditorOverlayPhase.Idle &&
-        (!pickerState.overlayVisible || pickerState.phase is CustomizeUiState.Picker)
+    val dockOpenImport = rememberDockImportAction(importRoute) { !canUseHomeNavigation }
     val latestOpenHomeActivityDestination = rememberHomeMenuDestination(
         menu,
         homeWindow,
@@ -720,11 +701,7 @@ fun CourseScheduleAppUi(
         homeMode = homeMode,
         showReturnDateButton = homeShowingAnotherDate && canUseHomeNavigation && !importRoute.dockOpening,
         canSelectWeekAddSlot = canSelectWeekAddSlot,
-        countdownCinematicAvailable = screen is Screen.Home && visualState.loaded &&
-            !homeBackgroundOverlayActive &&
-            !courseCopy.active && dialogs.rendered == null &&
-            !menuRequests.jumpWeekMounted &&
-            pickerState.phase is CustomizeUiState.Home,
+        countdownCinematicAvailable = canUseHomeNavigation && visualState.loaded,
         countdownFromDayCard = homeMode == HomeMode.Day &&
             calendar.date == calendar.today && dayAssistantPager.settled,
         scene = scene,
@@ -825,13 +802,12 @@ fun CourseScheduleAppUi(
         // pull recognizer there can take a dialog slider's drag before it reaches the slider.
         underlayModifier = Modifier.fillMaxSize().observeCoursePointers(editing.flights.tapGate).campusControlCenterPull(
             state = campusPull,
-            enabled = screen is Screen.Home && state.loaded,
+            enabled = interactions.campusGestureMounted,
             canStart = { position ->
                 position.y > with(density) { homeAdaptiveMetrics.safeTop.toPx() } &&
-                    pullExclusions.canStartAt(position) && !homeContentUnderTopBar &&
-                    (campusPull.phase == CampusControlPhase.Collapsing || campusPullAvailable())
+                    pullExclusions.canStartAt(position) && !homeContentUnderTopBar && canUseHomeNavigation
             }
-        ).then(if (courseShortcuts.backgroundActive || courseOverlapPreview.backgroundActive || courseCopy.active) {
+        ).then(if (overlayPresence.popupBackground || courseCopy.active) {
                 Modifier.glassBackdropProducer(scene.centeredDialog)
             } else {
                 Modifier.centeredDialogSceneProducer(scene.centeredDialog)
@@ -886,11 +862,11 @@ fun CourseScheduleAppUi(
                     homeAdaptiveMetrics,
                     scene,
                     config = if (screen is Screen.Config) {
-                        com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig(state.config)
+                        com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig(state.config)
                     } else visualState.config,
                     pickerState = pickerState,
                     scope = appScope,
-                    navigationEnabled = sidebarNavigationEnabled,
+                    navigationEnabled = interactions.canUseSidebar,
                     onTabBarBoundsChanged = { homeTabBarBounds.value = it },
                     onJumpWeek = menuRequests::jumpWeek,
                     onOpenCourses = menuActions.openCourses,
@@ -1016,9 +992,9 @@ fun CourseScheduleAppUi(
                                 onDeleteCourseSingleWeek = { course, week ->
                                     dialogs.delete(listOf(course), week)
                                 },
-                                weekEditInteractionEnabled = pickerState.phase is CustomizeUiState.Home,
+                                weekEditInteractionEnabled = interactions.weekEditInteractionEnabled,
                                 onScheduleLongPress = {
-                                    if (pickerState.phase is CustomizeUiState.Home) {
+                                    if (canUseHomeNavigation) {
                                         menu.pending = null
                                         menu.request = null
                                         if (homeAdaptiveMetrics.isLargeScreen) {
@@ -1049,13 +1025,7 @@ fun CourseScheduleAppUi(
                                 CampusCacheStore.markPullHintSeen(context)
                             }
                         }
-                        val showPullHint = screen is Screen.Home &&
-                            visualState.loaded &&
-                            prompts.ready &&
-                            !pullHintSeen &&
-                            !campusPull.visible &&
-                            pickerState.phase is CustomizeUiState.Home &&
-                            menu.motion.phase == HomeAnchoredOverlayPhase.Idle
+                        val showPullHint = canUseHomeNavigation && visualState.loaded && prompts.ready && !pullHintSeen
                         val hintTopOffset = homeAdaptiveMetrics.safeTop + 66.dp +
                             if (homeMode == HomeMode.Week && weekViewStyle == WeekViewStyle.BOUNDLESS) {
                                 BoundlessWeekHeaderRowHeight + 2.dp
@@ -1085,18 +1055,8 @@ fun CourseScheduleAppUi(
         } // end recorded page including native Dock
 
         FestiveAmbientParticlesLayer(
-            running = screen is Screen.Home &&
-                visualState.loaded &&
-                !versionWelcomeVisible &&
-                pickerState.phase is CustomizeUiState.Home &&
-                !homeBackgroundFreezeActive &&
-                !homeBackgroundOverlayActive &&
-                !campusPull.visible &&
-                !dialogs.visible &&
-                !prompts.showFestiveOffer &&
-                !prompts.showAiOffer &&
-                prompts.holiday == null &&
-                menu.motion.phase == HomeAnchoredOverlayPhase.Idle,
+            running = canUseHomeNavigation && visualState.loaded && !versionWelcomeVisible &&
+                !prompts.showFestiveOffer && !prompts.showAiOffer && prompts.holiday == null,
             dark = appearance.darkTheme,
             modifier = Modifier.zIndex(105f),
         )

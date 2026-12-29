@@ -2,6 +2,9 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.app.Application
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapterSource
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.ShiguangApiAdapterCatalog
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduNetLogStore
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.AiDockWarehouseUpdater

@@ -48,6 +48,7 @@ class ScheduleRepository(database: AppDatabase) {
 
     suspend fun snapshot(): AppState = queries.snapshot()
     suspend fun activeSnapshot(): AppState = queries.activeSnapshot()
+    internal suspend fun activeScheduleId(): Int = queries.activeScheduleId()
     suspend fun scheduleSnapshot(scheduleId: Int): AppState = queries.scheduleSnapshot(scheduleId)
 
     suspend fun previewPeriodSchemeSwitch(scheduleId: Int, schemeId: Long,
@@ -123,8 +124,10 @@ class ScheduleRepository(database: AppDatabase) {
     suspend fun addCourses(courses: List<CourseEntity>, expectedScheduleId: Int? = null) =
         courseEdits.addCourses(courses, expectedScheduleId)
 
-    suspend fun syncCampusExams(scheduleId: Int, exams: List<CourseEntity>): Int =
-        courseEdits.syncCampusExams(scheduleId, exams)
+    internal suspend fun syncCampusExams(
+        config: ScheduleConfigEntity, packId: String, exams: List<CourseEntity>,
+        replaceMissing: Boolean, stillCurrent: () -> Boolean,
+    ): Int = courseEdits.syncCampusExams(config, packId, exams, replaceMissing, stillCurrent)
 
     suspend fun copyCourses(courses: List<CourseEntity>) =
         courseEdits.copyCourses(courses)

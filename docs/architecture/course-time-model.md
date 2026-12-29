@@ -3,6 +3,7 @@
 ## 1. 课程时间与作息模型
 
 - **代码入口**　`:schedule-domain` 提供日期、周次和节次规则。应用的 `model/ScheduleModels.kt` 定义课程与配置，`domain/schedule/CourseTimeResolver.kt` 按日期、组合规则和独立作息解析上课时间。
+- **调休与日期**　`ScheduleCalendar.kt` 的 `occurrenceDate` 分别解析教学日期与日历日期。课程按来源教学周和星期补课，停课时只保留界面占位。考试与独立待办按实际日期匹配，在停课和补课日照常显示与提醒。单周课程只能覆盖对应的常规课程。学期结束后仍可按明确的周次查看考试与待办，教学总周数保持不变。
 - **共享作息方案库（v45+）**：`period_schemes` 与 `period_scheme_times` 作为跨课表可复用的通用作息库；各课表通过 `schedule_config.activePeriodSchemeId` 绑定当前生效方案。
 - **节次分段规则**：按上午 / 中午 / 下午 / 晚上四段维护节数与起始时间；调整分段边界不隐式篡改已有课程编号、总节数或用户自定义时刻。
 - **v50 归一化时间与多条目类型（v52–v53）**：

@@ -30,7 +30,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerSt
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHostContent
 import kotlinx.coroutines.CoroutineScope

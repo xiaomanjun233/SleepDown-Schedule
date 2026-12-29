@@ -3,6 +3,8 @@ package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 import android.content.Context
 import android.util.AtomicFile
 import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
+import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.CourseItemType
@@ -45,6 +47,9 @@ internal data class PendingScheduleRefresh(
 
     val isCampusPackReview get() = bindingId?.startsWith(CampusBindingPrefix) == true
 
+    fun hasCurrentBinding(context: Context) = !isCampusPackReview ||
+        bindingId == "$CampusBindingPrefix$adapterId:${CampusCredentialStore.bindingId(context, adapterId)}"
+
     fun belongsTo(profile: AutoRefreshScheduleProfile?): Boolean = when {
         isCampusPackReview -> true
         else -> profile != null && bindingId == profile.bindingId && profile.matches(schoolId, adapterId, scheduleId)
@@ -79,6 +84,7 @@ internal data class PendingScheduleRefresh(
 
         fun createForCampusPack(
             packId: String,
+            bindingId: String,
             schoolName: String,
             state: AppState,
             courses: List<CourseEntity>,
@@ -90,7 +96,7 @@ internal data class PendingScheduleRefresh(
                 scheduleId = state.config.id,
                 schoolId = "$CampusBindingPrefix$packId",
                 adapterId = packId,
-                bindingId = "$CampusBindingPrefix$packId",
+                bindingId = "$CampusBindingPrefix$packId:$bindingId",
                 schoolName = schoolName,
                 before = classCourses.map(RefreshCourse::from),
                 beforeOriginalTimes = comparisonClocks(classCourses, state),
@@ -131,7 +137,7 @@ internal object AutoRefreshReviewStore {
     private var initialized = false
     private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, "pending-schedule-refresh.json"))
 
-    @Synchronized fun observe(context: Context): StateFlow<PendingScheduleRefresh?> {
+    private fun ensureLoaded(context: Context) {
         if (!initialized) {
             val saved = file(context)
             // A malformed pending file must never trigger a database replacement.
@@ -139,6 +145,24 @@ internal object AutoRefreshReviewStore {
                 json.decodeFromString<PendingScheduleRefresh>(saved.readFully().toString(Charsets.UTF_8))
             }.getOrNull() else null
             initialized = true
+        }
+    }
+
+    /** Account writes run on IO. Do not leave a prior school's choices visible to existing collectors. */
+    @Synchronized fun invalidateStaleBinding(context: Context) {
+        ensureLoaded(context)
+        val pending = state.value ?: return
+        if (!pending.isActive(context)) clear(context)
+    }
+
+    private fun PendingScheduleRefresh.isActive(context: Context) = !isCampusPackReview ||
+        (hasCurrentBinding(context) && CampusCacheStore.loadMeta(context).selectedPackId == adapterId)
+
+    @Synchronized fun observe(context: Context): StateFlow<PendingScheduleRefresh?> {
+        ensureLoaded(context)
+        if (state.value?.hasCurrentBinding(context) == false) {
+            state.value = null
+            deferred.value = null
         }
         return state
     }
@@ -153,6 +177,7 @@ internal object AutoRefreshReviewStore {
     }
 
     @Synchronized fun save(context: Context, pending: PendingScheduleRefresh) {
+        require(pending.isActive(context)) { context.getString(com.xiaomanjun.sleepdownschedule.R.string.auto_refresh_review_binding_changed) }
         val target = file(context)
         val stream = target.startWrite()
         try {

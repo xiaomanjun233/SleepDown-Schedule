@@ -250,8 +250,9 @@ internal data class CampusCardSnapshot(
 @Composable
 private fun rememberCampusControlPreview(visible: Boolean, version: Int): CampusControlPreview {
     val context = LocalContext.current
-    var preview by remember(context) { mutableStateOf<CampusControlPreview?>(null) }
-    LaunchedEffect(context, visible, version) {
+    val bindingVersion by CampusCredentialStore.bindingChanges.collectAsState()
+    var preview by remember(context, bindingVersion) { mutableStateOf<CampusControlPreview?>(null) }
+    LaunchedEffect(context, visible, version, bindingVersion) {
         if (visible || preview == null) {
             preview = withContext(Dispatchers.IO) { loadCampusPreview(context.applicationContext, visible) }
         } else if (preview?.records != null) {

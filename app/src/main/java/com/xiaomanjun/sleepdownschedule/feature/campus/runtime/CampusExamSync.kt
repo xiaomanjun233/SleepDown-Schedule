@@ -6,16 +6,21 @@ import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.CourseItemType
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
 import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
+import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamParser
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseAnchorPeriodsForTimeRange
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry
-import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
+import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
-import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Pure mapper converting Campus Life exams into Home schedule [CourseEntity] items with
@@ -29,41 +34,17 @@ internal fun mapCampusExamsToCourses(
 ): List<CourseEntity> {
     if (entries.isEmpty()) return emptyList()
     val week1Start = scheduleWeekStartDate(config, 1)
-    val sortedPeriods = periods.sortedBy { it.periodIndex }
-    val parsedPeriods = sortedPeriods.mapNotNull { period ->
-        val start = runCatching { LocalTime.parse(period.startTime) }.getOrNull() ?: return@mapNotNull null
-        val end = runCatching { LocalTime.parse(period.endTime) }.getOrNull() ?: return@mapNotNull null
-        Triple(period.periodIndex, start, end)
-    }
-    val earliestBell = parsedPeriods.minByOrNull { it.second }?.second
 
     return entries.mapNotNull { entry ->
-        val date = runCatching { LocalDate.parse(entry.date) }.getOrNull() ?: return@mapNotNull null
+        require(entry.title.isNotBlank() && entry.id.isNotBlank()) { "考试记录不完整" }
+        val date = LocalDate.parse(entry.date)
+        val start = LocalTime.parse(entry.startTime)
+        val end = LocalTime.parse(entry.endTime)
+        require(start < end) { "考试时间无效" }
         val daysSinceStart = ChronoUnit.DAYS.between(week1Start, date)
         if (daysSinceStart < 0L) return@mapNotNull null
         val week = (daysSinceStart / 7L).toInt() + 1
-        if (week !in 1..maxOf(config.totalWeeks.coerceAtLeast(1), 40)) return@mapNotNull null
-
-        val rawStart = runCatching { LocalTime.parse(entry.startTime) }.getOrNull()
-        val rawEnd = runCatching { LocalTime.parse(entry.endTime) }.getOrNull()
-        val validClock = rawStart != null && rawEnd != null && rawEnd.isAfter(rawStart)
-        val clampedStart = if (validClock && earliestBell != null && rawStart!!.isBefore(earliestBell)) earliestBell else rawStart
-        val useCustomClock = validClock && clampedStart != null && rawEnd!!.isAfter(clampedStart)
-
-        val matchedPeriods = if (validClock && parsedPeriods.isNotEmpty()) {
-            val overlapping = parsedPeriods.filter { (_, pStart, pEnd) ->
-                pStart.isBefore(rawEnd) && pEnd.isAfter(rawStart)
-            }.map { it.first }
-            overlapping.ifEmpty {
-                val startMin = rawStart!!.hour * 60 + rawStart.minute
-                val nearest = parsedPeriods.minByOrNull { (_, pStart, _) ->
-                    kotlin.math.abs((pStart.hour * 60 + pStart.minute) - startMin)
-                }?.first
-                listOfNotNull(nearest)
-            }
-        } else {
-            listOf(sortedPeriods.firstOrNull()?.periodIndex ?: 1)
-        }.ifEmpty { listOf(1) }
+        if (week !in 1..maxOf(config.totalWeeks, 40)) return@mapNotNull null
 
         val location = listOfNotNull(
             entry.location.trim().takeIf { it.isNotEmpty() },
@@ -72,16 +53,17 @@ internal fun mapCampusExamsToCourses(
 
         CourseEntity(
             id = 0L,
-            name = entry.title.trim().ifBlank { return@mapNotNull null },
+            name = entry.title.trim(),
             teacher = null,
             location = location,
             weekday = date.dayOfWeek.value,
-            periods = matchedPeriods,
+            // Anchors locate the card on the grid. They must never change the actual exam time.
+            periods = courseAnchorPeriodsForTimeRange(start, end, periods),
             weeks = listOf(week),
             weekParity = WeekParity.ALL,
             note = entry.note.trim().ifBlank { null },
-            customStartTime = if (useCustomClock) clampedStart.toString().take(5) else null,
-            customEndTime = if (useCustomClock) rawEnd.toString().take(5) else null,
+            customStartTime = start.toString(),
+            customEndTime = end.toString(),
             scheduleId = config.id,
             itemType = CourseItemType.EXAM,
             externalKey = "campus_exam:$packId:${entry.id}",
@@ -89,47 +71,56 @@ internal fun mapCampusExamsToCourses(
     }
 }
 
-private val lastAutoSyncedExamSignature = AtomicReference<String?>(null)
+private val examSyncMutex = Mutex()
+private data class SyncedExams(
+    val scheduleId: Int, val bindingId: String, val packId: String,
+    val firstWeek: LocalDate, val totalWeeks: Int, val updatedAt: Long, val periods: List<PeriodEntity>,
+)
+private var lastSync: SyncedExams? = null
 
-private fun examSyncSignature(scheduleId: Int, packId: String, entries: List<CampusExamEntry>): String =
-    "$scheduleId|$packId|${entries.size}|${entries.hashCode()}"
-
-/**
- * Syncs cached/fetched Campus Life exams into the active schedule so they appear directly on the
- * Home week & day schedules with custom exam icons.
- */
-internal suspend fun syncCampusExamsToSchedule(
-    context: Context,
-    packId: String,
-    entries: List<CampusExamEntry>,
-    appState: AppState? = null,
-): Int {
-    val app = context.applicationContext
-    val repository = app.scheduleDataOrNull?.repository ?: return 0
-    val snapshot = appState ?: repository.activeSnapshot()
-    val mapped = mapCampusExamsToCourses(packId, entries, snapshot.config, snapshot.periods)
-    val count = repository.syncCampusExams(snapshot.config.id, mapped)
-    lastAutoSyncedExamSignature.set(examSyncSignature(snapshot.config.id, packId, entries))
-    runCatching { NotificationScheduler.refreshToday(app, repository.activeSnapshot()) }
-    runCatching { TodayCoursesWidgetProvider.refreshAll(app) }
-    return count
+/** Only a complete, freshly fetched response can confirm an empty timetable. */
+internal suspend fun saveFetchedCampusExams(
+    context: Context, packId: String, bindingId: String, records: List<CampusRecord>, now: Long,
+    expectedScheduleId: Int? = null,
+): Pair<Int, Int> = examSyncMutex.withLock {
+    val entries = CampusExamParser.toEntries(packId, records).sortedWith(compareBy({ it.date }, { it.startTime }))
+    val count = syncCampusExamsToSchedule(context, packId, bindingId, entries, expectedScheduleId, now, fresh = true)
+    CampusCacheStore.commitRecords(context, packId, bindingId, CampusCacheStore.CapabilityExams, now) {
+        CampusCacheStore.saveExams(context, packId, entries, now)
+    }
+    entries.size to count
 }
 
-/**
- * Idempotently auto-syncs Campus Life exams into the active schedule whenever exams or the active
- * schedule change, without requiring any manual button press.
- */
 internal suspend fun autoSyncCampusExamsToSchedule(
-    context: Context,
-    packId: String,
-    entries: List<CampusExamEntry>,
-    appState: AppState? = null,
+    context: Context, packId: String, entries: List<CampusExamEntry>, appState: AppState? = null,
+): Int = examSyncMutex.withLock {
+    if (entries.isEmpty()) return@withLock 0
+    val bindingId = CampusCredentialStore.bindingId(context, packId)
+    val cache = CampusCacheStore.loadExams(context)
+    if (cache.packId != packId || cache.exams != entries) return@withLock 0
+    syncCampusExamsToSchedule(context, packId, bindingId, entries, appState?.config?.id, cache.updatedAt, fresh = false)
+}
+
+private suspend fun syncCampusExamsToSchedule(
+    context: Context, packId: String, bindingId: String, entries: List<CampusExamEntry>,
+    expectedScheduleId: Int?, updatedAt: Long, fresh: Boolean,
 ): Int {
-    if (entries.isEmpty()) return 0
     val app = context.applicationContext
     val repository = app.scheduleDataOrNull?.repository ?: return 0
-    val snapshot = appState ?: repository.activeSnapshot()
-    val signature = examSyncSignature(snapshot.config.id, packId, entries)
-    if (lastAutoSyncedExamSignature.get() == signature) return 0
-    return syncCampusExamsToSchedule(context, packId, entries, snapshot)
+    val snapshot = repository.activeSnapshot()
+    val config = snapshot.config
+    require(expectedScheduleId == null || expectedScheduleId == config.id) { "课表已切换，请重新刷新" }
+    val mapped = mapCampusExamsToCourses(packId, entries, config, snapshot.periods)
+    // A history-only response has no authority to clear the selected semester.
+    if (entries.isNotEmpty() && mapped.isEmpty()) return 0
+    val signature = SyncedExams(config.id, bindingId, packId, scheduleWeekStartDate(config, 1),
+        config.totalWeeks, updatedAt, snapshot.periods)
+    if (!fresh && lastSync == signature) return 0
+    val count = repository.syncCampusExams(config, packId, mapped, replaceMissing = fresh) {
+        CampusCredentialStore.bindingId(app, packId) == bindingId &&
+            CampusCacheStore.loadMeta(app).selectedPackId == packId
+    }
+    lastSync = signature
+    (app as? ScheduleRefreshOwner)?.scheduleRefresh?.request()
+    return count
 }

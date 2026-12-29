@@ -104,16 +104,16 @@ internal fun LazyListScope.dayScheduleItems(
             CompositionLocalProvider(LocalCourseTextMotionFrozen provides rememberUpdatedState(scrolling())) {
                 DayTimelineCourse(
                     course = course,
-                    currentWeek = day.week ?: effectiveCurrentWeek(config, date),
+                    currentWeek = day.weekFor(course) ?: effectiveCurrentWeek(config, date),
                     periods = day.periods,
                     cardColor = cardColor,
                     backdrop = backdrop,
                     config = config,
                     onCourseClick = onCourseClick,
                     tabletFontScale = tabletFontScale,
-                    readOnly = day.readOnly,
+                    readOnly = day.readOnly(course),
                     occurrenceDate = date,
-                    muted = day.cancelled
+                    muted = day.muted(course)
                 )
             }
         }

@@ -1,7 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.*
+import com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolCall
+import com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolName
 import com.xiaomanjun.sleepdownschedule.feature.agent.buildDayAgentFacts
+import com.xiaomanjun.sleepdownschedule.feature.agent.executeAgentReadTools
+import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -83,6 +87,74 @@ class ScheduleAdjustmentsTest {
             val grid = weekCourseBuckets(state.courses, week, config, day.date, state.timetableCatalog, day.periods)
             assertEquals(grid.byWeekday.getValue(day.date.dayOfWeek.value), day.courses)
         }
+    }
+
+    @Test fun holidaysAndMakeupsMoveOnlyLessonsAcrossWeeks() {
+        val exam = regular.copy(id = 44, itemType = CourseItemType.EXAM)
+        val otherExam = exam.copy(id = 45, weekday = 6, weeks = listOf(3), weekParity = WeekParity.ALL)
+        val todo = otherExam.copy(id = 46, itemType = CourseItemType.TODO)
+        val sample = state.copy(courses = listOf(regular, exam, otherExam, todo))
+        val rest = scheduleDisplayDay(sample, source)
+        assertTrue(rest.muted(regular))
+        assertFalse(rest.muted(exam))
+        assertFalse(rest.readOnly(exam))
+        assertEquals(listOf(44L), coursesForDate(sample, source).map { it.id })
+        val makeup = scheduleDisplayDay(sample, target)
+        assertEquals(setOf(42L, 45L, 46L), makeup.courses.map { it.id }.toSet())
+        assertEquals(2, makeup.weekFor(regular))
+        assertEquals(3, makeup.weekFor(otherExam))
+        assertFalse(makeup.readOnly(otherExam))
+        assertEquals(setOf(42L, 45L, 46L), coursesForDate(sample, target).map { it.id }.toSet())
+        val grid = scheduleDisplayWeek(sample, 3, target).buckets
+        assertEquals(setOf(42L, 45L, 46L), grid.byWeekday.getValue(6).map { it.id }.toSet())
+        val overlap = resolveLiveOverlapEntriesForDay(sample, 3, 6, setOf(42L, 45L))
+        assertEquals(setOf(42L, 45L, 46L), overlap.map { it.course.id }.toSet())
+        assertTrue(overlap.single { it.course.id == 45L }.editingAllowed)
+        assertFalse(overlap.single { it.course.id == 42L }.editingAllowed)
+        val facts = buildDayAgentFacts(sample.courses, sample.periods, config, target, null)
+        assertEquals(source, facts.today.single { it.course.id == 42L }.originalDate)
+        assertNull(facts.today.single { it.course.id == 45L }.originalDate)
+        assertEquals(3, facts.today.single { it.course.id == 45L }.teachingWeek)
+        val edits = com.xiaomanjun.sleepdownschedule.feature.agent.parseAgentActions("""
+            <agent_actions>[
+              {"type":"UPDATE_COURSE","courseId":42,"course":{"name":"补课调整"}},
+              {"type":"UPDATE_COURSE","courseId":45,"course":{"name":"考试调整"}}
+            ]</agent_actions>
+        """.trimIndent(), facts).actions
+        assertEquals(listOf(2, 3), edits.map { it.targetWeek })
+    }
+
+    @Test fun sameNameSingleWeekEventsCannotShadowARecurringLesson() {
+        val lesson = regular.copy(weekParity = WeekParity.ALL, weeks = listOf(1, 2, 3))
+        val exam = lesson.copy(id = 43, itemType = CourseItemType.EXAM, weeks = listOf(2))
+        val sample = state.copy(config = config.copy(scheduleAdjustmentsJson = ""), courses = listOf(lesson, exam))
+        val expected = setOf(42L, 43L)
+        assertEquals(expected, scheduleDisplayDay(sample, source).courses.map { it.id }.toSet())
+        assertEquals(expected, scheduleDisplayWeek(sample, 2, source).buckets.visibleCourses.map { it.id }.toSet())
+        assertEquals(expected, coursesForDate(sample, source).map { it.id }.toSet())
+    }
+
+    @Test fun postTermEventsAreBrowsableAndVisibleWithoutExtendingTheTeachingTerm() {
+        val date = target.plusWeeks(1)
+        val cfg = config.copy(totalWeeks = 3, scheduleAdjustmentsJson = encodeScheduleAdjustments(
+            listOf(ScheduleAdjustment(date.toString(), allDayPlaceholder = true))))
+        val lesson = regular.copy(weekday = 6, weeks = listOf(4))
+        val exam = lesson.copy(id = 43, itemType = CourseItemType.EXAM)
+        val sample = state.copy(config = cfg, courses = listOf(lesson, exam))
+        val day = scheduleDisplayDay(sample, date)
+        assertEquals(43L, day.courses.single().id)
+        assertEquals(4, day.weekFor(exam))
+        assertFalse(day.muted(exam))
+        assertNull(scheduleWeekForDateOrNull(cfg, date))
+        assertEquals(date, scheduleDayNavigationRange(cfg, source, sample.courses)?.endInclusive)
+        assertEquals(43L, coursesForDate(sample, date).single().id)
+        val bucket = scheduleDisplayWeek(sample, 4, date).buckets
+        assertTrue(bucket.weekendHasCourse)
+        assertEquals(43L, bucket.visibleCourses.single().id)
+        val facts = buildDayAgentFacts(sample.courses, sample.periods, cfg, date, null)
+        assertEquals(43L, facts.today.single().course.id)
+        val week = executeAgentReadTools(listOf(AgentToolCall("week", AgentToolName.GET_WEEK_SCHEDULE)), facts)
+        assertTrue(week.single().content.contains(exam.name))
     }
 
     @Test fun manualWeekUsesTheBrowsedDateAsTheMakeupAnchorEvenWithSundayStart() {

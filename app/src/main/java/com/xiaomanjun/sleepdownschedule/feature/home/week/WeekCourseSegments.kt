@@ -4,11 +4,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset
 import com.xiaomanjun.sleepdownschedule.domain.course.WeekConflictGroup
 import com.xiaomanjun.sleepdownschedule.domain.course.WeekCourseSegment
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
@@ -18,6 +22,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.layoutScheduleOverl
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.overlapEntryKey
 import com.xiaomanjun.sleepdownschedule.hasCustomTime
 import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import java.time.LocalDate
 import kotlinx.coroutines.flow.map
 
 internal data class WeekOverlapSegmentMeta(
@@ -184,16 +189,19 @@ internal fun renderedWeekSegments(
 }
 
 internal fun resolveLiveOverlapEntriesForDay(
-    courses: List<CourseEntity>,
-    periods: List<PeriodEntity>,
-    config: ScheduleConfigEntity,
+    state: AppState,
     week: Int,
     weekday: Int,
     anchorCourseIds: Set<Long>
 ): List<ScheduleOverlapEntry> {
     if (anchorCourseIds.isEmpty()) return emptyList()
-    val weekCourses = com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek(courses, week)
-    val dayCourses = weekCourses.filter { it.weekday == weekday }
+    val today = LocalDate.now()
+    val date = scheduleWeekStartDate(state.config, week, today).plusDays(scheduleWeekdayOffset(state.config, weekday))
+    val adjustment = scheduleAdjustmentForDate(state.config, date)
+    val (periods, buckets) = scheduleDisplayWeek(state, week, today)
+    val dayCourses = buckets.byWeekday[weekday].orEmpty().filterNot {
+        it.followsTeachingCalendar && adjustment?.allDayPlaceholder == true && adjustment.sourceDate == null
+    }
     if (dayCourses.isEmpty()) return emptyList()
     val periodIndexes = periods.map { it.periodIndex }
     val segments = renderedWeekSegments(
@@ -203,17 +211,10 @@ internal fun resolveLiveOverlapEntriesForDay(
         conflictFocusCourseId = null,
         conflictFocusCourseKey = null
     )
-    val startDate = scheduleWeekStartDate(config, week)
-    val adjustment = com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate(
-        config,
-        startDate.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, weekday))
-    )
     val editingAllowed = adjustment == null
     val muted = adjustment != null && adjustment.sourceDate == null
     val adjustmentLabel = if (!editingAllowed) if (muted) "停" else "补" else null
-    val adjustedDate = if (editingAllowed) null else adjustment?.let {
-        startDate.plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(config, weekday))
-    }
+    val adjustedDate = date.takeIf { adjustment != null }
     val matchedGroup = segments
         .filter { it.overlapGroup.any { meta -> meta.course.id in anchorCourseIds } }
         .maxByOrNull { it.overlapGroup.size }
@@ -228,10 +229,10 @@ internal fun resolveLiveOverlapEntriesForDay(
             week = week,
             startSlot = meta.startSlot,
             endSlot = meta.endSlot,
-            editingAllowed = editingAllowed,
-            muted = muted,
-            adjustmentLabel = adjustmentLabel,
-            adjustedOccurrenceDate = adjustedDate,
+            editingAllowed = editingAllowed || !meta.course.followsTeachingCalendar,
+            muted = muted && meta.course.followsTeachingCalendar,
+            adjustmentLabel = adjustmentLabel.takeIf { meta.course.followsTeachingCalendar },
+            adjustedOccurrenceDate = adjustedDate.takeIf { meta.course.followsTeachingCalendar },
             isTopInGrid = meta.isTopInGrid
         )
     }

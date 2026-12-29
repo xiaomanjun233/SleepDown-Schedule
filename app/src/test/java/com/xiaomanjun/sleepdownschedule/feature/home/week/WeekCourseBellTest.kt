@@ -7,7 +7,7 @@ import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.timingPreviewState
 import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
 import com.xiaomanjun.sleepdownschedule.feature.home.weekDayTimeline
-import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJson
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals

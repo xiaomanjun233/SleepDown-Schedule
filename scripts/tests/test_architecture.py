@@ -177,6 +177,51 @@ class ArchitectureTest(unittest.TestCase):
             self.assertEqual({(schedule, scene), (scene, schedule)},
                              architecture.cyclic_edges(architecture.scan(root)[0]))
 
+    def package_cycles(self, files):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace(".", "/")
+            for name, content in files.items():
+                path = base / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content.replace("PKG", architecture.PACKAGE), encoding="utf-8")
+            return architecture.cyclic_edges(architecture.scan(root)[0])
+
+    def test_nested_siblings_include_wildcards_qualified_calls_and_root_aliases(self):
+        edges = self.package_cycles({
+            "Aliases.kt": "typealias Week = PKG.feature.home.week.layout.Grid",
+            "feature/home/week/layout/Grid.kt": "import PKG.feature.home.overlay.*",
+            "feature/home/overlay/Card.kt": "import PKG.*\nval card: Week? = null",
+            "core/legal/Consent.kt": "val current = PKG.core.remoteconfig.Config.state.value",
+            "core/remoteconfig/Config.kt": "import PKG.core.legal.Consent as Permission",
+        })
+        self.assertEqual({
+            ("feature.home.week", "feature.home.overlay"), ("feature.home.overlay", "feature.home.week"),
+            ("core.legal", "core.remoteconfig"), ("core.remoteconfig", "core.legal"),
+        }, edges)
+
+    def test_three_ui_packages_form_a_cycle_without_direct_reciprocal_imports(self):
+        edges = self.package_cycles({
+            "ui/controls/Button.kt": "import PKG.ui.settings.LocalTheme",
+            "ui/settings/Theme.kt": "import PKG.ui.scaffold.layout.*",
+            "ui/scaffold/layout/Detail.kt": "fun draw() = PKG.ui.controls.button()",
+            "ui/debug/Debug.kt": "import PKG.ui.controls.button",
+        })
+        self.assertEqual({("ui.controls", "ui.settings"), ("ui.settings", "ui.scaffold"),
+                          ("ui.scaffold", "ui.controls")}, edges)
+
+    def test_import_adapter_cannot_cycle_back_through_the_host(self):
+        host, adapter = "feature.importing", "feature.importing.shiguang"
+        files = {
+            "feature/importing/Import.kt": "import PKG.feature.importing.shiguang.Bridge",
+            "feature/importing/shiguang/Bridge.kt": "import PKG.feature.importing.*",
+        }
+        self.assertEqual({(host, adapter), (adapter, host)}, self.package_cycles(files))
+        files["feature/importing/shiguang/Bridge.kt"] = (
+            "import PKG.feature.importing.shiguang.State.Ready\n"
+            "val text = \"PKG.feature.importing.fromJson\" // PKG.feature.importing.Legacy")
+        self.assertFalse(self.package_cycles(files))
+
     def test_only_edges_inside_cycle_are_reported(self):
         deps = [self.dependency("app", "feature.one"), self.dependency("feature.one", "feature.two"),
                 self.dependency("feature.two", "feature.one"), self.dependency("feature.two", "ui")]

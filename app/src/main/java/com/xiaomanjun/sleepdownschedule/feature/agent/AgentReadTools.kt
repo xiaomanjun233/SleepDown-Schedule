@@ -153,7 +153,7 @@ private fun agentCourseSearchResult(arguments: Map<String, String>, facts: DayAg
 
 private fun agentWeekResult(facts: DayAgentFacts): String = buildString {
     appendLine("学期状态=${facts.termState.name}（${facts.termStatus}）")
-    if (facts.termState !in setOf(ScheduleTermState.MANUAL, ScheduleTermState.ACTIVE)) {
+    if (facts.week.isEmpty() && facts.termState !in setOf(ScheduleTermState.MANUAL, ScheduleTermState.ACTIVE)) {
         append("当前没有有效教学周")
     } else {
         append(

@@ -15,6 +15,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
+import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment
+import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
 import org.json.JSONObject
 
@@ -289,6 +291,35 @@ class NotificationSchedulingTest {
         assertEquals("提交作业", islandJson.getJSONObject("param_island")
             .getJSONObject("bigIslandArea").getJSONObject("textInfo").getString("title"))
         assertEquals("", islandJson.getJSONObject("hintInfo").getString("subContent"))
+    }
+
+    @Test
+    fun adjustedLessonMovesButExamAlarmKeepsItsDateAndExactClock() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val rest = LocalDate.of(2026, 3, 11)
+        val makeup = rest.plusDays(10)
+        val config = defaultConfig().copy(
+            autoCurrentWeek = true, termStartDate = "2026-03-02", notificationsEnabled = true,
+            notificationMode = NotificationMode.LIVE_UPDATE,
+            scheduleAdjustmentsJson = encodeScheduleAdjustments(listOf(
+                ScheduleAdjustment(rest.toString(), allDayPlaceholder = true),
+                ScheduleAdjustment(makeup.toString(), rest.toString()),
+            )),
+        )
+        val lesson = CourseEntity(1, "高数", null, null, 3, listOf(1), listOf(2), WeekParity.ALL, null)
+        val exam = lesson.copy(id = 2, itemType = CourseItemType.EXAM,
+            customStartTime = "06:45", customEndTime = "07:45")
+        val state = AppState(courses = listOf(lesson, exam), config = config,
+            periods = listOf(PeriodEntity(1, "08:00", "08:45")))
+        val prefs = LiveUpdatePreferencesSnapshot(
+            duringClassEnabled = true, breakStatusEnabled = false, tomorrowReminderEnabled = false,
+            tomorrowReminderTime = LocalTime.of(22, 0), examReminderEnabled = true, examLeadMinutes = 30,
+        )
+        val payload = ReminderPlan.coursePayloadsForDate(state, rest, prefs, zone).single()
+        assertEquals(LiveUpdateKind.EXAM, payload.kind)
+        assertEquals(rest.atTime(6, 45).atZone(zone).toInstant().toEpochMilli(), payload.startAtMillis())
+        assertEquals(rest.atTime(7, 45).atZone(zone).toInstant().toEpochMilli(), payload.endAtMillis())
+        assertEquals(LiveUpdateKind.COURSE, ReminderPlan.coursePayloadsForDate(state, makeup, prefs, zone).single().kind)
     }
 
     @Test

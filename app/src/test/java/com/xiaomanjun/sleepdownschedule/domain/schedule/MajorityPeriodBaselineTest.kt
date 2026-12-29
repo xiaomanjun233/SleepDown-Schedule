@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
-import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJson
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangImportSession
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdatePreferencesSnapshot
 import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderPlan

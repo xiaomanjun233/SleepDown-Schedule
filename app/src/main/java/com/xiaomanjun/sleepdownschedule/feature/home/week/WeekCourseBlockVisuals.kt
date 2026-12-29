@@ -39,9 +39,11 @@ import com.xiaomanjun.sleepdownschedule.CourseEntity
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.feature.course.card.CourseAdjustmentBadge
 import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseCardTextContent
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekEditLandingImpactTransform
 import com.xiaomanjun.sleepdownschedule.feature.course.card.courseAdjustmentBadgeHeight
 import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeContentInset
 import com.xiaomanjun.sleepdownschedule.feature.course.card.courseBadgeCornerAnchor
+import com.xiaomanjun.sleepdownschedule.feature.course.card.weekEditLandingImpactTransform
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseOverlapBadge
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard

@@ -50,6 +50,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogRenderInRootScaffold
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 
 /** Business model for global cascading & dropdown menus backed by COUI-Kit Menu visuals. */
 @Immutable

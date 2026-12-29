@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
+
 internal data class EduSchoolAdapterGroup(
     val school: EduSchool,
     val adapters: List<EduAdapter>

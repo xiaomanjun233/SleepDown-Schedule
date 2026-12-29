@@ -39,7 +39,7 @@ import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableFr
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.campusTimetableToImportDraft
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshFrequency
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewStore

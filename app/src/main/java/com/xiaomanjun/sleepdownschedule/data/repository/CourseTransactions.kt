@@ -241,14 +241,23 @@ internal class CourseTransactions(
     }
 
     /**
-     * Atomically replaces synced Campus Life exams for [scheduleId] without touching regular
+     * Only a fresh snapshot can remove exams. Cached entries can be replayed without touching regular
      * courses, user todos, or manually created entries.
      */
-    suspend fun syncCampusExams(scheduleId: Int, exams: List<CourseEntity>): Int = database.withTransaction {
-        val targetId = if (scheduleId > 0) scheduleId else activeScheduleId()
+    suspend fun syncCampusExams(
+        config: ScheduleConfigEntity, packId: String, exams: List<CourseEntity>,
+        replaceMissing: Boolean, stillCurrent: () -> Boolean,
+    ): Int = database.withTransaction {
+        val targetId = config.id
+        val prefix = "campus_exam:$packId:"
+        require(packId.isNotBlank() && exams.all { it.externalKey?.startsWith(prefix) == true })
+        val current = configDao.getConfig(targetId)
+        require(activeScheduleId() == targetId && current != null && current.totalWeeks == config.totalWeeks &&
+            scheduleWeekStartDate(current, 1) == scheduleWeekStartDate(config, 1)) { "课表已变更，请重新刷新" }
+        check(stillCurrent()) { "学校账号已切换，请重新刷新" }
         val existing = courseDao.getCourses(targetId)
         val existingSynced = existing.filter {
-            it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith("campus_exam:") == true
+            it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith(prefix) == true
         }
         val existingByKey = existingSynced.associateBy { it.externalKey }
         val normalized = if (exams.isEmpty()) emptyList() else {
@@ -268,11 +277,14 @@ internal class CourseTransactions(
                 existing = existing,
             )
         }
-        val keepIds = normalized.mapNotNull { it.id.takeIf { id -> id > 0L } }.toSet()
-        existingSynced.filterNot { it.id in keepIds }.forEach { courseDao.deleteCourse(it.id) }
+        if (replaceMissing) {
+            val keepIds = normalized.mapTo(hashSetOf()) { it.id }
+            existingSynced.filterNot { it.id in keepIds }.forEach { courseDao.deleteCourse(it.id) }
+        }
         if (normalized.isNotEmpty()) {
             courseDao.insertCourses(normalized)
         }
+        check(stillCurrent()) { "学校账号已切换，请重新刷新" }
         normalized.size
     }
 }

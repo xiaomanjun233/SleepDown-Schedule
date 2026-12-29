@@ -41,7 +41,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageSt
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarTextButton
+import com.xiaomanjun.sleepdownschedule.ui.controls.CouiSettingsToolbarTextButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme

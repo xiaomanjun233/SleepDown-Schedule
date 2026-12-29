@@ -59,6 +59,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.controls.ConicGlowProgressRing
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 import kotlin.math.min
 import kotlinx.coroutines.flow.map
 import com.itos.coui.effect.couiButtonFeedback

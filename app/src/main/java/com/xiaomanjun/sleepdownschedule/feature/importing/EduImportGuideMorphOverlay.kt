@@ -62,6 +62,7 @@ import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.glass.ui.EduImportGuideSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.fixedGuideContentSize
 import com.xiaomanjun.sleepdownschedule.glass.ui.platformMotionBlurRenderEffect

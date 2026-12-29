@@ -193,8 +193,11 @@ class CampusPackRepository(
         }.getOrNull()
     }
 
-    fun catalogueNeedsRefresh(context: Context, nowMillis: Long = System.currentTimeMillis()): Boolean {
-        if (cachedCatalogue(context) == null) return true
+    fun catalogueNeedsRefresh(
+        context: Context, nowMillis: Long = System.currentTimeMillis(),
+        catalogue: CampusPackCatalogue? = cachedCatalogue(context),
+    ): Boolean {
+        if (catalogue == null) return true
         val last = CampusCacheStore.loadMeta(context).catalogueUpdatedAt
         return last <= 0L || nowMillis - last >= AutoUpdateIntervalMs
     }
@@ -329,12 +332,13 @@ class CampusPackRepository(
         }
     }
 
-    suspend fun updateInstalledPack(context: Context, pack: CampusPack): CampusPack = withContext(Dispatchers.IO) {
+    suspend fun updateInstalledPack(
+        context: Context, pack: CampusPack, catalogue: CampusPackCatalogue? = null,
+    ): CampusPack = withContext(Dispatchers.IO) {
         if (isDebugPack(pack.id)) return@withContext pack
         val app = context.applicationContext
         val current = installedPack(app, pack.id) ?: pack
-        val catalogue = refreshCatalogue(app)
-        val summary = catalogue.packs.firstOrNull { it.id == current.id }
+        val summary = (catalogue ?: refreshCatalogue(app)).packs.firstOrNull { it.id == current.id }
         val latest = if (summary != null && isNewerVersion(summary.version, current.version)) {
             downloadPack(app, summary)
         } else {
@@ -391,7 +395,7 @@ class CampusPackRepository(
     fun signOut(context: Context, id: String) {
         val app = context.applicationContext
         CampusCredentialStore.clear(app, id)
-        com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusSessionCache.shared.invalidatePack(id)
+        com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache.shared.invalidatePack(id)
         CampusCacheStore.updateMeta(app) { meta ->
             meta.copy(selectedPackId = meta.selectedPackId?.takeUnless { it == id })
         }
@@ -404,7 +408,7 @@ class CampusPackRepository(
             packFile(app, id).delete()
             extensionFile(app, id).delete()
         }
-        com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusSessionCache.shared.invalidatePack(id)
+        com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache.shared.invalidatePack(id)
         CampusCacheStore.updateMeta(app) { meta ->
             meta.copy(
                 installedIds = meta.installedIds - id,

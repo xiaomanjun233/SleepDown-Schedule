@@ -33,8 +33,6 @@ internal val LocalSleepDownSettingsTheme = compositionLocalOf { false }
 internal val LocalGlassSettingsContentTopPadding = compositionLocalOf<Dp?> { null }
 internal val LocalSettingsPopupBackdrop = compositionLocalOf<Backdrop?> { null }
 internal val LocalPopupUnderlayOwner = compositionLocalOf<Backdrop?> { null }
-// A page can temporarily move its chrome away while an in-place editor owns navigation.
-internal val LocalSettingsEditorProgress = compositionLocalOf<androidx.compose.runtime.MutableFloatState?> { null }
 
 /** Root-level sibling host for controls that must float outside the scroll/card subtree. */
 internal class DetailActivityFloatingOverlayHost(

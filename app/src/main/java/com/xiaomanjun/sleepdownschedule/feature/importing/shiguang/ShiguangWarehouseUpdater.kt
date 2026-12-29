@@ -1,8 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.shiguang
 
 import android.content.Context
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
-import com.xiaomanjun.sleepdownschedule.feature.importing.ShiguangWarehouse
+import com.xiaomanjun.sleepdownschedule.domain.importing.parseProtocolV2Snapshot
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -229,7 +229,7 @@ internal object ShiguangWarehouseUpdater {
         File(context.filesDir, CacheDirectoryName).apply { mkdirs() }
 
     private fun currentRemoteSnapshot(context: Context) =
-        ShiguangWarehouse.parseProtocolV2Snapshot(cachedIndexFile(context).readBytes())
+        parseProtocolV2Snapshot(cachedIndexFile(context).readBytes())
 
     private fun safeResourceFile(context: Context, generation: String, relativePath: String): File {
         require(generation.matches(Regex("[0-9a-f]{64}"))) { "非法拾光缓存 generation" }
@@ -247,7 +247,7 @@ internal object ShiguangWarehouseUpdater {
 
     private fun refreshLocked(context: Context): ShiguangRefreshResult {
         val bytes = downloadWithAntiHotlink(indexUrl(context), MaxDownloadBytes)
-        val snapshot = ShiguangWarehouse.parseProtocolV2Snapshot(bytes)
+        val snapshot = parseProtocolV2Snapshot(bytes)
         val previousSha = preferences(context).getString(IndexShaKey, null)
         atomicWrite(cachedIndexFile(context), bytes)
         val committed = preferences(context).edit()
