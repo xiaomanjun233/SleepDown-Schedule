@@ -20,11 +20,3 @@ object PeriodSchemeLibraryStore {
         schemes.forEach { it.validate() }
     }
 }
-
-/** Both views read the same global records, including inactive and newly imported schemes. */
-@Suppress("UNUSED_PARAMETER")
-suspend fun ScheduleRepository.loadPeriodSchemeLibrary(context: Context, configs: List<ScheduleConfigEntity>,
-    scheduleNames: Map<Int, String>): List<SavedPeriodScheme> {
-    migrateLegacyPeriodSchemeLibrary(context)
-    return publicPeriodSchemes()
-}

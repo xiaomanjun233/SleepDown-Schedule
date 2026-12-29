@@ -1,31 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
-import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.AppState
-import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import java.time.LocalTime
-
-// Source-compatible names; the immutable values belong to model, independently of these rules.
-typealias AlignedCourseTime = com.xiaomanjun.sleepdownschedule.model.AlignedCourseTime
-typealias EffectiveCourseArrangement = com.xiaomanjun.sleepdownschedule.model.EffectiveCourseArrangement
-
-/** Metadata edits retain the full source even when the caller came from a grid fragment. */
-fun CourseEntity.originalArrangement(): CourseEntity {
-    val source = arrangementProjection?.source ?: return this
-    return copy(periods = source.periods, customStartTime = source.customStartTime,
-        customEndTime = source.customEndTime, customPeriodTimes = source.customPeriodTimes,
-        originalPeriodTimes = source.originalPeriodTimes, arrangementProjection = null)
-}
-
-fun CourseEntity.arrangementForWrite(): CourseEntity =
-    if (arrangementProjection?.matches(this) == true) originalArrangement()
-    else if (arrangementProjection != null) copy(arrangementProjection = null, originalPeriodTimes = null)
-    else this
-
-fun encodeCoursePeriodTimes(times: List<CoursePeriodTime>): String? = times.takeIf { it.isNotEmpty() }
-    ?.sortedBy { it.index }?.joinToString(";") { "${it.index},${it.start}-${it.end}" }
 
 /** Full editor information uses the saved source clock and exact overrides, never a new scheme. */
 fun CourseEntity.originalTimeSegments(): List<CoursePeriodTime> {
@@ -61,57 +40,31 @@ fun captureOriginalPeriodTimes(course: CourseEntity, periods: List<PeriodEntity>
     return raw.copy(originalPeriodTimes = encodeCoursePeriodTimes(snapshot) ?: "")
 }
 
-fun projectCourseArrangement(course: CourseEntity, config: ScheduleConfigEntity,
-    targetPeriods: List<PeriodEntity>, catalog: com.xiaomanjun.sleepdownschedule.model.TimetableCatalog = com.xiaomanjun.sleepdownschedule.model.TimetableCatalog(),
-    date: java.time.LocalDate = java.time.LocalDate.now()): CourseEntity {
+fun projectCourseArrangement(
+    course: CourseEntity,
+    config: ScheduleConfigEntity,
+    targetPeriods: List<PeriodEntity>,
+    catalog: com.xiaomanjun.sleepdownschedule.model.TimetableCatalog = com.xiaomanjun.sleepdownschedule.model.TimetableCatalog(),
+    date: java.time.LocalDate = java.time.LocalDate.now(),
+): CourseEntity {
     val occurrence = resolveCourseOccurrence(course, config, targetPeriods, catalog, date)
     return occurrence.source.copy(arrangementProjection = projectWeekGrid(occurrence, targetPeriods))
 }
 
-/** Match complete consecutive lessons only; partial overlaps and ambiguous grids stay exact. */
-fun matchingPeriodIndicesForTimeRange(start: LocalTime, end: LocalTime,
-    periods: List<PeriodEntity>): List<Int> = matchingPeriodSpan(start, end,
-    periods.sortedBy { it.periodIndex }.map {
-        CoursePeriodTime(it.periodIndex, LocalTime.parse(it.startTime), LocalTime.parse(it.endTime))
-    }.filter { it.end > it.start }).map { it.index }
-
-/** A legacy per-lesson clock is ordinary only when every lesson exactly fits the current grid. */
-fun matchingPeriodIndicesForCourseClock(start: String?, end: String?, clock: String?,
-    selectedIndices: List<Int>, periods: List<PeriodEntity>): List<Int> {
-    val lessons = parseCoursePeriodTimes(clock)
-    if (!clock.isNullOrBlank() && lessons.isEmpty()) return emptyList()
-    if (lessons.isNotEmpty()) {
-        if (lessons.map { it.index }.sorted() != selectedIndices.distinct().sorted()) return emptyList()
-        val mapped = lessons.sortedBy { it.start }.map { lesson ->
-            matchingPeriodIndicesForTimeRange(lesson.start, lesson.end, periods)
-                .takeIf { it.isNotEmpty() } ?: return emptyList()
-        }.flatten()
-        val order = periods.sortedBy { it.periodIndex }.map { it.periodIndex }
-        val positions = mapped.map(order::indexOf)
-        if (positions.distinct().size != positions.size ||
-            positions.zipWithNext().any { (a, b) -> b != a + 1 }) return emptyList()
-        return mapped
+fun projectCourseArrangements(
+    courses: List<CourseEntity>,
+    config: ScheduleConfigEntity,
+    periods: List<PeriodEntity>,
+    catalog: com.xiaomanjun.sleepdownschedule.model.TimetableCatalog = com.xiaomanjun.sleepdownschedule.model.TimetableCatalog(),
+    date: java.time.LocalDate = java.time.LocalDate.now(),
+): List<CourseEntity> {
+    if (courses.isEmpty()) return emptyList()
+    val cache = TimetableResolutionCache(config, periods, catalog, date)
+    return courses.map { course ->
+        val occurrence = resolveCourseOccurrence(course, config, periods, catalog, date, cache)
+        occurrence.source.copy(arrangementProjection = projectWeekGrid(occurrence, periods))
     }
-    val from = start?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: return emptyList()
-    val to = end?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: return emptyList()
-    return matchingPeriodIndicesForTimeRange(from, to, periods)
 }
-
-private fun matchingPeriodSpan(start: LocalTime, end: LocalTime,
-    targets: List<CoursePeriodTime>): List<CoursePeriodTime> {
-    val touched = targets.withIndex().filter { it.value.start < end && it.value.end > start }
-    if (touched.isEmpty() || touched.first().value.start != start || touched.last().value.end != end)
-        return emptyList()
-    if (touched.zipWithNext().any { (a, b) ->
-            b.index != a.index + 1 || a.value.end > b.value.start
-        }) return emptyList()
-    return touched.map { it.value }
-}
-
-fun projectCourseArrangements(courses: List<CourseEntity>, config: ScheduleConfigEntity,
-    periods: List<PeriodEntity>, catalog: com.xiaomanjun.sleepdownschedule.model.TimetableCatalog = com.xiaomanjun.sleepdownschedule.model.TimetableCatalog(),
-    date: java.time.LocalDate = java.time.LocalDate.now()): List<CourseEntity> =
-    courses.map { projectCourseArrangement(it, config, periods, catalog, date) }
 
 /** Editors keep source rows; conflict previews use the same arrangements as the current grid. */
 fun AppState.effectiveWeekPeriods(date: java.time.LocalDate = java.time.LocalDate.now()): List<PeriodEntity> {
@@ -131,26 +84,48 @@ fun AppState.previewCourseEdits(edited: List<CourseEntity>): List<CourseEntity> 
 
 fun AppState.withEffectiveCourseArrangements(): AppState {
     val today = java.time.LocalDate.now()
+    val activeGrid = effectiveWeekPeriods(today)
+    val projectedActive = projectCourseArrangements(courses, config, activeGrid, timetableCatalog, today)
+    if (allCourses.isEmpty()) {
+        return copy(courses = projectedActive)
+    }
     val configs = (allConfigs + config).associateBy { it.id }
     val definitions = (allPeriods.filter { it.scheduleId != config.id } + periods).groupBy { it.scheduleId }
-    fun effectiveGrid(owner: ScheduleConfigEntity, bells: List<PeriodEntity>): List<PeriodEntity> {
-        if (owner.activeTimetableComboId == null || bells.isEmpty()) return bells
-        val week = scheduleWeekForDateOrNull(owner, today) ?: effectiveCurrentWeek(owner, today)
-        return resolveWeekTimetable(owner, bells, timetableCatalog, week, today).periods.ifEmpty { bells }
+    // Memoize per-schedule weekly baseline grids and per-schedule timetable lookups so multi-schedule
+    // snapshots evaluate each schedule's 7-day timetable once instead of once per course (L06).
+    val effectiveGrids = HashMap<Int, List<PeriodEntity>>().apply {
+        put(config.id, activeGrid)
     }
-    val activeGrid = effectiveWeekPeriods(today)
-    return copy(courses = projectCourseArrangements(courses, config, activeGrid, timetableCatalog, today), allCourses = allCourses.map { course ->
-        val owner = configs[course.scheduleId]
-        val bells = definitions[course.scheduleId]
-        if (owner == null || bells == null) course
-        else projectCourseArrangement(course, owner, effectiveGrid(owner, bells), timetableCatalog, today)
-    })
+    val caches = HashMap<Int, TimetableResolutionCache>()
+    val activeById = projectedActive.associateBy { it.id }
+    fun gridFor(owner: ScheduleConfigEntity, bells: List<PeriodEntity>): List<PeriodEntity> =
+        effectiveGrids.getOrPut(owner.id) {
+            if (owner.activeTimetableComboId == null || bells.isEmpty()) bells
+            else {
+                val week = scheduleWeekForDateOrNull(owner, today) ?: effectiveCurrentWeek(owner, today)
+                resolveWeekTimetable(owner, bells, timetableCatalog, week, today).periods.ifEmpty { bells }
+            }
+        }
+    return copy(
+        courses = projectedActive,
+        allCourses = allCourses.map { course ->
+            if (course.scheduleId == config.id) {
+                activeById[course.id]?.let { return@map it }
+            }
+            val owner = configs[course.scheduleId]
+            val bells = definitions[course.scheduleId]
+            if (owner == null || bells == null) course
+            else {
+                val targetGrid = gridFor(owner, bells)
+                val cache = caches.getOrPut(owner.id) {
+                    TimetableResolutionCache(owner, targetGrid, timetableCatalog, today)
+                }
+                val occurrence = resolveCourseOccurrence(course, owner, targetGrid, timetableCatalog, today, cache)
+                occurrence.source.copy(arrangementProjection = projectWeekGrid(occurrence, targetGrid))
+            }
+        },
+    )
 }
-
-fun CourseEntity.effectiveArrangementOrNull(): EffectiveCourseArrangement? =
-    arrangementProjection?.takeIf { it.matches(this) }
-
-fun CourseEntity.isHiddenByPeriodAlignment(): Boolean = effectiveArrangementOrNull()?.times?.isEmpty() == true
 
 /** Reminder fragments keep every exact lesson boundary and carry the complete saved source. */
 fun courseAlignmentFragments(course: CourseEntity, periods: List<PeriodEntity>): List<CourseEntity> =

@@ -61,7 +61,7 @@ internal fun scheduleDisplayDay(
     today: LocalDate = LocalDate.now(),
 ): ScheduleDisplayDay {
     val config = state.config
-    val day = occurrenceDate(config, date, today = today)
+    val day = occurrenceDate(config, date, today = today, makeupAnchor = date)
     val periods = resolveTimetable(config, state.periods, state.timetableCatalog, date).periods.ifEmpty { state.periods }
     val courses = day.displayCourses(state.courses, config, periods, state.timetableCatalog)
         .filterNot { it.isHiddenByPeriodAlignment() }

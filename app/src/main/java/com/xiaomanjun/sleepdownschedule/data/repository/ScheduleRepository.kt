@@ -24,15 +24,6 @@ import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import java.time.LocalDate
 
-data class PeriodSchemeSwitchPreview(
-    val config: ScheduleConfigEntity,
-    val courses: List<CourseEntity>,
-    val periods: List<PeriodEntity>,
-    val target: PeriodSchemeDraft,
-    val mode: PeriodAlignmentMode,
-    val impact: CourseAlignmentImpact
-)
-
 class ScheduleRepository(database: AppDatabase) {
     private val queries = ScheduleQueries(database)
     private val schemeEdits = PeriodSchemeTransactions(database, queries)
@@ -265,4 +256,15 @@ class ScheduleRepository(database: AppDatabase) {
 
     suspend fun referencedAgentMessageContents(): List<String> =
         profiles.referencedAgentMessageContents()
+}
+
+/** Both views read the same global records, including inactive and newly imported schemes. */
+@Suppress("UNUSED_PARAMETER")
+suspend fun ScheduleRepository.loadPeriodSchemeLibrary(
+    context: android.content.Context,
+    configs: List<ScheduleConfigEntity>,
+    scheduleNames: Map<Int, String>,
+): List<SavedPeriodScheme> {
+    migrateLegacyPeriodSchemeLibrary(context)
+    return publicPeriodSchemes()
 }
