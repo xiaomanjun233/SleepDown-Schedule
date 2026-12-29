@@ -9,7 +9,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates
 
 internal fun requiresManualWidgetPin(brand: String, manufacturer: String): Boolean =
     brand.lowercase(java.util.Locale.ROOT) in setOf("xiaomi", "redmi", "poco") ||
@@ -41,6 +41,6 @@ class WidgetPinnedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Toast.makeText(context, context.getString(R.string.widget_pin_added), Toast.LENGTH_SHORT).show()
         val pending = goAsync()
-        TodayCoursesWidgetProvider.refreshAllAsync(context).invokeOnCompletion { pending.finish() }
+        WidgetUpdates.refreshAllAsync(context).invokeOnCompletion { pending.finish() }
     }
 }

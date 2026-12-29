@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 import com.xiaomanjun.sleepdownschedule.AppDatabase
-import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 
 import com.xiaomanjun.sleepdownschedule.feature.schedule.*
@@ -411,7 +411,7 @@ class BackupRestoreService(
             NotificationScheduler.refreshToday(appContext, snapshot)
         }
         guarded("桌面小组件刷新失败") {
-            TodayCoursesWidgetProvider.refreshAll(appContext)
+            WidgetUpdates.refreshAllAsync(appContext)
         }
         warnings
     }

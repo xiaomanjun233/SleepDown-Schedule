@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.model.AppState
 
 import android.app.PendingIntent
@@ -256,7 +256,7 @@ internal object TodayAssistantWidgetRenderer {
 
     private fun openAppPendingIntent(context: Context): PendingIntent {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent(context, MainActivity::class.java)
+            ?: AppComponentNames.intentFor(context, AppComponentNames.MainActivity)
         return PendingIntent.getActivity(context, 2501, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 }

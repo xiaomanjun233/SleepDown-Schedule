@@ -12,9 +12,8 @@ import android.os.Build
 import android.service.notification.Condition
 import android.util.Log
 import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.CourseAlarmReceiver
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseQuietWindows
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +72,7 @@ internal object CourseQuietScheduler {
                 val alarm = context.getSystemService(AlarmManager::class.java)
                     ?: error("系统闹钟服务不可用")
                 val intent = PendingIntent.getBroadcast(context, AlarmRequestCode,
-                    Intent(context, CourseAlarmReceiver::class.java).setAction(RefreshAction),
+                    AppComponentNames.intentFor(context, AppComponentNames.CourseAlarmReceiver).setAction(RefreshAction),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 alarm.cancel(intent)
                 if (next > now) {
@@ -123,7 +122,7 @@ internal object CourseQuietScheduler {
                     ?.let { it.key to it.value }
             if (!enabled && existing == null) return
             val id = existing?.first ?: run {
-                val activity = ComponentName(context, MainActivity::class.java)
+                val activity = AppComponentNames.componentName(context, AppComponentNames.MainActivity)
                 val ruleName = context.getString(R.string.notification_auto_quiet_rule_name)
                 val rule = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     AutomaticZenRule.Builder(ruleName, conditionId)

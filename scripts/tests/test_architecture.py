@@ -335,5 +335,56 @@ class ArchitectureTest(unittest.TestCase):
         ]
         self.assertEqual([], wildcards)
 
+    def test_root_entrypoints_and_top_level_functions_are_indexed_and_catch_reverse_cycles(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace(".", "/")
+            (base / "feature/importing").mkdir(parents=True)
+            (base / "feature/settings").mkdir(parents=True)
+            (base / "AiImportForegroundService.kt").write_text(
+                f"import {architecture.PACKAGE}.feature.importing.Manager\n"
+                "class AiImportForegroundService {\n"
+                "    fun run() { val localVar = 1; Manager.launch() }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (base / "MainActivity.kt").write_text(
+                "class MainActivity {\n"
+                "    private fun helper() { val glow = true }\n"
+                "}\n"
+                "fun CourseScheduleTheme() = Unit\n"
+                "internal fun android.view.Window.applyAppThemeSurface(dark: Boolean) = Unit\n"
+                "private fun internalOnly() = Unit\n",
+                encoding="utf-8",
+            )
+            (base / "feature/importing/Manager.kt").write_text(
+                f"import {architecture.PACKAGE}.AiImportForegroundService\n"
+                "object Manager { fun launch() = AiImportForegroundService() }\n",
+                encoding="utf-8",
+            )
+            (base / "feature/settings/Page.kt").write_text(
+                f"import {architecture.PACKAGE}.CourseScheduleTheme\n"
+                f"import {architecture.PACKAGE}.applyAppThemeSurface\n"
+                "fun show() = CourseScheduleTheme()\n",
+                encoding="utf-8",
+            )
+            deps, checked = architecture.scan(root)
+            self.assertEqual(4, checked)
+            forbidden = architecture.forbidden_dependencies(deps)
+            self.assertTrue(any(p.endswith("Manager.kt") and t == "app" for p, t in forbidden))
+            self.assertTrue(any(p.endswith("Page.kt") and t == "app" for p, t in forbidden))
+            cycles = architecture.cyclic_edges(deps)
+            self.assertIn(("app", "feature.importing"), cycles)
+            self.assertIn(("feature.importing", "app"), cycles)
+            # Local variables inside functions and private helpers are not indexed as public root symbols.
+            decls = architecture.top_level_declarations(
+                architecture.code_only((base / "MainActivity.kt").read_text(encoding="utf-8"))
+            )
+            self.assertIn("MainActivity", decls)
+            self.assertIn("CourseScheduleTheme", decls)
+            self.assertIn("applyAppThemeSurface", decls)
+            self.assertNotIn("glow", decls)
+            self.assertNotIn("internalOnly", decls)
+
 if __name__ == '__main__':
     unittest.main()

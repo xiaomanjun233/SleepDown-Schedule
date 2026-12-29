@@ -21,6 +21,7 @@ import com.xiaomanjun.sleepdownschedule.feature.settings.GeneralSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.GlowMaterialsSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.about.AutoUpdateSettingsScreen
 import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.model.AppThemeSlice
 import com.xiaomanjun.sleepdownschedule.model.AutoUpdateSettingsSlice
 import com.xiaomanjun.sleepdownschedule.model.GeneralSettingsSlice

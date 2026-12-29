@@ -2,11 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
 import com.xiaomanjun.sleepdownschedule.BuildConfig
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.TodayAssistantWidgetProvider
-import com.xiaomanjun.sleepdownschedule.TodayCoursesSquareWidgetProvider
-import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
-import com.xiaomanjun.sleepdownschedule.TodayTomorrowWidgetProvider
-import com.xiaomanjun.sleepdownschedule.WeekScheduleWidgetProvider
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseStartTime
 import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate
@@ -74,13 +70,13 @@ internal fun launchWidgetWork(
 
 internal fun widgetProviderComponent(context: Context, type: WidgetAppearanceVariant): ComponentName {
     val provider = when (type) {
-        WidgetAppearanceVariant.COURSES_LARGE -> TodayCoursesWidgetProvider::class.java
-        WidgetAppearanceVariant.COURSES_SQUARE -> TodayCoursesSquareWidgetProvider::class.java
-        WidgetAppearanceVariant.TODAY_TOMORROW -> TodayTomorrowWidgetProvider::class.java
-        WidgetAppearanceVariant.WEEK_SCHEDULE -> WeekScheduleWidgetProvider::class.java
-        WidgetAppearanceVariant.TODAY_ASSISTANT -> TodayAssistantWidgetProvider::class.java
+        WidgetAppearanceVariant.COURSES_LARGE -> AppComponentNames.TodayCoursesWidgetProvider
+        WidgetAppearanceVariant.COURSES_SQUARE -> AppComponentNames.TodayCoursesSquareWidgetProvider
+        WidgetAppearanceVariant.TODAY_TOMORROW -> AppComponentNames.TodayTomorrowWidgetProvider
+        WidgetAppearanceVariant.WEEK_SCHEDULE -> AppComponentNames.WeekScheduleWidgetProvider
+        WidgetAppearanceVariant.TODAY_ASSISTANT -> AppComponentNames.TodayAssistantWidgetProvider
     }
-    return ComponentName(context, provider)
+    return AppComponentNames.componentName(context, provider)
 }
 
 internal suspend fun widgetWeather(context: Context, type: WidgetAppearanceVariant): AgentWeatherSnapshot? =
@@ -170,7 +166,7 @@ internal object WidgetUpdates {
                 val preview = RemoteViews(context.packageName, R.layout.widget_preview_today_tomorrow)
                 val size = canonicalWidgetPreviewSize(WidgetAppearanceVariant.TODAY_TOMORROW)
                 publishedTodayTomorrowPreview = manager.setWidgetPreview(
-                    ComponentName(context, TodayTomorrowWidgetProvider::class.java),
+                    widgetProviderComponent(context, WidgetAppearanceVariant.TODAY_TOMORROW),
                     android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
                     RemoteViews(mapOf(SizeF(size.widthDp.toFloat(), size.heightDp.toFloat()) to preview))
                 )
@@ -188,7 +184,7 @@ internal object WidgetUpdates {
                     SizeF(previewSize.widthDp.toFloat(), previewSize.heightDp.toFloat()) to preview
                 ))
                 if (manager.setWidgetPreview(
-                        ComponentName(context, TodayCoursesWidgetProvider::class.java),
+                        widgetProviderComponent(context, WidgetAppearanceVariant.COURSES_LARGE),
                         android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
                         sizedPreview
                     )) {
@@ -199,7 +195,8 @@ internal object WidgetUpdates {
     }
 
     private fun refreshPendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, TodayCoursesWidgetProvider::class.java).setAction(ACTION_REFRESH)
+        val intent = AppComponentNames.intentFor(context, AppComponentNames.TodayCoursesWidgetProvider)
+            .setAction(ACTION_REFRESH)
         return PendingIntent.getBroadcast(context, 2402, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 

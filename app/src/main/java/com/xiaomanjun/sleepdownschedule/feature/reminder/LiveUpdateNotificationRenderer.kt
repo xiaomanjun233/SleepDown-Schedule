@@ -11,9 +11,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.LiveUpdateActionReceiver
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import com.xiaomanjun.sleepdownschedule.core.identity.applyAppNotificationIcon
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
@@ -81,7 +80,7 @@ internal object LiveUpdateNotificationRenderer {
         val contentIntent = PendingIntent.getActivity(
             context,
             20260522,
-            openAppIntent ?: Intent(context, MainActivity::class.java),
+            openAppIntent ?: AppComponentNames.intentFor(context, AppComponentNames.MainActivity),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         if (superIslandSelected) {
@@ -338,7 +337,7 @@ internal object LiveUpdateNotificationRenderer {
         context.getString(R.string.notification_live_chip_minutes, minutesLeft.coerceAtLeast(0))
 
     private fun actionPendingIntent(context: Context, action: String, requestCode: Int, muteKey: String, muteUntil: String): PendingIntent {
-        val intent = Intent(context, LiveUpdateActionReceiver::class.java)
+        val intent = AppComponentNames.intentFor(context, AppComponentNames.LiveUpdateActionReceiver)
             .setAction(action)
             .putExtra("muteKey", muteKey)
             .putExtra("muteUntil", muteUntil)

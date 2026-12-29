@@ -23,8 +23,22 @@ FORBIDDEN = {
     "transition": {"app", "feature", "platform", "data"},
 }
 LAYERS = set(FORBIDDEN) | {"app"}
-# These types keep their published names in the root package.
+# These types keep their published names in the root package with non-app layer ownership.
+# All other root package Android entrypoints (Activities, Services, Receivers, WidgetProviders)
+# are indexed automatically by declaration and owned by the "app" assembly layer.
 ROOT_TYPES = {"CourseScheduleApp": "app", "AppDatabase": "data"}
+MODIFIER_RE = (
+    r"(?:(?:public|internal|protected|private|open|abstract|sealed|data|final|enum|"
+    r"annotation|value|suspend|inline|const|lateinit|override|operator|infix|external|"
+    r"tailrec|expect|actual|static)\s+)*"
+)
+TOP_LEVEL_TYPE_RE = re.compile(rf"(?m)^[ \t]*({MODIFIER_RE})(?:class|interface|object|record)\s+([A-Za-z_]\w*)")
+TOP_LEVEL_FUN_RE = re.compile(
+    rf"(?m)^[ \t]*({MODIFIER_RE})fun\s+(?:<[^()\n]*>\s*)?(?:[A-Za-z_][\w.<>?*,\s]*\.)?([A-Za-z_]\w*)\s*\("
+)
+TOP_LEVEL_PROP_RE = re.compile(
+    rf"(?m)^[ \t]*({MODIFIER_RE})(?:val|var)\s+(?:<[^=:\n]*>\s*)?(?:[A-Za-z_][\w.<>?*,\s]*\.)?([A-Za-z_]\w*)\s*(?:[:=]|by\b)"
+)
 REFERENCE = re.compile(r"\b" + re.escape(PACKAGE) + r"\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 ROOT_ALIAS = re.compile(r"\btypealias\s+(\w+)\s*=\s*" + re.escape(PACKAGE) + r"\.([\w.]+)")
 ROOT_WILDCARD = re.compile(r"^import\s+" + re.escape(PACKAGE) + r"\.\*\s*;?\s*$", re.MULTILINE)
@@ -120,11 +134,47 @@ def package_edge(source: str, reference: str, packages: set[str]) -> tuple[str, 
     return None
 
 
+def top_level_declarations(source: str) -> set[str]:
+    """Extract non-private top-level class, object, interface, function, and property names."""
+    flat = []
+    brace_depth = 0
+    paren_depth = 0
+    for ch in source:
+        if ch == "{":
+            brace_depth += 1
+            flat.append(" ")
+        elif ch == "}":
+            brace_depth = max(0, brace_depth - 1)
+            flat.append("\n")
+        elif brace_depth == 0:
+            if ch == "(":
+                paren_depth += 1
+                flat.append("(")
+            elif ch == ")":
+                paren_depth = max(0, paren_depth - 1)
+                flat.append(")")
+            elif paren_depth == 0:
+                flat.append(ch)
+            else:
+                flat.append(" ")
+        else:
+            flat.append("\n" if ch == "\n" else " ")
+    text = "".join(flat)
+    names = set()
+    for pattern in (TOP_LEVEL_TYPE_RE, TOP_LEVEL_FUN_RE, TOP_LEVEL_PROP_RE):
+        for match in pattern.finditer(text):
+            modifiers = match[1].split()
+            if "private" not in modifiers:
+                names.add(match[2])
+    return names
+
+
 def scan(root: Path) -> tuple[list[Dependency], int]:
     dependencies = []
     units = []
     packages = set()
     aliases = defaultdict(set)
+    root_symbols = defaultdict(set)
     source_sets = (path for module in ("app", "agent-runtime", "schedule-domain") for path in (root / module / "src").glob("*"))
     for source_set in sorted(source_sets):
         if source_set.name.lower().startswith(("test", "androidtest")):
@@ -143,8 +193,17 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
                 packages.add(package)
                 units.append((path.relative_to(root).as_posix(), owner, package, source))
                 if len(parts) == 1:
+                    file_aliases = set()
                     for match in ROOT_ALIAS.finditer(source):
                         aliases[match[1]].add(match[2])
+                        file_aliases.add(match[1])
+                    declarations = top_level_declarations(source)
+                    if declarations:
+                        for decl in declarations:
+                            if decl not in file_aliases:
+                                root_symbols[decl].add(owner)
+                    elif not file_aliases:
+                        root_symbols[path.stem].add(owner)
 
     def resolve(reference: str, visited: frozenset[str] = frozenset()) -> set[str]:
         if node(reference.split(".")):
@@ -152,10 +211,14 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
         alias = reference.split(".")[0]
         if alias in ROOT_TYPES:
             return {ROOT_TYPES[alias]}
-        if alias in visited:
-            return set()
-        return {target for value in aliases.get(alias, ())
-            for target in resolve(value, visited | {alias})}
+        if alias in aliases:
+            if alias in visited:
+                return set()
+            return {target for value in aliases.get(alias, ())
+                for target in resolve(value, visited | {alias})}
+        if alias in root_symbols:
+            return set(root_symbols[alias])
+        return set()
 
     for path, owner, package, source in units:
         # Hosts may pass a LayerBackdrop as a value. Rendering and sampling layers own creation and drawing.
@@ -185,9 +248,9 @@ def scan(root: Path) -> tuple[list[Dependency], int]:
                 dependencies.append(Dependency(path, source.count("\n", 0, prefs_ref.start()) + 1,
                                                owner, "android.preferences"))
         references = [(match[1], match.start()) for match in REFERENCE.finditer(source)]
-        if ROOT_WILDCARD.search(source):
+        if ROOT_WILDCARD.search(source) or package == "":
             references.extend((match[0], match.start()) for match in re.finditer(r"\b\w+\b", source)
-                if match[0] in aliases or match[0] in ROOT_TYPES)
+                if match[0] in aliases or match[0] in ROOT_TYPES or match[0] in root_symbols)
         for reference, offset in references:
             for resolved in resolve(reference):
                 target = node(resolved.split("."))

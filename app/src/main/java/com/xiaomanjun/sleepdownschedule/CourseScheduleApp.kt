@@ -11,6 +11,7 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshCoordina
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.refreshScheduleSurfaces
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ScheduleSurfaceRefreshOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
@@ -60,10 +61,13 @@ import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreService
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentRepository
 import com.xiaomanjun.sleepdownschedule.feature.draftrevision.AgentImportRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiDraftReviser
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportForegroundBridge
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceRepository
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseBridge
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
+import com.xiaomanjun.sleepdownschedule.platform.coloros.ColorOsStatusBarScrollToTop
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleThemeHooks
 
 /**
  * Process-level dependency owner and lifecycle coordinator.
@@ -71,7 +75,7 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
  * Database schema and repair details stay in the data layer; the Application only
  * controls process-scoped instances and Android lifecycle integration.
  */
-class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, GlobalSettingsSaveOwner,
+class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, ScheduleSurfaceRefreshOwner, GlobalSettingsSaveOwner,
     PersonalizationSaveOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
     AiDraftReviser by AiDraftReviser(AgentImportRuntime::revise) {
 
@@ -88,6 +92,10 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             refresh = { refreshScheduleSurfaces(this, repository) },
             onFailure = { Log.w("CourseScheduleApp", "Schedule surface refresh failed", it) }
         )
+    }
+
+    override fun requestScheduleSurfaceRefresh() {
+        scheduleRefresh.request()
     }
     private val globalSettingsSaverLazy = lazy {
         GlobalSettingsSaveCoordinator(
@@ -118,6 +126,12 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
 
     override fun onCreate() {
         super.onCreate()
+        CourseScheduleThemeHooks.visualEffectsHost = { content -> ProvideVisualEffects(content) }
+        CourseScheduleThemeHooks.statusBarScrollToTop = { ColorOsStatusBarScrollToTop() }
+        CourseScheduleThemeHooks.usesLegacyMorphWindow = ActivityTransitionCoordinator::usesLegacyMorphWindow
+        CourseScheduleThemeHooks.hasAnchoredMorphSession = ActivityTransitionCoordinator::hasAnchoredMorphSession
+        CourseScheduleThemeHooks.isHomeActivity = { it is MainActivity }
+        AiImportForegroundBridge.controller = AiImportForegroundService.Controller
         CouiShaderWarmup.warmAsync(this)
         AppMaterialPreferences.load(this)
         com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences.load(this)

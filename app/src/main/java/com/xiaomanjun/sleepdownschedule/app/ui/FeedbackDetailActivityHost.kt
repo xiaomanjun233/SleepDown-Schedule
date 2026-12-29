@@ -7,7 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
-import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackClient
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackDetailPage

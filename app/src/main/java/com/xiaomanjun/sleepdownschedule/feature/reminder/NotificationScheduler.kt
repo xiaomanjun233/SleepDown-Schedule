@@ -1,9 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.reminder
 
 import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.CourseAlarmReceiver
-import com.xiaomanjun.sleepdownschedule.LiveUpdateForegroundService
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
@@ -190,7 +189,7 @@ object NotificationScheduler {
             PendingIntent.getBroadcast(
                 context,
                 maintenanceCode,
-                Intent(context, CourseAlarmReceiver::class.java).setAction(ACTION_REFRESH_COURSE_ALARMS),
+                AppComponentNames.intentFor(context, AppComponentNames.CourseAlarmReceiver).setAction(ACTION_REFRESH_COURSE_ALARMS),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         )
@@ -295,7 +294,7 @@ object NotificationScheduler {
         scheduledKeys: MutableList<String>
     ) {
         val (trigger, requestCode, payload, event) = alarm
-        val intent = Intent(context, CourseAlarmReceiver::class.java)
+        val intent = AppComponentNames.intentFor(context, AppComponentNames.CourseAlarmReceiver)
             .setAction(ACTION_COURSE_REMINDER)
             .putExtra(EXTRA_REMINDER_EVENT, event)
             .putExtra("notificationMode", config.notificationMode.name)
@@ -311,7 +310,7 @@ object NotificationScheduler {
     }
 
     private fun emptyPendingIntent(context: Context, requestCode: Int, action: String?): PendingIntent {
-        val intent = Intent(context, CourseAlarmReceiver::class.java)
+        val intent = AppComponentNames.intentFor(context, AppComponentNames.CourseAlarmReceiver)
         if (action != null) intent.action = action
         return PendingIntent.getBroadcast(
             context,
@@ -545,7 +544,7 @@ object NotificationScheduler {
             Log.w(TAG, "live update rejected: notification permission revoked", error)
             return false
         }
-        val intent = Intent(context, LiveUpdateForegroundService::class.java)
+        val intent = AppComponentNames.intentFor(context, AppComponentNames.LiveUpdateForegroundService)
             .setAction(ACTION_START_LIVE_UPDATE_SERVICE)
             .putExtra(EXTRA_LIVE_UPDATE_NOTIFICATION, notification)
             .let { putPayload(it, payload) }
@@ -718,7 +717,7 @@ object NotificationScheduler {
                 clear()
             }
         runCatching {
-            context.stopService(Intent(context, LiveUpdateForegroundService::class.java))
+            context.stopService(AppComponentNames.intentFor(context, AppComponentNames.LiveUpdateForegroundService))
         }
     }
 

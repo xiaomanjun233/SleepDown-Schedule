@@ -1,5 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule
-import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates
 
 import android.content.Context
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
@@ -56,5 +56,5 @@ class ScheduleRefreshCoordinator(
 internal suspend fun refreshScheduleSurfaces(context: Context, repository: ScheduleRepository) = withContext(Dispatchers.IO) {
     val snapshot = repository.activeSnapshot()
     NotificationScheduler.refreshToday(context, snapshot)
-    TodayCoursesWidgetProvider.refreshAll(context)
+    WidgetUpdates.refreshAllAsync(context)
 }

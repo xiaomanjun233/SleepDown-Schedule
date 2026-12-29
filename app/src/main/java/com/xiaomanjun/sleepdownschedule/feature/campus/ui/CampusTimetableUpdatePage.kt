@@ -26,7 +26,7 @@ import com.itos.coui.icons.CouiIcons
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.model.AppState
-import com.xiaomanjun.sleepdownschedule.EduImportActivity
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
@@ -366,7 +366,7 @@ internal fun CampusTimetableUpdatePage(
                                 val adapter = savedAutoAdapter
                                 if (adapter != null) {
                                     authLauncher.launch(
-                                        Intent(context, EduImportActivity::class.java)
+                                        AppComponentNames.intentFor(context, AppComponentNames.EduImportActivity)
                                             .putExtra("edu_adapter", adapter.toIntentKey())
                                             .putExtra(AutoRefreshWebSession.BindingExtra, currentAuto.bindingId)
                                             .putExtra(AutoRefreshWebSession.RestoreSessionExtra, true)

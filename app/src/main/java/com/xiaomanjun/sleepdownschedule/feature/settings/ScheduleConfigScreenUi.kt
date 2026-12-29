@@ -1,8 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
-import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.OpenScheduleWeekExtra
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.core.identity.OpenScheduleWeekExtra
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
@@ -191,7 +190,7 @@ internal fun ScheduleConfigScreen(
         if (onOpenSchedulePage != null) {
             onOpenSchedulePage(page)
         } else {
-            context.startActivity(Intent(context, SettingsDetailActivity::class.java)
+            context.startActivity(AppComponentNames.intentFor(context, AppComponentNames.SettingsDetailActivity)
                 .putExtra("settings_page", page.name).putExtra(ScheduleCustomizeIdExtra, id))
         }
     }
@@ -229,7 +228,7 @@ internal fun ScheduleConfigScreen(
                 repository.createNewTerm(original, draft.copy(totalWeeks = weeks), date)
             },
             onCreated = { scheduleId ->
-                context.startActivity(Intent(context, MainActivity::class.java)
+                context.startActivity(AppComponentNames.intentFor(context, AppComponentNames.MainActivity)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     .putExtra(OpenScheduleWeekExtra, scheduleId))
             },

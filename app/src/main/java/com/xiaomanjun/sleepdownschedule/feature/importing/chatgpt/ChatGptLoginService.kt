@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.itos.coui.R as CouiR
-import com.xiaomanjun.sleepdownschedule.MainActivity
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.ai.chatgpt.ChatGptAuthManager
 
@@ -31,7 +31,7 @@ class ChatGptLoginService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.import_chatgpt_channel), NotificationManager.IMPORTANCE_LOW))
         val cancel = PendingIntent.getService(this, 0, Intent(this, ChatGptLoginService::class.java).setAction(ACTION_CANCEL),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+        val open = PendingIntent.getActivity(this, 0, AppComponentNames.intentFor(this, AppComponentNames.MainActivity),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(CouiR.drawable.coui_lock_filled).setContentTitle(getString(R.string.import_chatgpt_title))

@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.content.Context
 import android.os.PowerManager
-import com.xiaomanjun.sleepdownschedule.AiImportForegroundService
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
@@ -104,7 +103,7 @@ object AiImportTaskManager {
                 task.interaction.disconnect()
             }
         }
-        AiImportForegroundService.finishRouting(context.applicationContext, taskId)
+        AiImportForegroundBridge.controller.finishRouting(context.applicationContext, taskId)
     }
 
     internal fun recallToTurn(
@@ -208,7 +207,7 @@ object AiImportTaskManager {
         if (paused.selectedCheckpointId != null) scope.launch(Dispatchers.IO) {
             saveInterruptedImport(app, paused)
         }
-        AiImportForegroundService.finishRouting(context, taskId)
+        AiImportForegroundBridge.controller.finishRouting(context, taskId)
         return true
     }
 
@@ -418,7 +417,7 @@ object AiImportTaskManager {
         enqueueImport(appContext, taskId, interaction, settings, "AI 修改任务未完成") {
             runRevision(baseDraft, instruction, baseProgress, historicalEntryId, effectiveQuotaActionId)
         }
-        AiImportForegroundService.start(appContext, taskId, "正在整理输入")
+        startForegroundOrRollback(appContext, taskId, "正在整理输入", interaction, "AI 修改任务启动失败")
         return taskId
     }
 
@@ -484,8 +483,34 @@ object AiImportTaskManager {
                 request(interaction, phase, reasoning)
             }
         }
-        AiImportForegroundService.start(appContext, taskId, "正在整理输入")
+        startForegroundOrRollback(appContext, taskId, "正在整理输入", interaction, "AI 导入任务启动失败")
         return taskId
+    }
+
+    private fun startForegroundOrRollback(
+        appContext: Context,
+        taskId: String,
+        status: String,
+        interaction: AiImportInteraction,
+        failureStep: String,
+    ) {
+        try {
+            AiImportForegroundBridge.controller.start(appContext, taskId, status)
+        } catch (error: Exception) {
+            interaction.markCancelled()
+            runs.retractUnlaunched(taskId)
+            releaseSlotIfMatching(taskId)
+            interaction.close()
+            AiEduImportProgressSession.failTask(
+                taskId = taskId,
+                step = failureStep,
+                message = error.message?.takeIf { it.isNotBlank() } ?: failureStep,
+                reasoningOutput = "",
+                aiOutput = "",
+                onPaused = { interaction.mailbox.pause() },
+            )
+            runCatching { AiImportForegroundBridge.controller.finishRouting(appContext, taskId) }
+        }
     }
 
     // The process scope owns the workflow. The service may be recreated during an import.

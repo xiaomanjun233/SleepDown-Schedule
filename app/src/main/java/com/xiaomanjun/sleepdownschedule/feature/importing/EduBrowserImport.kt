@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import android.content.Context
 import android.content.Intent
 import android.webkit.WebView
-import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
@@ -130,5 +130,5 @@ internal fun EduImportPage.startAiImport(
     )
     onMessage(context.getString(R.string.import_ai_checking_page))
     context.openRegisteredActivity(TransitionRouteId.ImportToAiProgress,
-        Intent(context, AiEduImportProgressActivity::class.java).putExtra(AiImportTaskManager.EXTRA_TASK_ID, taskId))
+        AppComponentNames.intentFor(context, AppComponentNames.AiEduImportProgressActivity).putExtra(AiImportTaskManager.EXTRA_TASK_ID, taskId))
 }

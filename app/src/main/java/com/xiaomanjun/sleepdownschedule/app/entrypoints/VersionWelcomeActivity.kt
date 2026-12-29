@@ -24,7 +24,7 @@ import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
 import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.OpenOnboardingImportExtra
+import com.xiaomanjun.sleepdownschedule.core.identity.OpenOnboardingImportExtra
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
 import com.xiaomanjun.sleepdownschedule.app.ui.launchOnboardingEduAdapter

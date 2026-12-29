@@ -1,9 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent.background
 
 import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.DayAgentForegroundService
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -61,7 +60,7 @@ open class DayAgentForegroundServiceHost : Service() {
 
     private fun openAppPendingIntent(requestCode: Int): PendingIntent {
         val intent = packageManager.getLaunchIntentForPackage(packageName)
-            ?: Intent(this, MainActivity::class.java)
+            ?: AppComponentNames.intentFor(this, AppComponentNames.MainActivity)
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(
             this,
@@ -163,14 +162,14 @@ open class DayAgentForegroundServiceHost : Service() {
         fun startThinking(context: Context) {
             ContextCompat.startForegroundService(
                 context,
-                Intent(context, DayAgentForegroundService::class.java)
+                AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_START)
             )
         }
 
         fun finishThinking(context: Context, alertUser: Boolean) {
             context.startService(
-                Intent(context, DayAgentForegroundService::class.java)
+                AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_COMPLETE)
                     .putExtra(EXTRA_ALERT, alertUser)
             )
@@ -178,7 +177,7 @@ open class DayAgentForegroundServiceHost : Service() {
 
         fun failThinking(context: Context, message: String, alertUser: Boolean) {
             context.startService(
-                Intent(context, DayAgentForegroundService::class.java)
+                AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_FAILED)
                     .putExtra(EXTRA_MESSAGE, message)
                     .putExtra(EXTRA_ALERT, alertUser)
@@ -187,7 +186,7 @@ open class DayAgentForegroundServiceHost : Service() {
 
         fun cancelThinking(context: Context) {
             context.startService(
-                Intent(context, DayAgentForegroundService::class.java)
+                AppComponentNames.intentFor(context, AppComponentNames.DayAgentForegroundService)
                     .setAction(ACTION_CANCEL)
             )
         }

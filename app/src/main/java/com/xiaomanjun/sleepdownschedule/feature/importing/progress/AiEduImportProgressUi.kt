@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.progress
-import com.xiaomanjun.sleepdownschedule.AiImportForegroundService
-import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
-import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportForegroundBridge
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
@@ -150,7 +150,7 @@ open class AiEduImportProgressActivityHost : LocalizedActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         val app = application.scheduleData
         displayedTaskId = intent.getStringExtra(AiImportTaskManager.EXTRA_TASK_ID)
-        AiImportForegroundService.clearCompletion(this, displayedTaskId)
+        AiImportForegroundBridge.controller.clearCompletion(this, displayedTaskId)
         setContent {
             val state by app.repository.state.collectAsStateWithLifecycle(AppState())
             val activeProgress by AiEduImportProgressSession.progress.collectAsStateWithLifecycle()
@@ -192,7 +192,7 @@ open class AiEduImportProgressActivityHost : LocalizedActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         displayedTaskId = intent.getStringExtra(AiImportTaskManager.EXTRA_TASK_ID)
-        AiImportForegroundService.clearCompletion(
+        AiImportForegroundBridge.controller.clearCompletion(
             this,
             intent.getStringExtra(AiImportTaskManager.EXTRA_TASK_ID)
         )
@@ -713,7 +713,7 @@ private fun AiEduImportMessageList(
                                     label = stringResource(R.string.import_progress_configure_key),
                                     onClick = {
                                         context.startActivity(
-                                            Intent(context, SettingsDetailActivity::class.java)
+                                            AppComponentNames.intentFor(context, AppComponentNames.SettingsDetailActivity)
                                                 .putExtra(SettingsDetailPageExtra, SettingsPage.AiImport.name)
                                         )
                                     }

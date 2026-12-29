@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.history
-import com.xiaomanjun.sleepdownschedule.AiImportHistoryDetailActivity
-import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
@@ -135,9 +135,9 @@ open class AiImportHistoryActivityHost : LocalizedActivity() {
                                     ActivityTransitionCoordinator.open(
                                         activity = this@AiImportHistoryActivityHost,
                                         routeId = TransitionRouteId.AiHistoryToDetail,
-                                        intent = Intent(
+                                        intent = AppComponentNames.intentFor(
                                             this@AiImportHistoryActivityHost,
-                                            AiImportHistoryDetailActivity::class.java
+                                            AppComponentNames.AiImportHistoryDetailActivity
                                         ).putExtra(AiImportHistoryEntryIdExtra, entry.id),
                                         payload = TransitionPayload(
                                             openingAnchor = anchor,

@@ -27,6 +27,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.CrossActivityTransitionHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
 
 open class CourseManagementDetailActivity : LocalizedActivity() {
     private var stateHandoffToken: Long? = null

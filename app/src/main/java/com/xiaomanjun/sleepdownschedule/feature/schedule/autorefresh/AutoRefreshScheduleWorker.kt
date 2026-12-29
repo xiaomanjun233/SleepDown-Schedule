@@ -13,7 +13,7 @@ import androidx.work.BackoffPolicy
 import androidx.work.workDataOf
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.domain.schedule.preserveTimingForAutoRefresh
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
@@ -258,7 +258,7 @@ internal object AutoRefreshScheduleCoordinator {
                     }
                 }
                 finish(context.getString(R.string.auto_refresh_warn_notifications)) { NotificationScheduler.refreshToday(app, app.scheduleData.repository.activeSnapshot()) }
-                finish(context.getString(R.string.auto_refresh_warn_widgets)) { TodayCoursesWidgetProvider.refreshAll(app) }
+                finish(context.getString(R.string.auto_refresh_warn_widgets)) { WidgetUpdates.refreshAllAsync(app) }
                 finish(context.getString(R.string.auto_refresh_warn_status)) {
                     val separator = context.getString(R.string.list_separator)
                     AutoRefreshScheduleStore.update(context) {

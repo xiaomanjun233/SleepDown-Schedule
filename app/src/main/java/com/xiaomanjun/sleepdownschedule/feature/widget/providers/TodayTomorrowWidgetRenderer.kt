@@ -8,8 +8,8 @@ import android.view.View
 import android.widget.RemoteViews
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
@@ -231,7 +231,7 @@ internal object TodayTomorrowWidgetRenderer {
 
     private fun openAppPendingIntent(context: Context): PendingIntent {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent(context, MainActivity::class.java)
+            ?: AppComponentNames.intentFor(context, AppComponentNames.MainActivity)
         return PendingIntent.getActivity(
             context,
             2601,

@@ -8,7 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.AiMaterialPlanner
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.loadAiImportFile
@@ -134,7 +134,7 @@ internal class AiManualImportController(
         )
         context.openRegisteredActivity(
             TransitionRouteId.ImportToAiProgress,
-            Intent(context, AiEduImportProgressActivity::class.java)
+            AppComponentNames.intentFor(context, AppComponentNames.AiEduImportProgressActivity)
                 .putExtra(AiImportTaskManager.EXTRA_TASK_ID, progress.taskId)
         )
     }
@@ -258,7 +258,7 @@ internal class AiManualImportController(
                     )
                     context.openRegisteredActivity(
                         TransitionRouteId.ImportToAiProgress,
-                        Intent(context, AiEduImportProgressActivity::class.java)
+                        AppComponentNames.intentFor(context, AppComponentNames.AiEduImportProgressActivity)
                             .putExtra(AiImportTaskManager.EXTRA_TASK_ID, confirmationId)
                     )
                 }
@@ -322,7 +322,7 @@ internal class AiManualImportController(
                 )
                 context.openRegisteredActivity(
                     TransitionRouteId.ImportToAiProgress,
-                    Intent(context, AiEduImportProgressActivity::class.java)
+                    AppComponentNames.intentFor(context, AppComponentNames.AiEduImportProgressActivity)
                         .putExtra(AiImportTaskManager.EXTRA_TASK_ID, confirmationId)
                 )
             }.onFailure { error = it.message ?: context.getString(R.string.import_file_read_failed); aiParsing = false }
@@ -445,7 +445,7 @@ internal class AiManualImportController(
         )
         context.openRegisteredActivity(
             TransitionRouteId.ImportToAiProgress,
-            Intent(context, AiEduImportProgressActivity::class.java)
+            AppComponentNames.intentFor(context, AppComponentNames.AiEduImportProgressActivity)
                 .putExtra(AiImportTaskManager.EXTRA_TASK_ID, confirmationId)
         )
     }

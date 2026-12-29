@@ -408,16 +408,24 @@ private fun AiImportChatPreview(
                         if (instruction.isNotEmpty() && !revising) {
                             revising = true
                             revisionError = null
-                            val settings = AiImportSettingsStore.load(context)
-                            val baseProgress = progress ?: AiEduImportProgress(routeLabel = context.getString(R.string.import_manual_title))
-                            ownedRevisionTaskId = AiImportTaskManager.startRevision(
-                                context = context,
-                                baseDraft = draft,
-                                instruction = instruction,
-                                baseProgress = baseProgress,
-                                settings = settings,
-                                historicalEntryId = null
-                            )
+                            runCatching {
+                                val settings = AiImportSettingsStore.load(context)
+                                val baseProgress = progress ?: AiEduImportProgress(routeLabel = context.getString(R.string.import_manual_title))
+                                AiImportTaskManager.startRevision(
+                                    context = context,
+                                    baseDraft = draft,
+                                    instruction = instruction,
+                                    baseProgress = baseProgress,
+                                    settings = settings,
+                                    historicalEntryId = null
+                                )
+                            }.onSuccess { taskId ->
+                                ownedRevisionTaskId = taskId
+                            }.onFailure { error ->
+                                revising = false
+                                ownedRevisionTaskId = null
+                                revisionError = error.message ?: context.getString(R.string.ui_save_failed_retry)
+                            }
                         }
                     }
                 )

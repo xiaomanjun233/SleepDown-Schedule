@@ -17,9 +17,9 @@ import androidx.annotation.RequiresApi
 import androidx.core.graphics.withClip
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.domain.course.WeekConflictGroup
@@ -743,7 +743,7 @@ internal object WeekScheduleWidgetRenderer {
 
     private fun openAppPendingIntent(context: Context): PendingIntent {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent(context, MainActivity::class.java)
+            ?: AppComponentNames.intentFor(context, AppComponentNames.MainActivity)
         return PendingIntent.getActivity(
             context,
             2701,
