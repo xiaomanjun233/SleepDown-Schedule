@@ -137,24 +137,48 @@ fun NormalizedCourseEditorScreen(
             }, periodValues, config.totalWeeks.coerceAtLeast(1))
         }
     }
+    val liveOriginalsByKey = remember(editorGroups) {
+        editorGroups.associate { group -> (group.representative?.id ?: Long.MIN_VALUE) to group.courses }
+    }
     var baselineByKey by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
         mutableStateOf(initialDraftsByKey)
     }
     var draftsByKey by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
         mutableStateOf(initialDraftsByKey)
     }
+    var editingOriginalsByKey by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
+        mutableStateOf(liveOriginalsByKey)
+    }
+    var conflictedKeys by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
+        mutableStateOf<Set<Long>>(emptySet())
+    }
     var pendingCleanKeys by remember(initialCourse?.id, copyDraft != null, newCourseDraft != null) {
         mutableStateOf<Set<Long>>(emptySet())
     }
-    LaunchedEffect(initialDraftsByKey) {
-        val merged = mergeCourseEditorDrafts(
+    LaunchedEffect(initialDraftsByKey, liveOriginalsByKey) {
+        val mergeResult = mergeCourseEditorDraftsWithConflicts(
             previousBaseline = baselineByKey,
             previousDrafts = draftsByKey,
             incoming = initialDraftsByKey,
             forceCleanKeys = pendingCleanKeys,
         )
-        baselineByKey = initialDraftsByKey
-        draftsByKey = merged
+        val nextBaseline = LinkedHashMap<Long, CourseEditorDraft>()
+        val nextOriginals = LinkedHashMap<Long, List<CourseEntity>>()
+        initialDraftsByKey.forEach { (key, fresh) ->
+            val conflicted = key in mergeResult.conflictedKeys
+            if (conflicted) {
+                // Keep the original baseline and start-of-edit originals pinned until the conflict is resolved.
+                nextBaseline[key] = baselineByKey[key] ?: fresh
+                nextOriginals[key] = editingOriginalsByKey[key] ?: liveOriginalsByKey[key].orEmpty()
+            } else {
+                nextBaseline[key] = fresh
+                nextOriginals[key] = liveOriginalsByKey[key].orEmpty()
+            }
+        }
+        baselineByKey = nextBaseline
+        draftsByKey = mergeResult.drafts
+        editingOriginalsByKey = nextOriginals
+        conflictedKeys = (conflictedKeys - pendingCleanKeys) + mergeResult.conflictedKeys
         pendingCleanKeys = emptySet()
     }
     val savedNonce = pageSync?.lastSavedPageNonce ?: 0
@@ -178,6 +202,10 @@ fun NormalizedCourseEditorScreen(
             }
             draftsByKey = nextDrafts
             baselineByKey = nextBaseline
+            editingOriginalsByKey = editingOriginalsByKey + savedKeys.mapNotNull { key ->
+                liveOriginalsByKey[key]?.let { key to it }
+            }
+            conflictedKeys = conflictedKeys - savedKeys
             pendingCleanKeys = pendingCleanKeys + savedKeys
         }
     }
@@ -220,14 +248,20 @@ fun NormalizedCourseEditorScreen(
 
     fun savePage(page: Int) {
         val group = editorGroups[page]
-        val course = group.representative
+        val key = pageKey(page)
+        val originals = editingOriginalsByKey[key]?.takeIf { it.isNotEmpty() } ?: group.courses
+        val course = originals.firstOrNull() ?: group.representative
         val currentDraft = draftForPage(page)
+        if (key in conflictedKeys) {
+            error = strings.getString(R.string.course_concurrent_conflict)
+            return
+        }
         val edited = currentDraft.toCourses(
-            originals = group.courses,
+            originals = originals,
             periodValues = periodValues,
             allowCustomColorOverride = courseCardAllowsCustomOverrides(config)
         )
-        val clockError = if (currentDraft.timingSelectionEdited || group.courses.isEmpty())
+        val clockError = if (currentDraft.timingSelectionEdited || originals.isEmpty())
             customCourseStartError(currentDraft.customStartTime, currentDraft.customPeriodTimes, courseClockOrigin(formData.periods)) else null
         when {
             clockError != null -> error = clockError
@@ -244,7 +278,7 @@ fun NormalizedCourseEditorScreen(
             currentDraft.itemType == CourseItemType.COURSE && !isValidCourseCredit(currentDraft.credit) ->
                 error = strings.getString(R.string.course_credit_invalid)
             edited.firstOrNull()?.periods.isNullOrEmpty() && currentDraft.customStartTime == null -> error = strings.getString(R.string.course_time_missing)
-            group.courses.isNotEmpty() && onSaveGroup != null -> onSaveGroup(group.courses, edited)
+            originals.isNotEmpty() && onSaveGroup != null -> onSaveGroup(originals, edited)
             course != null && edited.size == 1 && onSaveWithOriginal != null -> onSaveWithOriginal(course, edited.single())
             onSaveCourses != null -> onSaveCourses(edited)
             edited.size == 1 -> onSave(edited.single())
@@ -450,20 +484,78 @@ fun NormalizedCourseEditorScreen(
     }
 }
 
+internal data class CourseEditorDraftMergeResult(
+    val drafts: Map<Long, CourseEditorDraft>,
+    val conflictedKeys: Set<Long>,
+)
+
+/**
+ * Field-level 3-way merge for concurrent course updates while the editor is open:
+ * - Unedited fields adopt the latest external value so saving never reverts concurrent edits.
+ * - Edited fields keep the user's change when untouched externally.
+ * - Fields changed both locally and externally to different values keep the user's draft and
+ *   flag the key as conflicted so the original baseline stays pinned for review.
+ */
+internal fun mergeCourseEditorDraftsWithConflicts(
+    previousBaseline: Map<Long, CourseEditorDraft>,
+    previousDrafts: Map<Long, CourseEditorDraft>,
+    incoming: Map<Long, CourseEditorDraft>,
+    forceCleanKeys: Set<Long> = emptySet(),
+): CourseEditorDraftMergeResult {
+    val conflicted = LinkedHashSet<Long>()
+    val drafts = incoming.mapValues { (key, fresh) ->
+        if (key in forceCleanKeys) return@mapValues fresh
+        val oldBase = previousBaseline[key] ?: return@mapValues fresh
+        val oldDraft = previousDrafts[key] ?: return@mapValues fresh
+        if (oldDraft == oldBase) return@mapValues fresh
+        if (fresh == oldBase) return@mapValues oldDraft
+
+        var hasConflict = false
+        fun <T> mergeField(base: T, local: T, remote: T): T = when {
+            local == base -> remote
+            remote == base -> local
+            local == remote -> local
+            else -> {
+                hasConflict = true
+                local
+            }
+        }
+        val merged = oldDraft.copy(
+            name = mergeField(oldBase.name, oldDraft.name, fresh.name),
+            teacher = mergeField(oldBase.teacher, oldDraft.teacher, fresh.teacher),
+            location = mergeField(oldBase.location, oldDraft.location, fresh.location),
+            weekdays = mergeField(oldBase.weekdays, oldDraft.weekdays, fresh.weekdays),
+            periodStart = mergeField(oldBase.periodStart, oldDraft.periodStart, fresh.periodStart),
+            periodEnd = mergeField(oldBase.periodEnd, oldDraft.periodEnd, fresh.periodEnd),
+            customStartTime = mergeField(oldBase.customStartTime, oldDraft.customStartTime, fresh.customStartTime),
+            customEndTime = mergeField(oldBase.customEndTime, oldDraft.customEndTime, fresh.customEndTime),
+            customPeriodTimes = mergeField(oldBase.customPeriodTimes, oldDraft.customPeriodTimes, fresh.customPeriodTimes),
+            customColorArgb = mergeField(oldBase.customColorArgb, oldDraft.customColorArgb, fresh.customColorArgb),
+            weeks = mergeField(oldBase.weeks, oldDraft.weeks, fresh.weeks),
+            parity = mergeField(oldBase.parity, oldDraft.parity, fresh.parity),
+            note = mergeField(oldBase.note, oldDraft.note, fresh.note),
+            independentPeriodSchemeId = mergeField(
+                oldBase.independentPeriodSchemeId, oldDraft.independentPeriodSchemeId, fresh.independentPeriodSchemeId
+            ),
+            credit = mergeField(oldBase.credit, oldDraft.credit, fresh.credit),
+            itemType = mergeField(oldBase.itemType, oldDraft.itemType, fresh.itemType),
+            externalKey = mergeField(oldBase.externalKey, oldDraft.externalKey, fresh.externalKey),
+            reminderEnabled = mergeField(oldBase.reminderEnabled, oldDraft.reminderEnabled, fresh.reminderEnabled),
+            reminderLeadMinutes = mergeField(oldBase.reminderLeadMinutes, oldDraft.reminderLeadMinutes, fresh.reminderLeadMinutes),
+        )
+        if (hasConflict) conflicted += key
+        merged
+    }
+    return CourseEditorDraftMergeResult(drafts, conflicted)
+}
+
 internal fun mergeCourseEditorDrafts(
     previousBaseline: Map<Long, CourseEditorDraft>,
     previousDrafts: Map<Long, CourseEditorDraft>,
     incoming: Map<Long, CourseEditorDraft>,
     forceCleanKeys: Set<Long> = emptySet(),
-): Map<Long, CourseEditorDraft> = incoming.mapValues { (key, fresh) ->
-    if (key in forceCleanKeys) {
-        fresh
-    } else {
-        val oldBase = previousBaseline[key]
-        val oldDraft = previousDrafts[key]
-        if (oldDraft != null && oldBase != null && oldDraft != oldBase) oldDraft else fresh
-    }
-}
+): Map<Long, CourseEditorDraft> =
+    mergeCourseEditorDraftsWithConflicts(previousBaseline, previousDrafts, incoming, forceCleanKeys).drafts
 
 @Composable
 fun MissingCourseScreen(onBack: () -> Unit) {

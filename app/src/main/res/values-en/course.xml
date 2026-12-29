@@ -23,6 +23,7 @@
     <string name="course_start">Start</string>
     <string name="course_end">End</string>
     <string name="course_name_empty">Enter a class name</string>
+    <string name="course_concurrent_conflict">This item was modified elsewhere on the same field while you were editing. Your draft was kept; reopen to review before saving.</string>
     <string name="course_choose_week">Choose weeks</string>
     <string name="course_old_scheme">Class times are incomplete. Choose a custom time or the schedule’s class times.</string>
     <string name="course_credit_invalid">Enter valid credits</string>

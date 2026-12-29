@@ -147,7 +147,11 @@ internal class CourseTransactions(
             val current = requireCurrentCourse(scheduleId, original)
             val originalName = current.name.trim()
             val related = courseDao.getCourses(scheduleId).filter {
-                it.id == current.id || (it.itemType == current.itemType && it.name.trim() == originalName)
+                it.id == current.id || (
+                    it.itemType == current.itemType &&
+                        it.externalKey == current.externalKey &&
+                        it.name.trim() == originalName
+                    )
             }.map {
                 it.copy(
                     name = edited.name,
@@ -286,21 +290,21 @@ internal class CourseTransactions(
         val existingSynced = existing.filter {
             it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith(prefix) == true
         }
-        val existingByKey = existingSynced.groupBy { it.externalKey }
+        val existingByKey = existingSynced.groupBy { CampusExamKeys.identityKey(it.externalKey) }
             .mapValues { (_, rows) -> rows.minBy { it.id } }
         val packLegacyPrefix = "campus_exam:$packId:"
         val legacyByKey = existing.filter {
             it.itemType == CourseItemType.EXAM &&
                 it.externalKey?.startsWith(packLegacyPrefix) == true &&
                 !it.externalKey.startsWith(prefix)
-        }.groupBy { it.externalKey }
+        }.groupBy { CampusExamKeys.identityKey(it.externalKey) }
 
-        // First match by exact scoped externalKey or exact unambiguous legacy key.
+        // First match by exact scoped externalKey identity (ignoring trailing @date) or unambiguous legacy key.
         val exactMatches = HashMap<Int, CourseEntity>()
         val claimedIds = HashSet<Long>()
         exams.forEachIndexed { index, exam ->
             val examId = CampusExamKeys.examIdFromScopedKey(packId, bindingId, exam.externalKey)
-            val matched = exam.externalKey?.let(existingByKey::get)
+            val matched = CampusExamKeys.identityKey(exam.externalKey)?.let(existingByKey::get)
                 ?: examId?.let { id ->
                     legacyByKey[CampusExamKeys.legacyKey(packId, id)]?.singleOrNull()
                 }

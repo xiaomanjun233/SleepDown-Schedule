@@ -321,10 +321,14 @@ object CampusExamKeys {
         return "$Prefix$packId:$bindingId:"
     }
 
-    fun scopedKey(packId: String, bindingId: String, examId: String): String {
+    fun scopedKey(packId: String, bindingId: String, examId: String, date: LocalDate? = null): String {
         require(examId.isNotBlank()) { "考试标识无效" }
-        return "${bindingPrefix(packId, bindingId)}$examId"
+        val base = "${bindingPrefix(packId, bindingId)}$examId"
+        return if (date != null) "$base@$date" else base
     }
+
+    fun identityKey(externalKey: String?): String? =
+        externalKey?.substringBefore('@')?.takeIf { it.isNotBlank() }
 
     fun legacyKey(packId: String, examId: String): String {
         require(packId.isNotBlank() && ':' !in packId) { "校园包标识无效" }
@@ -334,7 +338,8 @@ object CampusExamKeys {
 
     fun examIdFromScopedKey(packId: String, bindingId: String, externalKey: String?): String? {
         val prefix = bindingPrefix(packId, bindingId)
-        return externalKey?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.takeIf { it.isNotBlank() }
+        val base = identityKey(externalKey) ?: return null
+        return base.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.takeIf { it.isNotBlank() }
     }
 }
 

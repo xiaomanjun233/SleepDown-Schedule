@@ -31,8 +31,10 @@ import com.xiaomanjun.sleepdownschedule.core.wallpaper.clearHomeWallpaperCaches
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.shouldClearHomeWallpaperCaches
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
+import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateRecoveryWorker
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LegacyDndStateReceiver
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderRecoveryBridge
 
 import android.app.ActivityManager
 import android.app.Application
@@ -132,6 +134,8 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         CourseScheduleThemeHooks.hasAnchoredMorphSession = ActivityTransitionCoordinator::hasAnchoredMorphSession
         CourseScheduleThemeHooks.isHomeActivity = { it is MainActivity }
         AiImportForegroundBridge.controller = AiImportForegroundService.Controller
+        ReminderRecoveryBridge.updateSchedule = LiveUpdateRecoveryWorker::updateSchedule
+        ReminderRecoveryBridge.scheduleIslandCheckpoint = LiveUpdateRecoveryWorker::scheduleIslandCheckpoint
         CouiShaderWarmup.warmAsync(this)
         AppMaterialPreferences.load(this)
         com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences.load(this)

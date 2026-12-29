@@ -23,6 +23,7 @@
     <string name="course_start">开始</string>
     <string name="course_end">结束</string>
     <string name="course_name_empty">课程名称不能为空</string>
+    <string name="course_concurrent_conflict">该课程在编辑期间被其他入口修改了同一字段，已保留你的草稿，请重新打开核对后再保存</string>
     <string name="course_choose_week">请选择周次</string>
     <string name="course_old_scheme">旧课程的作息时间不完整，请选择自定义时间或跟随课表作息</string>
     <string name="course_credit_invalid">请输入有效学分</string>

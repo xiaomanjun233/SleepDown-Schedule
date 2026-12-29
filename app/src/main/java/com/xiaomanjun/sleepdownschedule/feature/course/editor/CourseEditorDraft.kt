@@ -147,6 +147,7 @@ internal data class CourseEditorGroupingKey(
     val independentPeriodSchemeId: Long?,
     val credit: Float?,
     val itemType: CourseItemType,
+    val externalKey: String?,
     val reminderEnabled: Boolean,
     val reminderLeadMinutes: Int?
 )
@@ -168,6 +169,7 @@ private fun CourseEntity.editorGroupingKey() = CourseEditorGroupingKey(
     independentPeriodSchemeId = independentPeriodSchemeId,
     credit = credit,
     itemType = itemType,
+    externalKey = externalKey,
     reminderEnabled = reminderEnabled,
     reminderLeadMinutes = reminderLeadMinutes
 )
@@ -429,6 +431,10 @@ internal fun CourseEditorDraft.toCourses(
         }
         if (targetWeeks.isEmpty()) return@mapNotNull null
         val isSpecial = itemType != CourseItemType.COURSE
+        val effectiveExternalKey = (externalKey ?: original?.externalKey)?.let { rawKey ->
+            if (!keepOriginalDistribution) com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.stripDate(rawKey)
+            else rawKey
+        }
         CourseEntity(
             id = original?.id ?: 0,
             name = name.trim(),
@@ -459,7 +465,7 @@ internal fun CourseEditorDraft.toCourses(
             legacyTimingSourceJson = original?.legacyTimingSourceJson,
             sourcePaletteIndex = original?.sourcePaletteIndex,
             itemType = itemType,
-            externalKey = externalKey ?: original?.externalKey,
+            externalKey = effectiveExternalKey,
             reminderEnabled = if (itemType == CourseItemType.TODO) reminderEnabled else original?.reminderEnabled ?: true,
             reminderLeadMinutes = if (itemType == CourseItemType.TODO) reminderLeadMinutes else original?.reminderLeadMinutes
         )

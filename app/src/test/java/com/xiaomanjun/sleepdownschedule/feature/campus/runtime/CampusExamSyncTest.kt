@@ -59,8 +59,43 @@ class CampusExamSyncTest {
         assertEquals(listOf(2, 3, 4), exam.periods)
         assertEquals("09:00", exam.customStartTime)
         assertEquals("11:00", exam.customEndTime)
-        assertEquals("campus_exam:demo_pack:binding_a:ex_math", exam.externalKey)
+        assertEquals("campus_exam:demo_pack:binding_a:ex_math@2026-03-11", exam.externalKey)
         assertEquals(3, exam.scheduleId)
+    }
+
+    @Test
+    fun datedCampusExamMatchesExactCalendarDateEvenWhenTermStartDateChangesOrIsUnset() {
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45", 1), PeriodEntity(2, "08:55", "09:40", 1))
+        val entries = listOf(
+            CampusExamEntry(
+                id = "ex_dated",
+                title = "离散数学",
+                date = "2026-03-11",
+                startTime = "09:00",
+                endTime = "11:00",
+                location = "32-201",
+                seat = "5",
+                note = "",
+            ),
+        )
+        val initialConfig = defaultConfig().copy(id = 1, totalWeeks = 20, termStartDate = "2026-03-02", autoCurrentWeek = true)
+        val exam = mapCampusExamsToCourses("demo_pack", "binding_a", entries, initialConfig, periods).single()
+
+        // Even after termStartDate is cleared or shifted by a week, the dated exam still matches ONLY 2026-03-11.
+        for (cfg in listOf(
+            initialConfig.copy(termStartDate = null),
+            initialConfig.copy(termStartDate = "2026-02-23"),
+            initialConfig.copy(autoCurrentWeek = false, currentWeek = 1),
+        )) {
+            val state = com.xiaomanjun.sleepdownschedule.model.AppState(
+                courses = listOf(exam),
+                config = cfg,
+                periods = periods,
+            )
+            assertEquals(1, com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, java.time.LocalDate.of(2026, 3, 11)).size)
+            assertEquals(0, com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, java.time.LocalDate.of(2026, 3, 4)).size)
+            assertEquals(0, com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, java.time.LocalDate.of(2026, 3, 18)).size)
+        }
     }
 
     @Test

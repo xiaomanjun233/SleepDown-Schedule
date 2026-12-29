@@ -358,4 +358,55 @@ class NotificationSchedulingTest {
         assertEquals(listOf(LiveUpdateKind.EXAM), payloads.map { it.kind })
         assertEquals("概率论期末", payloads.single().name)
     }
+
+    @Test
+    fun singleWeekOverrideDeduplicatesBothDisplayDayAndReminderPayloads() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val termStart = LocalDate.of(2026, 9, 7)
+        val config = defaultConfig().copy(
+            termStartDate = termStart.toString(),
+            totalWeeks = 16,
+            autoCurrentWeek = true,
+            notificationsEnabled = true,
+            notificationMode = NotificationMode.STANDARD,
+        )
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45"), PeriodEntity(2, "08:55", "09:40"))
+        val regular = CourseEntity(1, "高数", "王老师", "旧教室101", 1, listOf(1, 2), listOf(1, 2, 3), WeekParity.ALL, null)
+        val override = CourseEntity(2, "高数", "王老师", "新教室202", 1, listOf(1, 2), listOf(1), WeekParity.ALL, null)
+        val state = AppState(courses = listOf(regular, override), config = config, periods = periods)
+        val prefs = LiveUpdatePreferencesSnapshot(
+            duringClassEnabled = false,
+            breakStatusEnabled = false,
+            tomorrowReminderEnabled = false,
+            tomorrowReminderTime = LocalTime.of(22, 0),
+        )
+
+        val dayCourses = com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, termStart)
+        assertEquals(1, dayCourses.size)
+        assertEquals("新教室202", dayCourses.single().location)
+
+        val payloads = ReminderPlan.coursePayloadsForDate(state, termStart, prefs, zone)
+        assertEquals(1, payloads.size)
+        assertEquals("新教室202", payloads.single().location)
+    }
+
+    @Test
+    fun singleWeekExamWithoutTermStartDateDoesNotRepeatAcrossConsecutiveWeeks() {
+        val today = LocalDate.now()
+        val thisMonday = com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleCalendarWeekStart(false, today)
+        val config = defaultConfig().copy(termStartDate = null, currentWeek = 1, autoCurrentWeek = true)
+        val periods = listOf(PeriodEntity(1, "09:00", "11:00"))
+        val exam = CourseEntity(
+            1, "数据结构期末", null, "考场101", 1, listOf(1), listOf(1), WeekParity.ALL, null,
+            itemType = CourseItemType.EXAM,
+        )
+        val state = AppState(courses = listOf(exam), config = config, periods = periods)
+
+        val counts = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, thisMonday).size,
+            com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, thisMonday.plusWeeks(1)).size,
+            com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, thisMonday.plusWeeks(2)).size,
+        )
+        assertEquals(listOf(1, 0, 0), counts)
+    }
 }

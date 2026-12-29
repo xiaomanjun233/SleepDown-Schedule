@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.domain.schedule
 import com.xiaomanjun.sleepdownschedule.model.*
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 /** Stored weekdays remain ISO 1..7; this only maps them into a schedule's week. */
 fun scheduleWeekdayOffset(config: ScheduleConfigEntity, weekday: Int): Long =
@@ -31,6 +32,14 @@ fun coursesOutsideShortenedTerm(
 fun coursesForDate(state: AppState, date: LocalDate): List<CourseEntity> =
     projectedCoursesForDate(state, date).filterNot { it.isHiddenByPeriodAlignment() }
 
+/** Single-week lesson overrides replace regular multi-week lessons sharing the same name and slot. */
+internal fun List<CourseEntity>.withoutOverriddenLessons(): List<CourseEntity> {
+    val overrides = filter { it.followsTeachingCalendar && it.weeks.distinct().size == 1 }
+        .mapTo(hashSetOf()) { it.occurrenceOverrideKey() }
+    if (overrides.isEmpty()) return this
+    return filter { !it.followsTeachingCalendar || it.weeks.distinct().size == 1 || it.occurrenceOverrideKey() !in overrides }
+}
+
 /** Only lessons follow the academic calendar. Exams and todos keep their own calendar slot. */
 internal val CourseEntity.followsTeachingCalendar: Boolean get() = itemType == CourseItemType.COURSE
 
@@ -44,6 +53,12 @@ internal data class ScheduleOccurrenceDate(
     fun weekFor(course: CourseEntity) = if (course.followsTeachingCalendar) teachingWeek else calendarWeek
 
     fun matches(course: CourseEntity, keepCancelled: Boolean): Boolean {
+        if (!course.followsTeachingCalendar) {
+            val explicitDate = course.explicitEventDateOrNull()
+            if (explicitDate != null) {
+                return date == explicitDate
+            }
+        }
         val weekday = if (course.followsTeachingCalendar) {
             if (teachingDate == null && !keepCancelled) return false
             (teachingDate ?: date).dayOfWeek.value
@@ -59,20 +74,41 @@ internal fun occurrenceDate(
 ): ScheduleOccurrenceDate {
     val adjustment = scheduleAdjustmentForDate(config, date)
     val source = if (adjustment == null) date else adjustment.sourceDate?.let(LocalDate::parse)
-    val regularWeek = if (gridWeek != null) gridWeek.takeIf { it in 1..config.totalWeeks }
+    val regularWeek = if (gridWeek != null) gridWeek.takeIf { it in 1..config.totalWeeks.coerceAtLeast(1) }
         else scheduleWeekForDateOrNull(config, date)
     val teachingWeek = if (source != null && source != date) adjustedTeachingWeekForDate(config, source, today)
         else regularWeek
-    return ScheduleOccurrenceDate(date, adjustment, source, teachingWeek,
-        gridWeek ?: regularWeek ?: postTermWeekForDateOrNull(config, date))
+    val eventCalendarWeek = when {
+        gridWeek != null -> gridWeek
+        config.autoCurrentWeek && parseScheduleDate(config.termStartDate) != null ->
+            regularWeek ?: postTermWeekForDateOrNull(config, date)
+        else -> {
+            // Without a term start date (or in manual-week mode), anchor currentWeek to today's
+            // calendar week so single-week exams/todos do not fire on every consecutive week.
+            val anchorWeekStart = scheduleCalendarWeekStart(config, today)
+            val queryWeekStart = scheduleCalendarWeekStart(config, date)
+            val weekOffset = Math.floorDiv(ChronoUnit.DAYS.between(anchorWeekStart, queryWeekStart), 7L).toInt()
+            val resolved = config.currentWeek.coerceIn(1, config.totalWeeks.coerceAtLeast(1)) + weekOffset
+            resolved.takeIf { it >= 1 }
+        }
+    }
+    return ScheduleOccurrenceDate(date, adjustment, source, teachingWeek, eventCalendarWeek)
 }
 
 /** Includes scheduled courses with no usable time so exports can report skipped rows. */
-internal fun projectedCoursesForDate(state: AppState, date: LocalDate): List<CourseEntity> {
-    val day = occurrenceDate(state.config, date)
+internal fun projectedCoursesForDate(
+    state: AppState,
+    date: LocalDate,
+    today: LocalDate = LocalDate.now(),
+): List<CourseEntity> {
+    val day = occurrenceDate(state.config, date, today = today)
     val dayPeriods = resolveTimetable(state.config, state.periods, state.timetableCatalog, date)
         .periods.ifEmpty { state.periods }
-    return state.courses.filter { day.matches(it, keepCancelled = false) }
+    return state.courses.asSequence()
+        .filter { day.matches(it, keepCancelled = false) }
+        .map { it.originalArrangement() }
+        .toList()
+        .withoutOverriddenLessons()
         .map { projectCourseArrangement(it, state.config, dayPeriods, state.timetableCatalog, date) }
         .sortedBy { courseStartTime(it, dayPeriods) ?: LocalTime.MAX }
 }

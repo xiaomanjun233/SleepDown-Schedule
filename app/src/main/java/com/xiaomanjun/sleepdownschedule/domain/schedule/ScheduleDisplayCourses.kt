@@ -15,13 +15,6 @@ internal fun coursesVisibleInWeek(courses: List<CourseEntity>, week: Int): List<
     return visible.withoutOverriddenLessons()
 }
 
-private fun List<CourseEntity>.withoutOverriddenLessons(): List<CourseEntity> {
-    val overrides = filter { it.followsTeachingCalendar && it.weeks.distinct().size == 1 }
-        .mapTo(hashSetOf()) { it.occurrenceOverrideKey() }
-    if (overrides.isEmpty()) return this
-    return filter { !it.followsTeachingCalendar || it.weeks.distinct().size == 1 || it.occurrenceOverrideKey() !in overrides }
-}
-
 internal data class WeekCourseBuckets(
     val visibleCourses: List<CourseEntity>,
     val byWeekday: Map<Int, List<CourseEntity>>,
@@ -62,9 +55,13 @@ private fun ScheduleOccurrenceDate.displayCourses(
         if (periods.isEmpty()) course else projectCourseArrangement(course, config, periods, catalog, date)
     }
 
-internal fun scheduleDisplayDay(state: AppState, date: LocalDate): ScheduleDisplayDay {
+internal fun scheduleDisplayDay(
+    state: AppState,
+    date: LocalDate,
+    today: LocalDate = LocalDate.now(),
+): ScheduleDisplayDay {
     val config = state.config
-    val day = occurrenceDate(config, date, today = date)
+    val day = occurrenceDate(config, date, today = today)
     val periods = resolveTimetable(config, state.periods, state.timetableCatalog, date).periods.ifEmpty { state.periods }
     val courses = day.displayCourses(state.courses, config, periods, state.timetableCatalog)
         .filterNot { it.isHiddenByPeriodAlignment() }

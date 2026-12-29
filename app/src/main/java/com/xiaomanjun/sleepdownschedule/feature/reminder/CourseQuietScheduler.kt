@@ -66,7 +66,7 @@ internal object CourseQuietScheduler {
             // Daily rollover is a meaningful calendar event, including days without any lessons.
             val midnight = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
             val next = if (settings.enabled && device.hasPolicyAccess) minOf(nextBoundary ?: midnight, midnight) else 0L
-            val exact = NotificationScheduler.canScheduleExactCourseAlarms(context)
+            val exact = ReminderAlarmContract.canScheduleExactCourseAlarms(context)
             val signature = "$next|$exact"
             if (forceReschedule || prefs.getString("alarm", null) != signature) {
                 val alarm = context.getSystemService(AlarmManager::class.java)

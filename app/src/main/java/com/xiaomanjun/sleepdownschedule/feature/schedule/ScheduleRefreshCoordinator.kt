@@ -54,7 +54,10 @@ class ScheduleRefreshCoordinator(
 }
 
 internal suspend fun refreshScheduleSurfaces(context: Context, repository: ScheduleRepository) = withContext(Dispatchers.IO) {
-    val snapshot = repository.activeSnapshot()
-    NotificationScheduler.refreshToday(context, snapshot)
+    if (context.applicationContext is com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner) {
+        NotificationScheduler.refreshLatest(context)
+    } else {
+        NotificationScheduler.refreshToday(context, repository.activeSnapshot())
+    }
     WidgetUpdates.refreshAllAsync(context)
 }

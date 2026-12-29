@@ -54,8 +54,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal const val COURSE_ALARM_PREFS = "course_alarm_prefs"
-
 object NotificationScheduler {
     private const val TAG = "SleepDownLiveUpdate"
     private const val CHANNEL_ID = LiveUpdateNotificationRenderer.CHANNEL_ID
@@ -73,12 +71,12 @@ object NotificationScheduler {
     private const val SUPER_ISLAND_TEST_ALTERNATE_ID = 20261009
     private val liveUpdatePostLock = Any()
     private val refreshMutex = Mutex()
-    val ACTION_CANCEL_LIVE_UPDATE = "${BuildConfig.APPLICATION_ID}.action.CANCEL_LIVE_UPDATE"
-    val ACTION_TOGGLE_DND = "${BuildConfig.APPLICATION_ID}.action.TOGGLE_DND"
-    val ACTION_START_LIVE_UPDATE_SERVICE = "${BuildConfig.APPLICATION_ID}.action.START_LIVE_UPDATE_SERVICE"
-    val ACTION_STOP_LIVE_UPDATE_SERVICE = "${BuildConfig.APPLICATION_ID}.action.STOP_LIVE_UPDATE_SERVICE"
-    val ACTION_COURSE_REMINDER = "${BuildConfig.APPLICATION_ID}.action.COURSE_REMINDER"
-    val ACTION_REFRESH_COURSE_ALARMS = "${BuildConfig.APPLICATION_ID}.action.REFRESH_COURSE_ALARMS"
+    val ACTION_CANCEL_LIVE_UPDATE = ReminderAlarmContract.ACTION_CANCEL_LIVE_UPDATE
+    val ACTION_TOGGLE_DND = ReminderAlarmContract.ACTION_TOGGLE_DND
+    val ACTION_START_LIVE_UPDATE_SERVICE = ReminderAlarmContract.ACTION_START_LIVE_UPDATE_SERVICE
+    val ACTION_STOP_LIVE_UPDATE_SERVICE = ReminderAlarmContract.ACTION_STOP_LIVE_UPDATE_SERVICE
+    val ACTION_COURSE_REMINDER = ReminderAlarmContract.ACTION_COURSE_REMINDER
+    val ACTION_REFRESH_COURSE_ALARMS = ReminderAlarmContract.ACTION_REFRESH_COURSE_ALARMS
     private const val EXTRA_LIVE_UPDATE_NOTIFICATION = "live_update_notification"
     const val EXTRA_LIVE_UPDATE_NAME = LiveUpdatePayloadCodec.EXTRA_LIVE_UPDATE_NAME
     const val EXTRA_LIVE_UPDATE_TIME = LiveUpdatePayloadCodec.EXTRA_LIVE_UPDATE_TIME
@@ -93,7 +91,8 @@ object NotificationScheduler {
     const val EXTRA_LIVE_UPDATE_BREAK_STATUS = LiveUpdatePayloadCodec.EXTRA_LIVE_UPDATE_BREAK_STATUS
     const val EXTRA_LIVE_UPDATE_EXPIRES_AT = LiveUpdatePayloadCodec.EXTRA_LIVE_UPDATE_EXPIRES_AT
     const val EXTRA_LIVE_UPDATE_TOMORROW_COUNT = LiveUpdatePayloadCodec.EXTRA_LIVE_UPDATE_TOMORROW_COUNT
-    const val EXTRA_REMINDER_EVENT = "reminder_event"
+    const val EXTRA_REMINDER_EVENT = ReminderAlarmContract.EXTRA_REMINDER_EVENT
+    const val EXTRA_SCHEDULE_ID = ReminderAlarmContract.EXTRA_SCHEDULE_ID
 
     inline fun withShortWakeLock(context: Context, tagSuffix: String, block: () -> Unit) {
         val powerManager = context.getSystemService(PowerManager::class.java)
@@ -108,11 +107,36 @@ object NotificationScheduler {
         }
     }
 
+    /**
+     * Reads the latest active schedule snapshot INSIDE refreshMutex so concurrent refreshes can
+     * never install alarms from an older snapshot after a newer snapshot has already committed.
+     */
+    suspend fun refreshLatest(
+        context: Context,
+        forceReschedule: Boolean = false
+    ) = refreshMutex.withLock {
+        val app = context.applicationContext
+        val dataOwner = app as? ScheduleDataOwner ?: return@withLock
+        val snapshot = withContext(Dispatchers.IO) {
+            if (forceReschedule) dataOwner.repository.ensureDefaults()
+            dataOwner.repository.activeSnapshot()
+        }
+        refreshLocked(app, snapshot, forceReschedule)
+    }
+
     suspend fun refreshToday(
         context: Context,
         state: AppState,
         forceReschedule: Boolean = false
     ) = refreshMutex.withLock {
+        refreshLocked(context, state, forceReschedule)
+    }
+
+    private suspend fun refreshLocked(
+        context: Context,
+        state: AppState,
+        forceReschedule: Boolean
+    ) {
         CourseQuietScheduler.refresh(context, state, forceReschedule)
         val effectiveConfig = ColorOSCourseExperiment.suppressLiveUpdate(context, state.config)
         val effectiveState = state.copy(config = effectiveConfig)
@@ -128,10 +152,10 @@ object NotificationScheduler {
             // Always clear stale alarms outside the term, even if this process has
             // already seen today's signature before the boundary check was fixed.
             scheduleToday(context, effectiveState, liveUpdatePreferences)
-            prefs.edit {putString(KEY_SCHEDULE_SIGNATURE, signature)}
+            prefs.edit(commit = true) { putString(KEY_SCHEDULE_SIGNATURE, signature) }
         }
         val anyReminderEnabled = hasAnyReminderEnabled(effectiveConfig, liveUpdatePreferences, effectiveState.courses)
-        LiveUpdateRecoveryWorker.updateSchedule(
+        ReminderRecoveryBridge.updateSchedule(
             context, anyReminderEnabled && effectiveConfig.notificationMode == NotificationMode.LIVE_UPDATE
         )
         if (anyReminderEnabled &&
@@ -144,7 +168,7 @@ object NotificationScheduler {
                 val date = LocalDate.now(zone).plusDays(dayOffset)
                 ReminderPlan.coursePayloadsForDate(effectiveState, date, liveUpdatePreferences, zone)
             }
-            LiveUpdateRecoveryWorker.scheduleIslandCheckpoint(
+            ReminderRecoveryBridge.scheduleIslandCheckpoint(
                 context, ReminderPlan.nextIslandRecoveryAt(now, payloads)
             )
         }
@@ -160,6 +184,12 @@ object NotificationScheduler {
     ): Boolean = config.notificationsEnabled ||
         preferences.examReminderEnabled ||
         courses.any { it.itemType == CourseItemType.TODO && it.reminderEnabled }
+
+    private data class PlannedAlarmRegistration(
+        val trigger: Long,
+        val pendingIntent: PendingIntent,
+        val key: String,
+    )
 
     internal suspend fun scheduleToday(
         context: Context,
@@ -177,27 +207,43 @@ object NotificationScheduler {
         val scheduleZone = ZoneId.systemDefault()
         val today = LocalDate.now(scheduleZone)
         val cloudHandlesPreClass = ColorOSCourseExperiment.suppressesPreClassLiveUpdate(context)
-        val scheduledKeys = mutableListOf<String>()
+        val planned = mutableListOf<PlannedAlarmRegistration>()
         ReminderPlan.forEachAlarm(state, liveUpdatePreferences, today, now, scheduleZone, cloudHandlesPreClass) { alarm ->
-            schedulePayloadAlarm(context, alarmManager, alarm, config, scheduledKeys)
+            planned += buildPayloadAlarmRegistration(context, alarm, config)
         }
         val maintenanceTrigger = today.plusDays(1).atTime(0, 5).atZone(scheduleZone).toInstant().toEpochMilli()
         val maintenanceCode = ReminderPlan.maintenanceCode(today)
-        scheduleAlarm(
-            alarmManager,
-            maintenanceTrigger,
-            PendingIntent.getBroadcast(
+        planned += PlannedAlarmRegistration(
+            trigger = maintenanceTrigger,
+            pendingIntent = PendingIntent.getBroadcast(
                 context,
                 maintenanceCode,
                 AppComponentNames.intentFor(context, AppComponentNames.CourseAlarmReceiver).setAction(ACTION_REFRESH_COURSE_ALARMS),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            ),
+            key = "$maintenanceCode|$ACTION_REFRESH_COURSE_ALARMS",
         )
-        scheduledKeys += "$maintenanceCode|$ACTION_REFRESH_COURSE_ALARMS"
-        context.getSharedPreferences(COURSE_ALARM_PREFS, Context.MODE_PRIVATE).edit {
-            putString(KEY_REQUEST_CODES, scheduledKeys.joinToString(","))
+        // Persist the batch manifest BEFORE registering alarms so even a mid-loop crash or error
+        // can never leave untracked orphan alarms in AlarmManager.
+        val prefs = context.getSharedPreferences(COURSE_ALARM_PREFS, Context.MODE_PRIVATE)
+        prefs.edit(commit = true) {
+            putString(KEY_REQUEST_CODES, planned.joinToString(",") { it.key })
         }
-        Log.d(TAG, "scheduled ${scheduledKeys.size} course/live-update alarms through ${today.plusDays(ReminderPlan.HORIZON_DAYS)}")
+        val registered = ArrayList<PendingIntent>(planned.size)
+        try {
+            for (registration in planned) {
+                scheduleAlarm(alarmManager, registration.trigger, registration.pendingIntent)
+                registered += registration.pendingIntent
+            }
+        } catch (error: Throwable) {
+            registered.forEach { pending -> runCatching { alarmManager.cancel(pending) } }
+            prefs.edit(commit = true) {
+                remove(KEY_REQUEST_CODES)
+                remove(KEY_SCHEDULE_SIGNATURE)
+            }
+            throw error
+        }
+        Log.d(TAG, "scheduled ${planned.size} course/live-update alarms through ${today.plusDays(ReminderPlan.HORIZON_DAYS)}")
     }
 
     private fun scheduleAlarm(alarmManager: AlarmManager, trigger: Long, pending: PendingIntent) {
@@ -286,17 +332,16 @@ object NotificationScheduler {
         prefs.edit {remove(KEY_REQUEST_CODES)}
     }
 
-    private fun schedulePayloadAlarm(
+    private fun buildPayloadAlarmRegistration(
         context: Context,
-        alarmManager: AlarmManager,
         alarm: ReminderPlan.Alarm,
         config: ScheduleConfigEntity,
-        scheduledKeys: MutableList<String>
-    ) {
+    ): PlannedAlarmRegistration {
         val (trigger, requestCode, payload, event) = alarm
         val intent = AppComponentNames.intentFor(context, AppComponentNames.CourseAlarmReceiver)
             .setAction(ACTION_COURSE_REMINDER)
             .putExtra(EXTRA_REMINDER_EVENT, event)
+            .putExtra(EXTRA_SCHEDULE_ID, config.id)
             .putExtra("notificationMode", config.notificationMode.name)
             .let { putPayload(it, payload) }
         val pendingIntent = PendingIntent.getBroadcast(
@@ -305,8 +350,36 @@ object NotificationScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        scheduleAlarm(alarmManager, trigger, pendingIntent)
-        scheduledKeys += "$requestCode|$ACTION_COURSE_REMINDER"
+        return PlannedAlarmRegistration(
+            trigger = trigger,
+            pendingIntent = pendingIntent,
+            key = "$requestCode|$ACTION_COURSE_REMINDER",
+        )
+    }
+
+    /**
+     * Validates a fired standard-mode alarm against the live active schedule so a course deleted
+     * or rescheduled after alarm registration never triggers a stale notification.
+     */
+    internal suspend fun resolveVerifiedStandardPayload(
+        context: Context,
+        payload: LiveUpdatePayload?,
+        expectedScheduleId: Int,
+        today: LocalDate = LocalDate.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): LiveUpdatePayload? {
+        val app = context.applicationContext
+        val dataOwner = app as? ScheduleDataOwner ?: return payload
+        if (payload == null) return null
+        val snapshot = withContext(Dispatchers.IO) { dataOwner.repository.activeSnapshot() }
+        if (expectedScheduleId > 0 && snapshot.config.id != expectedScheduleId) return null
+        if (snapshot.config.notificationMode != NotificationMode.STANDARD) return null
+        val prefs = LiveUpdatePreferences.read(app)
+        val livePayloads = ReminderPlan.coursePayloadsForDate(snapshot, today, prefs, zone)
+        val matched = livePayloads.firstOrNull { it.muteKey == payload.muteKey && it.kind == payload.kind }
+            ?: return null
+        if (isPayloadMuted(app, matched)) return null
+        return matched
     }
 
     private fun emptyPendingIntent(context: Context, requestCode: Int, action: String?): PendingIntent {
@@ -666,11 +739,8 @@ object NotificationScheduler {
         }
     }
 
-    fun canScheduleExactCourseAlarms(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        val manager = context.getSystemService(AlarmManager::class.java) ?: return false
-        return manager.canScheduleExactAlarms()
-    }
+    fun canScheduleExactCourseAlarms(context: Context): Boolean =
+        ReminderAlarmContract.canScheduleExactCourseAlarms(context)
 
     fun exactAlarmSettingsIntent(context: Context): Intent? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || canScheduleExactCourseAlarms(context)) return null
@@ -699,11 +769,7 @@ object NotificationScheduler {
         app.applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 withShortWakeLock(app, "live_update_refresh") {
-                    withContext(Dispatchers.IO) {
-                        if (forceReschedule) app.repository.ensureDefaults()
-                        val snapshot = app.repository.activeSnapshot()
-                        refreshToday(app, snapshot, forceReschedule)
-                    }
+                    refreshLatest(app, forceReschedule)
                 }
             } finally {
                 onComplete()

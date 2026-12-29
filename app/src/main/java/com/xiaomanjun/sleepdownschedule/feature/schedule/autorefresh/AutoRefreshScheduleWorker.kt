@@ -262,7 +262,7 @@ internal object AutoRefreshScheduleCoordinator {
                         warnings += label
                     }
                 }
-                finish(context.getString(R.string.auto_refresh_warn_notifications)) { NotificationScheduler.refreshToday(app, app.scheduleData.repository.activeSnapshot()) }
+                finish(context.getString(R.string.auto_refresh_warn_notifications)) { NotificationScheduler.refreshLatest(app) }
                 finish(context.getString(R.string.auto_refresh_warn_widgets)) { WidgetUpdates.refreshAllAsync(app) }
                 finish(context.getString(R.string.auto_refresh_warn_status)) {
                     val separator = context.getString(R.string.list_separator)

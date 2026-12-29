@@ -16,6 +16,7 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseAnchorPeriodsForTimeRange
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import java.time.LocalDate
 import java.time.LocalTime
@@ -37,6 +38,7 @@ internal fun mapCampusExamsToCourses(
     periods: List<PeriodEntity>,
 ): List<CourseEntity> {
     if (entries.isEmpty()) return emptyList()
+    val hasTermStart = config.autoCurrentWeek && parseScheduleDate(config.termStartDate) != null
     val week1Start = scheduleWeekStartDate(config, 1)
 
     return entries.mapNotNull { entry ->
@@ -46,9 +48,13 @@ internal fun mapCampusExamsToCourses(
         val end = LocalTime.parse(entry.endTime)
         require(start < end) { "考试时间无效" }
         val daysSinceStart = ChronoUnit.DAYS.between(week1Start, date)
-        if (daysSinceStart < 0L) return@mapNotNull null
-        val week = (daysSinceStart / 7L).toInt() + 1
-        if (week !in 1..maxOf(config.totalWeeks, 40)) return@mapNotNull null
+        val maxWeek = maxOf(config.totalWeeks, 40)
+        val week = if (hasTermStart) {
+            if (daysSinceStart < 0L) return@mapNotNull null
+            ((daysSinceStart / 7L).toInt() + 1).takeIf { it in 1..maxWeek } ?: return@mapNotNull null
+        } else {
+            (Math.floorDiv(daysSinceStart, 7L).toInt() + 1).coerceIn(1, maxWeek)
+        }
 
         val location = listOfNotNull(
             entry.location.trim().takeIf { it.isNotEmpty() },
@@ -70,7 +76,7 @@ internal fun mapCampusExamsToCourses(
             customEndTime = end.toString(),
             scheduleId = config.id,
             itemType = CourseItemType.EXAM,
-            externalKey = CampusExamKeys.scopedKey(packId, bindingId, entry.id),
+            externalKey = CampusExamKeys.scopedKey(packId, bindingId, entry.id, date),
         )
     }
 }

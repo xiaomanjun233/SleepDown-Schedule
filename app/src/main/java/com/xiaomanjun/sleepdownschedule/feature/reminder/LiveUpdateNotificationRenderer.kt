@@ -16,8 +16,8 @@ import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import com.xiaomanjun.sleepdownschedule.core.identity.applyAppNotificationIcon
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
-import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler.ACTION_CANCEL_LIVE_UPDATE
-import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler.ACTION_TOGGLE_DND
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderAlarmContract.ACTION_CANCEL_LIVE_UPDATE
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderAlarmContract.ACTION_TOGGLE_DND
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
