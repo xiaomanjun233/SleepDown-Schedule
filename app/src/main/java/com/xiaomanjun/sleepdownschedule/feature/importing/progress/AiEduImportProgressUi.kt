@@ -455,30 +455,34 @@ internal fun AiEduImportConversationPane(
             }
         ) { backdrop ->
             AiEduImportMessageList(
-                listState = listState,
-                current = current,
-                config = config,
-                backdrop = backdrop,
-                contentBackdrop = conversationContentBackdrop,
-                textColor = textColor,
-                composerHeightPx = composerHeightPx,
-                archivedPreviews = archivedPreviews,
-                reportGroups = reportGroups,
-                showLiveStatus = showLiveStatus,
-                previewSourceHidden = previewSourceHidden,
-                canRestartInitial = canRestartInitial,
-                canRestartLiveInitial = controller.canRestartInitial(current, historicalMode = false),
-                usingManagedFreeAi = usingManagedFreeAi,
-                freeAiQuotaState = freeAiQuotaState,
-                latestDraft = latestDraft,
-                currentPreview = currentPreview,
-                scriptForCurrentPreview = scriptForCurrentPreview,
-                scriptSaveState = scriptSaveState,
-                autoUploadEduAdapter = autoUploadEduAdapter,
-                onPreviewAttachment = { previewAttachment = it },
-                onRecallTurn = ::handleRecallTurn,
-                onRequestImport = ::requestImport,
-                onScrollToLatest = { conversationScope.launch { listState.scrollToConversationEnd() } },
+                state = AiEduMessageListState(
+                    listState = listState,
+                    current = current,
+                    config = config,
+                    backdrop = backdrop,
+                    contentBackdrop = conversationContentBackdrop,
+                    textColor = textColor,
+                    composerHeightPx = composerHeightPx,
+                    archivedPreviews = archivedPreviews,
+                    reportGroups = reportGroups,
+                    showLiveStatus = showLiveStatus,
+                    previewSourceHidden = previewSourceHidden,
+                    canRestartInitial = canRestartInitial,
+                    canRestartLiveInitial = controller.canRestartInitial(current, historicalMode = false),
+                    usingManagedFreeAi = usingManagedFreeAi,
+                    freeAiQuotaState = freeAiQuotaState,
+                    latestDraft = latestDraft,
+                    currentPreview = currentPreview,
+                    scriptForCurrentPreview = scriptForCurrentPreview,
+                    scriptSaveState = scriptSaveState,
+                    autoUploadEduAdapter = autoUploadEduAdapter,
+                ),
+                callbacks = AiEduMessageListCallbacks(
+                    onPreviewAttachment = { previewAttachment = it },
+                    onRecallTurn = ::handleRecallTurn,
+                    onRequestImport = ::requestImport,
+                    onScrollToLatest = { conversationScope.launch { listState.scrollToConversationEnd() } },
+                ),
             )
         }
         // A full-page sibling of the scaffold, like the school search dock. Keep it within the
@@ -543,33 +547,65 @@ internal fun AiEduImportConversationPane(
 }
 }
 
+private data class AiEduMessageListState(
+    val listState: androidx.compose.foundation.lazy.LazyListState,
+    val current: AiEduImportProgress,
+    val config: ScheduleConfigEntity,
+    val backdrop: Backdrop?,
+    val contentBackdrop: com.sleepdown.backdrop.backdrops.LayerBackdrop,
+    val textColor: Color,
+    val composerHeightPx: Int,
+    val archivedPreviews: List<String?>,
+    val reportGroups: List<Pair<Int, List<com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport>>>,
+    val showLiveStatus: Boolean,
+    val previewSourceHidden: Boolean,
+    val canRestartInitial: Boolean,
+    val canRestartLiveInitial: Boolean,
+    val usingManagedFreeAi: Boolean,
+    val freeAiQuotaState: com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaState?,
+    val latestDraft: ImportDraft?,
+    val currentPreview: ImportDraft?,
+    val scriptForCurrentPreview: com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript?,
+    val scriptSaveState: com.xiaomanjun.sleepdownschedule.feature.importing.EduScriptSaveState?,
+    val autoUploadEduAdapter: Boolean,
+)
+
+private data class AiEduMessageListCallbacks(
+    val onPreviewAttachment: (AiEduAttachmentPreviewRequest) -> Unit,
+    val onRecallTurn: (Int) -> Unit,
+    val onRequestImport: (ImportDraft, Boolean) -> Unit,
+    val onScrollToLatest: () -> Unit,
+)
+
 @Composable
 private fun AiEduImportMessageList(
-    listState: androidx.compose.foundation.lazy.LazyListState,
-    current: AiEduImportProgress,
-    config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
-    contentBackdrop: com.sleepdown.backdrop.backdrops.LayerBackdrop,
-    textColor: Color,
-    composerHeightPx: Int,
-    archivedPreviews: List<String?>,
-    reportGroups: List<Pair<Int, List<com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport>>>,
-    showLiveStatus: Boolean,
-    previewSourceHidden: Boolean,
-    canRestartInitial: Boolean,
-    canRestartLiveInitial: Boolean,
-    usingManagedFreeAi: Boolean,
-    freeAiQuotaState: com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaState?,
-    latestDraft: ImportDraft?,
-    currentPreview: ImportDraft?,
-    scriptForCurrentPreview: com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript?,
-    scriptSaveState: com.xiaomanjun.sleepdownschedule.feature.importing.EduScriptSaveState?,
-    autoUploadEduAdapter: Boolean,
-    onPreviewAttachment: (AiEduAttachmentPreviewRequest) -> Unit,
-    onRecallTurn: (Int) -> Unit,
-    onRequestImport: (ImportDraft, Boolean) -> Unit,
-    onScrollToLatest: () -> Unit,
+    state: AiEduMessageListState,
+    callbacks: AiEduMessageListCallbacks,
 ) {
+    val listState = state.listState
+    val current = state.current
+    val config = state.config
+    val backdrop = state.backdrop
+    val contentBackdrop = state.contentBackdrop
+    val textColor = state.textColor
+    val composerHeightPx = state.composerHeightPx
+    val archivedPreviews = state.archivedPreviews
+    val reportGroups = state.reportGroups
+    val showLiveStatus = state.showLiveStatus
+    val previewSourceHidden = state.previewSourceHidden
+    val canRestartInitial = state.canRestartInitial
+    val canRestartLiveInitial = state.canRestartLiveInitial
+    val usingManagedFreeAi = state.usingManagedFreeAi
+    val freeAiQuotaState = state.freeAiQuotaState
+    val latestDraft = state.latestDraft
+    val currentPreview = state.currentPreview
+    val scriptForCurrentPreview = state.scriptForCurrentPreview
+    val scriptSaveState = state.scriptSaveState
+    val autoUploadEduAdapter = state.autoUploadEduAdapter
+    val onPreviewAttachment = callbacks.onPreviewAttachment
+    val onRecallTurn = callbacks.onRecallTurn
+    val onRequestImport = callbacks.onRequestImport
+    val onScrollToLatest = callbacks.onScrollToLatest
     val context = LocalContext.current
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize()) {

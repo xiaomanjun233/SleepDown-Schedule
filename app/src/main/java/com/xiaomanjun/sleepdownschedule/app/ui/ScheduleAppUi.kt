@@ -3,20 +3,15 @@ package com.xiaomanjun.sleepdownschedule.app.ui
 import com.xiaomanjun.sleepdownschedule.R
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -29,12 +24,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -54,9 +46,12 @@ import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeFestiveThemeSyncEffect
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeImportRequestEffects
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeInteractionState
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeOverlayPresence
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePersonalizationSessionEffects
+import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeSchedulePrewarmEffect
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeLifecycleAndJumpEffects
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuAndEditorsOrchestrator
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeMenuEditorsScope
@@ -64,6 +59,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeModalOrchestrator
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomeModalScope
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePopupOrchestrator
 import com.xiaomanjun.sleepdownschedule.app.ui.home.HomePopupScope
+import com.xiaomanjun.sleepdownschedule.app.ui.home.rememberHomeWallpaperPickerAction
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeDock
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeTopBarLayers
 import com.xiaomanjun.sleepdownschedule.app.ui.home.appearance.HomeWallpaperLayers
@@ -87,6 +83,7 @@ import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeDockS
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomeImportRoute
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.rememberHomePaneNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeDialogState
+import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeFrameKeyInputs
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeNotice
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomePageScaffold
 import com.xiaomanjun.sleepdownschedule.app.ui.home.page.HomeSceneLayers
@@ -270,12 +267,11 @@ fun CourseScheduleAppUi(
         label = "personalization-preview-transition"
     )
     val personalizationPreviewProgress by previewProgress
-    LaunchedEffect(baseVisualState.config, personalizationSession.pendingCommit) {
-        personalizationSession.acknowledge(baseVisualState.config)
-    }
-    LaunchedEffect(state.config.id) {
-        personalizationSession.selectSchedule(state.config.id)
-    }
+    HomePersonalizationSessionEffects(
+        session = personalizationSession,
+        baseConfig = baseVisualState.config,
+        activeScheduleId = state.config.id,
+    )
     val personalizationConfig = personalizationSession.displayConfig
     val pendingPersonalizationConfig = personalizationConfig?.takeIf { it.id == baseVisualState.config.id } ?: baseVisualState.config
     val scene = rememberHomeSceneSources()
@@ -478,18 +474,12 @@ fun CourseScheduleAppUi(
         scene, homeWindow, courseEditorSessions, courseOverlapPreview, menu.motion,
         previewProgress, campusPull
     )
-    val wallpaperLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            appScope.launch {
-                val entrySnapshot = runCatching {
-                    pickerFrames.captureRenderToken += 1
-                    withFrameNanos { }
-                    scene.layer.toImageBitmap().asAndroidBitmap()
-                }.getOrNull()
-                dialogs.request = HomeDialog.EditWallpaper(uri, entrySnapshot)
-            }
-        }
-    }
+    val launchWallpaperPicker = rememberHomeWallpaperPickerAction(
+        appScope = appScope,
+        pickerFrames = pickerFrames,
+        sceneLayer = scene.layer,
+        onEditWallpaper = { dialogs.request = it },
+    )
     // Previewing another home frame must not reset the user's selected date or week.
     val previewingOtherSchedule = pickerFrames.previewScheduleId != null && visualState.config.id != state.config.id
     val activeState = if (previewingOtherSchedule) state else visualState
@@ -497,14 +487,11 @@ fun CourseScheduleAppUi(
     val calendar = if (previewingOtherSchedule) {
         rememberHomeCalendar(visualState)
     } else activeCalendar
-    LaunchedEffect(festiveSettings.isNetworkAllowed, calendar.today) {
-        if (festiveSettings.isNetworkAllowed) {
-            FestiveThemeRepository.shared.restoreCachedIfAllowed(context, today = calendar.today)
-            FestiveThemeRepository.shared.syncIfAllowed(context, today = calendar.today)
-        } else {
-            FestiveThemeRepository.shared.clearActiveState()
-        }
-    }
+    HomeFestiveThemeSyncEffect(
+        context = context,
+        networkAllowed = festiveSettings.isNetworkAllowed,
+        today = calendar.today,
+    )
     val homeShowingAnotherDate = calendar.showingAnotherDate(homeMode)
     val canUseHomeNavigation = interactions.canUseHomeNavigation
     val canSelectWeekAddSlot = interactions.canSelectWeekAddSlot
@@ -515,11 +502,27 @@ fun CourseScheduleAppUi(
     )
     val courseColors = rememberHomeCourseColors(visualState.config, visualState.courses, wallpaperImages.representativeColors)
     val homeCaptureFrameKey = rememberHomeFrameKey(
-        homeBackgroundFreezeActive, homeWindow, sidebarContentMetrics.contentWidth, parallelPhoneNavigation,
-        pickerFrames, visualState, wallpaperImages, homeWallpaperRecordKey, courseColors.signature,
-        homeMode, calendar, editingCourseId, editingCourseIds,
-        activeHomeAnchoredOverlay, addButtonHidden, pageMotion, courseOverlapPreview
-    ) + if (campusPull.assistantReady) "|day-card-hidden" else ""
+        HomeFrameKeyInputs(
+            frozen = homeBackgroundFreezeActive,
+            homeWindow = homeWindow,
+            contentWidth = sidebarContentMetrics.contentWidth,
+            parallelPhoneNavigation = parallelPhoneNavigation,
+            pickerFrames = pickerFrames,
+            visualState = visualState,
+            wallpaperImages = wallpaperImages,
+            homeWallpaperRecordKey = homeWallpaperRecordKey,
+            homeCourseColorSignature = courseColors.signature,
+            homeMode = homeMode,
+            calendar = calendar,
+            editingCourseId = editingCourseId,
+            editingCourseIds = editingCourseIds,
+            activeHomeAnchoredOverlay = activeHomeAnchoredOverlay,
+            addButtonHidden = addButtonHidden,
+            motion = pageMotion,
+            courseOverlapPreview = courseOverlapPreview,
+            dayCardHidden = campusPull.assistantReady,
+        )
+    )
     val depth = homeOverlayDepth(
         courseEditorSessions, courseOverlapPreview, menu.motion, activeHomeAnchoredOverlay,
         menu.request, personalizationSession, previewProgress, interactions.preserveOverlayMotion
@@ -547,11 +550,13 @@ fun CourseScheduleAppUi(
     }
     val warmPreview = canUseHomeNavigation && prompts.ready && wallpaperLoadFinished &&
         !personalizationPreviewActive && !homeShowingAnotherDate && editingCourseId == null
-    LaunchedEffect(picker, warmPreview, state, pickerViewport.value, activeCalendar.today) {
-        if (!warmPreview) return@LaunchedEffect
-        kotlinx.coroutines.delay(700)
-        picker.prewarmCurrentScheduleSnapshot()
-    }
+    HomeSchedulePrewarmEffect(
+        picker = picker,
+        warmPreview = warmPreview,
+        state = state,
+        viewport = pickerViewport.value,
+        today = activeCalendar.today,
+    )
 
     HomeImportRequestEffects(
         context = context,
@@ -1095,9 +1100,7 @@ fun CourseScheduleAppUi(
         onHomeModeChange = { homeMode = it },
         onOpenQuickSettings = { quickSettings.show(picker.quickDraftFor(state.config.id)) },
         onOpenScheduleManager = picker::enterCustomizePage,
-        onPickWallpaper = {
-            wallpaperLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        },
+        onPickWallpaper = launchWallpaperPicker,
         onSavePersonalization = viewModel::savePersonalization,
         awaitHomeBackgroundFrame = { awaitHomeBackgroundFrame() },
         onAddCourses = { courses, scheduleId, onResult -> viewModel.addCourses(courses, scheduleId, onResult) },
