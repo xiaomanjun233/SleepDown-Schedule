@@ -274,7 +274,10 @@ internal fun WeekCourseColumnsLayer(
 
             val inset = with(density) { WeekCourseCardInset.toPx() }
             if (columnWidth <= inset * 2) return@let null
-            val gridBounds = grid.boundsInRoot()
+            val gridBounds = Rect(
+                grid.localToRoot(Offset.Zero),
+                grid.localToRoot(Offset(width, grid.size.height.toFloat()))
+            )
             val slotLeft = physicalColumn * columnWidth + inset
             val slotRight = (physicalColumn + 1) * columnWidth - inset
             val periodSlots = buildList {
