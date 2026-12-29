@@ -21,7 +21,7 @@ import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiPresets
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.LocalCouiMaterialEnabled
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled

@@ -11,7 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.BackoffPolicy
 import androidx.work.workDataOf
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
@@ -277,7 +277,7 @@ internal object AutoRefreshScheduleCoordinator {
 
     /** Visible and scheduled imports both stage a review for the binding's target schedule. */
     suspend fun reviewBrowserRefresh(context: Context, saved: AutoRefreshScheduleProfile,
-        draft: com.xiaomanjun.sleepdownschedule.ImportDraft) = refreshMutex.withLock {
+        draft: com.xiaomanjun.sleepdownschedule.model.ImportDraft) = refreshMutex.withLock {
         val current = requireNotNull(AutoRefreshScheduleStore.load(context)) { context.getString(R.string.auto_refresh_logged_out) }
         require(current.bindingId != null && current.bindingId == saved.bindingId) { context.getString(R.string.auto_refresh_binding_changed_reopen) }
         require(current.scheduleId == saved.scheduleId) { context.getString(R.string.auto_refresh_target_switched) }
@@ -294,7 +294,7 @@ internal object AutoRefreshScheduleCoordinator {
         bindingId: String,
         schoolName: String,
         scheduleId: Int,
-        draft: com.xiaomanjun.sleepdownschedule.ImportDraft,
+        draft: com.xiaomanjun.sleepdownschedule.model.ImportDraft,
         manuallyOpened: Boolean = true,
     ): Pair<Boolean, String> = refreshMutex.withLock {
         require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
@@ -336,8 +336,8 @@ internal object AutoRefreshScheduleCoordinator {
     }
 
     private fun stageReview(
-        context: Context, profile: AutoRefreshScheduleProfile, target: com.xiaomanjun.sleepdownschedule.AppState,
-        draft: com.xiaomanjun.sleepdownschedule.ImportDraft, manual: Boolean
+        context: Context, profile: AutoRefreshScheduleProfile, target: com.xiaomanjun.sleepdownschedule.model.AppState,
+        draft: com.xiaomanjun.sleepdownschedule.model.ImportDraft, manual: Boolean
     ): String {
         require(draft.courses.isNotEmpty()) { context.getString(R.string.auto_refresh_no_valid_courses) }
         val prepared = preserveTimingForAutoRefresh(target.config, target.periods, draft)

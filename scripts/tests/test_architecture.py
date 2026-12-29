@@ -324,5 +324,16 @@ class ArchitectureTest(unittest.TestCase):
             }
             self.assertEqual(expected, violations)
 
+    def test_repository_has_no_root_wildcards_or_retired_compat_facades(self):
+        pkg_root = architecture.ROOT / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
+        compat = sorted(p.name for p in pkg_root.glob("*Compat.kt"))
+        self.assertEqual([], compat)
+        wildcards = [
+            p.relative_to(pkg_root).as_posix()
+            for p in sorted(pkg_root.rglob("*.kt"))
+            if architecture.ROOT_WILDCARD.search(architecture.code_only(p.read_text(encoding="utf-8")))
+        ]
+        self.assertEqual([], wildcards)
+
 if __name__ == '__main__':
     unittest.main()

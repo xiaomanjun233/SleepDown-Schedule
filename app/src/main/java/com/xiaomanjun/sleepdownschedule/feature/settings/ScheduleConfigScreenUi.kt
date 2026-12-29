@@ -1,4 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
+import com.xiaomanjun.sleepdownschedule.MainActivity
+import com.xiaomanjun.sleepdownschedule.OpenScheduleWeekExtra
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
+import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.content.Intent
@@ -17,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog

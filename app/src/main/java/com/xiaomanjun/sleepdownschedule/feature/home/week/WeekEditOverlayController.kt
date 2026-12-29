@@ -18,8 +18,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Velocity
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragInertia
 import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek

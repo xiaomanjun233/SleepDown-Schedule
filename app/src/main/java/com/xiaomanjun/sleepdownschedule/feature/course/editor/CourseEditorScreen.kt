@@ -31,10 +31,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog

@@ -42,8 +42,8 @@ import com.itos.coui.effect.CouiSpotlightTouch
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberLauncherDragBlur
 import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview

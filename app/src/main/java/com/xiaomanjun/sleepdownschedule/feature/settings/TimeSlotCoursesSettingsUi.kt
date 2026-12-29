@@ -48,9 +48,9 @@ import com.itos.coui.icons.CouiIcons
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownFloatingAddButton

@@ -32,8 +32,8 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionDi
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduBrowserPrimaryAction
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
-import com.xiaomanjun.sleepdownschedule.feature.importing.eduAdapterFromIntentKey
-import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
+import com.xiaomanjun.sleepdownschedule.domain.importing.eduAdapterFromIntentKey
+import com.xiaomanjun.sleepdownschedule.domain.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalLegacyProgressiveBlur

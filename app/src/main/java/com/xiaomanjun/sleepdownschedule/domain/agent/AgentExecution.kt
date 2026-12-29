@@ -1,6 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.domain.agent
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.course.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.arrangementForWrite
 import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes

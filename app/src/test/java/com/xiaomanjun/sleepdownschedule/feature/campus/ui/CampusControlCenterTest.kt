@@ -59,7 +59,7 @@ import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.classroomKey
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.UtilitiesFixture
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTheme
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

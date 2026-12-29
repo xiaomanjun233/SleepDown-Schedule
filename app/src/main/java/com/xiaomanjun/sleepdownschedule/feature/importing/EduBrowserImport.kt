@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.webkit.WebView
 import com.xiaomanjun.sleepdownschedule.AiEduImportProgressActivity
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore

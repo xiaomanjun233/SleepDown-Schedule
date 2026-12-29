@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCustomTimetableTimes
 import org.junit.Assert.*

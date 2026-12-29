@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
 
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler

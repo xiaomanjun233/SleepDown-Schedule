@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsPageScaffold
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalGlassSettingsContentTopPadding

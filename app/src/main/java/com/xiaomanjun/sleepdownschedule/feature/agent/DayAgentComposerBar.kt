@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.ui.layout.FloatingInputInsets

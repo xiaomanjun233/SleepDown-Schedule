@@ -1,4 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.progress
+import com.xiaomanjun.sleepdownschedule.AiImportForegroundService
+import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import android.content.Intent
 import android.os.Bundle
@@ -74,7 +80,6 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.feature.importing.historyConversationProgress
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*

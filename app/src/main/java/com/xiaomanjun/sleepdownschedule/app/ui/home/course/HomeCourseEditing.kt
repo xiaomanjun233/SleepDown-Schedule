@@ -4,7 +4,7 @@ import android.content.res.Resources
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.core.os.trace
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate

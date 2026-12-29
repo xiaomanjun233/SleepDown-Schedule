@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper

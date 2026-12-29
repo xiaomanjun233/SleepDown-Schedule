@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.data.preferences
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import com.xiaomanjun.sleepdownschedule.model.backup.BackupDayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.model.backup.BackupStableId
 

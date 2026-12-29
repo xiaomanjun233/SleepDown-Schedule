@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.model
 
-import com.xiaomanjun.sleepdownschedule.*
 import kotlinx.serialization.Serializable
 
 @Serializable

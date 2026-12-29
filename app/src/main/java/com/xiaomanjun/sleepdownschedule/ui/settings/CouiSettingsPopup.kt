@@ -19,7 +19,7 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 /** COUI 负责设置行，改编 COUI 菜单引擎负责锚点展开、面板材质、选中态和滑动选择。 */
 @Composable

@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
+import com.xiaomanjun.sleepdownschedule.domain.importing.eduAdapterFromIntentKey
 
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool

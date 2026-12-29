@@ -55,13 +55,13 @@ import androidx.core.os.trace
 import com.sleepdown.backdrop.Backdrop
 import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.performance.LocalGlassQuality
 import com.xiaomanjun.sleepdownschedule.ui.interaction.quantizeHomeProgressiveBackdropBlurProgress
 import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
-import com.xiaomanjun.sleepdownschedule.courseCardBlurMaximum
+import com.xiaomanjun.sleepdownschedule.model.courseCardBlurMaximum
 import com.xiaomanjun.sleepdownschedule.feature.course.card.DayCourseCardContent
 import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseCardTextContent
 import com.xiaomanjun.sleepdownschedule.feature.course.card.courseAdjustmentBadgeHeight

@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
 import kotlinx.serialization.json.*
 
 /** Independent, read-only intent check, requested only when the planner attempts an action. */

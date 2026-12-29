@@ -60,7 +60,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.glass.ui.EduImportGuideSurface

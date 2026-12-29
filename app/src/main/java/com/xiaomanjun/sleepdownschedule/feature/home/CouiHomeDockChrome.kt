@@ -45,7 +45,7 @@ import com.itos.coui.navigation.CouiDockItem
 import com.itos.coui.navigation.CouiDockPlusStyle
 import com.itos.coui.navigation.CouiDockStyle
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockDarkFollowIntensity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeDockLightFollowIntensity
 import com.xiaomanjun.sleepdownschedule.glow.homeActionIcon

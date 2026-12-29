@@ -1,6 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
-import com.xiaomanjun.sleepdownschedule.*
 import org.junit.Assert.*
 import org.junit.Test
 

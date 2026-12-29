@@ -35,14 +35,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.WeekDockScrollPadding
 import com.xiaomanjun.sleepdownschedule.ui.interaction.pageVerticalScroll
 import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
-import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
+import com.xiaomanjun.sleepdownschedule.domain.schedule.currentTimelinePeriod
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
@@ -62,7 +62,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 
 @Composable
 internal fun SinglePillWeekScheduleScreen(

@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.glass.ui
-
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf

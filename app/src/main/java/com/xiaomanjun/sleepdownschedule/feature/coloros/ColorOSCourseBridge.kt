@@ -9,10 +9,10 @@ import android.util.Log
 import androidx.room.InvalidationTracker
 import com.xiaomanjun.sleepdownschedule.AppDatabase
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.systemUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.preferences.ReminderPreferenceKeys
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapper
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.widgetUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.glass.ui.CourseCardColorResolver
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import kotlinx.coroutines.CoroutineScope
@@ -108,9 +108,9 @@ object ColorOSCourseBridge {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     internal fun courseColorResolver(context: Context, state: AppState): (CourseEntity) -> Int {
-        val dark = widgetUsesDarkTheme(context)
-        val assignments = WidgetCourseColors.assignments(context, state, dark)
-        return { course -> WidgetCourseColors.color(state.config, course, assignments) }
+        val dark = systemUsesDarkTheme(context)
+        val assignments = CourseCardColorResolver.assignments(context, state, dark)
+        return { course -> CourseCardColorResolver.color(state.config, course, assignments) }
     }
 
     private fun scheduleRefresh(reason: String, delayMillis: Long = REFRESH_DEBOUNCE_MS) {

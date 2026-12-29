@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import androidx.compose.ui.geometry.Offset
 
 /** Coordinates dirty-page state across a multi-page course editor and its confirmation dialog. */

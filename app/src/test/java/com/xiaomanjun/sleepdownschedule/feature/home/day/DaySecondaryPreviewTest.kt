@@ -1,8 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.day
 
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import java.time.LocalDate
 import java.time.LocalDateTime
 import org.junit.Assert.assertFalse

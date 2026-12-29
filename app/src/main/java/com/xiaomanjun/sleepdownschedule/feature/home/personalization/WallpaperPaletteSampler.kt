@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalControlDialogHostSize
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.FocusCroppedWallpaper
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState

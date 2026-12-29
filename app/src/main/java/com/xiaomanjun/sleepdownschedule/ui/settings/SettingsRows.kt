@@ -50,9 +50,9 @@ import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.itos.coui.icons.CouiIcons
-import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
-import com.xiaomanjun.sleepdownschedule.NotificationMode
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.controls.ConicGlowProgressRing
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle

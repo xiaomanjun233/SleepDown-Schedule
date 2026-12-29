@@ -45,7 +45,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.liquidBottomTabsContainerMaterial
 import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeFollowLightRenderer

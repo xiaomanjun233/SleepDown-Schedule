@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeOverlayBackdrops
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeSceneSources
 import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics

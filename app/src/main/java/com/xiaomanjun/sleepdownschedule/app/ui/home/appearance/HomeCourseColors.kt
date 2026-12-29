@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.app.ui.home.appearance
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.glass.ui.buildCourseCardColorAssignments
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardColorKey

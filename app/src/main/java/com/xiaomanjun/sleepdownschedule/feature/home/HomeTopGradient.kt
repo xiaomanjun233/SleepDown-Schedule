@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.sleepdown.backdrop.effects.blur
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassGradientColor
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeTopOverlayHeight
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme

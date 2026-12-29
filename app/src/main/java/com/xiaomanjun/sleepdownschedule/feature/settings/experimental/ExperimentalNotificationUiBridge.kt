@@ -41,9 +41,7 @@ internal class ExperimentalNotificationUiState(
     var selected by mutableStateOf(ExperimentalNotificationModes.selected(context, notificationMode))
         private set
     var testResult by mutableStateOf<ColorOSCourseDiagnostics?>(null)
-    var testActive by mutableStateOf(
-        BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES && ColorOSCourseExperiment.hasActiveTestPreview(context)
-    )
+    var testActive by mutableStateOf(ColorOSCourseExperiment.hasActiveTestPreview(context))
         private set
 
     val cloudEnabled: Boolean get() = selected == ExperimentalNotificationMode.FLUID_CLOUD ||
@@ -53,7 +51,7 @@ internal class ExperimentalNotificationUiState(
         selected == ExperimentalNotificationMode.FLUID_CLOUD_LIVE_UPDATE ||
             selected == ExperimentalNotificationMode.YOYO_LIVE_UPDATE
     val superIslandEnabled: Boolean get() = selected == ExperimentalNotificationMode.SUPER_ISLAND
-    val hasDetails: Boolean get() = BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES && (cloudEnabled || superIslandEnabled)
+    val hasDetails: Boolean get() = cloudEnabled || superIslandEnabled
 
     fun allowsLiveUpdateOptions(baseMode: NotificationMode): Boolean =
         baseMode == NotificationMode.LIVE_UPDATE && (!cloudEnabled || parallelLiveUpdate)
@@ -107,7 +105,7 @@ internal fun ExperimentalNotificationChoiceRow(
     backdrop: Backdrop?,
     onNotificationModeChange: (NotificationMode) -> Unit
 ) {
-    if (BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES && ExperimentalNotificationModes.available().size > 2) {
+    if (ExperimentalNotificationModes.available().size > 2) {
         ExperimentalNotificationSettingsRow(
             selected = state.selected,
             backdrop = backdrop,

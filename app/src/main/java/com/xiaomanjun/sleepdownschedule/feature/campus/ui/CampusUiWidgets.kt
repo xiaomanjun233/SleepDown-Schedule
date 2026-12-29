@@ -100,14 +100,14 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidSearchBar
 import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.ui.settings.PreferenceBadge
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlSegments
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SegmentControlRequest
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDropdownPopup

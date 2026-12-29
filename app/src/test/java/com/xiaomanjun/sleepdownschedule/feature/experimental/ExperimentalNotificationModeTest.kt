@@ -7,16 +7,15 @@ class ExperimentalNotificationModeTest {
     @Test
     fun eachVendorHasOnlyItsRequestedModes() {
         val base = listOf(ExperimentalNotificationMode.STANDARD, ExperimentalNotificationMode.LIVE_UPDATE)
-        assertEquals(base, ExperimentalNotificationModes.availableForDevice(false, false, true, false))
         assertEquals(base + listOf(
             ExperimentalNotificationMode.FLUID_CLOUD,
             ExperimentalNotificationMode.FLUID_CLOUD_LIVE_UPDATE
-        ), ExperimentalNotificationModes.availableForDevice(true, false, true, false))
+        ), ExperimentalNotificationModes.availableForDevice(isHonor = false, isColorOSFamily = true, isXiaomi = false))
         assertEquals(base + ExperimentalNotificationMode.YOYO_LIVE_UPDATE,
-            ExperimentalNotificationModes.availableForDevice(true, true, true, false))
+            ExperimentalNotificationModes.availableForDevice(isHonor = true, isColorOSFamily = true, isXiaomi = false))
         assertEquals(base + ExperimentalNotificationMode.SUPER_ISLAND,
-            ExperimentalNotificationModes.availableForDevice(true, false, false, true))
-        assertEquals(base, ExperimentalNotificationModes.availableForDevice(true, false, false, false))
+            ExperimentalNotificationModes.availableForDevice(isHonor = false, isColorOSFamily = false, isXiaomi = true))
+        assertEquals(base, ExperimentalNotificationModes.availableForDevice(isHonor = false, isColorOSFamily = false, isXiaomi = false))
     }
 
     @Test

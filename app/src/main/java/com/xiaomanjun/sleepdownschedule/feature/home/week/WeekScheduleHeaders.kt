@@ -53,9 +53,9 @@ import androidx.compose.ui.unit.sp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSurfaceColor
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
@@ -73,8 +73,7 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
-import com.xiaomanjun.sleepdownschedule.weekdayLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import java.time.LocalDate
 import kotlin.math.roundToInt
 

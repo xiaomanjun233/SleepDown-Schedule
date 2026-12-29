@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.layout
+import com.xiaomanjun.sleepdownschedule.domain.schedule.periodCount
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,7 +16,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeInitialTopInset
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeTopOverlayHeight
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.adaptiveMorphArcDp

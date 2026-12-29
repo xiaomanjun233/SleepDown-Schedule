@@ -42,7 +42,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.glass.*
 import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayBackdropCapture
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme

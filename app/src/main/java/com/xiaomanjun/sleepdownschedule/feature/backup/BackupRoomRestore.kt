@@ -1,6 +1,26 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.model.AgentDailySessionEntity
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.DefaultWallpaperStyle
+import com.xiaomanjun.sleepdownschedule.model.DockAlignment
+import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleTermState
+import com.xiaomanjun.sleepdownschedule.model.WeekCardContentLayout
+import com.xiaomanjun.sleepdownschedule.model.WeekCardTextAlignment
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 import com.xiaomanjun.sleepdownschedule.model.MulticolorCourseCardArgb
 

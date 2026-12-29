@@ -1,11 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.core.wallpaper
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.model.courseCardPerceptualDistance
 
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
 
-
-import com.xiaomanjun.sleepdownschedule.*
 
 import android.content.Context
 import android.content.Intent

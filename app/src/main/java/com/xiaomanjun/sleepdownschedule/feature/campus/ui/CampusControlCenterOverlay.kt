@@ -107,8 +107,8 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExtension
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
@@ -800,7 +800,7 @@ internal fun CampusControlCenterOverlay(
             },
         ) { footerRow ->
             Box(Modifier.width(gridWidth)) {
-                val config = appState?.config ?: remember { com.xiaomanjun.sleepdownschedule.defaultConfig() }
+                val config = appState?.config ?: remember { com.xiaomanjun.sleepdownschedule.model.defaultConfig() }
                 CampusCardGrid(editor, items, grid, scroll, cards, config, gridBackdrop) { slot, tileModifier, foreground ->
                     val id = slot.item.id
                     CampusControlGridTile(

@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsToolbar

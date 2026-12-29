@@ -4,20 +4,20 @@ import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Immutable
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeeksChanged
-import com.xiaomanjun.sleepdownschedule.parityMatches
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import android.content.res.Resources
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
-import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import kotlinx.coroutines.flow.map
 import java.time.LocalTime
 
@@ -264,7 +264,7 @@ internal fun courseEditorOccurrenceLabel(
     return if (resources != null) {
         "${resources.getString(R.string.home_week_number, week)} · ${resources.weekdayName(course.weekday)} · $date"
     } else {
-        "第${week}周 · 周${weekdayLabel(course.weekday)} · $date"
+        "第${week}周 · 周${scheduleWeekdayLabel(course.weekday)} · $date"
     }
 }
 
@@ -284,7 +284,7 @@ internal fun courseEditorScopeDescription(
         "${resources.weekdayName(weekday)} · ${resources.weeksLabel(weeks)}" +
             if (dates.isEmpty()) resources.getString(R.string.course_no_valid_occurrence) else "\n$dates"
     } else {
-        "周${weekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
+        "周${scheduleWeekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
             if (dates.isEmpty()) "（没有有效排课）" else "\n$dates"
     }
 }

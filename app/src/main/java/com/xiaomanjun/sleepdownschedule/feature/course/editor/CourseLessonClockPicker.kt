@@ -28,7 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsMinutePickerContent

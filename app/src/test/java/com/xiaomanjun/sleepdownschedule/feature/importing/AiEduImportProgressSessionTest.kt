@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 
 import org.junit.Assert.assertEquals

@@ -61,9 +61,7 @@ internal object LiveUpdatePreferences {
 
     fun setExamReminderEnabled(context: Context, enabled: Boolean) {
         preferences(context).edit().putBoolean(ExamReminderKey, enabled).apply()
-        if (BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES) {
-            ColorOSCourseBridge.notifyScheduleChanged(context, "exam_reminder_changed")
-        }
+        ColorOSCourseBridge.notifyScheduleChanged(context, "exam_reminder_changed")
     }
 
     fun setExamLeadMinutes(context: Context, minutes: Int) {

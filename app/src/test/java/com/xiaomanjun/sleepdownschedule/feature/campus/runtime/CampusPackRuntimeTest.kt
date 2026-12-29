@@ -527,8 +527,8 @@ class CampusPackRuntimeTest {
         assertEquals("17:30", lab.endTime)
 
         val draft = campusTimetableToImportDraft(
-            com.xiaomanjun.sleepdownschedule.AppState(
-                config = com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity(
+            com.xiaomanjun.sleepdownschedule.model.AppState(
+                config = com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity(
                     id = 1,
                     totalWeeks = 20,
                     currentWeek = 1,
@@ -717,10 +717,10 @@ class CampusPackRuntimeTest {
 
         // Diff must keep lunch extra 12:10-12:55 distinct from 11:15-12:00 on section 4
         val existing = listOf(
-            com.xiaomanjun.sleepdownschedule.CourseEntity(
+            com.xiaomanjun.sleepdownschedule.model.CourseEntity(
                 id = 1L, name = "实验", teacher = null, location = null, weekday = 5,
                 periods = listOf(4), weeks = listOf(12),
-                weekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL, note = null,
+                weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null,
                 customStartTime = "11:15", customEndTime = "12:00",
                 customColorArgb = null, scheduleId = 1, customPeriodTimes = null, originalPeriodTimes = null,
             )
@@ -738,8 +738,8 @@ class CampusPackRuntimeTest {
         assertEquals(0, diff.changed.size)
 
         // Multi-segment diff in the same slot must distinguish added, removed, and changed segments.
-        fun seg(id: Long, weeks: List<Int>, room: String, parity: com.xiaomanjun.sleepdownschedule.WeekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL) =
-            com.xiaomanjun.sleepdownschedule.CourseEntity(
+        fun seg(id: Long, weeks: List<Int>, room: String, parity: com.xiaomanjun.sleepdownschedule.model.WeekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL) =
+            com.xiaomanjun.sleepdownschedule.model.CourseEntity(
                 id = id, name = "大物", teacher = "T", location = room, weekday = 2,
                 periods = listOf(1, 2), weeks = weeks, weekParity = parity, note = null,
                 customStartTime = null, customEndTime = null, customColorArgb = null,
@@ -750,7 +750,7 @@ class CampusPackRuntimeTest {
                 name = "大物", code = "", group = "", teacher = "T", room = room,
                 weekday = 2, startSection = 1, endSection = 2, weeks = weeks, note = note,
             )
-        val baseExisting = listOf(seg(1, listOf(1, 2, 3, 4), "A101", com.xiaomanjun.sleepdownschedule.WeekParity.ODD), seg(2, listOf(5, 6), "B202"))
+        val baseExisting = listOf(seg(1, listOf(1, 2, 3, 4), "A101", com.xiaomanjun.sleepdownschedule.model.WeekParity.ODD), seg(2, listOf(5, 6), "B202"))
         val removedDiff = computeCampusTimetableDiff(baseExisting, listOf(rseg(listOf(1, 3), "A101")))
         assertEquals(0, removedDiff.added.size)
         assertEquals(0, removedDiff.changed.size)

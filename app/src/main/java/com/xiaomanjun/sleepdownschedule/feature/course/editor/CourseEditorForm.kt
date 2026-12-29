@@ -37,17 +37,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlSegments
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SegmentControlRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalNativeMaterialForeground
-import com.xiaomanjun.sleepdownschedule.courseTimeLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
@@ -57,8 +57,8 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardAllowsCustomOverrides
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import java.time.temporal.ChronoUnit
 
 private val TodoReminderLeadOptions: List<Int?> = listOf(null, 0, 5, 10, 15, 20, 30, 45, 60, 90, 120)

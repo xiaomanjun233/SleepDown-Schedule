@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 
 import com.xiaomanjun.sleepdownschedule.feature.schedule.*
 
@@ -6,7 +9,6 @@ import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIdentity

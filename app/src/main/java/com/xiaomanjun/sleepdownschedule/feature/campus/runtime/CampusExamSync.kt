@@ -1,12 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
 import android.content.Context
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
@@ -15,7 +15,7 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseAnchorPeriodsForTimeRange
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderType

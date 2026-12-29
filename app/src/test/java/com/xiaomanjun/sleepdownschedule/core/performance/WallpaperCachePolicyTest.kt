@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.core.performance
 
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.shouldClearHomeWallpaperCaches
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 
 import android.content.ComponentCallbacks2

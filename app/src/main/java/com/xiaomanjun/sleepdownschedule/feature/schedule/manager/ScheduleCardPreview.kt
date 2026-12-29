@@ -46,7 +46,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.R
 import kotlin.math.roundToInt
 

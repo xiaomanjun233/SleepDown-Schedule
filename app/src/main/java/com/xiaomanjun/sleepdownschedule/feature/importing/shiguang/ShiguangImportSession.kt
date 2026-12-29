@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.shiguang
 
-import com.xiaomanjun.sleepdownschedule.ImportDraft
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.domain.importing.ShiguangCourseConfigPayload
 import com.xiaomanjun.sleepdownschedule.domain.importing.ShiguangCoursePayload
 import com.xiaomanjun.sleepdownschedule.domain.importing.ShiguangTimeSlotPayload

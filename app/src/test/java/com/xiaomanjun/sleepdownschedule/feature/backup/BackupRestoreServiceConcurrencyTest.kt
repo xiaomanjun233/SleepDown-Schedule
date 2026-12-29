@@ -6,10 +6,10 @@ import android.content.ContextWrapper
 import android.net.Uri
 import com.xiaomanjun.sleepdownschedule.APP_DATABASE_VERSION
 import com.xiaomanjun.sleepdownschedule.AppDatabase
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 import com.xiaomanjun.sleepdownschedule.data.local.createAppDatabase
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
 import java.io.File
 import java.nio.file.Files

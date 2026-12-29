@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.*
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorDraft
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.toCourses
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.remainingCoursesForTodayWidget

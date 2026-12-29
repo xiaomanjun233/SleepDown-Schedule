@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.layout.adaptiveWeekCardCornerRadius
 import com.xiaomanjun.sleepdownschedule.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
@@ -38,7 +38,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapEntr
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.MutedCourseLightColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 
 @Composable
 internal fun WeekDayColumn(

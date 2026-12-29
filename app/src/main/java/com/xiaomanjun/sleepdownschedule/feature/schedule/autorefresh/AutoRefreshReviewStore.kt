@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
 import android.content.Context
 import android.util.AtomicFile
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*

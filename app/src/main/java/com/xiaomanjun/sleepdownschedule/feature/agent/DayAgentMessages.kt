@@ -37,7 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.UnevenRoundedRectangle
-import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText

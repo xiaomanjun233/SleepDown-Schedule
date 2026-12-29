@@ -21,16 +21,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.text.CourseCardText
 import com.xiaomanjun.sleepdownschedule.core.ui.text.courseTextColorForPage
-import com.xiaomanjun.sleepdownschedule.courseTimeLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeLabel
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 @Composable
 internal fun homeCourseTextColor(

@@ -1,6 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
+import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.toChineseWeekday
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleTermState
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCreditsCalculator
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamAgenda
 import java.time.Instant
@@ -80,7 +86,7 @@ internal fun executeAgentReadTools(
 }
 
 private fun agentOverviewResult(facts: DayAgentFacts): String = buildString {
-    val weekday = weekdayLabel(facts.date.dayOfWeek.toChineseWeekday())
+    val weekday = scheduleWeekdayLabel(facts.date.dayOfWeek.toChineseWeekday())
     appendLine("日期=${facts.date} 星期$weekday；当前时间=${facts.now.toLocalTime()}")
     if (facts.todayIsAdjusted) appendLine(
         facts.currentTeachingDate?.let { "今日调休：补原 $it 第 ${facts.currentTeachingWeek} 周的课程；调整今日课程使用原课程日期和教学周。" }

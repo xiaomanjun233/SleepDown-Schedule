@@ -62,7 +62,7 @@ internal object XiaomiSuperIsland {
         )?.takeIf { it.containsKey("canShowFocus") }?.getBoolean("canShowFocus")
     }.getOrNull()
 
-    fun isSelected(context: Context): Boolean = BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES &&
+    fun isSelected(context: Context): Boolean =
         isXiaomiDevice(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty()) &&
         context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).getBoolean(Enabled, false)
 
@@ -104,7 +104,7 @@ internal object XiaomiSuperIsland {
     }
 
     fun setEnabled(context: Context, enabled: Boolean): Boolean {
-        val accepted = enabled && BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES &&
+        val accepted = enabled &&
             isXiaomiDevice(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
         context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit()
             .putBoolean(Enabled, accepted)
@@ -175,7 +175,7 @@ internal object XiaomiSuperIsland {
     }
 
     internal fun refreshedIconExtras(context: Context, notification: Notification, iconResId: Int): Bundle? {
-        if (!BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES || notification.channelId != ChannelId) return null
+        if (notification.channelId != ChannelId) return null
         val extras = notification.extras
         val raw = extras.getString(FocusParameter) ?: return null
         val pictures = extras.getBundle(FocusPictures)

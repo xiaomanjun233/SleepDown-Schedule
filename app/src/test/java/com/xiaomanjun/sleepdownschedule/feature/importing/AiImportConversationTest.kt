@@ -8,7 +8,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 class AiImportConversationTest {
     @Test fun continuingFromAnOlderPreviewDoesNotReplaceTheLatestReplyArtifact() {
         val draft = com.xiaomanjun.sleepdownschedule.model.ImportDraft(
-            com.xiaomanjun.sleepdownschedule.defaultConfig(), com.xiaomanjun.sleepdownschedule.defaultPeriods(),
+            com.xiaomanjun.sleepdownschedule.model.defaultConfig(), com.xiaomanjun.sleepdownschedule.model.defaultPeriods(),
             listOf(com.xiaomanjun.sleepdownschedule.model.CourseEntity(name = "原始课程", teacher = null, location = null,
                 weekday = 1, periods = listOf(1), weeks = listOf(1),
                 weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null)))
@@ -36,7 +36,7 @@ class AiImportConversationTest {
 
     @Test fun storedDraftRetainsExplicitCourseClock() {
         val draft = com.xiaomanjun.sleepdownschedule.model.ImportDraft(
-            com.xiaomanjun.sleepdownschedule.defaultConfig().copy(
+            com.xiaomanjun.sleepdownschedule.model.defaultConfig().copy(
                 periodAlignmentMode = com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode.TIME),
             listOf(com.xiaomanjun.sleepdownschedule.model.PeriodEntity(1, "08:00", "08:45")),
             listOf(com.xiaomanjun.sleepdownschedule.model.CourseEntity(name = "课程", teacher = null, location = null,
@@ -44,7 +44,7 @@ class AiImportConversationTest {
                 weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null,
                 customStartTime = "08:10", customEndTime = "08:55")))
         val restored = ScheduleImportParser.parseStoredDraft(draftToPayload(draft).toString(),
-            com.xiaomanjun.sleepdownschedule.defaultConfig()).getOrThrow()
+            com.xiaomanjun.sleepdownschedule.model.defaultConfig()).getOrThrow()
         assertEquals("08:10", restored.courses.single().customStartTime)
         assertEquals("08:55", restored.courses.single().customEndTime)
     }

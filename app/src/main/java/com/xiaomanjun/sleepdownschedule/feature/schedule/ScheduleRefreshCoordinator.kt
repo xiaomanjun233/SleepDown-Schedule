@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule
+import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
 
-import com.xiaomanjun.sleepdownschedule.*
 import android.content.Context
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler

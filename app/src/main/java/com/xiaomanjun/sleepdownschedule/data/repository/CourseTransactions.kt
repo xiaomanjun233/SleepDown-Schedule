@@ -1,7 +1,14 @@
 package com.xiaomanjun.sleepdownschedule.data.repository
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import androidx.room.withTransaction
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
 import com.xiaomanjun.sleepdownschedule.domain.schedule.arrangementForWrite

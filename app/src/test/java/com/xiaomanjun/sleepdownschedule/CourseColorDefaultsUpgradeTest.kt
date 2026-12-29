@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import android.app.Application
 import androidx.room.Room

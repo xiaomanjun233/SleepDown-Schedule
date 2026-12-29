@@ -11,12 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
-import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
-import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
+import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.isAfterScheduleTerm
+import com.xiaomanjun.sleepdownschedule.domain.schedule.isBeforeScheduleTerm
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.parseScheduleDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parseScheduleDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDayNavigationRange
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import kotlinx.coroutines.delay

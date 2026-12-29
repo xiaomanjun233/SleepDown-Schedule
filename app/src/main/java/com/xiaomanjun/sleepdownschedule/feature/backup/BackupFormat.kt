@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.model.DefaultHomeChromeBlurScale
+import com.xiaomanjun.sleepdownschedule.model.DefaultHomeChromeSamplingScale
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.model.AppIconPreferencesSnapshot
 import kotlinx.serialization.Serializable
 

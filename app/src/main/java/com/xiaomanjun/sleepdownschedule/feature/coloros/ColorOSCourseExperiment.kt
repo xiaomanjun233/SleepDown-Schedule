@@ -96,7 +96,7 @@ object ColorOSCourseExperiment {
         return ColorOSDeviceStatus(manufacturer, brand, colorOSVersion, isFamily)
     }
 
-    fun isAvailable(): Boolean = BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES && deviceStatus().isColorOSFamily
+    fun isAvailable(): Boolean = deviceStatus().isColorOSFamily
 
     fun isEnabled(context: Context): Boolean = isAvailable() &&
         ColorOSCourseBridge.preferences(context).getBoolean(KEY_ENABLED, false)

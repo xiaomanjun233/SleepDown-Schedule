@@ -1,7 +1,14 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleTermState
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
 
-
-import com.xiaomanjun.sleepdownschedule.*
 
 import java.time.LocalDate
 import java.time.LocalDateTime

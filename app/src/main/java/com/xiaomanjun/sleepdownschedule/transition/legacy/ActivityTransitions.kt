@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.transition.legacy
+import com.xiaomanjun.sleepdownschedule.MainActivity
 
-import com.xiaomanjun.sleepdownschedule.*
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.geometry.Rect

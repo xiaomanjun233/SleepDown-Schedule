@@ -3,7 +3,9 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapterSource
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
+import com.xiaomanjun.sleepdownschedule.domain.importing.eduAdapterFromIntentKey
 import com.xiaomanjun.sleepdownschedule.domain.importing.parseProtocolV2Snapshot
+import com.xiaomanjun.sleepdownschedule.domain.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.AiDockWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 
@@ -14,44 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Locale
-
-fun EduAdapter.toIntentKey(): String = listOf(
-    school.id,
-    school.name,
-    school.folder,
-    school.initial,
-    adapterId,
-    adapterName,
-    category,
-    assetJsPath,
-    importUrl,
-    maintainer,
-    description,
-    warehouseGeneration,
-    source.name,
-    scriptSha256
-).joinToString("\u001F")
-
-fun eduAdapterFromIntentKey(value: String?): EduAdapter? {
-    val parts = value?.split("\u001F") ?: return null
-    if (parts.size < 11) return null
-    val source = parts.getOrNull(12)
-        ?.let { raw -> runCatching { EduAdapterSource.valueOf(raw) }.getOrNull() }
-        ?: EduAdapterSource.SHIGUANG
-    return EduAdapter(
-        school = EduSchool(parts[0], parts[1], parts[2], parts[3]),
-        adapterId = parts[4],
-        adapterName = parts[5],
-        category = parts[6],
-        assetJsPath = parts[7],
-        importUrl = parts[8],
-        maintainer = parts[9],
-        description = parts[10],
-        warehouseGeneration = parts.getOrElse(11) { "" },
-        source = source,
-        scriptSha256 = parts.getOrElse(13) { "" }
-    )
-}
 
 fun EduAdapter.isAiDockAdapter(): Boolean = source == EduAdapterSource.AI_DOCK
 

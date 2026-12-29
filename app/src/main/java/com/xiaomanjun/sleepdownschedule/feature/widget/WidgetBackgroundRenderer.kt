@@ -3,8 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.widget
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap

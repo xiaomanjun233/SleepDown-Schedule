@@ -71,7 +71,7 @@ import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToolbarSearch
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiLiquidMaterial
 import com.itos.coui.search.rememberCouiSearchBarState
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.glow.GlowOverflowMenuButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeleteBottomSpace

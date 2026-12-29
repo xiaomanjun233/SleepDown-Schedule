@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
+import com.xiaomanjun.sleepdownschedule.domain.importing.toIntentKey
 
 import android.content.Context
 import android.webkit.WebView
@@ -463,7 +464,7 @@ internal class AiEduWorkspace @MainThread constructor(
         browser: WebView,
         source: String,
         checkActive: () -> Unit
-    ): com.xiaomanjun.sleepdownschedule.ImportDraft {
+    ): com.xiaomanjun.sleepdownschedule.model.ImportDraft {
         require(source.toByteArray().size in 1..AiEduScriptUploader.MaxScriptBytes) { "脚本为空或超过上传大小上限" }
         check(!bridge.running.value) { "已有教务脚本正在执行，请等待其结束" }
         val key = "_sleepdownEduTrial_${UUID.randomUUID().toString().replace("-", "")}"

@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
+import com.xiaomanjun.sleepdownschedule.MainActivity
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.model.AppState
 
 import android.app.PendingIntent
 import android.content.Context
@@ -6,7 +9,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.view.View
 import android.widget.RemoteViews
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentWeatherSnapshot
 import com.xiaomanjun.sleepdownschedule.feature.agent.buildDayAgentFacts

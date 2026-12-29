@@ -1,5 +1,17 @@
 package com.xiaomanjun.sleepdownschedule.feature.reminder
 
+import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.CourseAlarmReceiver
+import com.xiaomanjun.sleepdownschedule.LiveUpdateForegroundService
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlarmManager
@@ -20,7 +32,6 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.identity.currentLiveUpdateIconResId
 import com.xiaomanjun.sleepdownschedule.core.identity.usesAppNotificationIcon
 import com.xiaomanjun.sleepdownschedule.core.identity.withUpdatedAppNotificationIcon

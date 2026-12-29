@@ -49,7 +49,7 @@ import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidSearchBar
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.rememberCouiTextStyle

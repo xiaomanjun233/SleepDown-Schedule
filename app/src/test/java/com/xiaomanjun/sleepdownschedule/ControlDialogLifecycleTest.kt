@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import android.app.Application
 import androidx.activity.ComponentActivity

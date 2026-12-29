@@ -13,7 +13,7 @@ import android.graphics.Shader
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.graphics.withClip
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.createBlurredWallpaperBitmap
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity

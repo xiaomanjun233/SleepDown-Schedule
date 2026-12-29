@@ -88,8 +88,6 @@ android {
         versionName = sleepDownVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SLEEPDOWN_API_BASE_URL", "\"https://api.sleepdownschedule.cn\"")
-        // Single unified release channel: all capabilities are enabled by default and gate on device support.
-        buildConfigField("boolean", "SLEEPDOWN_EXPERIMENTAL_FEATURES", "true")
         buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_TEST",
             providers.gradleProperty("sleepdown.sharedViewKitTest").map(String::toBoolean).getOrElse(true).toString())
         buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_DISABLED_FOR_BUILD",

@@ -4,7 +4,7 @@ import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color as ComposeColor
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 
 @Composable

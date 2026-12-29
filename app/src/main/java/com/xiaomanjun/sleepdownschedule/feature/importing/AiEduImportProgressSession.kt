@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
-
-import com.xiaomanjun.sleepdownschedule.*
-
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import kotlinx.coroutines.flow.StateFlow
 import java.util.UUID

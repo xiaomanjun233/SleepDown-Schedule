@@ -3,8 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.normalizeEduUrl
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.shouldRememberEduUrl
-import com.xiaomanjun.sleepdownschedule.*
-
 import android.content.Context
 import androidx.core.content.edit
 import android.security.keystore.KeyGenParameterSpec

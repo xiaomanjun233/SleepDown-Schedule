@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.interaction.softBlurEnter
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePicker
 import com.xiaomanjun.sleepdownschedule.feature.ai.ui.AiRuntimePickerState

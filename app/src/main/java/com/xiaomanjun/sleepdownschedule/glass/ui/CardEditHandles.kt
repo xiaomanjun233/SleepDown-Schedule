@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import kotlin.math.ceil
 
 private val EditHandleTokens = GlassTokens.pill(intensity = 0.82f).copy(

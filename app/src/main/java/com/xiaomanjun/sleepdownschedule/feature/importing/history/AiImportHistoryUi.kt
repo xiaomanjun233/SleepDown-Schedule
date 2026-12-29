@@ -1,4 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.history
+import com.xiaomanjun.sleepdownschedule.AiImportHistoryDetailActivity
+import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -50,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.scroll.couiVerticalScroll
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeleteBottomSpace
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeletionSelection

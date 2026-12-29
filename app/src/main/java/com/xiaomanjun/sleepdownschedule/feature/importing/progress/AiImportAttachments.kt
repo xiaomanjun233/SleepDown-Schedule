@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.progress
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -62,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.UnevenRoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn

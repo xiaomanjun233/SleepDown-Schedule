@@ -17,7 +17,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.material.HomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseBlock
 import com.xiaomanjun.sleepdownschedule.model.*
 import org.junit.Assert.*

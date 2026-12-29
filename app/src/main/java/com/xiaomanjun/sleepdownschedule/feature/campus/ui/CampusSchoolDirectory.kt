@@ -55,10 +55,10 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.controls.AlphabetFastScroller
 import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackSummary
 import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceCategory
@@ -546,7 +546,7 @@ private fun LazyListScope.addTopManagementItems(
     bannerIsError: Boolean,
     bannerIsSuccess: Boolean,
     backdrop: Backdrop?,
-    config: com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity?,
+    config: com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity?,
     githubPreferred: Boolean,
     repoEnabled: Boolean,
     onSourceChanged: (Boolean) -> Unit,

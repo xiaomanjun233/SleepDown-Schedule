@@ -53,9 +53,9 @@ import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.glass.ui.CoursePaletteGrid
 import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor

@@ -37,8 +37,8 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DayDockScrollPadding
 import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
 import com.xiaomanjun.sleepdownschedule.ui.interaction.pageVerticalScroll

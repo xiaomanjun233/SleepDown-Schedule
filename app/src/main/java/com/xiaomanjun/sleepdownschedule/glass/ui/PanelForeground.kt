@@ -4,7 +4,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color as ComposeColor
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 @Composable
 fun glassForegroundColor(config: ScheduleConfigEntity): ComposeColor {

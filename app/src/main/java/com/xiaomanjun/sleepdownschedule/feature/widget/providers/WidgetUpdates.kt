@@ -1,5 +1,17 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
+import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.TodayAssistantWidgetProvider
+import com.xiaomanjun.sleepdownschedule.TodayCoursesSquareWidgetProvider
+import com.xiaomanjun.sleepdownschedule.TodayCoursesWidgetProvider
+import com.xiaomanjun.sleepdownschedule.TodayTomorrowWidgetProvider
+import com.xiaomanjun.sleepdownschedule.WeekScheduleWidgetProvider
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseStartTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate
+import com.xiaomanjun.sleepdownschedule.model.AppState
+
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -10,7 +22,6 @@ import android.os.Build
 import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences

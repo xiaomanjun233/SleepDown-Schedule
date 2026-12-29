@@ -62,7 +62,7 @@ import androidx.compose.ui.zIndex
 import com.kyant.shapes.RoundedRectangle
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragInertia
 import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion

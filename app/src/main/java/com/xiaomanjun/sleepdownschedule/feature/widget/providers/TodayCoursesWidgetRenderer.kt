@@ -1,4 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
+import com.xiaomanjun.sleepdownschedule.MainActivity
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseStartTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 
 import android.app.PendingIntent
 import android.content.Context
@@ -7,7 +16,6 @@ import android.graphics.Color
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.locale.termStatusLabel
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName

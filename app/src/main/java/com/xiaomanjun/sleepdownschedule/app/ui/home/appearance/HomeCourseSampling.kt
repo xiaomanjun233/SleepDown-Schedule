@@ -54,8 +54,8 @@ internal fun rememberCourseMaterialSampling(
         } else null
         config.courseCardGlassEnabled -> {
             val radiusPx = com.xiaomanjun.sleepdownschedule.glass.ui.GlassCourseBlurRadiusPx *
-                (blur.coerceIn(0f, com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax) /
-                    com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax) * quality
+                (blur.coerceIn(0f, com.xiaomanjun.sleepdownschedule.model.LiquidCourseCardBlurMax) /
+                    com.xiaomanjun.sleepdownschedule.model.LiquidCourseCardBlurMax) * quality
             MaterialBackdropFilter(radiusPx, vibrant = false)
         }
         config.courseCardGaussianBlurEnabled -> MaterialBackdropFilter(

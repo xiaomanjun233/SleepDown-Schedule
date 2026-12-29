@@ -1,8 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCreditsCalculator
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord

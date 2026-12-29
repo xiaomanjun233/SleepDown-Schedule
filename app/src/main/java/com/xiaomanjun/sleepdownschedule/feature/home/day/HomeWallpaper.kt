@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.get
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.HomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.FocusCroppedBitmap
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.WallpaperCropState

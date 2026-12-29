@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
@@ -9,7 +9,7 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapSlot
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.layoutScheduleOverlapSlots
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.overlapEntryKey
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
 import kotlin.math.roundToInt
 
 internal fun continuousSpanFrom(course: CourseEntity, start: Int, periodIndexes: List<Int>): Int {

@@ -2,8 +2,8 @@ package com.xiaomanjun.sleepdownschedule.feature.home.week
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
@@ -15,13 +15,13 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
-import com.xiaomanjun.sleepdownschedule.exactTimeWeekPlacement
+import com.xiaomanjun.sleepdownschedule.domain.schedule.exactTimeWeekPlacement
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapEntry
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapSlot
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.layoutScheduleOverlapSlots
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.overlapEntryKey
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import java.time.LocalDate
 import kotlinx.coroutines.flow.map
 

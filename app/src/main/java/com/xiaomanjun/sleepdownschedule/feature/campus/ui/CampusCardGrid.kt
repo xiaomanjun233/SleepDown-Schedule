@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.glass.ui.CardRemoveBadge
 import com.xiaomanjun.sleepdownschedule.glass.ui.CardResizeCornerHandle
 import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragInertia

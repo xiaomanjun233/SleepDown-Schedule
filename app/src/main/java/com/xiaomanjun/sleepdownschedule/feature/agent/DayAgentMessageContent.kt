@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
 import android.content.res.Resources
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.locale.periodsLabel
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName

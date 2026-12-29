@@ -39,11 +39,11 @@ import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.WeekCardContentLayout
-import com.xiaomanjun.sleepdownschedule.WeekCardTextAlignment
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekCardContentLayout
+import com.xiaomanjun.sleepdownschedule.model.WeekCardTextAlignment
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
@@ -76,7 +76,7 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekTeacherC
 import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.wallpaperBlurDp
-import com.xiaomanjun.sleepdownschedule.courseCardBlurMaximum
+import com.xiaomanjun.sleepdownschedule.model.courseCardBlurMaximum
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.FlatCourseCardMinimumAlpha
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassDialogSurface

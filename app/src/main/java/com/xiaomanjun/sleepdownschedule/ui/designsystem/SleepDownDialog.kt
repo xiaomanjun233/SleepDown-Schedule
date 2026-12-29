@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.designsystem
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.R
@@ -77,7 +78,6 @@ import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.*

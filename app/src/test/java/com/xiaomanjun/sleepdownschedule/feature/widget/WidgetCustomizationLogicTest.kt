@@ -1,9 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
-
-import com.xiaomanjun.sleepdownschedule.*
 
 import java.time.LocalTime
 import org.junit.Assert.assertEquals

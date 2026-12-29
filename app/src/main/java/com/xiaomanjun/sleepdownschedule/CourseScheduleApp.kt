@@ -1,4 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.data.local.createAppDatabase
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 
 import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveCoordinator
@@ -146,10 +148,8 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             },
             onBootstrapUpdated = AiImportSettingsStore::notifyRemoteConfigChanged)
         ActivityTransitionCoordinator.install(this)
-        if (BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES) ColorOSCourseBridge.install(this, database)
-        if (BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES) {
-            applicationScope.launch(Dispatchers.IO) { XiaomiSuperIsland.restoreInterruptedBypass(this@CourseScheduleApp) }
-        }
+        ColorOSCourseBridge.install(this, database)
+        applicationScope.launch(Dispatchers.IO) { XiaomiSuperIsland.restoreInterruptedBypass(this@CourseScheduleApp) }
         ContextCompat.registerReceiver(
             this,
             CourseAlarmReceiver(),

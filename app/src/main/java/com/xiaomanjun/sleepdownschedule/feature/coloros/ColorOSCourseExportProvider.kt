@@ -23,7 +23,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class ColorOSCourseExportProvider : ContentProvider() {
-    override fun onCreate(): Boolean = BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES
+    override fun onCreate(): Boolean = true
 
     override fun query(
         uri: Uri,

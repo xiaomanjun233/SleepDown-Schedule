@@ -1,4 +1,17 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.data.local.ScheduleConverters
+import com.xiaomanjun.sleepdownschedule.domain.schedule.switchCourseCardGlassMode
+import com.xiaomanjun.sleepdownschedule.domain.schedule.withGeneralSettingsFrom
+import com.xiaomanjun.sleepdownschedule.domain.schedule.withHomeChromeBlurScale
+import com.xiaomanjun.sleepdownschedule.domain.schedule.withNotificationSettingsFrom
+import com.xiaomanjun.sleepdownschedule.domain.schedule.withPersonalizationFrom
+import com.xiaomanjun.sleepdownschedule.model.DockAlignment
+import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.MaxHomeChromeBlurScale
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.WeekCardContentLayout
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.app.ui.*
