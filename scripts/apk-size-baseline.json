@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "build_type": "release",
+  "apk_name": "app-release.apk",
+  "apk_bytes": 7786727,
+  "sha256": "41b60883137838b8dabc176d91d2b7c2ab2e91362fe9e6d6b542e23199e31ee8",
+  "zip_compressed_bytes": 7707712,
+  "zip_uncompressed_bytes": 13726533,
+  "categories": {
+    "dex": {
+      "count": 1,
+      "compressed_bytes": 5810231,
+      "uncompressed_bytes": 11420008
+    },
+    "resources.arsc": {
+      "count": 1,
+      "compressed_bytes": 507048,
+      "uncompressed_bytes": 507048
+    },
+    "res/images": {
+      "count": 41,
+      "compressed_bytes": 1097641,
+      "uncompressed_bytes": 1097641
+    },
+    "res/other": {
+      "count": 167,
+      "compressed_bytes": 122880,
+      "uncompressed_bytes": 378376
+    },
+    "assets": {
+      "count": 15,
+      "compressed_bytes": 33564,
+      "uncompressed_bytes": 43101
+    },
+    "lib": {
+      "count": 4,
+      "compressed_bytes": 35592,
+      "uncompressed_bytes": 35592
+    },
+    "manifest": {
+      "count": 1,
+      "compressed_bytes": 7715,
+      "uncompressed_bytes": 44532
+    },
+    "META-INF": {
+      "count": 97,
+      "compressed_bytes": 38364,
+      "uncompressed_bytes": 103514
+    },
+    "other": {
+      "count": 11,
+      "compressed_bytes": 54677,
+      "uncompressed_bytes": 96721
+    }
+  },
+  "top_entries": [
+    {
+      "name": "classes.dex",
+      "category": "dex",
+      "compressed_bytes": 5810231,
+      "uncompressed_bytes": 11420008
+    },
+    {
+      "name": "resources.arsc",
+      "category": "resources.arsc",
+      "compressed_bytes": 507048,
+      "uncompressed_bytes": 507048
+    },
+    {
+      "name": "res/jQ.webp",
+      "category": "res/images",
+      "compressed_bytes": 189826,
+      "uncompressed_bytes": 189826
+    },
+    {
+      "name": "res/dh.webp",
+      "category": "res/images",
+      "compressed_bytes": 147814,
+      "uncompressed_bytes": 147814
+    },
+    {
+      "name": "res/wS.webp",
+      "category": "res/images",
+      "compressed_bytes": 103422,
+      "uncompressed_bytes": 103422
+    },
+    {
+      "name": "res/OO.webp",
+      "category": "res/images",
+      "compressed_bytes": 85742,
+      "uncompressed_bytes": 85742
+    },
+    {
+      "name": "res/o0.webp",
+      "category": "res/images",
+      "compressed_bytes": 84282,
+      "uncompressed_bytes": 84282
+    },
+    {
+      "name": "res/iz.webp",
+      "category": "res/images",
+      "compressed_bytes": 75838,
+      "uncompressed_bytes": 75838
+    },
+    {
+      "name": "okhttp3/internal/publicsuffix/publicsuffixes.gz",
+      "category": "other",
+      "compressed_bytes": 41409,
+      "uncompressed_bytes": 41394
+    },
+    {
+      "name": "res/zH.webp",
+      "category": "res/images",
+      "compressed_bytes": 35690,
+      "uncompressed_bytes": 35690
+    }
+  ],
+  "label": "2.1.4-audit-n15-n17"
+}

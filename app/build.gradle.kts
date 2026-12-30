@@ -44,6 +44,11 @@ android {
         buildConfig = true
         aidl = true
     }
+    androidResources {
+        // Match locales_config.xml (zh-CN + en) plus generic zh fallback so third-party
+        // libraries' ~80 unsupported locales do not bloat resources.arsc (N15).
+        localeFilters += listOf("zh-rCN", "zh", "en")
+    }
     val testMaxParallelForks = providers.gradleProperty("sleepdown.testMaxParallelForks")
         .map { it.toIntOrNull()?.coerceIn(1, 4) ?: 1 }
         .getOrElse(1)
