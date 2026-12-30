@@ -72,7 +72,7 @@ class WebCompatDelegateTest {
         assertTrue(shouldRecoverEduResourceHttpError(500))
     }
 
-    @Test fun nativeRequestedWithAllowListSkipsOkHttpReloadRecovery() {
+    @Test fun compatibilityRecoveryStillRunsWhenNativeRequestedWithIsStripped() {
         val page = "https://portal.example.edu/home"
         val asset = "https://portal.example.edu/static/app.js"
         assertTrue(
@@ -85,11 +85,31 @@ class WebCompatDelegateTest {
                 requestHeaders = emptyMap()
             )
         )
-        assertFalse(
+        assertTrue(
             shouldAttemptEduResourceRecovery(
                 nativeRequestedWithStripped = true,
                 isForMainFrame = false,
                 status = 403,
+                requestUrl = asset,
+                pageUrl = page,
+                requestHeaders = emptyMap()
+            )
+        )
+        assertFalse(
+            shouldAttemptEduResourceRecovery(
+                nativeRequestedWithStripped = true,
+                isForMainFrame = true,
+                status = 403,
+                requestUrl = page,
+                pageUrl = page,
+                requestHeaders = emptyMap()
+            )
+        )
+        assertFalse(
+            shouldAttemptEduResourceRecovery(
+                nativeRequestedWithStripped = true,
+                isForMainFrame = false,
+                status = 404,
                 requestUrl = asset,
                 pageUrl = page,
                 requestHeaders = emptyMap()
@@ -104,10 +124,19 @@ class WebCompatDelegateTest {
                 pageUrl = page
             )
         )
-        assertFalse(
+        assertTrue(
             shouldAttemptConsoleResourceRecovery(
                 nativeRequestedWithStripped = true,
                 level = ConsoleMessage.MessageLevel.ERROR,
+                message = "Uncaught ReferenceError: $ is not defined",
+                sourceId = asset,
+                pageUrl = page
+            )
+        )
+        assertFalse(
+            shouldAttemptConsoleResourceRecovery(
+                nativeRequestedWithStripped = true,
+                level = ConsoleMessage.MessageLevel.WARNING,
                 message = "Uncaught ReferenceError: $ is not defined",
                 sourceId = asset,
                 pageUrl = page

@@ -112,6 +112,44 @@ class EduWebResourceInterceptorTest {
         }
     }
 
+    @Test fun subresourceRedirectFollowsSafelyAcrossOriginsWithoutLeakingHeaders() {
+        MockWebServer().use { primary ->
+            MockWebServer().use { cdn ->
+                primary.start()
+                cdn.start()
+                val page = primary.url("/eams/login.action").toString()
+                val script = primary.url("/eams/static/app.js").toString()
+                val target = cdn.url("/assets/app.js").toString()
+                val loader = interceptor()
+                loader.policy.recordNavigation(page, "GET")
+                assertTrue(loader.policy.enable(page))
+                primary.enqueue(
+                    MockResponse().setResponseCode(302)
+                        .setHeader("Set-Cookie", "edge=1; Path=/")
+                        .setHeader("Location", target)
+                )
+                cdn.enqueue(
+                    MockResponse().setHeader("Content-Type", "application/javascript; charset=utf-8")
+                        .setBody("window.ok = true;")
+                )
+                val response = loader.intercept(
+                    request(
+                        script,
+                        main = false,
+                        headers = mapOf("Sec-Fetch-Dest" to "script", "Referer" to page, "X-Custom" to "secret")
+                    ),
+                    "browser"
+                )!!
+                assertEquals(200, response.statusCode)
+                assertEquals("window.ok = true;", response.data.bufferedReader().use { it.readText() })
+                val cdnReq = cdn.takeRequest()
+                assertNull(cdnReq.getHeader("Referer"))
+                assertNull(cdnReq.getHeader("X-Custom"))
+                assertTrue(CookieManager.getInstance().getCookie(page).orEmpty().contains("edge=1"))
+            }
+        }
+    }
+
     @Test fun blankUserAgentPreservesRequestUserAgentWithoutSendingEmptyHeader() {
         MockWebServer().use { server ->
             server.start()
