@@ -90,7 +90,9 @@ internal object TodayAssistantWidgetRenderer {
         state: AppState,
         weather: AgentWeatherSnapshot?,
         appearance: WidgetAppearanceEntity,
-        size: WidgetRenderSize
+        size: WidgetRenderSize,
+        softGlass: Boolean = false,
+        useSystemBackgroundId: Boolean = false
     ): RemoteViews {
         val zone = ZoneId.systemDefault()
         val now = LocalDateTime.now(zone)
@@ -163,7 +165,12 @@ internal object TodayAssistantWidgetRenderer {
         val primary = custom?.header ?: if (dark) Color.WHITE else Color.rgb(17, 17, 17)
         val secondary = custom?.headerSecondary ?: if (dark) Color.argb(170, 255, 255, 255) else Color.argb(150, 0, 0, 0)
         val accent = custom?.accent ?: if (dark) AccentDark else AccentLight
-        return RemoteViews(context.packageName, R.layout.widget_today_assistant).apply {
+        val layoutId = if (useSystemBackgroundId) {
+            R.layout.widget_xiaomi_today_assistant
+        } else {
+            R.layout.widget_today_assistant
+        }
+        return RemoteViews(context.packageName, layoutId).apply {
             val density = context.resources.displayMetrics.density
             val horizontalPadding = (layout.horizontalPaddingDp * density).roundToInt()
             val verticalPadding = (layout.verticalPaddingDp * density).roundToInt()
@@ -174,7 +181,26 @@ internal object TodayAssistantWidgetRenderer {
                 horizontalPadding,
                 verticalPadding
             )
-            setInt(R.id.widget_agent_root, "setBackgroundResource", if (dark) R.drawable.widget_today_background_dark else R.drawable.widget_today_background)
+            if (useSystemBackgroundId) {
+                if (custom != null) {
+                    setInt(android.R.id.background, "setBackgroundColor", Color.TRANSPARENT)
+                } else if (softGlass) {
+                    setInt(
+                        android.R.id.background,
+                        "setBackgroundResource",
+                        if (dark) R.drawable.widget_xiaomi_glass_background_dark
+                        else R.drawable.widget_xiaomi_glass_background_light
+                    )
+                    setWidgetCornerRadius(android.R.id.background, 18)
+                } else {
+                    setInt(android.R.id.background, "setBackgroundColor", Color.TRANSPARENT)
+                }
+            }
+            if (softGlass && useSystemBackgroundId && custom == null) {
+                setInt(R.id.widget_agent_root, "setBackgroundColor", Color.TRANSPARENT)
+            } else {
+                setInt(R.id.widget_agent_root, "setBackgroundResource", if (dark) R.drawable.widget_today_background_dark else R.drawable.widget_today_background)
+            }
             if (custom == null) {
                 setViewVisibility(R.id.widget_agent_background_image, View.GONE)
             } else {

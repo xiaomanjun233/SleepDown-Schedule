@@ -126,7 +126,9 @@ internal object TodayCoursesWidgetRenderer {
         state: AppState,
         variant: TodayWidgetVariant,
         appearance: WidgetAppearanceEntity,
-        size: WidgetRenderSize
+        size: WidgetRenderSize,
+        softGlass: Boolean = false,
+        useSystemBackgroundId: Boolean = false
     ): RemoteViews {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -149,8 +151,16 @@ internal object TodayCoursesWidgetRenderer {
         )
         val courses = allCourses.take(metrics.maxCourses)
         val layout = when (variant) {
-            TodayWidgetVariant.LARGE -> R.layout.widget_today_courses_card_adaptive_v4
-            TodayWidgetVariant.SQUARE -> R.layout.widget_today_courses_square_adaptive_v2
+            TodayWidgetVariant.LARGE -> if (useSystemBackgroundId) {
+                R.layout.widget_xiaomi_today_courses
+            } else {
+                R.layout.widget_today_courses_card_adaptive_v4
+            }
+            TodayWidgetVariant.SQUARE -> if (useSystemBackgroundId) {
+                R.layout.widget_xiaomi_today_courses_square
+            } else {
+                R.layout.widget_today_courses_square_adaptive_v2
+            }
         }
         val dark = widgetUsesDarkTheme(context)
         val custom = WidgetBackgroundRenderer.render(
@@ -167,8 +177,8 @@ internal object TodayCoursesWidgetRenderer {
             if (variant == TodayWidgetVariant.LARGE) {
                 setImageViewResource(R.id.widget_app_icon, currentIconResId(context))
             }
-            applyTheme(dark, variant)
-            applyCustomBackground(custom)
+            applyTheme(dark, variant, softGlass, useSystemBackgroundId, hasCustomBackground = custom != null)
+            applyCustomBackground(custom, useSystemBackgroundId)
             applyCoursesWidgetLayout(context, variant, metrics)
             setWidgetTextSize(R.id.widget_title, typography.titleSp)
             setWidgetTextSize(R.id.widget_subtitle, typography.subtitleSp)
@@ -209,7 +219,8 @@ internal object TodayCoursesWidgetRenderer {
                             custom,
                             typography,
                             metrics,
-                            courseColorAssignments
+                            courseColorAssignments,
+                            softGlass
                         )
                     } else {
                         fillLargeCourses(
@@ -220,7 +231,8 @@ internal object TodayCoursesWidgetRenderer {
                             custom,
                             typography,
                             metrics,
-                            courseColorAssignments
+                            courseColorAssignments,
+                            softGlass
                         )
                     }
                 }
@@ -233,19 +245,26 @@ internal object TodayCoursesWidgetRenderer {
                     custom,
                     typography,
                     metrics,
-                    courseColorAssignments
+                    courseColorAssignments,
+                    softGlass
                 )
             }
         }
     }
 
-    private fun RemoteViews.applyCustomBackground(custom: WidgetBackgroundResult?) {
+    private fun RemoteViews.applyCustomBackground(
+        custom: WidgetBackgroundResult?,
+        useSystemBackgroundId: Boolean
+    ) {
         if (custom == null) {
             setViewVisibility(R.id.widget_background_image, View.GONE)
             return
         }
         setViewVisibility(R.id.widget_background_image, View.VISIBLE)
         setImageViewBitmap(R.id.widget_background_image, custom.bitmap)
+        if (useSystemBackgroundId) {
+            setInt(android.R.id.background, "setBackgroundColor", Color.TRANSPARENT)
+        }
         setInt(R.id.widget_root, "setBackgroundColor", Color.TRANSPARENT)
         setTextColor(R.id.widget_title, custom.header)
         setTextColor(R.id.widget_subtitle, custom.headerSecondary)
@@ -260,7 +279,8 @@ internal object TodayCoursesWidgetRenderer {
         custom: WidgetBackgroundResult?,
         typography: CoursesWidgetTypography,
         metrics: CoursesWidgetLayoutMetrics,
-        courseColorAssignments: Map<String, Int>
+        courseColorAssignments: Map<String, Int>,
+        softGlass: Boolean = false
     ) {
         val rows = intArrayOf(
             R.id.widget_course_row_1, R.id.widget_course_row_2,
@@ -290,7 +310,12 @@ internal object TodayCoursesWidgetRenderer {
             R.id.widget_course_background_1, R.id.widget_course_background_2,
             R.id.widget_course_background_3, R.id.widget_course_background_4
         )
-        val courseBackground = if (dark) R.drawable.widget_course_background_dark else R.drawable.widget_course_background
+        val courseBackground = when {
+            softGlass && dark -> R.drawable.widget_xiaomi_glass_card_dark
+            softGlass -> R.drawable.widget_xiaomi_glass_card_light
+            dark -> R.drawable.widget_course_background_dark
+            else -> R.drawable.widget_course_background
+        }
         rows.indices.forEach { index ->
             val course = courses.getOrNull(index)
             setViewVisibility(
@@ -341,7 +366,8 @@ internal object TodayCoursesWidgetRenderer {
         custom: WidgetBackgroundResult?,
         typography: CoursesWidgetTypography,
         metrics: CoursesWidgetLayoutMetrics,
-        courseColorAssignments: Map<String, Int>
+        courseColorAssignments: Map<String, Int>,
+        softGlass: Boolean = false
     ) {
         val rows = intArrayOf(
             R.id.widget_grid_row_1,
@@ -379,7 +405,12 @@ internal object TodayCoursesWidgetRenderer {
             R.id.widget_grid_background_5, R.id.widget_grid_background_6,
             R.id.widget_grid_background_7, R.id.widget_grid_background_8
         )
-        val courseBackground = if (dark) R.drawable.widget_course_background_compact_dark else R.drawable.widget_course_background_compact
+        val courseBackground = when {
+            softGlass && dark -> R.drawable.widget_xiaomi_glass_card_compact_dark
+            softGlass -> R.drawable.widget_xiaomi_glass_card_compact_light
+            dark -> R.drawable.widget_course_background_compact_dark
+            else -> R.drawable.widget_course_background_compact
+        }
         val usedRows = ceil(courses.size / 2f).toInt()
         rows.indices.forEach { index ->
             setViewVisibility(rows[index], if (index < usedRows) View.VISIBLE else View.GONE)
@@ -420,14 +451,20 @@ internal object TodayCoursesWidgetRenderer {
         custom: WidgetBackgroundResult?,
         typography: CoursesWidgetTypography,
         metrics: CoursesWidgetLayoutMetrics,
-        courseColorAssignments: Map<String, Int>
+        courseColorAssignments: Map<String, Int>,
+        softGlass: Boolean = false
     ) {
         val rows = intArrayOf(R.id.widget_compact_row_1, R.id.widget_compact_row_2, R.id.widget_compact_row_3)
         val indicators = intArrayOf(R.id.widget_compact_indicator_1, R.id.widget_compact_indicator_2, R.id.widget_compact_indicator_3)
         val names = intArrayOf(R.id.widget_compact_name_1, R.id.widget_compact_name_2, R.id.widget_compact_name_3)
         val details = intArrayOf(R.id.widget_compact_detail_1, R.id.widget_compact_detail_2, R.id.widget_compact_detail_3)
         val backgrounds = intArrayOf(R.id.widget_compact_background_1, R.id.widget_compact_background_2, R.id.widget_compact_background_3)
-        val courseBackground = if (dark) R.drawable.widget_course_background_compact_dark else R.drawable.widget_course_background_compact
+        val courseBackground = when {
+            softGlass && dark -> R.drawable.widget_xiaomi_glass_card_compact_dark
+            softGlass -> R.drawable.widget_xiaomi_glass_card_compact_light
+            dark -> R.drawable.widget_course_background_compact_dark
+            else -> R.drawable.widget_course_background_compact
+        }
         repeat(count) { index ->
             val course = courses.getOrNull(index)
             setViewVisibility(
@@ -468,15 +505,48 @@ internal object TodayCoursesWidgetRenderer {
             course.location?.takeIf(String::isNotBlank),
         ).joinToString(" · ")
 
-    private fun RemoteViews.applyTheme(dark: Boolean, variant: TodayWidgetVariant) {
-        setInt(
-            R.id.widget_root,
-            "setBackgroundResource",
-            when (variant) {
-                TodayWidgetVariant.SQUARE -> if (dark) R.drawable.widget_today_background_compact_dark else R.drawable.widget_today_background_compact
-                TodayWidgetVariant.LARGE -> if (dark) R.drawable.widget_today_background_dark else R.drawable.widget_today_background
+    private fun RemoteViews.applyTheme(
+        dark: Boolean,
+        variant: TodayWidgetVariant,
+        softGlass: Boolean,
+        useSystemBackgroundId: Boolean,
+        hasCustomBackground: Boolean
+    ) {
+        if (softGlass && useSystemBackgroundId && !hasCustomBackground) {
+            setInt(
+                android.R.id.background,
+                "setBackgroundResource",
+                when (variant) {
+                    TodayWidgetVariant.SQUARE -> if (dark) {
+                        R.drawable.widget_xiaomi_glass_background_compact_dark
+                    } else {
+                        R.drawable.widget_xiaomi_glass_background_compact_light
+                    }
+                    TodayWidgetVariant.LARGE -> if (dark) {
+                        R.drawable.widget_xiaomi_glass_background_dark
+                    } else {
+                        R.drawable.widget_xiaomi_glass_background_light
+                    }
+                }
+            )
+            setWidgetCornerRadius(
+                android.R.id.background,
+                if (variant == TodayWidgetVariant.SQUARE) 16 else 18
+            )
+            setInt(R.id.widget_root, "setBackgroundColor", Color.TRANSPARENT)
+        } else {
+            if (useSystemBackgroundId) {
+                setInt(android.R.id.background, "setBackgroundColor", Color.TRANSPARENT)
             }
-        )
+            setInt(
+                R.id.widget_root,
+                "setBackgroundResource",
+                when (variant) {
+                    TodayWidgetVariant.SQUARE -> if (dark) R.drawable.widget_today_background_compact_dark else R.drawable.widget_today_background_compact
+                    TodayWidgetVariant.LARGE -> if (dark) R.drawable.widget_today_background_dark else R.drawable.widget_today_background
+                }
+            )
+        }
         setTextColor(R.id.widget_title, if (dark) Color.WHITE else Color.rgb(17, 17, 17))
         setTextColor(R.id.widget_subtitle, if (dark) Color.argb(170, 255, 255, 255) else Color.argb(150, 0, 0, 0))
         setTextColor(R.id.widget_empty, if (dark) Color.argb(170, 255, 255, 255) else Color.argb(150, 0, 0, 0))

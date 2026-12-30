@@ -38,7 +38,9 @@ internal object TodayTomorrowWidgetRenderer {
         state: AppState,
         appearance: WidgetAppearanceEntity,
         size: WidgetRenderSize,
-        transparentBackground: Boolean = false
+        transparentBackground: Boolean = false,
+        softGlass: Boolean = false,
+        useSystemBackgroundId: Boolean = false
     ): RemoteViews {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -76,13 +78,37 @@ internal object TodayTomorrowWidgetRenderer {
         val week = scheduleWeekForDateOrNull(state.config, today)
             ?: effectiveCurrentWeek(state.config, today)
 
-        return RemoteViews(context.packageName, R.layout.widget_today_tomorrow_adaptive_v4).apply {
+        val layoutId = if (useSystemBackgroundId) {
+            R.layout.widget_xiaomi_today_tomorrow
+        } else {
+            R.layout.widget_today_tomorrow_adaptive_v4
+        }
+        return RemoteViews(context.packageName, layoutId).apply {
             setImageViewResource(R.id.widget_app_icon, currentIconResId(context))
-            setInt(
-                R.id.widget_tt_root,
-                "setBackgroundResource",
-                if (globallyDark) R.drawable.widget_today_background_dark else R.drawable.widget_today_background
-            )
+            if (useSystemBackgroundId) {
+                if (transparentBackground || custom != null) {
+                    setInt(android.R.id.background, "setBackgroundColor", Color.TRANSPARENT)
+                } else if (softGlass) {
+                    setInt(
+                        android.R.id.background,
+                        "setBackgroundResource",
+                        if (globallyDark) R.drawable.widget_xiaomi_glass_background_dark
+                        else R.drawable.widget_xiaomi_glass_background_light
+                    )
+                    setWidgetCornerRadius(android.R.id.background, 18)
+                } else {
+                    setInt(android.R.id.background, "setBackgroundColor", Color.TRANSPARENT)
+                }
+            }
+            if (softGlass && useSystemBackgroundId && custom == null && !transparentBackground) {
+                setInt(R.id.widget_tt_root, "setBackgroundColor", Color.TRANSPARENT)
+            } else {
+                setInt(
+                    R.id.widget_tt_root,
+                    "setBackgroundResource",
+                    if (globallyDark) R.drawable.widget_today_background_dark else R.drawable.widget_today_background
+                )
+            }
             if (custom != null && !transparentBackground) {
                 setViewVisibility(R.id.widget_tt_background_image, View.VISIBLE)
                 setImageViewBitmap(R.id.widget_tt_background_image, custom.bitmap)
@@ -136,7 +162,8 @@ internal object TodayTomorrowWidgetRenderer {
                 metrics = metrics,
                 dark = globallyDark,
                 custom = custom,
-                courseColors = courseColors
+                courseColors = courseColors,
+                softGlass = softGlass
             )
             fillStaticDay(
                 context = context,
@@ -148,7 +175,8 @@ internal object TodayTomorrowWidgetRenderer {
                 metrics = metrics,
                 dark = globallyDark,
                 custom = custom,
-                courseColors = courseColors
+                courseColors = courseColors,
+                softGlass = softGlass
             )
             setOnClickPendingIntent(R.id.widget_tt_root, openAppPendingIntent(context))
         }
@@ -164,9 +192,15 @@ internal object TodayTomorrowWidgetRenderer {
         metrics: TodayTomorrowWidgetLayoutMetrics,
         dark: Boolean,
         custom: WidgetBackgroundResult?,
-        courseColors: Map<String, Int>
+        courseColors: Map<String, Int>,
+        softGlass: Boolean = false
     ) {
-        val courseBackground = if (dark) R.drawable.widget_course_background_compact_dark else R.drawable.widget_course_background_compact
+        val courseBackground = when {
+            softGlass && dark -> R.drawable.widget_xiaomi_glass_card_compact_dark
+            softGlass -> R.drawable.widget_xiaomi_glass_card_compact_light
+            dark -> R.drawable.widget_course_background_compact_dark
+            else -> R.drawable.widget_course_background_compact
+        }
         setViewVisibility(emptyId, if (courses.isEmpty()) View.VISIBLE else View.GONE)
         repeat(6) { index ->
             fun id(suffix: String): Int = context.resources.getIdentifier(

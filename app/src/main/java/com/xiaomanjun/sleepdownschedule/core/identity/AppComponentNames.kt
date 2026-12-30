@@ -29,6 +29,10 @@ object AppComponentNames {
     const val TodayTomorrowWidgetProvider = "$Package.TodayTomorrowWidgetProvider"
     const val TodayAssistantWidgetProvider = "$Package.TodayAssistantWidgetProvider"
     const val WeekScheduleWidgetProvider = "$Package.WeekScheduleWidgetProvider"
+    const val XiaomiTodayCoursesWidgetProvider = "$Package.XiaomiTodayCoursesWidgetProvider"
+    const val XiaomiTodayCoursesSquareWidgetProvider = "$Package.XiaomiTodayCoursesSquareWidgetProvider"
+    const val XiaomiTodayTomorrowWidgetProvider = "$Package.XiaomiTodayTomorrowWidgetProvider"
+    const val XiaomiTodayAssistantWidgetProvider = "$Package.XiaomiTodayAssistantWidgetProvider"
 
     fun componentName(context: Context, className: String): ComponentName =
         ComponentName(context.applicationContext.packageName, className)

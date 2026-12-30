@@ -33,4 +33,17 @@
     <string name="widget_tt_empty_tomorrow">No classes tomorrow</string>
     <string name="widget_week_schedule_title">Weekly schedule</string>
     <string name="widget_week_conflict">Conflict</string>
+    <string name="widget_xiaomi_courses_large">Today’s classes 4×2</string>
+    <string name="widget_xiaomi_today_tomorrow">Today &amp; tomorrow 4×2</string>
+    <string name="widget_xiaomi_today_assistant">AI assistant 4×2</string>
+    <string name="widget_xiaomi_item_summary">Xiaomi widget · Custom background</string>
+    <string name="widget_xiaomi_item_summary_glass">Soft glass · Custom background</string>
+    <string name="widget_xiaomi_section">Xiaomi home screen</string>
+    <string name="widget_xiaomi_info_title">Xiaomi widgets adapted</string>
+    <string name="widget_xiaomi_info_body">Tap “Add widget” to pick and pin Xiaomi-adapted widgets from a popup. Custom backgrounds, blur, and brightness carry over. Granting “Create home screen shortcuts” is required for one-tap adding.</string>
+    <string name="widget_xiaomi_info_title_glass">HyperOS 4 soft glass enabled</string>
+    <string name="widget_xiaomi_info_body_glass">Without a custom background, Xiaomi widgets use the translucent soft-glass style and declare background blur support to the launcher (actual system blur depends on launcher support). Custom images still take priority.</string>
+    <string name="widget_xiaomi_permission_required">Allow SleepDown to create home screen shortcuts in system settings</string>
+    <string name="widget_xiaomi_fallback_standard">Xiaomi one-tap install is unavailable on this launcher; trying standard pin</string>
+    <string name="widget_xiaomi_unavailable">Couldn’t add the Xiaomi widget directly. Long-press the home screen to add it from Widgets.</string>
 </resources>

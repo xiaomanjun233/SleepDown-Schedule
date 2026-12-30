@@ -94,18 +94,32 @@ internal fun renderWidget(
     appearance: WidgetAppearanceEntity,
     size: WidgetRenderSize,
     weather: AgentWeatherSnapshot?,
-    transparentBackground: Boolean = false
+    transparentBackground: Boolean = false,
+    softGlass: Boolean = false,
+    useSystemBackgroundId: Boolean = false
 ): RemoteViews = when (type) {
     WidgetAppearanceVariant.COURSES_LARGE ->
-        TodayCoursesWidgetRenderer.buildViews(context, state, TodayWidgetVariant.LARGE, appearance, size)
+        TodayCoursesWidgetRenderer.buildViews(
+            context, state, TodayWidgetVariant.LARGE, appearance, size,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
     WidgetAppearanceVariant.COURSES_SQUARE ->
-        TodayCoursesWidgetRenderer.buildViews(context, state, TodayWidgetVariant.SQUARE, appearance, size)
+        TodayCoursesWidgetRenderer.buildViews(
+            context, state, TodayWidgetVariant.SQUARE, appearance, size,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
     WidgetAppearanceVariant.TODAY_TOMORROW ->
-        TodayTomorrowWidgetRenderer.buildViews(context, state, appearance, size)
+        TodayTomorrowWidgetRenderer.buildViews(
+            context, state, appearance, size, transparentBackground,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
     WidgetAppearanceVariant.WEEK_SCHEDULE ->
         WeekScheduleWidgetRenderer.buildViews(context, state, appearance, size, transparentBackground)
     WidgetAppearanceVariant.TODAY_ASSISTANT ->
-        TodayAssistantWidgetRenderer.buildViews(context, state, weather, appearance, size)
+        TodayAssistantWidgetRenderer.buildViews(
+            context, state, weather, appearance, size,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
 }
 
 internal object WidgetUpdates {
@@ -124,7 +138,18 @@ internal object WidgetUpdates {
             action == Intent.ACTION_TIMEZONE_CHANGED
 
     fun refreshAsync(context: Context, manager: AppWidgetManager, type: WidgetAppearanceVariant, ids: IntArray) =
-        launchWidgetWork(context) { update(context, manager, type, ids) }
+        launchWidgetWork(context) {
+            update(context, manager, type, ids)
+            context.vendorWidgetBridgeOrNull()?.providerComponent(context, type)?.let { provider ->
+                val vendorIds = manager.getAppWidgetIds(provider)
+                if (vendorIds.isNotEmpty()) {
+                    update(context, manager, type, vendorIds, vendorWidget = true)
+                }
+            }
+        }
+
+    fun refreshVendorAsync(context: Context, manager: AppWidgetManager, type: WidgetAppearanceVariant, ids: IntArray) =
+        launchWidgetWork(context) { update(context, manager, type, ids, vendorWidget = true) }
 
     fun refreshAllAsync(context: Context): Job = launchWidgetWork(context) {
         refreshAllLocked(context)
@@ -161,11 +186,20 @@ internal object WidgetUpdates {
         val manager = AppWidgetManager.getInstance(context)
         var updatedCount = 0
         val failures = mutableListOf<WidgetRefreshFailure>()
+        val vendorBridge = context.vendorWidgetBridgeOrNull()
         for (type in WidgetAppearanceVariant.entries) {
             val ids = manager.getAppWidgetIds(widgetProviderComponent(context, type))
             val result = update(context, manager, type, ids)
             updatedCount += result.updatedCount
             failures += result.failures
+            vendorBridge?.providerComponent(context, type)?.let { provider ->
+                val vendorIds = manager.getAppWidgetIds(provider)
+                if (vendorIds.isNotEmpty()) {
+                    val vendorResult = update(context, manager, type, vendorIds, vendorWidget = true)
+                    updatedCount += vendorResult.updatedCount
+                    failures += vendorResult.failures
+                }
+            }
         }
         try {
             publishPreviews(context, manager)
@@ -186,12 +220,14 @@ internal object WidgetUpdates {
         context: Context,
         manager: AppWidgetManager,
         type: WidgetAppearanceVariant,
-        ids: IntArray
+        ids: IntArray,
+        vendorWidget: Boolean = false
     ): WidgetRefreshReport {
         if (ids.isEmpty()) return WidgetRefreshReport()
         val app = context.applicationContext as WidgetAppearanceOwner
         val state = snapshot()
         val weather = widgetWeather(context, type)
+        val softGlass = vendorWidget && context.vendorWidgetBridgeOrNull()?.softGlassEnabled == true
         var updatedCount = 0
         val failures = mutableListOf<WidgetRefreshFailure>()
         ids.forEach { id ->
@@ -202,7 +238,16 @@ internal object WidgetUpdates {
                     renderWidget(context, type, state, appearance, widgetRenderSize(manager, id, type), weather)
                 } else {
                     widgetResponsiveViews(widgetRenderSizes(manager, id, type).map { size ->
-                        size to renderWidget(context, type, state, appearance, size, weather)
+                        size to renderWidget(
+                            context = context,
+                            type = type,
+                            state = state,
+                            appearance = appearance,
+                            size = size,
+                            weather = weather,
+                            softGlass = softGlass,
+                            useSystemBackgroundId = vendorWidget
+                        )
                     })
                 }
                 manager.updateAppWidget(id, result)
@@ -266,7 +311,14 @@ internal object WidgetUpdates {
     internal suspend fun scheduleNextBoundaryRefresh(context: Context, refresh: WidgetRefresh) {
         val manager = AppWidgetManager.getInstance(context)
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        if (WidgetAppearanceVariant.entries.none { manager.getAppWidgetIds(widgetProviderComponent(context, it)).isNotEmpty() }) {
+        val vendorBridge = context.vendorWidgetBridgeOrNull()
+        val hasAnyInstalled = WidgetAppearanceVariant.entries.any { type ->
+            manager.getAppWidgetIds(widgetProviderComponent(context, type)).isNotEmpty() ||
+                vendorBridge?.providerComponent(context, type)?.let {
+                    manager.getAppWidgetIds(it).isNotEmpty()
+                } == true
+        }
+        if (!hasAnyInstalled) {
             alarm.cancel(refreshPendingIntent(context))
             return
         }

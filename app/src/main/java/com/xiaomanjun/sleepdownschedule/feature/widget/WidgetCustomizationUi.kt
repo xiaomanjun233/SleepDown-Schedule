@@ -1,11 +1,14 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.widget.RemoteViews
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,11 +84,16 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiPopupAlign
+import com.xiaomanjun.sleepdownschedule.ui.settings.CouiPopupDefaults
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsActionRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsInfoRow
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidCascadingPopup
+import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidMenuItem
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -116,7 +124,11 @@ fun WidgetCustomizationScreen(
 ) {
     val context = LocalContext.current
     val strings = context.resources
+    val vendorBridge = remember(context) { context.vendorWidgetBridgeOrNull()?.takeIf { it.isAvailable } }
+    val vendorSoftGlass = vendorBridge?.softGlassEnabled == true
     var showManualWidgetHelp by remember { mutableStateOf(false) }
+    var showVendorWidgetPopup by remember { mutableStateOf(false) }
+    var pendingPermissionVariant by remember { mutableStateOf<WidgetAppearanceVariant?>(null) }
     if (showManualWidgetHelp) {
         LiquidAlertDialog(
             title = stringResource(R.string.widget_manual_add_title),
@@ -163,6 +175,81 @@ fun WidgetCustomizationScreen(
     // Reuse the exact rendered previews already displayed by the pager. A pin request without
     // EXTRA_APPWIDGET_PREVIEW can produce an empty confirmation sheet on the current launcher.
     val widgetPreviews = remember { mutableStateMapOf<WidgetAppearanceVariant, RemoteViews>() }
+
+    fun pinStandardWidget(type: WidgetAppearanceVariant) {
+        try {
+            val preview = widgetPinPreview(context, type, widgetPreviews[type])
+            val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }
+            requestWidgetPin(context, widgetProviderComponent(context, type), extras)
+        } catch (error: Exception) {
+            android.util.Log.e("WidgetPreview", "Unable to prepare pin preview for ${type.key}", error)
+            Toast.makeText(context, strings.getString(R.string.widget_preview_generate_failed), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    lateinit var launchVendorWidgetPin: (WidgetAppearanceVariant, Boolean) -> Unit
+    val vendorPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val retryVariant = pendingPermissionVariant
+        pendingPermissionVariant = null
+        if (retryVariant != null) {
+            launchVendorWidgetPin(retryVariant, false)
+        }
+    }
+    launchVendorWidgetPin = { type, allowPermissionPrompt ->
+        val bridge = vendorBridge
+        if (bridge == null) {
+            pinStandardWidget(type)
+        } else {
+            val labels = bridge.labels
+            when (bridge.requestPin(context, type)) {
+                VendorWidgetPinResult.REQUESTED -> Unit
+                VendorWidgetPinResult.PERMISSION_REQUIRED -> {
+                    Toast.makeText(
+                        context,
+                        strings.getString(labels.permissionRequiredRes),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    if (allowPermissionPrompt) {
+                        val launched = bridge.permissionIntents(context).any { intent ->
+                            try {
+                                pendingPermissionVariant = type
+                                vendorPermissionLauncher.launch(intent)
+                                true
+                            } catch (_: ActivityNotFoundException) {
+                                pendingPermissionVariant = null
+                                false
+                            } catch (_: SecurityException) {
+                                pendingPermissionVariant = null
+                                false
+                            }
+                        }
+                        if (!launched) {
+                            showManualWidgetHelp = true
+                        }
+                    }
+                }
+                VendorWidgetPinResult.UNAVAILABLE -> {
+                    if (manager.isRequestPinAppWidgetSupported) {
+                        Toast.makeText(
+                            context,
+                            strings.getString(labels.fallbackStandardRes),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        pinStandardWidget(type)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            strings.getString(labels.unavailableRes),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        showManualWidgetHelp = true
+                    }
+                }
+            }
+        }
+    }
 
     suspend fun reload() {
         appearances = repository.all()
@@ -274,28 +361,59 @@ fun WidgetCustomizationScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                    LiquidMenuButton(
-                        backdrop = backdrop,
-                        label = stringResource(R.string.widget_add_to_home),
-                    onClick = {
-                        if (pagerState.isScrollInProgress || pagerState.currentPage != selectedPage) return@LiquidMenuButton
-                            if (requiresManualWidgetPin(android.os.Build.BRAND, android.os.Build.MANUFACTURER)) {
-                                showManualWidgetHelp = true
-                            } else {
-                                try {
-                                    val preview = widgetPinPreview(context, selectedType, widgetPreviews[selectedType])
-                                    val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, preview) }
-                                    requestWidgetPin(context, widgetProviderComponent(context, selectedType), extras)
-                                } catch (error: Exception) {
-                                    android.util.Log.e("WidgetPreview", "Unable to prepare pin preview for ${selectedType.key}", error)
-                                    Toast.makeText(context, strings.getString(R.string.widget_preview_generate_failed), Toast.LENGTH_LONG).show()
+                    Box(Modifier.weight(1f)) {
+                        LiquidMenuButton(
+                            backdrop = backdrop,
+                            label = stringResource(R.string.widget_add_to_home),
+                            onClick = {
+                                if (pagerState.isScrollInProgress || pagerState.currentPage != selectedPage) return@LiquidMenuButton
+                                if (vendorBridge != null) {
+                                    showVendorWidgetPopup = !showVendorWidgetPopup
+                                } else if (requiresManualWidgetPin(android.os.Build.BRAND, android.os.Build.MANUFACTURER)) {
+                                    showManualWidgetHelp = true
+                                } else {
+                                    pinStandardWidget(selectedType)
                                 }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            textColorOverride = Color.White,
+                            surfaceColorOverride = controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.72f)
+                        )
+                        if (vendorBridge != null) {
+                            val labels = vendorBridge.labels
+                            val popupSummary = stringResource(
+                                if (vendorSoftGlass) labels.itemSummaryGlassRes
+                                else labels.itemSummaryRes
+                            )
+                            val manualLabel = stringResource(R.string.widget_manual_add_title)
+                            val vendorMenuItems = remember(vendorBridge, selectedType, vendorSoftGlass, popupSummary, manualLabel) {
+                                vendorBridge.supportedVariants.map { variant ->
+                                    SleepDownLiquidMenuItem(
+                                        key = "vendor_${variant.key}",
+                                        text = strings.getString(labels.variantLabelRes(variant)),
+                                        summary = popupSummary,
+                                        accent = variant == selectedType,
+                                        onClick = { launchVendorWidgetPin(variant, true) }
+                                    )
+                                } + SleepDownLiquidMenuItem(
+                                    key = "vendor_manual_guide",
+                                    text = manualLabel,
+                                    onClick = { showManualWidgetHelp = true }
+                                )
                             }
-                        },
-                        modifier = Modifier.weight(1f),
-                        textColorOverride = Color.White,
-                        surfaceColorOverride = controlAccentColor(Color(0xFF0A84FF)).copy(alpha = 0.72f)
-                    )
+                            SleepDownLiquidCascadingPopup(
+                                show = showVendorWidgetPopup,
+                                items = vendorMenuItems,
+                                onDismissRequest = { showVendorWidgetPopup = false },
+                                backdrop = backdrop,
+                                config = state.config,
+                                horizontalSafeInset = 16.dp,
+                                morphFromAnchor = true,
+                                alignment = CouiPopupAlign.Start,
+                                positionProvider = CouiPopupDefaults.DropdownPositionProvider
+                            )
+                        }
+                    }
                     LiquidMenuButton(
                         backdrop = backdrop,
                         label = stringResource(R.string.widget_custom_background),
@@ -396,6 +514,27 @@ fun WidgetCustomizationScreen(
                 }
                 }
                 }
+                }
+            }
+            if (vendorBridge != null) {
+                val labels = vendorBridge.labels
+                item {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        GlassPreferenceSection(stringResource(labels.sectionTitleRes)) {
+                            SettingsGroup(backdrop = backdrop, config = state.config, modifier = Modifier.fillMaxWidth()) {
+                                SettingsInfoRow(
+                                    title = stringResource(
+                                        if (vendorSoftGlass) labels.infoTitleGlassRes
+                                        else labels.infoTitleRes
+                                    ),
+                                    body = stringResource(
+                                        if (vendorSoftGlass) labels.infoBodyGlassRes
+                                        else labels.infoBodyRes
+                                    )
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

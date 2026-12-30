@@ -199,6 +199,7 @@ internal fun SleepDownLiquidCascadingPopup(
     onDismissFinished: (() -> Unit)? = null,
     alignment: CouiPopupAlign = CouiPopupAlign.End,
     morphHorizontalInset: Dp = 7.dp,
+    positionProvider: CouiPopupPositionProvider? = null,
 ) {
     val dark = appUsesDarkTheme(config)
     val style = rememberCouiPopupMenuStyle(dark)
@@ -208,7 +209,7 @@ internal fun SleepDownLiquidCascadingPopup(
     val renderInRootScaffold = LocalCenteredDialogRenderInRootScaffold.current
     val binding = rememberCouiPopupBackdropSource(completeUnderlayBackdrop)
     val density = LocalDensity.current
-    val positionProvider = remember(horizontalSafeInset, morphFromAnchor, morphHorizontalInset, density) {
+    val resolvedPositionProvider = positionProvider ?: remember(horizontalSafeInset, morphFromAnchor, morphHorizontalInset, density) {
         CouiUpwardPositionProvider(
             horizontalSafeInset = horizontalSafeInset,
             overlapAnchor = morphFromAnchor,
@@ -222,7 +223,7 @@ internal fun SleepDownLiquidCascadingPopup(
         style = style,
         backdrop = binding.source,
         blurEnabled = binding.blurEnabled,
-        positionProvider = positionProvider,
+        positionProvider = resolvedPositionProvider,
         alignment = alignment,
         minWidth = panelMinWidth,
         maxHeight = menuMaxHeight,

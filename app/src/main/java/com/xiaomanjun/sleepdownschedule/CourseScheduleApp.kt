@@ -13,6 +13,9 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.refreshScheduleSurfaces
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ScheduleSurfaceRefreshOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
+import com.xiaomanjun.sleepdownschedule.app.widget.XiaomiVendorWidgetBridge
+import com.xiaomanjun.sleepdownschedule.feature.widget.VendorWidgetBridge
+import com.xiaomanjun.sleepdownschedule.feature.widget.VendorWidgetOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
@@ -78,8 +81,11 @@ import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleThemeHooks
  * controls process-scoped instances and Android lifecycle integration.
  */
 class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, ScheduleSurfaceRefreshOwner, GlobalSettingsSaveOwner,
-    PersonalizationSaveOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
+    PersonalizationSaveOwner, ApplicationScopeOwner, WidgetAppearanceOwner, VendorWidgetOwner,
     AiDraftReviser by AiDraftReviser(AgentImportRuntime::revise) {
+
+    override val vendorWidgetBridge: VendorWidgetBridge
+        get() = XiaomiVendorWidgetBridge
 
     private val processExceptionHandler = CoroutineExceptionHandler { _, error ->
         Log.e("CourseScheduleApp", "Uncaught process background task failure", error)

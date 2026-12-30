@@ -1,0 +1,12 @@
+package com.xiaomanjun.sleepdownschedule
+
+import com.xiaomanjun.sleepdownschedule.feature.widget.providers.VendorScheduleWidgetProvider
+import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
+
+class XiaomiTodayCoursesWidgetProvider : VendorScheduleWidgetProvider(WidgetAppearanceVariant.COURSES_LARGE)
+
+class XiaomiTodayCoursesSquareWidgetProvider : VendorScheduleWidgetProvider(WidgetAppearanceVariant.COURSES_SQUARE)
+
+class XiaomiTodayTomorrowWidgetProvider : VendorScheduleWidgetProvider(WidgetAppearanceVariant.TODAY_TOMORROW)
+
+class XiaomiTodayAssistantWidgetProvider : VendorScheduleWidgetProvider(WidgetAppearanceVariant.TODAY_ASSISTANT)
