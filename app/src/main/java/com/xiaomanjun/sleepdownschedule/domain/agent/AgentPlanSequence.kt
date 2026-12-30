@@ -30,30 +30,25 @@ internal fun AgentPlan.executeInOrder(
         if (end == start) end++
         val batch = AgentPlan(actions.subList(start, end))
         executeBatch(batch) { result ->
+            // Single-batch plans return the exact transaction result and undo handle untouched.
+            if (start == 0 && end == actions.size) {
+                complete(result)
+                return@executeBatch
+            }
             val batchSucceeded = result.success && result.verified
             val newlyCommitted = if (batchSucceeded) batch.actions.size
             else result.committedActionCount.coerceIn(0, batch.actions.size)
             val totalCommitted = committedSoFar + newlyCommitted
+            val combinedMessage = (prefixMessages + result.message).joinToString("\n")
             if (!batchSucceeded) {
-                val combinedMessage = buildList {
-                    addAll(prefixMessages)
-                    if (committedSoFar > 0) {
-                        add("前 $committedSoFar 步已提交，后续步骤失败（重试将仅继续未完成步骤）：${result.message}")
-                    } else {
-                        add(result.message)
-                    }
-                }.joinToString("\n")
                 complete(
                     result.copy(
-                        success = false,
-                        verified = false,
                         message = combinedMessage,
                         undo = if (committedSoFar == 0) result.undo else null,
                         committedActionCount = totalCommitted,
                     )
                 )
             } else if (end == actions.size) {
-                val combinedMessage = (prefixMessages + result.message).joinToString("\n")
                 complete(
                     result.copy(
                         message = combinedMessage,
