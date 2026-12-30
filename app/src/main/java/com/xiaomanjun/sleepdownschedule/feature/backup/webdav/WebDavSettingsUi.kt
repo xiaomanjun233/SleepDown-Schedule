@@ -130,7 +130,7 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                 withContext(Dispatchers.IO) { temporary.writeVerifiedBackup(archive) }
                 currentCoroutineContext().ensureActive()
                 val uploadedEtag = client.upload(temporary, name, overwrite = existing != null, etag = existing?.etag)
-                WebDavAutomation.update(context) { it.copy(lastUploadAt = System.currentTimeMillis(), lastUploadedName = name, lastUploadedEtag = uploadedEtag) }
+                WebDavAutomation.recordLocalUpload(context, name, uploadedEtag)
                 message = context.getString(R.string.webdav_upload_complete, name)
                 // A list failure must not misreport a completed commit as a failed upload.
                 files = try { client.list().also { listed = true } } catch (error: Exception) {
@@ -257,19 +257,19 @@ internal fun WebDavSettingsScreen(state: AppState, backdrop: Backdrop?, onOpenPr
                         SettingsGroup(backdrop, state.config, Modifier.fillMaxWidth()) {
                             SettingsToggleRow(context.getString(R.string.webdav_auto_backup), context.getString(R.string.webdav_auto_backup_summary), automation.backup,
                                 backdrop, enabled = editable && connectionSaved, onCheckedChange = {
-                                    WebDavAutomation.configure(context, it, automation.restoreCheck, automation.intervalHours)
+                                    WebDavAutomation.configure(context, it, automation.restoreCheck, automation.intervalHours, savedConnection)
                                 })
                             SettingsDivider()
                             SleepDownLiquidDropdownPreference(items = WebDavAutomation.frequencies.map { it.second },
                                 selectedIndex = WebDavAutomation.frequencies.indexOfFirst { it.first == automation.intervalHours }.coerceAtLeast(0),
                                 title = context.getString(R.string.webdav_frequency), backdrop = backdrop, config = state.config, enabled = editable && connectionSaved,
                                 onSelectedIndexChange = { index -> WebDavAutomation.frequencies.getOrNull(index)?.let {
-                                    WebDavAutomation.configure(context, automation.backup, automation.restoreCheck, it.first)
+                                    WebDavAutomation.configure(context, automation.backup, automation.restoreCheck, it.first, savedConnection)
                                 } })
                             SettingsDivider()
                             SettingsToggleRow(context.getString(R.string.webdav_auto_check), context.getString(R.string.webdav_auto_check_summary), automation.restoreCheck,
                                 backdrop, enabled = editable && connectionSaved, onCheckedChange = {
-                                    WebDavAutomation.configure(context, automation.backup, it, automation.intervalHours)
+                                    WebDavAutomation.configure(context, automation.backup, it, automation.intervalHours, savedConnection)
                                 })
                         }
                         GlassPreferenceCategory(context.getString(R.string.webdav_auto_hint))

@@ -42,6 +42,8 @@ internal object WebDavCredentials {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val encrypted = try { cipher.iv + cipher.doFinal(plain) } finally { plain.fill(0) }
+        // Synchronously revoke automation opt-ins before new credentials hit disk (N20).
+        WebDavAutomation.prepareConnectionChange(context, connection)
         val atomic = file(context)
         val output = atomic.startWrite()
         try { output.write(encrypted); atomic.finishWrite(output) }
