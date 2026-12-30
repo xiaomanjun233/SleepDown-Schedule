@@ -195,4 +195,111 @@ class CampusClassroomsTest {
             assertFalse(failure?.message.orEmpty().contains("test-token"))
         }
     }
+
+    @Test fun failureDetailPreservesNonAuthErrorMessagesAndHidesExpiredRawText() {
+        assertEquals(
+            "空教室查询失败：登录状态可能已失效，请稍后重试",
+            com.xiaomanjun.sleepdownschedule.feature.campus.ui.resolveCampusQueryFailureDetail(
+                IOException("空教室查询失败：登录状态可能已失效，请稍后重试"),
+                expired = false,
+            ),
+        )
+        assertNull(
+            com.xiaomanjun.sleepdownschedule.feature.campus.ui.resolveCampusQueryFailureDetail(
+                IOException("raw"),
+                expired = true,
+            ),
+        )
+        assertNull(
+            com.xiaomanjun.sleepdownschedule.feature.campus.ui.resolveCampusQueryFailureDetail(
+                IOException("   "),
+                expired = false,
+            ),
+        )
+    }
+
+    @Test fun ahmuClassroomPaginationFetchesAllPagesAndExposesServerCheckFailure() = runBlocking {
+        val standardFile = java.io.File("../tmp/mcp-campus-contract/packs/ahmu/standard.json")
+            .takeIf { it.isFile } ?: java.io.File("tmp/mcp-campus-contract/packs/ahmu/standard.json")
+        val extensionFile = java.io.File("../tmp/mcp-campus-contract/packs/ahmu/extension.json")
+            .takeIf { it.isFile } ?: java.io.File("tmp/mcp-campus-contract/packs/ahmu/extension.json")
+        org.junit.Assume.assumeTrue(standardFile.isFile && extensionFile.isFile)
+        val ahmu = CampusPackParser.parsePack(standardFile.readText(), downloaded = true)
+        val ahmuRooms = CampusPackParser.parseExtension(extensionFile.readText(), ahmu).query("classrooms")
+        val requested = java.util.Collections.synchronizedList(mutableListOf<String>())
+        MockWebServer().use { server ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val path = request.path.orEmpty()
+                    requested += path
+                    return when {
+                        path.contains("courseTableForStd.action") -> MockResponse().setBody(
+                            """<script>addInput(form, "ids", "1001"); semesterCalendar({value:"42"});</script><select id="semesterBar1Semester"></select>"""
+                        )
+                        path.contains("dataQuery.action") -> MockResponse().setBody(
+                            """[{id:42,schoolYear:"2026-2027",name:"1"}]"""
+                        )
+                        path.contains("schoolCalendar!search.action") -> MockResponse().setBody(
+                            """<table><tr><td>开始/结束日期：</td><td>2026-09-01(18)</td></tr></table>"""
+                        )
+                        path.contains("free!search.action") -> {
+                            val body = request.body.readUtf8()
+                            val page = Regex("""pageNo=(\d+)""").find(body)?.groupValues?.get(1)?.toInt() ?: 1
+                            val rows = if (page == 1) (1..200).joinToString("") {
+                                "<tr><td>$it</td><td>A$it</td><td>知源楼</td><td>新医科中心</td><td>多媒体</td><td>60</td></tr>"
+                            } else (201..278).joinToString("") {
+                                "<tr><td>$it</td><td>A$it</td><td>知源楼</td><td>新医科中心</td><td>多媒体</td><td>60</td></tr>"
+                            }
+                            MockResponse().setBody(
+                                """<table class="gridtable"><thead><tr><th>序号</th><th>名称</th><th>教学楼</th><th>校区</th><th>教室设备配置</th><th>容量</th></tr></thead><tbody>$rows</tbody></table><script>page_grid1.pageInfo($page,200,278);</script>"""
+                            )
+                        }
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            server.start()
+            val creds = mapOf(
+                "baseUrl" to "${server.url("/eams/login.action")}",
+                "cookie" to "JSESSIONID=mock",
+            )
+            val rooms = CampusPackRuntime().fetchServiceRecords(ahmu, creds, ahmuRooms, ahmuRooms.defaults(today))
+            assertEquals(278, rooms.size)
+            assertEquals(5, requested.size)
+            assertEquals(3, requested.count { !it.contains("free!search.action") })
+            assertEquals(2, requested.count { it.contains("free!search.action") })
+        }
+        MockWebServer().use { server ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val path = request.path.orEmpty()
+                    return when {
+                        path.contains("courseTableForStd.action") -> MockResponse().setBody(
+                            """<script>addInput(form, "ids", "1001"); semesterCalendar({value:"42"});</script><select id="semesterBar1Semester"></select>"""
+                        )
+                        path.contains("dataQuery.action") -> MockResponse().setBody(
+                            """[{id:42,schoolYear:"2026-2027",name:"1"}]"""
+                        )
+                        path.contains("schoolCalendar!search.action") -> MockResponse().setBody(
+                            """<table><tr><td>开始/结束日期：</td><td>2026-09-01(18)</td></tr></table>"""
+                        )
+                        path.contains("free!search.action") -> MockResponse().setBody(
+                            """<html><body>请不要过快点击</body></html>"""
+                        )
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            server.start()
+            val creds = mapOf(
+                "baseUrl" to "${server.url("/eams/login.action")}",
+                "cookie" to "JSESSIONID=mock",
+            )
+            val failure = runCatching {
+                CampusPackRuntime().fetchServiceRecords(ahmu, creds, ahmuRooms, ahmuRooms.defaults(today))
+            }.exceptionOrNull()
+            assertTrue(failure is IOException)
+            assertEquals("空教室查询失败：登录状态可能已失效，请稍后重试", failure?.message)
+        }
+    }
 }

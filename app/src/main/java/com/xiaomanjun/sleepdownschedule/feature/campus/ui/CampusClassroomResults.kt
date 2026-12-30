@@ -104,7 +104,7 @@ internal fun LazyListScope.classroomResults(
         }
     }
     for ((location, rooms) in groups) {
-        item {
+        item(key = "rooms:${location.campus}:${location.building}:${location.floor}") {
             val floor = if (location.floor.toIntOrNull() == null) location.floor
                 else stringResource(R.string.campus_classrooms_floor, location.floor)
             val heading = listOf(location.campus.takeUnless { it == campus }, location.building, floor)
