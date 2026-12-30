@@ -78,7 +78,7 @@ internal fun CampusDirectoryFilters(
             val contourEnabled = LocalCouiContourGlowEnabled.current
             val lightUnderlay = LocalCampusLightUnderlay.current
             val baseFill = if (isDark) CampusControlTokens.translucentChromeFill(lightUnderlay)
-            else CampusControlTokens.TranslucentChromeLightFill
+            else Color(0x14000000)
             val unselectedText = if (embeddedInSettings) CouiTheme.colorScheme.onSurfaceVariant
             else Color(0xB8FFFFFF)
             val selectedOverlay = accent.copy(alpha = if (isDark) 0.28f else 0.16f)
@@ -157,7 +157,7 @@ internal fun CampusDirectoryFilters(
                     }
                 }
             }
-        } else if (Build.VERSION.SDK_INT >= 34 && !AppMaterialPreferences.effectiveSuperPerformance) {
+        } else if (!usesGlowChips && chipMaterialEnabled && Build.VERSION.SDK_INT >= 34) {
             ChipTabRow(
                 modifier = Modifier.fillMaxWidth(),
                 items = filterItems,
@@ -173,9 +173,16 @@ internal fun CampusDirectoryFilters(
             )
         } else {
             val chipColors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = accent.copy(alpha = if (isDark) 0.24f else 0.14f),
+                containerColor = if (isDark) Color(0x28FFFFFF) else Color(0x12000000),
+                selectedContainerColor = accent.copy(alpha = if (isDark) 0.28f else 0.16f),
                 selectedLabelColor = accent,
-                labelColor = if (embeddedInSettings) CouiTheme.colorScheme.onSurfaceVariant else Color(0xB8FFFFFF),
+                labelColor = if (embeddedInSettings) CouiTheme.colorScheme.onSurfaceVariant else Color(0xD9FFFFFF),
+            )
+            val chipBorder = FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = false,
+                borderColor = if (isDark) Color(0x38FFFFFF) else Color(0x1F000000),
+                selectedBorderColor = Color.Transparent,
             )
             Row(
                 modifier = Modifier
@@ -187,11 +194,13 @@ internal fun CampusDirectoryFilters(
             ) {
                 filterItems.forEach { item ->
                     val mode = item.key as AdaptedFilterMode
+                    val selected = adaptedFilter == mode
                     FilterChip(
-                        selected = adaptedFilter == mode,
+                        selected = selected,
                         onClick = { onFilter(mode) },
                         label = { Text(item.label) },
                         colors = chipColors,
+                        border = if (selected) null else chipBorder,
                     )
                 }
             }

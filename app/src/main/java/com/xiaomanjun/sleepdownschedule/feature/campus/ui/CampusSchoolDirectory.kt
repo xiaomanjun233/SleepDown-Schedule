@@ -699,7 +699,7 @@ private fun CampusSinglePackCard(
                     for (cap in summary.capabilities) {
                         CampusCouiBadge(
                             label = cap.title.resolve().ifBlank { cap.id },
-                            tint = CampusControlTokens.AccentSchool,
+                            tint = CampusControlTokens.accentSchool(CouiTheme.isDark),
                         )
                     }
                 }

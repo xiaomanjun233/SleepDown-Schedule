@@ -123,13 +123,13 @@ internal fun CampusPackSetupPage(
                             if (downloadError == null) {
                                 LinearProgressIndicator(
                                     modifier = Modifier.fillMaxWidth(),
-                                    color = CampusControlTokens.AccentSchool,
+                                    color = CampusControlTokens.accentSchool(CouiTheme.isDark),
                                     trackColor = colors.onSurface.copy(alpha = 0.14f),
                                 )
                             } else {
                                 Text(
                                     text = downloadError,
-                                    color = CampusControlTokens.StatusError,
+                                    color = CampusControlTokens.statusError(CouiTheme.isDark),
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp,
                                 )
@@ -198,7 +198,7 @@ internal fun CampusPackSetupPage(
                                 Icon(
                                     imageVector = Icons.Rounded.Public,
                                     contentDescription = null,
-                                    tint = CampusControlTokens.AccentSchool,
+                                    tint = CampusControlTokens.accentSchool(CouiTheme.isDark),
                                     modifier = Modifier.size(18.dp),
                                 )
                                 CouiText(
@@ -328,7 +328,8 @@ internal fun CampusPackSetupPage(
                             (setup.failure ?: feedback ?: credentialHint)?.let { msg ->
                                 Text(
                                     text = msg,
-                                    color = if (setup.failure != null || feedbackError || credentialHint != null) CampusControlTokens.StatusError else CampusControlTokens.StatusSuccess,
+                                    color = if (setup.failure != null || feedbackError || credentialHint != null) CampusControlTokens.statusError(CouiTheme.isDark)
+                                    else CampusControlTokens.statusSuccess(CouiTheme.isDark),
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp,
                                 )

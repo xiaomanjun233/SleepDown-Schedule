@@ -172,6 +172,11 @@ internal object CampusControlTokens {
     val StatusSuccess = Color(0xFF4ADE80)
     val StatusWarning = Color(0xFFFFC857)
     val StatusError = Color(0xFFFF6B6B)
+
+    fun accentSchool(dark: Boolean): Color = if (dark) AccentSchool else Color(0xFF1565D8)
+    fun statusSuccess(dark: Boolean): Color = if (dark) StatusSuccess else Color(0xFF15803D)
+    fun statusWarning(dark: Boolean): Color = if (dark) StatusWarning else Color(0xFFB45309)
+    fun statusError(dark: Boolean): Color = if (dark) StatusError else Color(0xFFD93025)
 }
 
 private val MeowAmbientGlowStops = floatArrayOf(0f, 0.16f, 0.32f, 0.48f, 0.64f, 0.80f, 0.92f, 1f)

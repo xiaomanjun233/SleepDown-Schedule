@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -39,6 +40,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -331,6 +333,7 @@ internal fun CampusRawPageScaffold(
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
                             .padding(top = settingsTopPad)
+                            .then(if (!materialEnabled) Modifier.background(colors.background) else Modifier)
                             .onSizeChanged { extraHeaderHeightPx = it.height },
                     ) {
                         if (materialEnabled && extraHeaderHeightPx > 0) {
@@ -364,24 +367,34 @@ internal fun CampusRawPageScaffold(
                                     ),
                             )
                         }
+                        val hasExtraBlur = useUnifiedBlur && !usesGlow && extraHeaderHeightPx > 0
                         topBarExtra(
-                            if (useUnifiedBlur && extraHeaderHeightPx > 0) extraBlurGlassBackdrop else overlayBackdrop,
-                            if (useUnifiedBlur && extraHeaderHeightPx > 0) extraBlurBackdrop else bodyCouiBackdrop,
+                            if (hasExtraBlur) extraBlurGlassBackdrop else overlayBackdrop,
+                            if (hasExtraBlur) extraBlurBackdrop else bodyCouiBackdrop,
                         )
                     }
                 }
 
                 if (floatingBottom != null) {
                     val useUnifiedBlur = materialEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    val hasBottomBlur = useUnifiedBlur && !usesGlow
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .offset(y = navInset - bottomInset)
                             .fillMaxWidth()
                             .height(CouiSearchBarDefaults.height + 12.dp + 28.dp + navInset)
-                            .then(if (useUnifiedBlur && !usesGlow) Modifier.couiBackdrop(bottomBlurBackdrop) else Modifier)
+                            .then(if (hasBottomBlur) Modifier.couiBackdrop(bottomBlurBackdrop) else Modifier)
                             .then(
-                                if (!materialEnabled) Modifier else if (useUnifiedBlur) {
+                                if (!materialEnabled) {
+                                    Modifier.background(
+                                        Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            0.35f to colors.background.copy(alpha = 0.90f),
+                                            1f to colors.background,
+                                        )
+                                    )
+                                } else if (useUnifiedBlur) {
                                     Modifier.drawCouiGradientBackdrop(
                                         backdrop = bodyCouiBackdrop,
                                         fadeHeightPx = 0f,
@@ -412,9 +425,9 @@ internal fun CampusRawPageScaffold(
                             .offset(y = -(bottomInset + 12.dp)),
                     ) {
                         CompositionLocalProvider(
-                            LocalCampusChromeCouiBackdrop provides if (useUnifiedBlur) bottomBlurBackdrop else bodyCouiBackdrop,
+                            LocalCampusChromeCouiBackdrop provides if (hasBottomBlur) bottomBlurBackdrop else bodyCouiBackdrop,
                         ) {
-                            floatingBottom(if (useUnifiedBlur) bottomBlurGlassBackdrop else overlayBackdrop)
+                            floatingBottom(if (hasBottomBlur) bottomBlurGlassBackdrop else overlayBackdrop)
                         }
                     }
                 }
@@ -499,6 +512,15 @@ internal fun CampusRawPageScaffold(
                             TopAppBar(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
+                                    .then(
+                                        if (!materialEnabled) Modifier.background(
+                                            Brush.verticalGradient(
+                                                0f to Color(0xEB23252B),
+                                                0.82f to Color(0xDB23252B),
+                                                1f to Color.Transparent,
+                                            )
+                                        ) else Modifier
+                                    )
                                     .onSizeChanged { measuredTopBarHeightPx = it.height },
                                 contentModifier = Modifier.padding(horizontal = sideInset),
                                 dark = true,
@@ -554,6 +576,7 @@ internal fun CampusRawPageScaffold(
                                                 modifier = Modifier
                                                     .size(40.dp)
                                                     .clip(CircleShape)
+                                                    .background(Color(0x28FFFFFF))
                                                     .couiButtonFeedback(dark = true, interactionSource = source, enabled = true)
                                                     .clickable(source, null, role = Role.Button, onClick = onBack),
                                                 contentAlignment = Alignment.Center,
@@ -599,15 +622,24 @@ internal fun CampusRawPageScaffold(
                         // Unified progressive blur scaffold beneath floating search bar across both Glow & LiquidGlass.
                         if (floatingBottom != null) {
                             val useUnifiedBlur = materialEnabled && !isMorphing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                            val hasBottomBlur = useUnifiedBlur && !usesGlow
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .offset(y = navInset - bottomInset)
                                     .fillMaxWidth()
                                     .height(CouiSearchBarDefaults.height + 12.dp + 28.dp + navInset)
-                                    .then(if (useUnifiedBlur && !usesGlow) Modifier.couiBackdrop(bottomBlurBackdrop) else Modifier)
+                                    .then(if (hasBottomBlur) Modifier.couiBackdrop(bottomBlurBackdrop) else Modifier)
                                     .then(
-                                        if (!materialEnabled || isMorphing) Modifier else if (useUnifiedBlur) {
+                                        if (!materialEnabled) {
+                                            Modifier.background(
+                                                Brush.verticalGradient(
+                                                    0f to Color.Transparent,
+                                                    0.35f to Color(0xCC23252B),
+                                                    1f to Color(0xEB23252B),
+                                                )
+                                            )
+                                        } else if (isMorphing) Modifier else if (useUnifiedBlur) {
                                             Modifier.drawCouiGradientBackdrop(
                                                 backdrop = activeChromeBackdrop,
                                                 fadeHeightPx = 0f,
@@ -638,9 +670,9 @@ internal fun CampusRawPageScaffold(
                                     .offset(y = -(bottomInset + 12.dp)),
                             ) {
                                 CompositionLocalProvider(
-                                    LocalCampusChromeCouiBackdrop provides if (useUnifiedBlur) bottomBlurBackdrop else controlChromeBackdrop,
+                                    LocalCampusChromeCouiBackdrop provides if (hasBottomBlur) bottomBlurBackdrop else controlChromeBackdrop,
                                 ) {
-                                    floatingBottom(if (useUnifiedBlur) bottomBlurGlassBackdrop else overlayBackdrop)
+                                    floatingBottom(if (hasBottomBlur) bottomBlurGlassBackdrop else overlayBackdrop)
                                 }
                             }
                         }

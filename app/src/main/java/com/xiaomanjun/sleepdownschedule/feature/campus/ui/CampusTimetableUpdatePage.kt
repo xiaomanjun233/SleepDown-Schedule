@@ -595,7 +595,7 @@ internal fun CampusTimetableUpdatePage(
             if (currentDiff.added.isNotEmpty()) {
                 DiffGroup(
                     title = stringResource(R.string.campus_update_added),
-                    tint = CampusControlTokens.StatusSuccess,
+                    tint = CampusControlTokens.statusSuccess(CouiTheme.isDark),
                     backdrop = backdrop,
                     rows = currentDiff.added.take(20).map { c ->
                         val slot = stringResource(R.string.campus_update_slot_format, c.weekday, c.startSection, c.endSection)
@@ -606,7 +606,7 @@ internal fun CampusTimetableUpdatePage(
             if (currentDiff.changed.isNotEmpty()) {
                 DiffGroup(
                     title = stringResource(R.string.campus_update_changed),
-                    tint = CampusControlTokens.StatusWarning,
+                    tint = CampusControlTokens.statusWarning(CouiTheme.isDark),
                     backdrop = backdrop,
                     rows = currentDiff.changed.take(20).map { c ->
                         val slot = stringResource(R.string.campus_update_slot_format, c.weekday, c.startSection, c.endSection)
@@ -617,7 +617,7 @@ internal fun CampusTimetableUpdatePage(
             if (currentDiff.removed.isNotEmpty()) {
                 DiffGroup(
                     title = stringResource(R.string.campus_update_removed),
-                    tint = CampusControlTokens.StatusError,
+                    tint = CampusControlTokens.statusError(CouiTheme.isDark),
                     backdrop = backdrop,
                     rows = currentDiff.removed.take(20).map { c ->
                         val slot = stringResource(

@@ -57,7 +57,10 @@ private val OutgoingCardFadeEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 @Composable
 internal fun CampusPanelScrim(pull: CampusPullState, backdrop: Backdrop?) {
     // HomeSceneLayers already applies the panel tint on devices with the live material.
-    val tinted = Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance && backdrop != null
+    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    val couiMaterialEnabled = LocalCouiMaterialEnabled.current
+    val tinted = Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance &&
+        (!usesGlow || couiMaterialEnabled) && backdrop != null
     Box(
         Modifier.fillMaxSize()
             .then(

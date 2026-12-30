@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -391,7 +393,17 @@ internal fun CampusEmbeddedDayAgentPage(
                         // Top sibling: COUI TopAppBar with native progressive blur matching Campus secondary pages.
                         ProvideCouiBackdrop(activeChromeBackdrop) {
                             TopAppBar(
-                                modifier = Modifier.align(Alignment.TopCenter),
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .then(
+                                        if (!materialEnabled) Modifier.background(
+                                            Brush.verticalGradient(
+                                                0f to Color(0xEB23252B),
+                                                0.82f to Color(0xDB23252B),
+                                                1f to Color.Transparent,
+                                            )
+                                        ) else Modifier
+                                    ),
                                 contentModifier = Modifier.padding(horizontal = topBarSideInset),
                                 dark = true,
                                 useCouiBlur = materialEnabled,
@@ -497,6 +509,7 @@ internal fun CampusEmbeddedDayAgentPage(
                                                 modifier = Modifier
                                                     .size(40.dp)
                                                     .clip(CircleShape)
+                                                    .background(Color(0x28FFFFFF))
                                                     .couiButtonFeedback(dark = true, interactionSource = source, enabled = true)
                                                     .clickable(source, null, role = Role.Button) {
                                                         keyboard?.hide()

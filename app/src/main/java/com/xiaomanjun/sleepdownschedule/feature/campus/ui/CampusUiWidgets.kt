@@ -348,12 +348,14 @@ internal fun CampusCouiButton(
     }
 
     val accent = CouiTheme.colorScheme.accent
-    val activeAccent = if (destructive) CampusControlTokens.StatusError else accent
+    val activeAccent = if (destructive) CampusControlTokens.statusError(isDark) else accent
     val isAccent = primary || destructive
+    val materialEnabled = LocalCouiMaterialEnabled.current && !superPerformance
 
-    if (backdrop != null && Build.VERSION.SDK_INT >= 31 && !superPerformance) {
+    if (backdrop != null && Build.VERSION.SDK_INT >= 31 && materialEnabled) {
         val textColor = when {
-            isAccent -> Color.White.copy(alpha = if (effectiveEnabled) 1f else 0.45f)
+            destructive -> Color.White.copy(alpha = if (effectiveEnabled) 1f else 0.45f)
+            primary -> CouiTheme.colorScheme.onAccent.copy(alpha = if (effectiveEnabled) 1f else 0.45f)
             else -> CouiTheme.colorScheme.onSurface.copy(alpha = if (effectiveEnabled) 1f else 0.45f)
         }
         val textStyle = CouiButtonDefaults.textStyle().copy(
@@ -370,7 +372,7 @@ internal fun CampusCouiButton(
                 shape = CouiCapsuleShape,
                 tint = if (isAccent) activeAccent else Color.Unspecified,
                 surfaceColor = when {
-                    destructive -> CampusControlTokens.StatusError.copy(alpha = 0.72f)
+                    destructive -> activeAccent.copy(alpha = 0.86f)
                     primary -> accent.copy(alpha = 0.68f)
                     else -> Color.Unspecified
                 },
@@ -404,7 +406,7 @@ internal fun CampusCouiButton(
     }
 
     val colors = if (isAccent) CouiButtonDefaults.primaryColors(activeAccent)
-    else CouiButtonDefaults.secondaryColors(dark = isDark, material = true)
+    else CouiButtonDefaults.secondaryColors(dark = isDark, material = materialEnabled)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         CouiButton(
             modifier = Modifier.fillMaxWidth(),
@@ -422,7 +424,11 @@ internal fun CampusCouiButton(
                     .padding(end = 16.dp)
                     .size(16.dp),
                 strokeWidth = 2.dp,
-                color = if (isAccent) Color.White else CouiTheme.colorScheme.onSurface,
+                color = when {
+                    destructive -> Color.White
+                    primary -> CouiTheme.colorScheme.onAccent
+                    else -> CouiTheme.colorScheme.onSurface
+                },
             )
         }
     }
@@ -440,6 +446,7 @@ internal fun CampusCouiSegmented(
 ) {
     val embedded = LocalCampusEmbeddedSettings.current
     val isDark = if (embedded) CouiTheme.isDark else true
+    val materialEnabled = LocalCouiMaterialEnabled.current && !AppMaterialPreferences.effectiveSuperPerformance
     val usesGlow = LocalVisualEffects.current.usesGlowMaterials && !AppMaterialPreferences.effectiveSuperPerformance
     val containerFill = when {
         !embedded -> Color(0x28FFFFFF)
@@ -449,9 +456,9 @@ internal fun CampusCouiSegmented(
     val indicatorFill = when {
         !embedded -> Color(0x4DFFFFFF)
         isDark -> Color(0x47FFFFFF)
-        else -> Color(0xD9FFFFFF)
+        else -> Color(0xF0FFFFFF)
     }
-    if (!usesGlow && backdrop != null && !AppMaterialPreferences.effectiveSuperPerformance) {
+    if (!usesGlow && backdrop != null && materialEnabled) {
         ControlSegments(
             SegmentControlRequest(
                 labels = labels,
@@ -470,15 +477,15 @@ internal fun CampusCouiSegmented(
         val contourEnabled = LocalCouiContourGlowEnabled.current
         val lightUnderlay = LocalCampusLightUnderlay.current
         val surfaceFill = if (isDark) CampusControlTokens.translucentChromeFill(lightUnderlay)
-        else CampusControlTokens.TranslucentChromeLightFill
-        val lightSurface = if (usesGlow && LocalCouiMaterialEnabled.current) {
+        else Color(0x14000000)
+        val lightSurface = if (usesGlow && materialEnabled) {
             rememberCampusGlowLightSurfaceModifier(
                 shape = CouiCapsuleShape,
                 surfaceColor = surfaceFill,
                 contourStyle = CouiContourStyle.MaterialCapsule,
                 contourEnabled = contourEnabled,
-                lineAlpha = if (isDark) 0.44f else 0.56f,
-                innerGlowAlpha = if (isDark) 0.08f else 0.06f,
+                lineAlpha = if (isDark) 0.44f else 0.36f,
+                innerGlowAlpha = if (isDark) 0.08f else 0.05f,
                 edgeWidthDp = 2.0f,
                 cornerWeight = 1f,
             )
@@ -488,7 +495,7 @@ internal fun CampusCouiSegmented(
             labels = labels,
             selectedIndex = selectedIndex,
             onSelected = onSelected,
-            backdrop = if (lightSurface != null) null else couiBackdropOverride,
+            backdrop = if (lightSurface != null || !materialEnabled) null else couiBackdropOverride,
             dark = isDark,
             small = small,
             containerColor = if (lightSurface != null) Color.Transparent else containerFill,
@@ -553,7 +560,7 @@ internal fun CampusCouiTextFieldRow(
 ) {
     val colors = CouiTheme.colorScheme
     val inputStyle = rememberCouiTextStyle(CouiTextKind.Search).copy(color = colors.onSurface)
-    val hintStyle = rememberCouiTextStyle(CouiTextKind.Search).copy(color = CampusControlTokens.TextDisabled)
+    val hintStyle = rememberCouiTextStyle(CouiTextKind.Search).copy(color = colors.onSurfaceVariant.copy(alpha = 0.65f))
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -608,10 +615,11 @@ internal fun CampusCouiNoticeGroup(
         isSuccess -> Icons.Rounded.CheckCircleOutline
         else -> Icons.Rounded.Info
     }
+    val isDark = CouiTheme.isDark
     val tint = when {
-        isError -> CampusControlTokens.StatusError
-        isSuccess -> CampusControlTokens.StatusSuccess
-        else -> CampusControlTokens.StatusWarning
+        isError -> CampusControlTokens.statusError(isDark)
+        isSuccess -> CampusControlTokens.statusSuccess(isDark)
+        else -> CampusControlTokens.statusWarning(isDark)
     }
     CampusCouiGroup(backdrop = backdrop, topSpacing = 12.dp) {
         Item(
@@ -709,6 +717,7 @@ internal fun CampusFloatingSearchBar(
 ) {
     val embedded = LocalCampusEmbeddedSettings.current
     val isDark = if (embedded) CouiTheme.isDark else true
+    val materialEnabled = LocalCouiMaterialEnabled.current && !AppMaterialPreferences.effectiveSuperPerformance
     val usesGlow = LocalVisualEffects.current.usesGlowMaterials && !AppMaterialPreferences.effectiveSuperPerformance
     val isLargeScreen = rememberHomeAdaptiveMetrics().isLargeScreen
     val sideInset = LocalCampusSecondaryHorizontalInset.current
@@ -717,7 +726,7 @@ internal fun CampusFloatingSearchBar(
     val focusManager = LocalFocusManager.current
     val nativeChromeBackdrop = LocalCampusChromeCouiBackdrop.current
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        if (usesGlow && Build.VERSION.SDK_INT >= 34 && (nativeChromeBackdrop != null || backdrop != null)) {
+        if (usesGlow && materialEnabled && Build.VERSION.SDK_INT >= 34 && (nativeChromeBackdrop != null || backdrop != null)) {
             val width = when {
                 !embedded && sideInset > 0.dp -> (maxWidth - sideInset * 2).coerceIn(minOf(260.dp, maxWidth), maxWidth)
                 isLargeScreen -> (maxWidth * 0.5f).coerceIn(minOf(260.dp, maxWidth), maxWidth)
@@ -726,9 +735,12 @@ internal fun CampusFloatingSearchBar(
             val state = rememberCouiSearchBarState(expanded)
             val source = nativeChromeBackdrop ?: rememberCouiGlassBackdrop(backdrop!!)
             val lightUnderlay = LocalCampusLightUnderlay.current
-            val lightSurfaceColor = if (LocalCouiMaterialEnabled.current) {
-                if (isDark) CampusControlTokens.translucentChromeFill(lightUnderlay)
-                else CampusControlTokens.TranslucentChromeLightFill
+            // In light-mode Settings, reuse COUI's native SearchBar material over the scrolling list
+            // producer instead of a near-white flat tint that blends into the #F0F1F2 page background.
+            val lightSurfaceColor = if (isDark) {
+                CampusControlTokens.translucentChromeFill(lightUnderlay)
+            } else if (!embedded) {
+                CampusControlTokens.TranslucentChromeLightFill
             } else null
             BackHandler(expanded) { expanded = false }
             SearchBar(
@@ -765,7 +777,7 @@ internal fun CampusFloatingSearchBar(
                 placeholder = placeholder,
                 actionLabel = stringResource(if (value.isBlank()) R.string.ui_cancel else R.string.ui_search),
                 dark = isDark,
-                backdrop = backdrop,
+                backdrop = if (materialEnabled) backdrop else null,
                 modifier = Modifier.width(dockWidth),
             )
         }
