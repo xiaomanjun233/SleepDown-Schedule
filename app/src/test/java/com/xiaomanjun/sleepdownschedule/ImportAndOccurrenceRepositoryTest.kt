@@ -180,15 +180,91 @@ class ImportAndOccurrenceRepositoryTest {
     @Test fun singleWeekEditMergesIdenticalFragmentWithoutReplacingItsId() = runBlocking {
         repository.addCourse(course())
         val original = db.courseDao().getCourses(1).single()
-        val destination = original.copy(id = 0, weekday = 2, weeks = listOf(3))
-        repository.addCourse(destination)
+        val existingOnLaterWeek = original.copy(id = 0, weekday = 2, weeks = listOf(4))
+        repository.addCourse(existingOnLaterWeek)
         val existing = db.courseDao().getCourses(1).single { it.weekday == 2 }
 
-        repository.updateCourseSingleWeek(original, destination, 3)
+        repository.updateCourseSingleWeek(original, original.copy(id = 0, weekday = 2, weeks = listOf(3)), 3)
 
         val result = db.courseDao().getCourses(1)
-        assertEquals(existing, result.single { it.weekday == 2 })
+        assertEquals(existing.copy(weeks = listOf(3, 4)), result.single { it.weekday == 2 })
         assertEquals(listOf(4, 5), result.single { it.weekday == 1 }.weeks)
+    }
+
+    @Test fun sameWeekMoveOntoIdenticalCourseRejectsWithoutDroppingOccurrence() = runBlocking {
+        val mondayCourse = course().copy(weekday = 1, periods = listOf(1, 2), weeks = listOf(1))
+        val tuesdayIdentical = mondayCourse.copy(weekday = 2)
+        val wednesdayDifferent = mondayCourse.copy(name = "物理", weekday = 3)
+        repository.addCourses(listOf(mondayCourse, tuesdayIdentical, wednesdayDifferent))
+        val stored = db.courseDao().getCourses(1)
+        val monday = stored.single { it.weekday == 1 }
+
+        val failure = runCatching {
+            repository.updateCourseSingleWeek(monday, monday.copy(weekday = 2, weeks = listOf(1)), 1)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(stored, db.courseDao().getCourses(1))
+
+        // Overlapping a DIFFERENT course remains allowed.
+        repository.updateCourseSingleWeek(monday, monday.copy(weekday = 3, weeks = listOf(1)), 1)
+        val after = db.courseDao().getCourses(1)
+        assertEquals(3, after.size)
+        assertEquals(1, after.count { it.name == "数学" && it.weekday == 3 && it.weeks == listOf(1) })
+        assertEquals(1, after.count { it.name == "物理" && it.weekday == 3 && it.weeks == listOf(1) })
+    }
+
+    @Test fun copyCoursesDetectsDateRuleTimetableConflictInTargetWeek() = runBlocking {
+        val termStart = java.time.LocalDate.of(2026, 9, 7)
+        val week2Monday = termStart.plusWeeks(1)
+        val baseSchemeId = db.periodSchemeDao().upsertScheme(
+            com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity(
+                scheduleId = 0, name = "常规", publicId = "base-n22",
+                morningPeriodCount = 1, noonPeriodCount = 0, afternoonPeriodCount = 0, eveningPeriodCount = 0,
+            )
+        )
+        val shiftedSchemeId = db.periodSchemeDao().upsertScheme(
+            com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity(
+                scheduleId = 0, name = "延迟作息", publicId = "shifted-n22",
+                morningPeriodCount = 1, noonPeriodCount = 0, afternoonPeriodCount = 0, eveningPeriodCount = 0,
+            )
+        )
+        db.periodSchemeDao().upsertTimes(listOf(
+            com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity(baseSchemeId, 1, "08:00", "08:45"),
+            com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity(shiftedSchemeId, 1, "08:30", "09:15"),
+        ))
+        val comboId = db.timetableDao().putCombo(
+            com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity(name = "测试组合", baseSchemeId = baseSchemeId)
+        )
+        db.timetableDao().putRules(listOf(
+            com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity(
+                comboId = comboId, position = 0, schemeId = shiftedSchemeId,
+                startDate = week2Monday.toString(), endDate = week2Monday.toString(),
+            )
+        ))
+        val currentConfig = db.configDao().getConfig(1)!!
+        db.configDao().upsertConfig(currentConfig.copy(
+            termStartDate = termStart.toString(),
+            autoCurrentWeek = true,
+            activePeriodSchemeId = baseSchemeId,
+            activeTimetableComboId = comboId,
+        ))
+
+        val fixedBlocker = CourseEntity(
+            name = "固定安排", teacher = null, location = null, weekday = 1,
+            periods = listOf(1), weeks = listOf(2), weekParity = WeekParity.ALL, note = null,
+            customStartTime = "08:55", customEndTime = "09:10", scheduleId = 1,
+        )
+        repository.addCourse(fixedBlocker)
+        val before = db.courseDao().getCourses(1)
+
+        val candidate = CourseEntity(
+            name = "待复制课程", teacher = null, location = null, weekday = 1,
+            periods = listOf(1), weeks = listOf(2), weekParity = WeekParity.ALL, note = null,
+            scheduleId = 1,
+        )
+        val failure = runCatching { repository.copyCourses(listOf(candidate)) }.exceptionOrNull()
+        assertTrue("Expected date-rule conflict failure, got $failure", failure is IllegalArgumentException)
+        assertEquals(before, db.courseDao().getCourses(1))
     }
 
     @Test fun movingOntoAnExistingOccurrenceKeepsBothWeeks() = runBlocking {

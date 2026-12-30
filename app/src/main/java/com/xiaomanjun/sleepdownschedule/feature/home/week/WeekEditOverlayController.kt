@@ -395,15 +395,22 @@ internal class WeekEditOverlayController(
         autoScrollJob?.cancel()
         gestureActive = false
         val target = activeRequest.moveTarget(gestureTargetX, gestureTargetY + scrollCompensationY)
-        val edited = activeRequest.course.copy(weekday = target.weekday, periods = target.periods,
-            weeks = listOf(activeRequest.destinationWeek), weekParity = WeekParity.ALL)
+        val periodsChanged = target.periods.distinct().sorted() != activeRequest.course.periods.distinct().sorted()
+        val edited = activeRequest.course.copy(
+            weekday = target.weekday,
+            periods = target.periods,
+            weeks = listOf(activeRequest.destinationWeek),
+            weekParity = WeekParity.ALL,
+            originalPeriodTimes = if (periodsChanged) null else activeRequest.course.originalPeriodTimes,
+        )
         val crossingWeek = activeRequest.destinationWeek != activeRequest.editWeek
         val canSave = canCommitWeekCourseEditMove(
             target = target,
             canMoveToWeekday = canMoveToWeekday(target.weekday),
             crossingWeek = crossingWeek,
             original = activeRequest.course,
-            edited = edited
+            edited = edited,
+            destinationWeekCourses = activeRequest.weekCourses,
         )
         val targetX = if (canSave) activeRequest.columnDeltaTo(target.weekday) * activeRequest.gridColumnWidthPx else 0f
         val targetY = if (canSave) {
@@ -453,11 +460,17 @@ internal class WeekEditOverlayController(
         if (!gestureActive || activeRequest.mode != WeekEditOverlayMode.Resize) return
         gestureActive = false
         val target = activeRequest.resizeTarget(gestureTargetHeight, resizePaddingPx)
-        val edited = activeRequest.course.copy(periods = target.periods)
+        val periodsChanged = target.periods.distinct().sorted() != activeRequest.course.periods.distinct().sorted()
+        val edited = activeRequest.course.copy(
+            periods = target.periods,
+            originalPeriodTimes = if (periodsChanged) null else activeRequest.course.originalPeriodTimes,
+        )
         val canSave = canCommitWeekCourseEditResize(
             target = target,
             original = activeRequest.course,
-            edited = edited
+            edited = edited,
+            editWeek = activeRequest.editWeek,
+            weekCourses = activeRequest.weekCourses,
         )
         val targetHeight = if (canSave) {
             activeRequest.heightForSpan(target.periods.size, gap = resizePaddingPx)

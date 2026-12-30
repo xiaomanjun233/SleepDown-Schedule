@@ -335,9 +335,20 @@ fun CourseScheduleAppUi(
                 val latest = latestCopyState.value
                 when {
                     latest.config.id != candidate.scheduleId -> strings.getString(R.string.home_switched)
-                    else -> conflictWeeksForAddedCourses(latest.previewCourseEdits(listOf(candidate)), latest.courses, latest.periods)
-                        .takeIf { it.isNotEmpty() }
-                        ?.let { strings.getString(R.string.home_conflict) }
+                    else -> {
+                        val check = com.xiaomanjun.sleepdownschedule.domain.course.checkConflictsForAddedCourses(
+                            added = listOf(candidate),
+                            courses = latest.courses,
+                            config = latest.config,
+                            periods = latest.periods,
+                            catalog = latest.timetableCatalog,
+                        )
+                        when {
+                            check.conflictWeeks.isNotEmpty() -> strings.getString(R.string.home_conflict)
+                            check.unresolvedTimingReason != null -> check.unresolvedTimingReason
+                            else -> null
+                        }
+                    }
                 }
             },
             resources = strings,

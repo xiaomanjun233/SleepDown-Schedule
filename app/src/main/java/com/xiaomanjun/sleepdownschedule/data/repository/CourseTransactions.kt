@@ -11,12 +11,14 @@ import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import androidx.room.withTransaction
 import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamKeys
-import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
+import com.xiaomanjun.sleepdownschedule.domain.course.checkConflictsForAddedCourses
 import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
+import com.xiaomanjun.sleepdownschedule.domain.course.wouldBeAbsorbedBy
 import com.xiaomanjun.sleepdownschedule.domain.schedule.arrangementForWrite
 import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
-import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
+import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
 import com.xiaomanjun.sleepdownschedule.model.managedCourseGroupKey
 
 /** Owns editor writes and their optimistic checks. Imports and confirmed AI plans reuse the same normalization inside their own transaction. */
@@ -58,11 +60,21 @@ internal class CourseTransactions(
             )
             val config = configDao.getConfig(expectedScheduleId) ?: error("课表不存在")
             val periods = configDao.getPeriods(expectedScheduleId)
-            val conflicts = com.xiaomanjun.sleepdownschedule.domain.course.conflictWeeksForAddedCourses(
-                projectCourseArrangements(normalized, config, periods),
-                projectCourseArrangements(courseDao.getCourses(expectedScheduleId), config, periods), periods
+            val catalog = TimetableCatalog(
+                database.periodSchemeDao().getAllSchemes(),
+                database.periodSchemeDao().getAllTimes(),
+                database.timetableDao().getCombos(),
+                database.timetableDao().getRules(),
             )
-            require(conflicts.isEmpty()) { "目标位置已有课程，请重新选择复制位置" }
+            val check = checkConflictsForAddedCourses(
+                added = normalized,
+                courses = courseDao.getCourses(expectedScheduleId),
+                config = config,
+                periods = periods,
+                catalog = catalog,
+            )
+            require(check.conflictWeeks.isEmpty()) { "目标位置已有课程，请重新选择复制位置" }
+            require(check.unresolvedTimingReason == null) { check.unresolvedTimingReason!! }
             courseDao.insertCourses(normalized)
             mergeCompatibleCourseFragments(expectedScheduleId)
         }
@@ -118,14 +130,34 @@ internal class CourseTransactions(
             }
             val config = configDao.getConfig(scheduleId) ?: error("课表已不存在")
             require(destinationWeek in 1..config.totalWeeks) { "目标周次超出学期范围" }
-            val replacements = normalizeCoursesForSchedule(edited.map {
-                it.copy(id = 0, weeks = listOf(destinationWeek), weekParity = WeekParity.ALL)
+            val replacements = normalizeCoursesForSchedule(edited.map { incoming ->
+                val validSnapshot = incoming.originalPeriodTimes?.let { raw ->
+                    parseCoursePeriodTimes(raw).all { bell -> bell.index in incoming.periods }
+                } ?: true
+                incoming.copy(
+                    id = 0,
+                    weeks = listOf(destinationWeek),
+                    weekParity = WeekParity.ALL,
+                    originalPeriodTimes = if (validSnapshot) incoming.originalPeriodTimes else null,
+                )
             }, scheduleId)
-            if (sourceWeek != destinationWeek) {
-                require(occurrences.none { source ->
-                    replacements.any { source.alreadyScheduledAt(it, destinationWeek) }
-                }) { "目标周已有这次课程，请选择其他时段" }
+            val allExisting = courseDao.getCourses(scheduleId)
+            val occurrenceIds = occurrences.mapTo(hashSetOf(), CourseEntity::id)
+            val remainingAfterRemoval = buildList {
+                allExisting.filterNotTo(this) { it.id in occurrenceIds }
+                occurrences.forEach { source ->
+                    val remainingWeeks = source.weeks.filterNot { it == sourceWeek }
+                    if (remainingWeeks.isNotEmpty()) add(source.copy(weeks = remainingWeeks))
+                }
             }
+            val normalizedRemaining = normalizeCoursesForSchedule(remainingAfterRemoval, scheduleId, existing = allExisting)
+            require(replacements.none { replacement ->
+                normalizedRemaining.any { other -> replacement.wouldBeAbsorbedBy(other, destinationWeek) }
+            }) { "目标周已有相同安排，请选择其他时段" }
+            require(replacements.indices.none { index ->
+                val candidate = replacements[index]
+                replacements.drop(index + 1).any { other -> candidate.wouldBeAbsorbedBy(other, destinationWeek) }
+            }) { "目标周已有相同安排，请选择其他时段" }
             occurrences.forEach { removeCourseOccurrence(it, sourceWeek) }
             courseDao.insertCourses(replacements)
             mergeCompatibleCourseFragments(scheduleId)

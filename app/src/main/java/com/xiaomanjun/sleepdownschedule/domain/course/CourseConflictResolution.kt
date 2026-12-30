@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.domain.course
 import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -177,6 +178,72 @@ fun conflictWeeksForAddedCourses(
                 }
         }
     }
+
+data class AddedCourseConflictCheck(
+    val conflictWeeks: List<Int>,
+    val unresolvedTimingReason: String? = null,
+)
+
+/**
+ * Resolves conflicts on each candidate week's actual calendar date against the full timetable
+ * catalog (including date-rule combo schemes and independent course schemes).
+ */
+fun checkConflictsForAddedCourses(
+    added: List<CourseEntity>,
+    courses: List<CourseEntity>,
+    config: ScheduleConfigEntity,
+    periods: List<PeriodEntity>,
+    catalog: TimetableCatalog = TimetableCatalog(),
+    today: LocalDate = LocalDate.now(),
+): AddedCourseConflictCheck {
+    val dateCaches = HashMap<LocalDate, TimetableResolutionCache>()
+    val conflictWeeks = linkedSetOf<Int>()
+    var unresolvedTimingReason: String? = null
+
+    val candidateWeeks = added.flatMap(CourseEntity::weeks).distinct().sorted()
+    for (week in candidateWeeks) {
+        for (candidate in added) {
+            if (week !in candidate.weeks || !parityMatches(candidate.weekParity, week)) continue
+            val metadataOnly = periods.isEmpty() &&
+                config.activeTimetableComboId == null &&
+                candidate.independentPeriodSchemeId == null &&
+                !candidate.hasCustomTime()
+            if (metadataOnly) {
+                if (courses.any { existing -> candidate.conflictsWith(existing, week, emptyList()) }) {
+                    conflictWeeks += week
+                }
+                continue
+            }
+            val date = scheduleWeekStartDate(config, week, today)
+                .plusDays(scheduleWeekdayOffset(config, candidate.weekday))
+            val cache = dateCaches.getOrPut(date) { TimetableResolutionCache(config, periods, catalog, date) }
+            val candidateOcc = resolveCourseOccurrence(candidate, config, periods, catalog, date, cache)
+            if (candidateOcc.reviewReason != null && unresolvedTimingReason == null) {
+                unresolvedTimingReason = candidateOcc.reviewReason
+            }
+            for (existing in courses) {
+                if (existing.scheduleId != candidate.scheduleId || existing.weekday != candidate.weekday) continue
+                if (week !in existing.weeks || !parityMatches(existing.weekParity, week)) continue
+                val existingOcc = resolveCourseOccurrence(existing, config, periods, catalog, date, cache)
+                if (existingOcc.reviewReason != null && unresolvedTimingReason == null) {
+                    unresolvedTimingReason = existingOcc.reviewReason
+                }
+                val overlaps = if (candidateOcc.segments.isNotEmpty() && existingOcc.segments.isNotEmpty()) {
+                    candidateOcc.segments.any { a ->
+                        existingOcc.segments.any { b -> a.start < b.end && b.start < a.end }
+                    }
+                } else {
+                    candidate.periods.any { it in existing.periods }
+                }
+                if (overlaps) conflictWeeks += week
+            }
+        }
+    }
+    return AddedCourseConflictCheck(
+        conflictWeeks = conflictWeeks.toList().sorted(),
+        unresolvedTimingReason = unresolvedTimingReason,
+    )
+}
 
 fun conflictWeeksForSingleWeekEdit(
     original: CourseEntity,
