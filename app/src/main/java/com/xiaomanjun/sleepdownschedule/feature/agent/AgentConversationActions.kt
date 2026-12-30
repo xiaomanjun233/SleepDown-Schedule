@@ -47,13 +47,26 @@ internal fun AgentPlan.opensAnotherScreen() = actions.any {
 internal class AgentConversationActions(private val context: Context, private val scheduleId: Int) {
     var applied by mutableStateOf(DayAgentPreferences.getAppliedActions(context, scheduleId))
         private set
+    var completedSteps by mutableStateOf(DayAgentPreferences.getCompletedActionSteps(context, scheduleId))
+        private set
+    private val readOnlyMessages: Set<Long> = DayAgentPreferences.getReadOnlyActionMessages(context, scheduleId)
+    private val legacyReadOnlyWatermark: Long = DayAgentPreferences.getLegacyReadOnlyWatermark(context, scheduleId)
     var executing by mutableStateOf(emptySet<String>())
         private set
     var feedback by mutableStateOf(emptyMap<String, AgentPlanExecutionResult>())
         private set
 
+    fun isReadOnlyHistoryMessage(messageId: Long): Boolean =
+        (legacyReadOnlyWatermark > 0L && messageId <= legacyReadOnlyWatermark) || messageId in readOnlyMessages
+
     fun forgetFeedback(deletedIds: Set<Long>) {
         feedback = feedback.filterKeys { it.substringBefore(':').toLongOrNull() !in deletedIds }
+        completedSteps.keys
+            .filter { it.substringBefore(':').toLongOrNull() in deletedIds }
+            .forEach { key ->
+                DayAgentPreferences.setCompletedActionSteps(context, scheduleId, key, 0)
+            }
+        completedSteps = completedSteps.filterKeys { it.substringBefore(':').toLongOrNull() !in deletedIds }
     }
 
     fun execute(
@@ -63,14 +76,31 @@ internal class AgentConversationActions(private val context: Context, private va
         replyId: Long,
         onAction: AgentActionHandler
     ) {
-        if (key in applied || key in executing) return
+        if (key in applied || key in executing || isReadOnlyHistoryMessage(replyId)) return
+        val alreadyCompleted = (completedSteps[key] ?: 0).coerceIn(0, plan.actions.size)
+        val remainingPlan = if (alreadyCompleted in 1 until plan.actions.size) {
+            AgentPlan(plan.actions.drop(alreadyCompleted))
+        } else {
+            plan
+        }
         executing += key
-        onAction(plan.withImportAttachment(messages, replyId)) { result ->
+        onAction(remainingPlan.withImportAttachment(messages, replyId)) { result ->
             executing -= key
             feedback = feedback + (key to result)
             if (result.success && result.verified) {
                 applied += key
                 DayAgentPreferences.markActionApplied(context, scheduleId, key)
+                if (key in completedSteps) {
+                    completedSteps = completedSteps - key
+                    DayAgentPreferences.setCompletedActionSteps(context, scheduleId, key, 0)
+                }
+            } else {
+                val newlyCommitted = result.committedActionCount.coerceIn(0, remainingPlan.actions.size)
+                val totalCommitted = (alreadyCompleted + newlyCommitted).coerceAtMost(plan.actions.size)
+                if (totalCommitted > alreadyCompleted) {
+                    completedSteps = completedSteps + (key to totalCommitted)
+                    DayAgentPreferences.setCompletedActionSteps(context, scheduleId, key, totalCommitted)
+                }
             }
         }
     }

@@ -173,9 +173,10 @@ class ScheduleRepository(database: AppDatabase) {
         periods: List<PeriodEntity>,
         schemes: SchedulePeriodSchemesDraft?,
         name: String?,
-        courseActions: List<AgentValidatedAction>
+        courseActions: List<AgentValidatedAction>,
+        expectedAdjustmentsBefore: List<com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment>? = null,
     ): Pair<AgentPlanExecutionResult, AppState> =
-        agentPlans.commitAgentSettingPlan(before, config, periods, schemes, name, courseActions)
+        agentPlans.commitAgentSettingPlan(before, config, periods, schemes, name, courseActions, expectedAdjustmentsBefore)
 
     suspend fun restoreAgentSettingPlan(
         expected: AppState, before: AppState, schemes: SchedulePeriodSchemesDraft, name: String?

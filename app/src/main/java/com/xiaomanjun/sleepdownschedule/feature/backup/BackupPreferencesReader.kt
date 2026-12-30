@@ -28,7 +28,8 @@ object BackupPreferencesReader {
 
     fun read(
         context: Context,
-        scheduleStableIdsByRoomId: Map<Int, String>
+        scheduleStableIdsByRoomId: Map<Int, String>,
+        messageStableIdsByRoomId: Map<Long, String> = emptyMap(),
     ): BackupPreferencesExport {
         val histories = AiImportHistoryStore.loadForBackup(context)
         val historyIds = histories.associate { entry ->
@@ -57,7 +58,11 @@ object BackupPreferencesReader {
                 preferencesVersion = BackupFormatV1.PREFERENCES_VERSION,
                 materialLevel = com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.level.name,
                 appIcon = AppIconManager.backupPreferences(context),
-                dayAgent = DayAgentPreferences.backupPreferences(context, scheduleStableIdsByRoomId),
+                dayAgent = DayAgentPreferences.backupPreferences(
+                    context = context,
+                    scheduleStableIdsByRoomId = scheduleStableIdsByRoomId,
+                    messageStableIdsByRoomId = messageStableIdsByRoomId,
+                ),
                 aiImport = AiImportSettingsStore.exportForBackup(context),
                 aiImportHistoryRetentionDays = AiImportHistoryStore.retentionDays(context),
                 aiImportHistory = backupHistories,

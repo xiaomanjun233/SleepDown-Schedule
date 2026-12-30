@@ -42,7 +42,8 @@ data class BackupRoomRestoreRows(
     val restoreOperationId: String = "",
     val deduplicateLegacySchemes: Boolean = true,
     val timetableCombos: List<com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity> = emptyList(),
-    val timetableRules: List<com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity> = emptyList()
+    val timetableRules: List<com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity> = emptyList(),
+    val readOnlyAgentMessageIdsBySchedule: Map<Int, Set<Long>> = emptyMap(),
 )
 
 /**
@@ -342,6 +343,7 @@ object BackupRoomRestoreMapper {
             }
         }
 
+        val readOnlyAgentMessagesBySchedule = linkedMapOf<Int, MutableSet<Long>>()
         val messageRows = schedules.flatMap { schedule ->
             val targetScheduleId = plan.scheduleIds.getValue(schedule.id)
             schedule.agentMessages.map { message ->
@@ -354,7 +356,20 @@ object BackupRoomRestoreMapper {
                     source.first
                 }
                 val attachmentIds = message.attachmentAssetIds.distinct()
-                val plainContent = parseAgentMessageContent(message.content).text
+                val rawPlainContent = parseAgentMessageContent(message.content).text
+                val restoredActionContent = if (message.role == "assistant") {
+                    BackupAgentActionRemapper.restoreFromBackup(
+                        text = rawPlainContent,
+                        scheduleRoomIds = plan.scheduleIds,
+                        courseRoomIds = plan.courseIds,
+                    )
+                } else {
+                    RestoredAgentMessageActions(rawPlainContent, readOnlyActions = false)
+                }
+                val targetMessageId = plan.messageIds.getValue(message.id)
+                if (restoredActionContent.readOnlyActions) {
+                    readOnlyAgentMessagesBySchedule.getOrPut(targetScheduleId) { linkedSetOf() } += targetMessageId
+                }
                 val attachmentFileNames = attachmentIds.mapNotNull { assetId ->
                     val asset = assetsById[assetId] ?: error("Agent message 引用了不存在的 asset: $assetId")
                     val descriptor = descriptorsById[assetId] ?: error("Agent attachment 缺少 manifest descriptor")
@@ -366,11 +381,11 @@ object BackupRoomRestoreMapper {
                         ?: error("Agent attachment 尚未生成目标文件名: $assetId")
                 }
                 AgentMessageEntity(
-                    id = plan.messageIds.getValue(message.id),
+                    id = targetMessageId,
                     scheduleId = targetScheduleId,
                     sessionDate = session?.date ?: message.sessionDate,
                     role = message.role,
-                    content = agentMessageContent(plainContent, attachmentFileNames),
+                    content = agentMessageContent(restoredActionContent.content, attachmentFileNames),
                     createdAt = message.createdAt,
                     status = message.status
                 )
@@ -424,7 +439,8 @@ object BackupRoomRestoreMapper {
             timetableRules = archive.data.timetableCombos.flatMap { combo -> combo.rules.mapIndexed { index, rule ->
                 com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity(comboIds.getValue(combo.id),index,
                     schemeIds.getValue(rule.schemeId),rule.startDate,rule.endDate)
-            } }
+            } },
+            readOnlyAgentMessageIdsBySchedule = readOnlyAgentMessagesBySchedule.mapValues { it.value.toSet() },
         )
     }
 }

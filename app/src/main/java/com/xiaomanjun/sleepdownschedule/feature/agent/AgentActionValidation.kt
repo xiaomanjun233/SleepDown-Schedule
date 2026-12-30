@@ -197,6 +197,7 @@ private class ActionValidator(drafts: List<AgentActionDraft>, private val facts:
                 AgentValidatedAction(
                     type = AgentValidatedActionType.SET_ADJUSTMENTS,
                     adjustments = list,
+                    expectedAdjustmentsBefore = facts.scheduleAdjustments.sortedBy { it.date },
                     targetWeek = facts.currentWeek,
                     summary = draft.summary.ifBlank { "更新调休安排" }
                 )

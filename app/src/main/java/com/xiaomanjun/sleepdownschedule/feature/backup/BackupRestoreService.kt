@@ -329,7 +329,8 @@ class BackupRestoreService(
                     state = BackupRestoreState.STAGED,
                     finalAssetPathsById = restoredAssets.pathsByAssetId,
                     newlyCreatedAssetPaths = restoredAssets.newlyCreatedPaths,
-                    dbCommitStarted = false
+                    dbCommitStarted = false,
+                    readOnlyAgentMessageIdsBySchedule = rows.readOnlyAgentMessageIdsBySchedule,
                 )
                 journal.writeMarker(marker)
                 failureInjector.check(BackupRestoreFaultPoint.AFTER_STAGED)
@@ -493,7 +494,9 @@ class BackupRestoreService(
                 context = appContext,
                 preferences = preferences,
                 scheduleRoomIdsByStableId = current.plan.scheduleIds,
-                finalAssetFilesById = files
+                finalAssetFilesById = files,
+                messageRoomIdsByStableId = current.plan.messageIds,
+                readOnlyAgentMessageIdsBySchedule = current.readOnlyAgentMessageIdsBySchedule,
             )
             current = current.copy(state = BackupRestoreState.PREFS_COMMITTED)
             journal.writeMarker(current)

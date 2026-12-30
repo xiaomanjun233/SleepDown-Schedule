@@ -24,6 +24,7 @@ import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
@@ -37,19 +38,60 @@ internal class AgentSettingPlanExecutor(
     private val repository: ScheduleRepository,
     private val scope: CoroutineScope,
     private val onGlobalSettingsCommitted: (GlobalSettingsPatch) -> Unit = {},
+    private val readSnapshot: suspend () -> AppState = repository::snapshot,
+    private val applyPreference: (Application, String, String?) -> Boolean = AgentSettingRegistry::applyPreference,
+    private val applyAppIcon: (Application, String, String?) -> Boolean = AgentSettingRegistry::applyAppIcon,
     private val requestRefresh: () -> Unit,
 ) {
     fun execute(
         actions: List<AgentValidatedAction>,
         onResult: (AgentPlanExecutionResult) -> Unit = {}
     ) = scope.launch {
+        var resultDelivered = false
+        fun deliver(result: AgentPlanExecutionResult) {
+            if (!resultDelivered) {
+                resultDelivered = true
+                onResult(result)
+            }
+        }
+        try {
+            executeInternal(actions, ::deliver)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            deliver(
+                AgentPlanExecutionResult(
+                    success = false,
+                    preview = null,
+                    verified = false,
+                    message = "设置执行异常：${error.message ?: "未知错误"}",
+                )
+            )
+        } finally {
+            if (!resultDelivered) {
+                deliver(
+                    AgentPlanExecutionResult(
+                        success = false,
+                        preview = null,
+                        verified = false,
+                        message = "设置执行未完成，请检查当前状态",
+                    )
+                )
+            }
+        }
+    }
+
+    private suspend fun executeInternal(
+        actions: List<AgentValidatedAction>,
+        onResult: (AgentPlanExecutionResult) -> Unit,
+    ) {
         val settingActions = actions.filter { it.type.isSettingWrite }
         val courseActions = actions.filter { it.type.isCourseWrite }
         if (settingActions.size + courseActions.size != actions.size || settingActions.isEmpty()) {
             onResult(
                 AgentPlanExecutionResult(false, null, false, "这组操作不是完整的设置计划")
             )
-            return@launch
+            return
         }
         /*
          * Overlapping keys (for example NOTIFICATION_MODE and REALTIME_ACTIVITY) write the same
@@ -65,36 +107,39 @@ internal class AgentSettingPlanExecutor(
                         "同一组设置只能用一个键：${group.joinToString(" / ")}，请只保留一个后重试"
                     )
                 )
-                return@launch
+                return
             }
 
-        val before = repository.snapshot()
+        val before = readSnapshot()
         val scheduleId = before.config.id
         if (actions.any { it.sourceScheduleId != null && it.sourceScheduleId != scheduleId }) {
             onResult(AgentPlanExecutionResult(false, null, false, "当前课表已切换，请基于新课表重新生成后续修改"))
-            return@launch
+            return
+        }
+        val expectedAdjustmentsBefore = settingActions
+            .firstOrNull { it.type == AgentValidatedActionType.SET_ADJUSTMENTS }
+            ?.expectedAdjustmentsBefore
+        if (expectedAdjustmentsBefore != null) {
+            val liveAdjustments = decodeScheduleAdjustments(before.config.scheduleAdjustmentsJson).sortedBy { it.date }
+            if (liveAdjustments != expectedAdjustmentsBefore.sortedBy { it.date }) {
+                onResult(AgentPlanExecutionResult(false, null, false, "调休安排在预览后已发生变化，请重新生成预览后再确认"))
+                return
+            }
         }
         val beforeSchemes = repository.loadPeriodSchemes(scheduleId)
         val keys = settingActions.mapNotNull { it.settingKey }.toSet()
         val beforeName = if ("SCHEDULE_NAME" in keys) before.schedules.single { it.id == scheduleId }.name else null
         val preferenceKeys = keys.filter(AgentSettingRegistry::isPreferenceSetting)
         val iconKeys = keys.filter(AgentSettingRegistry::isAppIconSetting)
-        fun preferences() = preferenceKeys.associateWith { key ->
-            when (key) {
-                "DAY_AGENT_WEATHER" -> DayAgentPreferences.isWeatherEnabled(app)
-                "DAY_AGENT_MEMORY_ENABLED" -> DayAgentPreferences.isMemoryEnabled(app)
-                else -> error("未知助理设置")
-            }
+        fun readPreference(key: String): Boolean = when (key) {
+            "DAY_AGENT_WEATHER" -> DayAgentPreferences.isWeatherEnabled(app)
+            "DAY_AGENT_MEMORY_ENABLED" -> DayAgentPreferences.isMemoryEnabled(app)
+            else -> error("未知助理设置")
         }
+        fun preferences() = preferenceKeys.associateWith(::readPreference)
         fun icons() = iconKeys.associateWith { AgentSettingRegistry.currentAppIconValue(app, it) }
         val beforePreferences = preferences()
         val beforeIcons = icons()
-        fun restorePreferences() {
-            beforePreferences.forEach { (key, value) ->
-                check(AgentSettingRegistry.applyPreference(app, key, value.toString()))
-            }
-            beforeIcons.forEach { (key, value) -> check(AgentSettingRegistry.applyAppIcon(app, key, value)) }
-        }
         var targetConfig = before.config
         var targetPeriods = before.periods
         var targetName: String? = null
@@ -107,12 +152,12 @@ internal class AgentSettingPlanExecutor(
             .singleOrNull()
         if (settingActions.count { it.type == AgentValidatedActionType.SET_PERIOD_SETTINGS } > 1) {
             onResult(AgentPlanExecutionResult(false, null, false, "一次只能提交一份完整节次设置"))
-            return@launch
+            return
         }
         if (settingActions.count { it.type == AgentValidatedActionType.SET_ADJUSTMENTS } > 1 ||
             structuredPeriodAction != null && periodActions.isNotEmpty()) {
             onResult(AgentPlanExecutionResult(false, null, false, "同一设置只能提交一份完整方案，不能混用两种节次写入方式"))
-            return@launch
+            return
         }
         if (periodActions.isNotEmpty()) {
             targetPeriods = AgentSettingRegistry.applyPeriodTimes(
@@ -125,7 +170,7 @@ internal class AgentSettingPlanExecutor(
                         "节次时间存在重叠、倒序或无效节次，未写入任何修改"
                     )
                 )
-                return@launch
+                return
             }
         }
 
@@ -151,7 +196,7 @@ internal class AgentSettingPlanExecutor(
                                     "无法应用“${action.summary}”，整组设置均未写入"
                                 )
                             )
-                            return@launch
+                            return
                         }
                     }
                 }
@@ -181,7 +226,7 @@ internal class AgentSettingPlanExecutor(
                         "节次设置 JSON 与当前作息方案不一致，未写入任何修改"
                     )
                 )
-                return@launch
+                return
             }
             targetConfig = prepared.first
             targetSchemes = prepared.second
@@ -195,48 +240,105 @@ internal class AgentSettingPlanExecutor(
 
         var committed: AppState? = null
         var courseResult: AgentPlanExecutionResult? = null
-        var writingPreferences = false
+        val writtenPreferences = linkedMapOf<String, Boolean>()
+        val writtenIcons = linkedMapOf<String, String?>()
+
+        suspend fun compensateIndependently(): List<String> {
+            val unrecovered = mutableListOf<String>()
+            committed?.let { saved ->
+                runCatching {
+                    repository.restoreAgentSettingPlan(saved, before, beforeSchemes, beforeName)
+                }.onFailure { err ->
+                    unrecovered += "数据库未恢复（${err.message ?: "已有后续变更"}）"
+                }
+            }
+            writtenPreferences.forEach { (key, written) ->
+                runCatching {
+                    val live = readPreference(key)
+                    if (live != written) {
+                        error("已有后续修改，未覆盖恢复")
+                    }
+                    val original = beforePreferences.getValue(key)
+                    check(applyPreference(app, key, original.toString())) { "写入失败" }
+                }.onFailure { err ->
+                    unrecovered += "偏好 $key 未恢复（${err.message ?: "未知错误"}）"
+                }
+            }
+            writtenIcons.forEach { (key, written) ->
+                runCatching {
+                    val live = AgentSettingRegistry.currentAppIconValue(app, key)
+                    if (live != written) {
+                        error("已有后续修改，未覆盖恢复")
+                    }
+                    val original = beforeIcons.getValue(key)
+                    check(applyAppIcon(app, key, original)) { "写入失败" }
+                }.onFailure { err ->
+                    unrecovered += "图标 $key 未恢复（${err.message ?: "未知错误"}）"
+                }
+            }
+            return unrecovered
+        }
+
         val writeError = runCatching {
-            val saved = repository.commitAgentSettingPlan(before, targetConfig, targetPeriods,
-                targetSchemes, targetName, courseActions)
+            val saved = repository.commitAgentSettingPlan(
+                before = before,
+                config = targetConfig,
+                periods = targetPeriods,
+                schemes = targetSchemes,
+                name = targetName,
+                courseActions = courseActions,
+                expectedAdjustmentsBefore = expectedAdjustmentsBefore,
+            )
             courseResult = saved.first
             committed = saved.second
             check(preferences() == beforePreferences && icons() == beforeIcons) {
                 "设置在确认期间发生变化，请重新生成计划"
             }
-            writingPreferences = true
             settingActions
                 .filter { AgentSettingRegistry.isPreferenceSetting(it.settingKey) }
                 .forEach { action ->
-                    check(
-                        AgentSettingRegistry.applyPreference(
-                            app, action.settingKey, action.settingValue
-                        )
-                    )
+                    val key = requireNotNull(action.settingKey)
+                    check(applyPreference(app, key, action.settingValue))
+                    writtenPreferences[key] = readPreference(key)
                 }
             settingActions
                 .filter { AgentSettingRegistry.isAppIconSetting(it.settingKey) }
                 .forEach { action ->
-                    check(AgentSettingRegistry.applyAppIcon(app, action.settingKey, action.settingValue))
+                    val key = requireNotNull(action.settingKey)
+                    check(applyAppIcon(app, key, action.settingValue))
+                    writtenIcons[key] = AgentSettingRegistry.currentAppIconValue(app, key)
                 }
         }.exceptionOrNull()
         if (writeError != null) {
-            val rollback = runCatching {
-                committed?.let { repository.restoreAgentSettingPlan(it, before, beforeSchemes, beforeName) }
-                if (writingPreferences) restorePreferences()
-            }
+            if (writeError is CancellationException) throw writeError
+            val unrecovered = compensateIndependently()
             requestRefresh()
             onResult(
                 AgentPlanExecutionResult(
                     false, null, false,
-                    if (rollback.isSuccess) "设置保存失败，修改已回滚：${writeError.message ?: "未知错误"}"
-                    else "设置保存失败，恢复未完成：${rollback.exceptionOrNull()?.message}"
+                    if (unrecovered.isEmpty()) "设置保存失败，修改已回滚：${writeError.message ?: "未知错误"}"
+                    else "设置保存失败（${writeError.message ?: "未知错误"}），部分内容未恢复：${unrecovered.joinToString("；")}"
                 )
             )
-            return@launch
+            return
         }
 
-        val actual = repository.snapshot()
+        val actual = try {
+            readSnapshot()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            requestRefresh()
+            onResult(
+                AgentPlanExecutionResult(
+                    success = true,
+                    preview = courseResult?.preview,
+                    verified = false,
+                    message = "设置已提交，但回读核验失败：${error.message ?: "未知错误"}，请检查当前设置",
+                )
+            )
+            return
+        }
         val verified = actual.config == committed?.config && actual.periods == committed?.periods &&
             actual.courses == committed?.courses && settingActions.all { action ->
             when {
@@ -270,19 +372,16 @@ internal class AgentSettingPlanExecutor(
             }
         }
         if (!verified) {
-            val rollback = runCatching {
-                repository.restoreAgentSettingPlan(requireNotNull(committed), before, beforeSchemes, beforeName)
-                restorePreferences()
-            }
+            val unrecovered = compensateIndependently()
             requestRefresh()
             onResult(
                 AgentPlanExecutionResult(
                     false, null, false,
-                    if (rollback.isSuccess) "数据库回读与目标不一致，已自动回滚全部修改"
-                    else "回读不一致，恢复未完成：${rollback.exceptionOrNull()?.message}"
+                    if (unrecovered.isEmpty()) "数据库回读与目标不一致，已自动回滚全部修改"
+                    else "回读不一致，部分内容未恢复：${unrecovered.joinToString("；")}"
                 )
             )
-            return@launch
+            return
         }
 
         val appliedPreferences = preferences()
@@ -297,22 +396,47 @@ internal class AgentSettingPlanExecutor(
                 message = "已应用并回读验证 ${actions.size} 项修改",
                 undo = { undoResult ->
                     scope.launch {
-                        val restoreError = runCatching {
-                            check(preferences() == appliedPreferences && icons() == appliedIcons) {
-                                "助理偏好已有后续修改，无法覆盖撤销"
+                        val failures = mutableListOf<String>()
+                        try {
+                            val prefsMatch = preferences() == appliedPreferences
+                            val iconsMatch = icons() == appliedIcons
+                            if (!prefsMatch || !iconsMatch) {
+                                failures += "助理偏好或图标已有后续修改，未覆盖撤销"
+                            } else {
+                                runCatching {
+                                    repository.restoreAgentSettingPlan(requireNotNull(committed), before, beforeSchemes, beforeName)
+                                }.onFailure { err ->
+                                    failures += "数据库未恢复（${err.message ?: "已有后续变更"}）"
+                                }
+                                writtenPreferences.forEach { (key, _) ->
+                                    runCatching {
+                                        val original = beforePreferences.getValue(key)
+                                        check(applyPreference(app, key, original.toString())) { "写入失败" }
+                                    }.onFailure { err -> failures += "偏好 $key 未恢复（${err.message}）" }
+                                }
+                                writtenIcons.forEach { (key, _) ->
+                                    runCatching {
+                                        val original = beforeIcons.getValue(key)
+                                        check(applyAppIcon(app, key, original)) { "写入失败" }
+                                    }.onFailure { err -> failures += "图标 $key 未恢复（${err.message}）" }
+                                }
+                                if (failures.isEmpty()) {
+                                    onGlobalSettingsCommitted(
+                                        GlobalSettingsPatch.diffGlobal(requireNotNull(committed).config, before.config)
+                                    )
+                                }
+                                requestRefresh()
                             }
-                            repository.restoreAgentSettingPlan(requireNotNull(committed), before, beforeSchemes, beforeName)
-                            restorePreferences()
-                            onGlobalSettingsCommitted(
-                                GlobalSettingsPatch.diffGlobal(requireNotNull(committed).config, before.config)
-                            )
-                            requestRefresh()
-                        }.exceptionOrNull()
-                        val restored = restoreError == null
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Throwable) {
+                            failures += error.message ?: "撤销失败"
+                        }
+                        val restored = failures.isEmpty()
                         undoResult(
                             AgentPlanExecutionResult(
                                 restored, null, restored,
-                                if (restored) "已撤销本次设置修改" else restoreError?.message ?: "撤销失败"
+                                if (restored) "已撤销本次设置修改" else failures.joinToString("；")
                             )
                         )
                     }

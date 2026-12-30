@@ -31,7 +31,8 @@ class BackupExportService(
                 val idMapping = BackupExportMapper.createIdMapping(snapshot)
                 val preferences = BackupPreferencesReader.read(
                     context = appContext,
-                    scheduleStableIdsByRoomId = idMapping.scheduleIds
+                    scheduleStableIdsByRoomId = idMapping.scheduleIds,
+                    messageStableIdsByRoomId = idMapping.messageIds,
                 )
                 val assets = buildAssetInputs(snapshot)
                 BackupExportMapper.toArchive(

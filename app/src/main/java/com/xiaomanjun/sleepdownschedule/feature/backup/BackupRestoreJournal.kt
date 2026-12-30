@@ -46,6 +46,7 @@ data class BackupRestoreMarker(
     val dbCommitStarted: Boolean = false,
     val commitToken: String? = null,
     val sharedSchemeGraphCommitted: Boolean = false,
+    val readOnlyAgentMessageIdsBySchedule: Map<Int, Set<Long>> = emptyMap(),
     val updatedAt: Long = System.currentTimeMillis()
 )
 

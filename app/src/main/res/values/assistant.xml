@@ -30,6 +30,8 @@
     <string name="assistant_undo">撤销本次修改</string>
     <string name="assistant_applied">已执行并验证：%1$s</string>
     <string name="assistant_saving">正在保存并核对…</string>
+    <string name="assistant_history_readonly">历史备份计划已锁定，请重新提问生成</string>
+    <string name="assistant_resume_steps">继续未完成步骤（已完成 %1$d/%2$d）</string>
 
     <string name="assistant_configure_api_key">配置 API Key</string>
     <string name="assistant_choose_image">选择图片</string>

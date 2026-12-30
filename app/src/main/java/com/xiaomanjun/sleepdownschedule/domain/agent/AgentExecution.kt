@@ -51,7 +51,8 @@ data class AgentPlanExecutionResult(
     val preview: AgentPlanPreview?,
     val verified: Boolean,
     val message: String,
-    val undo: (((AgentPlanExecutionResult) -> Unit) -> Unit)? = null
+    val undo: (((AgentPlanExecutionResult) -> Unit) -> Unit)? = null,
+    val committedActionCount: Int = 0,
 )
 
 typealias AgentActionHandler =
@@ -155,8 +156,41 @@ internal fun verifyAgentPlan(
     actual: List<CourseEntity>,
     plan: AgentPlan,
     before: List<CourseEntity>? = null,
-    periodDefinitions: List<PeriodEntity> = emptyList()
+    periodDefinitions: List<PeriodEntity> = emptyList(),
+    config: com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity? = null,
 ): Boolean {
+    val datedEventsOk = config == null || plan.actions.all { action ->
+        when (action.type) {
+            AgentValidatedActionType.ADD,
+            AgentValidatedActionType.UPDATE,
+            AgentValidatedActionType.REPLACE -> {
+                val edited = action.edited ?: return@all true
+                if (edited.itemType == com.xiaomanjun.sleepdownschedule.model.CourseItemType.COURSE) return@all true
+                val expectedDate = com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.extractDate(edited.externalKey)
+                    ?: return@all true
+                val targetDay = com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceDate(config, expectedDate)
+                val appearsOnTarget = actual.any { row ->
+                    row.itemType == edited.itemType &&
+                        row.name.trim() == edited.name.trim() &&
+                        targetDay.matches(row, keepCancelled = false)
+                }
+                if (!appearsOnTarget) return@all false
+                val oldDate = action.original?.externalKey?.let {
+                    com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.extractDate(it)
+                }
+                if (oldDate != null && oldDate != expectedDate) {
+                    val oldDay = com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceDate(config, oldDate)
+                    val stillOnOldDate = actual.any { row ->
+                        row.id == action.original.id && oldDay.matches(row, keepCancelled = false)
+                    }
+                    if (stillOnOldDate) return@all false
+                }
+                true
+            }
+            else -> true
+        }
+    }
+    if (!datedEventsOk) return false
     if (before != null) return agentSemanticSchedule(actual) == agentSemanticSchedule(previewAgentPlan(before, plan, periodDefinitions).after)
     return plan.actions.all { action ->
     when (action.type) {

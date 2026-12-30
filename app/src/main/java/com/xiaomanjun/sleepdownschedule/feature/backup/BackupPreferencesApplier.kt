@@ -17,7 +17,9 @@ object BackupPreferencesApplier {
         context: Context,
         preferences: BackupPreferences,
         scheduleRoomIdsByStableId: Map<String, Int>,
-        finalAssetFilesById: Map<String, File>
+        finalAssetFilesById: Map<String, File>,
+        messageRoomIdsByStableId: Map<String, Long> = emptyMap(),
+        readOnlyAgentMessageIdsBySchedule: Map<Int, Set<Long>> = emptyMap(),
     ) {
         preferences.materialLevel?.let {
             com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.setLevel(context,
@@ -27,7 +29,13 @@ object BackupPreferencesApplier {
         }
         preferences.appIcon?.let { AppIconManager.applyBackupPreferences(context, it) }
         preferences.dayAgent?.let {
-            DayAgentPreferences.applyBackupPreferences(context, it, scheduleRoomIdsByStableId)
+            DayAgentPreferences.applyBackupPreferences(
+                context = context,
+                backup = it,
+                scheduleRoomIdsByStableId = scheduleRoomIdsByStableId,
+                messageRoomIdsByStableId = messageRoomIdsByStableId,
+                readOnlyMessageIdsBySchedule = readOnlyAgentMessageIdsBySchedule,
+            )
         }
         preferences.aiImport?.let { AiImportSettingsStore.applyBackupPreferences(context, it) }
         // Scheme preferences from older backups are imported with the Room transaction. Replaying
