@@ -6,7 +6,7 @@
     <string name="settings_liquid_glass">液态玻璃调节</string>
     <string name="settings_glow_materials">质感视效</string>
     <string name="settings_widgets">小组件设置</string>
-    <string name="settings_ai_import">AI 设置</string>
+    <string name="settings_ai_import">AI 服务提供商</string>
     <string name="settings_day_agent">AI 助理</string>
     <string name="settings_schedule">课表设置</string>
     <string name="settings_period_schemes">作息管理</string>
@@ -34,7 +34,7 @@
     <string name="settings_schedule_keywords">详细 学期 总周数 开学日期 节次 时间 作息 特殊课程</string>
     <string name="settings_auto_refresh_schedule_keywords">教务 适配器 自动更新</string>
     <string name="settings_notifications_keywords">提醒 课前 铃声 勿扰 静音 明日课程 实时活动</string>
-    <string name="settings_ai_import_keywords">人工智能 导入 模型 服务 API Key 密钥</string>
+    <string name="settings_ai_import_keywords">人工智能 导入 模型 服务商 AI 设置 AI设置 API Key 密钥</string>
     <string name="settings_day_agent_keywords">对话 智能体</string>
     <string name="settings_backup_restore_keywords">导出 数据 WebDAV 网盘</string>
     <string name="settings_donate_keywords">赞助</string>

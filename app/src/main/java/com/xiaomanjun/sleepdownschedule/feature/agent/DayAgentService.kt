@@ -143,8 +143,8 @@ class DayAgentService(
         val effectiveQuestion = question.ifBlank {
             if (imageAttachments.isNotEmpty()) "请查看这张图片并回答。" else ""
         }
-        require(settings.profile.id != AiProviderPresets.none.id) { "请先在 AI 设置中选择服务商" }
-        require(settings.hasCredentialConfiguration()) { "请先在 AI 设置中配置 API Key" }
+        require(settings.profile.id != AiProviderPresets.none.id) { "请先前往「AI 服务提供商」选择服务" }
+        require(settings.hasCredentialConfiguration()) { "请先在「AI 服务提供商」中配置 API Key" }
         val normalizedConfig = settings.toProviderConfig().normalizedForRequest()
         val miMoWebSearchAvailable = importWorkspace == null && supportsMiMoOfficialWebSearch(
             providerId = normalizedConfig.providerId,

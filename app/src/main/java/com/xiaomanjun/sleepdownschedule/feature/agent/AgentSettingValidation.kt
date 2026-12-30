@@ -32,7 +32,7 @@ internal fun validateAgentAdjustments(
 internal val agentPageLabels = mapOf(
     "GLOW_MATERIALS" to "凝光材质", "AUTO_REFRESH_SCHEDULE" to "课表自动更新",
     "GENERAL" to "通用设置", "PERSONALIZATION" to "首页外观", "LIQUID_GLASS" to "液态玻璃", "WIDGETS" to "小组件",
-    "AI_IMPORT" to "AI 模型设置", "DAY_AGENT" to "AI 助理", "SCHEDULE" to "课表设置", "SCHEDULE_ADJUSTMENTS" to "调休安排",
+    "AI_IMPORT" to "AI 服务提供商", "DAY_AGENT" to "AI 助理", "SCHEDULE" to "课表设置", "SCHEDULE_ADJUSTMENTS" to "调休安排",
     "NOTIFICATIONS" to "课程提醒", "SCHEDULE_MANAGER" to "多课表管理", "BACKUP_RESTORE" to "备份与恢复",
     "ABOUT" to "关于", "CHANGELOG" to "更新日志", "DOWNLOAD" to "下载", "DONATE" to "捐赠", "PRIVACY_POLICY" to "隐私政策"
 )

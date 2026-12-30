@@ -14,7 +14,7 @@
     <string name="guide_privacy_close">关闭隐私政策</string>
     <string name="guide_close">关闭</string>
     <string name="guide_ai_service">AI 服务</string>
-    <string name="guide_ai_service_info">每日免费 AI 默认开启，额度核验会发送 ANDROID_ID 的摘要。免费 AI 教务导课会自动共享脚本，可在 AI 设置改用自有 Key。</string>
+    <string name="guide_ai_service_info">每日免费 AI 默认开启，额度核验会发送 ANDROID_ID 的摘要。免费 AI 教务导课会自动共享脚本，可在「AI 服务提供商」中改用自有 Key。</string>
     <string name="guide_ai_enable">启用在线 AI 服务</string>
     <string name="guide_ai_enabled">已启用，支持自然语言查课、调课与智能导课</string>
     <string name="guide_ai_disabled">关闭后，日视图卡片仍会显示本地课表和倒计时。</string>

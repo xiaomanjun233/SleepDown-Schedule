@@ -157,7 +157,7 @@ internal class OpenAiResponsesAgentRunner(
                         it["type"]?.jsonPrimitive?.contentOrNull?.takeIf { type -> type.matches(Regex("[a-z_]{1,40}")) }
                     }.distinct().take(6).joinToString(",").ifBlank { "empty" }
                     ChatGptUsageStatus.failed(diagnostic = "local_tools_not_returned; output_types=$outputTypes")
-                    val diagnostic = "ChatGPT 本次未返回可执行的课表工具调用，本次没有修改课程。可在 AI 设置查看调用诊断。"
+                    val diagnostic = "ChatGPT 本次未返回可执行的课表工具调用，本次没有修改课程。可在「AI 服务提供商」中查看调用诊断。"
                     onDelta(diagnostic)
                     return@step AgentHarness.Next.Complete(diagnostic)
                 }
