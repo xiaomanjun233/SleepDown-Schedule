@@ -238,23 +238,23 @@ private fun ExamListItem(exam: CampusDatedExam) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             CouiText(text = entry.title, kind = CouiTextKind.ItemTitle, color = colors.onSurface)
-            if ((date == null && entry.date.isNotBlank()) || time.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (date == null && entry.date.isNotBlank()) {
+                    CouiText(text = entry.date, kind = CouiTextKind.ItemSummary, color = secondary)
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    if (date == null && entry.date.isNotBlank()) {
-                        CouiText(text = entry.date, kind = CouiTextKind.ItemSummary, color = secondary)
-                    }
-                    if (time.isNotEmpty()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(CouiIcons.Time, null, Modifier.size(15.dp), tint = secondary)
-                            Text(text = time, style = CouiTheme.typography.menuItem, color = colors.onSurface)
-                        }
-                    }
+                    Icon(CouiIcons.Time, null, Modifier.size(15.dp), tint = secondary)
+                    Text(
+                        text = time.ifEmpty { stringResource(R.string.campus_exams_time_tbd) },
+                        style = CouiTheme.typography.menuItem,
+                        color = if (time.isEmpty()) secondary else colors.onSurface,
+                    )
                 }
             }
             if (entry.location.isNotBlank() || entry.seat.isNotBlank()) {

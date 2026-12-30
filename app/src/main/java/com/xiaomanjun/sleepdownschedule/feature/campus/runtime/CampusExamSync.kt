@@ -43,6 +43,8 @@ internal fun mapCampusExamsToCourses(
 
     return entries.mapNotNull { entry ->
         require(entry.title.isNotBlank() && entry.id.isNotBlank()) { "考试记录不完整" }
+        // Unscheduled / TBA exams stay visible in the exams cache without writing guessed slots into Room.
+        if (entry.date.isBlank() || entry.startTime.isBlank() || entry.endTime.isBlank()) return@mapNotNull null
         val date = LocalDate.parse(entry.date)
         val start = LocalTime.parse(entry.startTime)
         val end = LocalTime.parse(entry.endTime)

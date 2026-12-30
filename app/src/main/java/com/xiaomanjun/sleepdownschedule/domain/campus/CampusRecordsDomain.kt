@@ -347,17 +347,47 @@ object CampusExamParser {
     private val dateRegex = Regex("""(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})""")
     private val rangeRegex = Regex("""(\d{1,2}):(\d{2})\s*[-~—–至到]\s*(\d{1,2}):(\d{2})""")
     private val singleRegex = Regex("""(\d{1,2}):(\d{2})""")
+    private val unscheduledRegex = Regex("""未安排|待定|待安排|未排考|未排|待通知|未公布|tbd|tba""", RegexOption.IGNORE_CASE)
+    private val dateOnlySuffixRegex = Regex("""^\s*日?\s*$""")
 
-    fun parseExamTime(raw: String): CampusExamTime? {
-        val text = raw.trim()
-            .replace('：', ':')
-            .replace('～', '~')
-            .replace('—', '-')
-            .replace('–', '-')
-            .replace('\u3000', ' ')
+    private fun normalizeTimeText(raw: String): String = raw.trim()
+        .replace('：', ':')
+        .replace('～', '~')
+        .replace('—', '-')
+        .replace('–', '-')
+        .replace('\u3000', ' ')
+
+    private fun parseIsoDate(text: String): String? {
         val dateMatch = dateRegex.find(text) ?: return null
         val iso = "${dateMatch.groupValues[1]}-${dateMatch.groupValues[2].padStart(2, '0')}-${dateMatch.groupValues[3].padStart(2, '0')}"
-        if (runCatching { LocalDate.parse(iso) }.isFailure) return null
+        return iso.takeIf { runCatching { LocalDate.parse(it) }.isSuccess }
+    }
+
+    private fun parseUnscheduledDate(timeText: String, noteText: String): String? {
+        val normTime = normalizeTimeText(timeText)
+        if (normTime.isNotEmpty()) {
+            // Reject strings with clock tokens (e.g. "2026-03-12 25:30-26:00") so bad times still abort the batch.
+            if (':' in normTime) return null
+            val match = dateRegex.find(normTime)
+            if (match != null) {
+                val iso = parseIsoDate(normTime) ?: return null
+                val remainder = normTime.removeRange(match.range)
+                return if (unscheduledRegex.containsMatchIn(remainder) || dateOnlySuffixRegex.matches(remainder)) {
+                    iso
+                } else {
+                    null
+                }
+            }
+            return "".takeIf { unscheduledRegex.containsMatchIn(normTime) }
+        }
+        if (noteText.isBlank() || !unscheduledRegex.containsMatchIn(noteText)) return null
+        if (noteText.contains("地点") && !noteText.contains("时间")) return null
+        return parseIsoDate(normalizeTimeText(noteText)).orEmpty()
+    }
+
+    fun parseExamTime(raw: String): CampusExamTime? {
+        val text = normalizeTimeText(raw)
+        val iso = parseIsoDate(text) ?: return null
         fun minutes(hour: String, minute: String): Int? {
             val h = hour.toInt().takeIf { it in 0..23 } ?: return null
             val m = minute.toInt().takeIf { it in 0..59 } ?: return null
@@ -382,14 +412,20 @@ object CampusExamParser {
         return records.map { record ->
             require(record.title.isNotBlank()) { "考试名称缺失，已保留原有安排" }
             val timeText = record.value("time", listOf("时间", "考试时间", "Time"))
-            val parsed = requireNotNull(parseExamTime(timeText)) { "考试时间不完整，已保留原有安排" }
+            val rawNote = record.value("note", listOf("备注", "Note"))
+            val parsed = parseExamTime(timeText)
+            val unscheduledDate = if (parsed == null) parseUnscheduledDate(timeText, rawNote) else null
+            require(parsed != null || unscheduledDate != null) { "考试时间不完整，已保留原有安排" }
+            val date = parsed?.date ?: unscheduledDate.orEmpty()
+            val start = parsed?.start.orEmpty()
+            val end = parsed?.end.orEmpty()
             val location = record.value("location", listOf("地点", "考试地点", "Location"))
             val seat = record.value("seat", listOf("座位号", "座位", "Seat"))
             val examName = record.value("examName", listOf("考试", "考试类型", "考试科目", "Exam"))
             val term = record.value("term", listOf("学期", "学年学期", "Term", "Semester"))
             val note = listOfNotNull(
                 examName.takeIf { it.isNotBlank() && !record.title.contains(it) },
-                record.value("note", listOf("备注", "Note")).takeIf { it.isNotBlank() },
+                rawNote.takeIf { it.isNotBlank() },
             ).joinToString(" · ")
             // Prefer an explicit school-supplied stable exam/course ID when available.
             // Otherwise derive a stable identity from title, term, and exam slot without volatile room/seat.
@@ -400,7 +436,7 @@ object CampusExamParser {
             val baseSeed = if (stableRemoteId.isNotEmpty()) {
                 listOf(packId, "id", term.trim(), stableRemoteId).joinToString("|")
             } else {
-                listOf(packId, term.trim(), record.title.trim(), parsed.date, parsed.start, parsed.end)
+                listOf(packId, term.trim(), record.title.trim(), date, start, end)
                     .joinToString("|")
             }
             val occurrence = seenSeeds.merge(baseSeed, 1, Int::plus) ?: 1
@@ -408,9 +444,9 @@ object CampusExamParser {
             CampusExamEntry(
                 id = prefix + CampusCrypto.md5Hex(seed.toByteArray(Charsets.UTF_8)).take(16),
                 title = record.title,
-                date = parsed.date,
-                startTime = parsed.start,
-                endTime = parsed.end,
+                date = date,
+                startTime = start,
+                endTime = end,
                 location = location,
                 seat = seat,
                 note = note,

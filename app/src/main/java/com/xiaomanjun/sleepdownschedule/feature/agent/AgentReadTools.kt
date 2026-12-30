@@ -287,9 +287,11 @@ private fun agentCampusExamsResult(facts: DayAgentFacts): String {
                     1 -> "（明天）"
                     else -> "（还有 ${d} 天）"
                 }
+                val dateText = e.date.ifBlank { "时间未安排" }
                 val time = listOf(e.startTime, e.endTime).filter { it.isNotBlank() }.joinToString("-")
-                append("- ${e.title.toAgentCompactField()} | 日期=${e.date}$countdown")
+                append("- ${e.title.toAgentCompactField()} | 日期=$dateText$countdown")
                 if (time.isNotBlank()) append(" | 时间=$time")
+                else if (e.date.isNotBlank()) append(" | 时间=未安排")
                 if (e.location.isNotBlank()) append(" | 地点=${e.location.toAgentCompactField()}")
                 if (e.seat.isNotBlank()) append(" | 座位=${e.seat.toAgentCompactField()}")
                 if (e.note.isNotBlank()) append(" | 备注=${e.note.toAgentCompactField()}")

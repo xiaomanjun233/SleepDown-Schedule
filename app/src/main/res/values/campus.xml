@@ -129,6 +129,7 @@
     <string name="campus_exams_today">今天</string>
     <string name="campus_exams_days_left">还有 %1$d 天</string>
     <string name="campus_exams_seat">座位 %1$s</string>
+    <string name="campus_exams_time_tbd">时间未安排</string>
     <string name="campus_exams_empty_hint">暂未缓存考试安排，配置账号后点击右上角同步。</string>
     <string name="campus_exams_sync_ok">已同步 %1$d 场考试</string>
 

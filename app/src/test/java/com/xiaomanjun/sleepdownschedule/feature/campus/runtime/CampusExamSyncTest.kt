@@ -109,4 +109,17 @@ class CampusExamSyncTest {
         assertEquals((4.0 * 4 + 3.6 * 2) / 6.0, gpa, 1e-6)
         assertEquals((94.0 * 4 + 86.0 * 2) / 6.0, avg, 1e-6)
     }
+
+    @Test
+    fun unscheduledCampusExamsAreSkippedFromScheduleMappingWithoutBlockingScheduledOnes() {
+        val config = defaultConfig().copy(id = 2, totalWeeks = 20, termStartDate = "2026-03-02")
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45", 2), PeriodEntity(2, "08:55", "09:40", 2))
+        val entries = listOf(
+            CampusExamEntry("ex_ok", "系统解剖学", "2026-03-11", "08:00", "09:40", "A101", "12", ""),
+            CampusExamEntry("ex_date_only", "组织学", "2026-03-12", "", "", "", "", "2026-03-12 时间未安排"),
+            CampusExamEntry("ex_tba", "局部解剖学", "", "", "", "", "", "时间未安排"),
+        )
+        val mapped = mapCampusExamsToCourses("ahmu", "binding_1", entries, config, periods)
+        assertEquals(listOf("系统解剖学"), mapped.map { it.name })
+    }
 }
