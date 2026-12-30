@@ -22,7 +22,7 @@ import com.xiaomanjun.sleepdownschedule.model.QuickScheduleDraft
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerState
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.forSchedule
 import com.xiaomanjun.sleepdownschedule.model.AppState
-import com.xiaomanjun.sleepdownschedule.resolveScheduleCurrentWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.resolveScheduleCurrentWeek
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

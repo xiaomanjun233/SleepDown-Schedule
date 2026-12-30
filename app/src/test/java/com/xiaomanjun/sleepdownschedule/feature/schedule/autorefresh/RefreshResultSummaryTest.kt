@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchool
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.describeAdapterRefresh
 import org.junit.Assert.assertTrue
 import org.junit.Test

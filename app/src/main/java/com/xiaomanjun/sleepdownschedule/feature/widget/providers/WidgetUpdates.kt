@@ -1,5 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
+import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseStartTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate
+import com.xiaomanjun.sleepdownschedule.model.AppState
+
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -10,7 +18,6 @@ import android.os.Build
 import android.util.Log
 import android.util.SizeF
 import android.widget.RemoteViews
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.data.preferences.DayAgentPreferences
@@ -27,11 +34,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private val widgetWorkMutex = Mutex()
 
@@ -63,13 +72,13 @@ internal fun launchWidgetWork(
 
 internal fun widgetProviderComponent(context: Context, type: WidgetAppearanceVariant): ComponentName {
     val provider = when (type) {
-        WidgetAppearanceVariant.COURSES_LARGE -> TodayCoursesWidgetProvider::class.java
-        WidgetAppearanceVariant.COURSES_SQUARE -> TodayCoursesSquareWidgetProvider::class.java
-        WidgetAppearanceVariant.TODAY_TOMORROW -> TodayTomorrowWidgetProvider::class.java
-        WidgetAppearanceVariant.WEEK_SCHEDULE -> WeekScheduleWidgetProvider::class.java
-        WidgetAppearanceVariant.TODAY_ASSISTANT -> TodayAssistantWidgetProvider::class.java
+        WidgetAppearanceVariant.COURSES_LARGE -> AppComponentNames.TodayCoursesWidgetProvider
+        WidgetAppearanceVariant.COURSES_SQUARE -> AppComponentNames.TodayCoursesSquareWidgetProvider
+        WidgetAppearanceVariant.TODAY_TOMORROW -> AppComponentNames.TodayTomorrowWidgetProvider
+        WidgetAppearanceVariant.WEEK_SCHEDULE -> AppComponentNames.WeekScheduleWidgetProvider
+        WidgetAppearanceVariant.TODAY_ASSISTANT -> AppComponentNames.TodayAssistantWidgetProvider
     }
-    return ComponentName(context, provider)
+    return AppComponentNames.componentName(context, provider)
 }
 
 internal suspend fun widgetWeather(context: Context, type: WidgetAppearanceVariant): AgentWeatherSnapshot? =
@@ -85,18 +94,32 @@ internal fun renderWidget(
     appearance: WidgetAppearanceEntity,
     size: WidgetRenderSize,
     weather: AgentWeatherSnapshot?,
-    transparentBackground: Boolean = false
+    transparentBackground: Boolean = false,
+    softGlass: Boolean = false,
+    useSystemBackgroundId: Boolean = false
 ): RemoteViews = when (type) {
     WidgetAppearanceVariant.COURSES_LARGE ->
-        TodayCoursesWidgetRenderer.buildViews(context, state, TodayWidgetVariant.LARGE, appearance, size)
+        TodayCoursesWidgetRenderer.buildViews(
+            context, state, TodayWidgetVariant.LARGE, appearance, size,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
     WidgetAppearanceVariant.COURSES_SQUARE ->
-        TodayCoursesWidgetRenderer.buildViews(context, state, TodayWidgetVariant.SQUARE, appearance, size)
+        TodayCoursesWidgetRenderer.buildViews(
+            context, state, TodayWidgetVariant.SQUARE, appearance, size,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
     WidgetAppearanceVariant.TODAY_TOMORROW ->
-        TodayTomorrowWidgetRenderer.buildViews(context, state, appearance, size)
+        TodayTomorrowWidgetRenderer.buildViews(
+            context, state, appearance, size, transparentBackground,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
     WidgetAppearanceVariant.WEEK_SCHEDULE ->
         WeekScheduleWidgetRenderer.buildViews(context, state, appearance, size, transparentBackground)
     WidgetAppearanceVariant.TODAY_ASSISTANT ->
-        TodayAssistantWidgetRenderer.buildViews(context, state, weather, appearance, size)
+        TodayAssistantWidgetRenderer.buildViews(
+            context, state, weather, appearance, size,
+            softGlass = softGlass, useSystemBackgroundId = useSystemBackgroundId
+        )
 }
 
 internal object WidgetUpdates {
@@ -115,40 +138,132 @@ internal object WidgetUpdates {
             action == Intent.ACTION_TIMEZONE_CHANGED
 
     fun refreshAsync(context: Context, manager: AppWidgetManager, type: WidgetAppearanceVariant, ids: IntArray) =
-        launchWidgetWork(context) { update(context, manager, type, ids) }
+        launchWidgetWork(context) {
+            update(context, manager, type, ids)
+            context.vendorWidgetBridgeOrNull()?.providerComponent(context, type)?.let { provider ->
+                val vendorIds = manager.getAppWidgetIds(provider)
+                if (vendorIds.isNotEmpty()) {
+                    update(context, manager, type, vendorIds, vendorWidget = true)
+                }
+            }
+        }
+
+    fun refreshVendorAsync(context: Context, manager: AppWidgetManager, type: WidgetAppearanceVariant, ids: IntArray) =
+        launchWidgetWork(context) { update(context, manager, type, ids, vendorWidget = true) }
 
     fun refreshAllAsync(context: Context): Job = launchWidgetWork(context) {
+        refreshAllLocked(context)
+    }
+
+    /**
+     * Awaitable full widget refresh for restore and schedule-review commits so callers observe
+     * real per-widget render/publish failures instead of discarding an async [Job].
+     */
+    suspend fun refreshAll(context: Context): WidgetRefreshReport = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val repository = appContext.scheduleData.repository
+        widgetWorkMutex.withLock {
+            val refresh = WidgetRefresh(repository)
+            val report = refresh.refreshAllLocked(appContext)
+            val alarmFailure = try {
+                scheduleNextBoundaryRefresh(appContext, refresh)
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Log.e("ScheduleWidget", "Failed to schedule widget boundary refresh", error)
+                WidgetRefreshFailure(
+                    variant = null,
+                    appWidgetId = null,
+                    reason = "boundary refresh: ${error.message ?: error.javaClass.simpleName}"
+                )
+            }
+            if (alarmFailure == null) report else report.copy(failures = report.failures + alarmFailure)
+        }
+    }
+
+    private suspend fun WidgetRefresh.refreshAllLocked(context: Context): WidgetRefreshReport {
         val manager = AppWidgetManager.getInstance(context)
+        var updatedCount = 0
+        val failures = mutableListOf<WidgetRefreshFailure>()
+        val vendorBridge = context.vendorWidgetBridgeOrNull()
         for (type in WidgetAppearanceVariant.entries) {
             val ids = manager.getAppWidgetIds(widgetProviderComponent(context, type))
-            update(context, manager, type, ids)
+            val result = update(context, manager, type, ids)
+            updatedCount += result.updatedCount
+            failures += result.failures
+            vendorBridge?.providerComponent(context, type)?.let { provider ->
+                val vendorIds = manager.getAppWidgetIds(provider)
+                if (vendorIds.isNotEmpty()) {
+                    val vendorResult = update(context, manager, type, vendorIds, vendorWidget = true)
+                    updatedCount += vendorResult.updatedCount
+                    failures += vendorResult.failures
+                }
+            }
         }
-        publishPreviews(context, manager)
+        try {
+            publishPreviews(context, manager)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Log.e("ScheduleWidget", "Failed to publish widget previews", error)
+            failures += WidgetRefreshFailure(
+                variant = null,
+                appWidgetId = null,
+                reason = "preview: ${error.message ?: error.javaClass.simpleName}"
+            )
+        }
+        return WidgetRefreshReport(updatedCount = updatedCount, failures = failures)
     }
 
     private suspend fun WidgetRefresh.update(
         context: Context,
         manager: AppWidgetManager,
         type: WidgetAppearanceVariant,
-        ids: IntArray
-    ) {
-        if (ids.isEmpty()) return
+        ids: IntArray,
+        vendorWidget: Boolean = false
+    ): WidgetRefreshReport {
+        if (ids.isEmpty()) return WidgetRefreshReport()
         val app = context.applicationContext as WidgetAppearanceOwner
         val state = snapshot()
         val weather = widgetWeather(context, type)
+        val softGlass = vendorWidget && context.vendorWidgetBridgeOrNull()?.softGlassEnabled == true
+        var updatedCount = 0
+        val failures = mutableListOf<WidgetRefreshFailure>()
         ids.forEach { id ->
-            val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)
-            // The scrollable week layout takes the host's single effective size.
-            val result = if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) {
-                renderWidget(context, type, state, appearance, widgetRenderSize(manager, id, type), weather)
-            } else {
-                widgetResponsiveViews(widgetRenderSizes(manager, id, type).map { size ->
-                    size to renderWidget(context, type, state, appearance, size, weather)
-                })
+            try {
+                val appearance = app.widgetAppearanceRepository.get(type, WidgetDefaultAppearanceId)
+                // The scrollable week layout takes the host's single effective size.
+                val result = if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) {
+                    renderWidget(context, type, state, appearance, widgetRenderSize(manager, id, type), weather)
+                } else {
+                    widgetResponsiveViews(widgetRenderSizes(manager, id, type).map { size ->
+                        size to renderWidget(
+                            context = context,
+                            type = type,
+                            state = state,
+                            appearance = appearance,
+                            size = size,
+                            weather = weather,
+                            softGlass = softGlass,
+                            useSystemBackgroundId = vendorWidget
+                        )
+                    })
+                }
+                manager.updateAppWidget(id, result)
+                updatedCount += 1
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Log.e("ScheduleWidget", "Failed to update $type widget $id", error)
+                failures += WidgetRefreshFailure(
+                    variant = type,
+                    appWidgetId = id,
+                    reason = "${type.key}#$id: ${error.message ?: error.javaClass.simpleName}"
+                )
             }
-            runCatching { manager.updateAppWidget(id, result) }
-                .onFailure { Log.e("ScheduleWidget", "Failed to update $type widget $id", it) }
         }
+        return WidgetRefreshReport(updatedCount = updatedCount, failures = failures)
     }
 
     private fun publishPreviews(context: Context, manager: AppWidgetManager) {
@@ -159,7 +274,7 @@ internal object WidgetUpdates {
                 val preview = RemoteViews(context.packageName, R.layout.widget_preview_today_tomorrow)
                 val size = canonicalWidgetPreviewSize(WidgetAppearanceVariant.TODAY_TOMORROW)
                 publishedTodayTomorrowPreview = manager.setWidgetPreview(
-                    ComponentName(context, TodayTomorrowWidgetProvider::class.java),
+                    widgetProviderComponent(context, WidgetAppearanceVariant.TODAY_TOMORROW),
                     android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
                     RemoteViews(mapOf(SizeF(size.widthDp.toFloat(), size.heightDp.toFloat()) to preview))
                 )
@@ -177,7 +292,7 @@ internal object WidgetUpdates {
                     SizeF(previewSize.widthDp.toFloat(), previewSize.heightDp.toFloat()) to preview
                 ))
                 if (manager.setWidgetPreview(
-                        ComponentName(context, TodayCoursesWidgetProvider::class.java),
+                        widgetProviderComponent(context, WidgetAppearanceVariant.COURSES_LARGE),
                         android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
                         sizedPreview
                     )) {
@@ -188,14 +303,22 @@ internal object WidgetUpdates {
     }
 
     private fun refreshPendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, TodayCoursesWidgetProvider::class.java).setAction(ACTION_REFRESH)
+        val intent = AppComponentNames.intentFor(context, AppComponentNames.TodayCoursesWidgetProvider)
+            .setAction(ACTION_REFRESH)
         return PendingIntent.getBroadcast(context, 2402, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     internal suspend fun scheduleNextBoundaryRefresh(context: Context, refresh: WidgetRefresh) {
         val manager = AppWidgetManager.getInstance(context)
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        if (WidgetAppearanceVariant.entries.none { manager.getAppWidgetIds(widgetProviderComponent(context, it)).isNotEmpty() }) {
+        val vendorBridge = context.vendorWidgetBridgeOrNull()
+        val hasAnyInstalled = WidgetAppearanceVariant.entries.any { type ->
+            manager.getAppWidgetIds(widgetProviderComponent(context, type)).isNotEmpty() ||
+                vendorBridge?.providerComponent(context, type)?.let {
+                    manager.getAppWidgetIds(it).isNotEmpty()
+                } == true
+        }
+        if (!hasAnyInstalled) {
             alarm.cancel(refreshPendingIntent(context))
             return
         }

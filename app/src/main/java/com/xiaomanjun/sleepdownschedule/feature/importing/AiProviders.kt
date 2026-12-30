@@ -1,7 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.util.Base64
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
@@ -46,7 +45,7 @@ internal fun AiScheduleInput.RawFile.filePart(responses: Boolean) = buildJsonObj
 }
 
 internal interface AiScheduleImportProvider {
-    fun parseSchedule(
+    suspend fun parseSchedule(
         config: AiProviderConfig,
         input: AiScheduleInput,
         networkContext: AiImportNetworkContext
@@ -54,7 +53,7 @@ internal interface AiScheduleImportProvider {
 }
 
 internal class OpenAiCompatibleChatProvider : AiScheduleImportProvider {
-    override fun parseSchedule(
+    override suspend fun parseSchedule(
         config: AiProviderConfig,
         input: AiScheduleInput,
         networkContext: AiImportNetworkContext
@@ -208,7 +207,7 @@ internal class OpenAiCompatibleChatProvider : AiScheduleImportProvider {
 }
 
 internal class OpenAiResponsesProvider : AiScheduleImportProvider {
-    override fun parseSchedule(
+    override suspend fun parseSchedule(
         config: AiProviderConfig,
         input: AiScheduleInput,
         networkContext: AiImportNetworkContext

@@ -30,9 +30,9 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.SchedulePickerSt
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHostContent
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHostContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -159,7 +159,7 @@ internal fun BoxScope.HomeScheduleManager(
                 settings.show(picker.quickDraftFor(newId), returnToManager = true)
             }
         },
-        onShare = share@{ scheduleId, shareType ->
+        onShare = share@{ scheduleId, shareType, shareScope ->
             val snapshot = allSchedulesState
             val profile = snapshot.schedules.firstOrNull { it.id == scheduleId }
             val config = snapshot.allConfigs.firstOrNull { it.id == scheduleId }
@@ -170,7 +170,7 @@ internal fun BoxScope.HomeScheduleManager(
             }
             val source = ScheduleShareSource(profile.name, config, periods,
                 snapshot.allCourses.filter { it.scheduleId == scheduleId }, snapshot.timetableCatalog)
-            appScope.launch { source.share(context, shareType) }
+            appScope.launch { source.share(context, shareType, shareScope) }
         },
         onCustomize = { scheduleId ->
             if (pickerState.phase is CustomizeUiState.Picker) {

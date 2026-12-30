@@ -5,7 +5,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.*
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax
+import com.xiaomanjun.sleepdownschedule.model.LiquidCourseCardBlurMax
 import com.xiaomanjun.sleepdownschedule.transition.legacy.homeMenuDestinationTrajectoryGeometry
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.homePersonalizationTrajectoryGeometry
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.legacyHomeMenuDestinationMorphSpec

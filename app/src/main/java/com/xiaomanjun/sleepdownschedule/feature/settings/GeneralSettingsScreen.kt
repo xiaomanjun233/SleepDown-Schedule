@@ -16,7 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.HomeStartMode
+import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled
@@ -33,7 +33,7 @@ import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.GlassPreferenceSection
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup

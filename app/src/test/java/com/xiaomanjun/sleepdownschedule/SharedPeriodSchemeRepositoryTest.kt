@@ -11,7 +11,7 @@ import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import com.xiaomanjun.sleepdownschedule.model.*
 import com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangImportSession
-import com.xiaomanjun.sleepdownschedule.feature.importing.CanonicalScheduleJson
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.feature.importing.buildCanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodec
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorDraft

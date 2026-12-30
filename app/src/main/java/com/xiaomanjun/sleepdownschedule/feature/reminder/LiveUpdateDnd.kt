@@ -11,8 +11,8 @@ import android.provider.Settings
 import android.service.notification.Condition
 import android.util.Log
 import androidx.core.content.edit
-import com.xiaomanjun.sleepdownschedule.MainActivity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 
 /** Manual notification action. The automatic class rule has a separate owner and condition. */
 internal object LiveUpdateDnd {
@@ -172,7 +172,7 @@ internal object LiveUpdateDnd {
         }
         val ruleId = existingEntry?.first ?: manager.addAutomaticZenRule(
             AutomaticZenRule.Builder(localizedRuleName, conditionId)
-                .setConfigurationActivity(ComponentName(context, MainActivity::class.java))
+                .setConfigurationActivity(AppComponentNames.componentName(context, AppComponentNames.MainActivity))
                 .setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
                 .setEnabled(true)
                 .setManualInvocationAllowed(true)

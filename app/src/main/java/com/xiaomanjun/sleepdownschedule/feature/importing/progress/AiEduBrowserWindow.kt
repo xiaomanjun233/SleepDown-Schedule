@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
+import com.xiaomanjun.sleepdownschedule.ui.interaction.softBlurEnter
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduBrowserSessions
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity

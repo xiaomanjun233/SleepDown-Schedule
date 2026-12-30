@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduBridgeInteractionRequest
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduBridgeInteractionRequest
 import org.junit.Assert.*
 import org.junit.Test
 

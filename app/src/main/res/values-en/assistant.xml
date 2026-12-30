@@ -30,6 +30,8 @@
     <string name="assistant_undo">Undo changes</string>
     <string name="assistant_applied">Applied and verified: %1$s</string>
     <string name="assistant_saving">Saving and checking…</string>
+    <string name="assistant_history_readonly">Historical backup plan is read-only; ask again to regenerate</string>
+    <string name="assistant_resume_steps">Resume remaining steps (%1$d/%2$d done)</string>
 
     <string name="assistant_configure_api_key">Set up API key</string>
     <string name="assistant_choose_image">Choose image</string>
@@ -175,7 +177,7 @@
     <string name="assistant_page_personalization">Home appearance</string>
     <string name="assistant_page_liquid_glass">Liquid glass</string>
     <string name="assistant_page_widgets">Widgets</string>
-    <string name="assistant_page_ai_import">AI model settings</string>
+    <string name="assistant_page_ai_import">@string/settings_ai_import</string>
     <string name="assistant_page_day_agent">AI Assistant</string>
     <string name="assistant_page_schedule">Schedule settings</string>
     <string name="assistant_page_schedule_adjustments">Holiday adjustments</string>

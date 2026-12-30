@@ -1,6 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExprEngine
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusWebLogin
+import com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusCookieJar
+import com.xiaomanjun.sleepdownschedule.feature.campus.session.origin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -11,8 +14,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import okhttp3.Cookie
-import okhttp3.CookieJar
-import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -32,53 +33,6 @@ data class CampusHttpResult(
     val contentType: String,
 )
 
-internal val HttpUrl.origin: String get() = "$scheme://$host:$port"
-
-/** In-memory-only Cookie jar for one campus pack session. Never persisted to disk. */
-class CampusCookieJar : CookieJar {
-    data class Entry(val origin: String, val cookie: Cookie)
-
-    private val lock = Any()
-    private val store = mutableListOf<Entry>()
-
-    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        if (cookies.isEmpty()) return
-        synchronized(lock) {
-            for (incoming in cookies) {
-                store.removeAll { (origin, cookie) ->
-                    origin == url.origin && cookie.name == incoming.name &&
-                        cookie.domain == incoming.domain && cookie.path == incoming.path
-                }
-                if (incoming.expiresAt > System.currentTimeMillis()) {
-                    store.add(Entry(url.origin, incoming))
-                }
-            }
-        }
-    }
-
-    override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(lock) {
-        val now = System.currentTimeMillis()
-        store.removeAll { it.cookie.expiresAt <= now }
-        store.filter { it.origin == url.origin && it.cookie.matches(url) }
-            .map { it.cookie }.sortedByDescending { it.path.length }
-    }
-
-    fun headerFor(url: String): String {
-        val parsed = url.toHttpUrlOrNull() ?: return ""
-        val matching = loadForRequest(parsed)
-        return matching.joinToString("; ") { "${it.name}=${it.value}" }
-    }
-
-    fun snapshot(): List<Entry> = synchronized(lock) { store.toList() }
-
-    fun restore(cookies: List<Entry>) = synchronized(lock) {
-        store.clear()
-        store.addAll(cookies)
-    }
-
-    fun clear() = synchronized(lock) { store.clear() }
-}
-
 /**
  * Pure HTTP transport for Campus Packs built on OkHttp 4.12.
  * Supports manual 3xx redirect chaining (up to 12 hops absorbing `Set-Cookie`),
@@ -88,12 +42,13 @@ class CampusHttpClient(
     connectTimeoutSeconds: Long = 20L,
     readTimeoutSeconds: Long = 20L,
     private val maxResponseBytes: Long = 8L * 1024L * 1024L,
+    client: OkHttpClient.Builder = sharedBaseClient.newBuilder(),
 ) {
-    private val baseClient = OkHttpClient.Builder()
-        .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
-        .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
+    private val baseClient = client
         .followRedirects(false)
         .followSslRedirects(false)
+        .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
+        .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
         .build()
 
     fun execute(
@@ -105,7 +60,12 @@ class CampusHttpClient(
         cookieJar: CampusCookieJar,
         manualRedirect: Boolean,
         acceptHttpError: Boolean,
+        webLogin: CampusWebLogin? = null,
     ): CampusHttpResult {
+        if (webLogin != null) {
+            webLogin.checkTarget(url)
+            require(headers.none { it.first.trim().lowercase() in setOf("cookie", "host") })
+        }
         var currentUrl = url.toHttpUrlOrNull() ?: throw IOException("请求地址无效")
         var currentHeaders = headers
         var currentMethod = method.uppercase(Locale.ROOT)
@@ -134,6 +94,9 @@ class CampusHttpClient(
             requestBuilder.method(currentMethod, requestBody)
             // Handle cookies here so a pack's explicit Cookie header wins over the jar.
             baseClient.newCall(requestBuilder.build()).execute().use { response ->
+                if (webLogin != null && (response.code in 300..399 || response.code == 401 || response.code == 403)) {
+                    throw CampusSessionExpiredException("教务会话已失效，请重新网页登录")
+                }
                 cookieJar.saveFromResponse(currentUrl, Cookie.parseAll(currentUrl, response.headers))
                 val status = response.code
                 if (status in RedirectStatuses) {
@@ -193,6 +156,10 @@ class CampusHttpClient(
         private val BodyHeaders = setOf("content-type", "content-length", "transfer-encoding")
         private val CharsetMetaRegex = Regex("(?i)charset\\s*=\\s*[\"']?([A-Za-z0-9_\\-]+)")
         private val json = Json { ignoreUnknownKeys = true }
+        private val sharedBaseClient: OkHttpClient by lazy {
+            OkHttpClient()
+        }
+        val shared: CampusHttpClient by lazy { CampusHttpClient() }
 
         fun resolveCharset(explicit: String, contentType: String, bytes: ByteArray): Charset {
             val fromExplicit = explicit.trim().takeIf { it.isNotEmpty() }

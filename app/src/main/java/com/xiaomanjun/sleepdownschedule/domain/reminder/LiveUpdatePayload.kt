@@ -17,13 +17,16 @@ internal data class LiveUpdateSegment(
 
 internal enum class LiveUpdatePhase { BEFORE_CLASS, IN_CLASS, BREAK, FINISHED, TOMORROW }
 
+internal enum class LiveUpdateTransitionKind { CLASS_START, BREAK_START, END }
+
 internal data class LiveUpdateStatus(
     val phase: LiveUpdatePhase,
     val statusText: String,
     val detailText: String,
     val minutesToTransition: Int,
     val nextTransitionAtMillis: Long?,
-    val progressPercent: Int? = null
+    val progressPercent: Int? = null,
+    val transitionKind: LiveUpdateTransitionKind? = null,
 )
 
 internal data class LiveUpdatePayload(
@@ -63,6 +66,14 @@ internal data class LiveUpdatePayload(
         ?: runCatching { LocalTime.parse(timeText.substringBefore("-").trim()) }.getOrNull()
 
     fun isPreview(): Boolean = muteKey.startsWith("preview:")
+
+    /** Normalized HH:mm start time for tomorrow reminders, including legacy `"08:00开始"` alarms. */
+    fun tomorrowStartTimeText(): String? {
+        if (timeText.isBlank()) return null
+        val trimmed = timeText.trim()
+        val stripped = trimmed.removeSuffix("开始").trim()
+        return stripped.takeIf { it.isNotEmpty() && trimmed.endsWith("开始") }
+    }
 
     private fun preparationOnlyStopAtMillis(): Long? {
         val start = startAtMillis() ?: return null
@@ -187,7 +198,8 @@ internal data class LiveUpdatePayload(
                 statusText = if (minutes <= 0) readyLabel else countdownLabel,
                 detailText = timeText,
                 minutesToTransition = minutes,
-                nextTransitionAtMillis = first.startAtMillis
+                nextTransitionAtMillis = first.startAtMillis,
+                transitionKind = LiveUpdateTransitionKind.CLASS_START,
             )
         }
         timeline.forEachIndexed { index, segment ->
@@ -214,7 +226,12 @@ internal data class LiveUpdatePayload(
                         nowMillis,
                         if (breakStatusEnabled) segment.startAtMillis else first.startAtMillis,
                         transition
-                    )
+                    ),
+                    transitionKind = if (breakStatusEnabled && nextSegment != null) {
+                        LiveUpdateTransitionKind.BREAK_START
+                    } else {
+                        LiveUpdateTransitionKind.END
+                    },
                 )
             }
             val nextSegment = timeline.getOrNull(index + 1)
@@ -227,7 +244,8 @@ internal data class LiveUpdatePayload(
                         detailText = "${formatTime(last.endAtMillis)}$endVerb · 还有${minutes}分钟",
                         minutesToTransition = minutes,
                         nextTransitionAtMillis = last.endAtMillis,
-                        progressPercent = elapsedPercent(nowMillis, first.startAtMillis, last.endAtMillis)
+                        progressPercent = elapsedPercent(nowMillis, first.startAtMillis, last.endAtMillis),
+                        transitionKind = LiveUpdateTransitionKind.END,
                     )
                 }
                 val minutes = minutesUntil(nowMillis, nextSegment.startAtMillis)
@@ -237,7 +255,8 @@ internal data class LiveUpdatePayload(
                     detailText = "${formatTime(nextSegment.startAtMillis)}上课 · 还有${minutes}分钟",
                     minutesToTransition = minutes,
                     nextTransitionAtMillis = nextSegment.startAtMillis,
-                    progressPercent = elapsedPercent(nowMillis, segment.endAtMillis, nextSegment.startAtMillis)
+                    progressPercent = elapsedPercent(nowMillis, segment.endAtMillis, nextSegment.startAtMillis),
+                    transitionKind = LiveUpdateTransitionKind.CLASS_START,
                 )
             }
         }

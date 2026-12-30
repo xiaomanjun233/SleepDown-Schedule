@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

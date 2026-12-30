@@ -38,7 +38,12 @@ internal data class RefreshCourse(
 
     fun contentKey() = copy(id = 0, color = null, name = name.trim(),
         teacher = teacher.orEmpty().trim(), location = location.orEmpty().trim(), note = note.orEmpty().trim(),
-        periods = periods.distinct().sorted(), weeks = weeks.distinct().sorted())
+        periods = periods.distinct().sorted(), weeks = effectiveWeeks(), parity = WeekParity.ALL.name)
+
+    fun effectiveWeeks(): List<Int> {
+        val weekParity = WeekParity.valueOf(parity)
+        return weeks.filter { it > 0 && parityMatches(weekParity, it) }.distinct().sorted()
+    }
 
     companion object {
         fun from(course: CourseEntity): RefreshCourse = course.originalArrangement().let {
@@ -124,7 +129,11 @@ private fun alignRefreshWeeks(
 }
 
 /** Match exact contents first, then only unambiguous pairs. Repeated lessons never pair arbitrarily. */
-internal fun refreshDifferences(before: List<RefreshCourse>, after: List<RefreshCourse>): List<RefreshDifference> {
+internal fun refreshDifferences(
+    before: List<RefreshCourse>,
+    after: List<RefreshCourse>,
+    allowRemovals: Boolean = true,
+): List<RefreshDifference> {
     // Consume exact duplicates once. Avoid repeatedly sorting weeks and periods for every pair.
     val available = mutableMapOf<RefreshCourse, ArrayDeque<Int>>()
     after.forEachIndexed { index, row -> available.getOrPut(row.contentKey()) { ArrayDeque() }.addLast(index) }
@@ -137,30 +146,69 @@ internal fun refreshDifferences(before: List<RefreshCourse>, after: List<Refresh
     val fresh = after.filterIndexedTo(mutableListOf()) { index, _ -> !matched[index] }
     val result = mutableListOf<RefreshDifference>()
     alignRefreshWeeks(old, fresh, result)
+    fun addPaired(previous: RefreshCourse, incoming: RefreshCourse) {
+        if (allowRemovals) {
+            result += RefreshDifference(previous, incoming)
+            return
+        }
+        val beforeWeeks = previous.effectiveWeeks()
+        val afterWeeks = incoming.effectiveWeeks()
+        val missingWeeks = beforeWeeks - afterWeeks.toSet()
+        if (missingWeeks.isEmpty()) {
+            result += RefreshDifference(previous, incoming)
+            return
+        }
+        val combinedWeeks = (afterWeeks + missingWeeks).distinct().sorted()
+        val protectedIncoming = incoming.copy(weeks = combinedWeeks, parity = WeekParity.ALL.name)
+        val sameNonWeekContent = protectedIncoming.contentKey().copy(weeks = emptyList(), parity = "") ==
+            previous.contentKey().copy(weeks = emptyList(), parity = "")
+        if (!sameNonWeekContent || combinedWeeks != beforeWeeks) {
+            result += RefreshDifference(previous, protectedIncoming)
+        }
+    }
     fun pairUnique(key: (RefreshCourse) -> Any) {
         val oldGroups = old.groupBy(key)
         val newGroups = fresh.groupBy(key)
         oldGroups.forEach { (identity, rows) ->
             val incoming = newGroups[identity]
             if (rows.size == 1 && incoming?.size == 1) {
-                result += RefreshDifference(rows.single(), incoming.single())
+                addPaired(rows.single(), incoming.single())
                 old.remove(rows.single()); fresh.remove(incoming.single())
             }
         }
     }
     pairUnique { listOf(it.name.trim(), it.weekday, it.periods.sorted()) }
     pairUnique { it.name.trim() }
-    result += old.map { RefreshDifference(it, null) }
+    if (allowRemovals) {
+        result += old.map { RefreshDifference(it, null) }
+    }
     result += fresh.map { RefreshDifference(null, it) }
     return result
 }
 
 internal fun mergeReviewedRefresh(
-    before: List<RefreshCourse>, differences: List<RefreshDifference>, useIncoming: Set<Int>
+    before: List<RefreshCourse>,
+    differences: List<RefreshDifference>,
+    useIncoming: Set<Int>,
+    allowRemovals: Boolean = true,
 ): List<RefreshCourse> {
     require(useIncoming.all { it in differences.indices }) { "课表差异选择已失效，请重新核对" }
     if (useIncoming.isEmpty()) return before
     val selected = differences.filterIndexed { index, _ -> index in useIncoming }
+    if (!allowRemovals) {
+        require(selected.none { it.before != null && it.after == null }) { "课表解析不完整，已禁止据此删除课程" }
+        selected.forEach { change ->
+            val previous = change.before ?: return@forEach
+            val beforeWeeks = previous.effectiveWeeks().toSet()
+            val afterWeeks = buildSet {
+                if (change.retainedWeeks.isNotEmpty()) {
+                    addAll(previous.copy(weeks = change.retainedWeeks).effectiveWeeks())
+                }
+                change.after?.let { addAll(it.effectiveWeeks()) }
+            }
+            require(afterWeeks.containsAll(beforeWeeks)) { "课表解析不完整，已禁止据此缩短课程周次" }
+        }
+    }
     val replacedIds = selected.mapNotNull { it.before?.id }.toSet()
     return buildList {
         addAll(before.filterNot { it.id in replacedIds })
@@ -214,5 +262,40 @@ internal fun refreshTimingKey(
 
 internal fun refreshDigest(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+/**
+ * Full version fingerprint for import overwrite confirmation: captures term rules, normalized
+ * adjustments, active timetable/periods, and every course/exam/todo row in the target schedule.
+ */
+fun importOverwriteVersion(
+    config: ScheduleConfigEntity,
+    periods: List<PeriodEntity>,
+    courses: List<CourseEntity>,
+    catalog: TimetableCatalog = TimetableCatalog(),
+): String {
+    val normalizedAdjustments = encodeScheduleAdjustments(decodeScheduleAdjustments(config.scheduleAdjustmentsJson))
+    val normalizedCourses = courses
+        .map { it.originalArrangement() }
+        .sortedBy { it.id }
+        .map { c ->
+            listOf(
+                c.id, c.name, c.teacher.orEmpty(), c.location.orEmpty(), c.weekday,
+                c.periods.distinct().sorted(), c.weeks.distinct().sorted(), c.weekParity.name,
+                c.note.orEmpty(), c.customStartTime.orEmpty(), c.customEndTime.orEmpty(),
+                c.customPeriodTimes.orEmpty(), c.originalPeriodTimes.orEmpty(),
+                c.independentPeriodSchemeId, c.itemType.name, c.externalKey.orEmpty(),
+                c.reminderEnabled, c.reminderLeadMinutes, c.credit, c.customColorArgb,
+            )
+        }
+    return refreshDigest(
+        listOf(
+            config.id,
+            config.currentWeek,
+            normalizedAdjustments,
+            refreshTimingKey(config.copy(scheduleAdjustmentsJson = normalizedAdjustments), periods, catalog),
+            normalizedCourses,
+        ).toString()
+    )
+}
 
 internal class ScheduleRefreshStaleException : IllegalStateException("课表在核对期间有新修改，已重新生成差异，请再次选择")

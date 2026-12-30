@@ -1,6 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
-
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

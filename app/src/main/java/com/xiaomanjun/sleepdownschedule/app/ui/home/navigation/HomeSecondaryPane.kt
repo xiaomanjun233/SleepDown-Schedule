@@ -10,7 +10,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.ui.UnifiedImportPage
 import com.xiaomanjun.sleepdownschedule.app.ui.openHomeSettingsDetail
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LandscapePageTransition
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LandscapePageTransition
 import com.xiaomanjun.sleepdownschedule.feature.course.management.LandscapeCourseManagementPane
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePaneVisible

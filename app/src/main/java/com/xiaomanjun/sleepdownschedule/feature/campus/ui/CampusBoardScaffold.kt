@@ -54,7 +54,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberGlassWindowBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberHapticOverscrollFactory
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.ui.progressiveBackdropBlur
 

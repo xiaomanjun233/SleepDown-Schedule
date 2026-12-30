@@ -46,10 +46,14 @@
     <string name="import_create_new">Create new schedule</string>
     <string name="import_overwrite_current">Overwrite current</string>
     <string name="import_current_schedule_fallback">current schedule</string>
-    <string name="import_overwrite_target">Overwrite target: %1$s (%2$d class(es), %3$d periods → %4$d class(es), %5$d periods)</string>
-    <string name="import_overwrite_replace_notice">Overwriting replaces all classes, period times, and term settings in this schedule.</string>
-    <string name="import_overwrite_replace_combo_notice">Overwriting replaces all classes, period times, term settings, and existing combined or date-based timetables in this schedule.</string>
+    <string name="import_overwrite_target">Overwrite target: %1$s (%2$d class(es), %3$d periods → %4$d item(s), %5$d periods)</string>
+    <string name="import_overwrite_replace_notice">By default, overwriting replaces classes, period times, and term settings while keeping existing exams and personal to-dos.</string>
+    <string name="import_overwrite_replace_combo_notice">By default, overwriting replaces classes, period times, term settings, and combined/date timetables while keeping existing exams and personal to-dos.</string>
+    <string name="import_overwrite_non_course_summary">This schedule also has %1$d exam(s) and %2$d personal to-do(s); leave the option below off to keep them.</string>
+    <string name="import_overwrite_replace_non_course">Also clear existing exams &amp; to-dos (%1$d exam(s), %2$d to-do(s))</string>
+    <string name="import_overwrite_replace_non_course_summary">When enabled, overwriting also deletes existing exams and personal to-dos in this schedule</string>
     <string name="import_overwrite_target_changed">The active schedule changed (was “%1$s” when this preview opened). Go back and reopen the preview to confirm the overwrite target.</string>
+    <string name="import_overwrite_content_changed">“%1$s” was modified after this preview opened. Go back and reopen the preview to review changes, or create a new schedule instead.</string>
     <string name="import_return_to_check">Back to review</string>
     <string name="import_preview_title">Import preview</string>
     <string name="import_preview_header">Import preview · %1$s</string>

@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

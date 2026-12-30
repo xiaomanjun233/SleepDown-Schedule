@@ -36,13 +36,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
-import com.xiaomanjun.sleepdownschedule.AiImportHistoryDetailActivity
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.AiImportHistoryDetailActivityHost
 import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.StaticTransitionAnchorProvider
@@ -309,7 +307,7 @@ fun NormalizedAiManualImportScreen(
                     frame.copy(boundsInWindow = current).takeIf { it.hasBounds }
                 }
                 var releaseOpeningSource: (() -> Unit)? = null
-                val intent = Intent(context, AiImportHistoryActivity::class.java)
+                val intent = AppComponentNames.intentFor(context, AppComponentNames.AiImportHistoryActivity)
                 val launchResult = ActivityTransitionCoordinator.open(
                     activity = activity,
                     routeId = TransitionRouteId.ManualImportToHistory,
@@ -367,8 +365,8 @@ fun NormalizedAiManualImportScreen(
                 ActivityTransitionCoordinator.open(
                     activity = activity,
                     routeId = TransitionRouteId.AiHistoryToDetail,
-                    intent = Intent(context, AiImportHistoryDetailActivity::class.java)
-                        .putExtra(AiImportHistoryDetailActivityHost.EntryIdExtra, entry.id),
+                    intent = AppComponentNames.intentFor(context, AppComponentNames.AiImportHistoryDetailActivity)
+                        .putExtra(AiImportHistoryEntryIdExtra, entry.id),
                     payload = TransitionPayload(
                         openingAnchor = anchor,
                         returnAnchorProvider = StaticTransitionAnchorProvider(anchor),

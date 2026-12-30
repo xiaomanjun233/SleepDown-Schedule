@@ -39,20 +39,6 @@ internal fun usesNativeMaterialMotion(): Boolean =
     LocalNativeMaterialSurfaceRenderer.current != null || LocalNativeCourseCardMode.current?.enabled == true
 
 @Composable
-internal fun ProvideGlowControlMaterialsIfAvailable(content: @Composable () -> Unit) {
-    val glow = LocalGlowControlMaterialRenderers.current
-    if (glow != null) {
-        val usesGlow = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesGlowMaterials
-        val blurAllowed = android.os.Build.VERSION.SDK_INT >= 31 &&
-            !com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences.effectiveSuperPerformance &&
-            (!usesGlow || com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences.visualBlurEnabled)
-        CompositionLocalProvider(com.itos.coui.theme.LocalCouiMaterialEnabled provides blurAllowed) {
-            ProvideControlMaterials(glow, content = content)
-        }
-    } else content()
-}
-
-@Composable
 internal fun ProvideControlMaterials(
     renderers: ControlMaterialRenderers,
     courseCardMode: NativeCourseCardMode? = null,

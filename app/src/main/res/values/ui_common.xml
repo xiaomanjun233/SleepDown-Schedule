@@ -75,7 +75,7 @@
     <string name="ui_ics_parse_error">ICS 解析失败</string>
     <string name="ui_ics_file_error">ICS 文件读取失败</string>
     <string name="ui_enable_daily_ai_title">启用每日免费 AI？</string>
-    <string name="ui_enable_daily_ai_message">SleepDown 为尚未配置自有接口的用户提供每日免费 AI 额度，可用于 AI 助理、AI 对话与 AI 教务导入，可随时在 AI 设置中切换或关闭。</string>
+    <string name="ui_enable_daily_ai_message">SleepDown 为尚未配置自有接口的用户提供每日免费 AI 额度，可用于 AI 助理、AI 对话与 AI 教务导入，可随时在「AI 服务提供商」中切换或关闭。</string>
     <string name="ui_not_now">暂不启用</string>
     <string name="ui_enable">启用</string>
     <string name="ui_agreement_updated">《%1$s》已更新，请查看并同意后继续使用。</string>
@@ -164,6 +164,7 @@
     <string name="auto_refresh_change_summary">%1$d 项变更 · 已选 %2$d 项</string>
     <string name="auto_refresh_term_info">学期信息</string>
     <string name="auto_refresh_shorten_warning">缩短至 %1$d 周后，%2$s共 %3$d 条课程安排将被隐藏（数据仍保留在本机，恢复周数后可再次显示）。如需保留当前学期范围，可取消勾选「学期信息」。</string>
+    <string name="auto_refresh_partial_parse_warning">有 %1$d 条课表记录未能解析，本次核对已禁止据此删除课程或缩短周次。</string>
     <string name="auto_refresh_select_none">全不选</string>
     <string name="auto_refresh_original_info">原有信息</string>
     <string name="auto_refresh_updated_info">更新后的信息</string>

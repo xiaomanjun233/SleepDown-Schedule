@@ -1,6 +1,15 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.APP_DATABASE_VERSION
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeLabel
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangement
 import com.xiaomanjun.sleepdownschedule.model.PeriodAlignmentMode

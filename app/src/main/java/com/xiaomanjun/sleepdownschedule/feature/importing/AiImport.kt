@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Process
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ai.AiImportFile
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind

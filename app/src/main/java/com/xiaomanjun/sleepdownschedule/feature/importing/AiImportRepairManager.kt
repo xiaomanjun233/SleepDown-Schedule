@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.util.Log
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

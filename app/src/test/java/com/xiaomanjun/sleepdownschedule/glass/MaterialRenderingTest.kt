@@ -79,7 +79,7 @@ class MaterialRenderingTest {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
                     androidx.compose.ui.unit.Density(1f, 1.8f)) {
                     Box(Modifier.size(if (value.wide) 180.dp else 48.dp, if (value.wide) 110.dp else 40.dp).testTag("card")) {
-                        com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseOverlayCardContent(
+                        com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseOverlayCardContent(
                             CourseEntity(1, name, if (value.wide) "教师" else null, if (value.wide) "很长的教学地点" else null,
                                 1, listOf(1), listOf(1), WeekParity.ALL, null),
                             defaultConfig().copy(weekCardContentLayout = value.vertical, weekCardTextAlignment = value.horizontal,

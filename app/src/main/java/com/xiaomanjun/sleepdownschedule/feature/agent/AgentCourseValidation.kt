@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeCourseClock
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
@@ -7,6 +8,9 @@ import com.xiaomanjun.sleepdownschedule.model.agent.AgentActionScope
 import java.time.LocalTime
 
 internal fun currentCourseActionWeek(facts: DayAgentFacts, course: CourseEntity?, weekday: Int? = null): Int {
+    if (course != null && !course.followsTeachingCalendar) {
+        return facts.today.firstOrNull { it.course.id == course.id }?.teachingWeek ?: facts.currentWeek
+    }
     if (!facts.todayIsAdjusted) return facts.currentWeek
     val teachingDate = facts.currentTeachingDate ?: return facts.currentWeek
     if (teachingDate == facts.date) return facts.currentWeek
@@ -79,6 +83,13 @@ internal fun validateAgentCoursePatch(
     }
     fun colour(): Long? = color ?: base?.customColorArgb
     return if (base != null) {
+        val updatedExternalKey = resolveUpdatedEventExternalKey(
+            base = base,
+            weekday = weekday,
+            weeks = weeks,
+            parity = parity,
+            facts = facts,
+        ) ?: return null
         base.copy(
             name = name,
             teacher = teacher(),
@@ -96,6 +107,7 @@ internal fun validateAgentCoursePatch(
                 periods == base.periods && customRange == (base.customStartTime to base.customEndTime)
             },
             customColorArgb = colour(),
+            externalKey = updatedExternalKey.value,
             scheduleId = facts.scheduleId
         )
     } else {
@@ -174,6 +186,15 @@ internal fun validateAgentCourseReplacement(
         note = null,
         scheduleId = facts.scheduleId
     )
+    val updatedExternalKey = if (base != null) {
+        resolveUpdatedEventExternalKey(
+            base = base,
+            weekday = weekday,
+            weeks = weeks,
+            parity = parity,
+            facts = facts,
+        ) ?: return null
+    } else UpdatedExternalKey(baseEntity.externalKey)
     return baseEntity.copy(
         name = name,
         teacher = teacher,
@@ -190,7 +211,60 @@ internal fun validateAgentCourseReplacement(
             periods == base.periods && customRange == (base.customStartTime to base.customEndTime)
         },
         customColorArgb = color ?: base?.customColorArgb,
+        externalKey = updatedExternalKey.value,
         scheduleId = facts.scheduleId
+    )
+}
+
+private data class UpdatedExternalKey(val value: String?)
+
+/**
+ * Keeps explicit event calendar dates (`@YYYY-MM-DD`) synchronized with weekday/week edits on
+ * non-course items (exams/to-dos), and rejects reschedules whose target calendar date cannot be
+ * expressed unambiguously (such as multi-week or unanchored synced-exam edits).
+ */
+private fun resolveUpdatedEventExternalKey(
+    base: CourseEntity,
+    weekday: Int,
+    weeks: List<Int>,
+    parity: WeekParity,
+    facts: DayAgentFacts,
+): UpdatedExternalKey? {
+    if (base.itemType == com.xiaomanjun.sleepdownschedule.model.CourseItemType.COURSE) {
+        return UpdatedExternalKey(base.externalKey)
+    }
+    val oldKey = base.externalKey
+    val existingDate = com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.extractDate(oldKey)
+        ?: return UpdatedExternalKey(oldKey)
+    val scheduleChanged = weekday != base.weekday ||
+        weeks.distinct().sorted() != base.weeks.distinct().sorted() ||
+        parity != base.weekParity
+    if (!scheduleChanged) return UpdatedExternalKey(oldKey)
+
+    val distinctWeeks = weeks.distinct().sorted()
+    if (distinctWeeks.size != 1 || parity != WeekParity.ALL) return null
+    val targetWeek = distinctWeeks.single()
+    val termStart = facts.termStartDate?.takeIf { it.isNotBlank() }
+        ?: facts.settingSnapshot["TERM_START_DATE"]?.takeIf { it.isNotBlank() && it != "null" && it != "未设置" }
+    val parsedStart = com.xiaomanjun.sleepdownschedule.domain.schedule.parseScheduleDate(termStart)
+    val targetDate = if (parsedStart != null) {
+        val dateConfig = com.xiaomanjun.sleepdownschedule.model.defaultConfig(facts.scheduleId).copy(
+            termStartDate = parsedStart.toString(),
+            totalWeeks = facts.totalWeeks,
+            autoCurrentWeek = true,
+            weekStartsOnSunday = facts.weekStartsOnSunday,
+        )
+        com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate(dateConfig, targetWeek)
+            .plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(dateConfig, weekday))
+    } else {
+        // Without a term start date, only a same-week shift can be computed unambiguously.
+        if (distinctWeeks != base.weeks.distinct().sorted()) return null
+        com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleCalendarWeekStart(facts.weekStartsOnSunday, existingDate)
+            .plusDays(com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset(facts.weekStartsOnSunday, weekday))
+    }
+    if (targetDate.dayOfWeek.value != weekday) return null
+    return UpdatedExternalKey(
+        com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.withDate(oldKey.orEmpty(), targetDate)
     )
 }
 

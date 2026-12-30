@@ -1,4 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
@@ -52,11 +54,10 @@ import com.itos.coui.effect.rememberCouiSpotlight
 import com.xiaomanjun.sleepdownschedule.glass.components.InteractiveHighlight
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekGrid
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseOverlayCardContent
-import com.xiaomanjun.sleepdownschedule.feature.home.week.weekEditLandingImpactTransform
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseOverlayCardContent
+import com.xiaomanjun.sleepdownschedule.feature.course.card.weekEditLandingImpactTransform
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
 import kotlin.math.PI

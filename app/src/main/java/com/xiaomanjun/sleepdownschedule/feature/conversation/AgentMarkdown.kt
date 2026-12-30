@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.conversation
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement

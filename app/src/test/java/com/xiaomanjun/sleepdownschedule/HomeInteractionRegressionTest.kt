@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
 
 import android.app.Application
 import android.graphics.Bitmap
@@ -15,7 +18,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAddMenuMorphPanel
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.schedule.picker.*
@@ -106,7 +109,7 @@ class HomeInteractionRegressionTest {
             loaded = true, allPeriods = defaultPeriods(1) + defaultPeriods(2), allConfigs = listOf(defaultConfig(1), defaultConfig(2)))
         compose.setContent { MaterialTheme {
             SchedulePickerOverlay(picker, all, null, { picker.selectedScheduleId = it }, { applied = it },
-                {}, {}, {}, { id, _ -> shared = id }, { customized = it }, { _, _ -> }, {},
+                {}, {}, {}, { id, _, _ -> shared = id }, { customized = it }, { _, _ -> }, {},
                 preparePreviews = { previewIds = it })
         } }
         compose.onNodeWithText("应用").assertIsDisplayed().assertIsEnabled()

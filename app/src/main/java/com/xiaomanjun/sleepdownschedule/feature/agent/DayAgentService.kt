@@ -1,10 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
 
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentHarness
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 
-
-import com.xiaomanjun.sleepdownschedule.*
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -144,8 +143,8 @@ class DayAgentService(
         val effectiveQuestion = question.ifBlank {
             if (imageAttachments.isNotEmpty()) "请查看这张图片并回答。" else ""
         }
-        require(settings.profile.id != AiProviderPresets.none.id) { "请先在 AI 设置中选择服务商" }
-        require(settings.hasCredentialConfiguration()) { "请先在 AI 设置中配置 API Key" }
+        require(settings.profile.id != AiProviderPresets.none.id) { "请先前往「AI 服务提供商」选择服务" }
+        require(settings.hasCredentialConfiguration()) { "请先在「AI 服务提供商」中配置 API Key" }
         val normalizedConfig = settings.toProviderConfig().normalizedForRequest()
         val miMoWebSearchAvailable = importWorkspace == null && supportsMiMoOfficialWebSearch(
             providerId = normalizedConfig.providerId,
@@ -181,8 +180,8 @@ class DayAgentService(
             }
         }
         var actionAuthorization = authorization()
-        fun acceptInputs(): List<AgentTaskInput> {
-            val inputs = interaction?.acceptSteering().orEmpty()
+        suspend fun acceptInputs(): List<AgentTaskInput> {
+            val inputs = interaction?.acceptSteeringSuspend().orEmpty()
             if (inputs.isNotEmpty()) {
                 authorizationQuestion += inputs.joinToString("\n", prefix = "\n用户最新补充（优先于原要求）：\n") { it.text }
                 actionAuthorization = authorization()
@@ -350,7 +349,7 @@ class DayAgentService(
                 messages += supplementalInputs
             }
 
-            return@withContext harness.run(step = step@ { _ ->
+            return@withContext harness.runSuspend(step = step@ { _ ->
                 val inputs = acceptInputs()
                 if (inputs.isNotEmpty()) {
                     supplementalInputs += inputs.map { agentUserMessage(it.text.ifBlank { if (it.allImages.isNotEmpty()) "请查看补充的图片。" else "" }, it.allImages) }

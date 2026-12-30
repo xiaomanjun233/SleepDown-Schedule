@@ -1,15 +1,16 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.week
 
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
+import com.xiaomanjun.sleepdownschedule.domain.course.wouldBeAbsorbedBy
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapSlot
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.layoutScheduleOverlapSlots
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.overlapEntryKey
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
 import kotlin.math.roundToInt
 
 internal fun continuousSpanFrom(course: CourseEntity, start: Int, periodIndexes: List<Int>): Int {
@@ -122,20 +123,34 @@ internal fun canCommitWeekCourseEditMove(
     canMoveToWeekday: Boolean,
     crossingWeek: Boolean,
     original: CourseEntity,
-    edited: CourseEntity
+    edited: CourseEntity,
+    destinationWeekCourses: List<CourseEntity> = emptyList(),
 ): Boolean {
     if (!target.valid || !canMoveToWeekday) return false
-    if (!crossingWeek) return edited.weekday != original.weekday || edited.periods != original.periods
+    if (!crossingWeek && edited.weekday == original.weekday && edited.periods == original.periods) return false
     val destinationWeek = edited.weeks.singleOrNull() ?: return false
-    return !original.alreadyScheduledAt(edited, destinationWeek)
+    if (crossingWeek && original.alreadyScheduledAt(edited, destinationWeek)) return false
+    if (destinationWeekCourses.any { other ->
+            other.id != original.id && edited.wouldBeAbsorbedBy(other, destinationWeek, ignoreOriginalPeriodTimes = true)
+        }
+    ) return false
+    return true
 }
 
 internal fun canCommitWeekCourseEditResize(
     target: WeekCourseEditTarget,
     original: CourseEntity,
-    edited: CourseEntity
-): Boolean =
-    target.valid && edited.periods != original.periods
+    edited: CourseEntity,
+    editWeek: Int = 0,
+    weekCourses: List<CourseEntity> = emptyList(),
+): Boolean {
+    if (!target.valid || edited.periods == original.periods) return false
+    if (editWeek > 0 && weekCourses.any { other ->
+            other.id != original.id && edited.wouldBeAbsorbedBy(other, editWeek, ignoreOriginalPeriodTimes = true)
+        }
+    ) return false
+    return true
+}
 
 internal data class WeekEditOverlapOutcome(
     val movedCardEndsBehindFront: Boolean,

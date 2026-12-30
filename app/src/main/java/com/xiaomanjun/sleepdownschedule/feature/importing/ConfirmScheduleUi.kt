@@ -1,4 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ImportDraftSource
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedCoursesForPreview
 
@@ -18,7 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.text.BasicTextField
@@ -48,11 +52,10 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCompatiblePeriodGrid
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
@@ -85,8 +88,47 @@ data class ImportOverwriteTarget(
     val existingPeriodCount: Int,
     val hasCustomTimetable: Boolean = false,
     val currentScheduleId: Int = scheduleId,
+    val existingExamCount: Int = 0,
+    val existingTodoCount: Int = 0,
+    val capturedVersion: String? = null,
+    val currentVersion: String? = capturedVersion,
 ) {
     val targetChanged: Boolean get() = currentScheduleId != scheduleId
+    val contentChanged: Boolean get() = !targetChanged &&
+        capturedVersion != null &&
+        currentVersion != null &&
+        currentVersion != capturedVersion
+    val stale: Boolean get() = targetChanged || contentChanged
+    val nonCourseCount: Int get() = existingExamCount + existingTodoCount
+}
+
+internal fun captureImportOverwriteTarget(
+    state: com.xiaomanjun.sleepdownschedule.model.AppState,
+    scheduleName: String,
+    expectedScheduleId: Int = state.config.id,
+): ImportOverwriteTarget {
+    val matching = expectedScheduleId == state.config.id
+    val courses = if (matching) state.courses else emptyList()
+    val regularCount = courses.count { it.itemType == com.xiaomanjun.sleepdownschedule.model.CourseItemType.COURSE }
+    val examCount = courses.count { it.itemType == com.xiaomanjun.sleepdownschedule.model.CourseItemType.EXAM }
+    val todoCount = courses.count { it.itemType == com.xiaomanjun.sleepdownschedule.model.CourseItemType.TODO }
+    val version = if (matching) {
+        com.xiaomanjun.sleepdownschedule.domain.schedule.importOverwriteVersion(
+            state.config, state.periods, state.courses, state.timetableCatalog
+        )
+    } else null
+    return ImportOverwriteTarget(
+        scheduleId = expectedScheduleId,
+        scheduleName = scheduleName,
+        existingCourseCount = regularCount,
+        existingPeriodCount = if (matching) state.periods.size else 0,
+        hasCustomTimetable = matching && state.config.activeTimetableComboId != null,
+        currentScheduleId = state.config.id,
+        existingExamCount = examCount,
+        existingTodoCount = todoCount,
+        capturedVersion = version,
+        currentVersion = version,
+    )
 }
 
 @Composable
@@ -95,35 +137,70 @@ private fun ImportOverwriteSummary(
     incomingCourseCount: Int,
     incomingPeriodCount: Int,
     textColor: ComposeColor,
+    backdrop: Backdrop?,
+    replaceNonCourseItems: Boolean,
+    onReplaceNonCourseItemsChange: (Boolean) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (target.targetChanged) {
-            Text(
-                stringResource(R.string.import_overwrite_target_changed, target.scheduleName),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        } else {
-            Text(
-                stringResource(
-                    R.string.import_overwrite_target,
-                    target.scheduleName,
-                    target.existingCourseCount,
-                    target.existingPeriodCount,
-                    incomingCourseCount,
-                    incomingPeriodCount,
-                ),
-                color = textColor,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                stringResource(
-                    if (target.hasCustomTimetable) R.string.import_overwrite_replace_combo_notice
-                    else R.string.import_overwrite_replace_notice
-                ),
-                color = textColor.copy(alpha = 0.72f),
-                style = MaterialTheme.typography.bodySmall,
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when {
+            target.targetChanged -> {
+                Text(
+                    stringResource(R.string.import_overwrite_target_changed, target.scheduleName),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            target.contentChanged -> {
+                Text(
+                    stringResource(R.string.import_overwrite_content_changed, target.scheduleName),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            else -> {
+                Text(
+                    stringResource(
+                        R.string.import_overwrite_target,
+                        target.scheduleName,
+                        target.existingCourseCount,
+                        target.existingPeriodCount,
+                        incomingCourseCount,
+                        incomingPeriodCount,
+                    ),
+                    color = textColor,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    stringResource(
+                        if (target.hasCustomTimetable) R.string.import_overwrite_replace_combo_notice
+                        else R.string.import_overwrite_replace_notice
+                    ),
+                    color = textColor.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (target.nonCourseCount > 0) {
+                    Text(
+                        stringResource(
+                            R.string.import_overwrite_non_course_summary,
+                            target.existingExamCount,
+                            target.existingTodoCount,
+                        ),
+                        color = textColor.copy(alpha = 0.78f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow(
+                        title = stringResource(
+                            R.string.import_overwrite_replace_non_course,
+                            target.existingExamCount,
+                            target.existingTodoCount,
+                        ),
+                        subtitle = stringResource(R.string.import_overwrite_replace_non_course_summary),
+                        checked = replaceNonCourseItems,
+                        backdrop = backdrop,
+                        onCheckedChange = onReplaceNonCourseItemsChange,
+                    )
+                }
+            }
         }
     }
 }
@@ -141,6 +218,7 @@ fun ConfirmScheduleScreen(
     onDraftChanged: ((ImportDraft, AiEduImportProgress) -> Unit)? = null,
     sourceProgress: AiEduImportProgress? = null,
     listHeader: (@Composable () -> Unit)? = null,
+    onConfirmOverwrite: ((Boolean) -> Unit)? = null,
     onConfirm: (Boolean) -> Unit
 ) {
     val compatibility = remember(draft) { runCatching { draft.withCompatiblePeriodGrid() } }
@@ -170,6 +248,7 @@ fun ConfirmScheduleScreen(
             onDraftChanged = onDraftChanged,
             progress = sourceProgress,
             onConfirm = onConfirm,
+            onConfirmOverwrite = onConfirmOverwrite,
             overwriteTarget = overwriteTarget,
             willAutoUploadScript = willAutoUploadScript,
             listHeader = listHeader
@@ -177,6 +256,7 @@ fun ConfirmScheduleScreen(
         return
     }
     val context = LocalContext.current
+    var replaceNonCourseItems by remember(overwriteTarget?.scheduleId, draft) { mutableStateOf(false) }
     val previewCourses = remember(previewDraft) { previewDraft.resolvedCoursesForPreview() }
     val navigationInset = if (listHeader != null) regularImportNavigationInset() else 0.dp
     SleepDownLazyColumn(
@@ -218,6 +298,9 @@ fun ConfirmScheduleScreen(
                         incomingCourseCount = previewDraft.courses.size,
                         incomingPeriodCount = previewDraft.periods.size,
                         textColor = MaterialTheme.colorScheme.onSurface,
+                        backdrop = backdrop,
+                        replaceNonCourseItems = replaceNonCourseItems,
+                        onReplaceNonCourseItemsChange = { replaceNonCourseItems = it },
                     )
                 }
                 Text(stringResource(R.string.import_choose_mode), style = MaterialTheme.typography.bodyMedium)
@@ -227,8 +310,11 @@ fun ConfirmScheduleScreen(
                         LiquidAlertAction(
                             stringResource(R.string.import_overwrite_current),
                             LiquidAlertActionStyle.Destructive,
-                            enabled = !submitting && overwriteTarget?.targetChanged != true
-                        ) { onConfirm(false) },
+                            enabled = !submitting && overwriteTarget?.stale != true
+                        ) {
+                            if (onConfirmOverwrite != null) onConfirmOverwrite(replaceNonCourseItems)
+                            else onConfirm(false)
+                        },
                         LiquidAlertAction(stringResource(R.string.action_cancel), LiquidAlertActionStyle.Cancel, enabled = !submitting, onClick = onCancel)
                     ),
                     backdrop = backdrop,
@@ -266,6 +352,7 @@ private fun AiImportChatPreview(
     onCancel: () -> Unit,
     onDraftChanged: ((ImportDraft, AiEduImportProgress) -> Unit)?,
     onConfirm: (Boolean) -> Unit,
+    onConfirmOverwrite: ((Boolean) -> Unit)? = null,
     progress: AiEduImportProgress?,
     overwriteTarget: ImportOverwriteTarget? = null,
     willAutoUploadScript: Boolean = false,
@@ -273,6 +360,7 @@ private fun AiImportChatPreview(
 ) {
     val context = LocalContext.current
     val textColor = glassForegroundColor(settingsVisualConfig(draft.config))
+    var replaceNonCourseItems by remember(overwriteTarget?.scheduleId, draft) { mutableStateOf(false) }
     var traceExpanded by remember { mutableStateOf(false) }
     var revisionText by remember(draft) { mutableStateOf("") }
     var revising by remember { mutableStateOf(false) }
@@ -405,16 +493,24 @@ private fun AiImportChatPreview(
                         if (instruction.isNotEmpty() && !revising) {
                             revising = true
                             revisionError = null
-                            val settings = AiImportSettingsStore.load(context)
-                            val baseProgress = progress ?: AiEduImportProgress(routeLabel = context.getString(R.string.import_manual_title))
-                            ownedRevisionTaskId = AiImportTaskManager.startRevision(
-                                context = context,
-                                baseDraft = draft,
-                                instruction = instruction,
-                                baseProgress = baseProgress,
-                                settings = settings,
-                                historicalEntryId = null
-                            )
+                            runCatching {
+                                val settings = AiImportSettingsStore.load(context)
+                                val baseProgress = progress ?: AiEduImportProgress(routeLabel = context.getString(R.string.import_manual_title))
+                                AiImportTaskManager.startRevision(
+                                    context = context,
+                                    baseDraft = draft,
+                                    instruction = instruction,
+                                    baseProgress = baseProgress,
+                                    settings = settings,
+                                    historicalEntryId = null
+                                )
+                            }.onSuccess { taskId ->
+                                ownedRevisionTaskId = taskId
+                            }.onFailure { error ->
+                                revising = false
+                                ownedRevisionTaskId = null
+                                revisionError = error.message ?: context.getString(R.string.ui_save_failed_retry)
+                            }
                         }
                     }
                 )
@@ -432,6 +528,9 @@ private fun AiImportChatPreview(
                     incomingCourseCount = draft.courses.size,
                     incomingPeriodCount = draft.periods.size,
                     textColor = textColor,
+                    backdrop = backdrop,
+                    replaceNonCourseItems = replaceNonCourseItems,
+                    onReplaceNonCourseItemsChange = { replaceNonCourseItems = it },
                 )
             }
             LiquidAlertActions(
@@ -440,8 +539,11 @@ private fun AiImportChatPreview(
                     LiquidAlertAction(
                         stringResource(R.string.import_overwrite_current),
                         LiquidAlertActionStyle.Destructive,
-                        enabled = !submitting && !revising && overwriteTarget?.targetChanged != true
-                    ) { onConfirm(false) },
+                        enabled = !submitting && !revising && overwriteTarget?.stale != true
+                    ) {
+                        if (onConfirmOverwrite != null) onConfirmOverwrite(replaceNonCourseItems)
+                        else onConfirm(false)
+                    },
                     LiquidAlertAction(stringResource(R.string.import_return_to_check), LiquidAlertActionStyle.Cancel, enabled = !submitting, onClick = onCancel)
                 ),
                 backdrop = backdrop,

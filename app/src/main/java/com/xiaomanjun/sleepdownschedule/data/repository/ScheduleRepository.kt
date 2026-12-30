@@ -24,15 +24,6 @@ import com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity
 import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedAction
 import java.time.LocalDate
 
-data class PeriodSchemeSwitchPreview(
-    val config: ScheduleConfigEntity,
-    val courses: List<CourseEntity>,
-    val periods: List<PeriodEntity>,
-    val target: PeriodSchemeDraft,
-    val mode: PeriodAlignmentMode,
-    val impact: CourseAlignmentImpact
-)
-
 class ScheduleRepository(database: AppDatabase) {
     private val queries = ScheduleQueries(database)
     private val schemeEdits = PeriodSchemeTransactions(database, queries)
@@ -48,6 +39,7 @@ class ScheduleRepository(database: AppDatabase) {
 
     suspend fun snapshot(): AppState = queries.snapshot()
     suspend fun activeSnapshot(): AppState = queries.activeSnapshot()
+    internal suspend fun activeScheduleId(): Int = queries.activeScheduleId()
     suspend fun scheduleSnapshot(scheduleId: Int): AppState = queries.scheduleSnapshot(scheduleId)
 
     suspend fun previewPeriodSchemeSwitch(scheduleId: Int, schemeId: Long,
@@ -123,8 +115,15 @@ class ScheduleRepository(database: AppDatabase) {
     suspend fun addCourses(courses: List<CourseEntity>, expectedScheduleId: Int? = null) =
         courseEdits.addCourses(courses, expectedScheduleId)
 
-    suspend fun syncCampusExams(scheduleId: Int, exams: List<CourseEntity>): Int =
-        courseEdits.syncCampusExams(scheduleId, exams)
+    internal suspend fun syncCampusExams(
+        config: ScheduleConfigEntity,
+        packId: String,
+        bindingId: String,
+        exams: List<CourseEntity>,
+        replaceMissing: Boolean,
+        syncVersion: Long = 0L,
+        stillCurrent: () -> Boolean,
+    ): Int = courseEdits.syncCampusExams(config, packId, bindingId, exams, replaceMissing, syncVersion, stillCurrent)
 
     suspend fun copyCourses(courses: List<CourseEntity>) =
         courseEdits.copyCourses(courses)
@@ -174,9 +173,10 @@ class ScheduleRepository(database: AppDatabase) {
         periods: List<PeriodEntity>,
         schemes: SchedulePeriodSchemesDraft?,
         name: String?,
-        courseActions: List<AgentValidatedAction>
+        courseActions: List<AgentValidatedAction>,
+        expectedAdjustmentsBefore: List<com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment>? = null,
     ): Pair<AgentPlanExecutionResult, AppState> =
-        agentPlans.commitAgentSettingPlan(before, config, periods, schemes, name, courseActions)
+        agentPlans.commitAgentSettingPlan(before, config, periods, schemes, name, courseActions, expectedAdjustmentsBefore)
 
     suspend fun restoreAgentSettingPlan(
         expected: AppState, before: AppState, schemes: SchedulePeriodSchemesDraft, name: String?
@@ -186,8 +186,19 @@ class ScheduleRepository(database: AppDatabase) {
     suspend fun executeAgentPlan(plan: AgentPlan): AgentPlanExecutionResult =
         agentPlans.executeAgentPlan(plan)
 
-    suspend fun importDraft(draft: ImportDraft, createNewSchedule: Boolean = false, expectedScheduleId: Int): Int =
-        imports.importDraft(draft, createNewSchedule, expectedScheduleId)
+    suspend fun importDraft(
+        draft: ImportDraft,
+        createNewSchedule: Boolean = false,
+        expectedScheduleId: Int,
+        expectedTargetVersion: String? = null,
+        replaceNonCourseItems: Boolean = false,
+    ): Int = imports.importDraft(
+        draft = draft,
+        createNewSchedule = createNewSchedule,
+        expectedScheduleId = expectedScheduleId,
+        expectedTargetVersion = expectedTargetVersion,
+        replaceNonCourseItems = replaceNonCourseItems,
+    )
 
     internal suspend fun applyReviewedRefresh(
         scheduleId: Int,
@@ -196,7 +207,8 @@ class ScheduleRepository(database: AppDatabase) {
         selected: List<RefreshCourse>,
         term: RefreshTerm?,
         reviewId: String,
-    ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId)
+        allowRemovals: Boolean = true,
+    ): Boolean = imports.applyReviewedRefresh(scheduleId, before, timingKey, selected, term, reviewId, allowRemovals)
 
     suspend fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) =
         settings.saveConfig(config, periods)
@@ -253,4 +265,18 @@ class ScheduleRepository(database: AppDatabase) {
 
     suspend fun deleteSchedule(scheduleId: Int) =
         profiles.deleteSchedule(scheduleId)
+
+    suspend fun referencedAgentMessageContents(): List<String> =
+        profiles.referencedAgentMessageContents()
+}
+
+/** Both views read the same global records, including inactive and newly imported schemes. */
+@Suppress("UNUSED_PARAMETER")
+suspend fun ScheduleRepository.loadPeriodSchemeLibrary(
+    context: android.content.Context,
+    configs: List<ScheduleConfigEntity>,
+    scheduleNames: Map<Int, String>,
+): List<SavedPeriodScheme> {
+    migrateLegacyPeriodSchemeLibrary(context)
+    return publicPeriodSchemes()
 }

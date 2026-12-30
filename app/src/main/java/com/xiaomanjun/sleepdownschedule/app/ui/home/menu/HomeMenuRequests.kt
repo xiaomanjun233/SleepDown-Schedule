@@ -18,6 +18,8 @@ internal class HomeMenuRequests(private val menu: HomeMenuState) {
     var jumpWeekVisible by mutableStateOf(false)
         private set
 
+    val awaitingDestination get() = pendingQuickSettings || pendingManager || pendingJumpWeek
+
     fun quickSettings() {
         pendingQuickSettings = true
         menu.request = null

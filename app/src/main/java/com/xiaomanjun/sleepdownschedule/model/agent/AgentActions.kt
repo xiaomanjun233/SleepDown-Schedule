@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.model.agent
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment
 import kotlinx.serialization.Serializable
 
@@ -62,6 +62,8 @@ data class AgentValidatedAction(
     val periodSettings: AgentPeriodSettingsPatch? = null,
     /** Decoded and validated replacement list for [AgentValidatedActionType.SET_ADJUSTMENTS]. */
     val adjustments: List<ScheduleAdjustment>? = null,
+    /** Normalized adjustments snapshot shown in the preview, checked inside the commit transaction. */
+    val expectedAdjustmentsBefore: List<ScheduleAdjustment>? = null,
     /** Target schedule for activate/delete; the schedule name is carried in [summary]. */
     val scheduleId: Int? = null,
     /** New schedule name for [AgentValidatedActionType.CREATE_SCHEDULE]. */

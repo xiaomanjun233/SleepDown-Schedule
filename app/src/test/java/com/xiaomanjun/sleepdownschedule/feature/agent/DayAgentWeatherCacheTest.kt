@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

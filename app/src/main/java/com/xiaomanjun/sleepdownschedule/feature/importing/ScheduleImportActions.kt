@@ -24,12 +24,20 @@ internal class ScheduleImportActions(
         draft: ImportDraft,
         createNewSchedule: Boolean = false,
         expectedScheduleId: Int,
+        expectedTargetVersion: String? = null,
+        replaceNonCourseItems: Boolean = false,
         historySource: String = context.getString(R.string.import_tab_regular),
         onFailure: ((Throwable) -> Unit)? = null,
         onDone: (Int) -> Unit,
     ) = scope.launch {
         try {
-            val scheduleId = repository.importDraft(draft, createNewSchedule, expectedScheduleId)
+            val scheduleId = repository.importDraft(
+                draft = draft,
+                createNewSchedule = createNewSchedule,
+                expectedScheduleId = expectedScheduleId,
+                expectedTargetVersion = expectedTargetVersion,
+                replaceNonCourseItems = replaceNonCourseItems,
+            )
             val historySaved = draft.source != ImportDraftSource.STANDARD || withContext(Dispatchers.IO) {
                 runCatching {
                     AiImportHistoryStore.record(context, draft, progress = null, sourceSummary = historySource)

@@ -107,7 +107,7 @@ import com.itos.coui.shape.CouiShape
 import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderText
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glow.couiIlluminatedCapsuleMaterial

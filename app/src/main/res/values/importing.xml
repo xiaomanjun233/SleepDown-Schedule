@@ -46,10 +46,14 @@
     <string name="import_create_new">创建新课表</string>
     <string name="import_overwrite_current">覆盖当前课表</string>
     <string name="import_current_schedule_fallback">当前课表</string>
-    <string name="import_overwrite_target">覆盖目标：%1$s（现有 %2$d 条课程安排、%3$d 个节次 → 导入 %4$d 条课程安排、%5$d 个节次）</string>
-    <string name="import_overwrite_replace_notice">选择覆盖将替换该课表的全部课程、作息节次与学期设置。</string>
-    <string name="import_overwrite_replace_combo_notice">选择覆盖将替换该课表的全部课程、作息节次、学期设置，以及现有组合课表和按日期作息规则。</string>
+    <string name="import_overwrite_target">覆盖目标：%1$s（现有 %2$d 门课程、%3$d 个节次 → 导入 %4$d 条安排、%5$d 个节次）</string>
+    <string name="import_overwrite_replace_notice">默认覆盖仅替换课程、作息节次与学期设置，保留原有考试与个人待办。</string>
+    <string name="import_overwrite_replace_combo_notice">默认覆盖仅替换课程、作息节次、学期设置及组合/日期作息规则，保留原有考试与个人待办。</string>
+    <string name="import_overwrite_non_course_summary">目标课表另有 %1$d 场考试、%2$d 条个人待办；未勾选下方选项时将原样保留。</string>
+    <string name="import_overwrite_replace_non_course">同时清空原有考试和待办（%1$d 场考试、%2$d 条待办）</string>
+    <string name="import_overwrite_replace_non_course_summary">开启后覆盖导入会一并删除该课表现有的考试与个人待办</string>
     <string name="import_overwrite_target_changed">当前课表已切换（打开预览时为「%1$s」），请返回后重新打开预览确认覆盖目标。</string>
+    <string name="import_overwrite_content_changed">目标课表「%1$s」在打开预览后已被修改，请返回重新预览确认差异，或改为创建新课表。</string>
     <string name="import_return_to_check">返回检查</string>
     <string name="import_preview_title">导入预览</string>
     <string name="import_preview_header">导入预览 · %1$s</string>

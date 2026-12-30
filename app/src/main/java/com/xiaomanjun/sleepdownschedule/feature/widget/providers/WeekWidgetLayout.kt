@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
 
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.domain.schedule.currentTimelinePeriod
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import java.time.LocalTime
 import kotlin.math.floor

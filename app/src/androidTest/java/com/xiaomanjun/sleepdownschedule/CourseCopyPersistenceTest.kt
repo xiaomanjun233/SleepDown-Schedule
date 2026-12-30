@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

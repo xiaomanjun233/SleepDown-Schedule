@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_xiaomi_glass_top">#B8FFFFFF</color>
+    <color name="widget_xiaomi_glass_bottom">#8FF2F5FC</color>
+    <color name="widget_xiaomi_glass_stroke">#85FFFFFF</color>
+</resources>

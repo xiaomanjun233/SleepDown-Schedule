@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.course.*
 
 import org.junit.Assert.assertEquals

@@ -1,12 +1,21 @@
 package com.xiaomanjun.sleepdownschedule.data.repository
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
 
 import androidx.room.withTransaction
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withEffectiveCourseArrangements
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 
 private data class MultiScheduleSnapshot(
     val courses: List<CourseEntity>,
@@ -69,7 +78,7 @@ internal class ScheduleQueries(private val database: AppDatabase) {
             loaded = activeId != null && storedConfig != null && storedPeriods.isNotEmpty(),
             timetableCatalog = catalog
         ).withEffectiveCourseArrangements()
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val state = profileDao.observeActiveProfileId()
@@ -93,6 +102,7 @@ internal class ScheduleQueries(private val database: AppDatabase) {
             }
         }
         .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
 
     suspend fun snapshot(): AppState = database.withTransaction {
         val activeId = activeScheduleId()

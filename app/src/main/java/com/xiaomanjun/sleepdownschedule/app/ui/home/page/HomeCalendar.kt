@@ -11,13 +11,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
-import com.xiaomanjun.sleepdownschedule.isAfterScheduleTerm
-import com.xiaomanjun.sleepdownschedule.isBeforeScheduleTerm
+import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.isAfterScheduleTerm
+import com.xiaomanjun.sleepdownschedule.domain.schedule.isBeforeScheduleTerm
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.parseScheduleDate
-import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parseScheduleDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDayNavigationRange
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
@@ -51,7 +52,9 @@ internal fun rememberCurrentLocalDate(): LocalDate {
 
 /** Week loading, the selected date and the return animation have different lifetimes. */
 @Composable
-internal fun rememberHomeCalendar(config: ScheduleConfigEntity, loaded: Boolean): HomeCalendar {
+internal fun rememberHomeCalendar(state: AppState): HomeCalendar {
+    val config = state.config
+    val loaded = state.loaded
     val today = rememberCurrentLocalDate()
     val currentWeek = effectiveCurrentWeek(config, today)
     val before = isBeforeScheduleTerm(config, today)
@@ -65,8 +68,9 @@ internal fun rememberHomeCalendar(config: ScheduleConfigEntity, loaded: Boolean)
         week.intValue = week.intValue.coerceIn(1, config.totalWeeks.coerceAtLeast(1))
         if (config.autoCurrentWeek) week.intValue = target
     }
-    return remember(config, today, target, before, header, week, date, returnRequest) {
-        HomeCalendar(config, today, target, before, header, week, date, returnRequest)
+    val range = remember(config, today, state.courses) { scheduleDayNavigationRange(config, today, state.courses) }
+    return remember(config, today, target, before, header, week, date, returnRequest, range) {
+        HomeCalendar(config, today, target, before, header, week, date, returnRequest, range)
     }
 }
 
@@ -78,7 +82,8 @@ internal class HomeCalendar(
     headerState: MutableState<Int?>,
     weekState: MutableIntState,
     dateState: MutableState<LocalDate>,
-    returnState: MutableIntState
+    returnState: MutableIntState,
+    private val range: ClosedRange<LocalDate>? = scheduleDayNavigationRange(config, today),
 ) {
     val afterTerm = isAfterScheduleTerm(config, today)
     var week by weekState
@@ -100,7 +105,6 @@ internal class HomeCalendar(
 
     fun swipeDay(delta: Int) {
         val requested = date.plusDays(delta.toLong())
-        val range = scheduleDayNavigationRange(config, today)
         date = if (range == null) requested else requested.coerceIn(range.start, range.endInclusive)
     }
 

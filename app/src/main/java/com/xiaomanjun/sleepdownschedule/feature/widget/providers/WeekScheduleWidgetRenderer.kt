@@ -15,25 +15,27 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.withClip
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.domain.course.WeekConflictGroup
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
 import com.xiaomanjun.sleepdownschedule.domain.schedule.displayPeriodIndices
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
+import com.xiaomanjun.sleepdownschedule.domain.schedule.postTermWeekForDateOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.visibleWeekdaysForBuckets
-import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
 import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetRenderSize
 import com.xiaomanjun.sleepdownschedule.feature.widget.readableWidgetTextColor
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
-import com.xiaomanjun.sleepdownschedule.scheduleWeekForDateOrNull
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -51,13 +53,15 @@ internal object WeekScheduleWidgetRenderer {
         val today = LocalDate.now(zone)
         val now = LocalTime.now(zone)
         val displayWeek = scheduleWeekForDateOrNull(state.config, today)
-            ?: effectiveCurrentWeek(state.config, today)
+            ?: postTermWeekForDateOrNull(state.config, today)?.takeIf { week ->
+                state.courses.any { !it.followsTeachingCalendar && week in it.weeks }
+            } ?: effectiveCurrentWeek(state.config, today)
         val weekStart = scheduleWeekStartDate(state.config, displayWeek, today)
         val (weekPeriods, weekBuckets) = scheduleDisplayWeek(state, displayWeek, today)
         val effectiveState = if (weekPeriods == state.periods) state else state.copy(periods = weekPeriods)
         // A cancelled day keeps its cards in the app as a greyed reminder, but the widget only
         // shows classes that actually take place.
-        val widgetCourses = weekBuckets.visibleCourses.filter { it.weekday !in weekBuckets.cancelledWeekdays }
+        val widgetCourses = weekBuckets.visibleCourses.filter { !it.followsTeachingCalendar || it.weekday !in weekBuckets.cancelledWeekdays }
         val weekdays = visibleWeekdaysForBuckets(weekBuckets, effectiveState.config.hideEmptyWeekends, effectiveState.config.weekStartsOnSunday)
         // Every scroll row and the legacy background use the same whole-day lane assignments.
         val coursesByDay = widgetCourses.groupBy(CourseEntity::weekday)
@@ -739,7 +743,7 @@ internal object WeekScheduleWidgetRenderer {
 
     private fun openAppPendingIntent(context: Context): PendingIntent {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent(context, MainActivity::class.java)
+            ?: AppComponentNames.intentFor(context, AppComponentNames.MainActivity)
         return PendingIntent.getActivity(
             context,
             2701,

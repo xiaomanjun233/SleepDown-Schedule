@@ -1,9 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.transition.legacy
 
-import com.xiaomanjun.sleepdownschedule.*
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.geometry.Rect
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
@@ -41,7 +41,7 @@ fun Activity.returnToScheduleHome() {
     ActivityTransitionCoordinator.openImmediate(
         this,
         TransitionRouteId.ReturnToHome,
-        Intent(this, MainActivity::class.java).addFlags(
+        AppComponentNames.intentFor(this, AppComponentNames.MainActivity).addFlags(
             Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         )
     )

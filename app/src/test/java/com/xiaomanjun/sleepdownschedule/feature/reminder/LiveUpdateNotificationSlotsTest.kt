@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.reminder
 
-import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import org.junit.Assert.*
 import org.junit.Test
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload

@@ -24,7 +24,6 @@ internal object ExperimentalNotificationModes {
     fun available(): List<ExperimentalNotificationMode> {
         val device = ColorOSCourseExperiment.deviceStatus()
         return availableForDevice(
-            featuresEnabled = BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES,
             isHonor = device.isHonor,
             isColorOSFamily = device.isColorOSFamily,
             isXiaomi = XiaomiSuperIsland.isXiaomiDevice(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
@@ -32,13 +31,11 @@ internal object ExperimentalNotificationModes {
     }
 
     internal fun availableForDevice(
-        featuresEnabled: Boolean,
         isHonor: Boolean,
         isColorOSFamily: Boolean,
         isXiaomi: Boolean
     ): List<ExperimentalNotificationMode> {
         val base = listOf(ExperimentalNotificationMode.STANDARD, ExperimentalNotificationMode.LIVE_UPDATE)
-        if (!featuresEnabled) return base
         return when {
             isHonor -> base + ExperimentalNotificationMode.YOYO_LIVE_UPDATE
             isColorOSFamily -> base + listOf(

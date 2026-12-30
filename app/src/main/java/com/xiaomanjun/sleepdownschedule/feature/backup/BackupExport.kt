@@ -1,7 +1,17 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.domain.schedule.inferPeriodCounts
+import com.xiaomanjun.sleepdownschedule.model.AgentDailySessionEntity
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 
 import androidx.room.withTransaction
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
@@ -99,7 +109,8 @@ private class BackupExportAssetCatalog(inputs: Collection<BackupExportAssetInput
 }
 
 data class BackupExportIdMapping(
-    val scheduleIds: Map<Int, String>
+    val scheduleIds: Map<Int, String>,
+    val messageIds: Map<Long, String> = emptyMap(),
 )
 
 /**
@@ -113,7 +124,12 @@ object BackupExportMapper {
             profile.id to BackupStableId.new(BackupStableId.SCHEDULE_PREFIX)
         }
         require(scheduleIds.size == snapshot.schedules.size) { "schedule profile 存在重复 Room ID" }
-        return BackupExportIdMapping(scheduleIds)
+        val messageIds = snapshot.agentMessages.associate { message ->
+            require(message.id > 0) { "agent message 的 Room ID 必须为正数" }
+            message.id to BackupStableId.new(BackupStableId.MESSAGE_PREFIX)
+        }
+        require(messageIds.size == snapshot.agentMessages.size) { "agent message 存在重复 Room ID" }
+        return BackupExportIdMapping(scheduleIds, messageIds)
     }
 
     fun toArchive(
@@ -208,11 +224,17 @@ object BackupExportMapper {
             BackupStableId.new(BackupStableId.SESSION_PREFIX)
         }
 
-        val messageIds = snapshot.agentMessages.associate { message ->
-            require(message.id > 0) { "agent message 的 Room ID 必须为正数" }
-            message.id to BackupStableId.new(BackupStableId.MESSAGE_PREFIX)
+        val messageIds = idMapping?.messageIds
+            ?.takeIf { it.isNotEmpty() || snapshot.agentMessages.isEmpty() }
+            ?: snapshot.agentMessages.associate { message ->
+                require(message.id > 0) { "agent message 的 Room ID 必须为正数" }
+                message.id to BackupStableId.new(BackupStableId.MESSAGE_PREFIX)
+            }
+        require(messageIds.keys == snapshot.agentMessages.mapTo(HashSet()) { it.id }) {
+            "export stable agent message mapping 与 Room snapshot 不一致"
         }
-        require(messageIds.size == snapshot.agentMessages.size) { "agent message 存在重复 Room ID" }
+        require(messageIds.values.toSet().size == messageIds.size) { "agent message 存在重复 stable ID" }
+        messageIds.values.forEach { BackupStableId.requireValid(it, BackupStableId.MESSAGE_PREFIX) }
 
         val widgetIds = snapshot.widgetAppearances.associate { appearance ->
             WidgetRoomKey(appearance.variant, appearance.appWidgetId) to
@@ -407,12 +429,21 @@ object BackupExportMapper {
                                 )
                             )
                     }
+                    val exportedContent = if (message.role == "assistant") {
+                        BackupAgentActionRemapper.annotateForBackup(
+                            text = parsed.text,
+                            scheduleStableIds = scheduleIds,
+                            courseStableIds = courseIds,
+                        )
+                    } else {
+                        parsed.text
+                    }
                     BackupAgentMessage(
                         id = messageIds.getValue(message.id),
                         sessionId = sessionIds[AgentSessionRoomKey(message.scheduleId, message.sessionDate)],
                         sessionDate = message.sessionDate,
                         role = message.role,
-                        content = parsed.text,
+                        content = exportedContent,
                         createdAt = message.createdAt,
                         status = message.status,
                         attachmentAssetIds = attachmentAssetIds

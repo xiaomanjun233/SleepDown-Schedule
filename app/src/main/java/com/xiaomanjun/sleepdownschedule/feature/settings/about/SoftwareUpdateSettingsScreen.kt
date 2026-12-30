@@ -43,9 +43,9 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarButton
@@ -53,7 +53,7 @@ import com.xiaomanjun.sleepdownschedule.core.web.openSleepDownCustomTab
 import com.xiaomanjun.sleepdownschedule.core.web.resolveSleepDownCustomTabsPackage
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 import com.xiaomanjun.sleepdownschedule.feature.update.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.GlowOverflowMenuButton
+import com.xiaomanjun.sleepdownschedule.glow.GlowOverflowMenuButton
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 

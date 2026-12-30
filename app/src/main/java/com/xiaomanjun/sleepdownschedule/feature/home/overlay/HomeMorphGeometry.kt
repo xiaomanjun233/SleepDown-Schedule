@@ -3,10 +3,10 @@ package com.xiaomanjun.sleepdownschedule.feature.home.overlay
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeInitialTopInset
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.HomeAddMenuSelectionCornerDp
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.HomeAddMenuSelectionCornerDp
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.curvedCourseEditorRect
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.contentRectPx
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.contentRectPx
 import com.xiaomanjun.sleepdownschedule.transition.legacy.AnchoredPanelMotion
 import com.xiaomanjun.sleepdownschedule.transition.legacy.HomeAnchoredMorphGeometry
 import com.xiaomanjun.sleepdownschedule.transition.legacy.lerpHomeMorph

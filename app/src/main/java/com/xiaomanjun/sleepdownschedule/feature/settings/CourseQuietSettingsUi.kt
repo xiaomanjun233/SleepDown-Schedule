@@ -88,6 +88,20 @@ internal fun CourseQuietSettingsGroup(backdrop: Backdrop?, config: ScheduleConfi
                         onSelectedIndexChange = { update(settings.copy(soundMode = if (it == 0) CourseQuietSoundMode.SILENT else CourseQuietSoundMode.VIBRATE)) })
                 }
             }
+            AnimatedVisibility(settings.enabled,
+                enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column {
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        context.getString(R.string.settings_detail_quiet_include_exams),
+                        context.getString(R.string.settings_detail_quiet_include_exams_summary),
+                        settings.includeExams,
+                        backdrop,
+                        enabled = !busy,
+                        onCheckedChange = { update(settings.copy(includeExams = it)) }
+                    )
+                }
+            }
             SettingsDivider()
             SettingsMinutePickerRow(context.getString(R.string.settings_detail_before_class), settings.advanceMinutes, { update(settings.copy(advanceMinutes = it)) },
                 backdrop, config, enabled = settings.enabled && !busy, range = 0..30)

@@ -24,8 +24,8 @@ import com.itos.coui.diagnostic.CouiRenderDiagnostics
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.sleepdown.backdrop.Backdrop
 import com.sleepdown.backdrop.backdrops.LayerBackdrop
-import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.glow.rememberGlowButtonMaterial

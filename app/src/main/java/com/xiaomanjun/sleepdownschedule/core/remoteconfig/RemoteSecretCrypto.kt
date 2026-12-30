@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.core.remoteconfig
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build

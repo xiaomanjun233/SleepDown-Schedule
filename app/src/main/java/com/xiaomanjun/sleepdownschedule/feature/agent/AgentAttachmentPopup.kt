@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.menu.CouiMenuPanelMetrics
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiPopupAlign
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidCascadingPopup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidMenuItem

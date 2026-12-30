@@ -38,13 +38,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.DefaultHomeChromeBlurScale
+import com.xiaomanjun.sleepdownschedule.model.DefaultHomeChromeBlurScale
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectsSettingsSlice
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlSlider
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.drawContinuousRoundRect
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.drawContinuousRoundRect
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.feature.home.ParallelHomeDock
@@ -54,7 +54,7 @@ import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.glass.ui.adaptiveGlassStateFromLuminance
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
-import com.xiaomanjun.sleepdownschedule.normalizedHomeChromeBlurScale
+import com.xiaomanjun.sleepdownschedule.model.normalizedHomeChromeBlurScale
 import kotlin.math.abs
 import kotlin.math.pow
 import androidx.compose.ui.draw.clip

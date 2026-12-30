@@ -1,4 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.courseCardBlurMaximum
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 

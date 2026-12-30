@@ -46,6 +46,6 @@ Gradle 成功后才汇总 JVM 用例数量，任一模块没有通过的用例�
   - Beta 期间保留本轮各 Beta 的独立日志；正式版发布时归并本轮 Beta 内容并移除已撤回改动。
 - **发布验收清单**：
   1. 核对 PR 最新提交与合入后的 `main` 检查结果，确认待发布源码与已通过的提交一致且工作树干净。
-  2. 本地执行完整签名 `:app:assembleRelease`（启用 R8、资源压缩与 `lintVitalRelease`）；
+  2. 本地执行完整签名 `:app:assembleRelease`（启用 R8、资源压缩与 `lintVitalRelease`），并通过 [scripts/report_apk_size.py](../../scripts/report_apk_size.py) 对照基线 [scripts/apk-size-baseline.json](../../scripts/apk-size-baseline.json) 核对 Release APK 分项体积增量（不在 Debug 包上比较体积）；
   3. 同步发布至 GitHub Releases 与 Gitee Releases，并回读核验公开下载产物的字节大小与 SHA-256；
   4. 核对版本标签、发布页与主线的对应关系，在发布 PR 记录验证结论。

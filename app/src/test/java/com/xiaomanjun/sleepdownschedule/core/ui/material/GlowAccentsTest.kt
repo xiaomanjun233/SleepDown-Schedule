@@ -1,5 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.material
 
+import com.xiaomanjun.sleepdownschedule.ui.material.contrastingAccent
+import com.xiaomanjun.sleepdownschedule.ui.material.glowHomeAccents
+import com.xiaomanjun.sleepdownschedule.ui.material.wallpaperThemeAccent
+
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Color

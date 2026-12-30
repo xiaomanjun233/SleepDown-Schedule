@@ -1,13 +1,24 @@
 package com.xiaomanjun.sleepdownschedule.data.repository
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import androidx.room.withTransaction
-import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.domain.course.alreadyScheduledAt
+import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamKeys
+import com.xiaomanjun.sleepdownschedule.domain.course.checkConflictsForAddedCourses
 import com.xiaomanjun.sleepdownschedule.domain.course.planCourseFragmentMerges
+import com.xiaomanjun.sleepdownschedule.domain.course.wouldBeAbsorbedBy
 import com.xiaomanjun.sleepdownschedule.domain.schedule.arrangementForWrite
 import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
-import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
+import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
 import com.xiaomanjun.sleepdownschedule.model.managedCourseGroupKey
 
 /** Owns editor writes and their optimistic checks. Imports and confirmed AI plans reuse the same normalization inside their own transaction. */
@@ -43,14 +54,27 @@ internal class CourseTransactions(
         val expectedScheduleId = courses.map { it.scheduleId }.distinct().single()
         database.withTransaction {
             require(activeScheduleId() == expectedScheduleId) { "课表已切换，请重新选择复制位置" }
-            val normalized = normalizeCoursesForSchedule(courses.map { it.copy(id = 0) }, expectedScheduleId)
+            val normalized = normalizeCoursesForSchedule(
+                courses.map { it.copy(id = 0, externalKey = null) },
+                expectedScheduleId,
+            )
             val config = configDao.getConfig(expectedScheduleId) ?: error("课表不存在")
             val periods = configDao.getPeriods(expectedScheduleId)
-            val conflicts = com.xiaomanjun.sleepdownschedule.domain.course.conflictWeeksForAddedCourses(
-                projectCourseArrangements(normalized, config, periods),
-                projectCourseArrangements(courseDao.getCourses(expectedScheduleId), config, periods), periods
+            val catalog = TimetableCatalog(
+                database.periodSchemeDao().getAllSchemes(),
+                database.periodSchemeDao().getAllTimes(),
+                database.timetableDao().getCombos(),
+                database.timetableDao().getRules(),
             )
-            require(conflicts.isEmpty()) { "目标位置已有课程，请重新选择复制位置" }
+            val check = checkConflictsForAddedCourses(
+                added = normalized,
+                courses = courseDao.getCourses(expectedScheduleId),
+                config = config,
+                periods = periods,
+                catalog = catalog,
+            )
+            require(check.conflictWeeks.isEmpty()) { "目标位置已有课程，请重新选择复制位置" }
+            require(check.unresolvedTimingReason == null) { check.unresolvedTimingReason!! }
             courseDao.insertCourses(normalized)
             mergeCompatibleCourseFragments(expectedScheduleId)
         }
@@ -106,14 +130,34 @@ internal class CourseTransactions(
             }
             val config = configDao.getConfig(scheduleId) ?: error("课表已不存在")
             require(destinationWeek in 1..config.totalWeeks) { "目标周次超出学期范围" }
-            val replacements = normalizeCoursesForSchedule(edited.map {
-                it.copy(id = 0, weeks = listOf(destinationWeek), weekParity = WeekParity.ALL)
+            val replacements = normalizeCoursesForSchedule(edited.map { incoming ->
+                val validSnapshot = incoming.originalPeriodTimes?.let { raw ->
+                    parseCoursePeriodTimes(raw).all { bell -> bell.index in incoming.periods }
+                } ?: true
+                incoming.copy(
+                    id = 0,
+                    weeks = listOf(destinationWeek),
+                    weekParity = WeekParity.ALL,
+                    originalPeriodTimes = if (validSnapshot) incoming.originalPeriodTimes else null,
+                )
             }, scheduleId)
-            if (sourceWeek != destinationWeek) {
-                require(occurrences.none { source ->
-                    replacements.any { source.alreadyScheduledAt(it, destinationWeek) }
-                }) { "目标周已有这次课程，请选择其他时段" }
+            val allExisting = courseDao.getCourses(scheduleId)
+            val occurrenceIds = occurrences.mapTo(hashSetOf(), CourseEntity::id)
+            val remainingAfterRemoval = buildList {
+                allExisting.filterNotTo(this) { it.id in occurrenceIds }
+                occurrences.forEach { source ->
+                    val remainingWeeks = source.weeks.filterNot { it == sourceWeek }
+                    if (remainingWeeks.isNotEmpty()) add(source.copy(weeks = remainingWeeks))
+                }
             }
+            val normalizedRemaining = normalizeCoursesForSchedule(remainingAfterRemoval, scheduleId, existing = allExisting)
+            require(replacements.none { replacement ->
+                normalizedRemaining.any { other -> replacement.wouldBeAbsorbedBy(other, destinationWeek) }
+            }) { "目标周已有相同安排，请选择其他时段" }
+            require(replacements.indices.none { index ->
+                val candidate = replacements[index]
+                replacements.drop(index + 1).any { other -> candidate.wouldBeAbsorbedBy(other, destinationWeek) }
+            }) { "目标周已有相同安排，请选择其他时段" }
             occurrences.forEach { removeCourseOccurrence(it, sourceWeek) }
             courseDao.insertCourses(replacements)
             mergeCompatibleCourseFragments(scheduleId)
@@ -135,7 +179,11 @@ internal class CourseTransactions(
             val current = requireCurrentCourse(scheduleId, original)
             val originalName = current.name.trim()
             val related = courseDao.getCourses(scheduleId).filter {
-                it.id == current.id || (it.itemType == current.itemType && it.name.trim() == originalName)
+                it.id == current.id || (
+                    it.itemType == current.itemType &&
+                        it.externalKey == current.externalKey &&
+                        it.name.trim() == originalName
+                    )
             }.map {
                 it.copy(
                     name = edited.name,
@@ -241,20 +289,81 @@ internal class CourseTransactions(
     }
 
     /**
-     * Atomically replaces synced Campus Life exams for [scheduleId] without touching regular
-     * courses, user todos, or manually created entries.
+     * Only a fresh snapshot can remove exams owned by the same `(packId, bindingId)`.
+     * Previous accounts' synced exams, legacy unowned rows, regular courses, todos, and manual entries are preserved.
+     * Commits the sync version receipt in the same transaction so stale caches can never replay deleted exams.
      */
-    suspend fun syncCampusExams(scheduleId: Int, exams: List<CourseEntity>): Int = database.withTransaction {
-        val targetId = if (scheduleId > 0) scheduleId else activeScheduleId()
+    suspend fun syncCampusExams(
+        config: ScheduleConfigEntity,
+        packId: String,
+        bindingId: String,
+        exams: List<CourseEntity>,
+        replaceMissing: Boolean,
+        syncVersion: Long = 0L,
+        stillCurrent: () -> Boolean,
+    ): Int = database.withTransaction {
+        val targetId = config.id
+        val prefix = CampusExamKeys.bindingPrefix(packId, bindingId)
+        require(exams.all { it.externalKey?.startsWith(prefix) == true })
+        val current = configDao.getConfig(targetId)
+        require(activeScheduleId() == targetId && current != null && current.totalWeeks == config.totalWeeks &&
+            scheduleWeekStartDate(current, 1) == scheduleWeekStartDate(config, 1)) { "课表已变更，请重新刷新" }
+        check(stillCurrent()) { "学校账号已切换，请重新刷新" }
+        val receipts = database.commitReceiptDao()
+        val receiptKey = LocalCommitReceipt.campusExamSyncKey(packId, bindingId, targetId)
+        val committedVersion = receipts.lastCommit(receiptKey)?.toLongOrNull()
+        if (!replaceMissing && committedVersion != null) {
+            return@withTransaction 0
+        }
+        if (replaceMissing && syncVersion > 0L && committedVersion != null && syncVersion < committedVersion) {
+            return@withTransaction 0
+        }
         val existing = courseDao.getCourses(targetId)
         val existingSynced = existing.filter {
-            it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith("campus_exam:") == true
+            it.itemType == CourseItemType.EXAM && it.externalKey?.startsWith(prefix) == true
         }
-        val existingByKey = existingSynced.associateBy { it.externalKey }
+        val existingByKey = existingSynced.groupBy { CampusExamKeys.identityKey(it.externalKey) }
+            .mapValues { (_, rows) -> rows.minBy { it.id } }
+        val packLegacyPrefix = "campus_exam:$packId:"
+        val legacyByKey = existing.filter {
+            it.itemType == CourseItemType.EXAM &&
+                it.externalKey?.startsWith(packLegacyPrefix) == true &&
+                !it.externalKey.startsWith(prefix)
+        }.groupBy { CampusExamKeys.identityKey(it.externalKey) }
+
+        // First match by exact scoped externalKey identity (ignoring trailing @date) or unambiguous legacy key.
+        val exactMatches = HashMap<Int, CourseEntity>()
+        val claimedIds = HashSet<Long>()
+        exams.forEachIndexed { index, exam ->
+            val examId = CampusExamKeys.examIdFromScopedKey(packId, bindingId, exam.externalKey)
+            val matched = CampusExamKeys.identityKey(exam.externalKey)?.let(existingByKey::get)
+                ?: examId?.let { id ->
+                    legacyByKey[CampusExamKeys.legacyKey(packId, id)]?.singleOrNull()
+                }
+            if (matched != null && claimedIds.add(matched.id)) {
+                exactMatches[index] = matched
+            }
+        }
+        // Fallback within the same (packId, bindingId, scheduleId): if an exam's time/date or legacy hash changed,
+        // preserve local color/reminder only when the normalized title maps unambiguously 1-to-1.
+        val unmatchedExistingByName = existingSynced
+            .filterNot { it.id in claimedIds }
+            .groupBy { it.name.trim().lowercase() }
+        val unmatchedIncomingByName = exams.indices
+            .filterNot { it in exactMatches }
+            .groupBy { exams[it].name.trim().lowercase() }
+        for ((normalizedName, incomingIndices) in unmatchedIncomingByName) {
+            val incomingIdx = incomingIndices.singleOrNull() ?: continue
+            val existingRow = unmatchedExistingByName[normalizedName]?.singleOrNull() ?: continue
+            if (claimedIds.add(existingRow.id)) {
+                exactMatches[incomingIdx] = existingRow
+            }
+        }
+
         val normalized = if (exams.isEmpty()) emptyList() else {
             normalizeCoursesForSchedule(
-                exams.map { exam ->
-                    val preserved = exam.externalKey?.let(existingByKey::get)
+                exams.mapIndexed { index, exam ->
+                    val preserved = exactMatches[index]
                     exam.copy(
                         id = preserved?.id ?: 0L,
                         scheduleId = targetId,
@@ -268,11 +377,17 @@ internal class CourseTransactions(
                 existing = existing,
             )
         }
-        val keepIds = normalized.mapNotNull { it.id.takeIf { id -> id > 0L } }.toSet()
-        existingSynced.filterNot { it.id in keepIds }.forEach { courseDao.deleteCourse(it.id) }
+        if (replaceMissing) {
+            val keepIds = normalized.mapTo(hashSetOf()) { it.id }
+            existingSynced.filterNot { it.id in keepIds }.forEach { courseDao.deleteCourse(it.id) }
+        }
         if (normalized.isNotEmpty()) {
             courseDao.insertCourses(normalized)
         }
+        if (replaceMissing && syncVersion > 0L) {
+            receipts.record(LocalCommitReceipt(receiptKey, syncVersion.toString()))
+        }
+        check(stillCurrent()) { "学校账号已切换，请重新刷新" }
         normalized.size
     }
 }

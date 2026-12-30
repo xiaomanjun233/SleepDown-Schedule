@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

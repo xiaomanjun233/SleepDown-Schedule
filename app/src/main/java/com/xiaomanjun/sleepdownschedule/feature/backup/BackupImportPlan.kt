@@ -1,7 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.model.DefaultWallpaperStyle
+import com.xiaomanjun.sleepdownschedule.model.DockAlignment
+import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleTermState
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
-
-import com.xiaomanjun.sleepdownschedule.*
 
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconMode
 
@@ -165,7 +171,7 @@ object BackupImportPlanBuilder {
         archive.assets.forEach { asset ->
             val descriptor = archive.manifest.assets.firstOrNull { it.assetId == asset.assetId }
                 ?: error("asset 缺少 manifest descriptor: ${asset.assetId}")
-            val action = if (asset.bytes != null) {
+            val action = if (asset.isPresent) {
                 BackupImportAssetAction.RESTORE
             } else {
                 warnings += BackupImportWarning(
@@ -220,6 +226,12 @@ object BackupImportPlanBuilder {
         }
 
         archive.data.schedules.forEach { schedule ->
+            require(schedule.config.totalWeeks in 1..60) {
+                "总周数必须在 1 到 60 之间: ${schedule.config.totalWeeks}"
+            }
+            require(schedule.config.currentWeek in 1..schedule.config.totalWeeks) {
+                "当前周次超出学期总周数范围: ${schedule.config.currentWeek}/${schedule.config.totalWeeks}"
+            }
             strictEnum<ScheduleTermState>(schedule.config.termState, "termState")
             strictEnum<NotificationMode>(schedule.config.notificationMode, "notificationMode")
             strictEnum<DefaultWallpaperStyle>(schedule.config.defaultWallpaperStyle, "defaultWallpaperStyle")

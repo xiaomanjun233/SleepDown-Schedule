@@ -34,14 +34,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.itos.coui.shape.CouiShape
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.controls.CouiFormTabs
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageStyle
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarTextButton
+import com.xiaomanjun.sleepdownschedule.ui.controls.CouiSettingsToolbarTextButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme

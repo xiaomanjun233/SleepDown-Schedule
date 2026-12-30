@@ -14,9 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestorePreviewScreen
 import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreSettingsScreen
 import com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavSettingsScreen

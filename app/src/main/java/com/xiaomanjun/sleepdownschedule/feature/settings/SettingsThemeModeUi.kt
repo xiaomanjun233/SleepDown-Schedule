@@ -28,7 +28,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.HomeStartMode
+import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
 import com.xiaomanjun.sleepdownschedule.R
 
 /** SVG artwork is bundled as native vectors; each option remains one accessible radio target. */

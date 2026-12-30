@@ -59,6 +59,7 @@ class AiImportWorkflowTest {
     }
 
     @After fun cleanup() {
+        AiImportForegroundBridge.resetDefaultForTest()
         (context as ImportWorkflowTestApp).applicationScope.cancel()
         interaction.markCancelled()
         session.update(null)
@@ -185,5 +186,54 @@ class AiImportWorkflowTest {
         assertFalse(interaction.mailbox.paused)
         assertEquals("next", session.progress.value?.taskId)
         assertNull(session.progress.value?.error)
+    }
+
+    @Test fun foregroundServiceStartFailureRetractsPendingTaskAndLeavesSessionRetryable() {
+        var shouldFailStart = true
+        AiImportForegroundBridge.controller = object : AiImportForegroundController {
+            override fun start(context: android.content.Context, taskId: String, status: String) {
+                if (shouldFailStart) throw IllegalStateException("Foreground service start blocked")
+            }
+            override fun update(context: android.content.Context, taskId: String, status: String) = Unit
+            override fun complete(context: android.content.Context, taskId: String, courseCount: Int) = Unit
+            override fun fail(context: android.content.Context, taskId: String, message: String) = Unit
+            override fun finishRouting(context: android.content.Context, taskId: String) = Unit
+            override fun clearCompletion(context: android.content.Context, taskId: String?) = Unit
+        }
+        val settings = AiImportSettings(AiProviderPresets.deepSeek, "test")
+
+        // First import start fails synchronously: must not throw, must retract pending run, must mark session failed.
+        val initialId = AiImportTaskManager.startTextImport(
+            context, "材料", "课表", settings, defaultConfig(),
+            AiEduImportProgress(taskId = "seed", userPrompt = "识别")
+        )
+        val failedInitial = requireNotNull(session.progress.value)
+        assertEquals(initialId, failedInitial.taskId)
+        assertTrue(failedInitial.finished)
+        assertEquals("Foreground service start blocked", failedInitial.error)
+        assertFalse(AiImportTaskManager.canInterrupt(initialId))
+        assertNull(AiImportTaskManager.launchPending(context, initialId))
+
+        // Revision start also fails cleanly and can be retried once service recovers.
+        val revId = AiImportTaskManager.startRevision(
+            context, draft, "改名", failedInitial, settings, historicalEntryId = null
+        )
+        val failedRev = requireNotNull(session.progress.value)
+        assertEquals(revId, failedRev.taskId)
+        assertTrue(failedRev.finished)
+        assertEquals("Foreground service start blocked", failedRev.error)
+        assertNull(AiImportTaskManager.launchPending(context, revId))
+
+        // Recovery succeeds on retry.
+        shouldFailStart = false
+        val retryId = AiImportTaskManager.startRevision(
+            context, draft, "改名", failedRev, settings, historicalEntryId = null
+        )
+        val liveRev = requireNotNull(session.progress.value)
+        assertEquals(retryId, liveRev.taskId)
+        assertFalse(liveRev.finished)
+        assertNull(liveRev.error)
+        assertTrue(AiImportTaskManager.canInterrupt(retryId))
+        AiImportTaskManager.pauseImport(context, retryId)
     }
 }

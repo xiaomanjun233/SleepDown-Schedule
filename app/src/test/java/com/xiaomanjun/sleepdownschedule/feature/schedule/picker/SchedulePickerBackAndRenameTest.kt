@@ -313,7 +313,7 @@ class SchedulePickerBackAndRenameTest {
                         onClose = onClose,
                         onBack = onBack,
                         onCreate = {},
-                        onShare = { _, _ -> },
+                        onShare = { _, _, _ -> },
                         onCustomize = {},
                         onRename = onRename,
                         onDeleteRequest = {},

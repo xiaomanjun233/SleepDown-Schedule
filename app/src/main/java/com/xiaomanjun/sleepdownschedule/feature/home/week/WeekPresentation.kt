@@ -2,7 +2,7 @@ package com.xiaomanjun.sleepdownschedule.feature.home.week
 
 import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.domain.course.buildWeekConflictGroups
-import com.xiaomanjun.sleepdownschedule.domain.course.occupiedTimeIntervals
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occupiedTimeIntervals
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 import com.xiaomanjun.sleepdownschedule.model.*
 

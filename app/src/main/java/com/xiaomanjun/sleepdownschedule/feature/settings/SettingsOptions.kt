@@ -11,10 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.DefaultWallpaperStyle
-import com.xiaomanjun.sleepdownschedule.DockAlignment
-import com.xiaomanjun.sleepdownschedule.HomeStartMode
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.DefaultWallpaperStyle
+import com.xiaomanjun.sleepdownschedule.model.DockAlignment
+import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconMode
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconStyle
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownLiquidDropdownPreference

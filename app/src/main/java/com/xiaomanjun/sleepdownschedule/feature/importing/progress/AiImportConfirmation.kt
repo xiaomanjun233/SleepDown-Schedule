@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.progress
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.core.ui.text.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedCoursesForPreview
@@ -24,7 +26,6 @@ import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMessageActionBar
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.ImportPreviewCourseCard
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 import com.xiaomanjun.sleepdownschedule.transition.legacy.*
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction

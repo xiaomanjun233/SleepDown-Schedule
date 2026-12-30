@@ -11,7 +11,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiModelOption
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderPresets
@@ -19,7 +19,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderType
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiProviderModelCatalog
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import org.junit.Assert.*
 import org.junit.Rule

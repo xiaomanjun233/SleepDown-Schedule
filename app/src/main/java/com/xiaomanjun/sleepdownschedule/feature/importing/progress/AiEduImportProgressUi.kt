@@ -1,4 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.progress
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportForegroundBridge
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import android.content.Intent
 import android.os.Bundle
@@ -71,16 +77,16 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
+import com.xiaomanjun.sleepdownschedule.feature.importing.historyConversationProgress
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidPanel
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.softBlurEnter
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.softBlurEnter
+import com.xiaomanjun.sleepdownschedule.ui.layout.floatingInputPadding
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberFloatingInputInsets
 import com.xiaomanjun.sleepdownschedule.core.ui.text.*
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
@@ -106,7 +112,6 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScripts
 import com.xiaomanjun.sleepdownschedule.feature.importing.draftToPayload
 import com.xiaomanjun.sleepdownschedule.feature.importing.ensureImportCheckpoint
 import com.xiaomanjun.sleepdownschedule.feature.importing.parseCheckpointDraft
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.*
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -121,11 +126,11 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogScene
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -145,7 +150,7 @@ open class AiEduImportProgressActivityHost : LocalizedActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         val app = application.scheduleData
         displayedTaskId = intent.getStringExtra(AiImportTaskManager.EXTRA_TASK_ID)
-        AiImportForegroundService.clearCompletion(this, displayedTaskId)
+        AiImportForegroundBridge.controller.clearCompletion(this, displayedTaskId)
         setContent {
             val state by app.repository.state.collectAsStateWithLifecycle(AppState())
             val activeProgress by AiEduImportProgressSession.progress.collectAsStateWithLifecycle()
@@ -187,7 +192,7 @@ open class AiEduImportProgressActivityHost : LocalizedActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         displayedTaskId = intent.getStringExtra(AiImportTaskManager.EXTRA_TASK_ID)
-        AiImportForegroundService.clearCompletion(
+        AiImportForegroundBridge.controller.clearCompletion(
             this,
             intent.getStringExtra(AiImportTaskManager.EXTRA_TASK_ID)
         )
@@ -450,30 +455,34 @@ internal fun AiEduImportConversationPane(
             }
         ) { backdrop ->
             AiEduImportMessageList(
-                listState = listState,
-                current = current,
-                config = config,
-                backdrop = backdrop,
-                contentBackdrop = conversationContentBackdrop,
-                textColor = textColor,
-                composerHeightPx = composerHeightPx,
-                archivedPreviews = archivedPreviews,
-                reportGroups = reportGroups,
-                showLiveStatus = showLiveStatus,
-                previewSourceHidden = previewSourceHidden,
-                canRestartInitial = canRestartInitial,
-                canRestartLiveInitial = controller.canRestartInitial(current, historicalMode = false),
-                usingManagedFreeAi = usingManagedFreeAi,
-                freeAiQuotaState = freeAiQuotaState,
-                latestDraft = latestDraft,
-                currentPreview = currentPreview,
-                scriptForCurrentPreview = scriptForCurrentPreview,
-                scriptSaveState = scriptSaveState,
-                autoUploadEduAdapter = autoUploadEduAdapter,
-                onPreviewAttachment = { previewAttachment = it },
-                onRecallTurn = ::handleRecallTurn,
-                onRequestImport = ::requestImport,
-                onScrollToLatest = { conversationScope.launch { listState.scrollToConversationEnd() } },
+                state = AiEduMessageListState(
+                    listState = listState,
+                    current = current,
+                    config = config,
+                    backdrop = backdrop,
+                    contentBackdrop = conversationContentBackdrop,
+                    textColor = textColor,
+                    composerHeightPx = composerHeightPx,
+                    archivedPreviews = archivedPreviews,
+                    reportGroups = reportGroups,
+                    showLiveStatus = showLiveStatus,
+                    previewSourceHidden = previewSourceHidden,
+                    canRestartInitial = canRestartInitial,
+                    canRestartLiveInitial = controller.canRestartInitial(current, historicalMode = false),
+                    usingManagedFreeAi = usingManagedFreeAi,
+                    freeAiQuotaState = freeAiQuotaState,
+                    latestDraft = latestDraft,
+                    currentPreview = currentPreview,
+                    scriptForCurrentPreview = scriptForCurrentPreview,
+                    scriptSaveState = scriptSaveState,
+                    autoUploadEduAdapter = autoUploadEduAdapter,
+                ),
+                callbacks = AiEduMessageListCallbacks(
+                    onPreviewAttachment = { previewAttachment = it },
+                    onRecallTurn = ::handleRecallTurn,
+                    onRequestImport = ::requestImport,
+                    onScrollToLatest = { conversationScope.launch { listState.scrollToConversationEnd() } },
+                ),
             )
         }
         // A full-page sibling of the scaffold, like the school search dock. Keep it within the
@@ -538,33 +547,65 @@ internal fun AiEduImportConversationPane(
 }
 }
 
+private data class AiEduMessageListState(
+    val listState: androidx.compose.foundation.lazy.LazyListState,
+    val current: AiEduImportProgress,
+    val config: ScheduleConfigEntity,
+    val backdrop: Backdrop?,
+    val contentBackdrop: com.sleepdown.backdrop.backdrops.LayerBackdrop,
+    val textColor: Color,
+    val composerHeightPx: Int,
+    val archivedPreviews: List<String?>,
+    val reportGroups: List<Pair<Int, List<com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport>>>,
+    val showLiveStatus: Boolean,
+    val previewSourceHidden: Boolean,
+    val canRestartInitial: Boolean,
+    val canRestartLiveInitial: Boolean,
+    val usingManagedFreeAi: Boolean,
+    val freeAiQuotaState: com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaState?,
+    val latestDraft: ImportDraft?,
+    val currentPreview: ImportDraft?,
+    val scriptForCurrentPreview: com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript?,
+    val scriptSaveState: com.xiaomanjun.sleepdownschedule.feature.importing.EduScriptSaveState?,
+    val autoUploadEduAdapter: Boolean,
+)
+
+private data class AiEduMessageListCallbacks(
+    val onPreviewAttachment: (AiEduAttachmentPreviewRequest) -> Unit,
+    val onRecallTurn: (Int) -> Unit,
+    val onRequestImport: (ImportDraft, Boolean) -> Unit,
+    val onScrollToLatest: () -> Unit,
+)
+
 @Composable
 private fun AiEduImportMessageList(
-    listState: androidx.compose.foundation.lazy.LazyListState,
-    current: AiEduImportProgress,
-    config: ScheduleConfigEntity,
-    backdrop: Backdrop?,
-    contentBackdrop: com.sleepdown.backdrop.backdrops.LayerBackdrop,
-    textColor: Color,
-    composerHeightPx: Int,
-    archivedPreviews: List<String?>,
-    reportGroups: List<Pair<Int, List<com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport>>>,
-    showLiveStatus: Boolean,
-    previewSourceHidden: Boolean,
-    canRestartInitial: Boolean,
-    canRestartLiveInitial: Boolean,
-    usingManagedFreeAi: Boolean,
-    freeAiQuotaState: com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaState?,
-    latestDraft: ImportDraft?,
-    currentPreview: ImportDraft?,
-    scriptForCurrentPreview: com.xiaomanjun.sleepdownschedule.feature.importing.EduVerifiedScript?,
-    scriptSaveState: com.xiaomanjun.sleepdownschedule.feature.importing.EduScriptSaveState?,
-    autoUploadEduAdapter: Boolean,
-    onPreviewAttachment: (AiEduAttachmentPreviewRequest) -> Unit,
-    onRecallTurn: (Int) -> Unit,
-    onRequestImport: (ImportDraft, Boolean) -> Unit,
-    onScrollToLatest: () -> Unit,
+    state: AiEduMessageListState,
+    callbacks: AiEduMessageListCallbacks,
 ) {
+    val listState = state.listState
+    val current = state.current
+    val config = state.config
+    val backdrop = state.backdrop
+    val contentBackdrop = state.contentBackdrop
+    val textColor = state.textColor
+    val composerHeightPx = state.composerHeightPx
+    val archivedPreviews = state.archivedPreviews
+    val reportGroups = state.reportGroups
+    val showLiveStatus = state.showLiveStatus
+    val previewSourceHidden = state.previewSourceHidden
+    val canRestartInitial = state.canRestartInitial
+    val canRestartLiveInitial = state.canRestartLiveInitial
+    val usingManagedFreeAi = state.usingManagedFreeAi
+    val freeAiQuotaState = state.freeAiQuotaState
+    val latestDraft = state.latestDraft
+    val currentPreview = state.currentPreview
+    val scriptForCurrentPreview = state.scriptForCurrentPreview
+    val scriptSaveState = state.scriptSaveState
+    val autoUploadEduAdapter = state.autoUploadEduAdapter
+    val onPreviewAttachment = callbacks.onPreviewAttachment
+    val onRecallTurn = callbacks.onRecallTurn
+    val onRequestImport = callbacks.onRequestImport
+    val onScrollToLatest = callbacks.onScrollToLatest
     val context = LocalContext.current
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize()) {
@@ -672,7 +713,7 @@ private fun AiEduImportMessageList(
                                     label = stringResource(R.string.import_progress_configure_key),
                                     onClick = {
                                         context.startActivity(
-                                            Intent(context, SettingsDetailActivity::class.java)
+                                            AppComponentNames.intentFor(context, AppComponentNames.SettingsDetailActivity)
                                                 .putExtra(SettingsDetailPageExtra, SettingsPage.AiImport.name)
                                         )
                                     }

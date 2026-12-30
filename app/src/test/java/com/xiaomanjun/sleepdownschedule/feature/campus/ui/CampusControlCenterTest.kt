@@ -59,7 +59,7 @@ import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.classroomKey
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.UtilitiesFixture
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTheme
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNavigationRow
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1106,6 +1106,9 @@ class CampusControlCenterTest {
                             embeddedInSettings = true, settingsNavigation = navigation)
                     }
                 }
+            }
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("账号与登录").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("账号与登录").performClick()
             compose.waitForIdle()

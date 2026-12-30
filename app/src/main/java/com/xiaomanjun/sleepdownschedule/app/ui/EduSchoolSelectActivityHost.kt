@@ -54,11 +54,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
-import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.EduImportActivity
-import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
@@ -70,7 +70,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTabletDetailPaneScaffold
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.feature.course.management.HomeMenuActivitySourceFallback
@@ -87,7 +87,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.history.AiImportHistor
 import com.xiaomanjun.sleepdownschedule.feature.importing.ShiguangWarehouse
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.describeAdapterRefresh
-import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
+import com.xiaomanjun.sleepdownschedule.domain.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.glass.captureGlassWindowRegion
 import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
@@ -413,16 +413,21 @@ internal fun UnifiedImportPage(
                             val targetSnapshot = remember(form.draft != null) {
                                 val activeName = scheduleProfiles.firstOrNull { it.id == state.config.id }?.name
                                     ?: context.getString(R.string.import_current_schedule_fallback)
-                                com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget(
-                                    scheduleId = state.config.id,
+                                com.xiaomanjun.sleepdownschedule.feature.importing.captureImportOverwriteTarget(
+                                    state = state,
                                     scheduleName = activeName,
-                                    existingCourseCount = state.courses.size,
-                                    existingPeriodCount = state.periods.size,
-                                    hasCustomTimetable = state.config.activeTimetableComboId != null,
-                                    currentScheduleId = state.config.id,
+                                    expectedScheduleId = state.config.id,
                                 )
                             }
-                            val overwriteTarget = targetSnapshot.copy(currentScheduleId = state.config.id)
+                            val liveVersion = if (targetSnapshot.scheduleId == state.config.id) {
+                                com.xiaomanjun.sleepdownschedule.domain.schedule.importOverwriteVersion(
+                                    state.config, state.periods, state.courses, state.timetableCatalog
+                                )
+                            } else null
+                            val overwriteTarget = targetSnapshot.copy(
+                                currentScheduleId = state.config.id,
+                                currentVersion = liveVersion,
+                            )
                             ConfirmScheduleScreen(
                                 draft = draft, backdrop = backdrop, submitting = form.submitting,
                                 errorMessage = form.saveError,
@@ -430,14 +435,41 @@ internal fun UnifiedImportPage(
                                 onCancel = { if (!form.submitting) form.replaceDraft(null) },
                                 sourceProgress = form.revision,
                                 onDraftChanged = form::replaceDraft,
+                                onConfirmOverwrite = confirmOverwrite@{ replaceNonCourse ->
+                                    if (form.submitting) return@confirmOverwrite
+                                    form.submitting = true
+                                    form.saveError = null
+                                    viewModel.importDraft(
+                                        draft = draft,
+                                        createNewSchedule = false,
+                                        expectedScheduleId = overwriteTarget.scheduleId,
+                                        expectedTargetVersion = overwriteTarget.capturedVersion,
+                                        replaceNonCourseItems = replaceNonCourse,
+                                        onFailure = {
+                                            form.submitting = false
+                                            form.saveError = it.message ?: context.getString(R.string.ui_save_failed_retry)
+                                        },
+                                    ) { scheduleId ->
+                                        form.submitting = false
+                                        form.reset()
+                                        onImported(scheduleId)
+                                    }
+                                },
                                 onConfirm = confirm@{ createNew ->
                                     if (form.submitting) return@confirm
                                     form.submitting = true
                                     form.saveError = null
-                                    viewModel.importDraft(draft, createNew, overwriteTarget.scheduleId, onFailure = {
-                                        form.submitting = false
-                                        form.saveError = it.message ?: context.getString(R.string.ui_save_failed_retry)
-                                    }) { scheduleId ->
+                                    viewModel.importDraft(
+                                        draft = draft,
+                                        createNewSchedule = createNew,
+                                        expectedScheduleId = overwriteTarget.scheduleId,
+                                        expectedTargetVersion = overwriteTarget.capturedVersion,
+                                        replaceNonCourseItems = false,
+                                        onFailure = {
+                                            form.submitting = false
+                                            form.saveError = it.message ?: context.getString(R.string.ui_save_failed_retry)
+                                        },
+                                    ) { scheduleId ->
                                         form.submitting = false
                                         form.reset()
                                         onImported(scheduleId)

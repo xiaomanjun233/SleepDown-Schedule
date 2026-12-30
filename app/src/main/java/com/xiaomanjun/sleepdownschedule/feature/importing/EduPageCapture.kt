@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -15,7 +13,7 @@ import android.webkit.WebView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.copyWindowRectBitmap
+import com.xiaomanjun.sleepdownschedule.ui.interaction.copyWindowRectBitmap
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage

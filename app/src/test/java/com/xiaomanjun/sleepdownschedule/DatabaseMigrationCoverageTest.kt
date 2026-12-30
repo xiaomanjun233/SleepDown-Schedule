@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.data.local.APP_DATABASE_MIGRATIONS
 
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals

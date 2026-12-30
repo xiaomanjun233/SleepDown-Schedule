@@ -33,7 +33,7 @@ import com.itos.coui.text.Text
 import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.itos.coui.theme.CouiPresets
 import com.itos.coui.topappbar.TopAppBar
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

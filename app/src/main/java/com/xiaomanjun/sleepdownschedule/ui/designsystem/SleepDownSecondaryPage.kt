@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule.ui.designsystem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.rememberOverscrollEffect
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsListLayout
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsListLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 

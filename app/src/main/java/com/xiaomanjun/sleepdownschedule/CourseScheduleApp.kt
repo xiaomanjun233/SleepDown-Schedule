@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.data.local.createAppDatabase
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 
+import com.xiaomanjun.sleepdownschedule.core.analytics.InstallationAnalytics
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.schedule.GlobalSettingsSaveOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.PersonalizationSaveCoordinator
@@ -8,7 +11,11 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshCoordina
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleRefreshOwner
 import com.xiaomanjun.sleepdownschedule.feature.schedule.refreshScheduleSurfaces
 import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ScheduleSurfaceRefreshOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleDataOwner
+import com.xiaomanjun.sleepdownschedule.app.widget.XiaomiVendorWidgetBridge
+import com.xiaomanjun.sleepdownschedule.feature.widget.VendorWidgetBridge
+import com.xiaomanjun.sleepdownschedule.feature.widget.VendorWidgetOwner
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceOwner
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.ManagedAiRemoteConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.provider.AiImportSettingsStore
@@ -23,10 +30,14 @@ import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefresh
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.core.performance.*
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.clearHomeWallpaperCaches
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.shouldClearHomeWallpaperCaches
 import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
+import com.xiaomanjun.sleepdownschedule.feature.reminder.LiveUpdateRecoveryWorker
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
 import com.xiaomanjun.sleepdownschedule.feature.reminder.LegacyDndStateReceiver
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderRecoveryBridge
 
 import android.app.ActivityManager
 import android.app.Application
@@ -55,10 +66,13 @@ import com.xiaomanjun.sleepdownschedule.feature.backup.BackupRestoreService
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentRepository
 import com.xiaomanjun.sleepdownschedule.feature.draftrevision.AgentImportRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiDraftReviser
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportForegroundBridge
 import com.xiaomanjun.sleepdownschedule.data.repository.WidgetAppearanceRepository
 import com.xiaomanjun.sleepdownschedule.feature.coloros.ColorOSCourseBridge
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
+import com.xiaomanjun.sleepdownschedule.platform.coloros.ColorOsStatusBarScrollToTop
 import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleThemeHooks
 
 /**
  * Process-level dependency owner and lifecycle coordinator.
@@ -66,9 +80,12 @@ import com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator
  * Database schema and repair details stay in the data layer; the Application only
  * controls process-scoped instances and Android lifecycle integration.
  */
-class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, GlobalSettingsSaveOwner,
-    PersonalizationSaveOwner, ApplicationScopeOwner, WidgetAppearanceOwner,
+class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner, ScheduleSurfaceRefreshOwner, GlobalSettingsSaveOwner,
+    PersonalizationSaveOwner, ApplicationScopeOwner, WidgetAppearanceOwner, VendorWidgetOwner,
     AiDraftReviser by AiDraftReviser(AgentImportRuntime::revise) {
+
+    override val vendorWidgetBridge: VendorWidgetBridge
+        get() = XiaomiVendorWidgetBridge
 
     private val processExceptionHandler = CoroutineExceptionHandler { _, error ->
         Log.e("CourseScheduleApp", "Uncaught process background task failure", error)
@@ -83,6 +100,10 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             refresh = { refreshScheduleSurfaces(this, repository) },
             onFailure = { Log.w("CourseScheduleApp", "Schedule surface refresh failed", it) }
         )
+    }
+
+    override fun requestScheduleSurfaceRefresh() {
+        scheduleRefresh.request()
     }
     private val globalSettingsSaverLazy = lazy {
         GlobalSettingsSaveCoordinator(
@@ -113,6 +134,14 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
 
     override fun onCreate() {
         super.onCreate()
+        CourseScheduleThemeHooks.visualEffectsHost = { content -> ProvideVisualEffects(content) }
+        CourseScheduleThemeHooks.statusBarScrollToTop = { ColorOsStatusBarScrollToTop() }
+        CourseScheduleThemeHooks.usesLegacyMorphWindow = ActivityTransitionCoordinator::usesLegacyMorphWindow
+        CourseScheduleThemeHooks.hasAnchoredMorphSession = ActivityTransitionCoordinator::hasAnchoredMorphSession
+        CourseScheduleThemeHooks.isHomeActivity = { it is MainActivity }
+        AiImportForegroundBridge.controller = AiImportForegroundService.Controller
+        ReminderRecoveryBridge.updateSchedule = LiveUpdateRecoveryWorker::updateSchedule
+        ReminderRecoveryBridge.scheduleIslandCheckpoint = LiveUpdateRecoveryWorker::scheduleIslandCheckpoint
         CouiShaderWarmup.warmAsync(this)
         AppMaterialPreferences.load(this)
         com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences.load(this)
@@ -121,7 +150,7 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         ChatGptAuthManager.initialize(this, ChatGptLoginService::class.java)
         AppIconManager.onIconApplied = { changed ->
             NotificationScheduler.refreshLiveUpdateIcon(this)
-            if (changed) TodayCoursesWidgetProvider.refreshAll(this)
+            if (changed) com.xiaomanjun.sleepdownschedule.feature.widget.providers.WidgetUpdates.refreshAllAsync(this)
         }
         AppIconManager.applyStoredMode(this)
         val refreshProfile = AutoRefreshScheduleStore.load(this)
@@ -130,8 +159,16 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
         }
         AutoRefreshScheduleWorker.ensureSchedule(this, refreshProfile)
         com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker.ensureSchedule(this)
+        OnboardingConsentStore.addChangeListener { app, change ->
+            if (change == OnboardingConsentStore.Change.Revoked) {
+                com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker.cancelAll(app)
+                com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusDashboardRefresh.cancelAll()
+                AutoRefreshScheduleWorker.updateSchedule(app, null)
+            }
+        }
         com.xiaomanjun.sleepdownschedule.feature.backup.webdav.WebDavAutomation.schedule(this)
         SleepDownRemoteConfig.initialize(this, applicationScope,
+            syncInstallation = { InstallationAnalytics(it).sync() },
             onBootstrapLoaded = { appContext ->
                 com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore.syncBootstrapPolicy(
                     context = appContext,
@@ -142,10 +179,8 @@ class CourseScheduleApp : Application(), ScheduleDataOwner, ScheduleRefreshOwner
             },
             onBootstrapUpdated = AiImportSettingsStore::notifyRemoteConfigChanged)
         ActivityTransitionCoordinator.install(this)
-        if (BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES) ColorOSCourseBridge.install(this, database)
-        if (BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES) {
-            applicationScope.launch(Dispatchers.IO) { XiaomiSuperIsland.restoreInterruptedBypass(this@CourseScheduleApp) }
-        }
+        ColorOSCourseBridge.install(this, database)
+        applicationScope.launch(Dispatchers.IO) { XiaomiSuperIsland.restoreInterruptedBypass(this@CourseScheduleApp) }
         ContextCompat.registerReceiver(
             this,
             CourseAlarmReceiver(),

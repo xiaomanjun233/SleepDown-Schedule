@@ -6,7 +6,7 @@
     <string name="settings_liquid_glass">Liquid Glass</string>
     <string name="settings_glow_materials">Glow effects</string>
     <string name="settings_widgets">Widgets</string>
-    <string name="settings_ai_import">AI settings</string>
+    <string name="settings_ai_import">AI service providers</string>
     <string name="settings_day_agent">AI assistant</string>
     <string name="settings_schedule">Schedule setup</string>
     <string name="settings_period_schemes">Class times</string>
@@ -34,7 +34,7 @@
     <string name="settings_schedule_keywords">semester weeks start date periods times special classes</string>
     <string name="settings_auto_refresh_schedule_keywords">university system connectors automatic updates</string>
     <string name="settings_notifications_keywords">alerts reminders sound do not disturb mute tomorrow live updates</string>
-    <string name="settings_ai_import_keywords">artificial intelligence import models service API key</string>
+    <string name="settings_ai_import_keywords">artificial intelligence import models service AI settings API key</string>
     <string name="settings_day_agent_keywords">chat agent conversation</string>
     <string name="settings_backup_restore_keywords">export data WebDAV cloud</string>
     <string name="settings_donate_keywords">donate sponsor</string>

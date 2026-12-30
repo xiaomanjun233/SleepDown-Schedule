@@ -22,6 +22,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.xiaomanjun.sleepdownschedule.core.web.enableSleepDownDownloads
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.installShiguangRuntime
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.WebCompatDelegate

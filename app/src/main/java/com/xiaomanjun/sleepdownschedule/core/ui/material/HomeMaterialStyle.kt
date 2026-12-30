@@ -3,7 +3,6 @@ package com.xiaomanjun.sleepdownschedule.core.ui.material
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
 
 /** Home chrome follows the wallpaper contrast while preserving each system material recipe. */
 @Immutable

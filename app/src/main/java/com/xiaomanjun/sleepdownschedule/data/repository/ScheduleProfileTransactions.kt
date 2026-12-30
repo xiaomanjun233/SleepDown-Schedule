@@ -121,7 +121,12 @@ internal class ScheduleProfileTransactions(
             profileDao.deleteProfile(scheduleId)
             courseDao.deleteBySchedule(scheduleId)
             configDao.deleteConfig(scheduleId)
+            database.agentDao().deleteMessagesBySchedule(scheduleId)
+            database.agentDao().deleteDailySessionsBySchedule(scheduleId)
             schemeEdits.retireUnusedCombo(oldComboId)
         }
     }
+
+    suspend fun referencedAgentMessageContents(): List<String> =
+        database.agentDao().getAllMessageContents()
 }

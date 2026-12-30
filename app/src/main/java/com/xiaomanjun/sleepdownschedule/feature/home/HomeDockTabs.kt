@@ -14,7 +14,7 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidBottomTab
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidBottomTabs
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.HomeLightGlassSelectedAccentColor
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur

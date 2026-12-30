@@ -1,4 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.schedule.picker
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
@@ -79,11 +83,14 @@ import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
+import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleShareScope
 import com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleShareType
+import com.xiaomanjun.sleepdownschedule.feature.schedule.summarizeScheduleShare
 import com.xiaomanjun.sleepdownschedule.feature.schedule.manager.*
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsToggleRow
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
@@ -169,7 +176,7 @@ fun SchedulePickerOverlay(
     onClose: () -> Unit,
     onBack: (Int) -> Unit,
     onCreate: () -> Unit,
-    onShare: (Int, ScheduleShareType) -> Unit,
+    onShare: (Int, ScheduleShareType, ScheduleShareScope) -> Unit,
     onCustomize: (Int) -> Unit,
     onRename: (Int, String) -> Unit,
     onDeleteRequest: (Int) -> Unit,
@@ -708,6 +715,7 @@ fun SchedulePickerOverlay(
         showShareOptions = showShareOptions,
         selectedId = shareTarget ?: selectedId,
         allConfigs = allState.allConfigs,
+        allCourses = allState.allCourses,
         dialogBackdrop = dialogBackdrop,
         onDismissDelete = { deleteConfirmTarget = null },
         onConfirmDelete = { profileId ->
@@ -715,10 +723,10 @@ fun SchedulePickerOverlay(
             onDeleteRequest(profileId)
         },
         onDismissShare = { shareTarget = null },
-        onSelectShare = { shareType ->
+        onSelectShare = { shareType, scope ->
             val target = shareTarget
             shareTarget = null
-            if (target != null) onShare(target, shareType)
+            if (target != null) onShare(target, shareType, scope)
         },
     )
 }
@@ -773,11 +781,12 @@ private fun SchedulePickerActionDialogs(
     showShareOptions: Boolean,
     selectedId: Int,
     allConfigs: List<ScheduleConfigEntity>,
+    allCourses: List<CourseEntity>,
     dialogBackdrop: Backdrop?,
     onDismissDelete: () -> Unit,
     onConfirmDelete: (Int) -> Unit,
     onDismissShare: () -> Unit,
-    onSelectShare: (ScheduleShareType) -> Unit,
+    onSelectShare: (ScheduleShareType, ScheduleShareScope) -> Unit,
 ) {
     val strings = LocalContext.current.resources
     deleteConfirmTarget?.let { profile ->
@@ -795,6 +804,14 @@ private fun SchedulePickerActionDialogs(
         )
     }
     val shareConfig = allConfigs.firstOrNull { it.id == selectedId } ?: defaultConfig(selectedId)
+    val shareSummary = remember(allCourses, selectedId) {
+        summarizeScheduleShare(allCourses.filter { it.scheduleId == selectedId })
+    }
+    var shareScope by remember(selectedId, showShareOptions) { mutableStateOf(ScheduleShareScope()) }
+    val includedItems = shareSummary.includedItemCount(shareScope)
+    val canShare = includedItems > 0 || (shareSummary.examCount == 0 && shareSummary.todoCount == 0)
+    val availableNotes = shareSummary.includedNoteCount(shareScope)
+    val noteTextColor = glassForegroundColor(shareConfig).copy(alpha = 0.72f)
     SleepDownPickerDialog(
         show = showShareOptions,
         title = strings.getString(R.string.home_share),
@@ -805,36 +822,82 @@ private fun SchedulePickerActionDialogs(
         contentSpacing = 12.dp
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = strings.getString(
+                    R.string.home_share_scope_summary,
+                    shareSummary.courseCount,
+                    shareSummary.examCount,
+                    shareSummary.todoCount,
+                ),
+                color = noteTextColor,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (shareSummary.examCount > 0) {
+                SettingsToggleRow(
+                    title = strings.getString(R.string.home_share_include_exams, shareSummary.examCount),
+                    subtitle = if (shareSummary.examNoteCount > 0) {
+                        strings.getString(R.string.home_share_items_with_notes, shareSummary.examNoteCount)
+                    } else "",
+                    checked = shareScope.includeExams,
+                    backdrop = dialogBackdrop,
+                    onCheckedChange = { shareScope = shareScope.copy(includeExams = it) },
+                )
+            }
+            if (shareSummary.todoCount > 0) {
+                SettingsToggleRow(
+                    title = strings.getString(R.string.home_share_include_todos, shareSummary.todoCount),
+                    subtitle = if (shareSummary.todoNoteCount > 0) {
+                        strings.getString(R.string.home_share_items_with_notes, shareSummary.todoNoteCount)
+                    } else "",
+                    checked = shareScope.includeTodos,
+                    backdrop = dialogBackdrop,
+                    onCheckedChange = { shareScope = shareScope.copy(includeTodos = it) },
+                )
+            }
+            if (availableNotes > 0) {
+                SettingsToggleRow(
+                    title = strings.getString(R.string.home_share_include_notes, availableNotes),
+                    subtitle = strings.getString(R.string.home_share_include_notes_summary),
+                    checked = shareScope.includeNotes,
+                    backdrop = dialogBackdrop,
+                    onCheckedChange = { shareScope = shareScope.copy(includeNotes = it) },
+                )
+            }
+            Text(
+                text = strings.getString(R.string.home_share_code_upload_notice),
+                color = noteTextColor,
+                style = MaterialTheme.typography.labelSmall,
+            )
             QuickSheetLiquidAction(
                 label = strings.getString(R.string.home_share_code),
-                enabled = true,
+                enabled = canShare,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
                 primary = true,
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                onSelectShare(ScheduleShareType.SHORT_CODE)
+                onSelectShare(ScheduleShareType.SHORT_CODE, shareScope)
             }
             QuickSheetLiquidAction(
                 label = strings.getString(R.string.home_share_json),
-                enabled = true,
+                enabled = canShare,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                onSelectShare(ScheduleShareType.JSON)
+                onSelectShare(ScheduleShareType.JSON, shareScope)
             }
             QuickSheetLiquidAction(
                 label = strings.getString(R.string.home_share_ics),
-                enabled = true,
+                enabled = canShare,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
                 height = SleepDownDesignTokens.CenteredDialog.ActionHeight
             ) {
-                onSelectShare(ScheduleShareType.ICS)
+                onSelectShare(ScheduleShareType.ICS, shareScope)
             }
             QuickSheetLiquidAction(
                 label = strings.getString(R.string.action_cancel),
@@ -911,11 +974,11 @@ private fun PickerIconLiquidButton(
             lensAmount = 44.dp,
             contentPadding = PaddingValues(0.dp)
         ) {
-            Icon(com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
+            Icon(com.xiaomanjun.sleepdownschedule.glow.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
         }
     } else {
         Box(modifier.clip(Capsule()).background(tint.copy(alpha = 0.5f)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
+            Icon(com.xiaomanjun.sleepdownschedule.glow.homeActionIconPainter(icon), description, tint = Color.White, modifier = Modifier.size(23.dp))
         }
     }
 }

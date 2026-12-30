@@ -12,14 +12,7 @@ internal fun coursesVisibleInWeek(courses: List<CourseEntity>, week: Int): List<
     val visible = courses.filter { course ->
         course.timingReviewReason == null && !course.isHiddenByPeriodAlignment() && week in course.weeks && parityMatches(course.weekParity, week)
     }
-    val singleWeekOverrideKeys = visible
-        .filter { it.weeks.distinct() == listOf(week) }
-        .map { it.occurrenceOverrideKey() }
-        .toSet()
-    if (singleWeekOverrideKeys.isEmpty()) return visible
-    return visible.filter { course ->
-        course.weeks.distinct() == listOf(week) || course.occurrenceOverrideKey() !in singleWeekOverrideKeys
-    }
+    return visible.withoutOverriddenLessons()
 }
 
 internal data class WeekCourseBuckets(
@@ -41,49 +34,39 @@ internal data class ScheduleDisplayDay(
     val week: Int?,
     val adjustment: ScheduleAdjustment?,
     val periods: List<PeriodEntity>,
-    val courses: List<CourseEntity>
+    val courses: List<CourseEntity>,
+    val calendarWeek: Int? = week,
 ) {
     val cancelled: Boolean get() = adjustment != null && adjustment.sourceDate == null
     val readOnly: Boolean get() = adjustment != null
+    fun weekFor(course: CourseEntity) = if (course.followsTeachingCalendar) week else calendarWeek
+    fun muted(course: CourseEntity) = cancelled && course.followsTeachingCalendar
+    fun readOnly(course: CourseEntity) = readOnly && course.followsTeachingCalendar
 }
 
-/** Resolve the source once, then project its original lessons onto the destination bells. */
-private data class DisplayDate(
-    val date: LocalDate,
-    val adjustment: ScheduleAdjustment?,
-    val sourceWeek: Int?,
-    val sourceWeekday: Int
-) {
-    fun project(
-        courses: List<CourseEntity>,
-        config: ScheduleConfigEntity,
-        periods: List<PeriodEntity>,
-        catalog: TimetableCatalog
-    ): List<CourseEntity> = courses.map { original ->
-        val course = if (adjustment?.sourceDate != null) original.copy(weekday = date.dayOfWeek.value) else original
+private fun ScheduleOccurrenceDate.displayCourses(
+    courses: List<CourseEntity>, config: ScheduleConfigEntity, periods: List<PeriodEntity>, catalog: TimetableCatalog,
+): List<CourseEntity> = courses.asSequence()
+    .filter { matches(it, keepCancelled = true) && it.timingReviewReason == null }
+    .map { it.originalArrangement() }
+    .toList().withoutOverriddenLessons()
+    .map { original ->
+        val course = if (original.weekday == date.dayOfWeek.value) original else original.copy(weekday = date.dayOfWeek.value)
         if (periods.isEmpty()) course else projectCourseArrangement(course, config, periods, catalog, date)
     }
-}
 
-private fun displayDate(config: ScheduleConfigEntity, date: LocalDate, week: Int?, today: LocalDate): DisplayDate {
-    val adjustment = scheduleAdjustmentForDate(config, date)
-    val source = adjustment?.sourceDate?.let(LocalDate::parse)
-    val sourceWeek = if (week == null || source == null) week else adjustedTeachingWeekForDate(config, source, today)
-    return DisplayDate(date, adjustment, sourceWeek, (source ?: date).dayOfWeek.value)
-}
-
-internal fun scheduleDisplayDay(state: AppState, date: LocalDate): ScheduleDisplayDay {
+internal fun scheduleDisplayDay(
+    state: AppState,
+    date: LocalDate,
+    today: LocalDate = LocalDate.now(),
+): ScheduleDisplayDay {
     val config = state.config
-    val day = displayDate(config, date, scheduleWeekForDateOrNull(config, date), today = date)
+    val day = occurrenceDate(config, date, today = today, makeupAnchor = date)
     val periods = resolveTimetable(config, state.periods, state.timetableCatalog, date).periods.ifEmpty { state.periods }
-    val courses = day.sourceWeek?.let { week ->
-        // The override key includes weekday, so unrelated days cannot shadow this occurrence.
-        val sources = state.courses.filter { it.weekday == day.sourceWeekday }.map { it.originalArrangement() }
-        day.project(coursesVisibleInWeek(sources, week), config, periods, state.timetableCatalog)
-            .filterNot { it.isHiddenByPeriodAlignment() }
-            .sortedWith(compareBy<CourseEntity> { courseStartTime(it, periods) ?: LocalTime.MAX }.thenBy { it.name })
-    }.orEmpty()
-    return ScheduleDisplayDay(date, day.sourceWeek, day.adjustment, periods, courses)
+    val courses = day.displayCourses(state.courses, config, periods, state.timetableCatalog)
+        .filterNot { it.isHiddenByPeriodAlignment() }
+        .sortedWith(compareBy<CourseEntity> { courseStartTime(it, periods) ?: LocalTime.MAX }.thenBy { it.name })
+    return ScheduleDisplayDay(date, day.teachingWeek ?: day.calendarWeek, day.adjustment, periods, courses, day.calendarWeek)
 }
 
 internal fun weekCourseBuckets(courses: List<CourseEntity>, week: Int): WeekCourseBuckets {
@@ -118,27 +101,26 @@ internal fun weekCourseBuckets(
     periods: List<PeriodEntity> = emptyList()
 ): WeekCourseBuckets {
     val start = scheduleWeekStartDate(config, week, today)
-    val sources = courses.map { it.originalArrangement() }
-    val sourceWeeks = mutableMapOf<Int, Map<Int, List<CourseEntity>>>()
+    val byWeekday = courses.groupBy { it.weekday }
     val cancelled = mutableSetOf<Int>()
     val makeup = mutableSetOf<Int>()
     val visible = fullWeekdays.flatMap { weekday ->
         val date = start.plusDays(scheduleWeekdayOffset(config, weekday))
-        val day = displayDate(config, date, week, today)
+        val day = occurrenceDate(config, date, today, gridWeek = week)
         if (day.adjustment != null) {
             if (day.adjustment.sourceDate == null) cancelled += weekday else makeup += weekday
         }
-        val sourceWeek = day.sourceWeek ?: return@flatMap emptyList()
-        val byWeekday = sourceWeeks.getOrPut(sourceWeek) {
-            coursesVisibleInWeek(sources, sourceWeek).groupBy { it.weekday }
-        }
-        day.project(byWeekday[day.sourceWeekday].orEmpty(), config, periods, catalog)
+        val sourceDay = day.teachingDate?.dayOfWeek?.value
+        val candidates = if (sourceDay != null && sourceDay != weekday)
+            byWeekday[sourceDay].orEmpty() + byWeekday[weekday].orEmpty()
+        else byWeekday[weekday].orEmpty()
+        day.displayCourses(candidates, config, periods, catalog)
     }
     return WeekCourseBuckets(
         visibleCourses = visible,
         byWeekday = visible.groupBy { it.weekday },
         // Cancelled classes must not make an otherwise empty weekend claim to have courses.
-        weekendHasCourse = visible.any { it.weekday >= 6 && it.weekday !in cancelled },
+        weekendHasCourse = visible.any { it.weekday >= 6 && (!it.followsTeachingCalendar || it.weekday !in cancelled) },
         cancelledWeekdays = cancelled,
         makeupWeekdays = makeup
     )
@@ -156,6 +138,7 @@ internal fun visibleWeekdaysForBuckets(
 
 internal fun CourseEntity.occurrenceOverrideKey(): String {
     return listOf(
+        itemType.name,
         weekday.toString(),
         periods.distinct().sorted().joinToString(","),
         customStartTime.orEmpty(),

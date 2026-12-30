@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.importing
 import android.content.res.Resources
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
-import com.xiaomanjun.sleepdownschedule.domain.course.conflictsWith
+import com.xiaomanjun.sleepdownschedule.domain.schedule.conflictsWith
 import com.xiaomanjun.sleepdownschedule.domain.schedule.*
 
 internal fun importConflictNotice(draft: ImportDraft, resources: Resources? = null): String? {

@@ -37,12 +37,12 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DayDockScrollPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.pageVerticalScroll
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.agent.DayAgentCardSource
 import com.xiaomanjun.sleepdownschedule.feature.agent.TodayAgentHost
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeDayPageDrawingScope
@@ -55,7 +55,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.rememberDayPageTime
 import com.xiaomanjun.sleepdownschedule.feature.home.TrackHomeWallpaperTextMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.weekDayTimeline
-import com.xiaomanjun.sleepdownschedule.scheduleDayNavigationRange
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDayNavigationRange
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -95,8 +95,8 @@ internal fun DayScheduleScreen(
     val strings = LocalContext.current.resources
     val centerPage = 10_000
     val anchorDate = remember { displayDate }
-    val navigationRange = remember(state.config, anchorDate) {
-        scheduleDayNavigationRange(state.config)
+    val navigationRange = remember(state.config, state.courses, anchorDate) {
+        scheduleDayNavigationRange(state.config, courses = state.courses)
     }
     val pagerState = rememberPagerState(
         initialPage = centerPage,
@@ -221,7 +221,8 @@ internal fun DayScheduleScreen(
             }
             val isToday = targetDate == minuteClock.toLocalDate()
             val todayTimeline = remember(state, targetDate, minuteClock) {
-                if (isToday && primary.day.week != null && !primary.day.cancelled)
+                if (isToday && primary.day.week != null &&
+                    (!primary.day.cancelled || primary.day.courses.any { !primary.day.muted(it) }))
                     weekDayTimeline(state, targetDate, minuteClock.toLocalTime()) else null
             }
             val headerContent: @Composable () -> Unit = {

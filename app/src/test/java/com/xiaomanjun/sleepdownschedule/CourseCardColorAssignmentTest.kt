@@ -1,4 +1,6 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import com.xiaomanjun.sleepdownschedule.model.courseCardPerceptualDistance
 

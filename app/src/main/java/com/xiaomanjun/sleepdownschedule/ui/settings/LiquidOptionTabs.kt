@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.ControlSegments
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SegmentControlRequest
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme

@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
 
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportForegroundBridge
+import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportForegroundController
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiImportTaskManager
 import com.xiaomanjun.sleepdownschedule.feature.importing.AiEduImportProgressSession
 import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler
@@ -65,8 +67,11 @@ class AiImportForegroundService : Service() {
                 val job = AiImportTaskManager.launchPending(this, taskId)
                 if (job == null) {
                     Log.e(TAG, "No pending AI import workflow for task=$taskId")
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf(startId)
+                    if (activeTaskId == taskId) {
+                        activeTaskId = null
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf(startId)
+                    }
                 } else {
                     Log.d(TAG, "AI import workflow owned by foreground service task=$taskId")
                 }
@@ -106,12 +111,12 @@ class AiImportForegroundService : Service() {
         buildRunningNotification(this, taskId, status)
 
     companion object {
-        private val ACTION_START = "${BuildConfig.APPLICATION_ID}.action.AI_IMPORT_START"
-        private val ACTION_COMPLETE = "${BuildConfig.APPLICATION_ID}.action.AI_IMPORT_COMPLETE"
-        private val ACTION_FAILED = "${BuildConfig.APPLICATION_ID}.action.AI_IMPORT_FAILED"
-        private const val EXTRA_TASK_ID = "ai_import_task_id"
-        private const val EXTRA_STATUS = "ai_import_status"
-        private const val EXTRA_MESSAGE = "ai_import_message"
+        private val ACTION_START = AiImportForegroundBridge.ActionStart
+        private val ACTION_COMPLETE = AiImportForegroundBridge.ActionComplete
+        private val ACTION_FAILED = AiImportForegroundBridge.ActionFailed
+        private const val EXTRA_TASK_ID = AiImportForegroundBridge.ExtraTaskId
+        private const val EXTRA_STATUS = AiImportForegroundBridge.ExtraStatus
+        private const val EXTRA_MESSAGE = AiImportForegroundBridge.ExtraMessage
         // The old channel was created at LOW importance and Android does not allow apps to raise
         // an existing channel. A new ID lets AI import use the same promotable importance as the
         // mature course live-update path.
@@ -120,6 +125,21 @@ class AiImportForegroundService : Service() {
         private const val RUNNING_NOTIFICATION_ID = 20260830
         private const val RESULT_NOTIFICATION_ID = 20260831
         private const val TAG = "SleepDownAiImport"
+
+        internal val Controller: AiImportForegroundController = object : AiImportForegroundController {
+            override fun start(context: Context, taskId: String, status: String) =
+                AiImportForegroundService.start(context, taskId, status)
+            override fun update(context: Context, taskId: String, status: String) =
+                AiImportForegroundService.update(context, taskId, status)
+            override fun complete(context: Context, taskId: String, courseCount: Int) =
+                AiImportForegroundService.complete(context, taskId, courseCount)
+            override fun fail(context: Context, taskId: String, message: String) =
+                AiImportForegroundService.fail(context, taskId, message)
+            override fun finishRouting(context: Context, taskId: String) =
+                AiImportForegroundService.finishRouting(context, taskId)
+            override fun clearCompletion(context: Context, taskId: String?) =
+                AiImportForegroundService.clearCompletion(context, taskId)
+        }
 
         fun start(context: Context, taskId: String, status: String) {
             ContextCompat.startForegroundService(

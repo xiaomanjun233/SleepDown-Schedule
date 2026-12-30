@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapterSource
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

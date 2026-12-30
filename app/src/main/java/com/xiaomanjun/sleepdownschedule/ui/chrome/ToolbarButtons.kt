@@ -1,7 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.ui.chrome
 
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
+import com.xiaomanjun.sleepdownschedule.glow.homeActionIconPainter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,11 +21,11 @@ import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarButton
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsToolbar
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 import com.xiaomanjun.sleepdownschedule.glass.ui.GlassPill
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassUsesLightStyle

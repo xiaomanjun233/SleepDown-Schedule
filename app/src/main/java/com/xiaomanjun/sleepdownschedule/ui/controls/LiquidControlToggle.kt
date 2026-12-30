@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 import androidx.compose.material3.MaterialTheme
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidToggle
@@ -35,7 +35,7 @@ fun LiquidControlToggle(
             backdrop = backdrop,
             compact = compact,
             enabled = enabled,
-            accentTint = com.xiaomanjun.sleepdownschedule.core.ui.material.personalizedAccentColorOrNull(),
+            accentTint = com.xiaomanjun.sleepdownschedule.ui.material.personalizedAccentColorOrNull(),
             lightStyle = (MaterialTheme.colorScheme.background.luminance() >= .5f).takeIf { LocalCouiSettingsEnabled.current },
             modifier = modifier.graphicsLayer { this.alpha = alpha }
         )

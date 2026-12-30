@@ -13,9 +13,9 @@ import com.xiaomanjun.sleepdownschedule.CourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.app.ui.home.navigation.HomePaneNavigation
 import com.xiaomanjun.sleepdownschedule.app.ui.unifiedImportIntent
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.feature.course.management.putCourseManagementInitialState
 import com.xiaomanjun.sleepdownschedule.feature.experimental.colorosui.ColorOsCourseManagementActivity
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeSidebarDestination

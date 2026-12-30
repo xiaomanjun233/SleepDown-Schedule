@@ -37,7 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.UnevenRoundedRectangle
-import com.xiaomanjun.sleepdownschedule.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
 import com.xiaomanjun.sleepdownschedule.feature.conversation.AgentMarkdownText
@@ -179,6 +179,8 @@ internal fun AgentAssistantMessage(
             val (planSuffix, plan) = proposal
             val actionKey = "${message.id}:$planSuffix"
             val alreadyApplied = actionKey in actions.applied
+            val readOnlyHistory = actions.isReadOnlyHistoryMessage(message.id)
+            val completedCount = (actions.completedSteps[actionKey] ?: 0).coerceIn(0, plan.actions.size)
             val executing = actionKey in actions.executing
             val preview = remember(plan, confirmationFacts.sourceHash) {
                 previewAgentPlan(
@@ -214,19 +216,22 @@ internal fun AgentAssistantMessage(
             AgentOperationLiquidButton(
                 text = when {
                     alreadyApplied -> strings.getString(R.string.assistant_applied, agentPlanSummary(plan, strings))
+                    readOnlyHistory -> strings.getString(R.string.assistant_history_readonly)
                     executing -> strings.getString(R.string.assistant_saving)
+                    completedCount in 1 until plan.actions.size ->
+                        strings.getString(R.string.assistant_resume_steps, completedCount, plan.actions.size)
                     else -> agentPlanButtonLabel(plan, strings)
                 },
                 backdrop = backdrop,
-                destructive = plan.actions.any {
+                destructive = !readOnlyHistory && plan.actions.any {
                     it.type == AgentValidatedActionType.DELETE ||
                         it.type == AgentValidatedActionType.DELETE_SCHEDULE
                 },
                 applied = alreadyApplied,
-                enabled = !executing && !alreadyApplied,
+                enabled = !executing && !alreadyApplied && !readOnlyHistory,
                 modifier = Modifier.fillMaxWidth().graphicsLayer { clip = false },
                 onClick = {
-                    if (actionKey !in actions.applied) onConfirm(actionKey, plan)
+                    if (actionKey !in actions.applied && !readOnlyHistory) onConfirm(actionKey, plan)
                 }
             )
         }

@@ -1,4 +1,17 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.data.local.AgentDao
+import com.xiaomanjun.sleepdownschedule.data.local.ConfigDao
+import com.xiaomanjun.sleepdownschedule.data.local.CourseDao
+import com.xiaomanjun.sleepdownschedule.data.local.PeriodSchemeDao
+import com.xiaomanjun.sleepdownschedule.data.local.ScheduleConverters
+import com.xiaomanjun.sleepdownschedule.data.local.ScheduleProfileDao
+import com.xiaomanjun.sleepdownschedule.model.AgentDailySessionEntity
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
 
 import androidx.room.Database
 import androidx.room.RoomDatabase

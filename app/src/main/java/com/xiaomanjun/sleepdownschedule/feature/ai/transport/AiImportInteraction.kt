@@ -20,6 +20,7 @@ internal const val ScheduleImportToolName = "IMPORT_SCHEDULE"
 class AiImportInteraction(val instruction: String) {
     internal var mailbox = AgentMailbox<AgentTaskInput>()
     internal var onAcceptedInput: ((AgentTaskInput) -> Unit)? = null
+    internal var onAcceptedInputSuspend: (suspend (AgentTaskInput) -> Unit)? = null
     @Volatile internal var supplementalFiles: List<AiImportFile> = emptyList()
     // Progress callbacks can enter the session from publishActivity. Never take its
     // monitor in the reverse direction while the session is accepting an attachment.
@@ -48,6 +49,20 @@ class AiImportInteraction(val instruction: String) {
             true
         }
     }
+
+    internal suspend fun acceptSteeringSuspend(
+        beforeAccept: suspend (AgentTaskInput) -> Boolean = { true }
+    ): List<AgentTaskInput> {
+        checkActive()
+        return mailbox.acceptSteeringSuspend take@ { input ->
+            checkActive()
+            if (!beforeAccept(input)) return@take false
+            onAcceptedInputSuspend?.invoke(input)
+            onAcceptedInput?.invoke(input)
+            supplementalFiles = supplementalFiles + input.files
+            true
+        }
+    }
     internal fun hasSteering(): Boolean = !mailbox.paused && mailbox.inputs.value.any { it.mode == AgentMailbox.Mode.STEER }
     internal var onHttpPhase: (AiImportHttpPhase) -> Unit = {}
     internal var onTransportPhase: ((AiImportHttpPhase) -> Unit)? = null
@@ -59,13 +74,17 @@ class AiImportInteraction(val instruction: String) {
     private val emittedProgressReports = linkedSetOf<String>()
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val activityPublisher = AiImportActivityPublisher(schedule = { delayMs, flush ->
-        activityScope.launch {
-            delay(delayMs)
-            checkActive()
-            flush()
+        if (!closed) {
+            activityScope.launch {
+                delay(delayMs)
+                if (closed) return@launch
+                checkActive()
+                flush()
+            }
         }
     }) { activity ->
         checkActive()
+        if (closed) return@AiImportActivityPublisher
         onActivity?.invoke(activity)
     }
 
@@ -77,6 +96,7 @@ class AiImportInteraction(val instruction: String) {
     @Synchronized
     internal fun publishActivity(activity: AiImportActivity?) {
         checkActive()
+        if (closed) return
         if (activity == null || (onActivity == null && onProgressReport == null)) return
         val visible = if (activity.source != AiImportActivitySource.STATUS) {
             activity.copy(text = importPublicProgressText(activity.text) ?: return)
@@ -115,6 +135,7 @@ class AiImportInteraction(val instruction: String) {
     }
 
     @Volatile private var cancelled = false
+    @Volatile private var closed = false
     @Volatile private var connection: HttpURLConnection? = null
 
     internal fun attach(connection: HttpURLConnection) {
@@ -125,40 +146,20 @@ class AiImportInteraction(val instruction: String) {
         }
     }
 
+    /** Release delayed activity timers after a turn finishes normally or fails. */
+    internal fun close() {
+        closed = true
+        activityScope.cancel()
+    }
+
     internal fun markCancelled() {
         cancelled = true
-        activityScope.cancel()
+        close()
     }
     internal fun disconnect() { connection?.disconnect() }
     internal fun checkActive() {
         if (cancelled) throw CancellationException("AI 导入已暂停")
     }
-}
-
-internal enum class AiImportActivitySource { STATUS, PROVIDER_SUMMARY, MODEL_PROGRESS }
-
-internal data class AiImportActivity(val text: String, val source: AiImportActivitySource)
-
-internal const val AiImportActivityMaxChars = 180
-
-/** Completed public prose only. JSON, code and opaque protocol fields are never progress reports. */
-internal fun importPublicProgressText(text: CharSequence): String? {
-    val prose = text.toString().trim()
-    if (prose.isBlank() || prose.any { it in "{}<>" } || prose.startsWith('[') && !Regex("^\\[[^]]+](?:\\(|:|\\s)").containsMatchIn(prose) || prose.contains("```") ||
-        Regex("(?i)encrypted_content|chain_of_thought|DSML|tool_calls|function_call").containsMatchIn(prose) ||
-        Regex("[A-Za-z0-9+/_=-]{80,}").containsMatchIn(prose) ||
-        Regex("(?im)^\\s*(?:fun|val|var|class|def|import|package|function|const|let)\\s+").containsMatchIn(prose)) return null
-    return normalizeAiImportReport(AiImportReport(prose, AiImportReportKind.MODEL)).text
-}
-
-/** Bounded, single-line live text. It is deliberately separate from the complete result buffers. */
-internal fun importActivityText(text: CharSequence): String {
-    val window = text.takeLast(AiImportActivityMaxChars * 4).toString()
-        .replace(Regex("[\\s\\p{Z}\\p{Cc}\\p{Cf}]+"), " ").trim()
-    if (window.length <= AiImportActivityMaxChars) return window
-    var start = window.length - AiImportActivityMaxChars + 1
-    if (window[start].isLowSurrogate()) start++
-    return "…" + window.substring(start).trimStart()
 }
 
 /** No force bypass: even end-of-stream and rapid phase changes share the ten-Hz limit. */
@@ -204,11 +205,6 @@ internal class AiImportActivityPublisher(
     }
 }
 
-internal const val AskImportDetailsToolName = "ASK_IMPORT_DETAILS"
-
-internal class AiImportClarificationRequired(val questions: List<String>) :
-    IllegalStateException("课表材料缺少关键信息，需要补充后继续。")
-
 internal fun askImportDetailsTool(responses: Boolean): JsonObject {
     val definition = buildJsonObject {
         put("name", JsonPrimitive(AskImportDetailsToolName))
@@ -234,20 +230,4 @@ internal fun askImportDetailsTool(responses: Boolean): JsonObject {
             put("function", definition)
         }
     }
-}
-
-internal fun importClarificationQuestions(response: String): List<String> {
-    val root = Json.parseToJsonElement(response).jsonObject
-    val chatCalls = root.optionalArray("choices").firstOrNull()?.jsonObject
-        ?.get("message")?.jsonObject?.optionalArray("tool_calls").orEmpty()
-        .mapNotNull { (it as? JsonObject)?.get("function") as? JsonObject }
-    val calls = chatCalls + root.optionalArray("output").mapNotNull { it as? JsonObject }
-    val call = calls.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == AskImportDetailsToolName }
-        ?: return emptyList()
-    val arguments = call["arguments"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-        ?: throw AiServiceResponseException("模型提问缺少问题内容。", response)
-    val questions = Json.parseToJsonElement(arguments).jsonObject.optionalArray("questions")
-        .map { it.jsonPrimitive.content.trim().take(300) }.filter(String::isNotBlank).distinct().take(3)
-    if (questions.isEmpty()) throw AiServiceResponseException("模型返回了空的问题列表。", response)
-    return questions
 }

@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.settings
 
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceLabel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,14 +50,15 @@ import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.itos.coui.icons.CouiIcons
-import com.xiaomanjun.sleepdownschedule.LiveUpdateChipTextMode
-import com.xiaomanjun.sleepdownschedule.NotificationMode
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.ConicGlowProgressRing
+import com.xiaomanjun.sleepdownschedule.ui.controls.ConicGlowProgressRing
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidControlToggle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogButtonRole
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.DialogLiquidButton
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 import kotlin.math.min
 import kotlinx.coroutines.flow.map
 import com.itos.coui.effect.couiButtonFeedback
@@ -126,7 +126,7 @@ fun SettingsNavigationRow(
             endActions = {
                 if (badgeText != null) {
                     if (badgeOutlined) {
-                        com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge(
+                        com.xiaomanjun.sleepdownschedule.ui.settings.PreferenceBadge(
                             text = badgeText,
                             color = badgeColor,
                             outlined = true,
@@ -179,7 +179,7 @@ fun SettingsNavigationRow(
         }
         if (badgeText != null) {
             if (badgeOutlined) {
-                com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge(
+                com.xiaomanjun.sleepdownschedule.ui.settings.PreferenceBadge(
                     text = badgeText, color = badgeColor, outlined = true,
                 )
             } else Text(
@@ -196,34 +196,6 @@ fun SettingsNavigationRow(
         trailingAction?.invoke()
         Text(">", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-/**
- * The unified forward indicator every row uses when it opens a secondary surface. Rows that cannot
- * be a plain [SettingsNavigationRow] still reuse the current settings family's arrow.
- */
-@Composable
-internal fun SettingsForwardIndicator(modifier: Modifier = Modifier) {
-    val dark = if (LocalCouiSettingsEnabled.current) com.itos.coui.theme.CouiTheme.isDark
-    else MaterialTheme.colorScheme.background.luminance() < 0.5f
-    CouiForwardIndicator(
-        modifier = modifier,
-        tint = ComposeColor(if (dark) 0x4DFFFFFF else 0x42000000),
-    )
-}
-
-@Composable
-internal fun CouiForwardIndicator(
-    tint: ComposeColor,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null
-) {
-    Icon(
-        imageVector = CouiIcons.Next,
-        contentDescription = contentDescription,
-        modifier = modifier.size(width = 12.dp, height = 24.dp),
-        tint = tint
-    )
 }
 
 @Composable

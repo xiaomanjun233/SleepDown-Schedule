@@ -54,8 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CenteredDialogContentTransition
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
@@ -484,7 +484,7 @@ internal fun CourseEditorPickerOverlay(
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val compact = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.15f
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
-                        com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+                        com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                             value = startIndex,
                             onValueChange = {
                                 startIndex = it
@@ -495,7 +495,7 @@ internal fun CourseEditorPickerOverlay(
                             modifier = Modifier.weight(1f)
                         )
                         if (wheelRequest.endIndex != null) {
-                            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+                            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                                 value = endIndex,
                                 onValueChange = { endIndex = it },
                                 range = startIndex..wheelRequest.labels.lastIndex,
@@ -533,7 +533,7 @@ internal fun CourseEditorPickerOverlay(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)
                         ) {
-                            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+                            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                                 value = startIndex,
                                 onValueChange = {
                                     startIndex = it
@@ -543,7 +543,7 @@ internal fun CourseEditorPickerOverlay(
                                 label = { periodRequest.labels[it] },
                                 modifier = Modifier.weight(1f)
                             )
-                            com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+                            com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                                 value = endIndex,
                                 onValueChange = { endIndex = it },
                                 range = startIndex..(periodBounds?.endIndexUpperBound

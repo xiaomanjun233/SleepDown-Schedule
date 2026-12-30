@@ -19,7 +19,7 @@ val releaseStorePassword = releaseSecret("sleepdown.releaseStorePassword", "SLEE
 val releaseKeyAlias = releaseSecret("sleepdown.releaseKeyAlias", "SLEEPDOWN_RELEASE_KEY_ALIAS")
 val releaseKeyPassword = releaseSecret("sleepdown.releaseKeyPassword", "SLEEPDOWN_RELEASE_KEY_PASSWORD")
 val remoteConfigSecret = releaseSecret("sleepdown.remoteConfigSecret", "SLEEPDOWN_REMOTE_CONFIG_SECRET").orEmpty()
-val sleepDownVersionName = "2.1.4"
+val sleepDownVersionName = "2.1.5"
 val skipReleaseResourceShrink = providers.gradleProperty("sleepdown.skipReleaseResourceShrink")
     .map(String::toBoolean)
     .getOrElse(false)
@@ -43,6 +43,11 @@ android {
     buildFeatures {
         buildConfig = true
         aidl = true
+    }
+    androidResources {
+        // Match locales_config.xml (zh-CN + en) plus generic zh fallback so third-party
+        // libraries' ~80 unsupported locales do not bloat resources.arsc (N15).
+        localeFilters += listOf("zh-rCN", "zh", "en")
     }
     val testMaxParallelForks = providers.gradleProperty("sleepdown.testMaxParallelForks")
         .map { it.toIntOrNull()?.coerceIn(1, 4) ?: 1 }
@@ -84,12 +89,10 @@ android {
         applicationId = "com.xiaomanjun.sleepdownschedule"
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
+        versionCode = 49
         versionName = sleepDownVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SLEEPDOWN_API_BASE_URL", "\"https://api.sleepdownschedule.cn\"")
-        // Single unified release channel: all capabilities are enabled by default and gate on device support.
-        buildConfigField("boolean", "SLEEPDOWN_EXPERIMENTAL_FEATURES", "true")
         buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_TEST",
             providers.gradleProperty("sleepdown.sharedViewKitTest").map(String::toBoolean).getOrElse(true).toString())
         buildConfigField("boolean", "SLEEPDOWN_SHARED_VIEW_KIT_DISABLED_FOR_BUILD",

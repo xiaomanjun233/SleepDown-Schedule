@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.platform.LocalContext
@@ -17,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
 import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
@@ -83,7 +83,7 @@ internal fun HomeJumpWeekDialog(
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center
         )
-        com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+        com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
             value = selectedWeek,
             onValueChange = { selectedWeek = it },
             range = 1..boundedTotalWeeks,

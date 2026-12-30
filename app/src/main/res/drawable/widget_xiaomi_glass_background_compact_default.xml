@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="@color/widget_xiaomi_glass_top"
+        android:endColor="@color/widget_xiaomi_glass_bottom" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/widget_xiaomi_glass_stroke" />
+    <corners android:radius="16dp" />
+</shape>

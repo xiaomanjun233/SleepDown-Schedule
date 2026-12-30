@@ -1,7 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
-import com.xiaomanjun.sleepdownschedule.*
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -185,13 +187,11 @@ class DayAgentRepository(
             scheduleId, facts.date, question, listOfNotNull(imageAttachment) + imageAttachments
         )
         val acceptedUserIds = mutableListOf<Long>()
-        val previousAccepted = interaction?.onAcceptedInput
+        val previousAccepted = interaction?.onAcceptedInputSuspend
         try {
             DayAgentPreferences.noteConversationTurn(context, facts.date)
-            interaction?.onAcceptedInput = { input ->
-                kotlinx.coroutines.runBlocking {
-                    acceptedUserIds += insertPendingMessage(scheduleId, facts.date, input.text, input.allImages)
-                }
+            interaction?.onAcceptedInputSuspend = { input ->
+                acceptedUserIds += insertPendingMessage(scheduleId, facts.date, input.text, input.allImages)
                 previousAccepted?.invoke(input)
             }
             val history = dao.getReadySessionMessages(scheduleId, facts.date.toString())
@@ -279,7 +279,7 @@ class DayAgentRepository(
             }
             throw error
         } finally {
-            interaction?.onAcceptedInput = previousAccepted
+            interaction?.onAcceptedInputSuspend = previousAccepted
             withContext(NonCancellable) {
                 messageMutex.withLock {
                     activeInputs.remove(userMessageId)

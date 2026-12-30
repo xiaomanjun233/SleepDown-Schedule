@@ -7,9 +7,10 @@ import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanRejectedException
 import com.xiaomanjun.sleepdownschedule.domain.agent.prepareAgentCoursePlan
 import com.xiaomanjun.sleepdownschedule.domain.agent.verifyAgentPlan
-import com.xiaomanjun.sleepdownschedule.domain.course.conflictsWith
+import com.xiaomanjun.sleepdownschedule.domain.schedule.conflictsWith
 import com.xiaomanjun.sleepdownschedule.domain.schedule.SchedulePeriodSchemesDraft
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.GlobalSettingsPatch
@@ -35,10 +36,19 @@ internal class AgentPlanTransactions(
         periods: List<PeriodEntity>,
         schemes: SchedulePeriodSchemesDraft?,
         name: String?,
-        courseActions: List<AgentValidatedAction>
+        courseActions: List<AgentValidatedAction>,
+        expectedAdjustmentsBefore: List<com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment>? = null,
     ): Pair<AgentPlanExecutionResult, AppState> = database.withTransaction {
         val current = queries.snapshot()
         require(config.id == before.config.id) { "计划与原课表不匹配" }
+        if (expectedAdjustmentsBefore != null) {
+            val liveAdjustments = com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(
+                current.config.scheduleAdjustmentsJson
+            ).sortedBy { it.date }
+            require(liveAdjustments == expectedAdjustmentsBefore.sortedBy { it.date }) {
+                "调休安排在预览后已发生变化，请重新生成预览后再确认"
+            }
+        }
         require(current.matchesPlanSource(before, checkName = name != null)) {
             "课表在确认期间发生变化，请重新生成计划"
         }
@@ -65,7 +75,9 @@ internal class AgentPlanTransactions(
             (source.periods.isNotEmpty() || source.customTimeRangeOrNull() != null) &&
                 source.periods.all { index ->
                     index in indexes || (index !in previousIndexes && previous?.periods?.contains(index) == true)
-                } && course.weeks.all { it in 1..stored.config.totalWeeks }
+                } && course.weeks.all { week ->
+                    week > 0 && (!course.followsTeachingCalendar || week <= stored.config.totalWeeks)
+                }
         }) { "新设置会使课程周次或节次越界，请在同一计划中调整受影响课程" }
         val retained = stored.courses.filter { it.id in oldById }
         require(retained.indices.none { i -> (i+1 until retained.size).any { j ->
@@ -120,7 +132,7 @@ internal class AgentPlanTransactions(
                 }
                 courseEdits.mergeCompatibleCourseFragments(scheduleId)
                 val after = courseDao.getCourses(scheduleId)
-                if (!verifyAgentPlan(after, plan, before, periodDefinitions)) {
+                if (!verifyAgentPlan(after, plan, before, periodDefinitions, config)) {
                     throw AgentPlanRejectedException("数据库写入后的真实状态与操作计划不一致")
                 }
                 AgentPlanExecutionResult(

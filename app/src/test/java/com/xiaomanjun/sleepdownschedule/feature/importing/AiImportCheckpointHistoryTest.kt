@@ -1,11 +1,15 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ImportDraftSource
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentItemPhase
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReportKind
 import android.app.Application
-import com.xiaomanjun.sleepdownschedule.*
-import com.xiaomanjun.sleepdownschedule.feature.importing.history.historyConversationProgress
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before

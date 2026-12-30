@@ -1,6 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.reminder
-
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import java.time.LocalDate
 import java.time.LocalTime
@@ -15,6 +20,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateSegment
+import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment
+import com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
 import org.json.JSONObject
 
@@ -292,6 +299,35 @@ class NotificationSchedulingTest {
     }
 
     @Test
+    fun adjustedLessonMovesButExamAlarmKeepsItsDateAndExactClock() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val rest = LocalDate.of(2026, 3, 11)
+        val makeup = rest.plusDays(10)
+        val config = defaultConfig().copy(
+            autoCurrentWeek = true, termStartDate = "2026-03-02", notificationsEnabled = true,
+            notificationMode = NotificationMode.LIVE_UPDATE,
+            scheduleAdjustmentsJson = encodeScheduleAdjustments(listOf(
+                ScheduleAdjustment(rest.toString(), allDayPlaceholder = true),
+                ScheduleAdjustment(makeup.toString(), rest.toString()),
+            )),
+        )
+        val lesson = CourseEntity(1, "高数", null, null, 3, listOf(1), listOf(2), WeekParity.ALL, null)
+        val exam = lesson.copy(id = 2, itemType = CourseItemType.EXAM,
+            customStartTime = "06:45", customEndTime = "07:45")
+        val state = AppState(courses = listOf(lesson, exam), config = config,
+            periods = listOf(PeriodEntity(1, "08:00", "08:45")))
+        val prefs = LiveUpdatePreferencesSnapshot(
+            duringClassEnabled = true, breakStatusEnabled = false, tomorrowReminderEnabled = false,
+            tomorrowReminderTime = LocalTime.of(22, 0), examReminderEnabled = true, examLeadMinutes = 30,
+        )
+        val payload = ReminderPlan.coursePayloadsForDate(state, rest, prefs, zone).single()
+        assertEquals(LiveUpdateKind.EXAM, payload.kind)
+        assertEquals(rest.atTime(6, 45).atZone(zone).toInstant().toEpochMilli(), payload.startAtMillis())
+        assertEquals(rest.atTime(7, 45).atZone(zone).toInstant().toEpochMilli(), payload.endAtMillis())
+        assertEquals(LiveUpdateKind.COURSE, ReminderPlan.coursePayloadsForDate(state, makeup, prefs, zone).single().kind)
+    }
+
+    @Test
     fun postTermExamSchedulesLiveUpdateWhilePostTermCourseDoesNot() {
         val zone = ZoneId.of("Asia/Shanghai")
         val termStart = LocalDate.of(2026, 9, 7)
@@ -321,5 +357,94 @@ class NotificationSchedulingTest {
         val payloads = ReminderPlan.coursePayloadsForDate(state, week17Monday, prefs, zone)
         assertEquals(listOf(LiveUpdateKind.EXAM), payloads.map { it.kind })
         assertEquals("概率论期末", payloads.single().name)
+    }
+
+    @Test
+    fun singleWeekOverrideDeduplicatesBothDisplayDayAndReminderPayloads() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val termStart = LocalDate.of(2026, 9, 7)
+        val config = defaultConfig().copy(
+            termStartDate = termStart.toString(),
+            totalWeeks = 16,
+            autoCurrentWeek = true,
+            notificationsEnabled = true,
+            notificationMode = NotificationMode.STANDARD,
+        )
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45"), PeriodEntity(2, "08:55", "09:40"))
+        val regular = CourseEntity(1, "高数", "王老师", "旧教室101", 1, listOf(1, 2), listOf(1, 2, 3), WeekParity.ALL, null)
+        val override = CourseEntity(2, "高数", "王老师", "新教室202", 1, listOf(1, 2), listOf(1), WeekParity.ALL, null)
+        val state = AppState(courses = listOf(regular, override), config = config, periods = periods)
+        val prefs = LiveUpdatePreferencesSnapshot(
+            duringClassEnabled = false,
+            breakStatusEnabled = false,
+            tomorrowReminderEnabled = false,
+            tomorrowReminderTime = LocalTime.of(22, 0),
+        )
+
+        val dayCourses = com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, termStart)
+        assertEquals(1, dayCourses.size)
+        assertEquals("新教室202", dayCourses.single().location)
+
+        val payloads = ReminderPlan.coursePayloadsForDate(state, termStart, prefs, zone)
+        assertEquals(1, payloads.size)
+        assertEquals("新教室202", payloads.single().location)
+    }
+
+    @Test
+    fun singleWeekExamWithoutTermStartDateDoesNotRepeatAcrossConsecutiveWeeks() {
+        val today = LocalDate.now()
+        val thisMonday = com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleCalendarWeekStart(false, today)
+        val config = defaultConfig().copy(termStartDate = null, currentWeek = 1, autoCurrentWeek = true)
+        val periods = listOf(PeriodEntity(1, "09:00", "11:00"))
+        val exam = CourseEntity(
+            1, "数据结构期末", null, "考场101", 1, listOf(1), listOf(1), WeekParity.ALL, null,
+            itemType = CourseItemType.EXAM,
+        )
+        val state = AppState(courses = listOf(exam), config = config, periods = periods)
+
+        val counts = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, thisMonday).size,
+            com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, thisMonday.plusWeeks(1)).size,
+            com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, thisMonday.plusWeeks(2)).size,
+        )
+        assertEquals(listOf(1, 0, 0), counts)
+    }
+
+    @Test
+    fun verifyStandardPayloadRejectsPostClassDelayedBroadcastAndRescheduledCourse() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val monday = LocalDate.of(2026, 9, 7)
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45"), PeriodEntity(2, "10:00", "10:45"))
+        val config = defaultConfig().copy(
+            termStartDate = monday.toString(),
+            totalWeeks = 16,
+            autoCurrentWeek = true,
+            notificationsEnabled = true,
+            notificationLeadMinutes = 15,
+            notificationMode = NotificationMode.STANDARD,
+        )
+        val course = CourseEntity(10, "高等数学", "王老师", "A101", 1, listOf(1), listOf(1), WeekParity.ALL, null)
+        val state = AppState(courses = listOf(course), config = config, periods = periods)
+        val prefs = LiveUpdatePreferencesSnapshot(false, false, false, LocalTime.of(22, 0))
+        val scheduled = ReminderPlan.coursePayloadsForDate(state, monday, prefs, zone).single()
+        fun at(hour: Int, minute: Int) = monday.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+
+        // Valid inside [07:45, 08:45)
+        assertNotNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(7, 45), zone))
+        assertNotNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(8, 5), zone))
+
+        // Delayed past end time (08:45 / 09:00) -> rejected
+        assertNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(8, 45), zone))
+        assertNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(9, 0), zone))
+
+        // Lead time shortened (15m -> 5m): old 07:45 broadcast is now too early for 07:55 trigger -> rejected
+        val shorterLeadState = state.copy(config = config.copy(notificationLeadMinutes = 5))
+        assertNull(ReminderPlan.verifyStandardPayload(shorterLeadState, prefs, scheduled, config.id, at(7, 45), zone))
+
+        // Course moved later (custom time 10:00-10:45): old 07:45 broadcast must NOT match new slot
+        val movedLater = course.copy(customStartTime = "10:00", customEndTime = "10:45")
+        val movedState = state.copy(courses = listOf(movedLater))
+        assertNull(ReminderPlan.verifyStandardPayload(movedState, prefs, scheduled, config.id, at(7, 45), zone))
+        assertNull(ReminderPlan.verifyStandardPayload(movedState, prefs, scheduled, config.id, at(9, 45), zone))
     }
 }

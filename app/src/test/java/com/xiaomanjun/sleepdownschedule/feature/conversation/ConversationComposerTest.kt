@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualMaterials
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.material.VisualEffectsState
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiImportSettings
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderProfile
 import com.xiaomanjun.sleepdownschedule.feature.ai.model.AiProviderType
@@ -30,7 +30,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
 import com.xiaomanjun.sleepdownschedule.model.VisualEffectMode
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayHost
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayHost
 import com.xiaomanjun.sleepdownschedule.ui.settings.SleepDownSettingsTheme
 import org.junit.Assert.*
 import org.junit.Rule

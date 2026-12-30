@@ -37,17 +37,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.SettingsDetailActivity
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
-import com.xiaomanjun.sleepdownschedule.applyAppThemeSurface
+import com.xiaomanjun.sleepdownschedule.ui.theme.applyAppThemeSurface
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
-import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.defaultPeriods
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
 import com.xiaomanjun.sleepdownschedule.feature.feedback.FeedbackScreen
 import com.xiaomanjun.sleepdownschedule.feature.settings.NativeSpecialCourseEditorActivity
 import com.xiaomanjun.sleepdownschedule.feature.settings.SettingsPageDispatchActions
@@ -79,9 +79,9 @@ import com.xiaomanjun.sleepdownschedule.transition.transitionRouteIdOrNull
 import com.xiaomanjun.sleepdownschedule.ui.chrome.TopGlassIconButton
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarButton
-import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsToolbarTextButton
+import com.xiaomanjun.sleepdownschedule.ui.controls.CouiSettingsToolbarTextButton
 
 private data class SettingsDetailLaunchSpec(
     val section: SettingsPage,
@@ -417,7 +417,7 @@ private fun settingsDetailTopBarNavigation(
 private fun SettingsDetailTopBarActions(
     topBackdrop: Backdrop?,
     section: SettingsPage,
-    config: com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity,
+    config: com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity,
     isTimeSlotEditor: Boolean,
     creatingTimeSlotCourse: Boolean,
     scheduleEditReady: Boolean,

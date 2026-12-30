@@ -2,7 +2,6 @@ package com.xiaomanjun.sleepdownschedule.feature.home.personalization
 
 import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
-import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 
 import androidx.compose.foundation.BorderStroke
@@ -53,17 +52,16 @@ import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.glass.ui.CoursePaletteGrid
-import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseColorPaletteButton
+import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseColorSwatchCircle
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
 import com.xiaomanjun.sleepdownschedule.glass.ui.appPanelForegroundColor
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 internal enum class CourseColorDialogStage { Picker, Wallpaper }
 
@@ -318,18 +316,13 @@ internal fun CourseColorEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
                     ) {
                         items(colors.size) { index ->
-                            val color = colors[index]
-                            Surface(
-                                modifier = Modifier.size(34.dp),
-                                shape = Capsule(),
-                                color = ComposeColor(color.toInt()),
-                                border = BorderStroke(
-                                    if (index == selectedIndex) 3.dp else 1.dp,
-                                    if (index == selectedIndex) MaterialTheme.colorScheme.primary
-                                    else foreground.copy(alpha = 0.34f)
-                                ),
-                                onClick = { onSelectedIndexChange(index) }
-                            ) {}
+                            CourseColorSwatchCircle(
+                                colorArgb = colors[index],
+                                selected = index == selectedIndex,
+                                unselectedBorderColor = foreground.copy(alpha = 0.34f),
+                                size = 34.dp,
+                                onClick = { onSelectedIndexChange(index) },
+                            )
                         }
                         item {
                             val addColor: () -> Unit = {

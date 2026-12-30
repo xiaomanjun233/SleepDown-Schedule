@@ -48,4 +48,40 @@ class CampusExamAgendaTest {
         assertEquals(1, CampusExamAgenda(listOf(exam), date.atTime(23, 59)).upcoming.size)
         assertEquals(0, CampusExamAgenda(listOf(exam), date.plusDays(1).atStartOfDay()).upcoming.size)
     }
+
+    @Test fun explicitlyUnscheduledExamsKeepDisplayEntriesWhileInvalidTimesStillFail() {
+        val records = listOf(
+            CampusRecord("内科学", fields = mapOf("note" to "2027-01-10 时间未安排")),
+            CampusRecord("外科学", fields = mapOf("note" to "时间未安排")),
+            CampusRecord("生理学", fields = mapOf("time" to "暂未安排")),
+            CampusRecord("病理学", fields = mapOf("time" to "2027-01-12 时间待定")),
+            CampusRecord("已安排", fields = mapOf("time" to "2027-01-05 09:00-11:00")),
+            CampusRecord("仅日期", fields = mapOf("time" to "2027-01-15")),
+        )
+        val entries = CampusExamParser.toEntries("ahmu", records)
+        assertEquals(6, entries.size)
+        val byTitle = entries.associateBy { it.title }
+        assertEquals("2027-01-10", byTitle.getValue("内科学").date)
+        assertEquals("", byTitle.getValue("内科学").startTime)
+        assertEquals("", byTitle.getValue("内科学").endTime)
+        assertEquals("", byTitle.getValue("外科学").date)
+        assertEquals("", byTitle.getValue("生理学").date)
+        assertEquals("2027-01-12", byTitle.getValue("病理学").date)
+        assertEquals("2027-01-15", byTitle.getValue("仅日期").date)
+
+        val agenda = CampusExamAgenda(entries, LocalDate.of(2027, 1, 1).atStartOfDay())
+        assertEquals(
+            listOf("已安排", "内科学", "病理学", "仅日期"),
+            agenda.upcoming.take(4).map { it.entry.title },
+        )
+        assertEquals(setOf("外科学", "生理学"), agenda.upcoming.drop(4).map { it.entry.title }.toSet())
+
+        for (bad in listOf(
+            CampusRecord("待通知"),
+            CampusRecord("非法时刻", fields = mapOf("time" to "2027-01-10 25:30-26:00")),
+            CampusRecord("非法文本", fields = mapOf("time" to "2027-01-10 abc")),
+        )) {
+            assertEquals(true, runCatching { CampusExamParser.toEntries("ahmu", listOf(bad)) }.isFailure)
+        }
+    }
 }

@@ -1,7 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.content.Context
-import com.xiaomanjun.sleepdownschedule.AiImportForegroundService
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaGate
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
@@ -235,7 +234,7 @@ internal class AiImportWorkflow(
                 interaction.mailbox.pause()
             }
             if (failed) {
-                runCatching { AiImportForegroundService.fail(context, taskId, message) }
+                runCatching { AiImportForegroundBridge.controller.fail(context, taskId, message) }
             }
             return false
         }
@@ -260,7 +259,7 @@ internal class AiImportWorkflow(
             val next = interaction.mailbox.nextQueued()
             if (next == null) {
                 release()
-                AiImportForegroundService.complete(context, taskId, draft.courses.size)
+                AiImportForegroundBridge.controller.complete(context, taskId, draft.courses.size)
             } else {
                 val updated = startQueuedTurn(completed, draft, next)
                 AiEduImportProgressSession.update(updated)
@@ -276,7 +275,7 @@ internal class AiImportWorkflow(
             interaction.checkActive()
             if (AiEduImportProgressSession.progress.value?.finished == true) {
                 release()
-                AiImportForegroundService.finishRouting(context, taskId)
+                AiImportForegroundBridge.controller.finishRouting(context, taskId)
             }
         }
         return revision
@@ -313,7 +312,7 @@ internal class AiImportWorkflow(
             )
             if (waiting != null) {
                 saveInterruptedImport(context, waiting)
-                AiImportForegroundService.finishRouting(context, taskId)
+                AiImportForegroundBridge.controller.finishRouting(context, taskId)
             }
             return
         }
@@ -329,7 +328,7 @@ internal class AiImportWorkflow(
         if (updated != null) {
             saveInterruptedImport(context, updated)
             AiEduImportProgressSession.withCurrentTask(taskId) {
-                AiImportForegroundService.fail(context, taskId, error.message ?: step)
+                AiImportForegroundBridge.controller.fail(context, taskId, error.message ?: step)
             }
         }
     }

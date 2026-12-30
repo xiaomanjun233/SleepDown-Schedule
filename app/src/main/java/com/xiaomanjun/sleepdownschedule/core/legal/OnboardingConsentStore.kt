@@ -3,9 +3,24 @@ package com.xiaomanjun.sleepdownschedule.core.legal
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.edit
-import com.xiaomanjun.sleepdownschedule.core.remoteconfig.SleepDownRemoteConfig
 
 internal object OnboardingConsentStore {
+    enum class Change { Granted, Revoked, ReportingDisabled }
+
+    // The network owner registers once at startup. Revoke synchronously so a later grant cannot
+    // accidentally disconnect requests from the new session.
+    @Volatile var onChange: ((Context, Change) -> Unit)? = null
+    private val extraListeners = java.util.concurrent.CopyOnWriteArrayList<(Context, Change) -> Unit>()
+
+    fun addChangeListener(listener: (Context, Change) -> Unit) {
+        extraListeners.add(listener)
+    }
+
+    private fun notifyChange(context: Context, change: Change) {
+        onChange?.invoke(context, change)
+        extraListeners.forEach { runCatching { it(context, change) } }
+    }
+
     private const val PreferencesName = "version_welcome"
     private const val Version20Seen = "version_2_0_4_onboarding_seen"
     private const val PreviouslyCompleted = "previously_completed_onboarding"
@@ -46,7 +61,7 @@ internal object OnboardingConsentStore {
         if (!hasPrivacyConsent(context) || reportsInstallation(context) == enabled) return
         preferences(context).edit(commit = true) { putBoolean(InstallationReporting, enabled) }
         reportingSession = Any()
-        if (!enabled) SleepDownRemoteConfig.onReportingRevoked()
+        if (!enabled) notifyChange(context.applicationContext, Change.ReportingDisabled)
     }
 
     /** Records the explicit tap on the agreement page's agree button; effective immediately. */
@@ -61,7 +76,7 @@ internal object OnboardingConsentStore {
             putBoolean(InstallationReporting, reportInstallation)
             remove("privacy_consent_granted_v1")
         }
-        SleepDownRemoteConfig.onConsentGranted(appContext)
+        notifyChange(appContext, Change.Granted)
     }
 
     fun markSeen(context: Context) {
@@ -89,7 +104,7 @@ internal object OnboardingConsentStore {
             remove("privacy_consent_granted_v1")
         }
         consentSession = Any()
-        SleepDownRemoteConfig.onConsentRevoked()
+        notifyChange(appContext, Change.Revoked)
     }
 
     fun withdrawConsentAndRestartOnboarding(context: Context) {

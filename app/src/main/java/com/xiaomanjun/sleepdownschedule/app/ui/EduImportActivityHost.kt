@@ -21,8 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
-import com.xiaomanjun.sleepdownschedule.CourseScheduleTheme
-import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModel
 import com.xiaomanjun.sleepdownschedule.app.state.ScheduleViewModelFactory
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
@@ -31,7 +31,7 @@ import com.xiaomanjun.sleepdownschedule.feature.course.editor.MissingCourseScree
 import com.xiaomanjun.sleepdownschedule.feature.importing.ConfirmScheduleScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduImportActivityScreen
 import com.xiaomanjun.sleepdownschedule.feature.importing.PendingImportSetupStore
-import com.xiaomanjun.sleepdownschedule.feature.importing.eduAdapterFromIntentKey
+import com.xiaomanjun.sleepdownschedule.domain.importing.eduAdapterFromIntentKey
 import com.xiaomanjun.sleepdownschedule.feature.importing.isGeneralEduTool
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleCoordinator
@@ -117,13 +117,10 @@ open class EduImportActivityHost : LocalizedActivity() {
                                         saveError = null
                                         val activeName = scheduleProfiles.firstOrNull { it.id == state.config.id }?.name
                                             ?: getString(com.xiaomanjun.sleepdownschedule.R.string.import_current_schedule_fallback)
-                                        pendingTarget = com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget(
-                                            scheduleId = state.config.id,
+                                        pendingTarget = com.xiaomanjun.sleepdownschedule.feature.importing.captureImportOverwriteTarget(
+                                            state = state,
                                             scheduleName = activeName,
-                                            existingCourseCount = state.courses.size,
-                                            existingPeriodCount = state.periods.size,
-                                            hasCustomTimetable = state.config.activeTimetableComboId != null,
-                                            currentScheduleId = state.config.id,
+                                            expectedScheduleId = state.config.id,
                                         )
                                         pendingDraft = draft
                                     } else if (!submitting && retainedSession != null) {
@@ -150,7 +147,15 @@ open class EduImportActivityHost : LocalizedActivity() {
                     }
                 } else {
                     val previewDraft = checkNotNull(pendingDraft)
-                    val overwriteTarget = pendingTarget?.copy(currentScheduleId = state.config.id)
+                    val liveVersion = if (pendingTarget?.scheduleId == state.config.id) {
+                        com.xiaomanjun.sleepdownschedule.domain.schedule.importOverwriteVersion(
+                            state.config, state.periods, state.courses, state.timetableCatalog
+                        )
+                    } else null
+                    val overwriteTarget = pendingTarget?.copy(
+                        currentScheduleId = state.config.id,
+                        currentVersion = liveVersion,
+                    )
                     androidx.activity.compose.BackHandler {
                         if (!submitting) {
                             pendingDraft = null
@@ -186,15 +191,42 @@ open class EduImportActivityHost : LocalizedActivity() {
                                         pendingTarget = null
                                     }
                                 },
+                                onConfirmOverwrite = { replaceNonCourse ->
+                                    if (submitting) return@ConfirmScheduleScreen
+                                    submitting = true
+                                    saveError = null
+                                    viewModel.importDraft(
+                                        draft = previewDraft,
+                                        createNewSchedule = false,
+                                        expectedScheduleId = overwriteTarget?.scheduleId ?: state.config.id,
+                                        expectedTargetVersion = overwriteTarget?.capturedVersion,
+                                        replaceNonCourseItems = replaceNonCourse,
+                                        historySource = adapter.school.name,
+                                        onFailure = {
+                                            submitting = false
+                                            saveError = it.message ?: getString(com.xiaomanjun.sleepdownschedule.R.string.ui_save_failed_retry)
+                                        },
+                                    ) { scheduleId ->
+                                        PendingImportSetupStore.put(this@EduImportActivityHost, scheduleId)
+                                        returnToScheduleHome()
+                                    }
+                                },
                                 onConfirm = { createNewSchedule ->
                                     if (submitting) return@ConfirmScheduleScreen
                                     submitting = true
                                     saveError = null
-                                    viewModel.importDraft(previewDraft, createNewSchedule, overwriteTarget?.scheduleId ?: state.config.id,
-                                        historySource = adapter.school.name, onFailure = {
-                                        submitting = false
-                                        saveError = it.message ?: getString(com.xiaomanjun.sleepdownschedule.R.string.ui_save_failed_retry)
-                                    }) { scheduleId ->
+                                    viewModel.importDraft(
+                                        draft = previewDraft,
+                                        createNewSchedule = createNewSchedule,
+                                        expectedScheduleId = overwriteTarget?.scheduleId ?: state.config.id,
+                                        expectedTargetVersion = overwriteTarget?.capturedVersion,
+                                        replaceNonCourseItems = false,
+                                        historySource = adapter.school.name,
+                                        onFailure = {
+                                            submitting = false
+                                            saveError = it.message ?: getString(com.xiaomanjun.sleepdownschedule.R.string.ui_save_failed_retry)
+                                        },
+                                    ) { scheduleId ->
                                         PendingImportSetupStore.put(this@EduImportActivityHost, scheduleId)
                                         returnToScheduleHome()
                                     }

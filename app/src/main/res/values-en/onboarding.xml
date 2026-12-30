@@ -14,7 +14,7 @@
     <string name="guide_privacy_close">Close</string>
     <string name="guide_close">Close</string>
     <string name="guide_ai_service">AI service</string>
-    <string name="guide_ai_service_info">Free AI is enabled by default. Quota checks send a digest of ANDROID_ID. Free AI portal imports automatically share scripts. You can switch to your own key in AI settings.</string>
+    <string name="guide_ai_service_info">Free AI is enabled by default. Quota checks send a digest of ANDROID_ID. Free AI portal imports automatically share scripts. You can switch to your own key under AI service providers.</string>
     <string name="guide_ai_enable">Online AI services</string>
     <string name="guide_ai_enabled">Ask about classes, reschedule them or import a timetable.</string>
     <string name="guide_ai_disabled">The Day view card still shows your local schedule.</string>

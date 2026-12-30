@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.overlay.AppOverlayEntry
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.ui.overlay.AppOverlayEntry
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 
@@ -25,6 +25,7 @@ fun ImportPreviewPage(draft: ImportDraft, config: ScheduleConfigEntity, visible:
     sourceProgress: AiEduImportProgress? = null,
     overwriteTarget: ImportOverwriteTarget? = null,
     willAutoUploadScript: Boolean = false,
+    onConfirmOverwrite: ((Boolean) -> Unit)? = null,
     onContentMountedChanged: (Boolean) -> Unit = {}) {
     val latestMountedChanged by rememberUpdatedState(onContentMountedChanged)
     AppOverlayEntry(
@@ -48,7 +49,8 @@ fun ImportPreviewPage(draft: ImportDraft, config: ScheduleConfigEntity, visible:
                     overwriteTarget = overwriteTarget,
                     willAutoUploadScript = willAutoUploadScript,
                     onCancel = { if (!submitting) onBack() },
-                    sourceProgress = sourceProgress, onDraftChanged = onDraftChanged, onConfirm = onConfirm)
+                    sourceProgress = sourceProgress, onDraftChanged = onDraftChanged,
+                    onConfirmOverwrite = onConfirmOverwrite, onConfirm = onConfirm)
             }
         }
     }

@@ -1,9 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.home
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWallpaperBlurSlider
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardColorChange
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardAlphaSlider
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withChangesFrom
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withPersonalizationFrom
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardColoredTextChange

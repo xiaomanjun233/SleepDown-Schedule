@@ -25,9 +25,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.EduImportActivity
-import com.xiaomanjun.sleepdownschedule.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
@@ -39,8 +39,8 @@ import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableFr
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshCoordinator
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusTimetableRefreshWorker
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.campusTimetableToImportDraft
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
-import com.xiaomanjun.sleepdownschedule.feature.importing.toIntentKey
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.toIntentKey
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshFrequency
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshReviewStore
 import com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleCoordinator
@@ -70,10 +70,27 @@ internal fun CampusTimetableUpdatePage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pack = remember { CampusPackRepository.shared.activePack(context) }
-    val creds = remember(pack?.id) { pack?.let { CampusCredentialStore.load(context, it.id) }.orEmpty() }
+    var pack by remember { mutableStateOf<com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack?>(null) }
+    var creds by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var packBindingId by remember { mutableStateOf<String?>(null) }
+    var meta by remember { mutableStateOf(com.xiaomanjun.sleepdownschedule.data.campus.CampusPackMeta()) }
+    var autoRefresh by remember { mutableStateOf<com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh.AutoRefreshScheduleProfile?>(null) }
+    LaunchedEffect(context) {
+        val loaded = withContext(Dispatchers.IO) {
+            val activePack = CampusPackRepository.shared.activePack(context)
+            val loadedCreds = activePack?.let { CampusCredentialStore.load(context, it.id) }.orEmpty()
+            val binding = activePack?.let { CampusCredentialStore.bindingId(context, it.id) }
+            val loadedMeta = CampusCacheStore.loadMeta(context)
+            val loadedAuto = AutoRefreshScheduleStore.load(context)
+            Triple(activePack, loadedCreds to binding, loadedMeta to loadedAuto)
+        }
+        pack = loaded.first
+        creds = loaded.second.first
+        packBindingId = loaded.second.second
+        meta = loaded.third.first
+        autoRefresh = loaded.third.second
+    }
     val spec = pack?.timetableCapability()
-    var autoRefresh by remember { mutableStateOf(AutoRefreshScheduleStore.load(context)) }
     val pendingReview by AutoRefreshReviewStore.observe(context).collectAsState()
     val scheduleProfilesFlow = remember(context) {
         context.scheduleDataOrNull?.repository?.scheduleProfiles
@@ -82,7 +99,6 @@ internal fun CampusTimetableUpdatePage(
         .collectAsStateWithLifecycle(initialValue = null)
     val schedules = scheduleProfiles.orEmpty()
 
-    var meta by remember { mutableStateOf(CampusCacheStore.loadMeta(context)) }
     var fetched by remember { mutableStateOf<CampusTimetableResult?>(null) }
     var diff by remember { mutableStateOf<CampusTimetableDiffSummary?>(null) }
     var fetching by remember { mutableStateOf(false) }
@@ -134,7 +150,7 @@ internal fun CampusTimetableUpdatePage(
         else -> context.getString(R.string.settings_detail_adapter_updated_reselect)
     }
 
-    val configured = pack != null && CampusCredentialStore.isConfigured(pack, creds)
+    val configured = pack?.let { CampusCredentialStore.isConfigured(it, creds) } == true
     val frequencyLabels = listOf(
         stringResource(R.string.settings_detail_never),
         stringResource(R.string.settings_detail_daily),
@@ -166,26 +182,27 @@ internal fun CampusTimetableUpdatePage(
             }
             return
         }
-        if (!configured || spec == null || pack == null) return
-        fetching = true
-        statusText = null
-        scope.launch {
-            val outcome = CampusTimetableRefreshCoordinator.refreshActivePack(
-                context = context,
-                manual = true,
-                targetScheduleIdOverride = meta.update.targetScheduleId ?: appState?.config?.id,
-            )
-            meta = CampusCacheStore.loadMeta(context)
-            fetched = outcome.result
-            diff = outcome.diff
-            statusIsError = !outcome.success
-            statusText = outcome.message
-            onDataChanged()
-            if (outcome.hasPendingReview) {
-                onReviewStaged()
+            val currentPack = pack ?: return
+            if (!configured || spec == null) return
+            fetching = true
+            statusText = null
+            scope.launch {
+                val outcome = CampusTimetableRefreshCoordinator.refreshActivePack(
+                    context = context,
+                    manual = true,
+                    targetScheduleIdOverride = meta.update.targetScheduleId ?: appState?.config?.id,
+                )
+                meta = withContext(Dispatchers.IO) { CampusCacheStore.loadMeta(context) }
+                fetched = outcome.result
+                diff = outcome.diff
+                statusIsError = !outcome.success
+                statusText = outcome.message
+                onDataChanged()
+                if (outcome.hasPendingReview) {
+                    onReviewStaged()
+                }
+                fetching = false
             }
-            fetching = false
-        }
     }
 
     CampusPageScaffold(
@@ -366,7 +383,7 @@ internal fun CampusTimetableUpdatePage(
                                 val adapter = savedAutoAdapter
                                 if (adapter != null) {
                                     authLauncher.launch(
-                                        Intent(context, EduImportActivity::class.java)
+                                        AppComponentNames.intentFor(context, AppComponentNames.EduImportActivity)
                                             .putExtra("edu_adapter", adapter.toIntentKey())
                                             .putExtra(AutoRefreshWebSession.BindingExtra, currentAuto.bindingId)
                                             .putExtra(AutoRefreshWebSession.RestoreSessionExtra, true)
@@ -421,11 +438,12 @@ internal fun CampusTimetableUpdatePage(
                     stringResource(R.string.campus_service_update_last, lastLabel)
                 } else stringResource(R.string.campus_service_update_never),
             )
-            if (pack != null && spec != null) {
+            val currentPack = pack
+            if (currentPack != null && spec != null) {
                 CampusCouiDivider()
                 CampusCouiDropdownItem(
                     title = stringResource(R.string.settings_detail_apply_refresh_to),
-                    summary = when {
+                    summary = targetMessage ?: when {
                         scheduleProfiles == null -> stringResource(R.string.settings_detail_reading_schedules)
                         schedules.isEmpty() -> stringResource(R.string.settings_detail_create_schedule_first)
                         else -> null
@@ -434,16 +452,29 @@ internal fun CampusTimetableUpdatePage(
                     selectedIndex = packTargetIdx.coerceAtLeast(0),
                     onSelectedIndexChange = { idx ->
                         val target = schedules.getOrNull(idx) ?: return@CampusCouiDropdownItem
-                        meta = CampusCacheStore.updateMeta(context) { current ->
-                            current.copy(update = current.update.copy(targetScheduleId = target.id))
+                        val binding = packBindingId ?: return@CampusCouiDropdownItem
+                        if (fetching || switchingTarget || meta.update.targetScheduleId == target.id) return@CampusCouiDropdownItem
+                        switchingTarget = true
+                        targetMessage = null
+                        scope.launch {
+                            try {
+                                meta = CampusTimetableRefreshCoordinator.selectTargetSchedule(
+                                    context = context,
+                                    packId = currentPack.id,
+                                    expectedBindingId = binding,
+                                    targetScheduleId = target.id,
+                                )
+                                onDataChanged()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                targetMessage = failure.message ?: context.getString(R.string.settings_detail_target_schedule_failed)
+                            } finally {
+                                switchingTarget = false
+                            }
                         }
-                        if (AutoRefreshReviewStore.load(context)?.let { it.isCampusPackReview && it.scheduleId != target.id } == true) {
-                            AutoRefreshReviewStore.clear(context)
-                        }
-                        CampusTimetableRefreshWorker.updateSchedule(context)
-                        onDataChanged()
                     },
-                    enabled = !fetching && schedules.isNotEmpty(),
+                    enabled = !fetching && !switchingTarget && schedules.isNotEmpty(),
                     backdrop = backdrop,
                     config = appState?.config,
                 )
@@ -564,7 +595,7 @@ internal fun CampusTimetableUpdatePage(
             if (currentDiff.added.isNotEmpty()) {
                 DiffGroup(
                     title = stringResource(R.string.campus_update_added),
-                    tint = CampusControlTokens.StatusSuccess,
+                    tint = CampusControlTokens.statusSuccess(CouiTheme.isDark),
                     backdrop = backdrop,
                     rows = currentDiff.added.take(20).map { c ->
                         val slot = stringResource(R.string.campus_update_slot_format, c.weekday, c.startSection, c.endSection)
@@ -575,7 +606,7 @@ internal fun CampusTimetableUpdatePage(
             if (currentDiff.changed.isNotEmpty()) {
                 DiffGroup(
                     title = stringResource(R.string.campus_update_changed),
-                    tint = CampusControlTokens.StatusWarning,
+                    tint = CampusControlTokens.statusWarning(CouiTheme.isDark),
                     backdrop = backdrop,
                     rows = currentDiff.changed.take(20).map { c ->
                         val slot = stringResource(R.string.campus_update_slot_format, c.weekday, c.startSection, c.endSection)
@@ -586,7 +617,7 @@ internal fun CampusTimetableUpdatePage(
             if (currentDiff.removed.isNotEmpty()) {
                 DiffGroup(
                     title = stringResource(R.string.campus_update_removed),
-                    tint = CampusControlTokens.StatusError,
+                    tint = CampusControlTokens.statusError(CouiTheme.isDark),
                     backdrop = backdrop,
                     rows = currentDiff.removed.take(20).map { c ->
                         val slot = stringResource(

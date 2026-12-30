@@ -33,4 +33,17 @@
     <string name="widget_tt_empty_tomorrow">明天没有课程</string>
     <string name="widget_week_schedule_title">周视图课程表</string>
     <string name="widget_week_conflict">课程冲突</string>
+    <string name="widget_xiaomi_courses_large">今日课程 4×2</string>
+    <string name="widget_xiaomi_today_tomorrow">今明课程 4×2</string>
+    <string name="widget_xiaomi_today_assistant">AI 助理 4×2</string>
+    <string name="widget_xiaomi_item_summary">小米小组件 · 支持自定义背景</string>
+    <string name="widget_xiaomi_item_summary_glass">柔光玻璃 · 支持自定义背景</string>
+    <string name="widget_xiaomi_section">小米桌面</string>
+    <string name="widget_xiaomi_info_title">小米小组件已适配</string>
+    <string name="widget_xiaomi_info_body">点击「添加到桌面」可在弹窗中选择并添加小米规范小组件。原有自定义背景、模糊度与亮度会同步生效；首次添加需允许创建桌面快捷方式。</string>
+    <string name="widget_xiaomi_info_title_glass">澎湃OS 4 柔光玻璃已启用</string>
+    <string name="widget_xiaomi_info_body_glass">未设置自定义背景时，小米小组件将启用半透明柔光玻璃样式并向桌面声明背景模糊支持（实际系统模糊效果取决于桌面支持情况）。设置自定义背景后仍优先显示你的图片。</string>
+    <string name="widget_xiaomi_permission_required">请在系统设置中允许 SleepDown 创建桌面快捷方式</string>
+    <string name="widget_xiaomi_fallback_standard">当前桌面不支持小米一键添加，正在尝试普通添加</string>
+    <string name="widget_xiaomi_unavailable">无法直接添加小米小组件，请长按桌面空白处进入小部件列表添加</string>
 </resources>

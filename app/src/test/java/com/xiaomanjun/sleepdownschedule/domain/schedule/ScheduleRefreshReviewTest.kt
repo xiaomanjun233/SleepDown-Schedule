@@ -151,4 +151,35 @@ class ScheduleRefreshReviewTest {
         val hidden = coursesOutsideShortenedTerm(listOf(lateOdd, lateEvenOnly, inTerm), 1, 18, 16)
         assertEquals(listOf(1L), hidden.map { it.id })
     }
+
+    @Test fun partialParseDisablesRemovalsAndWeekShorteningWhileKeepingRealUpdatesAndAdditions() {
+        val localA = course(1, "高数", weekday = 1).copy(weeks = listOf(1, 2, 3, 4))
+        val localB = course(2, "英语", weekday = 2).copy(weeks = listOf(1, 2, 3))
+        val remoteAOnly = listOf(localA.copy(id = 0, weeks = listOf(1, 2)))
+        // Missing B and missing weeks 3-4 on A must produce no diffs when allowRemovals = false.
+        assertTrue(refreshDifferences(listOf(localA, localB), remoteAOnly, allowRemovals = false).isEmpty())
+
+        // Room change on A alongside lost weeks preserves weeks 3-4 and keeps B intact; new C still appears.
+        val remoteAUpdated = localA.copy(id = 0, location = "202", weeks = listOf(1, 2))
+        val remoteC = course(0, "物理", weekday = 4).copy(weeks = listOf(1, 2))
+        val diffs = refreshDifferences(listOf(localA, localB), listOf(remoteAUpdated, remoteC), allowRemovals = false)
+        assertEquals(2, diffs.size)
+        assertTrue(diffs.none { it.before != null && it.after == null })
+        val merged = mergeReviewedRefresh(listOf(localA, localB), diffs, diffs.indices.toSet(), allowRemovals = false)
+        assertEquals(3, merged.size)
+        assertEquals("202", merged.single { it.name == "高数" }.location)
+        assertEquals(listOf(1, 2, 3, 4), merged.single { it.name == "高数" }.weeks)
+        assertEquals(localB, merged.single { it.name == "英语" })
+        assertEquals(listOf(1, 2), merged.single { it.name == "物理" }.weeks)
+
+        // Direct merge with a fabricated removal or shortened week is rejected when allowRemovals = false.
+        val removalDiff = listOf(RefreshDifference(localB, null))
+        assertThrows(IllegalArgumentException::class.java) {
+            mergeReviewedRefresh(listOf(localA, localB), removalDiff, setOf(0), allowRemovals = false)
+        }
+        val shortenedDiff = listOf(RefreshDifference(localA, localA.copy(weeks = listOf(1, 2))))
+        assertThrows(IllegalArgumentException::class.java) {
+            mergeReviewedRefresh(listOf(localA, localB), shortenedDiff, setOf(0), allowRemovals = false)
+        }
+    }
 }

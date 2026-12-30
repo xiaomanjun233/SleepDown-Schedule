@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDivider
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroup
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsGroupPosition
@@ -51,7 +51,7 @@ fun ChangelogSettingsScreen(
     }
 }
 
-internal val BundledHistoryVersions = listOf(CurrentReleaseVersion, "2.1.3", "2.1.2", "2.1.1", "2.1.0", "2.0.5.2", "2.0.5.1", "2.0.4", "2.0.3", "2.0.2", "2.0.1", ConsolidatedReleaseVersion)
+internal val BundledHistoryVersions = listOf(CurrentReleaseVersion, "2.1.4", "2.1.3", "2.1.2", "2.1.1", "2.1.0", "2.0.5.2", "2.0.5.1", "2.0.4", "2.0.3", "2.0.2", "2.0.1", ConsolidatedReleaseVersion)
 private data class ReleaseHistoryEntry(val version: String, val body: String)
 
 private object ArchivedReleaseHistory {

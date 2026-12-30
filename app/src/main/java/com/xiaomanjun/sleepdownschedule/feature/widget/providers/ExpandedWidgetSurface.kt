@@ -13,7 +13,7 @@ import android.graphics.Shader
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.graphics.withClip
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.createBlurredWallpaperBitmap
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.hasAnyWallpaper
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
@@ -219,7 +219,7 @@ internal fun centeredTextBaseline(rect: RectF, paint: Paint): Float =
     rect.centerY() - (paint.fontMetrics.ascent + paint.fontMetrics.descent) / 2f
 
 internal fun continuousRoundedRectPath(rect: RectF, radius: Float): Path {
-    return com.xiaomanjun.sleepdownschedule.core.ui.designsystem.continuousRoundedRectPath(
+    return com.xiaomanjun.sleepdownschedule.ui.designsystem.continuousRoundedRectPath(
         rect, radius, radius
     )
 }

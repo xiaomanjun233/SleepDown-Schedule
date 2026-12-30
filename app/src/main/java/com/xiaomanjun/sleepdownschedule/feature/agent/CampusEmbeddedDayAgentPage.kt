@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -86,15 +88,15 @@ import com.itos.coui.topappbar.TopAppBar
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberGlassWindowBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ProvideGlowControlMaterialsIfAvailable
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.glow.ProvideGlowControlMaterialsIfAvailable
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberHapticOverscrollFactory
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberFloatingInputInsets
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaKind
 import com.xiaomanjun.sleepdownschedule.data.ai.FreeAiQuotaStore
@@ -217,8 +219,12 @@ internal fun CampusEmbeddedDayAgentPage(
 
     DayAgentHostWindowEffect()
     DisposableEffect(config.id, date) {
+        val releaseObserver = DayAgentRunCoordinator.retainObserver(config.id, date)
         DayAgentRunCoordinator.setConversationVisible(config.id, date, true)
-        onDispose { DayAgentRunCoordinator.setConversationVisible(config.id, date, false) }
+        onDispose {
+            DayAgentRunCoordinator.setConversationVisible(config.id, date, false)
+            releaseObserver()
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         DayAgentRunCoordinator.setConversationVisible(config.id, date, true)
@@ -387,7 +393,17 @@ internal fun CampusEmbeddedDayAgentPage(
                         // Top sibling: COUI TopAppBar with native progressive blur matching Campus secondary pages.
                         ProvideCouiBackdrop(activeChromeBackdrop) {
                             TopAppBar(
-                                modifier = Modifier.align(Alignment.TopCenter),
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .then(
+                                        if (!materialEnabled) Modifier.background(
+                                            Brush.verticalGradient(
+                                                0f to Color(0xEB23252B),
+                                                0.82f to Color(0xDB23252B),
+                                                1f to Color.Transparent,
+                                            )
+                                        ) else Modifier
+                                    ),
                                 contentModifier = Modifier.padding(horizontal = topBarSideInset),
                                 dark = true,
                                 useCouiBlur = materialEnabled,
@@ -493,6 +509,7 @@ internal fun CampusEmbeddedDayAgentPage(
                                                 modifier = Modifier
                                                     .size(40.dp)
                                                     .clip(CircleShape)
+                                                    .background(Color(0x28FFFFFF))
                                                     .couiButtonFeedback(dark = true, interactionSource = source, enabled = true)
                                                     .clickable(source, null, role = Role.Button) {
                                                         keyboard?.hide()

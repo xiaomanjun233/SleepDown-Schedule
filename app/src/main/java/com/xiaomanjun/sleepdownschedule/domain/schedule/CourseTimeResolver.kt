@@ -67,9 +67,52 @@ fun resolveWeekTimetable(
     return valid.first { signature(it.second.periods) == chosenSignature }.second
 }
 
+/** Per-snapshot memoization so multi-course projections resolve each timetable once. */
+internal class TimetableResolutionCache(
+    private val config: ScheduleConfigEntity,
+    private val base: List<PeriodEntity>,
+    private val catalog: TimetableCatalog,
+    private val date: LocalDate,
+) {
+    private var defaultTimetable: ResolvedTimetable? = null
+    private val independentTimetables = HashMap<Long, ResolvedTimetable>()
+
+    fun resolve(independentSchemeId: Long?): ResolvedTimetable {
+        if (independentSchemeId == null) {
+            return defaultTimetable ?: resolveTimetable(config, base, catalog, date, null).also {
+                defaultTimetable = it
+            }
+        }
+        return independentTimetables.getOrPut(independentSchemeId) {
+            resolveTimetable(config, base, catalog, date, independentSchemeId)
+        }
+    }
+}
+
 /** Actual intervals are resolved once, independently of display positions and data provenance. */
-fun resolveCourseOccurrence(course: CourseEntity, config: ScheduleConfigEntity, base: List<PeriodEntity>,
-    catalog: TimetableCatalog = TimetableCatalog(), date: LocalDate = LocalDate.now()): ResolvedCourseOccurrence {
+fun resolveCourseOccurrence(
+    course: CourseEntity,
+    config: ScheduleConfigEntity,
+    base: List<PeriodEntity>,
+    catalog: TimetableCatalog = TimetableCatalog(),
+    date: LocalDate = LocalDate.now(),
+): ResolvedCourseOccurrence = resolveCourseOccurrence(
+    course = course,
+    config = config,
+    base = base,
+    catalog = catalog,
+    date = date,
+    cache = null,
+)
+
+internal fun resolveCourseOccurrence(
+    course: CourseEntity,
+    config: ScheduleConfigEntity,
+    base: List<PeriodEntity>,
+    catalog: TimetableCatalog = TimetableCatalog(),
+    date: LocalDate = LocalDate.now(),
+    cache: TimetableResolutionCache?,
+): ResolvedCourseOccurrence {
     val source = course.arrangementForWrite()
     source.timingReviewReason?.let { return ResolvedCourseOccurrence(source, date, emptyList(), it) }
     return runCatching {
@@ -81,7 +124,8 @@ fun resolveCourseOccurrence(course: CourseEntity, config: ScheduleConfigEntity, 
             return@runCatching ResolvedCourseOccurrence(source, date,
                 listOf(CoursePeriodTime(source.periods.firstOrNull() ?: 0, start, end)))
         }
-        val selected = resolveTimetable(config, base, catalog, date, source.independentPeriodSchemeId)
+        val selected = cache?.resolve(source.independentPeriodSchemeId)
+            ?: resolveTimetable(config, base, catalog, date, source.independentPeriodSchemeId)
         val definitions = selected.periods.associateBy { it.periodIndex }
         val numbers = source.periods.distinct().sorted()
         require(numbers.isNotEmpty()) { "课程没有节次或真实时间，请补充" }
@@ -92,7 +136,7 @@ fun resolveCourseOccurrence(course: CourseEntity, config: ScheduleConfigEntity, 
             else CoursePeriodTime(number, LocalTime.parse(bell.startTime), LocalTime.parse(bell.endTime))
         } }
         require(actual.all { it.start < it.end }) { "课程真实时间无效" }
-        ResolvedCourseOccurrence(source, date, actual.sortedBy { it.start },selected.reviewReason ?:
+        ResolvedCourseOccurrence(source, date, actual.sortedBy { it.start }, selected.reviewReason ?:
             "第 ${missing.joinToString("、")} 节没有对应作息，请确认课程时间".takeIf { missing.isNotEmpty() })
     }.getOrElse { ResolvedCourseOccurrence(source, date, emptyList(), it.message ?: "课程时间需要确认") }
 }
@@ -114,8 +158,6 @@ fun projectWeekGrid(occurrence: ResolvedCourseOccurrence, grid: List<PeriodEntit
         displayPeriodTimes = null, reviewReason = occurrence.reviewReason)
 }
 
-fun CourseEntity.displayPeriodIndices(): List<Int> = effectiveArrangementOrNull()?.periods ?: periods
-
 /** Published TIME alignment meant original clocks; preserve that intent when retiring the mode. */
 fun freezeLegacyTimeAlignment(course: CourseEntity): CourseEntity {
     if (course.customStartTime != null || !course.customPeriodTimes.isNullOrBlank()) return course
@@ -124,22 +166,4 @@ fun freezeLegacyTimeAlignment(course: CourseEntity): CourseEntity {
         require(original.isNotEmpty() && original.map { it.index } == course.periods.distinct().sorted())
         course.copy(customPeriodTimes = course.originalPeriodTimes)
     }.getOrElse { course.copy(timingReviewReason = "原始时间不完整，请确认课程时间") }
-}
-
-/** A stable axis across week swipes, including seasonal bells and makeup dates. */
-fun scheduleTimeAxisIntervals(state: AppState, today: LocalDate = LocalDate.now()): List<Pair<LocalTime, LocalTime>> {
-    val intervals = state.courses.flatMap { course ->
-        course.weeks.filter { it in 1..state.config.totalWeeks && parityMatches(course.weekParity, it) }.flatMap { week ->
-            val date = scheduleWeekStartDate(state.config, week, today)
-                .plusDays(scheduleWeekdayOffset(state.config, course.weekday))
-            resolveCourseOccurrence(course, state.config, state.periods, state.timetableCatalog, date).segments
-                .map { it.start to it.end }
-        }
-    }
-    val adjusted = decodeScheduleAdjustments(state.config.scheduleAdjustmentsJson).flatMap { adjustment ->
-        coursesForDate(state, LocalDate.parse(adjustment.date)).flatMap { course ->
-            courseTimeSegments(course, state.periods).map { it.start to it.end }
-        }
-    }
-    return (intervals + adjusted).distinct()
 }

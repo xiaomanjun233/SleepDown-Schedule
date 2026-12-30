@@ -11,13 +11,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Optional streaming arrays may be JSON null in provider deltas and usage-only chunks. */
-internal fun JsonObject.optionalArray(field: String): List<JsonElement> = when (val value = get(field)) {
-    null, JsonNull -> emptyList()
-    is JsonArray -> value
-    else -> throw AiServiceResponseException("AI 已连接，但响应字段 $field 应为数组或 null。", "")
-}
-
 /** Only explicit provider channels are visible; opaque objects and arbitrary thought fields are not. */
 internal fun chatProviderReasoning(message: JsonObject): String =
     listOf("reasoning_content", "reasoning").firstNotNullOfOrNull { key ->
@@ -133,6 +126,22 @@ internal fun collectResponsesSummaries(root: JsonObject): List<String> = root.op
     .flatMap { it.optionalArray("summary") }
     .mapNotNull { (it as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull }
     .filter(String::isNotBlank)
+
+internal fun importClarificationQuestions(response: String): List<String> {
+    val root = Json.parseToJsonElement(response).jsonObject
+    val chatCalls = root.optionalArray("choices").firstOrNull()?.jsonObject
+        ?.get("message")?.jsonObject?.optionalArray("tool_calls").orEmpty()
+        .mapNotNull { (it as? JsonObject)?.get("function") as? JsonObject }
+    val calls = chatCalls + root.optionalArray("output").mapNotNull { it as? JsonObject }
+    val call = calls.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == AskImportDetailsToolName }
+        ?: return emptyList()
+    val arguments = call["arguments"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
+        ?: throw AiServiceResponseException("模型提问缺少问题内容。", response)
+    val questions = Json.parseToJsonElement(arguments).jsonObject.optionalArray("questions")
+        .map { it.jsonPrimitive.content.trim().take(300) }.filter(String::isNotBlank).distinct().take(3)
+    if (questions.isEmpty()) throw AiServiceResponseException("模型返回了空的问题列表。", response)
+    return questions
+}
 
 internal fun redactReasoningFields(output: String): String {
     return runCatching {

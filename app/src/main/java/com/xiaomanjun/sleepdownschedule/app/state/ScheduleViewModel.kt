@@ -6,13 +6,13 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.ImportDraft
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleRepository
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlanExecutionResult
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentScheduleActions
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentScheduleProfileOps
@@ -232,10 +232,21 @@ class ScheduleViewModel(
         draft: ImportDraft,
         createNewSchedule: Boolean = false,
         expectedScheduleId: Int,
+        expectedTargetVersion: String? = null,
+        replaceNonCourseItems: Boolean = false,
         historySource: String = getApplication<Application>().getString(R.string.import_history_default_source),
         onFailure: ((Throwable) -> Unit)? = null,
         onDone: (Int) -> Unit,
-    ) = importActions.importDraft(draft, createNewSchedule, expectedScheduleId, historySource, onFailure, onDone)
+    ) = importActions.importDraft(
+        draft = draft,
+        createNewSchedule = createNewSchedule,
+        expectedScheduleId = expectedScheduleId,
+        expectedTargetVersion = expectedTargetVersion,
+        replaceNonCourseItems = replaceNonCourseItems,
+        historySource = historySource,
+        onFailure = onFailure,
+        onDone = onDone,
+    )
 
     fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) = viewModelScope.launch {
         repository.saveConfig(config, periods)

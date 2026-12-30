@@ -16,7 +16,7 @@ internal fun WebDavRestorePrompt(config: ScheduleConfigEntity, canShow: Boolean,
     val state by WebDavAutomation.state.collectAsState()
     val entry = state.pending ?: return
     var deferred by remember(entry.changeKey(), state.lastCheckAt) { mutableStateOf(false) }
-    if (deferred || !state.restoreCheck || !canShow || entry.changeKey() == state.acknowledged) return
+    if (deferred || !state.restoreCheck || !canShow || isAcknowledged(entry, state)) return
     LiquidAlertDialog(
         title = stringResource(R.string.webdav_newer_backup_title),
         message = stringResource(R.string.webdav_newer_backup_message, entry.name),

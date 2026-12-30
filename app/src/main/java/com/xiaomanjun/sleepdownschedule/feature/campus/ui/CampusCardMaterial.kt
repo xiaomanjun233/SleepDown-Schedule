@@ -39,20 +39,12 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.node.DrawModifierNode
-import androidx.compose.ui.node.GlobalPositionAwareModifierNode
-import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.invalidateDraw
-import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
@@ -88,6 +80,7 @@ import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.UnevenRoundedRectangle
+import com.xiaomanjun.sleepdownschedule.backdrop.bakedCouiBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
@@ -179,6 +172,11 @@ internal object CampusControlTokens {
     val StatusSuccess = Color(0xFF4ADE80)
     val StatusWarning = Color(0xFFFFC857)
     val StatusError = Color(0xFFFF6B6B)
+
+    fun accentSchool(dark: Boolean): Color = if (dark) AccentSchool else Color(0xFF1565D8)
+    fun statusSuccess(dark: Boolean): Color = if (dark) StatusSuccess else Color(0xFF15803D)
+    fun statusWarning(dark: Boolean): Color = if (dark) StatusWarning else Color(0xFFB45309)
+    fun statusError(dark: Boolean): Color = if (dark) StatusError else Color(0xFFD93025)
 }
 
 private val MeowAmbientGlowStops = floatArrayOf(0f, 0.16f, 0.32f, 0.48f, 0.64f, 0.80f, 0.92f, 1f)
@@ -592,7 +590,7 @@ internal fun CampusGlowEditHandleSurface(
         lineAlpha = 0.25f,
         innerGlowAlpha = 0.30f,
         edgeWidthDp = 2.5f,
-        underlay = Modifier.campusBakedBackdrop(
+        underlay = Modifier.bakedCouiBackdrop(
             backdrop = baked,
             fallbackFill = CampusControlTokens.TranslucentCardFill,
             observeSampleMotion = LocalCampusSampleMotion.current,
@@ -643,7 +641,7 @@ internal fun Modifier.campusToolbarButtonSurface(
                 // backdrop or icon, so the fixed-length light arcs stay apart at low densities.
                 circleReferencePx = 160f,
                 underlay = if (baked == null) Modifier else
-                    Modifier.campusBakedBackdrop(baked, fill, observeSampleMotion),
+                    Modifier.bakedCouiBackdrop(baked, fill, observeSampleMotion),
                 drawLight = drawLight,
             ),
         )
@@ -663,65 +661,6 @@ internal fun Modifier.campusToolbarButtonSurface(
             drawLight?.invoke(this)
             drawContent()
         }
-}
-
-private fun Modifier.campusBakedBackdrop(
-    backdrop: CouiBackdrop,
-    fallbackFill: Color,
-    observeSampleMotion: (DrawScope.() -> Unit)?,
-): Modifier = then(if (observeSampleMotion == null) Modifier else Modifier.drawWithContent {
-    observeSampleMotion()
-    drawContent()
-}).then(CampusBakedBackdropElement(backdrop, fallbackFill))
-
-private data class CampusBakedBackdropElement(
-    val backdrop: CouiBackdrop,
-    val fallbackFill: Color,
-) : ModifierNodeElement<CampusBakedBackdropNode>() {
-    override fun create(): CampusBakedBackdropNode = CampusBakedBackdropNode(backdrop, fallbackFill)
-
-    override fun update(node: CampusBakedBackdropNode) {
-        if (node.backdrop !== backdrop || node.fallbackFill != fallbackFill) {
-            node.backdrop = backdrop
-            node.fallbackFill = fallbackFill
-            node.invalidateDraw()
-        }
-    }
-
-    override fun InspectorInfo.inspectableProperties() {
-        name = "campusBakedBackdrop"
-    }
-}
-
-private class CampusBakedBackdropNode(
-    var backdrop: CouiBackdrop,
-    var fallbackFill: Color,
-) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
-    private var coordinates: LayoutCoordinates? = null
-    private var lastX = Float.NaN
-    private var lastY = Float.NaN
-
-    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        this.coordinates = coordinates
-        val pos = coordinates.positionInRoot()
-        val dx = kotlin.math.abs(pos.x - lastX)
-        val dy = kotlin.math.abs(pos.y - lastY)
-        if (lastX.isNaN() || dx > 0.5f || dy > 0.5f) {
-            lastX = pos.x
-            lastY = pos.y
-            invalidateDraw()
-        }
-    }
-
-    override fun ContentDrawScope.draw() {
-        val coords = coordinates?.takeIf { it.isAttached }
-        if (coords != null) {
-            backdrop.draw(this, coords)
-        } else {
-            drawRect(fallbackFill)
-        }
-        drawContent()
-    }
 }
 
 /**
@@ -897,7 +836,7 @@ internal fun CampusControlCardSurface(
             val contourPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
             if (bakedBackdrop != null) {
                 // Keep one clipPath owner with no nested RenderNode under an Outline.Generic clip;
-                // CampusBakedBackdropNode still invalidates only its own draw pass during motion.
+                // bakedCouiBackdrop still invalidates only its own draw pass during motion.
                 Box(
                     modifier = modifier
                         .then(observeLight)
@@ -913,7 +852,7 @@ internal fun CampusControlCardSurface(
                     Spacer(
                         Modifier
                             .matchParentSize()
-                            .campusBakedBackdrop(bakedBackdrop, surfaceFill, observeSampleMotion),
+                            .bakedCouiBackdrop(bakedBackdrop, surfaceFill, observeSampleMotion),
                     )
                     Spacer(
                         Modifier

@@ -1,7 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import android.content.Context
-import com.xiaomanjun.sleepdownschedule.AiImportForegroundService
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
 import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
 import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportHttpPhase
@@ -58,7 +57,7 @@ internal class AiImportProgressReporter(
             )
         }
         if (updated != null) AiEduImportProgressSession.withCurrentTask(taskId) {
-            AiImportForegroundService.update(context, taskId, step)
+            AiImportForegroundBridge.controller.update(context, taskId, step)
         }
     }
 

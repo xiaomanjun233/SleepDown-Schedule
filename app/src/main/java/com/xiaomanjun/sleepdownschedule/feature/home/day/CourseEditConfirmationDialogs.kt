@@ -4,12 +4,12 @@ import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.core.graphics.get
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
-import com.xiaomanjun.sleepdownschedule.effectiveCurrentWeek
+import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
 import com.xiaomanjun.sleepdownschedule.core.locale.daysLabel
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorHasOccurrence
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.courseEditorOccurrenceLabel

@@ -1,8 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
@@ -63,7 +62,7 @@ object BackupAssetStager {
             ) {
                 fail("decoded asset 元数据与 manifest 不一致: ${asset.assetId}")
             }
-            if (asset.bytes == null) {
+            if (!asset.isPresent) {
                 if (descriptor.present) fail("manifest 标记 present 但没有 asset bytes: ${asset.assetId}")
                 if (asset.missingReason != descriptor.missingReason) {
                     fail("decoded missingReason 与 manifest 不一致: ${asset.assetId}")
@@ -72,16 +71,26 @@ object BackupAssetStager {
                 return@forEach
             }
             if (!descriptor.present) fail("manifest 标记 missing 但仍有 asset bytes: ${asset.assetId}")
-            val bytes = asset.bytes
-            if (bytes.isEmpty() || bytes.size.toLong() != descriptor.byteLength) {
-                fail("asset 大小与 manifest 不一致: ${asset.assetId}")
-            }
-            if (sha256(bytes) != descriptor.sha256) {
-                fail("asset checksum mismatch: ${asset.assetId}")
-            }
             val target = File(assetsDirectory, "${descriptor.category}/${descriptor.assetId}")
             ensureWithin(assetsDirectory, target)
-            writeIdempotently(target, bytes)
+            val bytes = asset.bytes
+            if (bytes != null) {
+                if (bytes.isEmpty() || bytes.size.toLong() != descriptor.byteLength) {
+                    fail("asset 大小与 manifest 不一致: ${asset.assetId}")
+                }
+                if (sha256(bytes) != descriptor.sha256) {
+                    fail("asset checksum mismatch: ${asset.assetId}")
+                }
+                writeIdempotently(target, bytes)
+            } else {
+                val stagedSource = asset.stagedFile ?: fail("asset 缺少暂存文件: ${asset.assetId}")
+                if (!stagedSource.isFile || stagedSource.length() <= 0L ||
+                    stagedSource.length() != descriptor.byteLength
+                ) {
+                    fail("asset 大小与 manifest 不一致: ${asset.assetId}")
+                }
+                copyVerifiedIdempotently(target, stagedSource, descriptor.byteLength, descriptor.sha256, asset.assetId)
+            }
             presentFiles[asset.assetId] = target.canonicalFile
         }
 
@@ -164,6 +173,87 @@ object BackupAssetStager {
         } catch (error: SecurityException) {
             throw BackupAssetStageException("写入 asset staging 文件失败: ${target.path}", error)
         }
+    }
+
+    private fun copyVerifiedIdempotently(
+        target: File,
+        source: File,
+        expectedLength: Long,
+        expectedSha256: String,
+        assetId: String
+    ) {
+        try {
+            if (target.exists()) {
+                if (target.isDirectory) fail("asset staging target 是目录: ${target.path}")
+                if (target.length() != expectedLength || sha256File(target) != expectedSha256) {
+                    fail("同一 operationId 下 asset bytes 不一致: ${target.path}")
+                }
+                return
+            }
+            val parent = target.parentFile ?: fail("asset staging target 没有父目录")
+            if (!parent.exists() && !parent.mkdirs()) fail("无法创建 asset staging 目录")
+            ensureWithin(parent.parentFile ?: parent, target)
+            val temporary = File(parent, ".${target.name}.tmp")
+            if (temporary.exists() && !temporary.delete()) {
+                fail("无法清理 asset staging 临时文件: ${temporary.path}")
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var written = 0L
+            FileInputStream(source).use { input ->
+                FileOutputStream(temporary).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        written += count.toLong()
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                    output.flush()
+                    try {
+                        output.fd.sync()
+                    } catch (error: IOException) {
+                        throw BackupAssetStageException("无法持久化 asset staging 文件", error)
+                    }
+                }
+            }
+            val actualDigest = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+            if (written != expectedLength) {
+                temporary.delete()
+                fail("asset 大小与 manifest 不一致: $assetId")
+            }
+            if (actualDigest != expectedSha256) {
+                temporary.delete()
+                fail("asset checksum mismatch: $assetId")
+            }
+            if (!temporary.renameTo(target)) {
+                if (!target.exists() || target.length() != expectedLength || sha256File(target) != expectedSha256) {
+                    temporary.delete()
+                    fail("无法原子落地 asset staging 文件: ${target.path}")
+                }
+                if (!temporary.delete()) fail("无法清理 asset staging 临时文件")
+            }
+        } catch (error: BackupAssetStageException) {
+            throw error
+        } catch (error: IOException) {
+            throw BackupAssetStageException("写入 asset staging 文件失败: ${target.path}", error)
+        } catch (error: SecurityException) {
+            throw BackupAssetStageException("写入 asset staging 文件失败: ${target.path}", error)
+        }
+    }
+
+    private fun sha256File(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        FileInputStream(file).use { input ->
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count > 0) digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
     }
 
     private fun ensureWithin(root: File, candidate: File) {

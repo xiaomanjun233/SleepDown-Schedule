@@ -65,7 +65,10 @@ class AgentPlanSequenceTest {
                 done(if (batch == plan(ADD)) success("已添加") else stopped)
             }
             assertEquals(listOf(plan(ADD), plan(OPEN_SETTINGS)), submitted)
-            assertEquals(stopped.copy(message = "已添加\n" + stopped.message), results.single())
+            assertEquals(
+                stopped.copy(message = "已添加\n" + stopped.message, committedActionCount = 1),
+                results.single(),
+            )
         }
     }
 

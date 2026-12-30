@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
 import com.sun.net.httpserver.HttpServer
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
 import java.net.InetSocketAddress
 import kotlinx.serialization.json.JsonPrimitive

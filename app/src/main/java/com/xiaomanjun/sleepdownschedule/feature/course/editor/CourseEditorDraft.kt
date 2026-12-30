@@ -4,20 +4,20 @@ import com.xiaomanjun.sleepdownschedule.R
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Immutable
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.originalArrangement
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parseCoursePeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseWeeksChanged
-import com.xiaomanjun.sleepdownschedule.parityMatches
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import android.content.res.Resources
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
 import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
-import com.xiaomanjun.sleepdownschedule.weekdayLabel
 import kotlinx.coroutines.flow.map
 import java.time.LocalTime
 
@@ -147,6 +147,7 @@ internal data class CourseEditorGroupingKey(
     val independentPeriodSchemeId: Long?,
     val credit: Float?,
     val itemType: CourseItemType,
+    val externalKey: String?,
     val reminderEnabled: Boolean,
     val reminderLeadMinutes: Int?
 )
@@ -168,6 +169,7 @@ private fun CourseEntity.editorGroupingKey() = CourseEditorGroupingKey(
     independentPeriodSchemeId = independentPeriodSchemeId,
     credit = credit,
     itemType = itemType,
+    externalKey = externalKey,
     reminderEnabled = reminderEnabled,
     reminderLeadMinutes = reminderLeadMinutes
 )
@@ -264,7 +266,7 @@ internal fun courseEditorOccurrenceLabel(
     return if (resources != null) {
         "${resources.getString(R.string.home_week_number, week)} · ${resources.weekdayName(course.weekday)} · $date"
     } else {
-        "第${week}周 · 周${weekdayLabel(course.weekday)} · $date"
+        "第${week}周 · 周${scheduleWeekdayLabel(course.weekday)} · $date"
     }
 }
 
@@ -284,7 +286,7 @@ internal fun courseEditorScopeDescription(
         "${resources.weekdayName(weekday)} · ${resources.weeksLabel(weeks)}" +
             if (dates.isEmpty()) resources.getString(R.string.course_no_valid_occurrence) else "\n$dates"
     } else {
-        "周${weekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
+        "周${scheduleWeekdayLabel(weekday)} · ${compactWeekSelectionLabel(weeks)}" +
             if (dates.isEmpty()) "（没有有效排课）" else "\n$dates"
     }
 }
@@ -429,6 +431,10 @@ internal fun CourseEditorDraft.toCourses(
         }
         if (targetWeeks.isEmpty()) return@mapNotNull null
         val isSpecial = itemType != CourseItemType.COURSE
+        val effectiveExternalKey = (externalKey ?: original?.externalKey)?.let { rawKey ->
+            if (!keepOriginalDistribution) com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.stripDate(rawKey)
+            else rawKey
+        }
         CourseEntity(
             id = original?.id ?: 0,
             name = name.trim(),
@@ -459,7 +465,7 @@ internal fun CourseEditorDraft.toCourses(
             legacyTimingSourceJson = original?.legacyTimingSourceJson,
             sourcePaletteIndex = original?.sourcePaletteIndex,
             itemType = itemType,
-            externalKey = externalKey ?: original?.externalKey,
+            externalKey = effectiveExternalKey,
             reminderEnabled = if (itemType == CourseItemType.TODO) reminderEnabled else original?.reminderEnabled ?: true,
             reminderLeadMinutes = if (itemType == CourseItemType.TODO) reminderLeadMinutes else original?.reminderLeadMinutes
         )

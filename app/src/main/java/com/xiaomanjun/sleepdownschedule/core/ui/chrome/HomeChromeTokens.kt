@@ -5,8 +5,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.shadow.Shadow
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.normalizedHomeChromeBlurScale
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.normalizedHomeChromeBlurScale
 
 internal val DayDockScrollPadding = 104.dp
 internal val WeekDockScrollPadding = 132.dp

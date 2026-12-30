@@ -1,5 +1,9 @@
 package com.xiaomanjun.sleepdownschedule.feature.draftrevision
 
+import com.xiaomanjun.sleepdownschedule.domain.agent.AgentPlan
+import com.xiaomanjun.sleepdownschedule.domain.agent.previewAgentPlan
+import com.xiaomanjun.sleepdownschedule.domain.agent.scopedEditedCourse
+import com.xiaomanjun.sleepdownschedule.domain.agent.sourceWeekSet
 import com.xiaomanjun.sleepdownschedule.domain.schedule.captureOriginalPeriodTimes
 import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
 import com.xiaomanjun.sleepdownschedule.domain.schedule.validateResolvedPeriodTimes
@@ -8,6 +12,7 @@ import com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolCall
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolName
 import com.xiaomanjun.sleepdownschedule.feature.agent.AgentToolResult
 import com.xiaomanjun.sleepdownschedule.feature.agent.buildDayAgentFacts
+import com.xiaomanjun.sleepdownschedule.feature.agent.parseAgentActions
 import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleConfigPayload
 import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleImportParser
 import com.xiaomanjun.sleepdownschedule.feature.importing.draftToLegacyPayload
@@ -16,6 +21,7 @@ import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.ImportDraft
 import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
 import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.agent.AgentValidatedActionType
 import java.time.LocalDate
 import kotlinx.serialization.json.*
 
@@ -25,13 +31,22 @@ internal class AgentImportWorkspace(
     private val onlyCurrentWeek: Boolean = false,
     private val onCheckpoint: (ImportDraft, String) -> Unit = { _, _ -> }
 ) : AgentDraftSession {
-    internal var draft: ImportDraft = AgentImportRuntime.workspace(draft)
+    internal var draft: ImportDraft = normalizeDraft(draft)
         private set
     internal var revision: Int = 0
         private set
     private var lastAssignedCourseId = this.draft.courses.maxOfOrNull { it.id } ?: 0L
     private val initial = this.draft
     private val restrictedWeek = buildDayAgentFacts(initial.courses, initial.periods, initial.config, LocalDate.now(), null).currentWeek
+    private var cachedValidation: ValidatedAnswer? = null
+
+    private data class ValidatedAnswer(
+        val revision: Int,
+        val answer: String,
+        val displayText: String,
+        val hasActions: Boolean,
+        val candidate: ImportDraft,
+    )
 
     override fun execute(call: AgentToolCall): AgentToolResult {
         call.validationError?.let { return AgentToolResult(call.id, call.name, false, it) }
@@ -60,11 +75,54 @@ internal class AgentImportWorkspace(
     }
 
     override fun validateAnswer(answer: String): String? = runCatching {
-        checked(AgentImportRuntime.applyPlan(draft, answer, onlyCurrentWeek))
+        val evaluated = evaluateAnswer(answer)
+        cachedValidation = evaluated
+        evaluated.candidate
     }.exceptionOrNull()?.message
 
+    /**
+     * Reuses the already-validated candidate for the current revision when [validateAnswer] ran
+     * for the same final response, avoiding duplicate parsing and preview passes.
+     */
+    internal fun commitFinalAnswer(answer: String): String {
+        val evaluated = cachedValidation?.takeIf { it.revision == revision && it.answer == answer }
+            ?: evaluateAnswer(answer)
+        cachedValidation = null
+        if (evaluated.hasActions) {
+            publishChecked(evaluated.candidate, evaluated.displayText.ifBlank { "已校验课程修改" })
+        }
+        return evaluated.displayText
+    }
+
     internal fun applyAnswer(answer: String, summary: String) {
-        publish(AgentImportRuntime.applyPlan(draft, answer, onlyCurrentWeek), summary)
+        val evaluated = evaluateAnswer(answer)
+        cachedValidation = null
+        publishChecked(evaluated.candidate, summary)
+    }
+
+    private fun evaluateAnswer(answer: String): ValidatedAnswer {
+        val facts = buildDayAgentFacts(draft.courses, draft.periods, draft.config, LocalDate.now(), null)
+        val parsed = parseAgentActions(answer, facts)
+        require(parsed.validationErrors.isEmpty()) { parsed.validationErrors.joinToString("；") { it.message } }
+        require(parsed.actions.all { it.type in courseActions }) { "导入草稿只能修改课程；应用设置请在 AI 助理中修改" }
+        val candidate = if (parsed.actions.isEmpty()) {
+            draft
+        } else {
+            if (onlyCurrentWeek) require(parsed.actions.all { action ->
+                (action.original == null || action.sourceWeekSet().all { it == facts.currentWeek }) &&
+                    action.scopedEditedCourse()?.weeks.orEmpty().all { it == facts.currentWeek }
+            }) { "本次只允许修改第 ${facts.currentWeek} 周，请缩小操作范围；其他周必须保留" }
+            val preview = previewAgentPlan(draft.courses, AgentPlan(parsed.actions), draft.periods)
+            val updated = draft.copy(courses = preview.after)
+            checked(updated)
+        }
+        return ValidatedAnswer(
+            revision = revision,
+            answer = answer,
+            displayText = parsed.displayText,
+            hasActions = parsed.actions.isNotEmpty(),
+            candidate = candidate,
+        )
     }
 
     private fun readJson(): String = buildJsonObject {
@@ -192,8 +250,12 @@ internal class AgentImportWorkspace(
     }
 
     private fun publish(candidate: ImportDraft, summary: String) {
-        val checked = checked(candidate)
+        publishChecked(checked(candidate), summary)
+    }
+
+    private fun publishChecked(checked: ImportDraft, summary: String) {
         if (checked == draft) return
+        cachedValidation = null
         // Assign identities to newly split course records without reusing deleted IDs.
         var nextId = maxOf(lastAssignedCourseId, checked.courses.maxOfOrNull { it.id } ?: 0L)
         val seen = hashSetOf<Long>()
@@ -208,6 +270,42 @@ internal class AgentImportWorkspace(
     }
 
     internal companion object {
+        private val courseActions = setOf(
+            AgentValidatedActionType.ADD,
+            AgentValidatedActionType.UPDATE,
+            AgentValidatedActionType.REPLACE,
+            AgentValidatedActionType.DELETE,
+        )
+
+        /** Single-pass course numbering and defensive copy owned exclusively by the workspace. */
+        fun normalizeDraft(draft: ImportDraft): ImportDraft = draft.copy(
+            periods = draft.periods.map { it.copy(scheduleId = draft.config.id) },
+            courses = draft.courses.mapIndexed { index, course ->
+                course.copy(
+                    id = index + 1L,
+                    scheduleId = draft.config.id,
+                    periods = course.periods.toList(),
+                    weeks = course.weeks.toList(),
+                )
+            },
+        )
+
+        fun applyPlan(draft: ImportDraft, answer: String, onlyCurrentWeek: Boolean = false): ImportDraft {
+            val facts = buildDayAgentFacts(draft.courses, draft.periods, draft.config, LocalDate.now(), null)
+            val parsed = parseAgentActions(answer, facts)
+            require(parsed.validationErrors.isEmpty()) { parsed.validationErrors.joinToString("；") { it.message } }
+            require(parsed.actions.all { it.type in courseActions }) { "导入草稿只能修改课程；应用设置请在 AI 助理中修改" }
+            if (parsed.actions.isEmpty()) return draft
+            if (onlyCurrentWeek) require(parsed.actions.all { action ->
+                (action.original == null || action.sourceWeekSet().all { it == facts.currentWeek }) &&
+                    action.scopedEditedCourse()?.weeks.orEmpty().all { it == facts.currentWeek }
+            }) { "本次只允许修改第 ${facts.currentWeek} 周，请缩小操作范围；其他周必须保留" }
+            val preview = previewAgentPlan(draft.courses, AgentPlan(parsed.actions), draft.periods)
+            val candidate = draft.copy(courses = preview.after)
+            ScheduleImportParser.validateEditedDraft(candidate)
+            return candidate
+        }
+
         private val editableCourseFields = setOf("name", "teacher", "location", "weekday", "periods", "weeks",
             "weekParity", "note", "customStartTime", "customEndTime", "customColorArgb")
 

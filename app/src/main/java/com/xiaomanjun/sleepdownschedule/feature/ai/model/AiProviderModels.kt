@@ -94,15 +94,31 @@ data class AiProviderProfile(
     val contextWindowTokens: Int = com.xiaomanjun.sleepdownschedule.core.ai.DefaultAgentContextTokens
 )
 
+internal const val AiProviderNoneId = "none"
+internal const val AiProviderChatGptId = "chatgpt"
+
+internal val EmptyAiProviderProfile = AiProviderProfile(
+    id = AiProviderNoneId,
+    displayName = "无",
+    providerType = AiProviderType.OpenAIChatCompatible,
+    baseUrl = "",
+    defaultModel = "",
+    capabilities = AiProviderCapabilities(
+        supportsTextInput = false
+    ),
+    endpointStyle = AiEndpointStyle.CHAT_COMPLETIONS,
+    structuredOutputMode = StructuredOutputMode.PROMPT_ONLY
+)
+
 data class AiImportSettings(
-    val profile: AiProviderProfile = AiProviderPresets.none,
+    val profile: AiProviderProfile = EmptyAiProviderProfile,
     val apiKey: String = "",
     val managedRouteId: String? = null
 )
 
 /** OAuth credentials are resolved only at the HTTP boundary, never kept in provider settings. */
 internal fun AiImportSettings.hasCredentialConfiguration(): Boolean =
-    profile.id == AiProviderPresets.chatGpt.id || apiKey.isNotBlank()
+    profile.id == AiProviderChatGptId || apiKey.isNotBlank()
 
 data class AiProviderConfig(
     val providerId: String,

@@ -26,7 +26,7 @@ object AiImportSettingsStore {
     private const val ManagedFreeOfferEnabled = "enabled"
     private const val ManagedFreeOfferDeclined = "declined"
     internal const val AutoUploadDisabledFreeAiMessage =
-        "已关闭「自动共享学校导课适配」，不能使用我们的每日免费 AI 额度。请在 AI 设置中重新开启该开关，或改用自己的 API Key。"
+        "已关闭「自动共享学校导课适配」，不能使用我们的每日免费 AI 额度。请在「AI 服务提供商」中重新开启该开关，或改用自己的 API Key。"
     private val settingsJson = Json { ignoreUnknownKeys = true }
     private val changeVersion = MutableStateFlow(0L)
     val changes = changeVersion.asStateFlow()

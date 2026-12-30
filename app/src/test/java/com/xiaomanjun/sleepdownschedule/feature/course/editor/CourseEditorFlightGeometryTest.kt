@@ -5,7 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.runBlocking
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -149,7 +149,7 @@ class CourseEditorFlightGeometryTest {
     @Test fun copyLandingFollowsDestinationColumnAndConfiguredPeriodOrder() {
         val source = CourseEntity(name = "课程", teacher = null, location = null, weekday = 2,
             periods = listOf(4, 6), weeks = listOf(1),
-            weekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL, note = null)
+            weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null)
         val destination = source.copy(weekday = 4, periods = listOf(8, 10))
         val result = courseEditorWeekLandingBounds(
             Rect(100f, 210f, 180f, 366f), source, destination,
@@ -162,7 +162,7 @@ class CourseEditorFlightGeometryTest {
     @Test fun gridLandingHandlesNewWeekendColumnRtlAndSeparatePeriodRuns() = runBlocking {
         val course = CourseEntity(name = "课程", teacher = null, location = null, weekday = 7,
             periods = listOf(2, 3, 6), weeks = listOf(1),
-            weekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL, note = null)
+            weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null)
         val grid = CourseEditorWeekGrid(Offset(20f, 100f), 700f, 80f, 4f,
             (1..8).toList(), null, 0, false)
         assertEquals(Rect(622f, 182f, 718f, 338f), grid.reveal(course, (1..7).toList()))

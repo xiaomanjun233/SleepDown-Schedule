@@ -1,4 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.settings
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.core.identity.OpenScheduleWeekExtra
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveCurrentWeek
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.content.Intent
@@ -17,12 +24,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.core.locale.weeksLabel
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertActionStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LiquidAlertDialog
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsDatePickerContent
 import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesOutsideShortenedTerm
@@ -184,7 +190,7 @@ internal fun ScheduleConfigScreen(
         if (onOpenSchedulePage != null) {
             onOpenSchedulePage(page)
         } else {
-            context.startActivity(Intent(context, SettingsDetailActivity::class.java)
+            context.startActivity(AppComponentNames.intentFor(context, AppComponentNames.SettingsDetailActivity)
                 .putExtra("settings_page", page.name).putExtra(ScheduleCustomizeIdExtra, id))
         }
     }
@@ -222,7 +228,7 @@ internal fun ScheduleConfigScreen(
                 repository.createNewTerm(original, draft.copy(totalWeeks = weeks), date)
             },
             onCreated = { scheduleId ->
-                context.startActivity(Intent(context, MainActivity::class.java)
+                context.startActivity(AppComponentNames.intentFor(context, AppComponentNames.MainActivity)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     .putExtra(OpenScheduleWeekExtra, scheduleId))
             },

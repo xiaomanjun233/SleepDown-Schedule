@@ -1,6 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
+import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
+import com.xiaomanjun.sleepdownschedule.domain.schedule.parityMatches
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.toChineseWeekday
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleTermState
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCreditsCalculator
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamAgenda
 import java.time.Instant
@@ -80,7 +86,7 @@ internal fun executeAgentReadTools(
 }
 
 private fun agentOverviewResult(facts: DayAgentFacts): String = buildString {
-    val weekday = weekdayLabel(facts.date.dayOfWeek.toChineseWeekday())
+    val weekday = scheduleWeekdayLabel(facts.date.dayOfWeek.toChineseWeekday())
     appendLine("日期=${facts.date} 星期$weekday；当前时间=${facts.now.toLocalTime()}")
     if (facts.todayIsAdjusted) appendLine(
         facts.currentTeachingDate?.let { "今日调休：补原 $it 第 ${facts.currentTeachingWeek} 周的课程；调整今日课程使用原课程日期和教学周。" }
@@ -153,7 +159,7 @@ private fun agentCourseSearchResult(arguments: Map<String, String>, facts: DayAg
 
 private fun agentWeekResult(facts: DayAgentFacts): String = buildString {
     appendLine("学期状态=${facts.termState.name}（${facts.termStatus}）")
-    if (facts.termState !in setOf(ScheduleTermState.MANUAL, ScheduleTermState.ACTIVE)) {
+    if (facts.week.isEmpty() && facts.termState !in setOf(ScheduleTermState.MANUAL, ScheduleTermState.ACTIVE)) {
         append("当前没有有效教学周")
     } else {
         append(
@@ -281,9 +287,11 @@ private fun agentCampusExamsResult(facts: DayAgentFacts): String {
                     1 -> "（明天）"
                     else -> "（还有 ${d} 天）"
                 }
+                val dateText = e.date.ifBlank { "时间未安排" }
                 val time = listOf(e.startTime, e.endTime).filter { it.isNotBlank() }.joinToString("-")
-                append("- ${e.title.toAgentCompactField()} | 日期=${e.date}$countdown")
+                append("- ${e.title.toAgentCompactField()} | 日期=$dateText$countdown")
                 if (time.isNotBlank()) append(" | 时间=$time")
+                else if (e.date.isNotBlank()) append(" | 时间=未安排")
                 if (e.location.isNotBlank()) append(" | 地点=${e.location.toAgentCompactField()}")
                 if (e.seat.isNotBlank()) append(" | 座位=${e.seat.toAgentCompactField()}")
                 if (e.note.isNotBlank()) append(" | 备注=${e.note.toAgentCompactField()}")

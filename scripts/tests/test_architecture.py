@@ -177,6 +177,51 @@ class ArchitectureTest(unittest.TestCase):
             self.assertEqual({(schedule, scene), (scene, schedule)},
                              architecture.cyclic_edges(architecture.scan(root)[0]))
 
+    def package_cycles(self, files):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace(".", "/")
+            for name, content in files.items():
+                path = base / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content.replace("PKG", architecture.PACKAGE), encoding="utf-8")
+            return architecture.cyclic_edges(architecture.scan(root)[0])
+
+    def test_nested_siblings_include_wildcards_qualified_calls_and_root_aliases(self):
+        edges = self.package_cycles({
+            "Aliases.kt": "typealias Week = PKG.feature.home.week.layout.Grid",
+            "feature/home/week/layout/Grid.kt": "import PKG.feature.home.overlay.*",
+            "feature/home/overlay/Card.kt": "import PKG.*\nval card: Week? = null",
+            "core/legal/Consent.kt": "val current = PKG.core.remoteconfig.Config.state.value",
+            "core/remoteconfig/Config.kt": "import PKG.core.legal.Consent as Permission",
+        })
+        self.assertEqual({
+            ("feature.home.week", "feature.home.overlay"), ("feature.home.overlay", "feature.home.week"),
+            ("core.legal", "core.remoteconfig"), ("core.remoteconfig", "core.legal"),
+        }, edges)
+
+    def test_three_ui_packages_form_a_cycle_without_direct_reciprocal_imports(self):
+        edges = self.package_cycles({
+            "ui/controls/Button.kt": "import PKG.ui.settings.LocalTheme",
+            "ui/settings/Theme.kt": "import PKG.ui.scaffold.layout.*",
+            "ui/scaffold/layout/Detail.kt": "fun draw() = PKG.ui.controls.button()",
+            "ui/debug/Debug.kt": "import PKG.ui.controls.button",
+        })
+        self.assertEqual({("ui.controls", "ui.settings"), ("ui.settings", "ui.scaffold"),
+                          ("ui.scaffold", "ui.controls")}, edges)
+
+    def test_import_adapter_cannot_cycle_back_through_the_host(self):
+        host, adapter = "feature.importing", "feature.importing.shiguang"
+        files = {
+            "feature/importing/Import.kt": "import PKG.feature.importing.shiguang.Bridge",
+            "feature/importing/shiguang/Bridge.kt": "import PKG.feature.importing.*",
+        }
+        self.assertEqual({(host, adapter), (adapter, host)}, self.package_cycles(files))
+        files["feature/importing/shiguang/Bridge.kt"] = (
+            "import PKG.feature.importing.shiguang.State.Ready\n"
+            "val text = \"PKG.feature.importing.fromJson\" // PKG.feature.importing.Legacy")
+        self.assertFalse(self.package_cycles(files))
+
     def test_only_edges_inside_cycle_are_reported(self):
         deps = [self.dependency("app", "feature.one"), self.dependency("feature.one", "feature.two"),
                 self.dependency("feature.two", "feature.one"), self.dependency("feature.two", "ui")]
@@ -254,6 +299,92 @@ class ArchitectureTest(unittest.TestCase):
             self.assertEqual(3, checked)
             self.assertEqual(6, len(dependencies))
             self.assertEqual({"app", "feature.home"}, {item.target for item in dependencies})
+
+    def test_domain_core_and_visual_effect_extra_invariants(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
+            fixtures = {
+                "domain/schedule/Rule.kt": "import androidx.compose.runtime.Immutable\n@Immutable data class Rule(val id: Int)",
+                "core/ui/designsystem/Menu.kt": "import com.itos.coui.menu.Menu\nfun show() = Unit",
+                "glow/EffectPrefs.kt": "fun load(ctx: Any) = ctx.getSharedPreferences(\"p\", 0)",
+                "glass/GlassPrefs.kt": "fun load(ctx: Any) = ctx.getSharedPreferences(\"p\", 0)",
+                "ui/controls/Allowed.kt": "import com.itos.coui.menu.Menu\nfun ok() = Unit",
+            }
+            for name, content in fixtures.items():
+                path = base / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            violations = architecture.forbidden_dependencies(architecture.scan(root)[0])
+            expected = {
+                ((base / "domain/schedule/Rule.kt").relative_to(root).as_posix(), "android.platform"),
+                ((base / "core/ui/designsystem/Menu.kt").relative_to(root).as_posix(), "coui.kit"),
+                ((base / "glow/EffectPrefs.kt").relative_to(root).as_posix(), "android.preferences"),
+                ((base / "glass/GlassPrefs.kt").relative_to(root).as_posix(), "android.preferences"),
+            }
+            self.assertEqual(expected, violations)
+
+    def test_repository_has_no_root_wildcards_or_retired_compat_facades(self):
+        pkg_root = architecture.ROOT / "app/src/main/java" / architecture.PACKAGE.replace('.', '/')
+        compat = sorted(p.name for p in pkg_root.glob("*Compat.kt"))
+        self.assertEqual([], compat)
+        wildcards = [
+            p.relative_to(pkg_root).as_posix()
+            for p in sorted(pkg_root.rglob("*.kt"))
+            if architecture.ROOT_WILDCARD.search(architecture.code_only(p.read_text(encoding="utf-8")))
+        ]
+        self.assertEqual([], wildcards)
+
+    def test_root_entrypoints_and_top_level_functions_are_indexed_and_catch_reverse_cycles(self):
+        with TemporaryDirectory(dir=architecture.ROOT) as temporary:
+            root = Path(temporary)
+            base = root / "app/src/main/java" / architecture.PACKAGE.replace(".", "/")
+            (base / "feature/importing").mkdir(parents=True)
+            (base / "feature/settings").mkdir(parents=True)
+            (base / "AiImportForegroundService.kt").write_text(
+                f"import {architecture.PACKAGE}.feature.importing.Manager\n"
+                "class AiImportForegroundService {\n"
+                "    fun run() { val localVar = 1; Manager.launch() }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (base / "MainActivity.kt").write_text(
+                "class MainActivity {\n"
+                "    private fun helper() { val glow = true }\n"
+                "}\n"
+                "fun CourseScheduleTheme() = Unit\n"
+                "internal fun android.view.Window.applyAppThemeSurface(dark: Boolean) = Unit\n"
+                "private fun internalOnly() = Unit\n",
+                encoding="utf-8",
+            )
+            (base / "feature/importing/Manager.kt").write_text(
+                f"import {architecture.PACKAGE}.AiImportForegroundService\n"
+                "object Manager { fun launch() = AiImportForegroundService() }\n",
+                encoding="utf-8",
+            )
+            (base / "feature/settings/Page.kt").write_text(
+                f"import {architecture.PACKAGE}.CourseScheduleTheme\n"
+                f"import {architecture.PACKAGE}.applyAppThemeSurface\n"
+                "fun show() = CourseScheduleTheme()\n",
+                encoding="utf-8",
+            )
+            deps, checked = architecture.scan(root)
+            self.assertEqual(4, checked)
+            forbidden = architecture.forbidden_dependencies(deps)
+            self.assertTrue(any(p.endswith("Manager.kt") and t == "app" for p, t in forbidden))
+            self.assertTrue(any(p.endswith("Page.kt") and t == "app" for p, t in forbidden))
+            cycles = architecture.cyclic_edges(deps)
+            self.assertIn(("app", "feature.importing"), cycles)
+            self.assertIn(("feature.importing", "app"), cycles)
+            # Local variables inside functions and private helpers are not indexed as public root symbols.
+            decls = architecture.top_level_declarations(
+                architecture.code_only((base / "MainActivity.kt").read_text(encoding="utf-8"))
+            )
+            self.assertIn("MainActivity", decls)
+            self.assertIn("CourseScheduleTheme", decls)
+            self.assertIn("applyAppThemeSurface", decls)
+            self.assertNotIn("glow", decls)
+            self.assertNotIn("internalOnly", decls)
 
 if __name__ == '__main__':
     unittest.main()

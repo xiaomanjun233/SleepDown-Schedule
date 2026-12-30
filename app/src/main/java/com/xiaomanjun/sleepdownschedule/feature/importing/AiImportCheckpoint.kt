@@ -1,6 +1,13 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
+import com.xiaomanjun.sleepdownschedule.feature.ai.files.RenderedPageImage
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.AiImportReport
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.MaxAiImportReports
+import com.xiaomanjun.sleepdownschedule.feature.ai.transport.normalizeAiImportReport
+import com.xiaomanjun.sleepdownschedule.model.ImportDraft
+import com.xiaomanjun.sleepdownschedule.model.ImportDraftSource
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
-import com.xiaomanjun.sleepdownschedule.*
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -87,9 +94,102 @@ internal fun parseCheckpointDraft(input: String, baseConfig: ScheduleConfigEntit
 internal fun immutableCheckpoints(items: List<AiImportCheckpoint>): List<AiImportCheckpoint> =
     Collections.unmodifiableList(ArrayList(items))
 
-/** Call only for a new explicit history selection/edit, never for an automatic save retry. */
-fun forkImportCheckpointHistory(progress: AiEduImportProgress): AiEduImportProgress =
-    AiEduImportProgressSession.forkHistoryCheckpointProgress(progress)
+data class AiEduImportProgress(
+    val taskId: String = "",
+    val steps: List<String> = emptyList(),
+    val routeLabel: String = "",
+    val requestPreview: String = "",
+    val pageText: String = "",
+    val hasReadablePageText: Boolean? = null,
+    val screenshotPreviews: List<RenderedPageImage> = emptyList(),
+    val userPrompt: String = "帮我按规则导入这份课表",
+    val requestInstructions: String = "",
+    val attachmentTitle: String = "",
+    val requestSent: Boolean = false,
+    val reasoningOutput: String = "",
+    val aiOutput: String = "",
+    val assistantMessage: String = "",
+    /** Human-readable state while the model is still processing the active request. */
+    val liveSummary: String = "",
+    val awaitingConfirmation: Boolean = false,
+    val awaitingUserInput: Boolean = false,
+    val clarificationQuestions: List<String> = emptyList(),
+    val confirmActionLabel: String = "",
+    val secondaryConfirmActionLabel: String = "",
+    val screenModeActionLabel: String = "",
+    val cancelActionLabel: String = "返回重抓",
+    val confirmationTitle: String = "",
+    val confirmationMessage: String = "",
+    val returnToBrowser: Boolean = false,
+    val finished: Boolean = false,
+    val error: String? = null,
+    val conversationTurns: List<AiEduImportConversationTurn> = emptyList(),
+    val checkpoints: List<AiImportCheckpoint> = emptyList(),
+    val selectedCheckpointId: String? = null,
+    val checkpointSelectionLocked: Boolean = false,
+    val checkpointNotice: String? = null,
+    val checkpointRevision: Long = 0,
+    val checkpointLineageId: String = "",
+    val checkpointGeneration: Long = 0,
+    val activityReports: List<AiImportReport> = emptyList()
+)
+
+/** A pause ends the current turn but still awaits user input. Confirmation belongs to a live task. */
+internal enum class AiImportPhase(val active: Boolean = false) {
+    RUNNING(true), CONFIRMING(true), WAITING_FOR_INPUT, COMPLETED, FAILED
+}
+
+internal val AiEduImportProgress.phase: AiImportPhase get() = when {
+    awaitingUserInput -> AiImportPhase.WAITING_FOR_INPUT
+    error != null -> AiImportPhase.FAILED
+    finished -> AiImportPhase.COMPLETED
+    awaitingConfirmation -> AiImportPhase.CONFIRMING
+    else -> AiImportPhase.RUNNING
+}
+
+data class AiEduImportConversationTurn(
+    val userPrompt: String,
+    val reasoningOutput: String = "",
+    val aiOutput: String = "",
+    val artifactPayload: String = "",
+    val status: String = "已完成",
+    val assistantMessage: String = "",
+    val activityReports: List<AiImportReport> = emptyList()
+)
+
+internal data class AiImportRecallResult(
+    val progress: AiEduImportProgress,
+    val recalledPrompt: String,
+    val restoredDraft: ImportDraft?,
+)
+
+internal fun sameCheckpointLineage(first: AiEduImportProgress, second: AiEduImportProgress): Boolean =
+    first.checkpointLineageId.ifBlank { first.taskId }.let { lineage ->
+        lineage.isNotBlank() && lineage == second.checkpointLineageId.ifBlank { second.taskId }
+    }
+
+internal fun newerCheckpointProgress(previous: AiEduImportProgress?, incoming: AiEduImportProgress): AiEduImportProgress =
+    if (previous != null && ((sameCheckpointLineage(previous, incoming) &&
+        previous.checkpointGeneration > incoming.checkpointGeneration) ||
+        (previous.taskId == incoming.taskId && previous.checkpointRevision > incoming.checkpointRevision))) previous else incoming
+
+internal fun truncateImportHistoryText(value: String, limit: Int): String =
+    if (value.length <= limit) value else value.take(limit - 14) + "\n…（历史记录已截断）"
+
+internal fun boundedImportConversationTurns(turns: List<AiEduImportConversationTurn>): List<AiEduImportConversationTurn> =
+    turns.takeLast(8).map { it.copy(
+        userPrompt = truncateImportHistoryText(it.userPrompt, 4_096),
+        reasoningOutput = truncateImportHistoryText(it.reasoningOutput, 8_192),
+        aiOutput = truncateImportHistoryText(it.aiOutput, 16_384),
+        assistantMessage = truncateImportHistoryText(it.assistantMessage, 4_096),
+        artifactPayload = it.artifactPayload.takeIf { payload ->
+            payload.toByteArray(Charsets.UTF_8).size <= AiImportCheckpoint.MaxPayloadBytes
+        }.orEmpty(),
+        status = truncateImportHistoryText(it.status, 500),
+        activityReports = it.activityReports.takeLast(MaxAiImportReports).map { report ->
+            normalizeAiImportReport(report)
+        },
+    ) }
 
 /** Pure reducers also serve history screens, without changing an unrelated running session. */
 fun selectImportCheckpoint(

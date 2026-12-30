@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.update
 
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 
 import com.xiaomanjun.sleepdownschedule.core.identity.AppDistribution
 import com.xiaomanjun.sleepdownschedule.core.identity.applyAppNotificationIcon
@@ -568,7 +570,7 @@ class UpdateDownloadForegroundService : Service() {
         val openApp = PendingIntent.getActivity(
             this,
             6101,
-            packageManager.getLaunchIntentForPackage(packageName) ?: Intent(this, MainActivity::class.java),
+            packageManager.getLaunchIntentForPackage(packageName) ?: AppComponentNames.intentFor(this, AppComponentNames.MainActivity),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = Notification.Builder(this, CHANNEL_ID)
@@ -605,7 +607,7 @@ class UpdateDownloadForegroundService : Service() {
             // installation. A notification must not bypass that check.
             packageManager.getLaunchIntentForPackage(packageName)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                ?: Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ?: AppComponentNames.intentFor(this, AppComponentNames.MainActivity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         } else {
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
             Intent(Intent.ACTION_VIEW)

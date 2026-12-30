@@ -38,18 +38,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseId
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LocalEditingCourseIds
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.ui.interaction.CardForeground
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.ui.chrome.LocalEditingCourseId
+import com.xiaomanjun.sleepdownschedule.ui.chrome.LocalEditingCourseIds
+import com.xiaomanjun.sleepdownschedule.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizationPreview
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
-import com.xiaomanjun.sleepdownschedule.courseAllowsWeekPeriodDrag
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseAllowsWeekPeriodDrag
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset
 import com.xiaomanjun.sleepdownschedule.feature.agent.homeCountdownShockwave
@@ -65,8 +65,8 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapP
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseShortcuts
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.courseRemovalMotion
 import com.xiaomanjun.sleepdownschedule.glass.ui.courseCardBaseColor
-import com.xiaomanjun.sleepdownschedule.hasCustomTime
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable

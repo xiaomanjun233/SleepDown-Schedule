@@ -21,8 +21,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.drawFallbackConicGlow
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.rememberConicProgressLight
+import com.xiaomanjun.sleepdownschedule.ui.controls.drawFallbackConicGlow
+import com.xiaomanjun.sleepdownschedule.ui.controls.rememberConicProgressLight
 
 @Composable
 internal fun FeedbackProgress(stage: FeedbackStatus, accent: Color, dark: Boolean, modifier: Modifier = Modifier) {

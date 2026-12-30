@@ -33,6 +33,17 @@
     <string name="backup_restoring">Restoring. Keep the app open…</string>
     <string name="backup_warning_suffix">, with %1$d item(s) to review after restore</string>
     <string name="backup_restore_complete">Restore complete%1$s.</string>
+    <string name="backup_restore_pending_cleanup_title">Data committed; cleanup needs retry</string>
+    <string name="backup_restore_pending_cleanup_summary">Your schedules and settings are saved, but the following finalization steps did not complete. Retrying cleanup will not overwrite your schedules:</string>
+    <string name="backup_restore_retry_cleanup">Retry cleanup</string>
+    <string name="backup_restore_retrying_cleanup">Retrying restore cleanup…</string>
+    <string name="backup_restore_cleanup_done">Restore cleanup completed.</string>
+    <string name="backup_pending_section">Pending restore</string>
+    <string name="backup_corrupt_journal_title">Damaged restore journal detected</string>
+    <string name="backup_corrupt_journal_receipt_present">The restore journal could not be read and has been preserved. Database check: a restore receipt is present and your current data is active. Quarantine the log to resume normal backup and restore.</string>
+    <string name="backup_corrupt_journal_receipt_absent">The restore journal could not be read and has been preserved. Database check: no committed restore receipt was found, so your existing data was not overwritten. Quarantine the log to try restoring again.</string>
+    <string name="backup_corrupt_journal_quarantine">Preserve log and unblock</string>
+    <string name="backup_corrupt_journal_quarantining">Preserving log and unblocking…</string>
     <string name="backup_restore_failed">Restore did not complete</string>
     <string name="backup_restore_guidance">Open SleepDown again to check the result. An incomplete restore will continue automatically.</string>
     <string name="backup_replace_message">This replaces the current schedules, settings and related images and cannot be undone. API keys, login sessions and system permissions are not affected.</string>

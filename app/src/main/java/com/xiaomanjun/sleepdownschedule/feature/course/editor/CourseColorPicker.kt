@@ -38,7 +38,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.LiquidButton
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.QuickSheetLiquidAction
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownPickerDialog
 import com.xiaomanjun.sleepdownschedule.model.DefaultCourseCardPalette
@@ -97,20 +97,12 @@ internal fun CourseColorPicker(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(palette, key = { it }) { colorArgb ->
-                        val selected = pendingColor == colorArgb
-                        Surface(
-                            modifier = Modifier.size(36.dp),
-                            shape = Capsule(),
-                            color = Color(colorArgb.toInt()),
-                            border = BorderStroke(
-                                if (selected) 3.dp else 1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else foreground.copy(alpha = 0.28f)
-                            ),
-                            onClick = {
-                                pendingColor = colorArgb
-                            }
-                        ) {}
+                        CourseColorSwatchCircle(
+                            colorArgb = colorArgb,
+                            selected = pendingColor == colorArgb,
+                            unselectedBorderColor = foreground.copy(alpha = 0.28f),
+                            onClick = { pendingColor = colorArgb },
+                        )
                     }
                 }
                 CoursePaletteGrid(Color((pendingColor ?: automaticColorArgb).toInt())) { color ->
@@ -120,6 +112,27 @@ internal fun CourseColorPicker(
             }
         }
     }
+}
+
+@Composable
+internal fun CourseColorSwatchCircle(
+    colorArgb: Long,
+    selected: Boolean,
+    unselectedBorderColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 36.dp,
+) {
+    Surface(
+        modifier = modifier.size(size),
+        shape = Capsule(),
+        color = Color(colorArgb.toInt()),
+        border = BorderStroke(
+            if (selected) 3.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else unselectedBorderColor,
+        ),
+        onClick = onClick,
+    ) {}
 }
 
 @Composable

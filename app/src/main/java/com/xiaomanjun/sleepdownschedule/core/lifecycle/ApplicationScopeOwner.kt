@@ -6,3 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 internal interface ApplicationScopeOwner {
     val applicationScope: CoroutineScope
 }
+
+internal interface ScheduleSurfaceRefreshOwner {
+    fun requestScheduleSurfaceRefresh()
+}

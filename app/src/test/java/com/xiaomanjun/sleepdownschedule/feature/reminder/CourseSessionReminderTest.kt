@@ -75,8 +75,8 @@ class CourseSessionReminderTest {
         val edited = original.copy(customEndTime = "20:00")
         assertEquals(listOf(original), courseReminderSessions(original, periods))
         assertNotEquals(
-            ReminderPlan.scheduleSignature(com.xiaomanjun.sleepdownschedule.AppState(courses = listOf(original), periods = periods), date),
-            ReminderPlan.scheduleSignature(com.xiaomanjun.sleepdownschedule.AppState(courses = listOf(edited), periods = periods), date)
+            ReminderPlan.scheduleSignature(com.xiaomanjun.sleepdownschedule.model.AppState(courses = listOf(original), periods = periods), date),
+            ReminderPlan.scheduleSignature(com.xiaomanjun.sleepdownschedule.model.AppState(courses = listOf(edited), periods = periods), date)
         )
     }
 

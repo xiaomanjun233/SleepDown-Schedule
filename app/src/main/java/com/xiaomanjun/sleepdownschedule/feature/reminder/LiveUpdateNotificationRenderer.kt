@@ -11,18 +11,18 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.xiaomanjun.sleepdownschedule.MainActivity
-import com.xiaomanjun.sleepdownschedule.LiveUpdateActionReceiver
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
 import com.xiaomanjun.sleepdownschedule.core.identity.applyAppNotificationIcon
 import com.xiaomanjun.sleepdownschedule.feature.experimental.XiaomiSuperIsland
-import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler.ACTION_CANCEL_LIVE_UPDATE
-import com.xiaomanjun.sleepdownschedule.feature.reminder.NotificationScheduler.ACTION_TOGGLE_DND
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderAlarmContract.ACTION_CANCEL_LIVE_UPDATE
+import com.xiaomanjun.sleepdownschedule.feature.reminder.ReminderAlarmContract.ACTION_TOGGLE_DND
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateStatus
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateTransitionKind
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -80,7 +80,7 @@ internal object LiveUpdateNotificationRenderer {
         val contentIntent = PendingIntent.getActivity(
             context,
             20260522,
-            openAppIntent ?: Intent(context, MainActivity::class.java),
+            openAppIntent ?: AppComponentNames.intentFor(context, AppComponentNames.MainActivity),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         if (superIslandSelected) {
@@ -233,14 +233,9 @@ internal object LiveUpdateNotificationRenderer {
         Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalTime()
             .format(DateTimeFormatter.ofPattern("HH:mm"))
 
-    private fun localizedTomorrowStartText(context: Context, timeText: String): String {
-        if (timeText.isBlank()) return ""
-        val raw = timeText.removeSuffix("开始").trim()
-        return if (raw.isNotEmpty() && timeText.endsWith("开始")) {
-            context.getString(R.string.notification_live_starts_at, raw)
-        } else {
-            timeText
-        }
+    private fun localizedTomorrowStartText(context: Context, payload: LiveUpdatePayload): String {
+        val raw = payload.tomorrowStartTimeText()
+        return if (raw != null) context.getString(R.string.notification_live_starts_at, raw) else payload.timeText
     }
 
     private fun localizedTomorrowDetail(context: Context, payload: LiveUpdatePayload): String {
@@ -251,7 +246,7 @@ internal object LiveUpdateNotificationRenderer {
         } ?: payload.location
         return listOf(
             context.getString(R.string.notification_live_check_alarm),
-            localizedTomorrowStartText(context, payload.timeText),
+            localizedTomorrowStartText(context, payload),
             firstCourseSummary
         ).filter(String::isNotBlank).joinToString(" · ")
     }
@@ -261,24 +256,31 @@ internal object LiveUpdateNotificationRenderer {
         payload: LiveUpdatePayload,
         status: LiveUpdateStatus
     ): String {
-        val transition = status.nextTransitionAtMillis ?: return status.detailText
+        val transition = status.nextTransitionAtMillis
+        if (transition == null) {
+            return when (status.phase) {
+                LiveUpdatePhase.BREAK -> context.getString(R.string.notification_live_break)
+                LiveUpdatePhase.IN_CLASS -> when (payload.kind) {
+                    LiveUpdateKind.EXAM -> context.getString(R.string.notification_live_in_exam)
+                    LiveUpdateKind.TODO -> context.getString(R.string.notification_live_in_todo)
+                    else -> context.getString(R.string.notification_live_in_class)
+                }
+                else -> payload.timeText
+            }
+        }
         val time = formatEpochTime(transition)
         return when (status.phase) {
             LiveUpdatePhase.BREAK -> context.getString(R.string.notification_live_class_at, time)
             LiveUpdatePhase.IN_CLASS -> {
                 if (payload.kind == LiveUpdateKind.EXAM || payload.kind == LiveUpdateKind.TODO) {
                     context.getString(R.string.notification_live_end_at, time)
+                } else if (status.transitionKind == LiveUpdateTransitionKind.BREAK_START) {
+                    context.getString(R.string.notification_live_break_at, time)
                 } else {
-                    val isBreakNext = payload.breakStatusEnabled &&
-                        payload.endAtMillis()?.let { transition < it } == true
-                    if (isBreakNext) {
-                        context.getString(R.string.notification_live_break_at, time)
-                    } else {
-                        context.getString(R.string.notification_live_dismiss_at, time)
-                    }
+                    context.getString(R.string.notification_live_dismiss_at, time)
                 }
             }
-            else -> status.detailText
+            else -> payload.timeText
         }
     }
 
@@ -335,7 +337,7 @@ internal object LiveUpdateNotificationRenderer {
         context.getString(R.string.notification_live_chip_minutes, minutesLeft.coerceAtLeast(0))
 
     private fun actionPendingIntent(context: Context, action: String, requestCode: Int, muteKey: String, muteUntil: String): PendingIntent {
-        val intent = Intent(context, LiveUpdateActionReceiver::class.java)
+        val intent = AppComponentNames.intentFor(context, AppComponentNames.LiveUpdateActionReceiver)
             .setAction(action)
             .putExtra("muteKey", muteKey)
             .putExtra("muteUntil", muteUntil)

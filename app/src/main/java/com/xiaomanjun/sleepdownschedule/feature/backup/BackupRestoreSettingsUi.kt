@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.domain.schedule.periodCount
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import android.net.Uri
@@ -23,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,12 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeActionIconPainter
+import com.xiaomanjun.sleepdownschedule.glow.homeActionIconPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIdentity
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
@@ -98,6 +101,17 @@ fun BackupRestoreSettingsScreen(
     var busyLabel by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
+    var pendingRestores by remember { mutableStateOf<List<PendingRestoreDiagnostic>>(emptyList()) }
+
+    suspend fun refreshPendingRestores() {
+        pendingRestores = runCatching {
+            BackupRestoreService(app, app.scheduleData.database).inspectPendingRestores()
+        }.getOrDefault(emptyList())
+    }
+
+    LaunchedEffect(Unit) {
+        refreshPendingRestores()
+    }
 
     fun showFailure(title: String, guidance: String, error: Throwable) {
         Log.e("SleepDownBackup", title, error)
@@ -262,6 +276,74 @@ fun BackupRestoreSettingsScreen(
                 }
             }
         }
+        if (pendingRestores.isNotEmpty()) {
+            item(key = "backup-pending-restores") {
+                BackupPendingRestoresSection(
+                    diagnostics = pendingRestores,
+                    canAct = busyLabel == null,
+                    backdrop = backdrop,
+                    config = state.config,
+                    onRetryCleanup = {
+                        if (busyLabel != null) return@BackupPendingRestoresSection
+                        busyLabel = app.getString(R.string.backup_restore_retrying_cleanup)
+                        statusMessage = null
+                        statusIsError = false
+                        scope.launch {
+                            try {
+                                val results = BackupRestoreService(app, app.scheduleData.database).resumePending()
+                                refreshPendingRestores()
+                                val remainingFailures = results.flatMap { it.finalizationFailures }
+                                if (remainingFailures.isEmpty() && results.none { it.corruptJournalDetected }) {
+                                    statusIsError = false
+                                    statusMessage = app.getString(R.string.backup_restore_cleanup_done)
+                                } else {
+                                    statusIsError = true
+                                    statusMessage = buildString {
+                                        append(app.getString(R.string.backup_restore_pending_cleanup_summary))
+                                        remainingFailures.forEach { append("\n• ").append(it) }
+                                    }
+                                }
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Throwable) {
+                                showFailure(
+                                    title = app.getString(R.string.backup_restore_failed),
+                                    guidance = app.getString(R.string.backup_restore_guidance),
+                                    error = error
+                                )
+                            } finally {
+                                busyLabel = null
+                            }
+                        }
+                    },
+                    onQuarantineCorrupt = { operationId ->
+                        if (busyLabel != null) return@BackupPendingRestoresSection
+                        busyLabel = app.getString(R.string.backup_corrupt_journal_quarantining)
+                        statusMessage = null
+                        statusIsError = false
+                        scope.launch {
+                            try {
+                                val resolved = BackupRestoreService(app, app.scheduleData.database)
+                                    .acknowledgeAndQuarantineCorruptJournal(operationId)
+                                refreshPendingRestores()
+                                statusIsError = false
+                                statusMessage = resolved.message
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Throwable) {
+                                showFailure(
+                                    title = app.getString(R.string.backup_restore_failed),
+                                    guidance = app.getString(R.string.backup_restore_guidance),
+                                    error = error
+                                )
+                            } finally {
+                                busyLabel = null
+                            }
+                        }
+                    }
+                )
+            }
+        }
         if (busyLabel != null || statusMessage != null) {
             item(key = "backup-status") {
                 BackupTaskStatusSection(
@@ -287,46 +369,74 @@ fun BackupRestorePreviewScreen(
     val scope = rememberCoroutineScope()
     val topPadding = detailContentTopPadding()
     var busyLabel by remember(source) { mutableStateOf<String?>(null) }
+    var statusTitleOverride by remember(source) { mutableStateOf<String?>(null) }
     var statusMessage by remember(source) { mutableStateOf<String?>(null) }
     var statusIsError by remember(source) { mutableStateOf(false) }
+    var canRetryFinalization by remember(source) { mutableStateOf(false) }
     var preview by remember(source) { mutableStateOf<BackupRestorePreviewState?>(null) }
+    var restoringPreview by remember(source) { mutableStateOf(false) }
     var showReplaceConfirmation by remember(source) { mutableStateOf(false) }
 
     fun showFailure(title: String, guidance: String, error: Throwable) {
         Log.e("SleepDownBackup", title, error)
+        statusTitleOverride = null
+        canRetryFinalization = false
         statusIsError = true
-        statusMessage = "$title。$guidance"
+        val detail = error.message?.take(240)?.takeIf { it.isNotBlank() }
+        statusMessage = "$title${detail?.let { "：$it" }.orEmpty()}。$guidance"
+    }
+
+    DisposableEffect(source) {
+        onDispose {
+            if (!restoringPreview) {
+                preview?.archive?.releaseStaging()
+            }
+        }
     }
 
     LaunchedEffect(source) {
+        preview?.archive?.releaseStaging()
         preview = null
         showReplaceConfirmation = false
         busyLabel = context.getString(R.string.backup_checking)
+        statusTitleOverride = null
         statusMessage = null
         statusIsError = false
+        canRetryFinalization = false
+        val operationId = newBackupRestoreOperationId()
+        val stagingRoot = File(app.cacheDir, "backup_preview")
+        val stagingDir = File(stagingRoot, operationId)
         runCatching {
             withContext(Dispatchers.IO) {
+                cleanupStalePreviewStaging(stagingRoot)
                 val input = context.contentResolver.openInputStream(source)
                     ?: error(context.getString(R.string.backup_open_failed))
-                val archive = input.use { BackupCodec.decode(it) }
-                AppIdentity.requireTrustedBackupSource(
-                    archive.manifest.sourcePackageName,
-                    app.packageName
-                )
-                val operationId = newBackupRestoreOperationId()
-                val restoreService = BackupRestoreService(app, app.scheduleData.database)
-                val existing = restoreService.readTargetSnapshot()
-                val plan = BackupImportPlanBuilder.build(archive, operationId, existing)
-                BackupRestorePreviewState(
-                    archive = archive,
-                    operationId = operationId,
-                    report = BackupPreviewReportBuilder.build(archive, plan)
-                )
+                val archive = input.use { BackupCodec.decodeToStaging(it, stagingDir) }
+                try {
+                    AppIdentity.requireTrustedBackupSource(
+                        archive.manifest.sourcePackageName,
+                        app.packageName
+                    )
+                    val restoreService = BackupRestoreService(app, app.scheduleData.database)
+                    val existing = restoreService.readTargetSnapshot()
+                    val plan = BackupImportPlanBuilder.build(archive, operationId, existing)
+                    BackupRestorePreviewState(
+                        archive = archive,
+                        operationId = operationId,
+                        report = BackupPreviewReportBuilder.build(archive, plan)
+                    )
+                } catch (error: Throwable) {
+                    archive.releaseStaging()
+                    throw error
+                }
             }
         }.onSuccess { nextPreview ->
             preview = nextPreview
         }.onFailure { error ->
-            if (error is CancellationException) throw error
+            if (error is CancellationException) {
+                runCatching { stagingDir.deleteRecursively() }
+                throw error
+            }
             showFailure(
                 title = context.getString(R.string.backup_read_failed),
                 guidance = context.getString(R.string.backup_read_guidance),
@@ -336,30 +446,47 @@ fun BackupRestorePreviewScreen(
         busyLabel = null
     }
 
-    fun restorePreview(previewState: BackupRestorePreviewState) {
-        // Claim the submission before launch/recomposition, including callbacks retained by the
-        // closing confirmation dialog. A delayed callback must not reuse an already handled preview.
-        if (busyLabel != null || preview !== previewState) return
-        busyLabel = context.getString(R.string.backup_restoring)
-        showReplaceConfirmation = false
-        scope.launch {
-            statusMessage = null
+    fun applyRestoreOutcome(result: BackupRestoreResult) {
+        if (result.state == BackupRestoreState.FINALIZED) {
+            statusTitleOverride = null
             statusIsError = false
+            canRetryFinalization = false
+            val warningSuffix = if (result.warnings.isEmpty()) {
+                ""
+            } else {
+                context.getString(R.string.backup_warning_suffix, result.warnings.size)
+            }
+            statusMessage = buildString {
+                append(context.getString(R.string.backup_restore_complete, warningSuffix))
+                result.warnings.forEach { append("\n• ").append(it) }
+            }
+        } else {
+            val failures = result.finalizationFailures.ifEmpty { result.warnings }
+            statusTitleOverride = context.getString(R.string.backup_restore_pending_cleanup_title)
+            statusIsError = true
+            canRetryFinalization = true
+            statusMessage = buildString {
+                append(context.getString(R.string.backup_restore_pending_cleanup_summary))
+                failures.forEach { append("\n• ").append(it) }
+            }
+        }
+    }
+
+    fun retryFinalization() {
+        if (busyLabel != null) return
+        busyLabel = context.getString(R.string.backup_restore_retrying_cleanup)
+        scope.launch {
             try {
-                // Read the latest target again immediately before Replace, because data may have
-                // changed after this preview was created.
-                val result = BackupRestoreService(app, app.scheduleData.database).restore(
-                    archive = previewState.archive,
-                    operationId = previewState.operationId,
-                    replaceConfirmed = true
-                )
-                preview = null
-                val warningSuffix = if (result.warnings.isEmpty()) {
-                    ""
+                val results = BackupRestoreService(app, app.scheduleData.database).resumePending()
+                val remaining = results.firstOrNull { it.state != BackupRestoreState.FINALIZED }
+                if (remaining != null) {
+                    applyRestoreOutcome(remaining)
                 } else {
-                    context.getString(R.string.backup_warning_suffix, result.warnings.size)
+                    statusTitleOverride = null
+                    statusIsError = false
+                    canRetryFinalization = false
+                    statusMessage = context.getString(R.string.backup_restore_cleanup_done)
                 }
-                statusMessage = context.getString(R.string.backup_restore_complete, warningSuffix)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -374,6 +501,46 @@ fun BackupRestorePreviewScreen(
         }
     }
 
+    fun restorePreview(previewState: BackupRestorePreviewState) {
+        // Claim the submission before launch/recomposition, including callbacks retained by the
+        // closing confirmation dialog. A delayed callback must not reuse an already handled preview.
+        if (busyLabel != null || preview !== previewState) return
+        busyLabel = context.getString(R.string.backup_restoring)
+        restoringPreview = true
+        showReplaceConfirmation = false
+        scope.launch {
+            statusTitleOverride = null
+            statusMessage = null
+            statusIsError = false
+            canRetryFinalization = false
+            try {
+                // Read the latest target again immediately before Replace, because data may have
+                // changed after this preview was created.
+                val result = BackupRestoreService(app, app.scheduleData.database).restore(
+                    archive = previewState.archive,
+                    operationId = previewState.operationId,
+                    replaceConfirmed = true
+                )
+                preview = null
+                applyRestoreOutcome(result)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                showFailure(
+                    title = context.getString(R.string.backup_restore_failed),
+                    guidance = context.getString(R.string.backup_restore_guidance),
+                    error = error
+                )
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    if (preview !== previewState) previewState.archive.releaseStaging()
+                }
+                restoringPreview = false
+                busyLabel = null
+            }
+        }
+    }
+
     SleepDownSecondaryPageList(
         contentTopPadding = topPadding,
         contentBottomPadding = detailContentBottomPadding(),
@@ -382,8 +549,13 @@ fun BackupRestorePreviewScreen(
             item(key = "backup-preview-status") {
                 BackupTaskStatusSection(
                     busyLabel = busyLabel,
+                    statusTitleOverride = statusTitleOverride,
                     statusMessage = statusMessage,
                     statusIsError = statusIsError,
+                    retryActionLabel = if (canRetryFinalization && busyLabel == null) {
+                        context.getString(R.string.backup_restore_retry_cleanup)
+                    } else null,
+                    onRetryAction = if (canRetryFinalization) ::retryFinalization else null,
                     backdrop = backdrop,
                     config = state.config
                 )
@@ -439,12 +611,77 @@ fun BackupRestorePreviewScreen(
 }
 
 @Composable
+private fun BackupPendingRestoresSection(
+    diagnostics: List<PendingRestoreDiagnostic>,
+    canAct: Boolean,
+    backdrop: Backdrop?,
+    config: ScheduleConfigEntity,
+    onRetryCleanup: () -> Unit,
+    onQuarantineCorrupt: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    GlassPreferenceSection(context.getString(R.string.backup_pending_section)) {
+        SettingsGroup(backdrop = backdrop, config = config, modifier = Modifier.fillMaxWidth()) {
+            diagnostics.forEachIndexed { index, diagnostic ->
+                if (index > 0) SettingsDivider()
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val isCorrupt = diagnostic.kind == PendingRestoreIssueKind.CORRUPT_JOURNAL
+                    Text(
+                        text = if (isCorrupt) {
+                            context.getString(R.string.backup_corrupt_journal_title)
+                        } else {
+                            context.getString(R.string.backup_restore_pending_cleanup_title)
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = if (isCorrupt) {
+                            if (diagnostic.databaseHasRestoreReceipt) {
+                                context.getString(R.string.backup_corrupt_journal_receipt_present)
+                            } else {
+                                context.getString(R.string.backup_corrupt_journal_receipt_absent)
+                            }
+                        } else {
+                            diagnostic.message
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (canAct) {
+                        SettingsActionButton(
+                            label = if (isCorrupt) {
+                                context.getString(R.string.backup_corrupt_journal_quarantine)
+                            } else {
+                                context.getString(R.string.backup_restore_retry_cleanup)
+                            },
+                            backdrop = backdrop,
+                            onClick = {
+                                if (isCorrupt) onQuarantineCorrupt(diagnostic.operationId) else onRetryCleanup()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            destructive = isCorrupt
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BackupTaskStatusSection(
     busyLabel: String?,
     statusMessage: String?,
     statusIsError: Boolean,
     backdrop: Backdrop?,
-    config: ScheduleConfigEntity
+    config: ScheduleConfigEntity,
+    statusTitleOverride: String? = null,
+    retryActionLabel: String? = null,
+    onRetryAction: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     GlassPreferenceSection(context.getString(R.string.backup_progress_section)) {
@@ -465,10 +702,14 @@ private fun BackupTaskStatusSection(
                 if (busyLabel != null) SettingsDivider()
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (statusIsError) context.getString(R.string.backup_status_attention) else context.getString(R.string.backup_status_done),
+                        text = statusTitleOverride ?: if (statusIsError) {
+                            context.getString(R.string.backup_status_attention)
+                        } else {
+                            context.getString(R.string.backup_status_done)
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         color = if (statusIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                     )
@@ -477,10 +718,26 @@ private fun BackupTaskStatusSection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (statusIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (retryActionLabel != null && onRetryAction != null) {
+                        SettingsActionButton(
+                            label = retryActionLabel,
+                            backdrop = backdrop,
+                            onClick = onRetryAction,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+private fun cleanupStalePreviewStaging(root: File, maxAgeMillis: Long = 24L * 60L * 60L * 1000L) {
+    if (!root.isDirectory) return
+    val cutoff = System.currentTimeMillis() - maxAgeMillis
+    root.listFiles().orEmpty()
+        .filter { it.isDirectory && it.lastModified() < cutoff }
+        .forEach { runCatching { it.deleteRecursively() } }
 }
 
 @Composable

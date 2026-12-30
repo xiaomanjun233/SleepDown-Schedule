@@ -18,10 +18,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Velocity
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragInertia
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragInertia
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.coursesVisibleInWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import kotlin.math.exp
@@ -68,31 +68,6 @@ internal data class WeekEditNeighborRippleTransform(
 )
 
 internal data class WeekEditLandingRipple(val centerInScrollContent: Offset, val radiusPx: Float, val week: Int)
-
-internal data class WeekEditLandingImpactTransform(
-    val translationFactor: Float,
-    val scaleX: Float,
-    val scaleY: Float
-)
-
-internal fun weekEditLandingImpactTransform(progress: Float): WeekEditLandingImpactTransform {
-    val safeProgress = progress.coerceIn(0f, 1f)
-    fun smooth(value: Float): Float {
-        val clamped = value.coerceIn(0f, 1f)
-        return clamped * clamped * (3f - 2f * clamped)
-    }
-    val zScale = when {
-        safeProgress <= 0.18f -> 1f - 0.095f * smooth(safeProgress / 0.18f)
-        safeProgress <= 0.46f -> 0.905f + 0.155f * smooth((safeProgress - 0.18f) / 0.28f)
-        safeProgress <= 0.72f -> 1.060f - 0.080f * smooth((safeProgress - 0.46f) / 0.26f)
-        else -> 0.980f + 0.020f * smooth((safeProgress - 0.72f) / 0.28f)
-    }
-    return WeekEditLandingImpactTransform(
-        translationFactor = 0f,
-        scaleX = zScale,
-        scaleY = zScale
-    )
-}
 
 internal fun weekEditNeighborRippleTransform(
     distancePx: Float,
@@ -420,15 +395,22 @@ internal class WeekEditOverlayController(
         autoScrollJob?.cancel()
         gestureActive = false
         val target = activeRequest.moveTarget(gestureTargetX, gestureTargetY + scrollCompensationY)
-        val edited = activeRequest.course.copy(weekday = target.weekday, periods = target.periods,
-            weeks = listOf(activeRequest.destinationWeek), weekParity = WeekParity.ALL)
+        val periodsChanged = target.periods.distinct().sorted() != activeRequest.course.periods.distinct().sorted()
+        val edited = activeRequest.course.copy(
+            weekday = target.weekday,
+            periods = target.periods,
+            weeks = listOf(activeRequest.destinationWeek),
+            weekParity = WeekParity.ALL,
+            originalPeriodTimes = if (periodsChanged) null else activeRequest.course.originalPeriodTimes,
+        )
         val crossingWeek = activeRequest.destinationWeek != activeRequest.editWeek
         val canSave = canCommitWeekCourseEditMove(
             target = target,
             canMoveToWeekday = canMoveToWeekday(target.weekday),
             crossingWeek = crossingWeek,
             original = activeRequest.course,
-            edited = edited
+            edited = edited,
+            destinationWeekCourses = activeRequest.weekCourses,
         )
         val targetX = if (canSave) activeRequest.columnDeltaTo(target.weekday) * activeRequest.gridColumnWidthPx else 0f
         val targetY = if (canSave) {
@@ -478,11 +460,17 @@ internal class WeekEditOverlayController(
         if (!gestureActive || activeRequest.mode != WeekEditOverlayMode.Resize) return
         gestureActive = false
         val target = activeRequest.resizeTarget(gestureTargetHeight, resizePaddingPx)
-        val edited = activeRequest.course.copy(periods = target.periods)
+        val periodsChanged = target.periods.distinct().sorted() != activeRequest.course.periods.distinct().sorted()
+        val edited = activeRequest.course.copy(
+            periods = target.periods,
+            originalPeriodTimes = if (periodsChanged) null else activeRequest.course.originalPeriodTimes,
+        )
         val canSave = canCommitWeekCourseEditResize(
             target = target,
             original = activeRequest.course,
-            edited = edited
+            edited = edited,
+            editWeek = activeRequest.editWeek,
+            weekCourses = activeRequest.weekCourses,
         )
         val targetHeight = if (canSave) {
             activeRequest.heightForSpan(target.periods.size, gap = resizePaddingPx)

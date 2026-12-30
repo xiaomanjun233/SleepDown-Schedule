@@ -6,9 +6,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.CardForeground
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.ui.interaction.CardForeground
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.sleepdown.backdrop.Backdrop
 import kotlin.math.abs
 import kotlin.math.sign
@@ -65,7 +65,7 @@ internal data class CourseEditorClickedSource(
 )
 
 internal class CourseEditorFlightRegistry {
-    val tapGate = com.xiaomanjun.sleepdownschedule.core.ui.interaction.SinglePointerTapGate()
+    val tapGate = com.xiaomanjun.sleepdownschedule.ui.interaction.SinglePointerTapGate()
     var frozen = false
     private val grids = mutableMapOf<Int, CourseEditorWeekGrid>()
     private var clickedSource: CourseEditorClickedSource? = null

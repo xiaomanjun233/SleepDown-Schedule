@@ -12,10 +12,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.IntSize
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekRowHeightDp
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.minimumWeekCardHeightScale
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.normalizedWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.adaptiveWeekRowHeightDp
+import com.xiaomanjun.sleepdownschedule.ui.layout.minimumWeekCardHeightScale
+import com.xiaomanjun.sleepdownschedule.ui.layout.normalizedWeekCardHeightScale
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeWeekHeightSlider
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayPhase
 import com.xiaomanjun.sleepdownschedule.feature.home.personalization.PersonalizationSession

@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.management
-
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.model.AppState
 
 import android.content.Intent
 import java.util.concurrent.ConcurrentHashMap

@@ -18,7 +18,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import kotlin.coroutines.resume
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.copyWindowRectBitmap
+import com.xiaomanjun.sleepdownschedule.ui.interaction.copyWindowRectBitmap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.suspendCancellableCoroutine
 

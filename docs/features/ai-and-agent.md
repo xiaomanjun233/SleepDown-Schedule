@@ -2,6 +2,8 @@
 
 核心运行循环位于纯 JVM 模块 `:agent-runtime`，业务装配与多模态导入位于 `app/src/main/java/com/xiaomanjun/sleepdownschedule/feature/agent/` 与 `feature/ai/`。
 
+在「设置 → AI 服务提供商」配置应用内模型。
+
 ## 1. 架构分层与统一管线
 
 - **`:agent-runtime`**：纯 JVM 回合编排器（`AgentHarness`、工具回执、输入队列、思考/步骤流式事件），不依赖 Android SDK，可独立单测。

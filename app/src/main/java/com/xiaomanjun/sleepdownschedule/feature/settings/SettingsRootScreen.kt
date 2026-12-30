@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.SleepDownLazyColumn
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SleepDownLazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Feedback
@@ -35,7 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.core.identity.currentIconResId
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.DockScrollPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsRootScaffold
@@ -48,8 +48,8 @@ import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.icons.CouiIcons
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsSearch
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsListLayout
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsContentPadding
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsListLayout
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsContentPadding
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsArrowPreference
 import com.xiaomanjun.sleepdownschedule.model.navigation.SettingsPage
 

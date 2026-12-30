@@ -1,7 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.agent
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
 
 import com.sun.net.httpserver.HttpServer
-import com.xiaomanjun.sleepdownschedule.*
 import java.net.InetSocketAddress
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -186,27 +187,29 @@ class AgentTaskLoopTest {
         }
         server.start()
         try {
-            val result = OpenAiResponsesAgentRunner().chat(
-                settings = AiImportSettings(
-                    profile = AiProviderPresets.openAI.copy(
-                        baseUrl = "http://127.0.0.1:${server.address.port}",
-                        responsesPath = "responses",
-                        reasoningEffort = AiReasoningEffort.HIGH
+            val result = kotlinx.coroutines.runBlocking {
+                OpenAiResponsesAgentRunner().chat(
+                    settings = AiImportSettings(
+                        profile = AiProviderPresets.openAI.copy(
+                            baseUrl = "http://127.0.0.1:${server.address.port}",
+                            responsesPath = "responses",
+                            reasoningEffort = AiReasoningEffort.HIGH
+                        ),
+                        apiKey = "unit-test"
                     ),
-                    apiKey = "unit-test"
-                ),
-                chatMessages = listOf(buildJsonObject { put("role", "user"); put("content", "处理当前任务") }),
-                includeMemoryTool = false,
-                onStatus = {},
-                onDelta = deltas::add,
-                onStreamReset = { if (allowReset) deltas.clear() else fail("Valid task rounds must not reset output") },
-                validateAnswer = validator,
-                executeTool = { call ->
-                    calls += call
-                    tool(call)
-                },
-                telemetry = DayAgentTurnTelemetry("unit-test", elapsedRealtime = { 100L })
-            )
+                    chatMessages = listOf(buildJsonObject { put("role", "user"); put("content", "处理当前任务") }),
+                    includeMemoryTool = false,
+                    onStatus = {},
+                    onDelta = deltas::add,
+                    onStreamReset = { if (allowReset) deltas.clear() else fail("Valid task rounds must not reset output") },
+                    validateAnswer = validator,
+                    executeTool = { call ->
+                        calls += call
+                        tool(call)
+                    },
+                    telemetry = DayAgentTurnTelemetry("unit-test", elapsedRealtime = { 100L })
+                )
+            }
             assertEquals(result, deltas.joinToString(""))
             verify(result, requests, calls)
         } finally {

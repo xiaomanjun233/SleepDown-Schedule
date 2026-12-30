@@ -129,6 +129,7 @@
     <string name="campus_exams_today">今天</string>
     <string name="campus_exams_days_left">还有 %1$d 天</string>
     <string name="campus_exams_seat">座位 %1$s</string>
+    <string name="campus_exams_time_tbd">时间未安排</string>
     <string name="campus_exams_empty_hint">暂未缓存考试安排，配置账号后点击右上角同步。</string>
     <string name="campus_exams_sync_ok">已同步 %1$d 场考试</string>
 
@@ -248,4 +249,9 @@
     <string name="campus_credits_by_type_title">按课程类别汇总</string>
     <string name="campus_credits_by_term_title">已修课程学分</string>
     <string name="campus_credits_value">%1$s 学分</string>
+    <string name="campus_web_capture">已进入教务系统</string>
+    <string name="campus_web_pending">已取得教务会话，请验证并保存</string>
+    <string name="campus_web_verify">验证并保存</string>
+    <string name="campus_more_records_empty">学校未返回相关记录</string>
+    <string name="campus_more_records_failed">查询失败，请检查学校账号和网络后重试</string>
 </resources>

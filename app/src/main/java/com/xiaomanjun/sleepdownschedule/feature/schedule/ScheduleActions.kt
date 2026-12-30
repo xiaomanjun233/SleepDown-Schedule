@@ -3,6 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.schedule
 import android.content.Context
 import android.util.Log
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.core.ai.cleanupOrphanedAgentAttachments
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.cleanupUnreferencedScheduleWallpapers
 import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 import kotlinx.coroutines.CancellationException
@@ -59,6 +60,7 @@ internal class ScheduleActions(
         ScheduleSnapshotStore.delete(context, scheduleId)
         withContext(Dispatchers.IO) {
             cleanupUnreferencedScheduleWallpapers(context, repository.referencedWallpaperUris())
+            cleanupOrphanedAgentAttachments(context, repository.referencedAgentMessageContents())
         }
     }
 

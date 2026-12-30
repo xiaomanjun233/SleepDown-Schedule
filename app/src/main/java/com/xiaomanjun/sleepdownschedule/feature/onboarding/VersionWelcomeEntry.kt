@@ -3,7 +3,7 @@ package com.xiaomanjun.sleepdownschedule.feature.onboarding
 import android.content.Context
 import android.content.Intent
 import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.MainActivity
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 
 internal enum class VersionWelcomeMode {
@@ -47,7 +47,7 @@ internal object VersionWelcomeEntry {
     fun replay(context: Context, mode: VersionWelcomeMode = VersionWelcomeMode.ColorOsOnboarding) {
         context.startActivity(
             writeModeExtra(
-                Intent(context, MainActivity::class.java)
+                AppComponentNames.intentFor(context, AppComponentNames.MainActivity)
                     .putExtra(ReplayExtra, true)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION),
                 mode,

@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownTimeSectionDivider
+import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownTimeSectionDivider
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleDisplayDay
@@ -104,16 +104,16 @@ internal fun LazyListScope.dayScheduleItems(
             CompositionLocalProvider(LocalCourseTextMotionFrozen provides rememberUpdatedState(scrolling())) {
                 DayTimelineCourse(
                     course = course,
-                    currentWeek = day.week ?: effectiveCurrentWeek(config, date),
+                    currentWeek = day.weekFor(course) ?: effectiveCurrentWeek(config, date),
                     periods = day.periods,
                     cardColor = cardColor,
                     backdrop = backdrop,
                     config = config,
                     onCourseClick = onCourseClick,
                     tabletFontScale = tabletFontScale,
-                    readOnly = day.readOnly,
+                    readOnly = day.readOnly(course),
                     occurrenceDate = date,
-                    muted = day.cancelled
+                    muted = day.muted(course)
                 )
             }
         }

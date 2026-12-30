@@ -23,11 +23,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.adaptiveWeekCardCornerRadius
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.currentWindowSizeDp
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.ui.layout.adaptiveWeekCardCornerRadius
+import com.xiaomanjun.sleepdownschedule.ui.layout.currentWindowSizeDp
 import com.xiaomanjun.sleepdownschedule.domain.schedule.customTimeRangeOrNull
+import com.xiaomanjun.sleepdownschedule.domain.schedule.followsTeachingCalendar
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseOverlayCardContent
 import com.xiaomanjun.sleepdownschedule.feature.course.card.homeForegroundColor
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSwitchGroup
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.LocalCourseOverlapPreview
@@ -36,7 +38,7 @@ import com.xiaomanjun.sleepdownschedule.feature.home.overlay.ScheduleOverlapEntr
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.glass.ui.MutedCourseLightColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.glassForegroundColor
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 
 @Composable
 internal fun WeekDayColumn(
@@ -129,10 +131,10 @@ internal fun WeekDayColumn(
                         week = editWeek,
                         startSlot = meta.startSlot,
                         endSlot = meta.endSlot,
-                        editingAllowed = editingAllowed,
-                        muted = muted,
-                        adjustmentLabel = overlapAdjustmentLabel,
-                        adjustedOccurrenceDate = overlapAdjustedDate,
+                        editingAllowed = editingAllowed || !meta.course.followsTeachingCalendar,
+                        muted = muted && meta.course.followsTeachingCalendar,
+                        adjustmentLabel = overlapAdjustmentLabel.takeIf { meta.course.followsTeachingCalendar },
+                        adjustedOccurrenceDate = overlapAdjustedDate.takeIf { meta.course.followsTeachingCalendar },
                         isTopInGrid = meta.isTopInGrid
                     )
                 }
@@ -186,8 +188,8 @@ internal fun WeekDayColumn(
                     ),
                     editState = editState,
                     editActions = editActions,
-                    editingAllowed = editingAllowed,
-                    muted = muted,
+                    editingAllowed = editingAllowed || !segment.course.followsTeachingCalendar,
+                    muted = muted && segment.course.followsTeachingCalendar,
                     onDragStateChanged = onDragStateChanged
                 )
                 if (!hiddenByOverlap) segment.course.customTimeRangeOrNull()?.let { (start, end) ->

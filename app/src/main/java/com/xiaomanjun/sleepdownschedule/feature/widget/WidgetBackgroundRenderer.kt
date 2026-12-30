@@ -3,8 +3,6 @@ package com.xiaomanjun.sleepdownschedule.feature.widget
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.*
 import com.xiaomanjun.sleepdownschedule.core.wallpaper.*
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -34,14 +32,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceEntity
 import com.xiaomanjun.sleepdownschedule.model.widget.WidgetAppearanceVariant
-
-data class WidgetRenderSize(val widthDp: Int, val heightDp: Int)
-
-internal fun normalizedWidgetRenderSize(widthDp: Int, heightDp: Int): WidgetRenderSize =
-    WidgetRenderSize(
-        widthDp = widthDp.coerceAtLeast(80),
-        heightDp = heightDp.coerceAtLeast(80)
-    )
 
 data class WidgetBackgroundResult(
     val bitmap: Bitmap,
@@ -428,7 +418,7 @@ internal object WidgetBackgroundRenderer {
             source.height().coerceAtLeast(1)
         )
         val target = RectF(0f, 0f, output.width.toFloat(), output.height.toFloat())
-        val fillPath = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.continuousRoundedRectPath(
+        val fillPath = com.xiaomanjun.sleepdownschedule.ui.designsystem.continuousRoundedRectPath(
             target, cornerRadiusX, cornerRadiusY
         )
         val canvas = Canvas(output)
@@ -444,7 +434,7 @@ internal object WidgetBackgroundRenderer {
         }
         val outlineInset = (0.55f * minOf(sx, sy)).coerceAtLeast(0.5f)
         val outlineRegion = RectF(target).apply { inset(outlineInset, outlineInset) }
-        val outlinePath = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.continuousRoundedRectPath(
+        val outlinePath = com.xiaomanjun.sleepdownschedule.ui.designsystem.continuousRoundedRectPath(
                 outlineRegion,
                 (cornerRadiusX - outlineInset).coerceAtLeast(0f),
                 (cornerRadiusY - outlineInset).coerceAtLeast(0f)

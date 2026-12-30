@@ -1,5 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.domain.course
 
+import com.xiaomanjun.sleepdownschedule.domain.schedule.conflictsWith
 import com.xiaomanjun.sleepdownschedule.model.*
 
 import org.junit.Assert.assertEquals
@@ -154,6 +155,52 @@ class CourseConflictResolutionTest {
         )
         assertEquals(2, groups.size)
         assertFalse(groups.any(WeekConflictGroup::hasConflict))
+    }
+
+    @Test
+    fun `checkConflictsForAddedCourses resolves target date rules and flags missing combo times`() {
+        val termStart = java.time.LocalDate.of(2026, 9, 7)
+        val week2Monday = termStart.plusWeeks(1)
+        val config = defaultConfig().copy(
+            termStartDate = termStart.toString(),
+            autoCurrentWeek = true,
+            activeTimetableComboId = 1L,
+        )
+        val basePeriods = listOf(PeriodEntity(1, "08:00", "08:45", 1))
+        val catalog = TimetableCatalog(
+            times = listOf(
+                PeriodSchemeTimeEntity(10L, 1, "08:00", "08:45"),
+                PeriodSchemeTimeEntity(20L, 1, "08:30", "09:15"),
+            ),
+            combos = listOf(TimetableComboEntity(1L, "组合", 10L)),
+            rules = listOf(TimetableDateRuleEntity(1L, 0, 20L, week2Monday.toString(), week2Monday.toString())),
+        )
+        val existingFixed = course(8, periods = listOf(1), weeks = listOf(2)).copy(
+            customStartTime = "08:55",
+            customEndTime = "09:10",
+        )
+        val added = course(0, periods = listOf(1), weeks = listOf(1, 2))
+
+        val check = checkConflictsForAddedCourses(
+            added = listOf(added),
+            courses = listOf(existingFixed),
+            config = config,
+            periods = basePeriods,
+            catalog = catalog,
+            today = termStart,
+        )
+        assertEquals(listOf(2), check.conflictWeeks)
+        assertEquals(null, check.unresolvedTimingReason)
+
+        val brokenComboCheck = checkConflictsForAddedCourses(
+            added = listOf(added),
+            courses = emptyList(),
+            config = config,
+            periods = basePeriods,
+            catalog = TimetableCatalog(),
+            today = termStart,
+        )
+        assertTrue(brokenComboCheck.unresolvedTimingReason != null)
     }
 
     private fun course(

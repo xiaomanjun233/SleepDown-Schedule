@@ -189,9 +189,9 @@ class FreeAiQuotaTest {
 
     @Test
     fun ringColorTransitionsFromGreenThroughYellowToRed() {
-        val full = com.xiaomanjun.sleepdownschedule.core.ui.controls.conicQuotaRingColor(1f, isExhausted = false, isUnlimited = false, darkSurface = true)
-        val half = com.xiaomanjun.sleepdownschedule.core.ui.controls.conicQuotaRingColor(0.5f, isExhausted = false, isUnlimited = false, darkSurface = true)
-        val empty = com.xiaomanjun.sleepdownschedule.core.ui.controls.conicQuotaRingColor(0f, isExhausted = true, isUnlimited = false, darkSurface = true)
+        val full = com.xiaomanjun.sleepdownschedule.ui.controls.conicQuotaRingColor(1f, isExhausted = false, isUnlimited = false, darkSurface = true)
+        val half = com.xiaomanjun.sleepdownschedule.ui.controls.conicQuotaRingColor(0.5f, isExhausted = false, isUnlimited = false, darkSurface = true)
+        val empty = com.xiaomanjun.sleepdownschedule.ui.controls.conicQuotaRingColor(0f, isExhausted = true, isUnlimited = false, darkSurface = true)
         assertTrue(full.green > full.red)
         assertTrue(half.red > 0.8f && half.green > 0.7f && half.blue < 0.2f)
         assertTrue(empty.red > empty.green)

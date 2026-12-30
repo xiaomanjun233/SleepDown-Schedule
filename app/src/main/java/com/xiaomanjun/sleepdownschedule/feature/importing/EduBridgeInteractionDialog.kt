@@ -25,9 +25,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduBridgeInteractionRequest
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.EduPromptCredentialType
 import com.xiaomanjun.sleepdownschedule.feature.importing.web.eduPromptCredentialType
@@ -259,7 +260,7 @@ internal fun EduBridgeInteractionDialog(
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
                 )
-                com.xiaomanjun.sleepdownschedule.core.ui.settings.SettingsNumberPicker(
+                com.xiaomanjun.sleepdownschedule.ui.settings.SettingsNumberPicker(
                     value = selectedIndex,
                     onValueChange = { selectedIndex = it },
                     range = request.options.indices,

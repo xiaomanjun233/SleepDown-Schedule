@@ -1,10 +1,16 @@
 package com.xiaomanjun.sleepdownschedule.data.repository
-
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.domain.schedule.inferPeriodCounts
+import com.xiaomanjun.sleepdownschedule.domain.schedule.totalPeriodCount
+import com.xiaomanjun.sleepdownschedule.domain.schedule.withDerivedScheduleTermState
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 internal fun normalizeConfigForSchedule(config: ScheduleConfigEntity, scheduleId: Int): ScheduleConfigEntity {
+    val safeTotalWeeks = config.totalWeeks.coerceIn(1, 60)
     return config.copy(
         id = scheduleId,
+        totalWeeks = safeTotalWeeks,
+        currentWeek = config.currentWeek.coerceIn(1, safeTotalWeeks),
         // Keep the legacy field readable in Room/backups, but all live schedules use dates.
         // Missing opening dates retain their stored week until the user supplies the date.
         autoCurrentWeek = true,

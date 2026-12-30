@@ -9,6 +9,7 @@ import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskFiles
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -115,7 +116,7 @@ class AiEduWorkspaceThreadTest {
         AiTaskWorkspace(app, workspace).use { task ->
             val written = task.execute(TaskWorkspaceTool, buildJsonObject { put("operation", "WRITE"); put("path", "adapter.js"); put("text", script); put("expectedHash", "") })
             val hash = JSONObject(written.text).getString("sha256")
-            fun run(hash: String) = onWorker { task.execute("RUN_SCRIPT", buildJsonObject {
+            fun run(hash: String) = onWorker { task.executeSuspend("RUN_SCRIPT", buildJsonObject {
                 put("path", "adapter.js"); put("expectedHash", hash); put("timeSlots", "api")
             }) }
             run(hash)
@@ -187,9 +188,9 @@ class AiEduWorkspaceThreadTest {
         }
     }
 
-    private fun <T> onWorker(action: () -> T): T {
+    private fun <T> onWorker(action: suspend () -> T): T {
         val executor = Executors.newSingleThreadExecutor()
-        val future = executor.submit<T> { action() }
+        val future = executor.submit<T> { runBlocking { action() } }
         try {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (!future.isDone && System.nanoTime() < deadline) {

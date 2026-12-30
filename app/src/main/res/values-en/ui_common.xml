@@ -75,7 +75,7 @@ Tap a card to choose its time</string>
     <string name="ui_ics_parse_error">Couldn’t parse the ICS file.</string>
     <string name="ui_ics_file_error">Couldn’t read the ICS file.</string>
     <string name="ui_enable_daily_ai_title">Enable daily free AI?</string>
-    <string name="ui_enable_daily_ai_message">SleepDown provides a daily free AI allowance for people without their own endpoint. It works with the AI assistant, chat and academic import, and can be changed or disabled in AI settings.</string>
+    <string name="ui_enable_daily_ai_message">SleepDown provides a daily free AI allowance for people without their own endpoint. It works with the AI assistant, chat and academic import, and can be changed or disabled under AI service providers.</string>
     <string name="ui_not_now">Not now</string>
     <string name="ui_enable">Enable</string>
     <string name="ui_agreement_updated">“%1$s” was updated. Review and accept it to continue.</string>
@@ -164,6 +164,7 @@ Classes on days off remain as grey cards. Make-up days use the corresponding ori
     <string name="auto_refresh_change_summary">%1$d changes · %2$d selected</string>
     <string name="auto_refresh_term_info">Term information</string>
     <string name="auto_refresh_shorten_warning">Shortening to %1$d weeks will hide %3$d class arrangement(s) in %2$s (kept locally and restored if weeks increase). Uncheck Term information to apply course changes only.</string>
+    <string name="auto_refresh_partial_parse_warning">%1$d timetable row(s) could not be parsed. Deletions and week shortening are disabled for this review.</string>
     <string name="auto_refresh_select_none">Select none</string>
     <string name="auto_refresh_original_info">Original information</string>
     <string name="auto_refresh_updated_info">Updated information</string>

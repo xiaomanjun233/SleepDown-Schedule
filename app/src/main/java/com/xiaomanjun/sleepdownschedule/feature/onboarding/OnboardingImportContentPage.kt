@@ -54,7 +54,7 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.text.rememberCouiTextStyle
 import com.xiaomanjun.sleepdownschedule.ui.controls.CouiFormTabs
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSelectionDialog
 import com.xiaomanjun.sleepdownschedule.feature.importing.InlineRegularImportHostState
 import com.xiaomanjun.sleepdownschedule.feature.importing.NormalizedAiManualImportScreen

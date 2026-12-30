@@ -8,10 +8,11 @@ import android.os.Bundle
 import android.util.Log
 import androidx.room.InvalidationTracker
 import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.core.lifecycle.ApplicationScopeOwner
+import com.xiaomanjun.sleepdownschedule.core.ui.theme.systemUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.data.preferences.ReminderPreferenceKeys
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ColorOSCourseMapper
-import com.xiaomanjun.sleepdownschedule.feature.widget.WidgetCourseColors
-import com.xiaomanjun.sleepdownschedule.feature.widget.providers.widgetUsesDarkTheme
+import com.xiaomanjun.sleepdownschedule.glass.ui.CourseCardColorResolver
 import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 object ColorOSCourseBridge {
     private const val TAG = "ColorOSCourseBridge"
@@ -37,14 +39,21 @@ object ColorOSCourseBridge {
     private const val REFRESH_DEBOUNCE_MS = 250L
 
     private val installed = AtomicBoolean(false)
+    private val workerStarted = AtomicBoolean(false)
     private val handler = Handler(Looper.getMainLooper())
-    private var applicationContext: Context? = null
-    private var pendingReason = "schedule_changed"
+    @Volatile private var applicationContext: Context? = null
+    private val pendingReason = AtomicReference("schedule_changed")
     private val refreshRequests = Channel<String>(Channel.CONFLATED)
-    private val worker = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-        for (reason in refreshRequests) dispatchRefresh(reason)
+    private val firstRefresh = Runnable { refreshRequests.trySend(pendingReason.get()) }
+
+    private fun ensureWorker(context: Context) {
+        if (!workerStarted.compareAndSet(false, true)) return
+        val scope = (context.applicationContext as? ApplicationScopeOwner)?.applicationScope
+            ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        scope.launch(Dispatchers.IO) {
+            for (reason in refreshRequests) dispatchRefresh(reason)
+        }
     }
-    private val firstRefresh = Runnable { refreshRequests.trySend(pendingReason) }
 
     private val databaseObserver = object : InvalidationTracker.Observer(
         "courses",
@@ -60,14 +69,18 @@ object ColorOSCourseBridge {
     }
 
     fun install(context: Context, database: AppDatabase) {
-        applicationContext = context.applicationContext
+        val app = context.applicationContext
+        applicationContext = app
         if (!installed.compareAndSet(false, true)) return
+        ensureWorker(app)
         database.invalidationTracker.addObserver(databaseObserver)
         scheduleRefresh("process_started", delayMillis = 0L)
     }
 
     fun notifyScheduleChanged(context: Context, reason: String = "manual") {
-        applicationContext = context.applicationContext
+        val app = context.applicationContext
+        applicationContext = app
+        ensureWorker(app)
         scheduleRefresh(reason, delayMillis = 0L)
     }
 
@@ -95,13 +108,13 @@ object ColorOSCourseBridge {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     internal fun courseColorResolver(context: Context, state: AppState): (CourseEntity) -> Int {
-        val dark = widgetUsesDarkTheme(context)
-        val assignments = WidgetCourseColors.assignments(context, state, dark)
-        return { course -> WidgetCourseColors.color(state.config, course, assignments) }
+        val dark = systemUsesDarkTheme(context)
+        val assignments = CourseCardColorResolver.assignments(context, state, dark)
+        return { course -> CourseCardColorResolver.color(state.config, course, assignments) }
     }
 
     private fun scheduleRefresh(reason: String, delayMillis: Long = REFRESH_DEBOUNCE_MS) {
-        pendingReason = reason
+        pendingReason.set(reason)
         handler.removeCallbacks(firstRefresh)
         handler.postDelayed(firstRefresh, delayMillis)
     }

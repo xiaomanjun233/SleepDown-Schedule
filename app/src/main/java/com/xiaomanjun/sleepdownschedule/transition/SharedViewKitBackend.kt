@@ -16,7 +16,12 @@ import kotlin.math.roundToInt
 
 /** Owns only the SDK handshake. Business anchors and source pixels stay in the existing payload. */
 internal class SharedViewKitBackend(
-    private val api: SharedViewKitApi = PlatformSharedViewKitApi
+    private val api: SharedViewKitApi = PlatformSharedViewKitApi,
+    private val onOneWayOpenFinished: (TransitionSession) -> Unit = { session ->
+        if (TransitionRouteCatalog.get(session.routeId).oneWay && session.moveTo(TransitionSessionState.Finished)) {
+            TransitionPayloadStore.remove(session.id)
+        }
+    },
 ) : TransitionBackend {
     override val name = "sharedViewKit"
     private val handler = Handler(Looper.getMainLooper())
@@ -55,7 +60,7 @@ internal class SharedViewKitBackend(
             if (projection != null) projection.release() else {
                 sourceView.alpha = originalAlpha
                 sourceView.visibility = originalVisibility
-                (sourceView as? LiveTransitionSourceView)?.clearSoftwareFrame()
+                (sourceView as? SoftwareFrameTransitionSource)?.clearSoftwareFrame()
             }
             kitBitmap?.let { if (!it.isRecycled) it.recycle() }
             kitReturnBitmap?.let { if (!it.isRecycled) it.recycle() }
@@ -87,10 +92,10 @@ internal class SharedViewKitBackend(
         if (!request.route.oneWay && capabilities.missingTargetBackType == null) return rejected("safeReturnUnavailable")
         val viewBounds = liveView?.liveTransitionBoundsOnScreen(request.activity)
         if (liveView != null && viewBounds == null) return rejected("liveSourceBoundsUnavailable")
-        val radius = (liveView as? LiveTransitionSourceView)?.sourceRadiusPx ?: anchor.cornerRadiusPx
+        val radius = (liveView as? SoftwareFrameTransitionSource)?.sourceRadiusPx ?: anchor.cornerRadiusPx
         // Keep the ROM's software input private. Some ROMs reclaim it after rejection or return.
         val kitBitmap = when (liveView) {
-            is LiveTransitionSourceView -> {
+            is SoftwareFrameTransitionSource -> {
                 val screenBounds = checkNotNull(viewBounds)
                 val window = payload?.openingSourceWindow ?: request.activity.window
                 val beforePress = liveView.copyRestFrame(window, screenBounds)
@@ -113,7 +118,7 @@ internal class SharedViewKitBackend(
             kitBitmap?.recycle()
             return rejected(AnimationInProgressReason)
         }
-        if (liveView is LiveTransitionSourceView &&
+        if (liveView is SoftwareFrameTransitionSource &&
             (liveView.liveTransitionBoundsOnScreen(request.activity) != viewBounds ||
                 !liveView.prepareSoftwareFrame(kitBitmap))) {
             kitBitmap?.recycle()
@@ -137,7 +142,7 @@ internal class SharedViewKitBackend(
         }
         if (!session.moveTo(TransitionSessionState.NativeRegistered)) {
             (sourceView as? SharedViewKitSourceView)?.release()
-            (sourceView as? LiveTransitionSourceView)?.clearSoftwareFrame()
+            (sourceView as? SoftwareFrameTransitionSource)?.clearSoftwareFrame()
             kitBitmap?.recycle()
             return rejected("invalidSessionState")
         }
@@ -282,7 +287,7 @@ internal class SharedViewKitBackend(
             if (resource.session.moveFrom(TransitionSessionState.NativeRunning, TransitionSessionState.Open)) {
                 disarm(resource)
                 if (movingSession == resource.session.id) movingSession = null
-                ActivityTransitionCoordinator.finishOneWayOpen(resource.session)
+                onOneWayOpenFinished(resource.session)
             }
         }
     }
@@ -414,24 +419,3 @@ internal fun boundsForKit(root: View, anchor: TransitionAnchorFrame, capabilitie
     return Rect(bounds.left.roundToInt() + offset[0], bounds.top.roundToInt() + offset[1],
         bounds.right.roundToInt() + offset[0], bounds.bottom.roundToInt() + offset[1])
 }
-
-/**
- * Compose GraphicsLayer snapshots are Config#HARDWARE, which the vendor handshake rejects while
- * reading the return mask color. Always hand the Kit an independent ARGB_8888 copy: the payload
- * bitmap then stays valid for Legacy fallback even if the vendor recycles its own input.
- */
-internal fun Bitmap.softwareCopyForKit(radiusPx: Float): Bitmap? = runCatching {
-    if (isRecycled) return@runCatching null
-    val software = copy(Bitmap.Config.ARGB_8888, false) ?: return@runCatching null
-    val radius = radiusPx.coerceIn(0f, minOf(width, height) / 2f)
-    if (radius == 0f) return@runCatching software
-    try {
-        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { rounded ->
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                shader = android.graphics.BitmapShader(software, android.graphics.Shader.TileMode.CLAMP,
-                    android.graphics.Shader.TileMode.CLAMP)
-            }
-            android.graphics.Canvas(rounded).drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
-        }
-    } finally { software.recycle() }
-}.getOrNull()

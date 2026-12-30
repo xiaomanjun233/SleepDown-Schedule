@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import com.xiaomanjun.sleepdownschedule.AiImportHistoryActivity
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
@@ -337,7 +337,7 @@ internal suspend fun launchAiImportHistoryTransition(
         val result = ActivityTransitionCoordinator.open(
             activity,
             TransitionRouteId.AiProgressToHistory,
-            Intent(context, AiImportHistoryActivity::class.java),
+            AppComponentNames.intentFor(context, AppComponentNames.AiImportHistoryActivity),
             TransitionPayload(
                 openingAnchor = anchor,
                 returnAnchorProvider = returnAnchor(anchor),

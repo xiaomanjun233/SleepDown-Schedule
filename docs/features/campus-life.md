@@ -17,7 +17,14 @@
 
 ## 2. 学校功能包与本地安全存储
 
+设置页和控制中心共用 `CampusSchoolAccountPage`。页面负责导航和绘制，`CampusAccountState` 管理目录、账号概览和每次进入登录页的请求，`CampusAccountStore` 在 IO 线程读取本地文件、解密及保存凭据。`CampusSchoolIndex` 在后台合并学校名称与适配器，目录更新失败时仍可搜索已有学校。
+
+登录草稿只预填非密钥字段。只有已保存的教务地址与本次提交一致时，留空的密钥字段才能复用原值。登录校验返回后还要核对页面是否仍在、账号是否已切换。退出登录会保留下载的学校包。
+
 - **支持能力**：统一学校账号登录、考试安排（自动同步缓存考试至课表、日期列 + 倒计时徽标、按学期归类）、成绩查询（平均分/GPA/排序）、学分统计、课表更新与内嵌 AI 助理（可读取本地校园缓存回答考试、成绩与学分问题）。
+- **账号隔离**　成绩、学分、考试、同步时间和待核对课表绑定到学校与本地账号标识。凭据改变或退出时更换随机标识，旧请求不能向新账号回写。缺少归属标识的旧缓存需成功刷新后才能展示，已写入本地课表的数据保留。
+- **考试同步**　整批校验名称、日期和时间，明确标注「未安排 / 待定」或仅含日期的考试会保留进考试缓存和列表（标记时间未安排，不写入课表）；其他无法解析的行仍整批拒绝并保留上次的缓存与课表。只有开始时间时按两小时计算。课表用节次定位卡片，用原始起止时刻显示和提醒。只有完整的新查询可以替换当前课表中来自同一学校的同步考试。明确返回空列表会移除这些考试，只有历史记录、全部未安排或回放缓存时不删除考试。
+- **其他记录**由学校账号页按标准包的 `records` 声明显示，例如选课查询。进入后按需读取，离开即丢弃结果，不参与后台刷新和 AI 查询。
 - **考试状态**由 `CampusExamAgenda` 按设备本地时间判断。到达缓存中的结束时间后，考试归入对应学期的历史记录。当天缺少可解析结束时间的记录保留到次日。控制中心可见时跨过结束时间或午夜会重新计算卡片和详情列表，无需再次请求教务。助理查询沿用相同的判断。
 - **凭据隔离**：学校账号密码由 `CampusCredentialStore` 经 `AndroidKeyStore` AES-256-GCM 加密保存在本地，已通过系统备份规则排除出 Android 云备份，且绝不写入 `.sleepdown` 备份或上传至 SleepDown 服务器。
 - **课表自动刷新**：`CampusTimetableRefreshWorker` 与 `AutoRefreshScheduleWorker` 均受隐私同意门控保护；检测到课表差异后通过核对页由用户勾选确认再写入主库。
@@ -28,7 +35,9 @@
 
 索引可另行声明 `packs/<id>/extension.json`。拓展独立校验和更新，刷新当前学校目录时即使标准包版本未变也能发现拓展。下载或解析失败保留已有可用副本，目录撤下能力后隐藏入口。拓展失败不影响标准教务功能。
 
-`CampusPackRuntime` 按包、版本和配置复用会话。切换教务地址需重新输入凭据。HTTP 跳转只发送目标来源及路径匹配的 Cookie，跨来源不转发原请求头和正文，拒绝 HTTPS 降级。学期回退只在主请求校验成功且课程列表确实为空时发生，每个候选独立执行预请求。按周平铺兼容整周返回 JSON `null`，其他缺失列表按错误处理。成绩和考试分页遇到重复、缺页或达到上限仍未取齐时终止本次查询。
+声明 [webLogin](https://github.com/HaoZai000/edu-ai-dock/blob/main/campus-packs/docs/extensions/web-login.md) 时，浏览器打开包指定的门户并展示操作指引。门户和教务目录可以分属同一学校的不同主机。用户进入教务系统后，应用仅从固定的教务 HTTPS 目录读取会话，首个预请求验证通过后加密保存。客户端负责发送和续期 Cookie，脚本无法读取会话。教务请求不得离开指定目录，重定向、401 或 403 需要重新网页登录。续期结果仅写回原绑定，退出或重新绑定后旧请求不能覆盖新会话。
+
+普通登录与旧 Cookie 模式下，`CampusPackRuntime` 按包、版本和配置复用会话。切换教务地址需重新输入凭据。HTTP 跳转只发送目标来源及路径匹配的 Cookie，跨来源不转发原请求头和正文，拒绝 HTTPS 降级。学期回退只在主请求校验成功且课程列表确实为空时发生，每个候选独立执行预请求。按周平铺兼容整周返回 JSON `null`，其他缺失列表按错误处理。成绩和考试分页遇到重复、缺页或达到上限仍未取齐时终止本次查询。
 
 带 `captcha_models` 的功能包在登录步骤执行 `captcha(image, '模型名')`（仅声明一个模型时可省略模型名）时，由 `CampusCaptchaEngine` 在本机完成 `linear_char` / `cnn_char` 推理。测试登录、手动同步和后台课表刷新都走同一条默认识别路径，不需要用户填写验证码。
 
@@ -50,4 +59,4 @@
 
 在上游 `campus-packs` 目录执行 `python pack.py check --all` 和 `python validate_pack.py`。将 `CAMPUS_PACK_FIXTURES` 设为该目录的绝对路径，若有 `CAMPUS_PACKS_DIR` 则指向同一目录。在本项目执行 `:app:testDebugUnitTest --rerun --tests '*Campus*'`。切换新旧快照时保留 `--rerun`，确保测试实际读取新文件。
 
-`CampusPackParserTest` 核对索引与包文件，`CampusPackCasesTest` 用 Kotlin 表达式引擎回放上游合成响应。`CampusPackProtocolTest`、`CampusPackRuntimeTest` 和 `CampusClassroomsTest` 使用本地模拟服务验证请求与更新。`CampusCardLayoutTest` 和 `CampusControlCenterTest` 验证卡片编排、按学校保存和二级页返回。真实登录和教务数据需另行验收。
+`CampusPackParserTest` 核对索引与包文件，`CampusPackCasesTest` 用 Kotlin 表达式引擎回放上游合成响应。`CampusPackProtocolTest`、`CampusPackRuntimeTest` 和 `CampusClassroomsTest` 使用本地模拟服务验证请求与更新。`CampusWebLoginTest` 验证跨主机门户、目录限制、脚本隔离和会话失效。`CampusCardLayoutTest` 和 `CampusControlCenterTest` 验证卡片编排、按学校保存和二级页返回。真实登录和教务数据需另行验收。

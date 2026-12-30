@@ -10,6 +10,7 @@ import com.xiaomanjun.sleepdownschedule.feature.importing.CloudShortCode
 import com.xiaomanjun.sleepdownschedule.feature.importing.IcsScheduleCodec
 import com.xiaomanjun.sleepdownschedule.feature.importing.ScheduleJsonShare
 import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.model.TimetableCatalog
@@ -19,6 +20,81 @@ import kotlinx.coroutines.withContext
 
 enum class ScheduleShareType { SHORT_CODE, JSON, ICS }
 
+/** Explicit privacy scope for schedule sharing: defaults to courses only, without notes or personal items. */
+data class ScheduleShareScope(
+    val includeExams: Boolean = false,
+    val includeTodos: Boolean = false,
+    val includeNotes: Boolean = false,
+)
+
+data class ScheduleShareSummary(
+    val courseCount: Int,
+    val examCount: Int,
+    val todoCount: Int,
+    val courseNoteCount: Int,
+    val examNoteCount: Int,
+    val todoNoteCount: Int,
+) {
+    fun includedItemCount(scope: ScheduleShareScope): Int =
+        courseCount +
+            (if (scope.includeExams) examCount else 0) +
+            (if (scope.includeTodos) todoCount else 0)
+
+    fun includedNoteCount(scope: ScheduleShareScope): Int =
+        courseNoteCount +
+            (if (scope.includeExams) examNoteCount else 0) +
+            (if (scope.includeTodos) todoNoteCount else 0)
+}
+
+internal fun summarizeScheduleShare(courses: List<CourseEntity>): ScheduleShareSummary {
+    var courseCount = 0
+    var examCount = 0
+    var todoCount = 0
+    var courseNoteCount = 0
+    var examNoteCount = 0
+    var todoNoteCount = 0
+    courses.forEach { item ->
+        val hasNote = !item.note.isNullOrBlank()
+        when (item.itemType) {
+            CourseItemType.COURSE -> {
+                courseCount++
+                if (hasNote) courseNoteCount++
+            }
+            CourseItemType.EXAM -> {
+                examCount++
+                if (hasNote) examNoteCount++
+            }
+            CourseItemType.TODO -> {
+                todoCount++
+                if (hasNote) todoNoteCount++
+            }
+        }
+    }
+    return ScheduleShareSummary(courseCount, examCount, todoCount, courseNoteCount, examNoteCount, todoNoteCount)
+}
+
+internal fun filterCoursesForShare(
+    courses: List<CourseEntity>,
+    scope: ScheduleShareScope = ScheduleShareScope(),
+): List<CourseEntity> = courses.mapNotNull { item ->
+    val allowed = when (item.itemType) {
+        CourseItemType.COURSE -> true
+        CourseItemType.EXAM -> scope.includeExams
+        CourseItemType.TODO -> scope.includeTodos
+    }
+    if (!allowed) return@mapNotNull null
+    // Preserve optional explicit calendar date for non-course events, while always stripping
+    // source account sync identity (e.g. campus-exam pack/binding prefix).
+    val sanitizedExternalKey = if (item.itemType != CourseItemType.COURSE) {
+        com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.extractDate(item.externalKey)
+            ?.let { date -> com.xiaomanjun.sleepdownschedule.domain.schedule.CourseEventDate.withDate("event", date) }
+    } else null
+    item.copy(
+        note = if (scope.includeNotes) item.note else null,
+        externalKey = sanitizedExternalKey,
+    )
+}
+
 /** Capture the selected schedule and catalog together before leaving the UI dispatcher. */
 internal class ScheduleShareSource(
     private val name: String,
@@ -27,25 +103,30 @@ internal class ScheduleShareSource(
     private val courses: List<CourseEntity>,
     private val catalog: TimetableCatalog
 ) {
-    suspend fun share(context: Context, type: ScheduleShareType) {
+    suspend fun share(context: Context, type: ScheduleShareType, scope: ScheduleShareScope = ScheduleShareScope()) {
+        val scopedCourses = filterCoursesForShare(courses, scope)
+        if (courses.isNotEmpty() && scopedCourses.isEmpty()) {
+            Toast.makeText(context, context.getString(R.string.share_empty_scope), Toast.LENGTH_SHORT).show()
+            return
+        }
         try {
             when (type) {
                 ScheduleShareType.SHORT_CODE -> {
                     Toast.makeText(context, context.getString(R.string.share_generating_code), Toast.LENGTH_SHORT).show()
                     val created = withContext(Dispatchers.IO) {
-                        CloudShortCode.create(CloudShortCode.buildPayload(config, periods, courses, catalog))
+                        CloudShortCode.create(CloudShortCode.buildPayload(config, periods, scopedCourses, catalog))
                     }
                     shareScheduleShortCode(context, name, created.code)
                 }
                 ScheduleShareType.JSON -> {
                     val file = withContext(Dispatchers.IO) {
-                        ScheduleJsonShare.writeShareFile(context, name, config, periods, courses, catalog)
+                        ScheduleJsonShare.writeShareFile(context, name, config, periods, scopedCourses, catalog)
                     }
                     shareScheduleJson(context, name, file)
                 }
                 ScheduleShareType.ICS -> {
                     val file = withContext(Dispatchers.IO) {
-                        IcsScheduleCodec.writeShareFile(context, name, config, periods, courses, catalog)
+                        IcsScheduleCodec.writeShareFile(context, name, config, periods, scopedCourses, catalog)
                     }
                     shareScheduleIcs(context, name, file)
                 }

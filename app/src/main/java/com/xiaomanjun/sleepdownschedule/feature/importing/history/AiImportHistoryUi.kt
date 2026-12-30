@@ -1,4 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing.history
+import com.xiaomanjun.sleepdownschedule.core.identity.AppComponentNames
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import com.xiaomanjun.sleepdownschedule.data.repository.scheduleData
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -50,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.scroll.couiVerticalScroll
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeleteBottomSpace
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.CardDeletionSelection
@@ -59,7 +62,7 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.DetailActivityScaffold
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import com.xiaomanjun.sleepdownschedule.ui.settings.CouiSettingsTabletDetailPaneScaffold
 import com.xiaomanjun.sleepdownschedule.feature.importing.*
 import com.xiaomanjun.sleepdownschedule.feature.importing.progress.*
@@ -132,10 +135,10 @@ open class AiImportHistoryActivityHost : LocalizedActivity() {
                                     ActivityTransitionCoordinator.open(
                                         activity = this@AiImportHistoryActivityHost,
                                         routeId = TransitionRouteId.AiHistoryToDetail,
-                                        intent = Intent(
+                                        intent = AppComponentNames.intentFor(
                                             this@AiImportHistoryActivityHost,
-                                            AiImportHistoryDetailActivity::class.java
-                                        ).putExtra(AiImportHistoryDetailActivityHost.EntryIdExtra, entry.id),
+                                            AppComponentNames.AiImportHistoryDetailActivity
+                                        ).putExtra(AiImportHistoryEntryIdExtra, entry.id),
                                         payload = TransitionPayload(
                                             openingAnchor = anchor,
                                             // The row may scroll, be reshuffled or disappear while the

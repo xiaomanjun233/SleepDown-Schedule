@@ -42,12 +42,12 @@ import com.xiaomanjun.sleepdownschedule.core.ui.interaction.findActivity
 import androidx.compose.ui.util.lerp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.glass.components.InteractiveHighlight
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeBlur
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.homeChromeGlassSurfaceAlpha
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownFloatingAddButton
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.dockImeCompensationPx
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.excludeParentPullGesture
+import com.xiaomanjun.sleepdownschedule.ui.interaction.dockImeCompensationPx
+import com.xiaomanjun.sleepdownschedule.ui.interaction.excludeParentPullGesture
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalAdaptiveGlass
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.withRecordingDensity

@@ -35,16 +35,16 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.WeekDockScrollPadding
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.pageVerticalScroll
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.HomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.interaction.pageVerticalScroll
+import com.xiaomanjun.sleepdownschedule.ui.layout.HomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalCourseTextMotionFrozen
 import com.xiaomanjun.sleepdownschedule.core.ui.text.LocalHomeTextContrastFrozen
-import com.xiaomanjun.sleepdownschedule.currentTimelinePeriod
+import com.xiaomanjun.sleepdownschedule.domain.schedule.currentTimelinePeriod
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleDisplayWeek
-import com.xiaomanjun.sleepdownschedule.domain.schedule.adjustedTeachingWeekForDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceDate
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.resolvedTimeSlotCourses
@@ -52,7 +52,6 @@ import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleAdjustmentForDat
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleDisplayWeek
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekForDateOrNull
 import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekdayOffset
-import com.xiaomanjun.sleepdownschedule.domain.schedule.teachingDateForSchedule
 import com.xiaomanjun.sleepdownschedule.feature.home.LocalHomePagerStartOverflow
 import com.xiaomanjun.sleepdownschedule.feature.home.TrackHomeWallpaperTextMotion
 import com.xiaomanjun.sleepdownschedule.feature.home.homeSidebarOverflowClip
@@ -63,7 +62,7 @@ import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
 import com.xiaomanjun.sleepdownschedule.glass.glassBackdropProducer
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassCombinedBackdrop
 import com.xiaomanjun.sleepdownschedule.glass.rememberGlassLayerBackdrop
-import com.xiaomanjun.sleepdownschedule.scheduleWeekStartDate
+import com.xiaomanjun.sleepdownschedule.domain.schedule.scheduleWeekStartDate
 
 @Composable
 internal fun SinglePillWeekScheduleScreen(
@@ -100,8 +99,7 @@ internal fun SinglePillWeekScheduleScreen(
     fun openOccurrence(course: CourseEntity, week: Int, bounds: Rect?) {
         val original = state.courses.firstOrNull { it.id == course.id } ?: course
         val date = scheduleWeekStartDate(state.config, week, today).plusDays(scheduleWeekdayOffset(state.config, course.weekday))
-        val source = teachingDateForSchedule(state.config, date)
-        val sourceWeek = source?.let { adjustedTeachingWeekForDate(state.config, it, today) } ?: week
+        val sourceWeek = occurrenceDate(state.config, date, today, week).weekFor(original) ?: week
         hostCallbacks.onCourseClick(original, sourceWeek, bounds)
     }
     val currentOpenOccurrence = rememberUpdatedState<(CourseEntity, Int, Rect?) -> Unit>(::openOccurrence)

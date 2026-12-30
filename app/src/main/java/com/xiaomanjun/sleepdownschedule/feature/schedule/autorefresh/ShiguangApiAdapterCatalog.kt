@@ -2,8 +2,8 @@ package com.xiaomanjun.sleepdownschedule.feature.schedule.autorefresh
 
 import android.content.Context
 import com.xiaomanjun.sleepdownschedule.BuildConfig
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchool
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
 import com.xiaomanjun.sleepdownschedule.feature.importing.ShiguangWarehouse
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangWarehouseUpdater
 import com.xiaomanjun.sleepdownschedule.feature.importing.isAiEduImportTool

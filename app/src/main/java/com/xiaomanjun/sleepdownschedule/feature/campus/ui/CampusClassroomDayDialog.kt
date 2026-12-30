@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.CouiTheme
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusQueryParameter
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimeSlot

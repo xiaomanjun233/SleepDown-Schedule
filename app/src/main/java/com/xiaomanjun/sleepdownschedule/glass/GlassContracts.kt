@@ -1,13 +1,12 @@
 package com.xiaomanjun.sleepdownschedule.glass
 
 import com.xiaomanjun.sleepdownschedule.backdrop.CourseTextureEffects
-import com.xiaomanjun.sleepdownschedule.glass.ui.*
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.LiquidCourseCardBlurMax
+import com.xiaomanjun.sleepdownschedule.model.LiquidCourseCardBlurMax
 
 /**
  * A backdrop sampling domain is an ownership boundary, not merely a visual label.

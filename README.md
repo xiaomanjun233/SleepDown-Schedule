@@ -122,7 +122,7 @@
 ## 版本与下载
 
 * **包名（applicationId）**：`com.xiaomanjun.sleepdownschedule`（最低支持 Android 8.0 / API 26，目标 SDK 36）
-* **当前主线版本**：**`2.1.4`**（`versionCode 48`），唯一持续开发分支为 `main`
+* **当前主线版本**：**`2.1.5`**（`versionCode 49`），唯一持续开发分支为 `main`
 * **官方下载渠道**：[GitHub Releases](https://github.com/xiaomanjun233/SleepDown-Schedule/releases) · [Gitee 发行版](https://gitee.com/xiaomanjun233/SleepDown-Schedule/releases) · [官方网站](https://sleepdownschedule.cn)
 - **统一发行基线**：应用不再区分 `github` / `store` 渠道，所有能力（含厂商通知联动、金标 `SharedViewKit` 转场与自更新）默认全开，并在运行时按设备能力自动启用或优雅降级。详细说明见 [兼容要求](docs/guide/compatibility.md) 与 [更新记录](CHANGELOG.md)。
 

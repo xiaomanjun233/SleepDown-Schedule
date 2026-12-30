@@ -2,9 +2,7 @@ package com.xiaomanjun.sleepdownschedule.ui.designsystem
 
 import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.ControlPickerStyle
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlDialogSurface
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.LocalControlPickerStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.InputTransformation

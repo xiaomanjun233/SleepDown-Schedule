@@ -1,6 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.core.remoteconfig
-
-import com.xiaomanjun.sleepdownschedule.*
+import com.xiaomanjun.sleepdownschedule.BuildConfig
 
 import java.net.HttpURLConnection
 import java.net.URL

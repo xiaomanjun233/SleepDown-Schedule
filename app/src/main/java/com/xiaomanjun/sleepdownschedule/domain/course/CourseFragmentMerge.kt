@@ -57,6 +57,27 @@ internal fun CourseEntity.alreadyScheduledAt(destination: CourseEntity, week: In
     week in weeks && parityMatches(weekParity, week) &&
         mergeKey() == destination.mergeKey().copy(weekParity = weekParity)
 
+/**
+ * True when inserting [this] into [week] would collide with [other] under [planCourseFragmentMerges],
+ * causing the moved occurrence to be absorbed without increasing the lesson count.
+ */
+internal fun CourseEntity.wouldBeAbsorbedBy(
+    other: CourseEntity,
+    week: Int,
+    ignoreOriginalPeriodTimes: Boolean = false,
+): Boolean {
+    if (week !in other.weeks || !parityMatches(other.weekParity, week)) return false
+    val incomingKey = mergeKey().copy(
+        weekParity = WeekParity.ALL,
+        originalPeriodTimes = if (ignoreOriginalPeriodTimes) null else originalPeriodTimes,
+    )
+    val existingKey = other.mergeKey().copy(
+        weekParity = WeekParity.ALL,
+        originalPeriodTimes = if (ignoreOriginalPeriodTimes) null else other.originalPeriodTimes,
+    )
+    return incomingKey == existingKey
+}
+
 /** Merge by persisted identity, keeping the oldest row and its references. */
 internal data class CourseFragmentMerge(
     val replacement: CourseEntity?,

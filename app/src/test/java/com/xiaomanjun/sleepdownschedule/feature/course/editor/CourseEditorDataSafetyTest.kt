@@ -1,10 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.course.editor
 
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.WeekParity
-import com.xiaomanjun.sleepdownschedule.defaultConfig
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeSegments
 import com.xiaomanjun.sleepdownschedule.domain.schedule.withCustomTimetableTimes
 import org.junit.Assert.*
@@ -174,5 +174,52 @@ class CourseEditorDataSafetyTest {
             .toCourses(listOf(todo), periods, true).single()
         assertTrue(followDefault.reminderEnabled)
         assertNull(followDefault.reminderLeadMinutes)
+    }
+
+    @Test fun manualAndSyncedExamsWithSameNameAndSlotStayInSeparateEditorGroupsAndApplyAllScopes() {
+        val synced = course.copy(
+            id = 101, name = "高数期末", teacher = null, location = "A101", weekday = 1,
+            periods = listOf(1, 2), weeks = listOf(1), itemType = CourseItemType.EXAM,
+            externalKey = "campus_exam:pack:bind:ex1@2026-03-02",
+        )
+        val manual = synced.copy(
+            id = 102, weeks = listOf(2), externalKey = null,
+        )
+        val groups = buildCourseEditorGroups(synced, listOf(synced, manual))
+        assertEquals(2, groups.size)
+        assertEquals(listOf(synced), groups.single { it.representative?.id == 101L }.courses)
+        assertEquals(listOf(manual), groups.single { it.representative?.id == 102L }.courses)
+
+        val applyAll = courseApplyAllScope(synced, synced.copy(location = "B202"), listOf(synced, manual))
+        assertEquals(listOf(synced), applyAll.originals)
+        assertEquals(listOf(1), applyAll.edited.weeks)
+    }
+
+    @Test fun concurrentCourseEditsMergeDisjointFieldsAndFlagSameFieldConflicts() {
+        val baseCourse = course.copy(id = 50, location = "甲", note = "")
+        val baseDraft = courseEditorDraft(listOf(baseCourse), periods, totalWeeks = 16)
+        val userEditedNote = baseDraft.copy(note = "带计算器")
+        val externalChangedLocation = baseDraft.copy(location = "乙")
+
+        // Disjoint edit: user changed note while another writer changed location 甲 -> 乙.
+        val mergedDisjoint = mergeCourseEditorDraftsWithConflicts(
+            previousBaseline = mapOf(50L to baseDraft),
+            previousDrafts = mapOf(50L to userEditedNote),
+            incoming = mapOf(50L to externalChangedLocation),
+        )
+        assertTrue(mergedDisjoint.conflictedKeys.isEmpty())
+        val resolved = mergedDisjoint.drafts.getValue(50L)
+        assertEquals("乙", resolved.location)
+        assertEquals("带计算器", resolved.note)
+
+        // Same-field conflict: user changed location to 丙 while another writer changed it to 乙.
+        val userEditedLocation = baseDraft.copy(location = "丙")
+        val mergedConflict = mergeCourseEditorDraftsWithConflicts(
+            previousBaseline = mapOf(50L to baseDraft),
+            previousDrafts = mapOf(50L to userEditedLocation),
+            incoming = mapOf(50L to externalChangedLocation),
+        )
+        assertEquals(setOf(50L), mergedConflict.conflictedKeys)
+        assertEquals("丙", mergedConflict.drafts.getValue(50L).location)
     }
 }

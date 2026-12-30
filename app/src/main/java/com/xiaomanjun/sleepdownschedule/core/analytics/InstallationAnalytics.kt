@@ -1,8 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.core.analytics
 
-import com.xiaomanjun.sleepdownschedule.*
-
-import com.xiaomanjun.sleepdownschedule.core.remoteconfig.*
+import com.xiaomanjun.sleepdownschedule.BuildConfig
+import com.xiaomanjun.sleepdownschedule.core.remoteconfig.InstallationPayload
+import com.xiaomanjun.sleepdownschedule.core.remoteconfig.RemoteConfigClient
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 
 import android.content.Context

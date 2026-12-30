@@ -53,7 +53,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageLi
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownSecondaryPageStyle
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.centeredDialogSceneProducer
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.rememberCenteredDialogSceneBackdrop
-import com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 import com.xiaomanjun.sleepdownschedule.ui.settings.LocalSettingsPopupBackdrop
 import com.xiaomanjun.sleepdownschedule.ui.settings.SettingsEditorSheetToolbar
 

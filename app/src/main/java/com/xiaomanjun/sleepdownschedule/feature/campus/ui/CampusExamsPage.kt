@@ -35,15 +35,15 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCacheStore
 import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
+import com.xiaomanjun.sleepdownschedule.data.repository.scheduleDataOrNull
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusDatedExam
-import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamParser
 import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.CampusPackRuntime
-import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.autoSyncCampusExamsToSchedule
-import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.syncCampusExamsToSchedule
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.beginCampusExamFetch
+import com.xiaomanjun.sleepdownschedule.feature.campus.runtime.saveFetchedCampusExams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,7 +63,7 @@ internal fun CampusExamsPage(
     val scope = rememberCoroutineScope()
     val pack = records.pack
     val examsSpec = pack?.recordsCapability(CampusCacheStore.CapabilityExams)
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { CampusPackRuntime(storage = context.applicationContext) }
 
     var syncing by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
@@ -71,13 +71,7 @@ internal fun CampusExamsPage(
 
     val configured = records.configured
 
-    LaunchedEffect(pack?.id, records.exams, appState?.config?.id) {
-        val packId = pack?.id ?: return@LaunchedEffect
-        if (records.exams.isEmpty()) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            runCatching { autoSyncCampusExamsToSchedule(context, packId, records.exams, appState) }
-        }
-    }
+    // Cached exams are display-only; only fresh fetches write to the schedule database.
 
     fun syncNow() {
         if (syncing || !configured || examsSpec == null || pack == null) return
@@ -86,19 +80,20 @@ internal fun CampusExamsPage(
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val bindingId = CampusCredentialStore.bindingId(context, pack.id)
                     val creds = CampusCredentialStore.load(context, pack.id)
-                    val records = runtime.fetchRecords(pack, creds, examsSpec)
-                    val entries = CampusExamParser.toEntries(pack.id, records)
-                        .sortedWith(compareBy({ it.date }, { it.startTime }))
-                    val now = System.currentTimeMillis()
-                    CampusCacheStore.saveExams(context, pack.id, entries, now)
-                    CampusCacheStore.updateMeta(context) { meta ->
-                        meta.copy(capabilitySyncedAt = meta.capabilitySyncedAt + (CampusCacheStore.CapabilityExams to now))
-                    }
-                    val scheduledCount = runCatching {
-                        syncCampusExamsToSchedule(context, pack.id, entries, appState)
-                    }.getOrDefault(0)
-                    entries.size to scheduledCount
+                    val targetId = appState?.config?.id ?: context.scheduleDataOrNull?.repository?.activeScheduleId()
+                    val requestToken = beginCampusExamFetch()
+                    val rows = runtime.fetchRecords(pack, creds, examsSpec)
+                    saveFetchedCampusExams(
+                        context = context,
+                        packId = pack.id,
+                        bindingId = bindingId,
+                        records = rows,
+                        now = System.currentTimeMillis(),
+                        expectedScheduleId = targetId,
+                        requestToken = requestToken,
+                    )
                 }
             }.onSuccess { (totalCount, scheduledCount) ->
                 statusIsError = false
@@ -243,23 +238,23 @@ private fun ExamListItem(exam: CampusDatedExam) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             CouiText(text = entry.title, kind = CouiTextKind.ItemTitle, color = colors.onSurface)
-            if ((date == null && entry.date.isNotBlank()) || time.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (date == null && entry.date.isNotBlank()) {
+                    CouiText(text = entry.date, kind = CouiTextKind.ItemSummary, color = secondary)
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    if (date == null && entry.date.isNotBlank()) {
-                        CouiText(text = entry.date, kind = CouiTextKind.ItemSummary, color = secondary)
-                    }
-                    if (time.isNotEmpty()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(CouiIcons.Time, null, Modifier.size(15.dp), tint = secondary)
-                            Text(text = time, style = CouiTheme.typography.menuItem, color = colors.onSurface)
-                        }
-                    }
+                    Icon(CouiIcons.Time, null, Modifier.size(15.dp), tint = secondary)
+                    Text(
+                        text = time.ifEmpty { stringResource(R.string.campus_exams_time_tbd) },
+                        style = CouiTheme.typography.menuItem,
+                        color = if (time.isEmpty()) secondary else colors.onSurface,
+                    )
                 }
             }
             if (entry.location.isNotBlank() || entry.seat.isNotBlank()) {

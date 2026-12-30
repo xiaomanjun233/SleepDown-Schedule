@@ -41,93 +41,15 @@ import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.backdrop.rememberCouiGlassBackdrop
 import com.xiaomanjun.sleepdownschedule.core.performance.AppMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.performance.GlowMaterialPreferences
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects
-import com.xiaomanjun.sleepdownschedule.core.ui.settings.PreferenceBadge
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogRenderInRootScaffold
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.LocalCenteredDialogSceneBackdrop
-
-/** Business model for global cascading & dropdown menus backed by COUI-Kit Menu visuals. */
-@Immutable
-internal data class SleepDownLiquidMenuItem(
-    val key: String,
-    val text: String,
-    val iconRes: Int? = null,
-    val summary: String? = null,
-    val selected: Boolean = false,
-    val enabled: Boolean = true,
-    val accent: Boolean = false,
-    val children: List<SleepDownLiquidMenuItem> = emptyList(),
-    val onClick: () -> Unit = {}
-)
-
-private data class CouiPopupBackdropBinding(
-    val source: CouiBackdrop?,
-    val blurEnabled: Boolean,
-    val needsSceneCapture: Boolean,
-)
-
-@Composable
-private fun rememberCouiPopupBackdropSource(backdrop: Backdrop?): CouiPopupBackdropBinding {
-    val superPerformance = AppMaterialPreferences.effectiveSuperPerformance
-    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
-    val owner = LocalPopupUnderlayOwner.current
-    val windowBackdrop = rememberCouiWindowBackdrop()
-    if (superPerformance || Build.VERSION.SDK_INT < 31 || backdrop == null) {
-        return CouiPopupBackdropBinding(null, blurEnabled = false, needsSceneCapture = false)
-    }
-    val usesWindowUnderlay = backdrop === owner && windowBackdrop != null
-    val source = if (usesWindowUnderlay) windowBackdrop else rememberCouiGlassBackdrop(backdrop)
-    // In Glow mode follow the explicit in-app blur toggle (independent of page-level top-bar blur
-    // flags); in LiquidGlass mode keep COUI Menu blur active on API 31+.
-    val blurEnabled = if (usesGlow) GlowMaterialPreferences.visualBlurEnabled else true
-    return CouiPopupBackdropBinding(
-        source = source,
-        blurEnabled = blurEnabled,
-        needsSceneCapture = !usesWindowUnderlay,
-    )
-}
-
-/** 挂在触发值所在 Row 内，让 COUI 锚点展开取得实际控件的窗口坐标。 */
-@Composable
-internal fun SettingsDropdownPopup(
-    items: List<String>,
-    selectedIndex: Int,
-    show: Boolean,
-    backdrop: Backdrop?,
-    config: ScheduleConfigEntity,
-    maxHeight: Dp,
-    onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
-    onSelected: (Int) -> Unit,
-    collapseContent: @Composable () -> Unit,
-) {
-    val dark = appUsesDarkTheme(config)
-    val style = rememberCouiPopupMenuStyle(dark)
-    val settingsBackdrop = LocalSettingsPopupBackdrop.current
-    val dialogBackdrop = LocalCenteredDialogSceneBackdrop.current
-    val effectiveBackdrop = settingsBackdrop ?: dialogBackdrop ?: backdrop
-    val binding = rememberCouiPopupBackdropSource(effectiveBackdrop)
-    CouiMorphDropdownPopup(
-        items = items,
-        selectedIndex = selectedIndex,
-        show = show,
-        style = style,
-        backdrop = binding.source,
-        blurEnabled = binding.blurEnabled,
-        maxHeight = maxHeight,
-        renderInRootScaffold = false,
-        excludeFromBackdropCapture = binding.needsSceneCapture,
-        onDismiss = onDismiss,
-        onDismissFinished = onDismissFinished,
-        onSelected = onSelected,
-        collapseContent = collapseContent,
-    )
-}
+import com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled
 
 @Composable
 internal fun SleepDownLiquidDropdownPreference(
@@ -277,6 +199,7 @@ internal fun SleepDownLiquidCascadingPopup(
     onDismissFinished: (() -> Unit)? = null,
     alignment: CouiPopupAlign = CouiPopupAlign.End,
     morphHorizontalInset: Dp = 7.dp,
+    positionProvider: CouiPopupPositionProvider? = null,
 ) {
     val dark = appUsesDarkTheme(config)
     val style = rememberCouiPopupMenuStyle(dark)
@@ -286,7 +209,7 @@ internal fun SleepDownLiquidCascadingPopup(
     val renderInRootScaffold = LocalCenteredDialogRenderInRootScaffold.current
     val binding = rememberCouiPopupBackdropSource(completeUnderlayBackdrop)
     val density = LocalDensity.current
-    val positionProvider = remember(horizontalSafeInset, morphFromAnchor, morphHorizontalInset, density) {
+    val resolvedPositionProvider = positionProvider ?: remember(horizontalSafeInset, morphFromAnchor, morphHorizontalInset, density) {
         CouiUpwardPositionProvider(
             horizontalSafeInset = horizontalSafeInset,
             overlapAnchor = morphFromAnchor,
@@ -300,7 +223,7 @@ internal fun SleepDownLiquidCascadingPopup(
         style = style,
         backdrop = binding.source,
         blurEnabled = binding.blurEnabled,
-        positionProvider = positionProvider,
+        positionProvider = resolvedPositionProvider,
         alignment = alignment,
         minWidth = panelMinWidth,
         maxHeight = menuMaxHeight,

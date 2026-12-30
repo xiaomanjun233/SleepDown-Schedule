@@ -15,10 +15,8 @@ import java.util.concurrent.TimeUnit
 /** Low-frequency repair of lost alarm registrations; never drives minute refreshes. */
 class LiveUpdateRecoveryWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        val app = applicationContext
-        val snapshot = app.scheduleData.repository.activeSnapshot()
-        NotificationScheduler.refreshToday(
-            app, snapshot,
+        NotificationScheduler.refreshLatest(
+            applicationContext,
             forceReschedule = !inputData.getBoolean(ISLAND_CHECKPOINT, false)
         )
         return Result.success()

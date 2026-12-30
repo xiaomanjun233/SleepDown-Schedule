@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ceil
+import com.itos.coui.theme.LocalCouiMaterialEnabled
 import com.sleepdown.backdrop.backdrops.LayerBackdrop
 import com.xiaomanjun.sleepdownschedule.backdrop.BackdropDemand
 import com.xiaomanjun.sleepdownschedule.app.ui.home.scene.HomeOverlayDepth
@@ -94,14 +95,15 @@ internal fun HomeSceneLayers(
                 } else Modifier
             )
     ) {
+    val usesGlow = LocalVisualEffects.current.usesGlowMaterials
+    val campusPanelMaterial = Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance &&
+        (!usesGlow || LocalCouiMaterialEnabled.current)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
             .then(
-                if (campusPull?.visible == true &&
-                    Build.VERSION.SDK_INT >= 31 && !AppMaterialPreferences.effectiveSuperPerformance
-                ) campusPanelFilter(
+                if (campusPull?.visible == true && campusPanelMaterial) campusPanelFilter(
                     pull = campusPull,
                     retainedScene = recorder.layer,
                     retainedSceneReady = { pickerState.phase is CustomizeUiState.Home && recorder.matches(key) },
@@ -112,8 +114,7 @@ internal fun HomeSceneLayers(
             )
     ) {
         val usingFastCampusPanel = campusPull?.visible == true &&
-            pickerState.phase is CustomizeUiState.Home && Build.VERSION.SDK_INT >= 31 &&
-            !AppMaterialPreferences.effectiveSuperPerformance
+            pickerState.phase is CustomizeUiState.Home && campusPanelMaterial
         // Reflect the edges around the same fixed centre as the scaled home and its card samples.
         // Skipped when campusPanelFilter owns the pre-recorded mirrored downsampled surface.
         if (!usingFastCampusPanel) Spacer(

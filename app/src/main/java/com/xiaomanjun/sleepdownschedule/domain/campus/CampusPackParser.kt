@@ -69,6 +69,7 @@ object CampusPackParser {
         val captchaModels = parseCaptchaModels(root.optObject("captcha_models"))
         val login = parseLogin(root.optObject("login"))
         val prepare = parsePrepare(root.optArray("prepare"), owner = "prepare", requireEffect = true)
+        val webLogin = if ("webLogin" in root) parseWebLogin(root, fields, prepare) else null
         val capabilities = root.optArray("capabilities")?.map { element ->
             parseCapability(element as? JsonObject ?: throw IllegalArgumentException("能力描述必须是对象"))
         }.orEmpty()
@@ -87,12 +88,49 @@ object CampusPackParser {
             maintainer = root.optString("maintainer").trim(),
             fields = fields,
             login = login,
+            webLogin = webLogin,
             prepare = prepare,
             defs = defs,
             capabilities = capabilities,
             captchaModels = captchaModels,
             category = category,
         )
+    }
+
+    private fun parseWebLogin(root: JsonObject, fields: List<CampusPackField>, steps: List<CampusPrepareStep>): CampusWebLogin {
+        val web = requireNotNull(root.optObject("webLogin"))
+        require(web.keys == setOf("entry", "guide") && "login" !in root && steps.firstOrNull()?.check != null) {
+            "webLogin 需要入口、提示和第一步验证，且不能同时配置自动登录"
+        }
+        val cookie = fields.single { it.key == "cookie" }
+        val base = fields.single { it.key == "baseUrl" }
+        require(cookie.required && cookie.kind == CampusFieldKind.SECRET && cookie.defaultValue.isEmpty())
+        require(base.required && base.kind == CampusFieldKind.URL)
+        val guide = requireNotNull(web.localizedText("guide"))
+        require(guide.values.values.all { it.isNotBlank() } &&
+            (web.optObject("guide")?.size ?: 1) == guide.values.size)
+        for (key in listOf("defs", "prepare", "capabilities")) root[key]?.let { checkWebExpressions(it) }
+        return CampusWebLogin(web.optString("entry"), guide, base.defaultValue)
+    }
+
+    // Reject explicit session variables before evaluation. Runtime also strips them from every environment.
+    private val sessionVariable = Regex("""\b(?:cookie|cookies)\b""")
+    private val stringLiteral = Regex(""""(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'""")
+    private fun checkWebExpressions(value: JsonElement) {
+        when (value) {
+            is JsonArray -> value.forEach(::checkWebExpressions)
+            is JsonObject -> {
+                require("headers" !in value || parsePairs(value, "headers").none { it.first.trim().equals("Cookie", true) }) {
+                    "webLogin 会话请求头由客户端管理"
+                }
+                value.forEach { (key, item) ->
+                    if (key !in setOf("title", "action", "label", "error")) checkWebExpressions(item)
+                }
+            }
+            is JsonPrimitive -> if ("cookie" in value.content) {
+                require(!sessionVariable.containsMatchIn(stringLiteral.replace(value.content, ""))) { "webLogin 禁止脚本读取会话" }
+            }
+        }
     }
 
     private fun JsonElement.asSummary(): CampusPackSummary {
@@ -179,6 +217,7 @@ object CampusPackParser {
                 }
                 "records" -> {
                     val auth = identities.getValue(spec.optString("auth"))
+                    if (pack.webLogin != null && auth.independent == null) checkWebExpressions(spec)
                     val records = parseCapability(spec) as CampusRecordsSpec
                     for (step in records.prepare) {
                         require(step.outputs.none { it.first == "query" })

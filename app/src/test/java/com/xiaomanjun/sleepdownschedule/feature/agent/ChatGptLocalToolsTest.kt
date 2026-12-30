@@ -186,15 +186,17 @@ class ChatGptLocalToolsTest {
     }.toString()
 
     private fun runChat(runner: OpenAiResponsesAgentRunner, text: String, calls: MutableList<AgentToolCall>): String =
-        runner.chat(
-            settings = AiImportSettings(profile = AiProviderPresets.chatGpt),
-            chatMessages = listOf(buildJsonObject { put("role", "user"); put("content", text) }),
-            includeMemoryTool = true,
-            onStatus = {}, onDelta = {}, onStreamReset = {},
-            executeTool = { call ->
-                calls += call
-                AgentToolResult(call.id, call.name, true, "本周课程：测试课程")
-            },
-            telemetry = DayAgentTurnTelemetry("unit-test", elapsedRealtime = { 0L })
-        )
+        kotlinx.coroutines.runBlocking {
+            runner.chat(
+                settings = AiImportSettings(profile = AiProviderPresets.chatGpt),
+                chatMessages = listOf(buildJsonObject { put("role", "user"); put("content", text) }),
+                includeMemoryTool = true,
+                onStatus = {}, onDelta = {}, onStreamReset = {},
+                executeTool = { call ->
+                    calls += call
+                    AgentToolResult(call.id, call.name, true, "本周课程：测试课程")
+                },
+                telemetry = DayAgentTurnTelemetry("unit-test", elapsedRealtime = { 0L })
+            )
+        }
 }

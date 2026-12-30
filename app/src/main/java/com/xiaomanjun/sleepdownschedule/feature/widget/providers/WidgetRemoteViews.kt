@@ -1,4 +1,10 @@
 package com.xiaomanjun.sleepdownschedule.feature.widget.providers
+import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseEndTime
+import com.xiaomanjun.sleepdownschedule.domain.schedule.courseTimeLabel
+import com.xiaomanjun.sleepdownschedule.domain.schedule.hasCustomTime
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 
 import android.content.Context
 import android.content.res.Configuration
@@ -7,7 +13,6 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.widget.*
 import java.time.LocalTime
 

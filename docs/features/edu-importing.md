@@ -25,3 +25,7 @@ SleepDown 不重复维护学校私有协议，而是复用上游社区适配器�
 
 - 支持 **SleepDown 云端短口令**（15 分钟临时中转）、**WakeUp 口令**、**星链口令**、本地 **`.ics` 日历**与规范 **课表 JSON**。
 - 所有来源均统一进入 `ImportDraft → 本地校验 → Preview 预览确认 → 写入数据库` 链路，绝不绕过预览直接覆盖用户课表。
+
+## 4. 校园功能包
+
+校园功能包独立于教务浏览器脚本，遵循 [edu-ai-dock 协议 v2](https://github.com/HaoZai000/edu-ai-dock/blob/main/campus-packs/docs/protocol.md)。网页登录、会话隔离、[拓展服务](https://github.com/HaoZai000/edu-ai-dock/blob/main/campus-packs/docs/extensions/services.md)和离线验收见[校园生活](campus-life.md)。课表同步沿用 SleepDown 的差异预览与用户确认。

@@ -1,8 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
-import com.xiaomanjun.sleepdownschedule.CourseItemType
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.defaultConfig
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCreditsCalculator
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExamEntry
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecord
@@ -47,7 +47,7 @@ class CampusExamSyncTest {
             ),
         )
 
-        val mapped = mapCampusExamsToCourses("demo_pack", entries, config, periods)
+        val mapped = mapCampusExamsToCourses("demo_pack", "binding_a", entries, config, periods)
         assertEquals(1, mapped.size)
         val exam = mapped.single()
         assertEquals("高等数学", exam.name)
@@ -59,8 +59,43 @@ class CampusExamSyncTest {
         assertEquals(listOf(2, 3, 4), exam.periods)
         assertEquals("09:00", exam.customStartTime)
         assertEquals("11:00", exam.customEndTime)
-        assertEquals("campus_exam:demo_pack:ex_math", exam.externalKey)
+        assertEquals("campus_exam:demo_pack:binding_a:ex_math@2026-03-11", exam.externalKey)
         assertEquals(3, exam.scheduleId)
+    }
+
+    @Test
+    fun datedCampusExamMatchesExactCalendarDateEvenWhenTermStartDateChangesOrIsUnset() {
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45", 1), PeriodEntity(2, "08:55", "09:40", 1))
+        val entries = listOf(
+            CampusExamEntry(
+                id = "ex_dated",
+                title = "离散数学",
+                date = "2026-03-11",
+                startTime = "09:00",
+                endTime = "11:00",
+                location = "32-201",
+                seat = "5",
+                note = "",
+            ),
+        )
+        val initialConfig = defaultConfig().copy(id = 1, totalWeeks = 20, termStartDate = "2026-03-02", autoCurrentWeek = true)
+        val exam = mapCampusExamsToCourses("demo_pack", "binding_a", entries, initialConfig, periods).single()
+
+        // Even after termStartDate is cleared or shifted by a week, the dated exam still matches ONLY 2026-03-11.
+        for (cfg in listOf(
+            initialConfig.copy(termStartDate = null),
+            initialConfig.copy(termStartDate = "2026-02-23"),
+            initialConfig.copy(autoCurrentWeek = false, currentWeek = 1),
+        )) {
+            val state = com.xiaomanjun.sleepdownschedule.model.AppState(
+                courses = listOf(exam),
+                config = cfg,
+                periods = periods,
+            )
+            assertEquals(1, com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, java.time.LocalDate.of(2026, 3, 11)).size)
+            assertEquals(0, com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, java.time.LocalDate.of(2026, 3, 4)).size)
+            assertEquals(0, com.xiaomanjun.sleepdownschedule.domain.schedule.coursesForDate(state, java.time.LocalDate.of(2026, 3, 18)).size)
+        }
     }
 
     @Test
@@ -73,5 +108,18 @@ class CampusExamSyncTest {
         val avg = CampusCreditsCalculator.averageScore(records)!!
         assertEquals((4.0 * 4 + 3.6 * 2) / 6.0, gpa, 1e-6)
         assertEquals((94.0 * 4 + 86.0 * 2) / 6.0, avg, 1e-6)
+    }
+
+    @Test
+    fun unscheduledCampusExamsAreSkippedFromScheduleMappingWithoutBlockingScheduledOnes() {
+        val config = defaultConfig().copy(id = 2, totalWeeks = 20, termStartDate = "2026-03-02")
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45", 2), PeriodEntity(2, "08:55", "09:40", 2))
+        val entries = listOf(
+            CampusExamEntry("ex_ok", "系统解剖学", "2026-03-11", "08:00", "09:40", "A101", "12", ""),
+            CampusExamEntry("ex_date_only", "组织学", "2026-03-12", "", "", "", "", "2026-03-12 时间未安排"),
+            CampusExamEntry("ex_tba", "局部解剖学", "", "", "", "", "", "时间未安排"),
+        )
+        val mapped = mapCampusExamsToCourses("ahmu", "binding_1", entries, config, periods)
+        assertEquals(listOf("系统解剖学"), mapped.map { it.name })
     }
 }

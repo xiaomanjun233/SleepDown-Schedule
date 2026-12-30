@@ -18,6 +18,7 @@ import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateKind
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePayload
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdatePhase
 import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateStatus
+import com.xiaomanjun.sleepdownschedule.domain.reminder.LiveUpdateTransitionKind
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 
@@ -61,7 +62,7 @@ internal object XiaomiSuperIsland {
         )?.takeIf { it.containsKey("canShowFocus") }?.getBoolean("canShowFocus")
     }.getOrNull()
 
-    fun isSelected(context: Context): Boolean = BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES &&
+    fun isSelected(context: Context): Boolean =
         isXiaomiDevice(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty()) &&
         context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).getBoolean(Enabled, false)
 
@@ -103,7 +104,7 @@ internal object XiaomiSuperIsland {
     }
 
     fun setEnabled(context: Context, enabled: Boolean): Boolean {
-        val accepted = enabled && BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES &&
+        val accepted = enabled &&
             isXiaomiDevice(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
         context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit()
             .putBoolean(Enabled, accepted)
@@ -174,7 +175,7 @@ internal object XiaomiSuperIsland {
     }
 
     internal fun refreshedIconExtras(context: Context, notification: Notification, iconResId: Int): Bundle? {
-        if (!BuildConfig.SLEEPDOWN_EXPERIMENTAL_FEATURES || notification.channelId != ChannelId) return null
+        if (notification.channelId != ChannelId) return null
         val extras = notification.extras
         val raw = extras.getString(FocusParameter) ?: return null
         val pictures = extras.getBundle(FocusPictures)
@@ -232,7 +233,8 @@ internal object XiaomiSuperIsland {
             LiveUpdatePhase.IN_CLASS -> when {
                 payload.kind == LiveUpdateKind.EXAM || payload.kind == LiveUpdateKind.TODO ->
                     resources?.getString(R.string.notification_island_target_end) ?: "结束"
-                timerAt != payload.endAtMillis() ->
+                status.transitionKind == LiveUpdateTransitionKind.BREAK_START ||
+                    (status.transitionKind == null && timerAt != payload.endAtMillis()) ->
                     resources?.getString(R.string.notification_island_target_break) ?: "课间"
                 else ->
                     resources?.getString(R.string.notification_island_target_dismiss) ?: "下课"
@@ -245,9 +247,9 @@ internal object XiaomiSuperIsland {
                 resources.getString(R.string.notification_live_tomorrow_title, payload.tomorrowCourseCount)
             else -> payload.name.ifBlank { shortText }
         }
-        val localizedTimeText = if (tomorrow && resources != null && payload.timeText.endsWith("开始")) {
-            val raw = payload.timeText.removeSuffix("开始").trim()
-            if (raw.isNotEmpty()) resources.getString(R.string.notification_live_starts_at, raw) else payload.timeText
+        val localizedTimeText = if (tomorrow && resources != null) {
+            payload.tomorrowStartTimeText()?.let { resources.getString(R.string.notification_live_starts_at, it) }
+                ?: payload.timeText
         } else {
             payload.timeText
         }

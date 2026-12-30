@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -31,13 +34,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.*
-import com.xiaomanjun.sleepdownschedule.core.ui.designsystem.AddMenuAction
+import com.xiaomanjun.sleepdownschedule.core.ui.material.AddMenuAction
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorSourceHandoff
-import com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseOverlayCardContent
+import com.xiaomanjun.sleepdownschedule.feature.course.card.WeekCourseOverlayCardContent
 import com.xiaomanjun.sleepdownschedule.glass.ui.CourseGlassCard
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
@@ -202,6 +204,7 @@ internal fun courseShortcutPlacement(anchor: Rect, available: Rect, width: Float
 
 internal fun copiedShortcutCourse(course: CourseEntity, singleWeek: Int?): CourseEntity = course.copy(
     id = 0,
+    externalKey = null,
     weeks = singleWeek?.let(::listOf) ?: course.weeks,
     weekParity = if (singleWeek != null) WeekParity.ALL else course.weekParity
 )

@@ -25,9 +25,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sleepdown.backdrop.Backdrop
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.ui.controls.LiquidSearchBar
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
 import com.xiaomanjun.sleepdownschedule.core.ui.material.LocalHomeMaterialControls
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.glass.GlassBackdropDomain
@@ -37,7 +37,7 @@ import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
 
 @Composable
 internal fun EduSchoolDockViewport(content: @Composable (Dp) -> Unit) {
-    val insets = com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberFloatingInputInsets()
+    val insets = com.xiaomanjun.sleepdownschedule.ui.layout.rememberFloatingInputInsets()
     Box(Modifier.fillMaxSize().then(insets.viewportModifier)) {
         content(insets.bottom)
     }

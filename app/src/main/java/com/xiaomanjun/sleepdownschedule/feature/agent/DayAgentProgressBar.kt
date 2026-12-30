@@ -30,9 +30,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.ConicProgressLight
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.drawFallbackConicGlow
-import com.xiaomanjun.sleepdownschedule.core.ui.controls.rememberConicProgressLight
+import com.xiaomanjun.sleepdownschedule.ui.controls.ConicProgressLight
+import com.xiaomanjun.sleepdownschedule.ui.controls.drawFallbackConicGlow
+import com.xiaomanjun.sleepdownschedule.ui.controls.rememberConicProgressLight
 import kotlin.math.PI
 
 /**

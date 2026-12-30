@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.data.local.ScheduleConverters
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

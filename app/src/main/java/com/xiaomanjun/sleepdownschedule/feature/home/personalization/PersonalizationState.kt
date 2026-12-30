@@ -17,9 +17,9 @@ import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardGlassCha
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardOutlineLightChange
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardGaussianBlurChange
 import com.xiaomanjun.sleepdownschedule.core.ui.material.PersonalizeCardColoredTextChange
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.switchCourseCardGlassMode
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.domain.schedule.switchCourseCardGlassMode
 internal fun resolveActivePersonalizationSlider(
     currentKey: String?,
     eventKey: String,

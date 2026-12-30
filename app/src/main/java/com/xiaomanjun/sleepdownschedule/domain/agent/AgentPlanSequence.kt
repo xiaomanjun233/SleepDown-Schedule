@@ -20,7 +20,7 @@ internal fun AgentPlan.executeInOrder(
         return
     }
 
-    fun submit(start: Int, complete: (AgentPlanExecutionResult) -> Unit) {
+    fun submit(start: Int, committedSoFar: Int, prefixMessages: List<String>, complete: (AgentPlanExecutionResult) -> Unit) {
         var end = start
         while (end < actions.size) {
             val type = actions[end].type
@@ -29,21 +29,38 @@ internal fun AgentPlan.executeInOrder(
         }
         if (end == start) end++
         val batch = AgentPlan(actions.subList(start, end))
-        if (end == actions.size) {
-            executeBatch(batch, complete)
-            return
-        }
         executeBatch(batch) { result ->
-            if (!result.success || !result.verified) {
+            // Single-batch plans return the exact transaction result and undo handle untouched.
+            if (start == 0 && end == actions.size) {
                 complete(result)
+                return@executeBatch
+            }
+            val batchSucceeded = result.success && result.verified
+            val newlyCommitted = if (batchSucceeded) batch.actions.size
+            else result.committedActionCount.coerceIn(0, batch.actions.size)
+            val totalCommitted = committedSoFar + newlyCommitted
+            val combinedMessage = (prefixMessages + result.message).joinToString("\n")
+            if (!batchSucceeded) {
+                complete(
+                    result.copy(
+                        message = combinedMessage,
+                        undo = if (committedSoFar == 0) result.undo else null,
+                        committedActionCount = totalCommitted,
+                    )
+                )
+            } else if (end == actions.size) {
+                complete(
+                    result.copy(
+                        message = combinedMessage,
+                        undo = if (committedSoFar == 0) result.undo else null,
+                        committedActionCount = totalCommitted,
+                    )
+                )
             } else {
-                submit(end) { remaining ->
-                    // Undo belongs to one transaction and cannot cover the preceding steps.
-                    complete(remaining.copy(message = result.message + "\n" + remaining.message, undo = null))
-                }
+                submit(end, totalCommitted, prefixMessages + result.message, complete)
             }
         }
     }
 
-    submit(0, onResult)
+    submit(0, 0, emptyList(), onResult)
 }

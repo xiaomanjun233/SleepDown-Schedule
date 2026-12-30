@@ -21,8 +21,8 @@ import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.menu.rememberCouiPopupUnderlay
 import com.sleepdown.backdrop.Backdrop
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberHapticOverscrollFactory
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberHapticOverscrollFactory
 import com.xiaomanjun.sleepdownschedule.glass.ui.LocalLegacyProgressiveBlur
 import com.xiaomanjun.sleepdownschedule.glass.ui.ProgressiveBlurDirection
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -32,9 +32,6 @@ import com.xiaomanjun.sleepdownschedule.glass.ui.progressiveBackdropBlur
 internal val LocalSleepDownSettingsTheme = compositionLocalOf { false }
 internal val LocalGlassSettingsContentTopPadding = compositionLocalOf<Dp?> { null }
 internal val LocalSettingsPopupBackdrop = compositionLocalOf<Backdrop?> { null }
-internal val LocalPopupUnderlayOwner = compositionLocalOf<Backdrop?> { null }
-// A page can temporarily move its chrome away while an in-place editor owns navigation.
-internal val LocalSettingsEditorProgress = compositionLocalOf<androidx.compose.runtime.MutableFloatState?> { null }
 
 /** Root-level sibling host for controls that must float outside the scroll/card subtree. */
 internal class DetailActivityFloatingOverlayHost(

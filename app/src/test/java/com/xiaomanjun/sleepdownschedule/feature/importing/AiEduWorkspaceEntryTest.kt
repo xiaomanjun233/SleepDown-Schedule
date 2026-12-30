@@ -5,9 +5,11 @@ import android.net.Uri
 import android.webkit.WebView
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentMailbox
 import com.xiaomanjun.sleepdownschedule.core.ai.AgentTaskInput
+import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.CanonicalScheduleJson
 import com.xiaomanjun.sleepdownschedule.feature.importing.shiguang.ShiguangBridgeHost
 import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,7 +38,7 @@ import com.xiaomanjun.sleepdownschedule.feature.ai.transport.ScheduleImportToolN
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
 class AiEduWorkspaceEntryTest {
-    @Test fun longInvestigationCompactsAndKeepsFilesAddedWhileRunning() {
+    @Test fun longInvestigationCompactsAndKeepsFilesAddedWhileRunning() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
         val webView = WebView(app).apply { loadUrl("https://fixture.invalid/portal") }
         val bridge = ShiguangBridgeHost({}, {}, {})
@@ -141,6 +143,7 @@ class AiEduWorkspaceEntryTest {
                     }
                     var requests = 0
                     assertThrows(AiImportClarificationRequired::class.java) {
+                        runBlocking {
                         requestScheduleImport(config, initial, AiImportNetworkContext("EDU_WORKSPACE", materials = materials)) { request, _ ->
                         requests++
                         val names = request.getValue("tools").jsonArray.map { raw ->
@@ -159,6 +162,7 @@ class AiEduWorkspaceEntryTest {
                         }
                         if (requests <= 2) fixtureTool(responses, requests, ScheduleImportToolName, """{"courses":[]}""")
                         else fixtureTool(responses, requests, "ASK_IMPORT_DETAILS", """{"questions":["第一节几点上课？"]}""")
+                        }
                         }
                     }
                     assertEquals(3, requests)

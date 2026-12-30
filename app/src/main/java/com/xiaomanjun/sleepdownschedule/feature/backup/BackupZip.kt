@@ -1,17 +1,28 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
 
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.LinkedHashMap
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+
+/** Streaming result of a ZIP scan: fixed JSON entries in memory, assets hashed and optionally staged to disk. */
+internal data class StreamedZipArchive(
+    val fixedEntries: Map<String, ByteArray>,
+    val entryDigests: Map<String, String>,
+    val entrySizes: Map<String, Long>,
+    val stagedAssetFiles: Map<String, File>,
+)
 
 /** Bounded ZIP transport. Neither stream belongs to the codec. */
 internal object BackupZip {
@@ -40,6 +51,161 @@ internal object BackupZip {
             invalidBackup("备份 ZIP 缺少有效的 end-of-central-directory")
         }
         return entries
+    }
+
+    /**
+     * Streams a backup archive without buffering asset payloads in heap. Fixed JSON entries are
+     * returned in memory (each bounded by [BackupCodecLimits.MAX_JSON_BYTES]); every other entry
+     * is hashed on the fly and optionally written directly to [assetStagingDir].
+     */
+    fun readStreaming(
+        input: InputStream,
+        assetStagingDir: File? = null
+    ): StreamedZipArchive {
+        val raw = CountingInputStream(input, BackupCodecLimits.MAX_ARCHIVE_BYTES)
+        val tail = TailBufferingInputStream(raw)
+        val result = readZipEntriesStreaming(tail, assetStagingDir)
+        try {
+            tail.drain()
+        } catch (error: Exception) {
+            throw BackupCodecException("读取备份 ZIP 尾部失败", error)
+        }
+        if (!tail.hasEndOfCentralDirectory()) {
+            invalidBackup("备份 ZIP 缺少有效的 end-of-central-directory")
+        }
+        return result
+    }
+
+    private fun readZipEntriesStreaming(
+        input: InputStream,
+        assetStagingDir: File?
+    ): StreamedZipArchive {
+        val fixedEntries = LinkedHashMap<String, ByteArray>()
+        val entryDigests = LinkedHashMap<String, String>()
+        val entrySizes = LinkedHashMap<String, Long>()
+        val stagedAssetFiles = LinkedHashMap<String, File>()
+        val canonicalStagingRoot = assetStagingDir?.let { dir ->
+            if (dir.exists() && !dir.isDirectory) invalidBackup("备份暂存路径不是目录")
+            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory) invalidBackup("无法创建备份暂存目录")
+            dir.canonicalFile
+        }
+        val zip = try {
+            ZipInputStream(NonClosingInputStream(input))
+        } catch (error: Exception) {
+            throw BackupCodecException("无法打开备份 ZIP", error)
+        }
+        var entryCount = 0
+        var totalUncompressed = 0L
+        try {
+            while (true) {
+                val entry = try {
+                    zip.nextEntry
+                } catch (error: Exception) {
+                    throw BackupCodecException("备份 ZIP 目录损坏", error)
+                } ?: break
+                entryCount += 1
+                if (entryCount > BackupCodecLimits.MAX_ENTRY_COUNT) {
+                    invalidBackup("备份 entry 数量超过限制")
+                }
+                validateZipEntryName(entry.name)
+                if (entry.isDirectory) invalidBackup("备份不允许目录 entry: ${entry.name}")
+                if (entrySizes.containsKey(entry.name)) invalidBackup("备份包含重复 entry: ${entry.name}")
+                val isFixed = entry.name in BackupFormatV1.fixedEntries
+                val limit = if (isFixed) {
+                    BackupCodecLimits.MAX_JSON_BYTES
+                } else {
+                    BackupCodecLimits.MAX_ASSET_BYTES
+                }
+                if (isFixed) {
+                    val bytes = readEntryBytes(zip, entry, limit, totalUncompressed)
+                    totalUncompressed += bytes.size.toLong()
+                    if (totalUncompressed > BackupCodecLimits.MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                        invalidBackup("备份解压后总大小超过限制")
+                    }
+                    fixedEntries[entry.name] = bytes
+                    entrySizes[entry.name] = bytes.size.toLong()
+                    entryDigests[entry.name] = MessageDigest.getInstance("SHA-256")
+                        .digest(bytes)
+                        .joinToString("") { byte -> "%02x".format(byte) }
+                } else {
+                    val targetFile = canonicalStagingRoot?.let { root ->
+                        val candidate = File(root, entry.name).canonicalFile
+                        val rootPath = root.path
+                        if (candidate.path != rootPath && !candidate.path.startsWith(rootPath + File.separator)) {
+                            invalidBackup("ZIP entry 路径越界: ${entry.name}")
+                        }
+                        candidate.parentFile?.let { parent ->
+                            if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory) {
+                                invalidBackup("无法创建备份资源暂存目录")
+                            }
+                        }
+                        candidate
+                    }
+                    val (size, digest) = streamEntry(zip, entry, limit, totalUncompressed, targetFile)
+                    totalUncompressed += size
+                    if (totalUncompressed > BackupCodecLimits.MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                        invalidBackup("备份解压后总大小超过限制")
+                    }
+                    entrySizes[entry.name] = size
+                    entryDigests[entry.name] = digest
+                    if (targetFile != null) stagedAssetFiles[entry.name] = targetFile
+                }
+                zip.closeEntry()
+            }
+        } catch (error: BackupCodecException) {
+            throw error
+        } catch (error: Exception) {
+            throw BackupCodecException("读取备份 ZIP 失败", error)
+        } finally {
+            runCatching { zip.close() }
+        }
+        return StreamedZipArchive(fixedEntries, entryDigests, entrySizes, stagedAssetFiles)
+    }
+
+    private fun streamEntry(
+        input: ZipInputStream,
+        entry: ZipEntry,
+        limit: Long,
+        previousTotal: Long,
+        destination: File?
+    ): Pair<Long, String> {
+        if (entry.size > limit) invalidBackup("entry ${entry.name} 超过大小限制")
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var written = 0L
+        val output = destination?.let(::FileOutputStream)
+        try {
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                written += count.toLong()
+                if (written > limit) invalidBackup("entry ${entry.name} 超过大小限制")
+                if (previousTotal + written > BackupCodecLimits.MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                    invalidBackup("备份解压后总大小超过限制")
+                }
+                digest.update(buffer, 0, count)
+                output?.write(buffer, 0, count)
+            }
+            output?.flush()
+        } catch (error: Throwable) {
+            runCatching { output?.close() }
+            runCatching { destination?.delete() }
+            throw error
+        } finally {
+            runCatching { output?.close() }
+        }
+        if (entry.size >= 0 && entry.size != written) {
+            runCatching { destination?.delete() }
+            invalidBackup("entry ${entry.name} 的声明大小不匹配")
+        }
+        val compressedSize = entry.compressedSize
+        if (compressedSize > 0 && written > compressedSize * BackupCodecLimits.MAX_COMPRESSION_RATIO) {
+            runCatching { destination?.delete() }
+            invalidBackup("entry ${entry.name} 的压缩比超过限制")
+        }
+        val hex = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+        return written to hex
     }
 
     private fun readZipEntries(input: InputStream): Map<String, ByteArray> {

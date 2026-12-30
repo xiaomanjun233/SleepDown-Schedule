@@ -87,53 +87,67 @@ internal class EduWebResourceInterceptor(
             Log.i("EduNav", "policy forward=$forward transient=${eduWebIsTransientAuthUrl(url)}")
         }
         if (!forward) return null
-        val builder = Request.Builder().url(url).method(request.method, null)
-        request.requestHeaders.forEach { (name, value) ->
-            if (name.lowercase(Locale.ROOT) !in OmittedHeaders) builder.header(name, value)
-        }
-        if (userAgent.isNotBlank()) builder.header("User-Agent", userAgent)
-        cookies.getCookie(url)?.takeIf(String::isNotBlank)?.let { builder.header("Cookie", it) }
-        return try {
-            val response = client.newCall(builder.build()).execute()
-            val status = response.code
-            if (request.isForMainFrame) {
-                Log.i("EduNav", "forwarded status=$status location=${eduWebLogUrl(response.header("Location"))}")
-            }
-            val updatedCookies = response.headers.values("Set-Cookie")
-            commitCookies(url, updatedCookies)
-            // WebResourceResponse 表达不了重定向。子资源交回 Chromium 重发是安全的，但主框架
-            // 重发会再打一次原地址：CAS 的 ticket、OAuth 的 code 都是一次性凭证，第二次必然
-            // 被 IdP 拒绝，门户于是把已成功的登录显示成“未经授权的访问 / 服务”。主框架改用回跳桩页，
-            // 让 Chromium 直接请求 Location，地址栏、历史记录与相对路径都不受影响。
-            val disposition = response.header("Content-Disposition")
-            if (status in 300..399 && request.isForMainFrame && disposition == null) {
-                val destination = response.header("Location")
-                    ?.let { response.request.url.resolve(it)?.toString() }
-                    ?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
-                if (destination != null) {
-                    response.close()
-                    return redirectStub(destination)
+        val initialOrigin = eduWebOrigin(url)
+        var currentUrl = url
+        var currentHeaders = request.requestHeaders
+        var hops = 0
+        try {
+            while (true) {
+                val builder = Request.Builder().url(currentUrl).method(request.method, null)
+                currentHeaders.forEach { (name, value) ->
+                    if (name.lowercase(Locale.ROOT) !in OmittedHeaders) builder.header(name, value)
                 }
+                if (userAgent.isNotBlank()) builder.header("User-Agent", userAgent)
+                cookies.getCookie(currentUrl)?.takeIf(String::isNotBlank)?.let { builder.header("Cookie", it) }
+                val response = client.newCall(builder.build()).execute()
+                val status = response.code
+                if (request.isForMainFrame) {
+                    Log.i("EduNav", "forwarded status=$status location=${eduWebLogUrl(response.header("Location"))}")
+                }
+                val updatedCookies = response.headers.values("Set-Cookie")
+                commitCookies(currentUrl, updatedCookies)
+                // WebResourceResponse 表达不了重定向。主框架改用回跳桩页，让 Chromium 直接请求 Location，
+                // 避免二次消费一次性凭证；子资源在安全前提下逐跳跟随，避免退回 Chromium 重新触发拦截。
+                val disposition = response.header("Content-Disposition")
+                if (status in 300..399 && disposition == null) {
+                    val destination = response.header("Location")
+                        ?.let { response.request.url.resolve(it)?.toString() }
+                        ?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+                    if (destination != null && request.isForMainFrame) {
+                        response.close()
+                        return redirectStub(destination)
+                    }
+                    val downgrade = currentUrl.startsWith("https://", true) && destination?.startsWith("http://", true) == true
+                    if (destination != null && !request.isForMainFrame && !downgrade &&
+                        !eduWebIsTransientAuthUrl(destination) && ++hops <= MaxSubresourceRedirects
+                    ) {
+                        response.close()
+                        // Cross-origin redirects must not carry the original origin's headers.
+                        if (eduWebOrigin(destination) != initialOrigin) currentHeaders = emptyMap()
+                        currentUrl = destination
+                        continue
+                    }
+                }
+                if (status in 300..399 || disposition?.contains("attachment", ignoreCase = true) == true) {
+                    response.close()
+                    return null
+                }
+                val body = response.body ?: run { response.close(); return null }
+                val type = body.contentType()
+                val headers = response.headers.toMultimap()
+                    .filterKeys { !it.equals("Set-Cookie", true) }
+                    .mapValues { it.value.joinToString(", ") }
+                // OkHttp handles gzip and removes its encoding/length headers together.
+                // Closing this stream also closes the response body and releases the connection.
+                return WebResourceResponse(
+                    type?.let { "${it.type}/${it.subtype}" } ?: "application/octet-stream",
+                    type?.charset()?.name(), response.code, response.message.ifBlank { "OK" },
+                    headers, body.byteStream()
+                )
             }
-            if (status in 300..399 || disposition?.contains("attachment", ignoreCase = true) == true) {
-                response.close()
-                return null
-            }
-            val body = response.body ?: run { response.close(); return null }
-            val type = body.contentType()
-            val headers = response.headers.toMultimap()
-                .filterKeys { !it.equals("Set-Cookie", true) }
-                .mapValues { it.value.joinToString(", ") }
-            // OkHttp handles gzip and removes its encoding/length headers together.
-            // Closing this stream also closes the response body and releases the connection.
-            WebResourceResponse(
-                type?.let { "${it.type}/${it.subtype}" } ?: "application/octet-stream",
-                type?.charset()?.name(), response.code, response.message.ifBlank { "OK" },
-                headers, body.byteStream()
-            )
         } catch (_: java.io.IOException) {
             // Only GET/HEAD reach here; the native request can safely handle transport errors.
-            null
+            return null
         }
     }
 
@@ -162,6 +176,7 @@ internal class EduWebResourceInterceptor(
     }
 
     companion object {
+        private const val MaxSubresourceRedirects = 6
         private val OmittedHeaders = setOf(
             "x-requested-with", "x-webview-post-id", "accept-encoding", "content-length", "cookie", "host"
         )

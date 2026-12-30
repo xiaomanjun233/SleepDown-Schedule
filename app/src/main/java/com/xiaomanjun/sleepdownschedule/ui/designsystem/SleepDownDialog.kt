@@ -1,4 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.ui.designsystem
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 import androidx.compose.ui.res.stringResource
 import com.xiaomanjun.sleepdownschedule.R
@@ -77,9 +78,8 @@ import com.sleepdown.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.core.ui.chrome.LiquidChrome
-import com.xiaomanjun.sleepdownschedule.core.ui.material.controlAccentColor
+import com.xiaomanjun.sleepdownschedule.ui.material.controlAccentColor
 import com.xiaomanjun.sleepdownschedule.glass.ui.*
 
 enum class LiquidDialogSize {
@@ -684,7 +684,7 @@ fun DialogLiquidButton(
         Color.Black.copy(alpha = if (controlDark) 0.62f else 0.52f)
     } else when (role) {
         DialogButtonRole.Confirm -> controlAccentColor(
-            if (com.xiaomanjun.sleepdownschedule.ui.settings.LocalCouiSettingsEnabled.current)
+            if (com.xiaomanjun.sleepdownschedule.ui.environment.LocalCouiSettingsEnabled.current)
                 MaterialTheme.colorScheme.primary else Color(0xFF0A84FF))
             .copy(alpha = if (glowOpaque) 1f else 0.82f)
         DialogButtonRole.Cancel -> if (destructiveFilled) {

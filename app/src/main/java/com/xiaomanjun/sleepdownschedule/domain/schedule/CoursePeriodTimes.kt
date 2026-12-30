@@ -4,9 +4,6 @@ import com.xiaomanjun.sleepdownschedule.model.CourseEntity
 import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import java.time.LocalTime
 
-/** A course can have its own bell times even when its period numbers match the default scheme. */
-typealias CoursePeriodTime = com.xiaomanjun.sleepdownschedule.model.CoursePeriodTime
-
 /** The same lesson boundaries drive the live activity and the home assistant. */
 fun courseTimeSegments(course: CourseEntity, periods: List<PeriodEntity>): List<CoursePeriodTime> {
     if (course.timingReviewReason != null) return emptyList()

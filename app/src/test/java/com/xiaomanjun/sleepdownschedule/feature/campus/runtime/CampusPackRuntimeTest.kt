@@ -6,6 +6,7 @@ import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackParser
 import com.xiaomanjun.sleepdownschedule.domain.campus.browserEntry
 import com.xiaomanjun.sleepdownschedule.domain.campus.campusPortalCookies
 import com.xiaomanjun.sleepdownschedule.feature.campus.pack.CampusPackRepository
+import com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusSessionCache
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -41,6 +42,37 @@ class CampusPackRuntimeTest {
         server.shutdown()
         CampusCredentialStore.encryptor = originalEncryptor
         CampusCredentialStore.decryptor = originalDecryptor
+    }
+
+    @Test fun webSessionRenewalNeverRestoresAnOldAccountOrCrossesAuthModes() {
+        val context = RuntimeEnvironment.getApplication()
+        CampusCredentialStore.encryptor = { Base64.getEncoder().encodeToString(it.toByteArray()) }
+        CampusCredentialStore.decryptor = { String(Base64.getDecoder().decode(it)) }
+        val baseUrl = "https://jw.test.edu.cn/teaching/"
+        val pack = CampusPackParser.parsePack("""
+            {"protocol_version":2,"id":"web_test","version":"1.0.0",
+              "fields":[{"key":"baseUrl","kind":"url","default":"$baseUrl"},{"key":"cookie","kind":"secret"}],
+              "webLogin":{"entry":"https://sso.test.edu.cn/","guide":"进入教务系统"},
+              "prepare":[{"request":{"url":"baseUrl"},"check":"body['ok']"}],
+              "capabilities":[{"kind":"records","id":"extra","request":{"url":"baseUrl"},
+                "rows":"body","rowTitle":"row['title']","columns":[{"expr":"row['value']"}]}]}
+        """)
+        val values = mapOf("cookie" to "sid=initial", "baseUrl" to baseUrl)
+        CampusCredentialStore.saveVerifiedWeb(context, pack, values)
+        val before = CampusCredentialStore.load(context, pack.id)
+        CampusCredentialStore.renewWeb(context, pack, before, "sid=rotated")
+        val renewed = CampusCredentialStore.load(context, pack.id)
+        assertTrue(CampusCredentialStore.sameAccount(pack, before, renewed))
+        assertEquals("sid=rotated", renewed["cookie"])
+        assertTrue(!CampusCredentialStore.isConfigured(pack.copy(webLogin = null), renewed))
+        CampusCredentialStore.saveVerifiedWeb(context, pack, values)
+        CampusCredentialStore.renewWeb(context, pack, before, "sid=late")
+        val rebound = CampusCredentialStore.load(context, pack.id)
+        assertTrue(!CampusCredentialStore.sameAccount(pack, before, rebound))
+        assertEquals("sid=initial", rebound["cookie"])
+        CampusCredentialStore.clear(context, pack.id)
+        CampusCredentialStore.renewWeb(context, pack, rebound, "sid=late")
+        assertTrue(CampusCredentialStore.load(context, pack.id).isEmpty())
     }
 
     @Test fun cookiePackRunsOrderedPreparationAndRejectsIncompleteWeeks() = runBlocking {
@@ -526,8 +558,8 @@ class CampusPackRuntimeTest {
         assertEquals("17:30", lab.endTime)
 
         val draft = campusTimetableToImportDraft(
-            com.xiaomanjun.sleepdownschedule.AppState(
-                config = com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity(
+            com.xiaomanjun.sleepdownschedule.model.AppState(
+                config = com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity(
                     id = 1,
                     totalWeeks = 20,
                     currentWeek = 1,
@@ -714,12 +746,12 @@ class CampusPackRuntimeTest {
         assertEquals("2025-1", grades[0].fields["term"])
         assertEquals("2025-2", grades[1].fields["term"])
 
-        // Diff must keep lunch extra 12:10-12:55 distinct from 11:15-12:00 on section 4
+        // D07: Unified diff pairs a unique lesson across time/weekday changes instead of reporting add + remove.
         val existing = listOf(
-            com.xiaomanjun.sleepdownschedule.CourseEntity(
+            com.xiaomanjun.sleepdownschedule.model.CourseEntity(
                 id = 1L, name = "实验", teacher = null, location = null, weekday = 5,
                 periods = listOf(4), weeks = listOf(12),
-                weekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL, note = null,
+                weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null,
                 customStartTime = "11:15", customEndTime = "12:00",
                 customColorArgb = null, scheduleId = 1, customPeriodTimes = null, originalPeriodTimes = null,
             )
@@ -732,13 +764,33 @@ class CampusPackRuntimeTest {
             )
         )
         val diff = computeCampusTimetableDiff(existing, remote)
-        assertEquals(1, diff.added.size)
-        assertEquals(1, diff.removed.size)
-        assertEquals(0, diff.changed.size)
+        assertEquals(0, diff.added.size)
+        assertEquals(0, diff.removed.size)
+        assertEquals(1, diff.changed.size)
+
+        // Unique course moved from Monday to Tuesday must report 1 change (matching review UI), not 1 add + 1 remove.
+        val monExisting = listOf(
+            com.xiaomanjun.sleepdownschedule.model.CourseEntity(
+                id = 10L, name = "计算机网络", teacher = "陈老师", location = "A201", weekday = 1,
+                periods = listOf(1, 2), weeks = listOf(1, 2, 3),
+                weekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL, note = null,
+                scheduleId = 1,
+            )
+        )
+        val tueRemote = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.campus.CampusTimetableCourse(
+                name = "计算机网络", code = "", group = "", teacher = "陈老师", room = "A201",
+                weekday = 2, startSection = 1, endSection = 2, weeks = listOf(1, 2, 3), note = "",
+            )
+        )
+        val movedDiff = computeCampusTimetableDiff(monExisting, tueRemote)
+        assertEquals(0, movedDiff.added.size)
+        assertEquals(0, movedDiff.removed.size)
+        assertEquals(1, movedDiff.changed.size)
 
         // Multi-segment diff in the same slot must distinguish added, removed, and changed segments.
-        fun seg(id: Long, weeks: List<Int>, room: String, parity: com.xiaomanjun.sleepdownschedule.WeekParity = com.xiaomanjun.sleepdownschedule.WeekParity.ALL) =
-            com.xiaomanjun.sleepdownschedule.CourseEntity(
+        fun seg(id: Long, weeks: List<Int>, room: String, parity: com.xiaomanjun.sleepdownschedule.model.WeekParity = com.xiaomanjun.sleepdownschedule.model.WeekParity.ALL) =
+            com.xiaomanjun.sleepdownschedule.model.CourseEntity(
                 id = id, name = "大物", teacher = "T", location = room, weekday = 2,
                 periods = listOf(1, 2), weeks = weeks, weekParity = parity, note = null,
                 customStartTime = null, customEndTime = null, customColorArgb = null,
@@ -749,7 +801,7 @@ class CampusPackRuntimeTest {
                 name = "大物", code = "", group = "", teacher = "T", room = room,
                 weekday = 2, startSection = 1, endSection = 2, weeks = weeks, note = note,
             )
-        val baseExisting = listOf(seg(1, listOf(1, 2, 3, 4), "A101", com.xiaomanjun.sleepdownschedule.WeekParity.ODD), seg(2, listOf(5, 6), "B202"))
+        val baseExisting = listOf(seg(1, listOf(1, 2, 3, 4), "A101", com.xiaomanjun.sleepdownschedule.model.WeekParity.ODD), seg(2, listOf(5, 6), "B202"))
         val removedDiff = computeCampusTimetableDiff(baseExisting, listOf(rseg(listOf(1, 3), "A101")))
         assertEquals(0, removedDiff.added.size)
         assertEquals(0, removedDiff.changed.size)

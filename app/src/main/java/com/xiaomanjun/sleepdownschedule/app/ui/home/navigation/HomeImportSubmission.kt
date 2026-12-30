@@ -53,11 +53,25 @@ internal class HomeImportSubmission(
         )
     }
 
-    fun confirm(dialog: HomeDialog.ConfirmImport, createNew: Boolean, source: AppState, state: AppState) {
+    fun confirm(
+        dialog: HomeDialog.ConfirmImport,
+        createNew: Boolean,
+        source: AppState,
+        state: AppState,
+        expectedTargetVersion: String? = dialog.expectedTargetVersion,
+        replaceNonCourseItems: Boolean = false,
+    ) {
         if (!handoff.beginSubmission(source, state.courses, dialog.draft.courses.size)) return
         showPreview(dialog.copy(errorMessage = null))
-        submit(dialog, createNew, dialog.expectedScheduleId ?: state.config.id, retryScript?.takeIf { it.matchesDraft(dialog.draft) },
-            context.getString(R.string.ui_save_failed_retry))
+        submit(
+            dialog = dialog,
+            createNew = createNew,
+            expectedId = dialog.expectedScheduleId ?: state.config.id,
+            expectedTargetVersion = expectedTargetVersion,
+            replaceNonCourseItems = replaceNonCourseItems,
+            verified = retryScript?.takeIf { it.matchesDraft(dialog.draft) },
+            fallback = context.getString(R.string.ui_save_failed_retry),
+        )
     }
 
     fun dismissPreview() {
@@ -65,13 +79,27 @@ internal class HomeImportSubmission(
         handoff.clearExpectedCourses()
     }
 
-    private fun submit(dialog: HomeDialog.ConfirmImport, createNew: Boolean, expectedId: Int,
-                       verified: EduVerifiedScript?, fallback: String) {
-        viewModel.importDraft(dialog.draft, createNew, expectedId, onFailure = {
-            handoff.submissionFailed()
-            retryScript = verified
-            showPreview(dialog.copy(errorMessage = it.message ?: fallback))
-        }) { scheduleId ->
+    private fun submit(
+        dialog: HomeDialog.ConfirmImport,
+        createNew: Boolean,
+        expectedId: Int,
+        verified: EduVerifiedScript?,
+        fallback: String,
+        expectedTargetVersion: String? = dialog.expectedTargetVersion,
+        replaceNonCourseItems: Boolean = false,
+    ) {
+        viewModel.importDraft(
+            draft = dialog.draft,
+            createNewSchedule = createNew,
+            expectedScheduleId = expectedId,
+            expectedTargetVersion = expectedTargetVersion,
+            replaceNonCourseItems = replaceNonCourseItems,
+            onFailure = {
+                handoff.submissionFailed()
+                retryScript = verified
+                showPreview(dialog.copy(errorMessage = it.message ?: fallback))
+            },
+        ) { scheduleId ->
             retryScript = null
             verified?.let(::handleVerifiedEduScriptAfterImport)
             pendingSetupId = scheduleId

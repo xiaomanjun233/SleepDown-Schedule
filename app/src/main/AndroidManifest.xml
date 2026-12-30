@@ -24,6 +24,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="com.miui.home.launcher.permission.INSTALL_WIDGET" />
 
     <queries>
         <intent>
@@ -33,6 +34,7 @@
         <provider android:authorities="com.suda.yzune.wakeupschedule.provider" />
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="com.xiaomi.xmsf" />
+        <package android:name="com.miui.home" />
     </queries>
 
     <application
@@ -49,6 +51,9 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         tools:targetApi="tiramisu">
+        <meta-data
+            android:name="miuiWidgetVersion"
+            android:value="1" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -428,6 +433,90 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/today_assistant_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".XiaomiTodayCoursesWidgetProvider"
+            android:label="@string/widget_today_courses_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xiaomi_today_courses_widget_info" />
+            <meta-data
+                android:name="miuiWidget"
+                android:value="true" />
+            <meta-data
+                android:name="miuiAutoScale"
+                android:value="false" />
+            <meta-data
+                android:name="supportBackgroundBlur"
+                android:value="true" />
+        </receiver>
+        <receiver
+            android:name=".XiaomiTodayCoursesSquareWidgetProvider"
+            android:label="@string/widget_today_courses_square_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xiaomi_today_courses_square_widget_info" />
+            <meta-data
+                android:name="miuiWidget"
+                android:value="true" />
+            <meta-data
+                android:name="miuiAutoScale"
+                android:value="false" />
+            <meta-data
+                android:name="supportBackgroundBlur"
+                android:value="true" />
+        </receiver>
+        <receiver
+            android:name=".XiaomiTodayTomorrowWidgetProvider"
+            android:label="@string/widget_today_tomorrow_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xiaomi_today_tomorrow_widget_info" />
+            <meta-data
+                android:name="miuiWidget"
+                android:value="true" />
+            <meta-data
+                android:name="miuiAutoScale"
+                android:value="false" />
+            <meta-data
+                android:name="supportBackgroundBlur"
+                android:value="true" />
+        </receiver>
+        <receiver
+            android:name=".XiaomiTodayAssistantWidgetProvider"
+            android:label="@string/widget_today_assistant_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xiaomi_today_assistant_widget_info" />
+            <meta-data
+                android:name="miuiWidget"
+                android:value="true" />
+            <meta-data
+                android:name="miuiAutoScale"
+                android:value="false" />
+            <meta-data
+                android:name="supportBackgroundBlur"
+                android:value="true" />
         </receiver>
         <receiver
             android:name=".CourseBootReceiver"

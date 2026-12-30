@@ -1,6 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.APP_DATABASE_VERSION
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 
 import android.content.Context
@@ -18,24 +20,30 @@ class BackupExportService(
     private val sourceReader = BackupAssetSourceReader(appContext)
 
     suspend fun export(metadata: BackupSourceMetadata = defaultMetadata()): BackupArchive =
-        withContext(Dispatchers.IO) {
-            com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository(database)
-                .migrateLegacyPeriodSchemeLibrary(appContext)
-            val snapshot = BackupRoomSnapshotReader(database).read()
-            val idMapping = BackupExportMapper.createIdMapping(snapshot)
-            val preferences = BackupPreferencesReader.read(
-                context = appContext,
-                scheduleStableIdsByRoomId = idMapping.scheduleIds
-            )
-            val assets = buildAssetInputs(snapshot)
-            BackupExportMapper.toArchive(
-                metadata = metadata,
-                snapshot = snapshot,
-                preferences = preferences.preferences,
-                assetInputs = assets,
-                additionalAssets = preferences.additionalAssets,
-                idMapping = idMapping
-            )
+        BackupRestoreCoordinator.export {
+            withContext(Dispatchers.IO) {
+                if (hasUncommittedRestoreJournal(appContext.filesDir)) {
+                    throw BackupExportBlockedByRestoreException()
+                }
+                com.xiaomanjun.sleepdownschedule.data.repository.ScheduleRepository(database)
+                    .migrateLegacyPeriodSchemeLibrary(appContext)
+                val snapshot = BackupRoomSnapshotReader(database).read()
+                val idMapping = BackupExportMapper.createIdMapping(snapshot)
+                val preferences = BackupPreferencesReader.read(
+                    context = appContext,
+                    scheduleStableIdsByRoomId = idMapping.scheduleIds,
+                    messageStableIdsByRoomId = idMapping.messageIds,
+                )
+                val assets = buildAssetInputs(snapshot)
+                BackupExportMapper.toArchive(
+                    metadata = metadata,
+                    snapshot = snapshot,
+                    preferences = preferences.preferences,
+                    assetInputs = assets,
+                    additionalAssets = preferences.additionalAssets,
+                    idMapping = idMapping
+                )
+            }
         }
 
     private fun buildAssetInputs(snapshot: BackupRoomSnapshot): List<BackupExportAssetInput> {

@@ -15,6 +15,9 @@ data class LocalCommitReceipt(@PrimaryKey val operation: String, val token: Stri
         const val RESTORE = "restore"
         const val REFRESH_REVIEW = "refresh_review"
         val automaticCourseColors = LocalCommitReceipt("automatic_course_colors", "1")
+
+        fun campusExamSyncKey(packId: String, bindingId: String, scheduleId: Int): String =
+            "campus_exam_sync:$packId:$bindingId:$scheduleId"
     }
 }
 

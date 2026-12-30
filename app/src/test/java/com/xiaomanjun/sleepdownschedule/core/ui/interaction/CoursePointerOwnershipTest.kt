@@ -1,5 +1,8 @@
 package com.xiaomanjun.sleepdownschedule.core.ui.interaction
 
+import com.xiaomanjun.sleepdownschedule.ui.interaction.SinglePointerTapGate
+import com.xiaomanjun.sleepdownschedule.ui.interaction.observeCoursePointers
+
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
@@ -15,8 +18,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*

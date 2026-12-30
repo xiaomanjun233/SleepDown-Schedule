@@ -41,7 +41,21 @@ internal class AiImportRuns {
         val job = synchronized(this) {
             val owner = current?.takeIf { it.id == taskId } ?: return
             owner.pending = null
-            owner.running.also { owner.running = null }
+            val running = owner.running
+            owner.running = null
+            running
+        }
+        job?.cancel()
+    }
+
+    fun retractUnlaunched(taskId: String) {
+        val job = synchronized(this) {
+            val owner = current?.takeIf { it.id == taskId } ?: return
+            owner.pending = null
+            val running = owner.running
+            owner.running = null
+            current = null
+            running
         }
         job?.cancel()
     }

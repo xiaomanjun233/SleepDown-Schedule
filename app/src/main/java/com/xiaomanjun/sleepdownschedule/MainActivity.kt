@@ -1,4 +1,7 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import android.app.ActivityManager
 import android.content.Context
@@ -45,6 +48,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xiaomanjun.sleepdownschedule.app.state.*
 import com.xiaomanjun.sleepdownschedule.app.ui.*
 import com.xiaomanjun.sleepdownschedule.core.identity.AppIconManager
+import com.xiaomanjun.sleepdownschedule.core.identity.OpenOnboardingImportExtra
+import com.xiaomanjun.sleepdownschedule.core.identity.OpenScheduleWeekExtra
 import com.xiaomanjun.sleepdownschedule.core.legal.OnboardingConsentStore
 import com.xiaomanjun.sleepdownschedule.ui.designsystem.SleepDownDesignTokens
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
@@ -60,6 +65,8 @@ import com.xiaomanjun.sleepdownschedule.transition.PlatformSharedViewKitApi
 import com.xiaomanjun.sleepdownschedule.transition.TransitionFeatureGate
 import com.xiaomanjun.sleepdownschedule.transition.TransitionPayloadStore
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteCatalog
+import com.xiaomanjun.sleepdownschedule.ui.theme.CourseScheduleTheme
+import com.xiaomanjun.sleepdownschedule.ui.theme.applyAppThemeSurface
 import com.xiaomanjun.sleepdownschedule.transition.TransitionRouteId
 import com.xiaomanjun.sleepdownschedule.transition.TransitionSessionState
 import com.xiaomanjun.sleepdownschedule.transition.transitionSessionIdOrNull
@@ -68,8 +75,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal const val OpenScheduleWeekExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_SCHEDULE_WEEK"
-internal const val OpenOnboardingImportExtra = "com.xiaomanjun.sleepdownschedule.extra.OPEN_ONBOARDING_IMPORT"
 class MainActivity : LocalizedActivity() {
     private val pendingExternalBackup = MutableStateFlow<Uri?>(null)
     private val pendingExternalIcsUri = MutableStateFlow<Uri?>(null)
@@ -453,136 +458,4 @@ class MainActivity : LocalizedActivity() {
         const val InlineWelcomeVisibleState = "inline_welcome_visible"
         const val InlineFirstLaunchState = "inline_welcome_first_launch"
     }
-}
-
-@Composable
-fun CourseScheduleTheme(
-    config: ScheduleConfigEntity = defaultConfig(),
-    content: @Composable () -> Unit
-) {
-    CourseScheduleTheme(theme = config.toThemeSlice(), content = content)
-}
-
-@Composable
-fun CourseScheduleTheme(
-    theme: AppThemeSlice,
-    content: @Composable () -> Unit
-) {
-    com.xiaomanjun.sleepdownschedule.platform.coloros.ColorOsStatusBarScrollToTop()
-    com.xiaomanjun.sleepdownschedule.app.ui.ProvideVisualEffects {
-        CourseScheduleThemeContent(theme, content)
-    }
-}
-
-@Composable
-private fun CourseScheduleThemeContent(
-    theme: AppThemeSlice,
-    content: @Composable () -> Unit
-) {
-    val darkTheme = appUsesDarkTheme(theme)
-    val view = LocalView.current
-    LaunchedEffect(theme.followSystemDarkMode, darkTheme, view.context) {
-        // Changing launcher aliases during the settings-to-home handoff can make ColorOS/Oplus
-        // remove the visible task. Record the desired appearance here; CourseScheduleApp applies
-        // the alias only after the whole process enters the background.
-        if (view.context is MainActivity) {
-            AppIconManager.syncAppearance(
-                context = view.context.applicationContext,
-                followsSystemDarkMode = theme.followSystemDarkMode,
-                darkTheme = darkTheme
-            )
-        }
-    }
-    LaunchedEffect(darkTheme, view) {
-        val activity = view.context as? ComponentActivity ?: return@LaunchedEffect
-        val window = activity.window
-        if (!com.xiaomanjun.sleepdownschedule.transition.ActivityTransitionCoordinator.usesLegacyMorphWindow(activity)) {
-            window.applyAppThemeSurface(darkTheme)
-        }
-        window.makeSystemBarsTransparent()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.setSystemBarsAppearance(
-                if (darkTheme) 0 else {
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                },
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                if (darkTheme) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        }
-    }
-    val glow = com.xiaomanjun.sleepdownschedule.core.ui.material.LocalVisualEffects.current.usesCouiControls
-    val wallpaperAccentInt = com.xiaomanjun.sleepdownschedule.core.ui.material.rememberWallpaperThemeAccent(theme.wallpaperUri)
-    val useWallpaperAccent = glow || (
-        com.xiaomanjun.sleepdownschedule.core.ui.material.LocalPersonalizedAccentEnabled.current &&
-            wallpaperAccentInt != com.xiaomanjun.sleepdownschedule.core.ui.material.DefaultThemeAccent
-        )
-    val blue = if (useWallpaperAccent) Color(wallpaperAccentInt) else Color(0xFF007AFF)
-    val blueContainer = if (useWallpaperAccent) androidx.compose.ui.graphics.lerp(blue, Color.White, 0.84f) else Color(0xFFD6E9FF)
-    val darkBlueContainer = if (useWallpaperAccent) androidx.compose.ui.graphics.lerp(blue, Color.Black, 0.55f) else Color(0xFF003A66)
-    MaterialTheme(
-        shapes = com.xiaomanjun.sleepdownschedule.core.ui.designsystem.SleepDownContinuousShapes,
-        colorScheme = if (darkTheme) {
-            darkColorScheme(
-                primary = blue,
-                onPrimary = Color.White,
-                primaryContainer = darkBlueContainer,
-                onPrimaryContainer = blueContainer,
-                secondary = blue,
-                secondaryContainer = darkBlueContainer,
-                tertiary = blue,
-                tertiaryContainer = darkBlueContainer,
-                background = Color.Black,
-                surface = Color(0xFF111111),
-                surfaceVariant = Color(0xFF1C1C1E),
-                surfaceContainerHigh = Color(0xFF1C1C1E)
-            )
-        } else {
-            lightColorScheme(
-                primary = blue,
-                onPrimary = Color.White,
-                primaryContainer = blueContainer,
-                onPrimaryContainer = darkBlueContainer,
-                secondary = blue,
-                secondaryContainer = blueContainer,
-                tertiary = blue,
-                tertiaryContainer = blueContainer,
-                background = SleepDownDesignTokens.LightPageBackground,
-                surface = Color.White,
-                surfaceVariant = Color(0xFFF2F2F7),
-                surfaceContainerHigh = Color.White
-            )
-        }
-    ) {
-        val morphWindow = (view.context as? ComponentActivity)?.let(ActivityTransitionCoordinator::hasAnchoredMorphSession) == true
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = if (morphWindow) Color.Transparent else MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            content = content,
-        )
-    }
-}
-
-@Suppress("DEPRECATION")
-private fun android.view.Window.makeSystemBarsTransparent() {
-    statusBarColor = android.graphics.Color.TRANSPARENT
-    navigationBarColor = android.graphics.Color.TRANSPARENT
-}
-
-internal fun android.view.Window.applyAppThemeSurface(darkTheme: Boolean) {
-    val backgroundColor = if (darkTheme) {
-        android.graphics.Color.BLACK
-    } else {
-        SleepDownDesignTokens.LightPageBackground.toArgb()
-    }
-    setBackgroundDrawable(android.graphics.drawable.ColorDrawable(backgroundColor))
-    decorView.setBackgroundColor(backgroundColor)
 }

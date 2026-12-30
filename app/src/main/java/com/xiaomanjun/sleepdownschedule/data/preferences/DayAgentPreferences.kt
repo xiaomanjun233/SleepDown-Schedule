@@ -1,7 +1,5 @@
 package com.xiaomanjun.sleepdownschedule.data.preferences
 
-import com.xiaomanjun.sleepdownschedule.*
-
 import com.xiaomanjun.sleepdownschedule.model.backup.BackupDayAgentPreferences
 import com.xiaomanjun.sleepdownschedule.model.backup.BackupStableId
 
@@ -30,13 +28,28 @@ object DayAgentPreferences {
 
     fun backupPreferences(
         context: Context,
-        scheduleStableIdsByRoomId: Map<Int, String>
+        scheduleStableIdsByRoomId: Map<Int, String>,
+        messageStableIdsByRoomId: Map<Long, String> = emptyMap(),
     ): BackupDayAgentPreferences {
         val storage = prefs(context)
         val appliedActions = linkedMapOf<String, List<String>>()
         scheduleStableIdsByRoomId.forEach { (roomId, stableId) ->
-            val actions = storage.getStringSet("applied_actions_$roomId", emptySet()).orEmpty().toList().sorted()
-            if (actions.isNotEmpty()) appliedActions[stableId] = actions
+            val rawActions = storage.getStringSet("applied_actions_$roomId", emptySet()).orEmpty()
+            val mapped = if (messageStableIdsByRoomId.isEmpty()) {
+                rawActions.toList().sorted()
+            } else {
+                rawActions.mapNotNull { entry ->
+                    val prefix = entry.substringBefore(':')
+                    val suffix = entry.substringAfter(':', "")
+                    val roomMessageId = prefix.toLongOrNull()
+                    when {
+                        roomMessageId != null -> messageStableIdsByRoomId[roomMessageId]?.let { "$it:$suffix" }
+                        prefix.startsWith(BackupStableId.MESSAGE_PREFIX) -> entry
+                        else -> null
+                    }
+                }.distinct().sorted()
+            }
+            if (mapped.isNotEmpty()) appliedActions[stableId] = mapped
         }
         return BackupDayAgentPreferences(
             // Retired card visibility settings survive a backup round trip for older clients.
@@ -57,7 +70,9 @@ object DayAgentPreferences {
     fun applyBackupPreferences(
         context: Context,
         backup: BackupDayAgentPreferences,
-        scheduleRoomIdsByStableId: Map<String, Int>
+        scheduleRoomIdsByStableId: Map<String, Int>,
+        messageRoomIdsByStableId: Map<String, Long> = emptyMap(),
+        readOnlyMessageIdsBySchedule: Map<Int, Set<Long>> = emptyMap(),
     ) {
         backup.appliedActionsBySchedule.keys.forEach { stableId ->
             BackupStableId.requireValid(stableId, BackupStableId.SCHEDULE_PREFIX)
@@ -68,7 +83,12 @@ object DayAgentPreferences {
         val storage = prefs(context)
         val editor = storage.edit()
         storage.all.keys
-            .filter { it.startsWith("applied_actions_") }
+            .filter {
+                it.startsWith("applied_actions_") ||
+                    it.startsWith("readonly_actions_") ||
+                    it.startsWith("readonly_legacy_watermark_") ||
+                    it.startsWith("partial_action_steps_")
+            }
             .forEach(editor::remove)
         editor
             .putBoolean("has_decision", backup.hasDecision)
@@ -82,9 +102,36 @@ object DayAgentPreferences {
         else editor.putString("memory_turn_day", backup.memoryTurnDay)
         if (backup.memoryLastAgentUpdateDay == null) editor.remove("memory_last_agent_update_day")
         else editor.putString("memory_last_agent_update_day", backup.memoryLastAgentUpdateDay)
+        val maxRestoredMessageId = messageRoomIdsByStableId.values.maxOrNull() ?: Long.MAX_VALUE
         backup.appliedActionsBySchedule.forEach { (stableId, actions) ->
             val targetRoomId = scheduleRoomIdsByStableId.getValue(stableId)
-            editor.putStringSet("applied_actions_$targetRoomId", actions.toSet())
+            val remapped = linkedSetOf<String>()
+            var hasUnmappableLegacyKey = false
+            actions.forEach { entry ->
+                val prefix = entry.substringBefore(':')
+                val suffix = entry.substringAfter(':', "")
+                if (prefix.startsWith(BackupStableId.MESSAGE_PREFIX)) {
+                    val targetMessageId = messageRoomIdsByStableId[prefix]
+                    if (targetMessageId != null) {
+                        remapped += "$targetMessageId:$suffix"
+                    }
+                } else {
+                    // Legacy backup stored numeric Room message IDs that cannot be safely matched
+                    // after renumbering; keep restored historical actions read-only for this schedule.
+                    hasUnmappableLegacyKey = true
+                }
+            }
+            if (remapped.isNotEmpty()) {
+                editor.putStringSet("applied_actions_$targetRoomId", remapped)
+            }
+            if (hasUnmappableLegacyKey) {
+                editor.putLong("readonly_legacy_watermark_$targetRoomId", maxRestoredMessageId)
+            }
+        }
+        readOnlyMessageIdsBySchedule.forEach { (targetRoomId, messageIds) ->
+            if (messageIds.isNotEmpty()) {
+                editor.putStringSet("readonly_actions_$targetRoomId", messageIds.map(Long::toString).toSet())
+            }
         }
         check(editor.commit()) { "无法提交 Day Agent preferences" }
         mutableChanges.value += 1
@@ -181,6 +228,40 @@ object DayAgentPreferences {
             prefs(context).edit {
                     putStringSet("applied_actions_$scheduleId", existing)
                 }
+        }
+    }
+
+    fun getReadOnlyActionMessages(context: Context, scheduleId: Int): Set<Long> =
+        prefs(context).getStringSet("readonly_actions_$scheduleId", emptySet())
+            .orEmpty()
+            .mapNotNull(String::toLongOrNull)
+            .toSet()
+
+    fun getLegacyReadOnlyWatermark(context: Context, scheduleId: Int): Long =
+        prefs(context).getLong("readonly_legacy_watermark_$scheduleId", 0L)
+
+    fun isMessageActionReadOnly(context: Context, scheduleId: Int, messageId: Long): Boolean {
+        val watermark = getLegacyReadOnlyWatermark(context, scheduleId)
+        if (watermark > 0L && messageId <= watermark) return true
+        return messageId in getReadOnlyActionMessages(context, scheduleId)
+    }
+
+    fun getCompletedActionSteps(context: Context, scheduleId: Int): Map<String, Int> {
+        val prefix = "partial_action_steps_${scheduleId}_"
+        val storage = prefs(context)
+        return buildMap {
+            storage.all.forEach { (key, value) ->
+                if (key.startsWith(prefix) && value is Int && value > 0) {
+                    put(key.removePrefix(prefix), value)
+                }
+            }
+        }
+    }
+
+    fun setCompletedActionSteps(context: Context, scheduleId: Int, actionKey: String, completedCount: Int) {
+        val key = "partial_action_steps_${scheduleId}_$actionKey"
+        prefs(context).edit {
+            if (completedCount <= 0) remove(key) else putInt(key, completedCount)
         }
     }
 

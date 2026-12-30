@@ -55,7 +55,7 @@ internal fun shouldAttemptEduResourceRecovery(
     pageUrl: String?,
     requestHeaders: Map<String, String>
 ): Boolean {
-    if (nativeRequestedWithStripped || isForMainFrame) return false
+    if (isForMainFrame) return false
     return shouldRecoverEduResourceHttpError(status) &&
         eduWebOrigin(requestUrl) == eduWebOrigin(pageUrl) &&
         isEduStyleOrScript(requestUrl.orEmpty(), requestHeaders)
@@ -68,7 +68,7 @@ internal fun shouldAttemptConsoleResourceRecovery(
     sourceId: String?,
     pageUrl: String?
 ): Boolean {
-    if (nativeRequestedWithStripped || level != ConsoleMessage.MessageLevel.ERROR) return false
+    if (level != ConsoleMessage.MessageLevel.ERROR) return false
     return isMissingEduScript(message.orEmpty()) &&
         (sourceId.isNullOrBlank() || eduWebOrigin(sourceId) == eduWebOrigin(pageUrl))
 }
@@ -236,11 +236,11 @@ internal class WebCompatDelegate(
         val url = webView.url ?: return
         if (disposed || interacted || pendingRecovery != null || !resources.policy.enable(url)) return
         val version = documentVersion
+        onMessage("正在换一种方式重新加载该站点…")
         pendingRecovery = Runnable {
             pendingRecovery = null
             if (!disposed && !interacted && version == documentVersion && webView.url == url &&
                 webView.isAttachedToWindow && resources.policy.canReload(url)) {
-                onMessage("正在兼容加载此教务网站…")
                 webView.reload()
             }
         }.also { webView.postDelayed(it, 1200) }

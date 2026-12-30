@@ -1,9 +1,11 @@
 package com.xiaomanjun.sleepdownschedule.feature.home.overlay
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultPeriods
 
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.course.editor.CourseEditorWeekGrid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
@@ -27,6 +29,21 @@ class CourseCopyPlacementTest {
         assertEquals(listOf(6, 8), placed.periods)
         assertEquals(draft, placed.copy(weekday = draft.weekday, periods = draft.periods))
         assertEquals(0L, placed.id)
+    }
+
+    @Test fun copyingSyncedExamClearsExternalKeyInBothShortcutDraftAndSlotPlacement() {
+        val syncedExam = source.copy(
+            itemType = com.xiaomanjun.sleepdownschedule.model.CourseItemType.EXAM,
+            externalKey = "campus_exam:demo:binding:ex1",
+            customStartTime = "08:00",
+            customEndTime = "09:30",
+        )
+        val draft = copiedShortcutCourse(syncedExam, 3)
+        assertNull(draft.externalKey)
+        assertEquals(0L, draft.id)
+        val placedDirect = requireNotNull(courseCopyAtSlot(syncedExam, 4, 5, periods))
+        assertNull(placedDirect.externalKey)
+        assertEquals(0L, placedDirect.id)
     }
 
     @Test fun endOfGridAndMissingDefinitionsNeverTruncateTheCourse() {

@@ -60,8 +60,9 @@ import com.sleepdown.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.ui.layout.rememberHomeAdaptiveMetrics
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
 import com.xiaomanjun.sleepdownschedule.glass.ui.EduImportGuideSurface
 import com.xiaomanjun.sleepdownschedule.glass.ui.fixedGuideContentSize
 import com.xiaomanjun.sleepdownschedule.glass.ui.platformMotionBlurRenderEffect
@@ -86,7 +87,7 @@ internal fun EduImportGuideMorphOverlay(
     val isLargeScreen = rememberHomeAdaptiveMetrics().isLargeScreen
     val density = LocalDensity.current
     val view = LocalView.current
-    com.xiaomanjun.sleepdownschedule.core.ui.interaction.TopSurfaceStatusBar(hidden = visible)
+    com.xiaomanjun.sleepdownschedule.ui.interaction.TopSurfaceStatusBar(hidden = visible)
     val islandMotion = rememberEduImportGuideMotion()
     val openMorphEasing = remember { CubicBezierEasing(0.20f, 0.48f, 0.18f, 1f) }
     val closeMorphEasing = remember { CubicBezierEasing(0.32f, 0f, 0.22f, 1f) }

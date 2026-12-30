@@ -1,6 +1,6 @@
 package com.xiaomanjun.sleepdownschedule.feature.importing
 
-import com.xiaomanjun.sleepdownschedule.core.ui.layout.floatingInputBottomInsetPx
+import com.xiaomanjun.sleepdownschedule.ui.layout.floatingInputBottomInsetPx
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

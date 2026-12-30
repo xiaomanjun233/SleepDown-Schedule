@@ -61,14 +61,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itos.coui.icons.CouiIcons
 import com.kyant.shapes.Capsule
-import com.xiaomanjun.sleepdownschedule.AppState
-import com.xiaomanjun.sleepdownschedule.CourseCardColorMode
-import com.xiaomanjun.sleepdownschedule.CourseEntity
-import com.xiaomanjun.sleepdownschedule.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
 import com.xiaomanjun.sleepdownschedule.R
-import com.xiaomanjun.sleepdownschedule.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 import com.xiaomanjun.sleepdownschedule.core.locale.weekdayName
-import com.xiaomanjun.sleepdownschedule.core.performance.rememberHomeWallpaperImages
+import com.xiaomanjun.sleepdownschedule.core.wallpaper.rememberHomeWallpaperImages
 import com.xiaomanjun.sleepdownschedule.core.ui.interaction.animateScrollToTop
 import com.xiaomanjun.sleepdownschedule.core.ui.theme.appUsesDarkTheme
 import com.xiaomanjun.sleepdownschedule.domain.schedule.effectiveWeekPeriods
@@ -94,7 +94,7 @@ import com.xiaomanjun.sleepdownschedule.ui.designsystem.cardSelectionInteraction
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentBottomPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.detailContentTopPadding
 import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsPageBackground
-import com.xiaomanjun.sleepdownschedule.ui.scaffold.settingsVisualConfig
+import com.xiaomanjun.sleepdownschedule.ui.environment.settingsVisualConfig
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -110,7 +110,7 @@ internal fun CourseManagementColorProvider(
     // separate composition) on the same light/dark side as the page instead of the default
     // luminance=1 state, which renders all picker text black on a dark glass surface.
     val adaptiveGlass = rememberFallbackAdaptiveGlassState(state.config)
-    val wallpaperImages by rememberHomeWallpaperImages(state.config)
+    val wallpaperImages by rememberHomeWallpaperImages(state.config, appUsesDarkTheme(state.config))
     val colorSignature = remember(state.config.id, state.courses) {
         state.courses.map(::courseCardColorKey).distinct().sorted()
     }

@@ -1,6 +1,26 @@
 package com.xiaomanjun.sleepdownschedule.feature.backup
+import com.xiaomanjun.sleepdownschedule.AppDatabase
+import com.xiaomanjun.sleepdownschedule.model.AgentDailySessionEntity
+import com.xiaomanjun.sleepdownschedule.model.AgentMessageEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseCardColorMode
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
+import com.xiaomanjun.sleepdownschedule.model.DefaultWallpaperStyle
+import com.xiaomanjun.sleepdownschedule.model.DockAlignment
+import com.xiaomanjun.sleepdownschedule.model.HomeStartMode
+import com.xiaomanjun.sleepdownschedule.model.LiveUpdateChipTextMode
+import com.xiaomanjun.sleepdownschedule.model.NotificationMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeEntity
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeMode
+import com.xiaomanjun.sleepdownschedule.model.PeriodSchemeTimeEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleProfileEntity
+import com.xiaomanjun.sleepdownschedule.model.ScheduleTermState
+import com.xiaomanjun.sleepdownschedule.model.WeekCardContentLayout
+import com.xiaomanjun.sleepdownschedule.model.WeekCardTextAlignment
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
-import com.xiaomanjun.sleepdownschedule.*
 import com.xiaomanjun.sleepdownschedule.feature.agent.*
 import com.xiaomanjun.sleepdownschedule.model.MulticolorCourseCardArgb
 
@@ -22,7 +42,8 @@ data class BackupRoomRestoreRows(
     val restoreOperationId: String = "",
     val deduplicateLegacySchemes: Boolean = true,
     val timetableCombos: List<com.xiaomanjun.sleepdownschedule.model.TimetableComboEntity> = emptyList(),
-    val timetableRules: List<com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity> = emptyList()
+    val timetableRules: List<com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity> = emptyList(),
+    val readOnlyAgentMessageIdsBySchedule: Map<Int, Set<Long>> = emptyMap(),
 )
 
 /**
@@ -72,7 +93,7 @@ object BackupRoomRestoreMapper {
             require(asset.ownerId == ownerId && descriptor.ownerId == ownerId) {
                 "asset owner 与引用槽位不一致: $assetId"
             }
-            if (asset.bytes == null) return null
+            if (!asset.isPresent) return null
             return assetUrisById[assetId]
                 ?: error("present asset 尚未生成目标私有 URI: $assetId")
         }
@@ -91,6 +112,12 @@ object BackupRoomRestoreMapper {
         val configRows = schedules.map { schedule ->
             val targetScheduleId = plan.scheduleIds.getValue(schedule.id)
             val config = schedule.config
+            require(config.totalWeeks in 1..60) {
+                "总周数必须在 1 到 60 之间: ${config.totalWeeks}"
+            }
+            require(config.currentWeek in 1..config.totalWeeks) {
+                "当前周次超出学期总周数范围: ${config.currentWeek}/${config.totalWeeks}"
+            }
             val activeScheme = schemeGraph.schemes.firstOrNull { it.id == schemeGraph.activeIds[schedule.id] }
             ScheduleConfigEntity(
                 id = targetScheduleId,
@@ -316,6 +343,7 @@ object BackupRoomRestoreMapper {
             }
         }
 
+        val readOnlyAgentMessagesBySchedule = linkedMapOf<Int, MutableSet<Long>>()
         val messageRows = schedules.flatMap { schedule ->
             val targetScheduleId = plan.scheduleIds.getValue(schedule.id)
             schedule.agentMessages.map { message ->
@@ -328,7 +356,20 @@ object BackupRoomRestoreMapper {
                     source.first
                 }
                 val attachmentIds = message.attachmentAssetIds.distinct()
-                val plainContent = parseAgentMessageContent(message.content).text
+                val rawPlainContent = parseAgentMessageContent(message.content).text
+                val restoredActionContent = if (message.role == "assistant") {
+                    BackupAgentActionRemapper.restoreFromBackup(
+                        text = rawPlainContent,
+                        scheduleRoomIds = plan.scheduleIds,
+                        courseRoomIds = plan.courseIds,
+                    )
+                } else {
+                    RestoredAgentMessageActions(rawPlainContent, readOnlyActions = false)
+                }
+                val targetMessageId = plan.messageIds.getValue(message.id)
+                if (restoredActionContent.readOnlyActions) {
+                    readOnlyAgentMessagesBySchedule.getOrPut(targetScheduleId) { linkedSetOf() } += targetMessageId
+                }
                 val attachmentFileNames = attachmentIds.mapNotNull { assetId ->
                     val asset = assetsById[assetId] ?: error("Agent message 引用了不存在的 asset: $assetId")
                     val descriptor = descriptorsById[assetId] ?: error("Agent attachment 缺少 manifest descriptor")
@@ -336,15 +377,15 @@ object BackupRoomRestoreMapper {
                         descriptor.purpose == BackupAssetPurpose.AGENT_ATTACHMENT &&
                         asset.ownerId == message.id && descriptor.ownerId == message.id
                     ) { "Agent attachment owner/purpose 不匹配: $assetId" }
-                    if (asset.bytes == null) null else attachmentFileNamesByAssetId[assetId]
+                    if (!asset.isPresent) null else attachmentFileNamesByAssetId[assetId]
                         ?: error("Agent attachment 尚未生成目标文件名: $assetId")
                 }
                 AgentMessageEntity(
-                    id = plan.messageIds.getValue(message.id),
+                    id = targetMessageId,
                     scheduleId = targetScheduleId,
                     sessionDate = session?.date ?: message.sessionDate,
                     role = message.role,
-                    content = agentMessageContent(plainContent, attachmentFileNames),
+                    content = agentMessageContent(restoredActionContent.content, attachmentFileNames),
                     createdAt = message.createdAt,
                     status = message.status
                 )
@@ -398,7 +439,8 @@ object BackupRoomRestoreMapper {
             timetableRules = archive.data.timetableCombos.flatMap { combo -> combo.rules.mapIndexed { index, rule ->
                 com.xiaomanjun.sleepdownschedule.model.TimetableDateRuleEntity(comboIds.getValue(combo.id),index,
                     schemeIds.getValue(rule.schemeId),rule.startDate,rule.endDate)
-            } }
+            } },
+            readOnlyAgentMessageIdsBySchedule = readOnlyAgentMessagesBySchedule.mapValues { it.value.toSet() },
         )
     }
 }

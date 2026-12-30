@@ -13,7 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.unit.dp
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.rememberMotionBlur
+import com.xiaomanjun.sleepdownschedule.ui.interaction.rememberMotionBlur
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderMotionSpec
 import com.xiaomanjun.sleepdownschedule.feature.home.HomeHeaderText
 import java.time.LocalDate

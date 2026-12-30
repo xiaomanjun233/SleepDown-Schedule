@@ -55,7 +55,7 @@ internal fun CampusCreditsPage(
     val pack = records.pack
     val creditsSpec = pack?.recordsCapability(CampusCacheStore.CapabilityCredits)
     val gradesSpec = pack?.recordsCapability(CampusCacheStore.CapabilityGrades)
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { CampusPackRuntime(storage = context.applicationContext) }
 
     var syncing by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
@@ -75,20 +75,19 @@ internal fun CampusCreditsPage(
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val bindingId = CampusCredentialStore.bindingId(context, pack.id)
                     val creds = CampusCredentialStore.load(context, pack.id)
                     val now = System.currentTimeMillis()
                     if (gradesSpec != null && (records.grades.isEmpty() || CampusCacheStore.isCapabilityStale(context, CampusCacheStore.CapabilityGrades, now))) {
                         val g = runtime.fetchRecords(pack, creds, gradesSpec)
-                        CampusCacheStore.saveGrades(context, pack.id, g, now)
-                        CampusCacheStore.updateMeta(context) { m ->
-                            m.copy(capabilitySyncedAt = m.capabilitySyncedAt + (CampusCacheStore.CapabilityGrades to now))
+                        CampusCacheStore.commitRecords(context, pack.id, bindingId, CampusCacheStore.CapabilityGrades, now) {
+                            CampusCacheStore.saveGrades(context, pack.id, g, now)
                         }
                     }
                     if (creditsSpec != null) {
                         val c = runtime.fetchRecords(pack, creds, creditsSpec)
-                        CampusCacheStore.saveCredits(context, pack.id, c, now)
-                        CampusCacheStore.updateMeta(context) { m ->
-                            m.copy(capabilitySyncedAt = m.capabilitySyncedAt + (CampusCacheStore.CapabilityCredits to now))
+                        CampusCacheStore.commitRecords(context, pack.id, bindingId, CampusCacheStore.CapabilityCredits, now) {
+                            CampusCacheStore.saveCredits(context, pack.id, c, now)
                         }
                         c.size
                     } else {

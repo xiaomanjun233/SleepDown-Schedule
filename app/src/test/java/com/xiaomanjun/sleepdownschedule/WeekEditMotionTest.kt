@@ -1,7 +1,10 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
 
+import com.xiaomanjun.sleepdownschedule.feature.course.card.weekEditLandingImpactTransform
 import com.xiaomanjun.sleepdownschedule.feature.home.week.*
-import com.xiaomanjun.sleepdownschedule.core.ui.interaction.LauncherDragMotion
+import com.xiaomanjun.sleepdownschedule.ui.interaction.LauncherDragMotion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.occurrenceOverrideKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -338,5 +341,43 @@ class WeekEditMotionTest {
         )
         assertFalse(emptyDrop.movedCardEndsBehindFront)
         assertEquals(1, emptyDrop.overlapCount)
+    }
+
+    @Test
+    fun sameWeekMoveOntoIdenticalCourseIsRejectedWhileDifferentCourseOverlapRemainsAllowed() {
+        val monday = CourseEntity(
+            id = 8L, name = "高等数学", teacher = "张老师", location = "A101",
+            weekday = 1, periods = listOf(1, 2), weeks = listOf(1), weekParity = WeekParity.ALL, note = null
+        )
+        val tuesdayIdentical = monday.copy(id = 9L, weekday = 2)
+        val wednesdayDifferent = monday.copy(id = 10L, name = "大学物理", weekday = 3)
+        val targetTuesday = com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseEditTarget(
+            weekday = 2, periods = listOf(1, 2), valid = true
+        )
+        val targetWednesday = com.xiaomanjun.sleepdownschedule.feature.home.week.WeekCourseEditTarget(
+            weekday = 3, periods = listOf(1, 2), valid = true
+        )
+        val weekCourses = listOf(monday, tuesdayIdentical, wednesdayDifferent)
+
+        assertFalse(
+            com.xiaomanjun.sleepdownschedule.feature.home.week.canCommitWeekCourseEditMove(
+                target = targetTuesday,
+                canMoveToWeekday = true,
+                crossingWeek = false,
+                original = monday,
+                edited = monday.copy(weekday = 2, weeks = listOf(1)),
+                destinationWeekCourses = weekCourses,
+            )
+        )
+        assertTrue(
+            com.xiaomanjun.sleepdownschedule.feature.home.week.canCommitWeekCourseEditMove(
+                target = targetWednesday,
+                canMoveToWeekday = true,
+                crossingWeek = false,
+                original = monday,
+                edited = monday.copy(weekday = 3, weeks = listOf(1)),
+                destinationWeekCourses = weekCourses,
+            )
+        )
     }
 }

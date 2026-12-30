@@ -2,9 +2,9 @@ package com.xiaomanjun.sleepdownschedule.feature.importing.shiguang
 
 import android.content.Context
 import android.util.Log
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapter
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduAdapterSource
-import com.xiaomanjun.sleepdownschedule.feature.importing.EduSchool
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapter
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduAdapterSource
+import com.xiaomanjun.sleepdownschedule.domain.importing.EduSchool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

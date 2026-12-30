@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
-import com.xiaomanjun.sleepdownschedule.AppState
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.R
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.renderWidget
 import com.xiaomanjun.sleepdownschedule.feature.widget.providers.widgetWeather
@@ -70,7 +70,10 @@ internal fun WidgetRemoteViewsPreview(
     val latestCaptureForLight = rememberUpdatedState(captureForLight)
     val latestOnLightBitmap = rememberUpdatedState(onLightBitmap)
     val lightCapture = remember(type) { WidgetLightCaptureState() }
-    LaunchedEffect(type, appearance, state, transparentBackground, systemUiMode) {
+    val vendorSoftGlass = remember(context) {
+        context.vendorWidgetBridgeOrNull()?.softGlassEnabled == true
+    }
+    LaunchedEffect(type, appearance, state, transparentBackground, systemUiMode, vendorSoftGlass) {
         // Slider/crop gestures can emit dozens of appearance snapshots per second. Keep the
         // last valid preview on screen and collapse that burst into one expensive bitmap pass.
         if (remoteViews != null) delay(90)
@@ -79,7 +82,9 @@ internal fun WidgetRemoteViewsPreview(
                 val appContext = context.applicationContext
                 val views = renderWidget(
                     appContext, type, state, appearance, renderSize,
-                    widgetWeather(appContext, type), transparentBackground
+                    widgetWeather(appContext, type), transparentBackground,
+                    softGlass = vendorSoftGlass,
+                    useSystemBackgroundId = vendorSoftGlass
                 )
                 if (type == WidgetAppearanceVariant.WEEK_SCHEDULE) return@withContext views to null
                 if (transparentBackground) {
@@ -92,6 +97,9 @@ internal fun WidgetRemoteViewsPreview(
                         WidgetAppearanceVariant.TODAY_ASSISTANT -> R.id.widget_agent_background_image
                         WidgetAppearanceVariant.TODAY_TOMORROW -> R.id.widget_tt_background_image
                         else -> R.id.widget_background_image
+                    }
+                    if (vendorSoftGlass) {
+                        views.setInt(android.R.id.background, "setBackgroundColor", android.graphics.Color.TRANSPARENT)
                     }
                     views.setInt(root, "setBackgroundColor", android.graphics.Color.TRANSPARENT)
                     views.setViewVisibility(background, android.view.View.GONE)
@@ -184,10 +192,4 @@ internal fun WidgetRemoteViewsPreview(
                 }
         ) }
     }
-}
-
-internal fun canonicalWidgetPreviewSize(type: WidgetAppearanceVariant): WidgetRenderSize = when (type) {
-    WidgetAppearanceVariant.COURSES_SQUARE -> WidgetRenderSize(168, 168)
-    WidgetAppearanceVariant.WEEK_SCHEDULE -> WidgetRenderSize(336, 252)
-    else -> WidgetRenderSize(336, 168)
 }

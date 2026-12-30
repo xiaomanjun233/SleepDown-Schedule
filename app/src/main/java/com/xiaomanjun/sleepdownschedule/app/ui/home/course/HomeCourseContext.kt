@@ -7,10 +7,8 @@ import com.xiaomanjun.sleepdownschedule.app.ui.Screen
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.CourseCopyController
 import com.xiaomanjun.sleepdownschedule.feature.home.overlay.HomeAnchoredOverlayRequest
 import com.xiaomanjun.sleepdownschedule.feature.home.week.resolveLiveOverlapEntriesForDay
-import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.AppState
 import com.xiaomanjun.sleepdownschedule.model.HomeMode
-import com.xiaomanjun.sleepdownschedule.model.PeriodEntity
-import com.xiaomanjun.sleepdownschedule.model.ScheduleConfigEntity
 
 private data class EditingContext(
     val screen: Screen, val mode: HomeMode, val schedule: Int,
@@ -26,12 +24,12 @@ internal fun HomeCourseEditing.BindCourseContext(
     screen: Screen, mode: HomeMode, visibleSchedule: Int,
     menu: HomeAnchoredOverlayRequest?, pickerVisible: Boolean,
     week: Int, width: Dp, height: Dp,
-    config: ScheduleConfigEntity, periods: List<PeriodEntity>, courses: List<CourseEntity>,
+    state: AppState,
     canSelectSlot: Boolean
 ) {
     val context = EditingContext(screen, mode, visibleSchedule, menu, pickerVisible)
     val viewport = GridViewport(week, width, height)
-    LaunchedEffect(viewport, config.id, periods, courses) { addition.clear() }
+    LaunchedEffect(viewport, state.config.id, state.periods, state.courses) { addition.clear() }
     val creating = registry.sessions.any { it.visible && it.retainedRequest?.creating == true }
     LaunchedEffect(canSelectSlot, creating) {
         if (!canSelectSlot && !creating) addition.clear()
@@ -39,10 +37,10 @@ internal fun HomeCourseEditing.BindCourseContext(
 
     val session = overlap.session
     if (session != null) {
-        LaunchedEffect(courses, periods, config, session.week, session.weekday) {
+        LaunchedEffect(state.courses, state.periods, state.timetableCatalog, state.config, session.week, session.weekday) {
             val active = overlap.session ?: return@LaunchedEffect
             overlap.syncWithLiveEntries(resolveLiveOverlapEntriesForDay(
-                courses = courses, periods = periods, config = config,
+                state = state,
                 week = active.week, weekday = active.weekday,
                 anchorCourseIds = active.entries.map { it.course.id }.toSet()
             ))

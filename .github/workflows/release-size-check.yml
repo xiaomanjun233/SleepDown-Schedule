@@ -1,0 +1,74 @@
+name: Release APK size check
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'agent-runtime/**'
+      - 'schedule-domain/**'
+      - 'sleepdown-backdrop/**'
+      - 'third_party/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'scripts/report_apk_size.py'
+      - 'scripts/apk-size-baseline.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-size-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  release-size:
+    name: Release APK size report
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install Android SDK platforms
+        run: sdkmanager 'platforms;android-36' 'platforms;android-37.0' 'platforms;android-37.2'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Assemble Release APK for size measurement
+        shell: bash
+        run: |
+          # Build the real R8 + shrinkResources Release variant using an ephemeral CI-only keystore
+          # (never uploaded or persisted) so APK size metrics stay strictly comparable to Release builds.
+          KEYSTORE="$RUNNER_TEMP/ci-size-only.jks"
+          keytool -genkeypair -v -keystore "$KEYSTORE" -storepass ci-size-only -keypass ci-size-only \
+            -alias ci-size-only -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=SleepDown CI Size Check, O=SleepDown, C=CN"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          SLEEPDOWN_RELEASE_STORE_FILE="$KEYSTORE" \
+          SLEEPDOWN_RELEASE_STORE_PASSWORD="ci-size-only" \
+          SLEEPDOWN_RELEASE_KEY_ALIAS="ci-size-only" \
+          SLEEPDOWN_RELEASE_KEY_PASSWORD="ci-size-only" \
+          bash ./gradlew :app:assembleRelease -Psleepdown.useMavenMirrors=false \
+            -Dorg.gradle.jvmargs='-Xmx4096m -Dfile.encoding=UTF-8' \
+            --console=plain --no-daemon --max-workers=2
+      - name: Report Release APK ZIP breakdown and baseline delta
+        shell: bash
+        run: |
+          python3 scripts/report_apk_size.py \
+            app/build/outputs/apk/release/app-release.apk \
+            --baseline scripts/apk-size-baseline.json \
+            --github-annotations | tee -a "$GITHUB_STEP_SUMMARY"

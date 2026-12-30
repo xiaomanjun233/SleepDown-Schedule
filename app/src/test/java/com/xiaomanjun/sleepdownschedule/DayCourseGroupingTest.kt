@@ -1,4 +1,8 @@
 package com.xiaomanjun.sleepdownschedule
+import com.xiaomanjun.sleepdownschedule.domain.schedule.PeriodDayPart
+import com.xiaomanjun.sleepdownschedule.model.CourseEntity
+import com.xiaomanjun.sleepdownschedule.model.WeekParity
+import com.xiaomanjun.sleepdownschedule.model.defaultConfig
 
 import com.xiaomanjun.sleepdownschedule.feature.home.day.courseDayPart
 import com.xiaomanjun.sleepdownschedule.feature.home.day.groupDayCourses

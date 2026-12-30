@@ -93,10 +93,10 @@ internal fun chatGptInferenceError(status: Int, body: String = "", requestId: St
         "subscription_sharing_user_unavailable" -> "ChatGPT 账户或工作区信息暂不可用，请稍后重试；已保留登录状态。"
         "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context" -> "ChatGPT 授权范围不允许此操作，请检查应用与账户授权配置。"
         else -> when (status) {
-    401 -> "ChatGPT 未接受当前账户或调用权限，请在 AI 设置中检查授权。"
-    403 -> "当前 ChatGPT 账户、工作区或模型没有此调用权限，请在 AI 设置中检查授权和可用模型。"
+    401 -> "ChatGPT 未接受当前账户或调用权限，请在「AI 服务提供商」中检查授权。"
+    403 -> "当前 ChatGPT 账户、工作区或模型没有此调用权限，请在「AI 服务提供商」中检查授权和可用模型。"
     429 -> "ChatGPT 套餐额度或请求速率已达上限，请在 ChatGPT 中管理用量并稍后重试。不会自动切换到 API 付费。"
-    else -> "ChatGPT 请求失败 ($status)，请稍后重试或在 AI 设置中检查账户。"
+    else -> "ChatGPT 请求失败 ($status)，请稍后重试或在「AI 服务提供商」中检查账户。"
         }
     }
 }
