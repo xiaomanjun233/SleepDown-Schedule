@@ -109,7 +109,7 @@ class HomeInteractionRegressionTest {
             loaded = true, allPeriods = defaultPeriods(1) + defaultPeriods(2), allConfigs = listOf(defaultConfig(1), defaultConfig(2)))
         compose.setContent { MaterialTheme {
             SchedulePickerOverlay(picker, all, null, { picker.selectedScheduleId = it }, { applied = it },
-                {}, {}, {}, { id, _ -> shared = id }, { customized = it }, { _, _ -> }, {},
+                {}, {}, {}, { id, _, _ -> shared = id }, { customized = it }, { _, _ -> }, {},
                 preparePreviews = { previewIds = it })
         } }
         compose.onNodeWithText("应用").assertIsDisplayed().assertIsEnabled()

@@ -111,4 +111,80 @@ class CanonicalScheduleJsonTest {
         assertEquals(-1L,restored.courses.single().independentPeriodSchemeId)
         assertEquals("B楼",restored.timetablePlan.independentTimetables.single().name)
     }
+
+    @Test fun shareScopeDefaultsToCoursesOnlyWithoutNotesAndExamTodoRoundTripPreservesSemantics() {
+        val exam = CourseEntity(
+            id = 2, name = "高数期末", teacher = null, location = "逸夫楼",
+            weekday = 1, periods = listOf(1), weeks = listOf(16), weekParity = WeekParity.ALL,
+            note = "考号 12345", itemType = CourseItemType.EXAM,
+            externalKey = "campus-exam:packA:bind9:abc@2026-12-21",
+            reminderEnabled = false, reminderLeadMinutes = 45,
+        )
+        val todo = CourseEntity(
+            id = 3, name = "取快递", teacher = null, location = "南门",
+            weekday = 2, periods = listOf(2), weeks = listOf(1), weekParity = WeekParity.ALL,
+            note = "私人取件码 9988", itemType = CourseItemType.TODO,
+            reminderEnabled = false, reminderLeadMinutes = 45,
+        )
+        val allItems = listOf(course, exam, todo)
+
+        val defaultShared = com.xiaomanjun.sleepdownschedule.feature.schedule.filterCoursesForShare(allItems)
+        assertEquals(listOf("实验课"), defaultShared.map { it.name })
+        assertNull(defaultShared.single().note)
+
+        val fullShared = com.xiaomanjun.sleepdownschedule.feature.schedule.filterCoursesForShare(
+            allItems,
+            com.xiaomanjun.sleepdownschedule.feature.schedule.ScheduleShareScope(
+                includeExams = true,
+                includeTodos = true,
+                includeNotes = false,
+            ),
+        )
+        assertEquals(3, fullShared.size)
+        assertTrue(fullShared.all { it.note == null })
+        assertFalse(fullShared.any { it.externalKey?.contains("campus-exam") == true })
+
+        val doc = buildCanonicalScheduleJson(config, base, fullShared, TimetableCatalog())
+        assertFalse("Account sync identity must not leak into shared JSON", doc.contains("campus-exam"))
+        assertFalse("Excluded private notes must not leak into shared JSON", doc.contains("9988") || doc.contains("12345"))
+        val restored = CanonicalScheduleJson.decode(doc, defaultConfig())
+        val restoredExam = restored.courses.single { it.name == "高数期末" }
+        val restoredTodo = restored.courses.single { it.name == "取快递" }
+        assertEquals(CourseItemType.EXAM, restoredExam.itemType)
+        assertEquals(false, restoredExam.reminderEnabled)
+        assertEquals(45, restoredExam.reminderLeadMinutes)
+        assertEquals(LocalDate.of(2026, 12, 21), CourseEventDate.extractDate(restoredExam.externalKey))
+        assertFalse(restoredExam.externalKey.orEmpty().contains("campus-exam"))
+        assertEquals(CourseItemType.TODO, restoredTodo.itemType)
+        assertEquals(false, restoredTodo.reminderEnabled)
+        assertEquals(45, restoredTodo.reminderLeadMinutes)
+    }
+
+    @Test fun isolatedShareFilesDoNotOverwritePreviousSameNameShareAndCleanExpired() {
+        val tempRoot = java.nio.file.Files.createTempDirectory("share-cache-test").toFile()
+        try {
+            val fakeContext = object : android.content.ContextWrapper(null) {
+                override fun getCacheDir(): java.io.File = tempRoot
+            }
+            val t0 = 1_700_000_000_000L
+            val first = ScheduleJsonShare.writeShareFile(fakeContext, "A/B", config, base, listOf(course), nowMillis = t0)
+            val second = ScheduleJsonShare.writeShareFile(fakeContext, "A_B", config, base, listOf(course.copy(name = "第二份")), nowMillis = t0 + 1_000L)
+            assertNotEquals(first.canonicalPath, second.canonicalPath)
+            assertEquals("A_B.json", first.name)
+            assertEquals("A_B.json", second.name)
+            assertTrue(first.readText().contains("实验课"))
+            assertTrue(second.readText().contains("第二份"))
+
+            // Expired sessions (> 24h) are cleaned up on subsequent share while recent sessions survive.
+            val later = ScheduleJsonShare.writeShareFile(
+                fakeContext, "A_B", config, base, listOf(course.copy(name = "第三份")),
+                nowMillis = t0 + ShareFileCache.RetentionMillis + 5_000L,
+            )
+            assertFalse(first.exists())
+            assertFalse(second.exists())
+            assertTrue(later.exists())
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
 }

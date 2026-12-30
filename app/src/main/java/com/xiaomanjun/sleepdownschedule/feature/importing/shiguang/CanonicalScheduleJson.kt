@@ -64,9 +64,26 @@ internal object CanonicalScheduleJson {
             if (native.mode == "CUSTOM" && members.size == 1 && native.lessonTimes.isEmpty()) {
                 require(wire.isCustomTime && wire.customStartTime == clock.start && wire.customEndTime == clock.end) { "课程扩展与标准时间不一致" }
             }
+            val restoredItemType = native.itemType?.let { rawType ->
+                runCatching { CourseItemType.valueOf(rawType) }.getOrNull()
+                    ?: error("不支持的日程类型：$rawType")
+            } ?: CourseItemType.COURSE
+            val restoredReminderEnabled = native.reminderEnabled ?: true
+            val restoredReminderLead = native.reminderLeadMinutes?.also {
+                require(it in 0..1440) { "日程提醒提前量无效" }
+            }
+            val restoredExternalKey = if (restoredItemType != CourseItemType.COURSE && !native.eventDate.isNullOrBlank()) {
+                val parsedDate = runCatching { LocalDate.parse(native.eventDate) }
+                    .getOrElse { error("日程日期格式无效：${native.eventDate}") }
+                CourseEventDate.withDate("event", parsedDate)
+            } else {
+                null
+            }
             val source = parsed.copy(periods = native.periods.sorted(), customStartTime = clock.start, customEndTime = clock.end,
                 customPeriodTimes = clock.periodTimes, originalPeriodTimes = native.sourcePeriodTimes,
-                independentPeriodSchemeId = scheme, customColorArgb = native.colorArgb)
+                independentPeriodSchemeId = scheme, customColorArgb = native.colorArgb,
+                itemType = restoredItemType, externalKey = restoredExternalKey,
+                reminderEnabled = restoredReminderEnabled, reminderLeadMinutes = restoredReminderLead)
             if(native.mode=="FOLLOW_TABLE" && native.lessonTimes.isEmpty()) {
                 require(members.all { !it.first.isCustomTime } && members.flatMap { (standard,_) ->
                     (requireNotNull(standard.startSection)..requireNotNull(standard.endSection)).toList()
@@ -100,7 +117,25 @@ internal object CanonicalScheduleJson {
             validateResolvedPeriodTimes(periods.map { PeriodSchemeTimeEntity(0,it.periodIndex,it.startTime,it.endTime,it.alias) })?.let { error(it) }
             ImportedTimetable(table.name,periods)
         }
-        return draft.copy(courses = restored, timetablePlan = ImportedTimetablePlan(document.comboSchedule?.name,dateTables,independents))
+        val restoredAdjustments = extension?.adjustments.orEmpty().map { adj ->
+            val date = runCatching { LocalDate.parse(adj.date) }.getOrElse { error("调休日日期无效：${adj.date}") }
+            val sourceDate = adj.sourceDate?.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { LocalDate.parse(raw) }.getOrElse { error("调休来源日期无效：$raw") }.toString()
+            }
+            com.xiaomanjun.sleepdownschedule.model.ScheduleAdjustment(
+                date = date.toString(),
+                sourceDate = sourceDate,
+                label = adj.label,
+            )
+        }
+        val restoredConfig = draft.config.copy(
+            scheduleAdjustmentsJson = encodeScheduleAdjustments(restoredAdjustments)
+        )
+        return draft.copy(
+            config = restoredConfig,
+            courses = restored,
+            timetablePlan = ImportedTimetablePlan(document.comboSchedule?.name, dateTables, independents),
+        )
     }
 
     fun encode(draft: ImportDraft): String = json.encodeToString(document(draft))
@@ -118,10 +153,30 @@ internal object CanonicalScheduleJson {
             val mode = if (whole || (exact.isNotEmpty() && exact.map { it.index } == source.periods.sorted())) "CUSTOM"
                 else if (source.independentPeriodSchemeId != null) "FOLLOW_SCHEME" else "FOLLOW_TABLE"
             val templateIndex = source.independentPeriodSchemeId?.takeUnless { mode == "CUSTOM" }?.let { id -> require(id < 0) { "导出前需要建立独立作息映射" }; (-id-1).toInt() }
-            val native = NativeCourseTimingJson("c$index",mode,source.periods,
-                templateIndex?.let { templates.getOrNull(it)?.id ?: error("独立作息缺失") },
-                source.customStartTime?.takeIf { mode == "CUSTOM" }, source.customEndTime?.takeIf { mode == "CUSTOM" },
-                exact.map { NativeLessonJson(it.index,it.start.toString(),it.end.toString()) },source.originalPeriodTimes,source.customColorArgb)
+            val explicitEventDate = if (source.itemType != CourseItemType.COURSE) {
+                source.explicitEventDateOrNull()?.toString() ?: source.weeks.distinct().singleOrNull()?.let { singleWeek ->
+                    parseScheduleDate(draft.config.termStartDate)?.let {
+                        scheduleWeekStartDate(draft.config, singleWeek)
+                            .plusDays(scheduleWeekdayOffset(draft.config, source.weekday))
+                            .toString()
+                    }
+                }
+            } else null
+            val native = NativeCourseTimingJson(
+                groupId = "c$index",
+                mode = mode,
+                periods = source.periods,
+                timetableId = templateIndex?.let { templates.getOrNull(it)?.id ?: error("独立作息缺失") },
+                startTime = source.customStartTime?.takeIf { mode == "CUSTOM" },
+                endTime = source.customEndTime?.takeIf { mode == "CUSTOM" },
+                lessonTimes = exact.map { NativeLessonJson(it.index, it.start.toString(), it.end.toString()) },
+                sourcePeriodTimes = source.originalPeriodTimes,
+                colorArgb = source.customColorArgb,
+                itemType = source.itemType.name.takeUnless { source.itemType == CourseItemType.COURSE },
+                eventDate = explicitEventDate,
+                reminderEnabled = source.reminderEnabled.takeIf { source.itemType != CourseItemType.COURSE || !it },
+                reminderLeadMinutes = source.reminderLeadMinutes,
+            )
             val numbers = source.periods.distinct().sorted()
             val groups = mutableListOf<MutableList<Int>>()
             numbers.forEach { number -> if (groups.isEmpty() || number != groups.last().last()+1) groups += mutableListOf<Int>(); groups.last() += number }
@@ -140,8 +195,12 @@ internal object CanonicalScheduleJson {
         val combo = draft.timetablePlan.dateTimetables.takeIf { it.isNotEmpty() }?.let { tables ->
             ComboScheduleJson(draft.timetablePlan.comboName,tables.map { PublicScheduleJson(it.name,requireNotNull(it.startDate),requireNotNull(it.endDate),it.classDuration,it.breakDuration,slots(it.periods)) })
         }
+        val encodedAdjustments = decodeScheduleAdjustments(draft.config.scheduleAdjustmentsJson).map {
+            NativeScheduleAdjustmentJson(date = it.date, sourceDate = it.sourceDate, label = it.label)
+        }
         return CanonicalScheduleDocument(courses,slots(draft.periods),
             ShiguangCourseConfigPayload(draft.config.termStartDate,draft.config.totalWeeks,draft.config.classDurationMinutes,draft.config.breakDurationMinutes,
-                if (draft.config.weekStartsOnSunday) 7 else 1),combo,NativeScheduleExtension(timetables=templates))
+                if (draft.config.weekStartsOnSunday) 7 else 1),combo,
+            NativeScheduleExtension(timetables = templates, adjustments = encodedAdjustments))
     }
 }

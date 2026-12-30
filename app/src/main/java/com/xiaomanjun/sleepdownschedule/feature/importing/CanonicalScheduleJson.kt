@@ -27,6 +27,20 @@ internal fun ImportDraft.withTimetableCatalog(catalog: TimetableCatalog): Import
 fun buildCanonicalScheduleJson(config: ScheduleConfigEntity, periods: List<PeriodEntity>, courses: List<CourseEntity>,
     catalog: TimetableCatalog): String {
     require(courses.none { it.timingReviewReason != null }) { "请先确认待处理课程的时间，再分享课表" }
-    return CanonicalScheduleJson.encode(ImportDraft(config,periods,courses).withTimetableCatalog(catalog))
-        .also { CanonicalScheduleJson.decode(it,config) }
+    val draft = ImportDraft(config, periods, courses).withTimetableCatalog(catalog)
+    return CanonicalScheduleJson.encode(draft).also { encoded ->
+        val restored = CanonicalScheduleJson.decode(encoded, defaultConfig(config.id))
+        require(restored.courses.size == courses.size) { "分享课表校验失败：日程数量不一致" }
+        require(
+            com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(restored.config.scheduleAdjustmentsJson) ==
+                com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(config.scheduleAdjustmentsJson)
+        ) { "分享课表校验失败：调休安排不一致" }
+        restored.courses.zip(courses).forEach { (actual, expected) ->
+            require(
+                actual.itemType == expected.itemType &&
+                    actual.reminderEnabled == expected.reminderEnabled &&
+                    actual.reminderLeadMinutes == expected.reminderLeadMinutes
+            ) { "分享课表校验失败：日程类型或提醒设置不一致" }
+        }
+    }
 }

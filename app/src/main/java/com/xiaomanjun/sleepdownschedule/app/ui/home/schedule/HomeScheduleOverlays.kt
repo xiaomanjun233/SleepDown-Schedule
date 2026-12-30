@@ -159,7 +159,7 @@ internal fun BoxScope.HomeScheduleManager(
                 settings.show(picker.quickDraftFor(newId), returnToManager = true)
             }
         },
-        onShare = share@{ scheduleId, shareType ->
+        onShare = share@{ scheduleId, shareType, shareScope ->
             val snapshot = allSchedulesState
             val profile = snapshot.schedules.firstOrNull { it.id == scheduleId }
             val config = snapshot.allConfigs.firstOrNull { it.id == scheduleId }
@@ -170,7 +170,7 @@ internal fun BoxScope.HomeScheduleManager(
             }
             val source = ScheduleShareSource(profile.name, config, periods,
                 snapshot.allCourses.filter { it.scheduleId == scheduleId }, snapshot.timetableCatalog)
-            appScope.launch { source.share(context, shareType) }
+            appScope.launch { source.share(context, shareType, shareScope) }
         },
         onCustomize = { scheduleId ->
             if (pickerState.phase is CustomizeUiState.Picker) {

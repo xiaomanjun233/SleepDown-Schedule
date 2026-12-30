@@ -158,7 +158,11 @@ class IcsScheduleCodecTest {
             END:VCALENDAR
         """.trimIndent()
 
-        val draft = IcsScheduleCodec.parse(ics.toByteArray(), defaultConfig()).getOrThrow()
+        val draft = IcsScheduleCodec.parse(
+            ics.toByteArray(),
+            defaultConfig(),
+            targetZone = java.time.ZoneId.of("Asia/Shanghai"),
+        ).getOrThrow()
 
         assertEquals("2026-09-07", draft.config.termStartDate)
         assertEquals(4, draft.config.totalWeeks)
@@ -277,5 +281,113 @@ class IcsScheduleCodecTest {
         assertEquals("10:10", restored.customStartTime)
         assertEquals("11:45", restored.customEndTime)
         assertEquals(course.customPeriodTimes, restored.customPeriodTimes)
+    }
+
+    @Test
+    fun exportRespectsHolidaySuspensionAndMakeupDayAndRoundTripsAdjustments() {
+        val termStart = LocalDate.of(2026, 12, 21)
+        val adjustments = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment("2026-12-21", null, "停课"),
+            com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment("2026-12-26", "2026-12-21", "补周一课"),
+        )
+        val config = defaultConfig().copy(
+            totalWeeks = 2,
+            termStartDate = termStart.toString(),
+            autoCurrentWeek = true,
+            scheduleAdjustmentsJson = com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments(adjustments),
+        )
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45"))
+        val course = CourseEntity(
+            id = 5, name = "高等数学", teacher = null, location = "A101",
+            weekday = 1, periods = listOf(1), weeks = listOf(1), weekParity = WeekParity.ALL, note = null,
+        )
+
+        val exported = IcsScheduleCodec.export("调休测试", config, periods, listOf(course), termStart)
+        assertTrue("Suspended Monday 12-21 must not appear in VEVENTs", !exported.contains("20261221T080000"))
+        assertTrue("Makeup Saturday 12-26 must appear in VEVENTs", exported.contains("20261226T080000"))
+
+        val restored = IcsScheduleCodec.parse(exported.toByteArray(), defaultConfig()).getOrThrow()
+        assertEquals(
+            adjustments,
+            com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(restored.config.scheduleAdjustmentsJson)
+        )
+    }
+
+    @Test
+    fun tzidAndUtcRepresentingSameInstantProduceIdenticalStartAndUnknownTzidWarns() {
+        val shanghai = java.time.ZoneId.of("Asia/Shanghai")
+        val tokyoIcs = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            DTSTART;TZID=Asia/Tokyo:20260907T090000
+            DTEND;TZID=Asia/Tokyo:20260907T100000
+            SUMMARY:跨时区课程
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray()
+        val utcIcs = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            DTSTART:20260907T000000Z
+            DTEND:20260907T010000Z
+            SUMMARY:跨时区课程
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray()
+        val unknownTzIcs = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            DTSTART;TZID=Mars/Olympus_Mons:20260907T090000
+            DTEND;TZID=Mars/Olympus_Mons:20260907T100000
+            SUMMARY:未知时区课
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray()
+
+        val fromTokyo = IcsScheduleCodec.parse(tokyoIcs, defaultConfig(), targetZone = shanghai).getOrThrow()
+        val fromUtc = IcsScheduleCodec.parse(utcIcs, defaultConfig(), targetZone = shanghai).getOrThrow()
+        assertEquals("08:00", fromTokyo.periods.single().startTime)
+        assertEquals("09:00", fromTokyo.periods.single().endTime)
+        assertEquals(fromUtc.periods.single().startTime, fromTokyo.periods.single().startTime)
+        assertEquals(fromUtc.periods.single().endTime, fromTokyo.periods.single().endTime)
+
+        val unknown = IcsScheduleCodec.parse(unknownTzIcs, defaultConfig(), targetZone = shanghai).getOrThrow()
+        assertTrue(unknown.notices.any { "Mars/Olympus_Mons" in it })
+    }
+
+    @Test
+    fun recurrenceExceedingSixtyWeeksFailsWithOverflowDateNoticeInsteadOfSilentTruncation() {
+        val overWeekly = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            DTSTART:20260907T080000
+            DTEND:20260907T084500
+            RRULE:FREQ=WEEKLY;COUNT=61
+            SUMMARY:超长循环课
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray()
+        val weeklyFailure = IcsScheduleCodec.parse(overWeekly, defaultConfig()).exceptionOrNull()
+        assertTrue("Expected failure for COUNT=61, got $weeklyFailure", weeklyFailure != null)
+        assertTrue(weeklyFailure!!.message.orEmpty().contains("超出课表周数范围"))
+
+        val overDaily = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            DTSTART:20260907T080000
+            DTEND:20260907T084500
+            RRULE:FREQ=DAILY;BYDAY=MO;COUNT=61
+            SUMMARY:超长按天课
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray()
+        val dailyFailure = IcsScheduleCodec.parse(overDaily, defaultConfig()).exceptionOrNull()
+        assertTrue("Expected failure for >60w daily rule, got $dailyFailure", dailyFailure != null)
+        assertTrue(dailyFailure!!.message.orEmpty().contains("超出课表周数范围"))
     }
 }

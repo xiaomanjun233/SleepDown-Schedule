@@ -47,11 +47,22 @@ data class ShiguangTimeSlotPayload(
 @Serializable data class ComboScheduleJson(val name: String? = null, val publicSchedules: List<PublicScheduleJson> = emptyList())
 @Serializable data class PublicScheduleJson(val name: String, val startDate: String, val endDate: String,
     val defaultClassDuration: Int = 45, val defaultBreakDuration: Int = 10, val timeSlots: List<ShiguangTimeSlotPayload>)
-@Serializable data class NativeScheduleExtension(val version: Int = 1, val timetables: List<NativeTimetableJson> = emptyList())
+@Serializable data class NativeScheduleExtension(
+    val version: Int = 1,
+    val timetables: List<NativeTimetableJson> = emptyList(),
+    val adjustments: List<NativeScheduleAdjustmentJson> = emptyList(),
+)
+@Serializable data class NativeScheduleAdjustmentJson(
+    val date: String,
+    val sourceDate: String? = null,
+    val label: String = "",
+)
 @Serializable data class NativeTimetableJson(val id: String, val name: String, val timeSlots: List<ShiguangTimeSlotPayload>)
 @Serializable data class NativeLessonJson(val number: Int, val startTime: String, val endTime: String)
 @Serializable data class NativeCourseTimingJson(
     val groupId: String, val mode: String, val periods: List<Int>, val timetableId: String? = null,
     val startTime: String? = null, val endTime: String? = null, val lessonTimes: List<NativeLessonJson> = emptyList(),
-    val sourcePeriodTimes: String? = null, val colorArgb: Long? = null
+    val sourcePeriodTimes: String? = null, val colorArgb: Long? = null,
+    val itemType: String? = null, val eventDate: String? = null,
+    val reminderEnabled: Boolean? = null, val reminderLeadMinutes: Int? = null,
 )

@@ -51,6 +51,14 @@
     <string name="home_share_code">Share a code</string>
     <string name="home_share_json">Share JSON</string>
     <string name="home_share_ics">Share ICS</string>
+    <string name="home_share_scope_summary">Shares %1$d class(es) without notes by default (this schedule also has %2$d exam(s) and %3$d personal to-do(s)).</string>
+    <string name="home_share_include_exams">Include exams (%1$d)</string>
+    <string name="home_share_include_todos">Include personal to-dos (%1$d)</string>
+    <string name="home_share_items_with_notes">Includes %1$d note(s)</string>
+    <string name="home_share_include_notes">Include notes (%1$d)</string>
+    <string name="home_share_include_notes_summary">Keep off to omit class, exam, and to-do note text</string>
+    <string name="home_share_code_upload_notice">Tapping “Share a code” immediately uploads the selected items (encrypted for 15 minutes).</string>
+    <string name="share_empty_scope">Nothing is selected to share. Choose at least one item type and try again.</string>
     <string name="home_before">Term hasn’t started</string>
     <string name="home_after">Term ended</string>
     <string name="home_next">Tomorrow</string>
