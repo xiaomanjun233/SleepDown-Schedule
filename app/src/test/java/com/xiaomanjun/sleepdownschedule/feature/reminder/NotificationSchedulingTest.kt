@@ -409,4 +409,42 @@ class NotificationSchedulingTest {
         )
         assertEquals(listOf(1, 0, 0), counts)
     }
+
+    @Test
+    fun verifyStandardPayloadRejectsPostClassDelayedBroadcastAndRescheduledCourse() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val monday = LocalDate.of(2026, 9, 7)
+        val periods = listOf(PeriodEntity(1, "08:00", "08:45"), PeriodEntity(2, "10:00", "10:45"))
+        val config = defaultConfig().copy(
+            termStartDate = monday.toString(),
+            totalWeeks = 16,
+            autoCurrentWeek = true,
+            notificationsEnabled = true,
+            notificationLeadMinutes = 15,
+            notificationMode = NotificationMode.STANDARD,
+        )
+        val course = CourseEntity(10, "高等数学", "王老师", "A101", 1, listOf(1), listOf(1), WeekParity.ALL, null)
+        val state = AppState(courses = listOf(course), config = config, periods = periods)
+        val prefs = LiveUpdatePreferencesSnapshot(false, false, false, LocalTime.of(22, 0))
+        val scheduled = ReminderPlan.coursePayloadsForDate(state, monday, prefs, zone).single()
+        fun at(hour: Int, minute: Int) = monday.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+
+        // Valid inside [07:45, 08:45)
+        assertNotNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(7, 45), zone))
+        assertNotNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(8, 5), zone))
+
+        // Delayed past end time (08:45 / 09:00) -> rejected
+        assertNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(8, 45), zone))
+        assertNull(ReminderPlan.verifyStandardPayload(state, prefs, scheduled, config.id, at(9, 0), zone))
+
+        // Lead time shortened (15m -> 5m): old 07:45 broadcast is now too early for 07:55 trigger -> rejected
+        val shorterLeadState = state.copy(config = config.copy(notificationLeadMinutes = 5))
+        assertNull(ReminderPlan.verifyStandardPayload(shorterLeadState, prefs, scheduled, config.id, at(7, 45), zone))
+
+        // Course moved later (custom time 10:00-10:45): old 07:45 broadcast must NOT match new slot
+        val movedLater = course.copy(customStartTime = "10:00", customEndTime = "10:45")
+        val movedState = state.copy(courses = listOf(movedLater))
+        assertNull(ReminderPlan.verifyStandardPayload(movedState, prefs, scheduled, config.id, at(7, 45), zone))
+        assertNull(ReminderPlan.verifyStandardPayload(movedState, prefs, scheduled, config.id, at(9, 45), zone))
+    }
 }

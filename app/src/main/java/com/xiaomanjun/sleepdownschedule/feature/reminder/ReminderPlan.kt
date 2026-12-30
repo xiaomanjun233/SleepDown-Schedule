@@ -27,6 +27,7 @@ import java.time.ZoneId
 /** Course clocks and payload selection shared by alarm scheduling and immediate recovery. */
 internal object ReminderPlan {
     const val HORIZON_DAYS = 8L
+    internal const val STANDARD_EARLY_TOLERANCE_MILLIS = 30_000L
     private const val EVENT_COURSE = "course"
     private const val EVENT_TOMORROW = "tomorrow"
 
@@ -248,6 +249,7 @@ internal object ReminderPlan {
             }
         }
         val timeline = courseTimeline(date, course, periods, zone)
+        val start = timeline.firstOrNull()?.startAtMillis ?: return null
         val end = timeline.lastOrNull()?.endAtMillis ?: return null
         return LiveUpdatePayload(
             kind = kind,
@@ -255,7 +257,7 @@ internal object ReminderPlan {
             timeText = courseTimeLabel(course, periods),
             location = course.location.orEmpty(),
             showActions = config.liveUpdateActionsEnabled,
-            muteKey = course.muteKey(date),
+            muteKey = course.muteKey(date, start, end),
             muteUntil = end.toString(),
             chipTextMode = config.liveUpdateChipTextMode,
             segments = timeline,
@@ -355,6 +357,40 @@ internal object ReminderPlan {
         return payload.takeIf { nowMillis >= trigger && !it.shouldStop(nowMillis) }
     }
 
-    private fun CourseEntity.muteKey(date: LocalDate): String =
-        "$id:$date:$name:${weekday}:${periods.joinToString(",")}:${weeks.joinToString(",")}"
+    /**
+     * Re-validates a fired standard-mode broadcast against the current schedule and wall clock.
+     * Rejects stale broadcasts from rescheduled/deleted items, broadcasts delivered before the
+     * effective lead window, and delayed broadcasts arriving after the session has already ended.
+     */
+    fun verifyStandardPayload(
+        state: AppState,
+        preferences: LiveUpdatePreferencesSnapshot,
+        incoming: LiveUpdatePayload?,
+        expectedScheduleId: Int,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): LiveUpdatePayload? {
+        if (incoming == null) return null
+        if (expectedScheduleId > 0 && state.config.id != expectedScheduleId) return null
+        if (state.config.notificationMode != NotificationMode.STANDARD) return null
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val livePayloads = coursePayloadsForDate(state, today, preferences, zone)
+        val incomingStart = incoming.startAtMillis()
+        val incomingEnd = incoming.endAtMillis()
+        val matched = livePayloads.firstOrNull { candidate ->
+            candidate.muteKey == incoming.muteKey &&
+                candidate.kind == incoming.kind &&
+                (incomingStart == null || candidate.startAtMillis() == incomingStart) &&
+                (incomingEnd == null || candidate.endAtMillis() == incomingEnd)
+        } ?: return null
+        val start = matched.startAtMillis() ?: return null
+        val end = matched.endAtMillis() ?: start
+        val effectiveLead = if (matched.leadMinutes >= 0) matched.leadMinutes else state.config.notificationLeadMinutes
+        val trigger = notificationTriggerEpochMillis(start, effectiveLead)
+        if (nowMillis < trigger - STANDARD_EARLY_TOLERANCE_MILLIS || nowMillis >= end) return null
+        return matched
+    }
+
+    private fun CourseEntity.muteKey(date: LocalDate, startAtMillis: Long, endAtMillis: Long): String =
+        "$id:$date:$startAtMillis-$endAtMillis:$name:${weekday}:${periods.joinToString(",")}:${weeks.joinToString(",")}"
 }

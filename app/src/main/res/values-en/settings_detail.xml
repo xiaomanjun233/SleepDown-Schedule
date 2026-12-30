@@ -124,6 +124,8 @@ When enabled, saving a school portal import with free AI automatically sends Sle
     <string name="settings_detail_silent">Silent</string>
     <string name="settings_detail_vibrate">Vibrate</string>
     <string name="settings_detail_class_sound_mode">Class sound mode</string>
+    <string name="settings_detail_quiet_include_exams">Also silence during exams</string>
+    <string name="settings_detail_quiet_include_exams_summary">Applies to classes only by default. Turn on to include scheduled exams; personal to-dos are always excluded.</string>
     <string name="settings_detail_before_class">Start before class</string>
     <string name="settings_detail_after_class">Restore after class</string>
     <string name="settings_detail_restore_delay">Choose restore delay</string>

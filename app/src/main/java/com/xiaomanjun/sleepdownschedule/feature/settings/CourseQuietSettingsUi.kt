@@ -89,6 +89,15 @@ internal fun CourseQuietSettingsGroup(backdrop: Backdrop?, config: ScheduleConfi
                 }
             }
             SettingsDivider()
+            SettingsToggleRow(
+                context.getString(R.string.settings_detail_quiet_include_exams),
+                context.getString(R.string.settings_detail_quiet_include_exams_summary),
+                settings.includeExams,
+                backdrop,
+                enabled = settings.enabled && !busy,
+                onCheckedChange = { update(settings.copy(includeExams = it)) }
+            )
+            SettingsDivider()
             SettingsMinutePickerRow(context.getString(R.string.settings_detail_before_class), settings.advanceMinutes, { update(settings.copy(advanceMinutes = it)) },
                 backdrop, config, enabled = settings.enabled && !busy, range = 0..30)
             SettingsDivider()

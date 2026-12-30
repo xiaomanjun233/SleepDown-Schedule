@@ -74,4 +74,24 @@ class CourseQuietHoursTest {
     @Test fun disabledQuietSettingsProduceNoWindowsEvenWhenCoursesExist() {
         assertTrue(windows(listOf(course(1, listOf(1))), CourseQuietSettings()).isEmpty())
     }
+
+    @Test fun personalTodoNeverTriggersQuietWindowAndExamRequiresExplicitOptIn() {
+        val todo = CourseEntity(
+            id = 20, name = "交实验报告", teacher = null, location = null, weekday = 1,
+            periods = listOf(1), weeks = listOf(1), weekParity = WeekParity.ALL, note = null,
+            itemType = CourseItemType.TODO, customStartTime = "08:30", customEndTime = "10:00",
+            reminderEnabled = false,
+        )
+        val exam = CourseEntity(
+            id = 21, name = "高数期中考试", teacher = null, location = "B201", weekday = 1,
+            periods = listOf(3), weeks = listOf(1), weekParity = WeekParity.ALL, note = null,
+            itemType = CourseItemType.EXAM, customStartTime = "14:00", customEndTime = "16:00",
+        )
+        val defaultQuiet = CourseQuietSettings(doNotDisturbEnabled = true, soundEnabled = true)
+        assertTrue(windows(listOf(todo), defaultQuiet).isEmpty())
+        assertTrue(windows(listOf(todo, exam), defaultQuiet).isEmpty())
+
+        val withExams = defaultQuiet.copy(includeExams = true)
+        assertEquals(listOf(CourseQuietWindow(at("14:00"), at("16:00"))), windows(listOf(todo, exam), withExams))
+    }
 }

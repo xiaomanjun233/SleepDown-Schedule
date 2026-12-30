@@ -125,6 +125,8 @@
     <string name="settings_detail_silent">静音</string>
     <string name="settings_detail_vibrate">震动</string>
     <string name="settings_detail_class_sound_mode">上课声音模式</string>
+    <string name="settings_detail_quiet_include_exams">考试期间也自动勿扰/静音</string>
+    <string name="settings_detail_quiet_include_exams_summary">默认仅对课程生效，开启后已安排的考试也会自动静音；个人待办始终不触发</string>
     <string name="settings_detail_before_class">课前提前开启</string>
     <string name="settings_detail_after_class">课后延后恢复</string>
     <string name="settings_detail_restore_delay">选择恢复延迟</string>

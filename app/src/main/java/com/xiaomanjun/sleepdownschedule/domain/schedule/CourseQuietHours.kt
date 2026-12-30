@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.domain.schedule
 
 import com.xiaomanjun.sleepdownschedule.model.AppState
+import com.xiaomanjun.sleepdownschedule.model.CourseItemType
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.ZoneId
@@ -16,7 +17,8 @@ data class CourseQuietSettings(
     val advanceMinutes: Int = 0,
     val delayMinutes: Int = 0,
     // Kept for older backups; quiet hours now cover each complete course regardless of its breaks.
-    val keepDuringBreakMinutes: Int = 20
+    val keepDuringBreakMinutes: Int = 20,
+    val includeExams: Boolean = false,
 ) {
     val enabled: Boolean get() = doNotDisturbEnabled || soundEnabled
     fun validate() {
@@ -30,7 +32,7 @@ data class CourseQuietWindow(val start: Long, val end: Long) {
     fun contains(now: Long): Boolean = now >= start && now < end
 }
 
-/** Covers the full course, including its internal breaks, using the actual teaching date and bells. */
+/** Covers complete class sessions (and optionally exams, never personal to-dos) using teaching dates and bells. */
 fun courseQuietWindows(
     state: AppState, settings: CourseQuietSettings, today: LocalDate, zone: ZoneId
 ): List<CourseQuietWindow> {
@@ -38,15 +40,24 @@ fun courseQuietWindows(
     if (!settings.enabled) return emptyList()
     val lessons = (-1L..8L).flatMap { offset ->
         val date = today.plusDays(offset)
-        coursesForDate(state, date).mapNotNull { course ->
-            val segments = courseTimeSegments(course, state.periods)
-            val start = segments.minOfOrNull { it.start } ?: return@mapNotNull null
-            val end = segments.maxOf { it.end }
-            CourseQuietWindow(
-                date.atTime(start).atZone(zone).toInstant().toEpochMilli() - settings.advanceMinutes * 60_000L,
-                date.atTime(end).atZone(zone).toInstant().toEpochMilli() + settings.delayMinutes * 60_000L
-            )
-        }
+        coursesForDate(state, date).asSequence()
+            .filter { course ->
+                when (course.itemType) {
+                    CourseItemType.COURSE -> true
+                    CourseItemType.EXAM -> settings.includeExams
+                    CourseItemType.TODO -> false
+                }
+            }
+            .mapNotNull { course ->
+                val segments = courseTimeSegments(course, state.periods)
+                val start = segments.minOfOrNull { it.start } ?: return@mapNotNull null
+                val end = segments.maxOf { it.end }
+                CourseQuietWindow(
+                    date.atTime(start).atZone(zone).toInstant().toEpochMilli() - settings.advanceMinutes * 60_000L,
+                    date.atTime(end).atZone(zone).toInstant().toEpochMilli() + settings.delayMinutes * 60_000L
+                )
+            }
+            .toList()
     }.sortedBy { it.start }
     val merged = mutableListOf<CourseQuietWindow>()
     for (lesson in lessons) {

@@ -358,27 +358,30 @@ object NotificationScheduler {
     }
 
     /**
-     * Validates a fired standard-mode alarm against the live active schedule so a course deleted
-     * or rescheduled after alarm registration never triggers a stale notification.
+     * Validates a fired standard-mode alarm against the live active schedule and wall clock so a
+     * deleted, rescheduled, early, or post-class delayed broadcast never fires a stale notification.
      */
     internal suspend fun resolveVerifiedStandardPayload(
         context: Context,
         payload: LiveUpdatePayload?,
         expectedScheduleId: Int,
-        today: LocalDate = LocalDate.now(),
+        nowMillis: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): LiveUpdatePayload? {
         val app = context.applicationContext
         val dataOwner = app as? ScheduleDataOwner ?: return payload
         if (payload == null) return null
         val snapshot = withContext(Dispatchers.IO) { dataOwner.repository.activeSnapshot() }
-        if (expectedScheduleId > 0 && snapshot.config.id != expectedScheduleId) return null
-        if (snapshot.config.notificationMode != NotificationMode.STANDARD) return null
         val prefs = LiveUpdatePreferences.read(app)
-        val livePayloads = ReminderPlan.coursePayloadsForDate(snapshot, today, prefs, zone)
-        val matched = livePayloads.firstOrNull { it.muteKey == payload.muteKey && it.kind == payload.kind }
-            ?: return null
-        if (isPayloadMuted(app, matched)) return null
+        val matched = ReminderPlan.verifyStandardPayload(
+            state = snapshot,
+            preferences = prefs,
+            incoming = payload,
+            expectedScheduleId = expectedScheduleId,
+            nowMillis = nowMillis,
+            zone = zone,
+        ) ?: return null
+        if (isMutedForPayload(app, matched, nowMillis)) return null
         return matched
     }
 
