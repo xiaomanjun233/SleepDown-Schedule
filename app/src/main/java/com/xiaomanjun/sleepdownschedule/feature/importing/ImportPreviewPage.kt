@@ -25,6 +25,7 @@ fun ImportPreviewPage(draft: ImportDraft, config: ScheduleConfigEntity, visible:
     sourceProgress: AiEduImportProgress? = null,
     overwriteTarget: ImportOverwriteTarget? = null,
     willAutoUploadScript: Boolean = false,
+    onConfirmOverwrite: ((Boolean) -> Unit)? = null,
     onContentMountedChanged: (Boolean) -> Unit = {}) {
     val latestMountedChanged by rememberUpdatedState(onContentMountedChanged)
     AppOverlayEntry(
@@ -48,7 +49,8 @@ fun ImportPreviewPage(draft: ImportDraft, config: ScheduleConfigEntity, visible:
                     overwriteTarget = overwriteTarget,
                     willAutoUploadScript = willAutoUploadScript,
                     onCancel = { if (!submitting) onBack() },
-                    sourceProgress = sourceProgress, onDraftChanged = onDraftChanged, onConfirm = onConfirm)
+                    sourceProgress = sourceProgress, onDraftChanged = onDraftChanged,
+                    onConfirmOverwrite = onConfirmOverwrite, onConfirm = onConfirm)
             }
         }
     }

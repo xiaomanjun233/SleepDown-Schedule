@@ -12,6 +12,7 @@ sealed interface HomeDialog {
         val errorMessage: String? = null,
         val sourceProgress: AiEduImportProgress? = null,
         val expectedScheduleId: Int? = null,
+        val expectedTargetVersion: String? = null,
         val willAutoUploadScript: Boolean = false,
     ) : HomeDialog
     data class EditWallpaper(val uri: Uri, val entrySnapshot: Bitmap?) : HomeDialog

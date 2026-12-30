@@ -232,10 +232,21 @@ class ScheduleViewModel(
         draft: ImportDraft,
         createNewSchedule: Boolean = false,
         expectedScheduleId: Int,
+        expectedTargetVersion: String? = null,
+        replaceNonCourseItems: Boolean = false,
         historySource: String = getApplication<Application>().getString(R.string.import_history_default_source),
         onFailure: ((Throwable) -> Unit)? = null,
         onDone: (Int) -> Unit,
-    ) = importActions.importDraft(draft, createNewSchedule, expectedScheduleId, historySource, onFailure, onDone)
+    ) = importActions.importDraft(
+        draft = draft,
+        createNewSchedule = createNewSchedule,
+        expectedScheduleId = expectedScheduleId,
+        expectedTargetVersion = expectedTargetVersion,
+        replaceNonCourseItems = replaceNonCourseItems,
+        historySource = historySource,
+        onFailure = onFailure,
+        onDone = onDone,
+    )
 
     fun saveConfig(config: ScheduleConfigEntity, periods: List<PeriodEntity>) = viewModelScope.launch {
         repository.saveConfig(config, periods)

@@ -47,4 +47,6 @@ abstract class CourseDao {
     @Query("DELETE FROM courses WHERE id = :courseId") abstract suspend fun deleteCourse(courseId: Long)
     @Query("DELETE FROM courses WHERE scheduleId = (SELECT id FROM schedule_profiles WHERE isActive = 1 LIMIT 1)") abstract suspend fun deleteAll()
     @Query("DELETE FROM courses WHERE scheduleId = :scheduleId") abstract suspend fun deleteBySchedule(scheduleId: Int)
+    @Query("DELETE FROM courses WHERE scheduleId = :scheduleId AND itemType = 'COURSE'")
+    abstract suspend fun deleteRegularCoursesBySchedule(scheduleId: Int)
 }

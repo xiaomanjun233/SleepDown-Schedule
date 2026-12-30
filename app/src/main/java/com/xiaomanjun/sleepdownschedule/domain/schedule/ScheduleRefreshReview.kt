@@ -263,4 +263,39 @@ internal fun refreshTimingKey(
 internal fun refreshDigest(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
+/**
+ * Full version fingerprint for import overwrite confirmation: captures term rules, normalized
+ * adjustments, active timetable/periods, and every course/exam/todo row in the target schedule.
+ */
+fun importOverwriteVersion(
+    config: ScheduleConfigEntity,
+    periods: List<PeriodEntity>,
+    courses: List<CourseEntity>,
+    catalog: TimetableCatalog = TimetableCatalog(),
+): String {
+    val normalizedAdjustments = encodeScheduleAdjustments(decodeScheduleAdjustments(config.scheduleAdjustmentsJson))
+    val normalizedCourses = courses
+        .map { it.originalArrangement() }
+        .sortedBy { it.id }
+        .map { c ->
+            listOf(
+                c.id, c.name, c.teacher.orEmpty(), c.location.orEmpty(), c.weekday,
+                c.periods.distinct().sorted(), c.weeks.distinct().sorted(), c.weekParity.name,
+                c.note.orEmpty(), c.customStartTime.orEmpty(), c.customEndTime.orEmpty(),
+                c.customPeriodTimes.orEmpty(), c.originalPeriodTimes.orEmpty(),
+                c.independentPeriodSchemeId, c.itemType.name, c.externalKey.orEmpty(),
+                c.reminderEnabled, c.reminderLeadMinutes, c.credit, c.customColorArgb,
+            )
+        }
+    return refreshDigest(
+        listOf(
+            config.id,
+            config.currentWeek,
+            normalizedAdjustments,
+            refreshTimingKey(config.copy(scheduleAdjustmentsJson = normalizedAdjustments), periods, catalog),
+            normalizedCourses,
+        ).toString()
+    )
+}
+
 internal class ScheduleRefreshStaleException : IllegalStateException("课表在核对期间有新修改，已重新生成差异，请再次选择")

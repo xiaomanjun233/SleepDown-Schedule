@@ -313,9 +313,10 @@ internal class ShiguangImportSession {
                     autoCurrentWeek = imported.semesterStartDate != null,
                     classDurationMinutes = imported.defaultClassDuration,
                     breakDurationMinutes = imported.defaultBreakDuration,
-                    weekStartsOnSunday = imported.firstDayOfWeek == 7
+                    weekStartsOnSunday = imported.firstDayOfWeek == 7,
+                    scheduleAdjustmentsJson = "",
                 )
-            } ?: baseConfig
+            } ?: baseConfig.copy(scheduleAdjustmentsJson = "")
             // Weeks that the adapter reports beyond its own semester must not fail the import; the
             // schedule simply covers them. Nothing is truncated and no course week is rewritten.
             val requiredWeeks = mappedCourses.maxOfOrNull { it.weeks.maxOrNull() ?: 0 } ?: 0

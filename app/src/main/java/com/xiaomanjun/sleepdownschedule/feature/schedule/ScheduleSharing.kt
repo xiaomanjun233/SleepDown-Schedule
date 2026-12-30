@@ -105,7 +105,7 @@ internal class ScheduleShareSource(
 ) {
     suspend fun share(context: Context, type: ScheduleShareType, scope: ScheduleShareScope = ScheduleShareScope()) {
         val scopedCourses = filterCoursesForShare(courses, scope)
-        if (scopedCourses.isEmpty()) {
+        if (courses.isNotEmpty() && scopedCourses.isEmpty()) {
             Toast.makeText(context, context.getString(R.string.share_empty_scope), Toast.LENGTH_SHORT).show()
             return
         }

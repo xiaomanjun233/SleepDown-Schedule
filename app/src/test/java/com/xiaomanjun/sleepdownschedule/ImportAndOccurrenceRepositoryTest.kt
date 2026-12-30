@@ -321,4 +321,77 @@ class ImportAndOccurrenceRepositoryTest {
         }.isFailure)
         assertEquals(before, db.courseDao().getCourses(1))
     }
+
+    @Test fun importingNewScheduleDoesNotInheritOldScheduleAdjustments() = runBlocking {
+        val oldAdjustments = listOf(
+            com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment("2026-12-21", null, "旧表停课"),
+            com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleAdjustment("2026-12-26", "2026-12-21", "旧表补课"),
+        )
+        val current = db.configDao().getConfig(1)!!
+        val withOldAdjustments = current.copy(
+            scheduleAdjustmentsJson = com.xiaomanjun.sleepdownschedule.domain.schedule.encodeScheduleAdjustments(oldAdjustments),
+        )
+        db.configDao().upsertConfig(withOldAdjustments)
+
+        val draftFromIcs = IcsScheduleCodec.parse("""
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            DTSTART:20260907T080000
+            DTEND:20260907T084500
+            SUMMARY:新表课程
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent().toByteArray(), withOldAdjustments).getOrThrow()
+        assertTrue(com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(draftFromIcs.config.scheduleAdjustmentsJson).isEmpty())
+
+        val newId = repository.importDraft(draftFromIcs, createNewSchedule = true, expectedScheduleId = 1)
+        val savedNewConfig = db.configDao().getConfig(newId)!!
+        assertTrue(com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(savedNewConfig.scheduleAdjustmentsJson).isEmpty())
+        assertEquals(
+            oldAdjustments,
+            com.xiaomanjun.sleepdownschedule.domain.schedule.decodeScheduleAdjustments(db.configDao().getConfig(1)!!.scheduleAdjustmentsJson)
+        )
+    }
+
+    @Test fun overwriteImportPreservesExamsAndTodosByDefaultAndDeletesOnlyWhenExplicitlyRequested() = runBlocking {
+        repository.addCourses(listOf(
+            course().copy(name = "旧课程"),
+            course().copy(name = "高数期末", itemType = CourseItemType.EXAM, weekday = 3),
+            course().copy(name = "个人待办", itemType = CourseItemType.TODO, weekday = 4),
+        ))
+
+        repository.importDraft(calendar(), createNewSchedule = false, expectedScheduleId = 1)
+        val afterDefault = db.courseDao().getCourses(1)
+        assertEquals(listOf("周一课程", "周二课程"), afterDefault.filter { it.itemType == CourseItemType.COURSE }.map { it.name }.sorted())
+        assertEquals(listOf("高数期末"), afterDefault.filter { it.itemType == CourseItemType.EXAM }.map { it.name })
+        assertEquals(listOf("个人待办"), afterDefault.filter { it.itemType == CourseItemType.TODO }.map { it.name })
+
+        repository.importDraft(calendar(), createNewSchedule = false, expectedScheduleId = 1, replaceNonCourseItems = true)
+        val afterFullReplace = db.courseDao().getCourses(1)
+        assertEquals(2, afterFullReplace.size)
+        assertTrue(afterFullReplace.all { it.itemType == CourseItemType.COURSE })
+    }
+
+    @Test fun staleImportOverwriteVersionRejectsConcurrentEditToSameScheduleId() = runBlocking {
+        repository.addCourse(course().copy(name = "原课程"))
+        val snap = repository.activeSnapshot()
+        val capturedVersion = com.xiaomanjun.sleepdownschedule.domain.schedule.importOverwriteVersion(
+            snap.config, snap.periods, snap.courses, snap.timetableCatalog
+        )
+
+        val existing = db.courseDao().getCourses(1).single()
+        repository.updateCourse(existing, existing.copy(location = "新教室 302"))
+        val beforeAttempt = db.courseDao().getCourses(1)
+
+        val failure = runCatching {
+            repository.importDraft(
+                draft = calendar(),
+                createNewSchedule = false,
+                expectedScheduleId = 1,
+                expectedTargetVersion = capturedVersion,
+            )
+        }.exceptionOrNull()
+        assertTrue("Expected stale version rejection, got $failure", failure is IllegalArgumentException)
+        assertEquals(beforeAttempt, db.courseDao().getCourses(1))
+    }
 }

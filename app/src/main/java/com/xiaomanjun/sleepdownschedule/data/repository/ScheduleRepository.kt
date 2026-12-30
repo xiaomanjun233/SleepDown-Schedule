@@ -185,8 +185,19 @@ class ScheduleRepository(database: AppDatabase) {
     suspend fun executeAgentPlan(plan: AgentPlan): AgentPlanExecutionResult =
         agentPlans.executeAgentPlan(plan)
 
-    suspend fun importDraft(draft: ImportDraft, createNewSchedule: Boolean = false, expectedScheduleId: Int): Int =
-        imports.importDraft(draft, createNewSchedule, expectedScheduleId)
+    suspend fun importDraft(
+        draft: ImportDraft,
+        createNewSchedule: Boolean = false,
+        expectedScheduleId: Int,
+        expectedTargetVersion: String? = null,
+        replaceNonCourseItems: Boolean = false,
+    ): Int = imports.importDraft(
+        draft = draft,
+        createNewSchedule = createNewSchedule,
+        expectedScheduleId = expectedScheduleId,
+        expectedTargetVersion = expectedTargetVersion,
+        replaceNonCourseItems = replaceNonCourseItems,
+    )
 
     internal suspend fun applyReviewedRefresh(
         scheduleId: Int,

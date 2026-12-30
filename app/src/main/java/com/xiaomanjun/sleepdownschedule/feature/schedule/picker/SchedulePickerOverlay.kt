@@ -809,6 +809,7 @@ private fun SchedulePickerActionDialogs(
     }
     var shareScope by remember(selectedId, showShareOptions) { mutableStateOf(ScheduleShareScope()) }
     val includedItems = shareSummary.includedItemCount(shareScope)
+    val canShare = includedItems > 0 || (shareSummary.examCount == 0 && shareSummary.todoCount == 0)
     val availableNotes = shareSummary.includedNoteCount(shareScope)
     val noteTextColor = glassForegroundColor(shareConfig).copy(alpha = 0.72f)
     SleepDownPickerDialog(
@@ -869,7 +870,7 @@ private fun SchedulePickerActionDialogs(
             )
             QuickSheetLiquidAction(
                 label = strings.getString(R.string.home_share_code),
-                enabled = includedItems > 0,
+                enabled = canShare,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
@@ -880,7 +881,7 @@ private fun SchedulePickerActionDialogs(
             }
             QuickSheetLiquidAction(
                 label = strings.getString(R.string.home_share_json),
-                enabled = includedItems > 0,
+                enabled = canShare,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),
@@ -890,7 +891,7 @@ private fun SchedulePickerActionDialogs(
             }
             QuickSheetLiquidAction(
                 label = strings.getString(R.string.home_share_ics),
-                enabled = includedItems > 0,
+                enabled = canShare,
                 backdrop = dialogBackdrop,
                 config = shareConfig,
                 modifier = Modifier.fillMaxWidth(),

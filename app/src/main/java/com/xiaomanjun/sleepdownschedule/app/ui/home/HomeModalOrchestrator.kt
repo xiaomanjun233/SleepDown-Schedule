@@ -425,13 +425,23 @@ internal fun HomeModalOrchestrator(
             val expectedId = dialog.expectedScheduleId ?: state.config.id
             val targetName = scope.scheduleProfiles.firstOrNull { it.id == expectedId }?.name
                 ?: context.getString(R.string.import_current_schedule_fallback)
-            val overwriteTarget = com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget(
-                scheduleId = expectedId,
-                scheduleName = targetName,
-                existingCourseCount = if (expectedId == state.config.id) state.courses.size else 0,
-                existingPeriodCount = if (expectedId == state.config.id) state.periods.size else 0,
-                hasCustomTimetable = expectedId == state.config.id && state.config.activeTimetableComboId != null,
+            val capturedTarget = androidx.compose.runtime.remember(dialog.draft, expectedId) {
+                com.xiaomanjun.sleepdownschedule.feature.importing.captureImportOverwriteTarget(
+                    state = state,
+                    scheduleName = targetName,
+                    expectedScheduleId = expectedId,
+                ).let { snapshot ->
+                    dialog.expectedTargetVersion?.let { snapshot.copy(capturedVersion = it) } ?: snapshot
+                }
+            }
+            val liveVersion = if (state.config.id == expectedId) {
+                com.xiaomanjun.sleepdownschedule.domain.schedule.importOverwriteVersion(
+                    state.config, state.periods, state.courses, state.timetableCatalog
+                )
+            } else null
+            val overwriteTarget = capturedTarget.copy(
                 currentScheduleId = state.config.id,
+                currentVersion = liveVersion,
             )
             ImportPreviewPage(
                 draft = dialog.draft,
@@ -450,7 +460,26 @@ internal fun HomeModalOrchestrator(
                 onDraftChanged = { revised, progress ->
                     dialogs.request = dialog.copy(draft = revised, errorMessage = null, sourceProgress = progress)
                 },
-                onConfirm = { createNew -> scope.imports.confirm(dialog, createNew, env.visualState, state) }
+                onConfirmOverwrite = { replaceNonCourse ->
+                    scope.imports.confirm(
+                        dialog = dialog,
+                        createNew = false,
+                        source = env.visualState,
+                        state = state,
+                        expectedTargetVersion = overwriteTarget.capturedVersion,
+                        replaceNonCourseItems = replaceNonCourse,
+                    )
+                },
+                onConfirm = { createNew ->
+                    scope.imports.confirm(
+                        dialog = dialog,
+                        createNew = createNew,
+                        source = env.visualState,
+                        state = state,
+                        expectedTargetVersion = overwriteTarget.capturedVersion,
+                        replaceNonCourseItems = false,
+                    )
+                }
             )
         }
         is HomeDialog.ApplyCourseEdit -> {

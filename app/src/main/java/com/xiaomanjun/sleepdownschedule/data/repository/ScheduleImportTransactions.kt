@@ -7,6 +7,7 @@ import com.xiaomanjun.sleepdownschedule.data.local.LocalCommitReceipt
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshCourse
 import com.xiaomanjun.sleepdownschedule.domain.schedule.RefreshTerm
 import com.xiaomanjun.sleepdownschedule.domain.schedule.ScheduleRefreshStaleException
+import com.xiaomanjun.sleepdownschedule.domain.schedule.importOverwriteVersion
 import com.xiaomanjun.sleepdownschedule.domain.schedule.inferPeriodCounts
 import com.xiaomanjun.sleepdownschedule.domain.schedule.normalizeImportMajorityBaseline
 import com.xiaomanjun.sleepdownschedule.domain.schedule.projectCourseArrangements
@@ -40,7 +41,13 @@ internal class ScheduleImportTransactions(
     private val periodSchemeDao = database.periodSchemeDao()
     private val timetableDao = database.timetableDao()
 
-    suspend fun importDraft(draft: ImportDraft, createNewSchedule: Boolean, expectedScheduleId: Int): Int {
+    suspend fun importDraft(
+        draft: ImportDraft,
+        createNewSchedule: Boolean,
+        expectedScheduleId: Int,
+        expectedTargetVersion: String? = null,
+        replaceNonCourseItems: Boolean = false,
+    ): Int {
         val compatible = normalizeImportMajorityBaseline(
             draft.withCompatiblePeriodGrid(),
             requireZeroBaselineFollowers = true,
@@ -49,6 +56,15 @@ internal class ScheduleImportTransactions(
             val oldActiveId = queries.activeScheduleId()
             require(createNewSchedule || oldActiveId == expectedScheduleId) { "当前课表已切换，请重新确认导入目标" }
             val globalConfig = configDao.getConfig(oldActiveId) ?: defaultConfig(oldActiveId)
+            if (!createNewSchedule && expectedTargetVersion != null) {
+                val livePeriods = configDao.getPeriods(oldActiveId)
+                val liveCourses = courseDao.getCourses(oldActiveId)
+                val liveCatalog = queries.readTimetableCatalog()
+                val liveVersion = importOverwriteVersion(globalConfig, livePeriods, liveCourses, liveCatalog)
+                require(liveVersion == expectedTargetVersion) {
+                    "目标课表在打开预览后已被修改，请返回重新预览后再覆盖"
+                }
+            }
             val scheduleId = if (createNewSchedule) {
                 profileDao.upsertProfile(ScheduleProfileEntity(name = "\u5BFC\u5165\u8BFE\u8868", isActive = false)).toInt().also {
                     profileDao.activateProfile(it)
@@ -57,11 +73,38 @@ internal class ScheduleImportTransactions(
                 oldActiveId
             }
             val importedPeriods = normalizePeriodsForSchedule(compatible.periods, scheduleId)
+            val baseImportedConfig = if (createNewSchedule) {
+                // Start new schedules from a clean semester config so old schedule adjustments,
+                // wallpapers, and timetable bindings never leak into the newly created schedule.
+                defaultConfig(scheduleId).copy(
+                    totalWeeks = compatible.config.totalWeeks,
+                    currentWeek = compatible.config.currentWeek,
+                    termStartDate = compatible.config.termStartDate,
+                    autoCurrentWeek = compatible.config.autoCurrentWeek,
+                    classDurationMinutes = compatible.config.classDurationMinutes,
+                    breakDurationMinutes = compatible.config.breakDurationMinutes,
+                    weekStartsOnSunday = compatible.config.weekStartsOnSunday,
+                    morningPeriodCount = compatible.config.morningPeriodCount,
+                    noonPeriodCount = compatible.config.noonPeriodCount,
+                    afternoonPeriodCount = compatible.config.afternoonPeriodCount,
+                    eveningPeriodCount = compatible.config.eveningPeriodCount,
+                    scheduleAdjustmentsJson = compatible.config.scheduleAdjustmentsJson,
+                )
+            } else {
+                compatible.config
+            }
             val importedConfig = configWithCountsFromPeriods(
-                compatible.config.withImportedCourseCardDefaults().withGlobalSettingsFrom(globalConfig), importedPeriods)
+                baseImportedConfig.withImportedCourseCardDefaults().withGlobalSettingsFrom(globalConfig),
+                importedPeriods,
+            )
             configDao.upsertConfig(normalizeConfigForSchedule(importedConfig, scheduleId))
             schemeEdits.replaceSchemesWithPeriods(scheduleId, importedConfig, importedPeriods, "导入作息", reuseIdentical = true)
-            courseDao.deleteBySchedule(scheduleId)
+            if (createNewSchedule || replaceNonCourseItems) {
+                courseDao.deleteBySchedule(scheduleId)
+            } else {
+                // Default overwrite replaces only regular courses and preserves exams & personal to-dos.
+                courseDao.deleteRegularCoursesBySchedule(scheduleId)
+            }
             val importedCourses = courseEdits.normalizeImportedCoursesForSchedule(installImportedTimetables(scheduleId, compatible), scheduleId)
             val projected = projectCourseArrangements(importedCourses, importedConfig, importedPeriods)
             require(projected.none { it.timingReviewReason == null && it.arrangementProjection?.reviewReason != null }) {

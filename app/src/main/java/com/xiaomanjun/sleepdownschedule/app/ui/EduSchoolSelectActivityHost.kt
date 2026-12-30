@@ -413,16 +413,21 @@ internal fun UnifiedImportPage(
                             val targetSnapshot = remember(form.draft != null) {
                                 val activeName = scheduleProfiles.firstOrNull { it.id == state.config.id }?.name
                                     ?: context.getString(R.string.import_current_schedule_fallback)
-                                com.xiaomanjun.sleepdownschedule.feature.importing.ImportOverwriteTarget(
-                                    scheduleId = state.config.id,
+                                com.xiaomanjun.sleepdownschedule.feature.importing.captureImportOverwriteTarget(
+                                    state = state,
                                     scheduleName = activeName,
-                                    existingCourseCount = state.courses.size,
-                                    existingPeriodCount = state.periods.size,
-                                    hasCustomTimetable = state.config.activeTimetableComboId != null,
-                                    currentScheduleId = state.config.id,
+                                    expectedScheduleId = state.config.id,
                                 )
                             }
-                            val overwriteTarget = targetSnapshot.copy(currentScheduleId = state.config.id)
+                            val liveVersion = if (targetSnapshot.scheduleId == state.config.id) {
+                                com.xiaomanjun.sleepdownschedule.domain.schedule.importOverwriteVersion(
+                                    state.config, state.periods, state.courses, state.timetableCatalog
+                                )
+                            } else null
+                            val overwriteTarget = targetSnapshot.copy(
+                                currentScheduleId = state.config.id,
+                                currentVersion = liveVersion,
+                            )
                             ConfirmScheduleScreen(
                                 draft = draft, backdrop = backdrop, submitting = form.submitting,
                                 errorMessage = form.saveError,
@@ -430,14 +435,41 @@ internal fun UnifiedImportPage(
                                 onCancel = { if (!form.submitting) form.replaceDraft(null) },
                                 sourceProgress = form.revision,
                                 onDraftChanged = form::replaceDraft,
+                                onConfirmOverwrite = confirmOverwrite@{ replaceNonCourse ->
+                                    if (form.submitting) return@confirmOverwrite
+                                    form.submitting = true
+                                    form.saveError = null
+                                    viewModel.importDraft(
+                                        draft = draft,
+                                        createNewSchedule = false,
+                                        expectedScheduleId = overwriteTarget.scheduleId,
+                                        expectedTargetVersion = overwriteTarget.capturedVersion,
+                                        replaceNonCourseItems = replaceNonCourse,
+                                        onFailure = {
+                                            form.submitting = false
+                                            form.saveError = it.message ?: context.getString(R.string.ui_save_failed_retry)
+                                        },
+                                    ) { scheduleId ->
+                                        form.submitting = false
+                                        form.reset()
+                                        onImported(scheduleId)
+                                    }
+                                },
                                 onConfirm = confirm@{ createNew ->
                                     if (form.submitting) return@confirm
                                     form.submitting = true
                                     form.saveError = null
-                                    viewModel.importDraft(draft, createNew, overwriteTarget.scheduleId, onFailure = {
-                                        form.submitting = false
-                                        form.saveError = it.message ?: context.getString(R.string.ui_save_failed_retry)
-                                    }) { scheduleId ->
+                                    viewModel.importDraft(
+                                        draft = draft,
+                                        createNewSchedule = createNew,
+                                        expectedScheduleId = overwriteTarget.scheduleId,
+                                        expectedTargetVersion = overwriteTarget.capturedVersion,
+                                        replaceNonCourseItems = false,
+                                        onFailure = {
+                                            form.submitting = false
+                                            form.saveError = it.message ?: context.getString(R.string.ui_save_failed_retry)
+                                        },
+                                    ) { scheduleId ->
                                         form.submitting = false
                                         form.reset()
                                         onImported(scheduleId)
