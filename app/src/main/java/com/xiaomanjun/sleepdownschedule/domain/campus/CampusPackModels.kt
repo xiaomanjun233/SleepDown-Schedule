@@ -248,6 +248,7 @@ data class CampusPack(
     val capabilities: List<CampusCapabilitySpec>,
     val captchaModels: Map<String, CampusCaptchaModelSpec> = emptyMap(),
     val category: String = CampusPackCategory.SCHOOL,
+    val webLogin: CampusWebLogin? = null,
 ) {
     val requiresCaptcha: Boolean get() = captchaModels.isNotEmpty()
     val usesCookieField: Boolean get() = fields.any { it.looksLikeCookie }

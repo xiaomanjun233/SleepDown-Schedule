@@ -66,7 +66,7 @@ class CampusPackParserTest {
             }
             val fields = pack.fields.associate { it.key to it.defaultValue }
             val entry = pack.browserEntry(fields)
-            val declared = pack.portalField()?.defaultValue.orEmpty()
+            val declared = pack.webLogin?.entry ?: pack.portalField()?.defaultValue.orEmpty()
             if (!pack.usesCookieField || declared.isBlank()) {
                 assertEquals(null, entry)
             } else {

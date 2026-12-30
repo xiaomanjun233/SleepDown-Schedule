@@ -14,13 +14,30 @@ class CampusCookieJar : CookieJar {
     private val lock = Any()
     private val store = mutableListOf<Entry>()
 
+    private var webTarget: HttpUrl? = null
+
+    internal fun importWebSession(directory: String, header: String) = synchronized(lock) {
+        val target = requireNotNull(directory.toHttpUrlOrNull())
+        require(header.isNotBlank() && header.none { it.isISOControl() }) { "请先完成网页登录" }
+        webTarget = target
+        for (pair in header.split(';')) {
+            val key = pair.substringBefore('=', "").trim()
+            if (key.isBlank() || store.any { it.cookie.name == key }) continue
+            val cookie = Cookie.Builder().name(key).value(pair.substringAfter('=').trim())
+                .hostOnlyDomain(target.host).path(target.encodedPath).secure().build()
+            store.add(Entry(target.origin, cookie))
+        }
+        require(store.isNotEmpty()) { "请重新登录教务系统" }
+    }
+
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (cookies.isEmpty()) return
         synchronized(lock) {
             for (incoming in cookies) {
                 store.removeAll { (origin, cookie) ->
                     origin == url.origin && cookie.name == incoming.name &&
-                        cookie.domain == incoming.domain && cookie.path == incoming.path
+                        (cookie.domain == incoming.domain && cookie.path == incoming.path ||
+                            webTarget?.let { incoming.matches(it) && cookie.matches(it) } == true)
                 }
                 if (incoming.expiresAt > System.currentTimeMillis()) {
                     store.add(Entry(url.origin, incoming))

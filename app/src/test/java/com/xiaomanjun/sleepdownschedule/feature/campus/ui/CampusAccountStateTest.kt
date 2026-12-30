@@ -46,7 +46,7 @@ class CampusAccountStateTest {
     }
     private val store get() = CampusAccountStore(
         app, packs,
-        verifyLogin = { _, _ -> checkLogin() },
+        verifyLogin = { _, values -> checkLogin(); values },
         requestRefresh = { _, _ -> refreshes++ },
         scheduleWork = { schedules++ },
     )

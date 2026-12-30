@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xiaomanjun.sleepdownschedule.R
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPack
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusRecordsSpec
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackCategory
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusPackSummary
 import com.xiaomanjun.sleepdownschedule.domain.campus.campusSchoolKey
@@ -27,6 +29,7 @@ internal sealed interface CampusAccountRoute {
     data object Dashboard : CampusAccountRoute
     data object Directory : CampusAccountRoute
     data object TimetableUpdate : CampusAccountRoute
+    data class Records(val pack: CampusPack, val spec: CampusRecordsSpec) : CampusAccountRoute
 
     // Each visit owns its result. Outgoing AnimatedContent can keep rendering without starting work again.
     class PackSetup(val packId: String, val summary: CampusPackSummary?, val fromDirectory: Boolean) : CampusAccountRoute {
@@ -275,6 +278,11 @@ internal class CampusAccountState(
 
     fun showDirectory() { route = CampusAccountRoute.Directory }
     fun showTimetable() { route = CampusAccountRoute.TimetableUpdate }
+    fun showRecords(id: String) {
+        val pack = account?.takeIf { it.configured }?.pack ?: return
+        val spec = pack.additionalRecords().firstOrNull { it.id == id } ?: return
+        route = CampusAccountRoute.Records(pack, spec)
+    }
 
     fun otherSchoolResult(connected: Boolean) = change(after = {
         if (connected || account?.linkedSchool != null) home()

@@ -115,7 +115,7 @@ internal object CampusDashboardRefresh {
         val bindingId = CampusCredentialStore.bindingId(app, packId)
         val creds = CampusCredentialStore.load(app, packId)
         if (!CampusCredentialStore.isConfigured(pack, creds)) return false
-        val runtime = CampusPackRuntime()
+        val runtime = CampusPackRuntime(storage = app)
         var success = true
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()

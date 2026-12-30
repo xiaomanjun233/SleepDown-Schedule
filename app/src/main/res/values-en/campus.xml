@@ -248,4 +248,9 @@
     <string name="campus_credits_by_type_title">By Course Category</string>
     <string name="campus_credits_by_term_title">Course Credits</string>
     <string name="campus_credits_value">%1$s cr</string>
+    <string name="campus_web_capture">I am in the academic system</string>
+    <string name="campus_web_pending">Session imported. Verify and save to continue.</string>
+    <string name="campus_web_verify">Verify and save</string>
+    <string name="campus_more_records_empty">The school returned no records.</string>
+    <string name="campus_more_records_failed">Unable to fetch records. Check your school account and connection.</string>
 </resources>

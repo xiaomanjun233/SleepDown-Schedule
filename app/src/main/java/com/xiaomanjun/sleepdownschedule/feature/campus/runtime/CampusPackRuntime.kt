@@ -1,5 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
+import android.content.Context
+import com.xiaomanjun.sleepdownschedule.data.campus.CampusCredentialStore
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusCrypto
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExprNode
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusServiceQuery
@@ -64,6 +66,7 @@ class CampusPackRuntime(
     private val maxWeeklyConcurrency: Int = 4,
     private val serviceSessions: CampusSessionCache =
         if (sessionCache === CampusSessionCache.shared) CampusSessionCache.sharedServices else CampusSessionCache(),
+    private val storage: Context? = null,
 ) {
     private data class SessionHandle(
         val key: String,
@@ -78,11 +81,20 @@ class CampusPackRuntime(
         val rawText: String,
     )
 
-    suspend fun testLogin(pack: CampusPack, credentials: Map<String, String>) = withContext(Dispatchers.IO) {
+    suspend fun testLogin(pack: CampusPack, credentials: Map<String, String>): Map<String, String> = withContext(Dispatchers.IO) {
         val session = acquireSession(pack, credentials, forceFresh = true)
         val env = LinkedHashMap<String, Any?>()
         env.putAll(credentials)
         env.putAll(session.outputs)
+        if (pack.webLogin != null) {
+            val first = pack.prepare.first()
+            require(first.check != null)
+            val outcome = executeRequest(pack, first.request, env, session.jar)
+            requireCheck(pack, first.check, first.message, first.errorText?.resolve(), envWithResponse(env, outcome), "请登录教务系统后再验证")
+            val verified = session.jar.headerFor(pack.webLogin.directory)
+            require(verified.isNotBlank()) { "教务会话已失效，请重新登录" }
+            return@withContext credentials + ("cookie" to verified)
+        }
         runPrepareSteps(pack, pack.prepare, env, session.jar)
         if (pack.login == null && pack.prepare.none { it.check != null }) {
             // Cookie-only packs without a prepare check must actually contact the declared service.
@@ -107,6 +119,7 @@ class CampusPackRuntime(
                 }
             }
         }
+        credentials
     }
 
     suspend fun fetchTimetable(
@@ -663,6 +676,22 @@ class CampusPackRuntime(
         account: ServiceAccount? = null,
         block: suspend (SessionHandle) -> T,
     ): T {
+        if (pack.webLogin != null && storage != null) {
+            return sessionCache.mutexFor("web:${pack.id}").withLock {
+                val latest = CampusCredentialStore.load(storage, pack.id)
+                if (!CampusCredentialStore.isConfigured(pack, latest) ||
+                    !CampusCredentialStore.sameAccount(pack, credentials, latest)) {
+                    throw CampusSessionExpiredException("学校账号已变化，请重新网页登录")
+                }
+                val scoped = acquireSession(pack, latest, forceFresh = false, account = account)
+                val data = block(scoped)
+                currentCoroutineContext().ensureActive()
+                val renewed = scoped.jar.headerFor(pack.webLogin.directory)
+                if (renewed.isBlank()) throw CampusSessionExpiredException("教务会话已失效，请重新网页登录")
+                CampusCredentialStore.renewWeb(storage, pack, latest, renewed)
+                data
+            }
+        }
         val first = acquireSession(pack, credentials, forceFresh = false, account = account)
         return try {
             block(first)
@@ -688,6 +717,13 @@ class CampusPackRuntime(
             "${isolated.schoolId}:${sessionKey(pack, credentials)}:${isolated.namespace}"
         } else {
             sessionKey(pack, credentials)
+        }
+        require(pack.webLogin != null || "#webBinding" !in credentials) { "认证方式已变更，请重新配置学校账号" }
+        pack.webLogin?.let { web ->
+            require(web.directory == credentials["baseUrl"]) { "登录目录已变更，请重新网页登录" }
+            val jar = CampusCookieJar()
+            jar.importWebSession(web.directory, credentials["cookie"].orEmpty())
+            return SessionHandle(key, jar, emptyMap())
         }
         val login = pack.login ?: return SessionHandle(key, CampusCookieJar(), emptyMap())
         return cache.mutexFor(key).withLock {
@@ -791,7 +827,7 @@ class CampusPackRuntime(
         if (origins != null) {
             require(url.toHttpUrlOrNull()?.origin in origins) { "拓展服务地址与学校账号不匹配" }
         }
-        env["cookies"] = jar.headerFor(url)
+        if (pack.webLogin == null) env["cookies"] = jar.headerFor(url)
 
         val headers = spec.headers.map { (name, expr) ->
             name to CampusExprEngine.toText(evalExpr(pack, expr, env))
@@ -841,6 +877,7 @@ class CampusPackRuntime(
                 cookieJar = jar,
                 manualRedirect = spec.manualRedirect,
                 acceptHttpError = spec.acceptHttpError,
+                webLogin = pack.webLogin,
             )
         } catch (e: CampusHttpException) {
             if (checkAuth && pack.login != null && e.status == 401) {
@@ -898,7 +935,7 @@ class CampusPackRuntime(
                 CampusCaptchaEngine.solve(pack, image, modelName)
             },
             todayProvider = todayProvider,
-        ).eval(expr, env)
+        ).eval(expr, if (pack.webLogin == null) env else env - "cookie" - "cookies" - "#webBinding")
 
     private fun evalIntOrNull(pack: CampusPack, expr: CampusExpr, env: Map<String, Any?>): Int? =
         runCatching { CampusExprEngine.toLong(evalExpr(pack, expr, env)).toInt() }.getOrNull()

@@ -33,6 +33,7 @@ object CampusCredentialStore {
     private const val EntryPrefix = "enc:"
     private const val KeyAlias = "sleepdown_campus_pack_key"
     private const val LogTag = "CampusCredentialStore"
+    private const val WebBinding = "#webBinding"
     private val json = Json { ignoreUnknownKeys = true }
     // Keep the local ownership token and the encrypted credentials in the same commit.
     // Never use a login name, password or a digest of either in cache files.
@@ -69,19 +70,23 @@ object CampusCredentialStore {
     }
 
     fun save(context: Context, packId: String, values: Map<String, String>) = synchronized(lock) {
+        val changed = !prefs(context).contains(EntryPrefix + packId) || load(context, packId) != values
+        writeLocked(context, packId, values, changeBinding = changed)
+    }
+
+    private fun writeLocked(context: Context, packId: String, values: Map<String, String>, changeBinding: Boolean) {
         val payload = buildJsonObject {
             values.forEach { (k, v) -> put(k, v) }
         }.toString()
         val encrypted = encryptor(payload)
             ?: throw IllegalStateException("无法加密保存校园账号信息")
         val editor = prefs(context).edit().putString(EntryPrefix + packId, encrypted)
-        val changed = !prefs(context).contains(EntryPrefix + packId) || load(context, packId) != values
-        if (changed) {
+        if (changeBinding) {
             editor.putString(BindingPrefix + packId, UUID.randomUUID().toString())
         }
         val ok = editor.commit()
         check(ok) { "校园账号信息保存失败，请重试" }
-        if (changed) changes.value++
+        if (changeBinding) changes.value++
     }
 
     fun clear(context: Context, packId: String) = synchronized(lock) {
@@ -97,9 +102,30 @@ object CampusCredentialStore {
     }
 
     fun isConfigured(pack: CampusPack, values: Map<String, String>): Boolean =
+        (if (pack.webLogin == null) WebBinding !in values else
+            values["baseUrl"] == pack.webLogin.directory && !values[WebBinding].isNullOrBlank()) &&
         pack.fields.filter { it.required }.all { values[it.key].orEmpty().isNotBlank() }
 
+    internal fun saveVerifiedWeb(context: Context, pack: CampusPack, values: Map<String, String>) {
+        require(pack.webLogin != null && values["baseUrl"] == pack.webLogin.directory && !values["cookie"].isNullOrBlank())
+        save(context, pack.id, values + (WebBinding to UUID.randomUUID().toString()))
+    }
+
+    /** Cookie rotation preserves account identity. Rebinding, signing out or changing directory does not. */
+    internal fun sameAccount(pack: CampusPack, first: Map<String, String>, second: Map<String, String>): Boolean =
+        first == second || (pack.webLogin != null && first[WebBinding] != null &&
+            (first - "cookie") == (second - "cookie"))
+
+    internal fun renewWeb(context: Context, pack: CampusPack, expected: Map<String, String>, cookie: String) = synchronized(lock) {
+        if (pack.webLogin != null && cookie.isNotBlank() && expected["cookie"] != cookie &&
+            isConfigured(pack, expected) && load(context, pack.id) == expected) {
+            // A renewed session still owns the same cached records and pending timetable review.
+            writeLocked(context, pack.id, expected + ("cookie" to cookie), changeBinding = false)
+        }
+    }
+
     fun canReuseSecrets(pack: CampusPack, stored: Map<String, String>, draft: Map<String, String>): Boolean =
+        (pack.webLogin != null || WebBinding !in stored) &&
         pack.fields.filter { it.kind == CampusFieldKind.URL }.all { field ->
             val target = draft[field.key].orEmpty().trim().ifEmpty { field.defaultValue }
             stored[field.key]?.trim() == target
@@ -111,6 +137,9 @@ object CampusCredentialStore {
         stored: Map<String, String>,
         draft: Map<String, String>,
     ): Map<String, String> {
+        pack.webLogin?.let {
+            require((draft["baseUrl"] ?: it.directory) == it.directory) { "网页登录只能使用功能包指定的教务目录" }
+        }
         val result = LinkedHashMap<String, String>()
         val reuseSecrets = canReuseSecrets(pack, stored, draft)
         for (field in pack.fields) {

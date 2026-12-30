@@ -67,7 +67,7 @@ private suspend fun <T> withSchoolAccount(
     }
     val account = credentials()
     val result = request(account)
-    if (credentials() != account) throw CampusSessionExpiredException("学校账号已变更")
+    if (!CampusCredentialStore.sameAccount(pack, account, credentials())) throw CampusSessionExpiredException("学校账号已变更")
     result
 }
 
@@ -129,7 +129,7 @@ private fun CampusQueryContent(
     // Delay dependent floor/period requests and validation until the user confirms a building.
     val queryFields = if (pickingBuilding) service.parameters.filter { it == building || it.key == "campus" }
         else service.parameters
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { CampusPackRuntime(storage = context.applicationContext) }
     val today = remember { LocalDate.now() }
     val days = remember { List(14) { today.with(DayOfWeek.MONDAY).plusDays(it.toLong()) } }
     var values by remember {

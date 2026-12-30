@@ -1,6 +1,7 @@
 package com.xiaomanjun.sleepdownschedule.feature.campus.runtime
 
 import com.xiaomanjun.sleepdownschedule.domain.campus.CampusExprEngine
+import com.xiaomanjun.sleepdownschedule.domain.campus.CampusWebLogin
 import com.xiaomanjun.sleepdownschedule.feature.campus.session.CampusCookieJar
 import com.xiaomanjun.sleepdownschedule.feature.campus.session.origin
 import kotlinx.serialization.json.Json
@@ -13,7 +14,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import okhttp3.Cookie
-import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -42,8 +42,11 @@ class CampusHttpClient(
     connectTimeoutSeconds: Long = 20L,
     readTimeoutSeconds: Long = 20L,
     private val maxResponseBytes: Long = 8L * 1024L * 1024L,
+    client: OkHttpClient.Builder = sharedBaseClient.newBuilder(),
 ) {
-    private val baseClient = sharedBaseClient.newBuilder()
+    private val baseClient = client
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(connectTimeoutSeconds, TimeUnit.SECONDS)
         .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
         .build()
@@ -57,7 +60,12 @@ class CampusHttpClient(
         cookieJar: CampusCookieJar,
         manualRedirect: Boolean,
         acceptHttpError: Boolean,
+        webLogin: CampusWebLogin? = null,
     ): CampusHttpResult {
+        if (webLogin != null) {
+            webLogin.checkTarget(url)
+            require(headers.none { it.first.trim().lowercase() in setOf("cookie", "host") })
+        }
         var currentUrl = url.toHttpUrlOrNull() ?: throw IOException("请求地址无效")
         var currentHeaders = headers
         var currentMethod = method.uppercase(Locale.ROOT)
@@ -86,6 +94,9 @@ class CampusHttpClient(
             requestBuilder.method(currentMethod, requestBody)
             // Handle cookies here so a pack's explicit Cookie header wins over the jar.
             baseClient.newCall(requestBuilder.build()).execute().use { response ->
+                if (webLogin != null && (response.code in 300..399 || response.code == 401 || response.code == 403)) {
+                    throw CampusSessionExpiredException("教务会话已失效，请重新网页登录")
+                }
                 cookieJar.saveFromResponse(currentUrl, Cookie.parseAll(currentUrl, response.headers))
                 val status = response.code
                 if (status in RedirectStatuses) {
@@ -146,10 +157,7 @@ class CampusHttpClient(
         private val CharsetMetaRegex = Regex("(?i)charset\\s*=\\s*[\"']?([A-Za-z0-9_\\-]+)")
         private val json = Json { ignoreUnknownKeys = true }
         private val sharedBaseClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .followRedirects(false)
-                .followSslRedirects(false)
-                .build()
+            OkHttpClient()
         }
         val shared: CampusHttpClient by lazy { CampusHttpClient() }
 

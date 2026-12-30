@@ -63,7 +63,7 @@ internal fun CampusExamsPage(
     val scope = rememberCoroutineScope()
     val pack = records.pack
     val examsSpec = pack?.recordsCapability(CampusCacheStore.CapabilityExams)
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { CampusPackRuntime(storage = context.applicationContext) }
 
     var syncing by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }

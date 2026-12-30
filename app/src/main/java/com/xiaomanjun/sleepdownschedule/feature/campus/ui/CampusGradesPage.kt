@@ -50,7 +50,7 @@ internal fun CampusGradesPage(
     val scope = rememberCoroutineScope()
     val pack = records.pack
     val gradesSpec = pack?.recordsCapability(CampusCacheStore.CapabilityGrades)
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { CampusPackRuntime(storage = context.applicationContext) }
 
     var search by remember { mutableStateOf("") }
     var sortMode by remember { mutableIntStateOf(0) } // 0 default, 1 score desc, 2 credits desc

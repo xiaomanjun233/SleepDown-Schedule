@@ -251,7 +251,7 @@ internal object CampusTimetableRefreshCoordinator {
             if (!manual && !allowed()) {
                 return@withLock CampusTimetableRefreshOutcome(true, false, "")
             }
-            val result = CampusPackRuntime().fetchTimetable(pack, creds, spec)
+            val result = CampusPackRuntime(storage = app).fetchTimetable(pack, creds, spec)
             if (!manual && !allowed()) {
                 return@withLock CampusTimetableRefreshOutcome(true, false, "")
             }
@@ -332,7 +332,7 @@ internal object CampusTimetableRefreshCoordinator {
                 success = false,
                 hasPendingReview = false,
                 message = app.getString(R.string.campus_error_prefix, io.message ?: app.getString(R.string.auto_refresh_network_failed)),
-                retryable = true,
+                retryable = io !is CampusSessionExpiredException,
             )
         } catch (err: Exception) {
             CampusTimetableRefreshOutcome(

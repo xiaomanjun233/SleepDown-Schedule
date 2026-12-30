@@ -62,7 +62,11 @@ internal class CampusLoginFields(
     val selectedPackId: String?,
 ) {
     val defaults = pack.fields.filter { it.kind != CampusFieldKind.SECRET }
-        .associate { it.key to (savedPublicFields[it.key] ?: it.defaultValue) }
+        .associate { field ->
+            val value = if (field.key == "baseUrl" && pack.webLogin != null) pack.webLogin.directory
+                else savedPublicFields[field.key] ?: field.defaultValue
+            field.key to value
+        }
 
     fun canReuseSecrets(draft: Map<String, String>) =
         CampusCredentialStore.canReuseSecrets(pack, savedPublicFields, draft)
@@ -72,7 +76,7 @@ internal class CampusLoginFields(
 internal class CampusAccountStore(
     context: Context,
     private val packs: CampusPackRepository = CampusPackRepository.shared,
-    private val verifyLogin: suspend (CampusPack, Map<String, String>) -> Unit = { pack, values ->
+    private val verifyLogin: suspend (CampusPack, Map<String, String>) -> Map<String, String> = { pack, values ->
         CampusPackRuntime().testLogin(pack, values)
     },
     private val requestRefresh: (Context, String) -> Unit = { app, id ->
@@ -165,13 +169,14 @@ internal class CampusAccountStore(
             checkBinding(fields)
             CampusCredentialStore.resolve(pack, CampusCredentialStore.load(app, pack.id), draft)
         }
-        if (test) verifyLogin(pack, values)
+        val verified = if (test || pack.webLogin != null) verifyLogin(pack, values) else values
         // A back action or a later account change must win over a late verification response.
         synchronized(CampusCacheStore.lock) {
             ensureActive()
             checkBinding(fields)
             check(pack.id in packs.installedIds(app)) { app.getString(R.string.campus_need_config) }
-            CampusCredentialStore.save(app, pack.id, values)
+            if (pack.webLogin != null) CampusCredentialStore.saveVerifiedWeb(app, pack, verified)
+            else CampusCredentialStore.save(app, pack.id, verified)
             packs.selectPack(app, pack.id)
         }
         AutoRefreshReviewStore.invalidateStaleBinding(app)

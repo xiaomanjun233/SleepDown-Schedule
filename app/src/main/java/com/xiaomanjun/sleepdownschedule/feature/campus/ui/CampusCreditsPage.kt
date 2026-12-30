@@ -55,7 +55,7 @@ internal fun CampusCreditsPage(
     val pack = records.pack
     val creditsSpec = pack?.recordsCapability(CampusCacheStore.CapabilityCredits)
     val gradesSpec = pack?.recordsCapability(CampusCacheStore.CapabilityGrades)
-    val runtime = remember { CampusPackRuntime() }
+    val runtime = remember { CampusPackRuntime(storage = context.applicationContext) }
 
     var syncing by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }

@@ -82,6 +82,7 @@ internal fun CampusAccountDashboard(
     onEditCredentials: () -> Unit,
     onSwitchSchool: () -> Unit,
     onOpenTimetableUpdate: () -> Unit,
+    onOpenRecords: (String) -> Unit,
     onConfirmSignOut: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -320,6 +321,14 @@ internal fun CampusAccountDashboard(
                             backdrop = backdrop,
                             config = dialogConfig,
                             onSelectedIndexChange = onFrequencyChange,
+                        )
+                        CampusCouiDivider()
+                    }
+                    for (spec in pack.additionalRecords()) {
+                        CampusCouiItem(
+                            title = spec.action.resolve(),
+                            enabled = packConfigured,
+                            onClick = { onOpenRecords(spec.id) },
                         )
                         CampusCouiDivider()
                     }

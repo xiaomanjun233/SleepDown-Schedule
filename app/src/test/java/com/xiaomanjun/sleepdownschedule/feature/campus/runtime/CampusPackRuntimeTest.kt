@@ -44,6 +44,37 @@ class CampusPackRuntimeTest {
         CampusCredentialStore.decryptor = originalDecryptor
     }
 
+    @Test fun webSessionRenewalNeverRestoresAnOldAccountOrCrossesAuthModes() {
+        val context = RuntimeEnvironment.getApplication()
+        CampusCredentialStore.encryptor = { Base64.getEncoder().encodeToString(it.toByteArray()) }
+        CampusCredentialStore.decryptor = { String(Base64.getDecoder().decode(it)) }
+        val baseUrl = "https://jw.test.edu.cn/teaching/"
+        val pack = CampusPackParser.parsePack("""
+            {"protocol_version":2,"id":"web_test","version":"1.0.0",
+              "fields":[{"key":"baseUrl","kind":"url","default":"$baseUrl"},{"key":"cookie","kind":"secret"}],
+              "webLogin":{"entry":"https://sso.test.edu.cn/","guide":"进入教务系统"},
+              "prepare":[{"request":{"url":"baseUrl"},"check":"body['ok']"}],
+              "capabilities":[{"kind":"records","id":"extra","request":{"url":"baseUrl"},
+                "rows":"body","rowTitle":"row['title']","columns":[{"expr":"row['value']"}]}]}
+        """)
+        val values = mapOf("cookie" to "sid=initial", "baseUrl" to baseUrl)
+        CampusCredentialStore.saveVerifiedWeb(context, pack, values)
+        val before = CampusCredentialStore.load(context, pack.id)
+        CampusCredentialStore.renewWeb(context, pack, before, "sid=rotated")
+        val renewed = CampusCredentialStore.load(context, pack.id)
+        assertTrue(CampusCredentialStore.sameAccount(pack, before, renewed))
+        assertEquals("sid=rotated", renewed["cookie"])
+        assertTrue(!CampusCredentialStore.isConfigured(pack.copy(webLogin = null), renewed))
+        CampusCredentialStore.saveVerifiedWeb(context, pack, values)
+        CampusCredentialStore.renewWeb(context, pack, before, "sid=late")
+        val rebound = CampusCredentialStore.load(context, pack.id)
+        assertTrue(!CampusCredentialStore.sameAccount(pack, before, rebound))
+        assertEquals("sid=initial", rebound["cookie"])
+        CampusCredentialStore.clear(context, pack.id)
+        CampusCredentialStore.renewWeb(context, pack, rebound, "sid=late")
+        assertTrue(CampusCredentialStore.load(context, pack.id).isEmpty())
+    }
+
     @Test fun cookiePackRunsOrderedPreparationAndRejectsIncompleteWeeks() = runBlocking {
         val pack = CampusPackParser.parsePack(
             """

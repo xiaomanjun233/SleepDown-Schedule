@@ -131,6 +131,7 @@ internal fun CampusSchoolAccountPage(
             is CampusAccountRoute.PackSetup ->
                 route.fields?.pack?.name?.resolve() ?: route.summary?.name?.resolve()
                     ?: account.pack?.takeIf { it.id == route.packId }?.name?.resolve() ?: route.packId
+            is CampusAccountRoute.Records -> route.spec.title.resolve()
             CampusAccountRoute.TimetableUpdate -> stringResource(R.string.campus_service_update)
             else -> null
         }
@@ -146,6 +147,10 @@ internal fun CampusSchoolAccountPage(
 
     LandscapePageTransition(target = route, modifier = Modifier.fillMaxSize()) { currentRoute ->
         when (currentRoute) {
+            is CampusAccountRoute.Records -> CampusExtraRecordsPage(
+                currentRoute.pack, currentRoute.spec, backdrop, panelBackdrop,
+                embeddedInSettings, settingsDark, goBack,
+            )
             CampusAccountRoute.TimetableUpdate -> {
                 CampusTimetableUpdatePage(
                     backdrop = backdrop,
@@ -191,6 +196,7 @@ internal fun CampusSchoolAccountPage(
                         onEditCredentials = state::editCredentials,
                         onSwitchSchool = state::showDirectory,
                         onOpenTimetableUpdate = { if (embeddedInSettings) state.showTimetable() else onOpenUpdate() },
+                        onOpenRecords = state::showRecords,
                         onConfirmSignOut = state::signOut,
                     )
                 }

@@ -176,13 +176,13 @@ internal fun CampusPackSetupPage(
                         SwuUnifiedAuthActivity.consumeCapturedCookie(result.data)?.let { cookie ->
                             setup.failure = null
                             draftValues[key] = cookie
-                            feedback = context.getString(R.string.campus_cookie_filled)
+                            feedback = context.getString(if (pack.webLogin != null) R.string.campus_web_pending else R.string.campus_cookie_filled)
                             feedbackError = false
                         }
                     }
                 }
                 // Only declared cookie fields can request a browser. Keep results in the draft until save/test.
-                for (field in pack.fields.filter { it.looksLikeCookie }) {
+                for (field in pack.fields.filter { if (pack.webLogin == null) it.looksLikeCookie else it.key == "cookie" }) {
                     val browserUrl = pack.browserEntry(draftValues)
                     CampusCouiGroup(backdrop = backdrop, topSpacing = 4.dp) {
                         Column(
@@ -210,7 +210,8 @@ internal fun CampusPackSetupPage(
                             }
                             Text(
                                 text = if (browserUrl != null) {
-                                    feedback?.takeUnless { feedbackError } ?: stringResource(R.string.campus_setup_browser_hint)
+                                    feedback?.takeUnless { feedbackError } ?: pack.webLogin?.guide?.resolve()
+                                        ?: stringResource(R.string.campus_setup_browser_hint)
                                 } else stringResource(R.string.campus_webview_login_no_url),
                                 color = colors.onSurfaceVariant,
                                 fontSize = 12.sp,
@@ -226,7 +227,7 @@ internal fun CampusPackSetupPage(
                                         feedbackError = true
                                     } else {
                                         feedback = null
-                                        pack.portalField()?.let { draftValues[it.key] = url }
+                                        if (pack.webLogin == null) pack.portalField()?.let { draftValues[it.key] = url }
                                         pendingCookieKey = field.key
                                         browser.launch(
                                             SwuUnifiedAuthActivity.campusCookieIntent(
@@ -234,7 +235,8 @@ internal fun CampusPackSetupPage(
                                                 title = pack.name.resolve(),
                                                 initialUrl = url,
                                                 packId = pack.id,
-                                                guide = pack.description.resolve(),
+                                                guide = pack.webLogin?.guide?.resolve() ?: pack.description.resolve(),
+                                                sessionDirectory = pack.webLogin?.directory,
                                             )
                                         )
                                     }
@@ -275,6 +277,10 @@ internal fun CampusPackSetupPage(
                                 )
                             }
                             for (field in pack.fields) {
+                                if (pack.webLogin != null && field.key in setOf("cookie", "baseUrl")) {
+                                    if (field.key == "baseUrl") Text(pack.webLogin.directory, color = colors.onSurfaceVariant, fontSize = 13.sp)
+                                    continue
+                                }
                                 val isSecret = field.kind == CampusFieldKind.SECRET
                                 val hasSaved = isSecret && reuseSecrets && field.key in fields.savedSecrets
                                 val placeholder = when {
@@ -331,7 +337,7 @@ internal fun CampusPackSetupPage(
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                CampusCouiButton(
+                                if (pack.webLogin == null) CampusCouiButton(
                                     text = stringResource(R.string.campus_action_save),
                                     onClick = { onSubmit(draftValues, false) },
                                     enabled = !busy,
@@ -342,11 +348,12 @@ internal fun CampusPackSetupPage(
                                 CampusCouiButton(
                                     text = stringResource(
                                         if (testingLogin) R.string.campus_action_testing
+                                        else if (pack.webLogin != null) R.string.campus_web_verify
                                         else R.string.campus_action_test_login
                                     ),
                                     onClick = { onSubmit(draftValues, true) },
                                     enabled = !busy,
-                                    primary = false,
+                                    primary = pack.webLogin != null,
                                     loading = testingLogin,
                                     modifier = Modifier.weight(1f),
                                 )

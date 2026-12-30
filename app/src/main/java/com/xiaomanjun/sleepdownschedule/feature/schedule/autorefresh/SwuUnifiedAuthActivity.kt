@@ -61,6 +61,7 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
             val campusInitialUrl = remember { intent.getStringExtra(CampusInitialUrlExtra).orEmpty() }
             val campusPackId = remember { intent.getStringExtra(CampusPackIdExtra).orEmpty() }
             val campusGuide = remember { intent.getStringExtra(CampusGuideExtra).orEmpty() }
+            val sessionDirectory = remember { intent.getStringExtra(SessionDirectoryExtra) }
             val requested = remember { eduAdapterFromIntentKey(intent.getStringExtra(AdapterExtra)) }
             var adapter by remember {
                 mutableStateOf(
@@ -141,7 +142,7 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
                         } else {
                             val primaryAction = if (campusCookieMode) {
                                 EduBrowserPrimaryAction(
-                                    label = stringResource(R.string.campus_webview_login_capture),
+                                    label = stringResource(if (sessionDirectory != null) R.string.campus_web_capture else R.string.campus_webview_login_capture),
                                     progressMessage = stringResource(R.string.auto_refresh_auth_verifying),
                                     guide = campusGuide.ifBlank { stringResource(R.string.campus_webview_login_hint) },
                                     enabled = true,
@@ -149,7 +150,8 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
                                         val currentUrl = webView.url.orEmpty()
                                         val cookies = AutoRefreshWebSession.cookieManager(webView, profileName)
                                         cookies.flush()
-                                        val captured = campusPortalCookies(campusInitialUrl, currentUrl) {
+                                        val captured = if (sessionDirectory != null) cookies.getCookie(sessionDirectory)
+                                        else campusPortalCookies(campusInitialUrl, currentUrl) {
                                             cookies.getCookie(it)
                                         }
                                         if (captured.isNullOrBlank()) {
@@ -243,6 +245,7 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
         private const val CampusInitialUrlExtra = "campus_initial_url"
         private const val CampusPackIdExtra = "campus_pack_id"
         private const val CampusGuideExtra = "campus_guide"
+        private const val SessionDirectoryExtra = "campus_session_directory"
         internal const val CampusCookieResultTokenExtra = "campus_cookie_result_token"
 
         private val capturedCookies = ConcurrentHashMap<String, String>()
@@ -270,11 +273,13 @@ class SwuUnifiedAuthActivity : LocalizedActivity() {
             initialUrl: String,
             packId: String,
             guide: String = "",
+            sessionDirectory: String? = null,
         ): Intent = Intent(context, SwuUnifiedAuthActivity::class.java)
             .putExtra(CampusCookieModeExtra, true)
             .putExtra(CampusTitleExtra, title)
             .putExtra(CampusInitialUrlExtra, initialUrl)
             .putExtra(CampusPackIdExtra, packId)
             .putExtra(CampusGuideExtra, guide)
+            .putExtra(SessionDirectoryExtra, sessionDirectory)
     }
 }
